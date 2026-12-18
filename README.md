@@ -1,12 +1,18 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.11
+# Hey Yak · Windows companion · 0.1.0-alpha.12
 
-A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+A small animated yak beside the Windows taskbar. Click to type, right-click to dictate, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+
+## Desktop chat
+
+Choose OpenAI, Claude or OpenRouter directly in setup. Gemini, DeepSeek and local inference remain available. Select the provider strip to reopen setup. Keys stay in memory for the session.
+
+Press Enter to chat. Expand **Work with a window** and select a target to send a window task. Folding this section clears the selection. Use the minus button to keep only the companion and its status visible during a request. Click the yak or status to reopen. Stop remains available during work. Approval requests reopen the panel. The compact status never shows response text.
 
 ![Yak poses](mascot.png)
 
 ## Running the source preview
 
-1. Use Windows x64 with .NET Framework 4.8, Python 3.12 with the py launcher, and a running Ollama service with a local model. The initial model name is `qwen2.5:7b`. Install it with `ollama pull qwen2.5:7b` or choose an installed model in Settings.
+1. Use Windows x64 with .NET Framework 4.8, Python 3.12 with the py launcher, and a provider API key with a compatible model ID for cloud chat. Local inference is optional. For Ollama, start the service and choose an installed model in Settings.
 2. Run `setup.cmd` from the source directory. It calls `build.cmd`, creates a per-user Python environment, installs dependencies and launches the companion. Later, launch `dist\HeyYak.exe` with worker.py beside it.
 3. Select a window and review the dictated or typed request before sending. Try asking which tabs are visible, or asking to select a named tab. Review the exact proposal. Stop cancels a pending proposal. Check the target if interrupted after approval.
 

@@ -28,7 +28,7 @@ ui.applying_step|Applying · |Выполняю ·
 ui.outcome_unknown_check_the_window_before_retrying|Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.
 ui.window_changed_or_worker_stopped_refresh|Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.
 ui.select_a_window_enter_a_request_and_check_the_model|Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.
-ui.check_the_window_and_local_model|Check the window and local model · |Проверьте окно и модель · 
+ui.check_the_window_and_local_model|Check your connection, model or selected window · |Проверьте окно и модель · 
 ui.check_setup|Check setup · |Проверьте установку · 
 ui.cannot_save_preferences|Cannot save preferences.|Не удалось сохранить.
 ui.worker_disconnected|Worker disconnected.|Нет связи с процессом.
@@ -250,3 +250,20 @@ plan.inspect|Check the target and review this step in Plan. No automatic retry.|
 plan.evidence|Review step activity|Действия текущего шага
 plan.empty|No retained action records for this step. Check the target directly.|Записей об этом шаге нет. Проверьте результат в приложении.
 plan.pause|Pause and review progress|Приостановить и проверить
+setup.other|Gemini or DeepSeek|Gemini или DeepSeek
+desktop.tip|Click to chat · Right-click to dictate|Нажмите для чата · Правая кнопка для диктовки
+desktop.prompt|Type a message, or choose a window for a task.|Введите сообщение или выберите окно для задания.
+desktop.connection|{0}  ·  {1}|{0}  ·  {1}
+desktop.key|Enter session key|Введите ключ сеанса
+desktop.rest|Ready to chat|Готов к чату
+desktop.sleep|Resting|Отдыхаю
+desktop.listen|Listening…|Слушаю…
+desktop.speaking|Speaking…|Говорю…
+desktop.think|Thinking…|Думаю…
+desktop.work|Working…|Работаю…
+desktop.ask|Review needed|Нужно решение
+desktop.done|Reply ready|Ответ готов
+desktop.error|Check details|Проверьте детали
+desktop.stop|Stopped|Остановлено
+desktop.tools|Work with a window|Работа с окном
+desktop.chat|Chat|Чат

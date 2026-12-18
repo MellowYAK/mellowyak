@@ -11,7 +11,7 @@ sealed partial class Yak {
     readonly PasswordBox secret=new PasswordBox { MaxLength=512 };
     readonly StackPanel credentials=new StackPanel { Visibility=Visibility.Collapsed };
     readonly ComboBox inputMode=new ComboBox { ItemsSource=new[]{L("mode.silent"),L("mode.active")},SelectedIndex=0 };
-    readonly Canvas desk=new Canvas { Width=112,Height=46,Visibility=Visibility.Collapsed,IsHitTestVisible=false };
+    readonly Canvas desk=new Canvas { Width=112,Height=46,Margin=new Thickness(0,0,12,0),Visibility=Visibility.Collapsed,IsHitTestVisible=false };
     readonly DispatcherTimer follow=new DispatcherTimer();
     readonly RotateTransform tilt=new RotateTransform();
     Ellipse hand,other,mouse,eyeLeft,eyeRight;
@@ -37,7 +37,7 @@ sealed partial class Yak {
             }
             llama.IsEnabled=provider.SelectedIndex==0;
         };
-        pane.Children.Add(inputMode);
+        targetPanel.Children.Add(inputMode);
         var group=new TransformGroup(); group.Children.Add(breath); group.Children.Add(tilt);
         pet.RenderTransform=group;
         desk.HorizontalAlignment=HorizontalAlignment.Right;
@@ -56,7 +56,7 @@ sealed partial class Yak {
             }
             var p=System.Windows.Forms.Cursor.Position;
             var q=pet.PointFromScreen(new Point(p.X,p.Y));
-            double x=Math.Tanh((q.X-56)/300),y=Math.Tanh((q.Y-56)/250);
+            double x=Math.Tanh((q.X-pet.Width/2)/300),y=Math.Tanh((q.Y-pet.Height/2)/250);
             tilt.Angle=9*x;
             Canvas.SetLeft(eyeLeft,48+3*x);Canvas.SetLeft(eyeRight,61+3*x);
             Canvas.SetTop(eyeLeft,4+3*y);Canvas.SetTop(eyeRight,4+3*y);

@@ -22,13 +22,14 @@ sealed partial class Yak {
         return IntPtr.Zero;
     }
     void Silence(){
+        speakingNow=false;
         if(speaker!=null) try { speaker.SpeakAsyncCancelAll(); } catch(Exception) {}
     }
     void Reply(string text){
         if(speak.IsChecked!=true) return;
         try {
-            if(speaker==null){ speaker=new SpeechSynthesizer(); speaker.VisemeReached+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && speaker.State==SynthesizerState.Speaking && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation){ mood=Mood.Listen; Draw(); stop.IsEnabled=true; } })); }; speaker.SpeakCompleted+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && !openingMic && speaker.State==SynthesizerState.Ready){ mood=Mood.Rest; Draw(); stop.IsEnabled=false; } })); }; }
-            speaker.SpeakAsync(text); stop.IsEnabled=true;
+            if(speaker==null){ speaker=new SpeechSynthesizer(); speaker.VisemeReached+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && speaker.State==SynthesizerState.Speaking && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation){ mood=Mood.Listen; Draw(); stop.IsEnabled=true; } })); }; speaker.SpeakCompleted+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && !openingMic && speaker.State==SynthesizerState.Ready){ speakingNow=false; mood=Mood.Happy; elapsed.Restart(); Draw(); stop.IsEnabled=false; } })); }; }
+            speaker.SpeakAsync(text); speakingNow=true; stop.IsEnabled=true; UpdateBadge(false);
         } catch(Exception) { status.Text+="\n"+L("ui.voice_unavailable"); }
     }
     readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };
@@ -91,7 +92,7 @@ sealed partial class Yak {
         Add(tools,L("ui.call"),delegate { Execute("call"); });
         settings.Children.Add(tools);
         var modes=Row(); modes.Children.Add(vision); modes.Children.Add(browser);
-        pane.Children.Add(modes);
+        targetPanel.Children.Add(modes);
         settings.Children.Add(new TextBlock {Text=L("studio.hotkey")+L("ui.stop"),Margin=new Thickness(5)});
         vision.ToolTip=L("ui.image_may_include_private_data");
         try {

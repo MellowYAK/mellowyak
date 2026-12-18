@@ -24,7 +24,7 @@ sealed partial class Yak {
                     model.Text=a[11];
                     if(Int32.TryParse(a[12],out rank) && rank>=0 && rank<profile.Items.Count) profile.SelectedIndex=rank;
                     if(engine==0) return;
-                    Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session");
+                    Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session"); secret.Focus();
                     return;
                 }
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
@@ -84,7 +84,9 @@ sealed partial class Yak {
         page.Children.Add(new Border {Background=Brushes.White,CornerRadius=new CornerRadius(18),Padding=new Thickness(18),Child=body});
         var report=Copy("setup.tip",14,"#185B57");page.Children.Add(report);
         var footer=Row();page.Children.Add(footer);
-        var engine=new ComboBox {ItemsSource=provider.ItemsSource,SelectedIndex=Math.Max(1,provider.SelectedIndex)};
+        var engine=new ComboBox();
+        for(int i=1;i<provider.Items.Count;i++) engine.Items.Add(provider.Items[i]);
+        engine.SelectedIndex=Math.Max(0,provider.SelectedIndex-1);
         var key=new PasswordBox {MaxLength=512,Padding=new Thickness(7)};
         if(provider.SelectedIndex>0) key.Password=secret.Password;
         var backend=new ComboBox {ItemsSource=new[]{L("setup.ollama"),L("setup.llama")},SelectedIndex=llama.IsChecked==true?1:0};
@@ -116,12 +118,15 @@ sealed partial class Yak {
             intro.Text=L(step==0?"setup.intro":step==2?"setup.saved":cloud?"setup.cloud_help":"setup.local_help");
             if(step==0){
                 report.Text=L("setup.tip");
-                foreach(bool remote in new[]{false,true}){
-                    bool useCloud=remote;
-                    var choice=Add(body,L(remote?"setup.cloud":"setup.local"),delegate {cloud=useCloud;draw(1);});
-                    choice.Background=Ink(remote?"#AD491D":"#115A56");choice.FontSize=18;choice.Height=52;
-                    body.Children.Add(Copy(remote?"setup.api_note":"setup.pc_note",14,"#536563"));
+                body.Children.Add(Copy("setup.api_note",14,"#536563"));
+                for(int i=0;i<3;i++){
+                    int pick=i;
+                    var choice=Add(body,engine.Items[i].ToString(),delegate {cloud=true;engine.SelectedIndex=pick;draw(1);});
+                    choice.Background=Ink(i==1?"#A54615":"#115A56");choice.FontSize=17;choice.Height=45;
                 }
+                Add(body,L("setup.other"),delegate {cloud=true;if(engine.SelectedIndex<3)engine.SelectedIndex=3;draw(1);});
+                Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
+                body.Children.Add(Copy("setup.pc_note",13,"#536563"));
                 Add(footer,L("setup.later"),delegate {win.Close();});return;
             }
             if(step==2){
@@ -163,14 +168,14 @@ sealed partial class Yak {
                 if(!cloud && backend.SelectedIndex==0 && (!Int32.TryParse(ctx.Text,out size)||size<512||size>131072)){report.Text=L("studio.range");return;}
                 busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
                 try {
-                    var result=await SetupJob(python,new {strings=labels,mode=cloud?"probe":"tune",provider=cloud?engine.SelectedIndex:0,
+                    var result=await SetupJob(python,new {strings=labels,mode=cloud?"probe":"tune",provider=cloud?engine.SelectedIndex+1:0,
                         apiKey=cloud?key.Password:"",model=id,llama=!cloud && backend.SelectedIndex==1,context=ctx.Text,profile=rank.SelectedIndex},report);
                     if(!win.IsVisible) return;
                     if(result==L("tune.failed")){report.Text=result;return;}
                     Directory.CreateDirectory(home);
                     File.WriteAllText(Path.Combine(home,"python-path.txt"),python);
                     selectedPython=python;
-                    provider.SelectedIndex=cloud?engine.SelectedIndex:0;
+                    provider.SelectedIndex=cloud?engine.SelectedIndex+1:0;
                     secret.Password=cloud?key.Password:""; model.Text=id;
                     if(!cloud){llama.IsChecked=backend.SelectedIndex==1;profile.SelectedIndex=rank.SelectedIndex;if(backend.SelectedIndex==0)contextSize.Text=ctx.Text;}
                     Save();
