@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.18
+# Hey Yak · Windows companion · 0.1.0-alpha.19
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -67,7 +67,7 @@ Source preview only. Windows build, animation smoothness, resource use and deskt
 
 Chat without window sends text and optional recent dialogue to the selected model without UI Automation or a screenshot. If the private environment is absent, choose an existing trusted python.exe in Settings. This choice is saved in AppData only. UI Automation and vision still need their listed dependencies. The standard setup command requires a Python launcher that resolves -3.12.
 
-Copy tools/YakCompiler to a separate local folder. Start.cmd offers build only (default) or build and publish a GitHub prerelease (option 2, requires an authenticated gh CLI). The compiler clones the configured branch, runs build.cmd and packages only the executable, two Python modules, dependency list and source revision. No dependency installation or automatic tag overwrite. Read PROJECT_HANDOFF.md before continuing development.
+Run [Update.cmd](tools/YakCompiler/Update.cmd) from a downloaded copy to refresh the external compiler in `D:\YAKCOMPILER\HEYYAK`. The updater clones main, backs up compiler files, preserves output preferences and leaves Builds intact. Open Start.cmd in that directory. Press Enter twice for local ZIP and folder with the default settings. Publishing is a separate explicit choice. See [compiler instructions](tools/YakCompiler/README.md).
 
 ## Alpha 7
 

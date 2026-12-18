@@ -94,8 +94,7 @@ sealed partial class Yak {
         var name=new ComboBox {IsEditable=true,Text=provider.SelectedIndex==0?model.Text:savedLocal??""};
         var cloudName=new ComboBox {IsEditable=true,Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
         var ctx=new TextBox {Text=contextSize.Text,Padding=new Thickness(7)};
-        var python=Path.Combine(home,@"runtime\Scripts\python.exe");
-        if(File.Exists(selectedPython)) python=selectedPython;
+        var python=PythonPath();
         var path=Copy("setup.python",12,"#605849");
         Action pathText=delegate {path.Text=File.Exists(python)?python:L("setup.python");};
         pathText();
@@ -187,8 +186,10 @@ sealed partial class Yak {
                     if(!win.IsVisible) return;
                     if(result==L("tune.failed")){report.Text=result;return;}
                     Directory.CreateDirectory(home);
-                    File.WriteAllText(Path.Combine(home,"python-path.txt"),python);
-                    selectedPython=python;
+                    if(!String.Equals(python,BundledPython,StringComparison.OrdinalIgnoreCase)){
+                        File.WriteAllText(Path.Combine(home,"python-path.txt"),python);
+                        selectedPython=python;
+                    }
                     provider.SelectedIndex=cloud?engine.SelectedIndex+1:0;
                     secret.Password=cloud?key.Password:""; model.Text=id;
                     if(!cloud){llama.IsChecked=backend.SelectedIndex==1;profile.SelectedIndex=rank.SelectedIndex;if(backend.SelectedIndex==0)contextSize.Text=ctx.Text;}

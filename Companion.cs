@@ -347,8 +347,7 @@ sealed partial class Yak : Window {
         if(mode=="selectTab" && (readOnlyMode.IsChecked==true || tabList.SelectedItem==null)){status.Text=L("tab.required");return;}
         var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
-        var python=Path.Combine(home,@"runtime\Scripts\python.exe");
-        if(File.Exists(selectedPython)) python=selectedPython;
+        var python=PythonPath();
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
             settings.Visibility=Visibility.Visible; status.Text=L("ui.choose_trusted_python_3_12"); return;
         }

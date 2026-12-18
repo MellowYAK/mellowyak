@@ -115,7 +115,7 @@ sealed partial class Yak {
     }
     void Archive(){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
-        var python=File.Exists(selectedPython)?selectedPython:Path.Combine(home,@"runtime\Scripts\python.exe");
+        var python=PythonPath();
         StopWake();showingSetup=true;
         var win=new Window {Owner=this,Title=L("chat.archive"),Width=490,Height=540,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         var panel=new StackPanel {Margin=new Thickness(14)};

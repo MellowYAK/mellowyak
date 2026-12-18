@@ -1,1 +1,6 @@
-{"repository":"MellowYAK/mellowyak","branch":"main","open_output":true}
+{
+  "repository": "MellowYAK/mellowyak",
+  "branch": "main",
+  "open_output": true,
+  "output_format": "zip"
+}

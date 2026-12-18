@@ -54,6 +54,12 @@ sealed partial class Yak {
     }
     readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };
     string selectedPython="";
+    string BundledPython {get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Python","python.exe");}}
+    string PythonPath(){
+        if(File.Exists(selectedPython))return selectedPython;
+        if(File.Exists(BundledPython))return BundledPython;
+        return Path.Combine(home,@"runtime\Scripts\python.exe");
+    }
     readonly ComboBox profile=new ComboBox { ItemsSource=new[]{L("tune.balance"),L("tune.speed"),L("tune.quality"),L("tune.context"),L("tune.resources")},SelectedIndex=0 };
     void Studio(){
         var checks=Row();
