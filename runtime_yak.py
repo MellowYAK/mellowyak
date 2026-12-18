@@ -107,6 +107,32 @@ def suggested(goal):
     score,steps=max(((len(words & set(g.casefold().split()))/max(1,len(words | set(g.casefold().split()))),s) for g,s in patterns),default=(0,"[]"))
     return json.loads(steps) if score>=0.6 else []
 
+def recall_chat(question):
+    # Rank earlier examples by inverse frequency and shared context within this scope.
+    import math,re
+    from collections import Counter
+    rows=recent(60)
+    if len(rows)<=3:
+        return rows
+    def terms(text):
+        return set(re.findall(r"\w{3,}",text.casefold())) 
+    bags=[terms(a+" "+b[:600]) for a,b in rows]
+    query=terms(question)
+    counts=Counter(t for bag in bags for t in bag)
+    def weight(t):
+        return math.log((len(rows)+1)/(counts[t]+1))
+    related=Counter()
+    for bag in bags:
+        if query & bag:
+            related.update(bag-query)
+    context={t for t,n in related.items() if n>=2 and counts[t]<=len(rows)/2}
+    def score(i):
+        bag=bags[i]
+        return (sum(weight(t) for t in bag&query)+.15*sum(weight(t) for t in bag&context))/math.sqrt(1+len(bag))
+    best=max(range(len(rows)-2),key=score)
+    return [rows[best] if score(best)>0 else rows[-3]]+rows[-2:]
+
+
 def recent(n=3):
     with db() as c:
         return list(reversed(c.execute("SELECT goal,answer FROM turns WHERE scope=? ORDER BY id DESC LIMIT ?",(scope,n)).fetchall()))
@@ -158,14 +184,29 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.16"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.18"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
-    tools,_=rpc("tools/list",{},sid)
-    names=[t["name"] for t in tools["tools"]]
+    available={}
+    cursor=None
+    visited=set()
+    for _ in range(8):
+        tools,_=rpc("tools/list",{"cursor":cursor} if cursor else {},sid)
+        for item in tools["tools"]:
+            name=item["name"]
+            if not isinstance(name,str) or not name.isprintable() or name in available:
+                raise ValueError("Tool name")
+            available[name]=item.get("inputSchema",{})
+        cursor=tools.get("nextCursor")
+        if not cursor:
+            break
+        if cursor in visited:
+            raise ValueError("Cursor")
+        visited.add(cursor)
+    names=list(available)
     if method=="list":
-        return "\n".join(names) or tr("tools.none")
+        return "\n\n".join(name+"\n"+json.dumps(schema,ensure_ascii=False)[:1200] for name,schema in available.items())[:30000] or tr("tools.none")
     if req["readOnly"] or params["name"] not in names or not isinstance(params["arguments"],dict):
         raise ValueError("Tool unavailable")
     detail=json.dumps(params,ensure_ascii=True,sort_keys=True)
@@ -182,6 +223,8 @@ def mcp(req,method,params,emit,read):
 
 def utility(req,emit,read):
     mode=req["mode"]
+    if mode=="catalog":
+        return catalog(req)
     if mode=="probe":
         result=chat(req,[dict(role="system",content="Return a JSON object."),dict(role="user",content='Reply only with JSON {"ok":true}')])
         if json.loads(result).get("ok") is not True:
@@ -239,6 +282,20 @@ def utility(req,emit,read):
             rows=c.execute("SELECT id,stamp,action,task,step,status FROM effects WHERE task=? ORDER BY step",
                            (uuid.UUID(req["checkpoint"]).hex,)).fetchall()
         return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in rows) or tr("plan.empty")
+    if mode in ("archive","revise","eraseTurn"):
+        with db() as c:
+            if mode!="archive":
+                c.execute("DELETE FROM patterns WHERE goal=? AND scope IN (SELECT scope FROM turns WHERE id=? AND goal=? AND answer=?)",
+                          (req["oldGoal"],req["rowId"],req["oldGoal"],req["oldReply"]))
+            if mode=="eraseTurn":
+                c.execute("DELETE FROM turns WHERE id=? AND goal=? AND answer=?",(req["rowId"],req["oldGoal"],req["oldReply"]))
+            if mode=="revise":
+                c.execute("UPDATE turns SET goal=?,answer=? WHERE id=? AND goal=? AND answer=?",
+                          (req["newGoal"],req["newReply"],req["rowId"],req["oldGoal"],req["oldReply"]))
+            if mode!="archive" and c.execute("SELECT changes()").fetchone()[0]!=1:
+                raise ValueError()
+            return json.dumps([dict(id=i,goal=g,reply=a) for i,g,a in c.execute(
+                "SELECT id,goal,answer FROM turns ORDER BY id DESC LIMIT 100")],ensure_ascii=False)
     if mode=="history":
         with db() as c:
             turns=c.execute("SELECT goal,answer FROM turns ORDER BY id DESC LIMIT 20").fetchall()
@@ -255,7 +312,72 @@ def utility(req,emit,read):
         return mcp(req,"call",dict(name=obj["name"],arguments=obj.get("arguments",{})),emit,read)
     raise ValueError("mode")
 
-def cloud(req,messages):
+def catalog(req):
+    provider=req["provider"]
+    url={1:"https://api.openai.com/v1/models",2:"https://api.anthropic.com/v1/models?limit=100",
+         3:"https://openrouter.ai/api/v1/models"}[provider]
+    key=req["apiKey"].strip()
+    if not key or not key.isascii() or not key.isprintable():
+        raise ValueError()
+    headers={"x-api-key":key,"anthropic-version":"2023-06-01"} if provider==2 else {"Authorization":"Bearer "+key}
+    with http.open(urllib.request.Request(url,headers=headers),timeout=25) as response:
+        rows=json.loads(response.read(8388608))["data"]
+    names=sorted({r["id"] for r in rows if isinstance(r.get("id"),str) and r["id"].isprintable() and len(r["id"])<256})
+    if not names:
+        raise ValueError()
+    return json.dumps(names[:3000])
+
+
+def stream_reply(response,provider,emit):
+    # Never repeat a paid request after receiving a partial response.
+    parts=[]
+    usage={}
+    done=False
+    total=0
+    last=0
+    for raw in response:
+        total+=len(raw)
+        if total>4194304:
+            raise ValueError()
+        if not raw.startswith(b"data:"):
+            continue
+        data=raw[5:].strip()
+        if data==b"[DONE]":
+            done=True
+            break
+        if not data:
+            continue
+        event=json.loads(data)
+        if "error" in event:
+            raise ValueError()
+        usage.update(event.get("message",{}).get("usage") or {})
+        usage.update(event.get("usage") or {})
+        if provider==2:
+            if event.get("type")=="message_stop":
+                done=True
+                break
+            delta=event.get("delta",{}).get("text")
+        else:
+            choices=event.get("choices") or []
+            delta=choices[0].get("delta",{}).get("content") if choices else None
+        if isinstance(delta,str) and delta:
+            parts.append(delta)
+            if time.monotonic()-last>.075:
+                emit("partial","".join(parts)[:16000])
+                last=time.monotonic()
+    if not done:
+        raise ValueError()
+    report_usage(usage,emit)
+    return "".join(parts).strip()
+
+
+def report_usage(u,emit):
+    if u:
+        emit("usage",tr("chat.usage",u.get("prompt_tokens",u.get("input_tokens","?")),
+            u.get("completion_tokens",u.get("output_tokens","?")),u.get("cost",tr("chat.unknown"))))
+
+
+def cloud(req,messages,emit=None):
     provider=req["provider"]
     endpoint={1:"https://api.openai.com/v1/chat/completions",
               2:"https://api.anthropic.com/v1/messages",
@@ -278,13 +400,24 @@ def cloud(req,messages):
     else:
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
+    if emit:
+        body.pop("response_format",None)
+        body["stream"]=True
+        if provider in (1,3):
+            body["stream_options"]={"include_usage":True}
     post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
     with http.open(post,timeout=65) as response:
+        if emit and response.headers.get_content_type()!="application/json":
+            return stream_reply(response,provider,emit)
         obj=json.loads(response.read(4194304))
+    if emit:
+        report_usage(obj.get("usage"),emit)
     if provider==2:
         result=next(p["text"] for p in obj["content"] if p["type"]=="text")
     else:
         result=obj["choices"][0]["message"]["content"]
+    if emit:
+        return result.strip()
     return result.strip().removeprefix("```json").removesuffix("```").strip()
 
 def tune(req,emit):

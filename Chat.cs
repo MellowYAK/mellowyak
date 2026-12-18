@@ -1,0 +1,199 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
+using System;
+using System.IO;
+using System.Text;
+using System.Security.Cryptography;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+
+sealed partial class Yak {
+    readonly StackPanel thread=new StackPanel();
+    readonly ScrollViewer feed=new ScrollViewer {MaxHeight=215,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    readonly TextBlock fileLabel=new TextBlock {MaxWidth=160,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+    readonly ComboBox tone=new ComboBox {ItemsSource=new[]{L("chat.normal"),L("chat.pro"),L("chat.warm"),L("chat.fun"),L("chat.short")},SelectedIndex=0};
+    readonly CheckBox preview=Option("chat.preview");
+    readonly Popup bubble=new Popup {Placement=PlacementMode.Top,AllowsTransparency=true};
+    readonly DispatcherTimer dismiss=new DispatcherTimer {Interval=TimeSpan.FromSeconds(9)};
+    TextBlock pendingText;
+    string document="",photo="",usage="",conversation="";
+    string KeyPath(int id){return Path.Combine(home,"provider-"+id+".bin");}
+    byte[] Entropy(int id){return Encoding.UTF8.GetBytes("HeyYak/provider/"+id);}
+    string ReadKey(int id){
+        try{
+            if(id>0 && File.Exists(KeyPath(id)))
+                return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(KeyPath(id)),Entropy(id),DataProtectionScope.CurrentUser));
+        }catch(Exception){status.Text=L("chat.keyError");}
+        return "";
+    }
+    void Vault(bool remove){
+        int id=provider.SelectedIndex;
+        if(id<=0)return;
+        try{
+            if(remove){File.Delete(KeyPath(id));secret.Clear();status.Text=L("chat.removed");return;}
+            if(String.IsNullOrWhiteSpace(secret.Password)){status.Text=L("setup.session");return;}
+            Directory.CreateDirectory(home);
+            var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(secret.Password),Entropy(id),DataProtectionScope.CurrentUser);
+            File.WriteAllBytes(KeyPath(id),bytes);status.Text=L("chat.stored");
+        }catch(Exception){status.Text=L("chat.keyError");}
+    }
+    void Detach(){document=photo=fileLabel.Text="";}
+    void Attach(string path){
+        if(child!=null || showingSetup || speech!=null || openingMic)return;
+        Open();Detach();
+        try{
+            var info=new FileInfo(path);
+            if(info.Length<1 || info.Length>4194304)throw new InvalidDataException();
+            var ext=info.Extension.ToLowerInvariant();
+            if(ext==".txt" || ext==".md" || ext==".csv" || ext==".json"){
+                if(info.Length>65536)throw new InvalidDataException();
+                document=File.ReadAllText(path,new UTF8Encoding(false,true));
+                if(String.IsNullOrWhiteSpace(document))throw new InvalidDataException();
+            }else if(ext==".png" || ext==".jpg" || ext==".jpeg"){
+                using(var stream=File.OpenRead(path)){
+                    var decoder=BitmapDecoder.Create(stream,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
+                    var frame=decoder.Frames[0];
+                    if((long)frame.PixelWidth*frame.PixelHeight>24000000)throw new InvalidDataException();
+                    double scale=Math.Min(1,1440.0/Math.Max(frame.PixelWidth,frame.PixelHeight));
+                    var jpg=new JpegBitmapEncoder {QualityLevel=82};
+                    jpg.Frames.Add(BitmapFrame.Create(new TransformedBitmap(frame,new ScaleTransform(scale,scale))));
+                    using(var mem=new MemoryStream()){
+                        jpg.Save(mem);
+                        if(mem.Length>1100000)throw new InvalidDataException();
+                        photo=Convert.ToBase64String(mem.ToArray());
+                    }
+                }
+            }else throw new InvalidDataException();
+            fileLabel.Text=info.Name; windows.SelectedIndex=-1;status.Text=L("chat.attached");
+        }catch(Exception){Detach();status.Text=L("chat.badFile");}
+    }
+    TextBlock Turn(string name,string text,bool user){
+        var line=new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Foreground=user?Brushes.White:Ink("#173B40")};
+        var stack=new StackPanel();
+        stack.Children.Add(new TextBlock {Text=name,FontWeight=FontWeights.Bold,TextWrapping=TextWrapping.Wrap,Foreground=line.Foreground,Margin=new Thickness(0,0,0,4)});
+        stack.Children.Add(line);
+        thread.Children.Add(new Border {Child=stack,CornerRadius=new CornerRadius(14),Padding=new Thickness(12,8,12,8),
+            Margin=new Thickness(3),MaxWidth=310,HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left,
+            Background=user?Ink("#14605A"):Brushes.White});
+        while(thread.Children.Count>60)thread.Children.RemoveAt(0);
+        feed.ScrollToEnd();return line;
+    }
+    void BeginChat(){
+        usage="";bubble.IsOpen=false;
+        Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);
+        pendingText=Turn(provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
+    }
+    void EndChat(string answer){
+        if(pendingText==null)return;
+        pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):answer+(usage==""?"":Environment.NewLine+usage);
+        pendingText=null;feed.ScrollToEnd();
+        if(answer==null)return;
+        input.Clear();Detach();
+        if(preview.IsChecked==true && !card.IsVisible && IsVisible){
+            var label=new TextBlock {Text=answer,MaxWidth=245,MaxHeight=104,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis};
+            bubble.Child=new Border {Background=Brushes.White,Padding=new Thickness(12),CornerRadius=new CornerRadius(15),Child=label};
+            label.MouseLeftButtonUp+=delegate {Open();};
+            bubble.IsOpen=true;dismiss.Stop();dismiss.Start();
+        }
+    }
+    void NewChat(){
+        if(child!=null || speech!=null || openingMic)return;
+        thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;
+        conversation=Guid.NewGuid().ToString("N");Open();status.Text=L("desktop.prompt");
+    }
+    void MenuAction(ContextMenu menu,string key,Action action){
+        var entry=new MenuItem {Header=L(key)};
+        entry.Click+=delegate {if(child==null && !showingSetup && !openingMic && speech==null)action();};menu.Items.Add(entry);
+    }
+    public sealed class ArchivedTurn {
+        public long id {get;set;}
+        public string goal {get;set;}
+        public string reply {get;set;}
+    }
+    void Archive(){
+        if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
+        var python=File.Exists(selectedPython)?selectedPython:Path.Combine(home,@"runtime\Scripts\python.exe");
+        StopWake();showingSetup=true;
+        var win=new Window {Owner=this,Title=L("chat.archive"),Width=490,Height=540,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var panel=new StackPanel {Margin=new Thickness(14)};
+        win.Content=new ScrollViewer {Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var pick=new ComboBox {DisplayMemberPath="goal"};
+        var goal=new TextBox {MaxLength=1600,Height=76,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var reply=new TextBox {MaxLength=5000,Height=225,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var report=new TextBlock {TextWrapping=TextWrapping.Wrap};
+        panel.Children.Add(pick);panel.Children.Add(goal);panel.Children.Add(reply);
+        var actions=Row();panel.Children.Add(actions);panel.Children.Add(report);
+        pick.SelectionChanged+=delegate {
+            var t=pick.SelectedItem as ArchivedTurn;
+            goal.Text=t==null?"":t.goal;reply.Text=t==null?"":t.reply;
+        };
+        Func<string,System.Threading.Tasks.Task> refresh=async delegate(string mode){
+            var t=pick.SelectedItem as ArchivedTurn;
+            if(mode!="archive" && (t==null || MessageBox.Show(win,L("chat.change"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes))return;
+            panel.IsEnabled=false;report.Text=L("task.wait");
+            try{
+                string raw=await SetupJob(python,new {strings=labels,apiKey="",mode=mode,rowId=t==null?0:t.id,oldGoal=t==null?"":t.goal,
+                    oldReply=t==null?"":t.reply,newGoal=goal.Text,newReply=reply.Text},report);
+                var rows=json.Deserialize<ArchivedTurn[]>(raw);
+                pick.ItemsSource=rows;pick.SelectedIndex=rows.Length==0?-1:0;
+                report.Text=String.Format(L("chat.count"),rows.Length);
+                if(mode!="archive"){thread.Children.Clear();bubble.IsOpen=false;}
+            }catch(Exception){report.Text=L("chat.failed");}
+            finally{panel.IsEnabled=true;}
+        };
+        Add(actions,L("ui.save"),async delegate {await refresh("revise");});
+        Add(actions,L("chat.delete"),async delegate {await refresh("eraseTurn");});
+        Add(actions,L("chat.export"),delegate {
+            try{
+                Directory.CreateDirectory(home);
+                var path=Path.Combine(home,"history-"+Guid.NewGuid().ToString("N")+".json");
+                File.WriteAllText(path,json.Serialize(pick.ItemsSource));report.Text=path;
+            }catch(Exception){report.Text=L("chat.failed");}
+        });
+        win.Loaded+=async delegate {await refresh("archive");};
+        try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
+    }
+    bool oneSnapshot;
+    void ChatPanel(){
+        bubble.PlacementTarget=pet;
+        dismiss.Tick+=delegate {bubble.IsOpen=false;dismiss.Stop();};
+        Closed+=delegate {dismiss.Stop();bubble.IsOpen=false;};
+        IsVisibleChanged+=delegate {if(!IsVisible)bubble.IsOpen=false;};
+        feed.Content=thread;pane.Children.Add(feed);
+        var bar=Row();pane.Children.Add(bar);
+        Add(bar,L("chat.new"),NewChat);
+        Add(bar,L("chat.attach"),delegate {
+            if(child!=null)return;
+            var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("chat.files")+"|*.txt;*.md;*.csv;*.json;*.png;*.jpg;*.jpeg"};
+            if(pick.ShowDialog(this)==true)Attach(pick.FileName);
+        });
+        bar.Children.Add(fileLabel);Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
+        var vault=Row();credentials.Children.Add(vault);
+        Add(vault,L("chat.store"),delegate {Vault(false);});
+        Add(vault,L("chat.remove"),delegate {Vault(true);});
+        Add(settings,L("chat.archive"),Archive);
+        settings.Children.Insert(0,preview);settings.Children.Insert(0,tone);
+        secret.PasswordChanged+=delegate {thread.Children.Clear();bubble.IsOpen=false;};
+        model.TextChanged+=delegate {thread.Children.Clear();bubble.IsOpen=false;};
+        AllowDrop=true;
+        PreviewDragOver+=delegate(object sender,DragEventArgs e){
+            e.Effects=child==null && e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;
+        };
+        PreviewDrop+=delegate(object sender,DragEventArgs e){
+            e.Handled=true;
+            var files=e.Data.GetData(DataFormats.FileDrop) as string[];
+            if(files!=null && files.Length==1)Attach(files[0]);
+            else status.Text=L("chat.badFile");
+        };
+        var menu=new ContextMenu();pet.ContextMenu=menu;
+        MenuAction(menu,"chat.new",NewChat);
+        MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
+        MenuAction(menu,"chat.capture",delegate {Open();targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
+        MenuAction(menu,"chat.tasks",delegate {Open();planPanel.IsExpanded=true;planPanel.BringIntoView();});
+        MenuAction(menu,"ui.settings",delegate {Open();settings.Visibility=Visibility.Visible;});
+        MenuAction(menu,"ui.hide",HideIdle);
+    }
+}

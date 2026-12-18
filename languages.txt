@@ -35,7 +35,7 @@ ui.worker_disconnected|Worker disconnected.|Нет связи с процесс�
 ui.could_not_stop_worker_check_the_target|Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
 ui.read_only|Read only|Только чтение
 ui.change_blocked_in_read_only_mode|Change blocked in read-only mode.|Изменение запрещено в режиме чтения.
-ui.stopped_at_six_changes_check_progress|Stopped at six changes. Check progress.|Лимит в шесть действий. Проверьте результат.
+ui.stopped_at_six_changes_check_progress|Task limit reached. Check progress.|Достигнут лимит задания. Проверьте результат.
 ui.stopped_to_avoid_repeating_a_step|Stopped to avoid repeating a step.|Остановлено во избежание повтора.
 ui.target_changed_refresh|Target changed. Refresh.|Цель изменилась. Обновите.
 ui.model_reply|Model reply|Ответ модели
@@ -113,7 +113,7 @@ provider.router|OpenRouter|OpenRouter
 provider.gemini|Google · Gemini|Google · Gemini
 provider.deepseek|DeepSeek|DeepSeek
 provider.model|Model ID|Идентификатор модели
-provider.key|API key (session only)|Ключ API (только сеанс)
+provider.key|API key|Ключ API
 provider.confirm|Send this request to {0}? Data for this task includes {1}. Up to seven model calls may be billed.|Отправить запрос в {0}? Данные задания: {1}. Возможна оплата до семи запросов.
 provider.goal|request text|текст запроса
 provider.controls|visible controls and their values|видимые элементы и их значения
@@ -173,7 +173,7 @@ setup.cloud|Cloud API|Облачный API
 setup.pc_note|Choose a running local model. Yak compares settings and saves the best valid result.|Выберите запущенную локальную модель. Як сравнит настройки и сохранит лучший подходящий вариант.
 setup.api_note|Use your own key with GPT, Claude, OpenRouter, Gemini or DeepSeek.|Используйте свой ключ для GPT, Claude, OpenRouter, Gemini или DeepSeek.
 setup.local_help|Start Ollama or llama.cpp first. Ollama compares CPU settings. For llama.cpp, Yak compares prompt caching only.|Сначала запустите Ollama или llama.cpp. Для Ollama сравниваются настройки процессора, для llama.cpp только кэширование запросов.
-setup.cloud_help|Test and save sends one short JSON check to the provider. It may cost money. Your key stays in memory for this session.|Проверка отправит один короткий запрос JSON провайдеру. Возможна плата. Ключ хранится в памяти до конца сеанса.
+setup.cloud_help|Load models with your key or enter an ID. Testing may cost money. To keep a key, save it separately in Settings.|Загрузите модели с ключом или введите ID. Проверка может быть платной. Ключ сохраняется отдельно в настройках.
 setup.engine|Inference engine|Движок
 setup.provider|Provider|Провайдер
 setup.model|Selected model|Выбранная модель
@@ -251,7 +251,7 @@ plan.evidence|Review step activity|Действия текущего шага
 plan.empty|No retained action records for this step. Check the target directly.|Записей об этом шаге нет. Проверьте результат в приложении.
 plan.pause|Pause and review progress|Приостановить и проверить
 setup.other|Gemini or DeepSeek|Gemini или DeepSeek
-desktop.tip|Drag to move · Click to chat · Right-click to dictate|Перетащите для перемещения · Клик для чата · Правая кнопка для диктовки
+desktop.tip|Drag to move · Click to chat · Right-click for menu|Перетащите для перемещения · Клик для чата · Правая кнопка для меню
 desktop.prompt|Type a message, or choose a window for a task.|Введите сообщение или выберите окно для задания.
 desktop.connection|{0}  ·  {1}|{0}  ·  {1}
 desktop.key|Enter session key|Введите ключ сеанса
@@ -270,3 +270,46 @@ desktop.chat|Chat|Чат
 pet.classic|Use original sprite artwork|Использовать исходную графику
 pet.size|Companion size|Размер персонажа
 pet.reset|Reset size and position|Сбросить размер и положение
+chat.normal|Default tone|Обычный тон
+chat.pro|Professional|Деловой
+chat.warm|Friendly|Дружелюбный
+chat.fun|Playful|С юмором
+chat.short|Concise|Краткий
+chat.preview|Show reply previews above the yak|Показывать ответы над яком
+chat.keyError|Could not access the protected key.|Не удалось получить доступ к защищённому ключу.
+chat.stored|Key saved for this Windows user.|Ключ сохранён для этого пользователя Windows.
+chat.removed|Key removed.|Ключ удалён.
+chat.store|Save encrypted key|Сохранить ключ
+chat.remove|Remove key|Удалить ключ
+chat.attached|Attachment ready. Enter your question.|Файл добавлен. Введите вопрос.
+chat.badFile|Choose one UTF-8 text file up to 64 KiB or a PNG/JPEG up to 4 MiB. Try a smaller image.|Выберите один текстовый файл UTF-8 до 64 КиБ или PNG/JPEG до 4 МиБ. Попробуйте уменьшить изображение.
+chat.chatOnly|Use chat for attachments. Images require OpenAI, Claude or OpenRouter.|Для файлов используйте чат. Изображения требуют OpenAI, Claude или OpenRouter.
+chat.you|You|Вы
+chat.interrupted|Interrupted · incomplete reply|Прервано · неполный ответ
+chat.new|New chat|Новый чат
+chat.attach|Attach|Файл
+chat.detach|×|×
+chat.files|Text and images|Текст и изображения
+chat.capture|Include window image in next task|Добавить снимок окна к заданию
+chat.tasks|Task board|Задания
+chat.fileContent|attachment contents|содержимое файла
+chat.catalog|Load models from provider|Загрузить список моделей
+chat.manual|Enter a key for OpenAI, Claude or OpenRouter. Other providers require a manual model ID.|Введите ключ OpenAI, Claude или OpenRouter. Для остальных моделей введите ID вручную.
+chat.usage|Tokens in {0} · out {1} · reported cost {2}|Токены на входе {0} · на выходе {1} · стоимость {2}
+chat.unknown|unavailable|нет данных
+chat.wake|Listen for “Hey Yak” this session|Слушать «Hey Yak» в этом сеансе
+chat.rest|Hide idle yak during fullscreen apps|Скрывать яка в полноэкранном режиме
+chat.skills|Saved instructions|Сохранённые инструкции
+chat.recall|Use|Выбрать
+chat.delete|Delete|Удалить
+chat.name|Name|Название
+chat.voiceError|Select an English Windows recognizer for Hey Yak.|Выберите английское распознавание речи Windows для Hey Yak.
+chat.saved|Saved locally.|Сохранено локально.
+chat.failed|Check the name and request, or local storage.|Проверьте название, запрос и доступ к хранилищу.
+chat.wakePhrase|Hey Yak|Hey Yak
+chat.page|Select one visible browser document with a readable web address, or turn off browser mode.|Выберите один открытый документ с доступным адресом сайта или отключите режим браузера.
+chat.archive|Manage local history|Управление историей
+chat.change|Change this saved turn? This affects future recall.|Изменить эту запись? Это повлияет на будущие ответы.
+chat.export|Export JSON|Экспорт JSON
+chat.count|{0} saved exchanges across profiles. Exports are plain JSON in AppData.|Сохранено диалогов во всех профилях: {0}. Экспорт в AppData в открытом формате JSON.
+chat.replan|Refreshing controls after an invalid proposal|Обновление элементов после некорректного предложения

@@ -24,7 +24,7 @@ sealed partial class Yak {
                     model.Text=a[11];
                     if(Int32.TryParse(a[12],out rank) && rank>=0 && rank<profile.Items.Count) profile.SelectedIndex=rank;
                     if(engine==0) return;
-                    Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session"); secret.Focus();
+                    if(secret.Password.Length==0){Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session"); secret.Focus();}
                     return;
                 }
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
@@ -66,7 +66,7 @@ sealed partial class Yak {
     }
     void ShowSetup(){
         if(showingSetup || child!=null || loading || speech!=null || openingMic) return;
-        showingSetup=true;
+        StopWake();showingSetup=true;
         var win=new Window {Owner=this,Title=L("setup.open"),Width=Math.Min(560,SystemParameters.WorkArea.Width),
             Height=Math.Min(710,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,
             Background=Ink("#FFF9EF"),FontFamily=FontFamily,ResizeMode=ResizeMode.CanResize,Topmost=true};
@@ -88,18 +88,18 @@ sealed partial class Yak {
         for(int i=1;i<provider.Items.Count;i++) engine.Items.Add(provider.Items[i]);
         engine.SelectedIndex=Math.Max(0,provider.SelectedIndex-1);
         var key=new PasswordBox {MaxLength=512,Padding=new Thickness(7)};
-        if(provider.SelectedIndex>0) key.Password=secret.Password;
+        key.Password=provider.SelectedIndex>0?secret.Password:ReadKey(1);
         var backend=new ComboBox {ItemsSource=new[]{L("setup.ollama"),L("setup.llama")},SelectedIndex=llama.IsChecked==true?1:0};
         var rank=new ComboBox {ItemsSource=profile.ItemsSource,SelectedIndex=profile.SelectedIndex};
         var name=new ComboBox {IsEditable=true,Text=provider.SelectedIndex==0?model.Text:savedLocal??""};
-        var cloudName=new TextBox {Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
+        var cloudName=new ComboBox {IsEditable=true,Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
         var ctx=new TextBox {Text=contextSize.Text,Padding=new Thickness(7)};
         var python=Path.Combine(home,@"runtime\Scripts\python.exe");
         if(File.Exists(selectedPython)) python=selectedPython;
         var path=Copy("setup.python",12,"#605849");
         Action pathText=delegate {path.Text=File.Exists(python)?python:L("setup.python");};
         pathText();
-        engine.SelectionChanged+=delegate {key.Clear();cloudName.Clear();};
+        engine.SelectionChanged+=delegate {key.Password=ReadKey(engine.SelectedIndex+1);cloudName.ItemsSource=null;cloudName.Text="";};
         backend.SelectionChanged+=delegate {name.ItemsSource=null;name.Text="";rank.Visibility=ctx.Visibility=backend.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;};
         bool cloud=false;
         Action<bool> busy=delegate(bool on){body.IsEnabled=!on;footer.IsEnabled=!on;};
@@ -136,7 +136,21 @@ sealed partial class Yak {
             }
             report.Text="";
             if(cloud){
-                field("setup.provider",engine);field("provider.model",cloudName);field("provider.key",key);
+                field("setup.provider",engine);field("provider.key",key);
+                Add(body,L("chat.catalog"),async delegate {
+                    if(engine.SelectedIndex<0 || engine.SelectedIndex>2 || key.Password.Length==0){report.Text=L("chat.manual");return;}
+                    if(!File.Exists(python)){report.Text=L("setup.python");return;}
+                    busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
+                    bool loaded=false;
+                    try{
+                        string result=await SetupJob(python,new {strings=labels,mode="catalog",provider=engine.SelectedIndex+1,apiKey=key.Password},report);
+                        var ids=json.Deserialize<string[]>(result);
+                        cloudName.ItemsSource=ids;report.Text=String.Format(L("ready.count"),ids.Length);loaded=true;
+                    }catch(Exception){report.Text=L("setup.failed");}
+                    finally{busy(false);cancel.Visibility=Visibility.Collapsed;}
+                    if(loaded && win.IsVisible)cloudName.IsDropDownOpen=true;
+                });
+                field("provider.model",cloudName);
             } else {
                 field("setup.engine",backend);field("provider.model",name);
                 Add(body,L("ui.models"),async delegate {

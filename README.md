@@ -1,6 +1,16 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.16
+# Hey Yak · Windows companion · 0.1.0-alpha.18
 
-A small animated yak beside the Windows taskbar. Click to type, right-click to dictate, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+
+## Chat, privacy and shortcuts
+
+- Use the setup wizard to load a provider catalog with an API key, or enter a compatible model ID manually. OpenAI, Claude and OpenRouter support incremental chat replies. Other adapters use complete replies. Token counts and cost appear only when reported. No price estimates or background requests.
+- In Settings, save or remove a provider key for the current Windows account. DPAPI files live in the companion's LocalAppData folder. Deleting a local key does not revoke it at the provider.
+- Drop one TXT, Markdown, CSV or JSON file (UTF-8, 64 KiB) or PNG/JPEG (4 MiB, 24 megapixels) onto the yak. Images are resized to 1440 pixels on the long edge and converted to JPEG up to 1.1 MB. Enter a question and approve the contents for cloud chat. Choose an image-capable model on one of the three streaming providers. Attachment exchanges stay out of saved history. Remove private information first.
+- New chat creates a separate recall scope. Enable Remember chat for contextual follow-ups. Manage local history edits or exports up to 100 retained exchanges across profiles. JSON exports are plain files in LocalAppData and remain after clearing history. Saved instructions are independent encrypted templates. Loading a template only fills the editor.
+- Right-click for dictation, tasks, settings or window-image mode. A window image is taken during a window request. Review the selected window before sending. Short reply previews above the folded yak are opt-in and visible to anyone viewing the screen.
+- Settings offers response tone, fullscreen hiding and optional local microphone listening for Hey Yak. Select an installed English Windows recognizer. The wake phrase starts dictation only with an empty draft. Review the transcription before sending. Stop disables wake listening.
+- Browser tasks require one accessible HTTP(S) document. Keep its URL and window stable. Use the separate tab controls to change tabs. Local MCP tool discovery includes bounded pagination and input schema previews.
 
 ## Desktop controls
 
@@ -14,7 +24,7 @@ During an active window task the yak leans toward the pointer. Clicks and typing
 
 ## Desktop chat
 
-Choose OpenAI, Claude or OpenRouter directly in setup. Gemini, DeepSeek and local inference remain available. Select the provider strip to reopen setup. Keys stay in memory for the session.
+Choose OpenAI, Claude or OpenRouter directly in setup. Gemini, DeepSeek and local inference remain available. Select the provider strip to reopen setup. Keys are session-only unless explicitly saved with Windows user protection.
 
 Press Enter to chat. Expand **Work with a window** and select a target to send a window task. Folding this section clears the selection. Use the minus button to keep only the companion and its status visible during a request. Click the yak or status to reopen. Stop remains available during work. Approval requests reopen the panel. The compact status never shows response text.
 
@@ -61,7 +71,7 @@ Copy tools/YakCompiler to a separate local folder. Start.cmd offers build only (
 
 ## Alpha 7
 
-**Providers.** Choose Local, OpenAI, Anthropic, OpenRouter, Gemini or DeepSeek in Settings. Enter a model ID supporting JSON responses and a session key for cloud use. Provider selection starts locally. Changing provider clears the key. Review the data categories for every cloud task. Requests can incur charges. Images may include sensitive fields. Remote services have independent data policies. Never use sensitive windows. No live cloud calls have been tested.
+**Providers.** Choose Local, OpenAI, Anthropic, OpenRouter, Gemini or DeepSeek in Settings. Enter a model ID supporting JSON responses and a session key for cloud use. Provider selection starts locally. Switching providers loads only the selected provider’s saved key, if any. Review the data categories for every cloud task. Requests can incur charges. Images may include sensitive fields. Remote services have independent data policies. Never use sensitive windows. No live cloud calls have been tested.
 
 **Input.** Silent mode uses UI Automation. Active mode uses the real Windows pointer and printable keyboard input for the same narrow set of approved controls. Keep the target visible and unobstructed. Cursor displacement or focus changes can interrupt execution. Ctrl+Alt+Esc stops the worker, but already dispatched events can still take effect. Review the window before retrying. The miniature desk, hands and gaze respond during active tasks. Reduced motion disables tracking.
 
@@ -79,7 +89,7 @@ If a change was interrupted, check the original target and open Settings → Rev
 
 The three-step setup wizard opens on first launch and when upgrading from preferences without a setup marker. Reopen it from Settings. Set up later leaves setup pending. Use a trusted Python 3.12 interpreter. An explicit selection takes precedence over the private environment.
 
-- Cloud API: select a provider, model ID and session key. Test and save sends a short JSON request that may incur charges. No conversation, screenshot or window data is included. The provider and model persist. Reenter your key each session.
+- Cloud API: select a provider, model ID and session key. Test and save sends a short JSON request that may incur charges. No conversation, screenshot or window data is included. The provider and model persist. Reenter your key each session or opt into encrypted storage in Settings.
 - Local: start Ollama or llama.cpp on the indicated loopback port. List models or enter the exact ID. Run AutoTune and save. Ollama benchmarks thread, batch and context combinations. The llama.cpp path compares median latency for two cache_prompt requests, with and without caching. Some servers ignore this parameter. The wizard cannot tune server launch flags or GPU offload. A successful check does not prove vision or desktop readiness.
 - The final screen shows the selected model and result. The wizard never installs packages. Use System check for optional desktop and vision requirements.
 

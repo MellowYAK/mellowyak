@@ -16,7 +16,7 @@ sealed partial class Yak {
         credentials.Children.Add(secret);
         settings.Children.Insert(1,credentials);
         provider.SelectionChanged+=delegate {
-            secret.Clear();
+            secret.Password=ReadKey(provider.SelectedIndex);
             if(provider.SelectedIndex==0){
                 credentials.Visibility=Visibility.Collapsed; model.Text=savedLocal??"";
             }else{
@@ -33,6 +33,7 @@ sealed partial class Yak {
         if(mode!="task" && mode!="chat") return true;
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
         string fields=L("provider.goal");
+        if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
         if(mode=="task") fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
         if(memory.IsChecked==true) fields+=", "+L("provider.context");

@@ -1,0 +1,101 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
+using System;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Speech.Recognition;
+using System.Collections.Generic;
+
+sealed partial class Yak {
+    readonly CheckBox wakeWord=Option("chat.wake"), autoRest=Option("chat.rest");
+    readonly DispatcherTimer presence=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(950)};
+    SpeechRecognitionEngine listener;
+    bool resting,closing;
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] struct Bounds {public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out Bounds rect);
+    bool Fullscreen(){
+        var h=GetForegroundWindow();
+        Bounds a;
+        if(h==IntPtr.Zero || h==hookWindow || !GetWindowRect(h,out a))return false;
+        var b=System.Windows.Forms.Screen.FromHandle(h).Bounds;
+        if(!System.Windows.Forms.Screen.FromHandle(hookWindow).Bounds.Equals(b))return false;
+        return a.Left==b.Left && a.Top==b.Top && a.Right==b.Right && a.Bottom==b.Bottom;
+    }
+    void StopWake(){
+        var old=listener;listener=null;
+        if(old==null)return;
+        try{old.RecognizeAsyncCancel();}catch(Exception){}
+        old.Dispose();
+    }
+    void Presence(){
+        if(closing)return;
+        bool idle=child==null && !openingMic && speech==null && !speakingNow && !showingSetup && !loading && !dragging;
+        bool sleep=autoRest.IsChecked==true && idle && !card.IsVisible && Fullscreen();
+        if(sleep && IsVisible){resting=true;Hide();}
+        else if(!sleep && resting){resting=false;Show();Anchor();}
+        if(!idle || !IsVisible || wakeWord.IsChecked!=true){StopWake();return;}
+        if(listener!=null)return;
+        try{
+            var info=voice.SelectedItem as RecognizerInfo;
+            if(info==null || info.Culture.TwoLetterISOLanguageName!="en")throw new InvalidOperationException();
+            var rec=new SpeechRecognitionEngine(info);listener=rec;
+            var phrase=new GrammarBuilder {Culture=info.Culture};phrase.Append(L("chat.wakePhrase"));
+            rec.LoadGrammar(new Grammar(phrase));rec.SetInputToDefaultAudioDevice();
+            rec.SpeechRecognized+=delegate(object sender,SpeechRecognizedEventArgs e){
+                if(e.Result.Confidence<.8)return;
+                Dispatcher.BeginInvoke(new Action(delegate {
+                    if(listener!=rec || !IsVisible || !mic.IsEnabled || showingSetup || speakingNow || child!=null || !String.IsNullOrWhiteSpace(input.Text))return;
+                    StopWake();Open();Listen();
+                }));
+            };
+            rec.RecognizeAsync(RecognizeMode.Multiple);
+        }catch(Exception){StopWake();wakeWord.IsChecked=false;status.Text=L("chat.voiceError");}
+    }
+    void Extras(){
+        settings.Children.Add(wakeWord);settings.Children.Add(autoRest);
+        wakeWord.Click+=delegate {Presence();};
+        voice.SelectionChanged+=delegate {StopWake();};
+        presence.Tick+=delegate {Presence();};presence.Start();
+        Closed+=delegate {closing=true;presence.Stop();StopWake();};
+        var names=new ComboBox {IsEditable=true,MaxDropDownHeight=160};
+        var panel=new StackPanel();
+        panel.Children.Add(new TextBlock {Text=L("chat.name")});panel.Children.Add(names);
+        var buttons=Row();panel.Children.Add(buttons);
+        var file=Path.Combine(home,"instructions.bin");
+        var library=new SortedDictionary<string,string>();
+        try{
+            if(File.Exists(file)){
+                var bytes=ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser);
+                var stored=json.Deserialize<Dictionary<string,string>>(Encoding.UTF8.GetString(bytes));
+                foreach(var entry in stored)library.Add(entry.Key,entry.Value);
+            }
+        }catch(Exception){buttons.IsEnabled=false;panel.Children.Add(new TextBlock {Text=L("chat.failed")});}
+        names.ItemsSource=new List<string>(library.Keys);
+        Action<bool> update=delegate(bool erase){
+            string name=names.Text.Trim();
+            if(name.Length==0 || name.Length>64 || (!erase && String.IsNullOrWhiteSpace(input.Text))){status.Text=L("chat.failed");return;}
+            try{
+                var copy=new SortedDictionary<string,string>(library);
+                if(erase){if(!copy.Remove(name))return;}else copy[name]=input.Text;
+                Directory.CreateDirectory(home);
+                var data=ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(new Dictionary<string,string>(copy))),null,DataProtectionScope.CurrentUser);
+                string temp=file+"."+Guid.NewGuid().ToString("N");
+                File.WriteAllBytes(temp,data);
+                if(File.Exists(file))File.Replace(temp,file,null);else File.Move(temp,file);
+                library=copy;names.ItemsSource=new List<string>(library.Keys);status.Text=L("chat.saved");
+            }catch(Exception){status.Text=L("chat.failed");}
+        };
+        Add(buttons,L("ui.save"),delegate {update(false);});
+        Add(buttons,L("chat.recall"),delegate {
+            string text;
+            if(library.TryGetValue(names.Text.Trim(),out text)){input.Text=text;settings.Visibility=Visibility.Collapsed;input.Focus();}
+        });
+        Add(buttons,L("chat.delete"),delegate {update(true);});
+        settings.Children.Add(new Expander {Header=L("chat.skills"),Content=panel});
+    }
+}

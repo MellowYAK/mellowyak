@@ -2,7 +2,15 @@
 
 ## Scope and delivery
 
-Focus on the desktop companion and cloud providers. Leave local tuning available. Keep stable provider IDs and translation keys. The owner compiles on Windows through YakCompiler. Stages 14–16 share one source version, 0.1.0-alpha.16. Later stages are planned.
+Focus on the desktop companion and cloud providers. Leave local tuning available. Keep stable provider IDs and translation keys. The owner compiles on Windows through YakCompiler. Stages 14–16 share one source version, 0.1.0-alpha.18. Stages 17 and 18 ship together in alpha.18. Stages 19–21 have partial implementations.
+
+## Alpha 18 implementation status
+
+- Chat bubbles, incremental cloud chat, opt-in folded previews, file drop, local archive, tone, context menu, wake phrase, fullscreen hiding and editable encrypted instruction templates are wired in source. No automatic execution of saved templates.
+- Catalog loading is user initiated. Manual IDs remain available. Provider-reported usage is per answer. No billing reconciliation. A JSON reply can be read on a streaming request. Unsupported streams or interrupted requests are never silently submitted twice.
+- Browser tasks bind to one visible UI Automation document with an HTTP(S) URL. Other tabs and browser chrome are excluded from control observation. Window screenshots, when enabled, still cover the window. DOM integration is open.
+- Task execution allows one invalid proposal refresh within seven planning calls and checks elapsed time between steps. User approval and plan review remain mandatory. MCP lists up to eight pages and previews schemas.
+- Scoped chat recall uses two recent exchanges and an earlier match ranked by term rarity and shared context. No embedding model is installed. Local archive management supports editing, deletion and explicit export. Skills are templates, not learned executable sequences.
 
 ## 14 · Character layers
 

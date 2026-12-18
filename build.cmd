@@ -13,7 +13,7 @@ if not defined SPEECH (
  exit /b 1
 )
 if not exist dist mkdir dist
-"%NET%\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist\HeyYak.exe /r:"%W%\PresentationCore.dll" /r:"%W%\PresentationFramework.dll" /r:"%W%\WindowsBase.dll" /r:System.Security.dll /r:System.Xaml.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:"%SPEECH%" /resource:mascot.png,mascot.png /resource:motion.png,motion.png /resource:languages.txt,languages.txt Companion.cs Studio.cs NativeModels.cs Interaction.cs SetupWizard.cs Plan.cs Motion.cs Rig.cs Placement.cs
+"%NET%\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist\HeyYak.exe /r:"%W%\PresentationCore.dll" /r:"%W%\PresentationFramework.dll" /r:"%W%\WindowsBase.dll" /r:System.Security.dll /r:System.Xaml.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:"%SPEECH%" /resource:mascot.png,mascot.png /resource:motion.png,motion.png /resource:languages.txt,languages.txt Companion.cs Studio.cs NativeModels.cs Interaction.cs SetupWizard.cs Plan.cs Motion.cs Rig.cs Placement.cs Chat.cs Extras.cs
 if errorlevel 1 exit /b 1
 copy /y worker.py dist\worker.py >nul
 if errorlevel 1 exit /b 1
