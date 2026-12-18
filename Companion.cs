@@ -141,7 +141,7 @@ sealed partial class Yak : Window {
     void Save() {
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{model.Text.Trim(),quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim()});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{model.Text.Trim(),quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text});
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("Cannot save preferences."); }
         catch(UnauthorizedAccessException) { status.Text=L("Cannot save preferences."); }
@@ -241,7 +241,7 @@ sealed partial class Yak : Window {
     }
     void Stop() {
         Silence();
-        ++voiceId; openingMic=false;
+        if(loading) UnloadNative(); ++voiceId; openingMic=false;
         var rec=speech; speech=null;
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
         Finish(Mood.Halt,L("Stopped."));
@@ -266,7 +266,7 @@ sealed partial class Yak : Window {
     void Run() { Execute("task"); }
     async void Execute(string mode) {
         Silence();
-        if(!send.IsEnabled) return;
+        if(!send.IsEnabled || loading) return;
         var item=windows.SelectedItem as ComboBoxItem;
         if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
             State(Mood.Sigh,L("Select a window, enter a request and check the model.")); return;
@@ -282,11 +282,11 @@ sealed partial class Yak : Window {
         start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
         start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
         State(Mood.Think,L("Reading the selected window…"));
-        if(mode!="task") settings.Visibility=Visibility.Collapsed;
+        if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { mode=mode,llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -311,7 +311,14 @@ sealed partial class Yak : Window {
                     case "readonly": Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
                     case "changed": approved=false; Finish(Mood.Halt,L("Target changed. Refresh.")); return;
                     case "receipt": approved=false; break;
-                    case "utility": Finish(Mood.Rest,ev.text); return;
+                    case "utility":
+                        if(mode=="reuse") {
+                            var goals=json.Deserialize<string[]>(ev.text);
+                            routines.ItemsSource=goals; Finish(Mood.Rest,goals.Length==0?L("No saved actions"):L("Review and send."));
+                            routines.IsDropDownOpen=goals.Length>0; return;
+                        }
+                        if(mode=="clear") { routines.ItemsSource=null; activity.Items.Clear(); }
+                        if(mode=="models") {choices.ItemsSource=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); choices.IsDropDownOpen=true;} Finish(Mood.Rest,ev.text); return;
                     case "answer": Finish(Mood.Rest,L("Model reply")+"\n"+ev.text); Reply(ev.text); return;
                     default: Finish(Mood.Sigh,L("Check the window and local model · ")+ev.text); return;
                 }

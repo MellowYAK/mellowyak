@@ -26,11 +26,20 @@ sealed partial class Yak {
     void Reply(string text){
         if(speak.IsChecked!=true) return;
         try {
-            if(speaker==null) speaker=new SpeechSynthesizer();
-            speaker.SpeakAsync(text);
+            if(speaker==null){ speaker=new SpeechSynthesizer(); speaker.VisemeReached+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && speaker.State==SynthesizerState.Speaking && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation){ mood=Mood.Listen; Draw(); stop.IsEnabled=true; } })); }; speaker.SpeakCompleted+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && !openingMic && speaker.State==SynthesizerState.Ready){ mood=Mood.Rest; Draw(); stop.IsEnabled=false; } })); }; }
+            speaker.SpeakAsync(text); stop.IsEnabled=true;
         } catch(Exception) { status.Text+="\n"+L("Voice unavailable"); }
     }
+    readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };
     void Studio(){
+        var reuse=Row();
+        Add(reuse,L("Reuse request"),delegate { Execute("reuse"); });
+        routines.SelectionChanged+=delegate {
+            if(routines.SelectedItem!=null && child==null) {
+                input.Text=routines.SelectedItem.ToString(); settings.Visibility=Visibility.Collapsed;
+            }
+        };
+        reuse.Children.Add(routines); settings.Children.Add(reuse);
         SourceInitialized+=delegate {
             hookWindow=new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(hookWindow).AddHook(HotKey);
@@ -41,7 +50,7 @@ sealed partial class Yak {
         Add(models,L("Models"),delegate { Execute("models"); });
         Add(models,"AutoTune",delegate { if(llama.IsChecked!=true) Execute("tune"); else status.Text=L("Ollama only"); });
         Add(models,L("Reset"),delegate { Execute("reset"); });
-        settings.Children.Add(models);
+        settings.Children.Add(models); NativePanel();
         var features=Row(); features.Children.Add(speak); features.Children.Add(memory);
         Add(features,L("History"),delegate { Execute("history"); });
         Add(features,L("Clear"),delegate {

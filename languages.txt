@@ -56,3 +56,14 @@ Call|Вызов|Ejecutar|הפעלה
 Image may include private data|Снимок может содержать личные данные|La captura puede incluir datos privados|הצילום עשוי לכלול מידע אישי
 Check read-only mode and input|Проверьте ввод и режим чтения|Revise entrada y modo de lectura|בדוק מצב קריאה בלבד ואת הקלט
 Ollama only|Только Ollama|Solo Ollama|רק Ollama
+Load GGUF|Загрузить GGUF|Cargar GGUF|טעינת GGUF
+Unload|Выгрузить|Descargar|שחרור
+Unloaded|Выгружено|Liberado|המודל שוחרר
+Context|Контекст|Contexto|הקשר
+GPU layers|Слои GPU|Capas GPU|שכבות GPU
+Check server|Проверьте сервер|Compruebe el servidor|בדוק את השרת
+Select trusted llama-server.exe|Выберите доверенный llama-server.exe|Elija llama-server.exe de confianza|בחר llama-server.exe ממקור מהימן
+Port in use|Порт занят|Puerto ocupado|הפורט תפוס
+Loading model|Загрузка модели|Cargando modelo|טוען מודל
+No saved actions|Нет сохранённых действий|No hay acciones guardadas|אין פעולות שמורות
+Reuse request|Повторить запрос|Reutilizar pedido|שימוש חוזר בבקשה

@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.3
+# Hey Yak · Windows companion · 0.1.0-alpha.4
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -25,8 +25,14 @@ Source preview only. Windows build, animation smoothness, resource use and deskt
 ## Local controls in alpha 3
 
 - Run build.cmd for the Windows host and both Python modules. The compiled directory needs the existing Python environment described above. To use screenshots it also needs the Pillow version in requirements.txt.
-- Open Settings. Models lists installed model names. Enter a name and save. Default is Ollama on loopback port 11434. For an already running llama.cpp server, choose llama.cpp and enter its model ID (port 8080). AutoTune compares two CPU thread counts on one short JSON task in Ollama, saves the fastest valid result per model and applies it to later calls. Reset removes that choice. Results may vary with GPU offload.
+- Open Settings. Models lists installed model names. Enter a name and save. Default is Ollama on loopback port 11434. For an already running llama.cpp server, choose llama.cpp and enter its model ID (port 8080). AutoTune compares CPU thread counts on one short JSON task in Ollama, saves the fastest valid result per model and applies it to later calls. Reset removes that choice. Results may vary with GPU offload.
 - Ctrl+Alt+Esc cancels the active request while another window has focus if registration succeeded. It cannot undo a dispatched effect. Verified activity and unresolved dispatches are recorded locally. Stop speech with the shortcut. Choose Speak replies to use the Windows default voice.
 - Browser controls filters UI Automation to selected browser controls. Select the browser window first. Include window image sends a fresh image of the entire chosen window, potentially including sensitive fields, to the selected model. Use only with trusted local providers. No image is written to disk by the companion.
 - Remember chat keeps up to 100 turns locally and includes the last three in new requests across windows. History displays the last 20 turns and recent action statuses. Clear deletes turns and action statuses. This is contextual recall, not model training. Preferences, thread profiles and memory.sqlite3 stay in %LOCALAPPDATA%\HeyYak. Local data is not encrypted by this app. Avoid entering secrets.
 - MCP accepts a local port for a trusted Streamable HTTP server at /mcp supporting 2025-06-18. Tools lists names. For an explicit invocation enter JSON such as {"name":"list_projects","arguments":{}} in the input, open Settings and press Call. Review the server, tool and exact arguments. Read only blocks calls. A reply is a server receipt and does not verify the external outcome. No automatic retry or remote endpoint.
+
+## Alpha 4
+
+- Load GGUF selects an existing trusted Windows llama-server.exe and a local GGUF. Set the context and GPU layers first. The launcher checks the GGUF magic, binds loopback only and checks the unique server alias before selection. Unload stops only the process started here. Select the files again on restart. No model or binary download is performed.
+- When memory is enabled, requests with verified actions can be recalled via Reuse request. Select a target, review the request and send it again. A similar goal can suggest prior operation types to the planner. No previous target, arguments or approval is reused.
+- Ollama CPU tuning now uses the median of three valid samples per candidate (one, half and all logical CPUs). It checkpoints completed samples, resumes on AutoTune and discards samples on Reset. This does not benchmark GPU offload.
