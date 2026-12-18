@@ -1,0 +1,34 @@
+Settings|Настройки|Ajustes|הגדרות
+Tray|Скрыть|Ocultar|הסתר
+Reduce motion|Меньше движения|Reducir movimiento|הפחתת תנועה
+Ollama model on this PC|Модель Ollama на ПК|Modelo local de Ollama|מודל Ollama במחשב
+Save|Сохранить|Guardar|שמירה
+Choose a window|Выберите окно|Elige una ventana|בחר חלון
+Refresh|Обновить|Actualizar|רענון
+Mic|Микр.|Voz|קול
+Send|Пуск|Enviar|שלח
+Approve|Да|Aprobar|אישור
+Stop|Стоп|Parar|עצור
+Click to dictate · Right click to type|Клик для диктовки · Правый для ввода|Clic para dictar · Derecho para escribir|לחיצה להכתבה · לחיצה ימנית להקלדה
+Hide|Скрыть|Ocultar|הסתר
+Exit|Выход|Salir|יציאה
+Choose a window and ask about it.|Выберите окно и задайте вопрос.|Elige una ventana y pregunta.|בחר חלון ושאל עליו.
+Starting microphone…|Включаю микрофон…|Activando micrófono…|מפעיל מיקרופון…
+Listening…|Слушаю…|Escuchando…|מקשיב…
+Review and send.|Проверьте и отправьте.|Revisa y envía.|בדוק ושלח.
+No speech detected. Try typing.|Не слышу речь. Введите текст.|Sin voz. Escribe tu solicitud.|לא זוהה דיבור. אפשר להקליד.
+Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.|Revisa el dictado y el micrófono. Puedes escribir.|בדוק הכתבה וגישה למיקרופון. אפשר להקליד.
+Stopped.|Остановлено.|Detenido.|נעצר.
+Applying…|Применяю…|Aplicando…|מבצע…
+Reading the selected window…|Читаю окно…|Leyendo ventana…|קורא את החלון…
+Reading · |Читаю · |Leyendo · |קורא · 
+Verified · |Проверено · |Verificado · |אומת · 
+Applying · |Выполняю · |Aplicando · |מבצע · 
+Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.|Resultado incierto. Revisa la ventana antes de repetir.|התוצאה לא ידועה. בדוק את החלון לפני ניסיון נוסף.
+Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.|Cambió la ventana o se detuvo el proceso. Actualiza.|החלון השתנה או שהתהליך נעצר. רענן.
+Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.|Elige ventana, escribe y revisa el modelo.|בחר חלון, כתוב בקשה ובדוק את המודל.
+Check the window and local model · |Проверьте окно и модель · |Revisa ventana y modelo · |בדוק את החלון והמודל · 
+Check setup · |Проверьте установку · |Revisa la instalación · |בדוק התקנה · 
+Cannot save preferences.|Не удалось сохранить.|No se pudo guardar.|השמירה נכשלה.
+Worker disconnected.|Нет связи с процессом.|Proceso desconectado.|התהליך התנתק.
+Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.|No se pudo detener. Revisa la ventana.|העצירה נכשלה. בדוק את החלון.

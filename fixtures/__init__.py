@@ -1,1 +1,0 @@
-"""Deterministic local product fixtures."""

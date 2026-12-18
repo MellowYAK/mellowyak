@@ -1,1 +1,0 @@
-"""PulsePlan scheduling fixture."""

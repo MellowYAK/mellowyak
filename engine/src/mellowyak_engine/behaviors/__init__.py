@@ -1,1 +1,0 @@
-"""Protected behavior domain."""
