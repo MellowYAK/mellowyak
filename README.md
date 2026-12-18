@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.20
+# Hey Yak · Windows companion · 0.1.0-alpha.21
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -11,6 +11,10 @@ A small animated yak beside the Windows taskbar. Click to type, right-click for 
 - Right-click for dictation, tasks, settings or window-image mode. A window image is taken during a window request. Review the selected window before sending. Short reply previews above the folded yak are opt-in and visible to anyone viewing the screen.
 - Settings offers response tone, fullscreen hiding and optional local microphone listening for Hey Yak. Select an installed English Windows recognizer. The wake phrase starts dictation only with an empty draft. Review the transcription before sending. Stop disables wake listening.
 - Browser tasks require one accessible HTTP(S) document. Keep its URL and window stable. Use the separate tab controls to change tabs. Local MCP tool discovery includes bounded pagination and input schema previews.
+
+## DeepSeek connection choices
+
+DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account launches the installed Harness web profile on a loopback port. Sign in and select models in that browser window. Its session, permissions, history and model picker remain in Harness. Closing Hey Yak does not stop that console. Close the Harness console when finished. The optional runtime is detected at D:\MellowYak\runtime or selected manually and is not in the portable Python bundle.
 
 ## Desktop controls
 

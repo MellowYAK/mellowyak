@@ -13,8 +13,38 @@ sealed partial class Yak {
     sealed class CatalogError : Exception { public CatalogError(string text):base(text){} }
     bool showingSetup;
     Process setupProcess;
+    void OpenHarness(Window owner,TextBlock report){
+        try{
+            string state=Path.Combine(home,"Harness");
+            Directory.CreateDirectory(state);
+            string saved=Path.Combine(state,"runtime.txt");
+            string runtime=File.Exists(saved)?File.ReadAllText(saved).Trim():@"D:\MellowYak\runtime";
+            const string entry=@"node_modules\@deepseek-ai\dsh\lib\bin.js";
+            if(!File.Exists(Path.Combine(runtime,"node.exe")) || !File.Exists(Path.Combine(runtime,entry))){
+                var select=new Microsoft.Win32.OpenFileDialog {Title=L("account.locate"),Filter=L("account.node")+"|node.exe"};
+                if(select.ShowDialog(owner)!=true)return;
+                runtime=Path.GetDirectoryName(select.FileName);
+            }
+            string node=Path.Combine(runtime,"node.exe"), script=Path.Combine(runtime,entry);
+            if(!Path.IsPathRooted(runtime) || !File.Exists(node) || !File.Exists(script)){
+                report.Text=L("account.missing");return;
+            }
+            if(MessageBox.Show(owner,String.Format(L("account.launch"),runtime),L("account.title"),
+                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            var start=new ProcessStartInfo(node,"\""+script+"\" --profile web --host 127.0.0.1 --port 0"){
+                WorkingDirectory=state,UseShellExecute=false,CreateNoWindow=false
+            };
+            start.EnvironmentVariables.Remove("DEEPSEEK_API_KEY");
+            using(var host=Process.Start(start)){
+                if(host==null)throw new InvalidOperationException();
+            }
+            File.WriteAllText(saved,runtime);
+            report.Text=L("account.started");
+        }catch(Exception){report.Text=L("account.missing");}
+    }
     void SetupEntry(){
         Add(settings,L("setup.open"),ShowSetup);
+        Add(settings,L("account.title"),delegate {OpenHarness(this,status);});
         Loaded+=delegate {
             if(showingSetup) return;
             try {
@@ -163,7 +193,12 @@ sealed partial class Yak {
                     var choice=Add(body,engine.Items[i].ToString(),delegate {cloud=true;engine.SelectedIndex=pick;draw(1);});
                     choice.Background=Ink(i==1?"#A54615":"#115A56");choice.FontSize=17;choice.Height=45;
                 }
-                Add(body,L("setup.other"),delegate {cloud=true;if(engine.SelectedIndex<3)engine.SelectedIndex=3;draw(1);});
+                var api=Add(body,L("provider.deepseek"),delegate {cloud=true;engine.SelectedIndex=4;draw(1);});
+                api.Background=Ink("#115A56");api.FontSize=17;api.Height=45;
+                var account=Add(body,L("account.title"),delegate {OpenHarness(win,report);});
+                account.Background=Ink("#2356A3");account.FontSize=17;account.Height=45;
+                body.Children.Add(Copy("account.help",13,"#536563"));
+                Add(body,L("provider.gemini"),delegate {cloud=true;engine.SelectedIndex=3;draw(1);});
                 Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
                 body.Children.Add(Copy("setup.pc_note",13,"#536563"));
                 Add(footer,L("setup.later"),delegate {win.Close();});return;

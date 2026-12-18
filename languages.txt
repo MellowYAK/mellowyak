@@ -111,7 +111,7 @@ provider.openai|OpenAI · GPT|OpenAI · GPT
 provider.anthropic|Anthropic · Claude|Anthropic · Claude
 provider.router|OpenRouter|OpenRouter
 provider.gemini|Google · Gemini|Google · Gemini
-provider.deepseek|DeepSeek|DeepSeek
+provider.deepseek|DeepSeek API|DeepSeek API
 provider.model|Model ID|Идентификатор модели
 provider.key|API key|Ключ API
 provider.confirm|Send this request to {0}? Data for this task includes {1}. Up to seven model calls may be billed.|Отправить запрос в {0}? Данные задания: {1}. Возможна оплата до семи запросов.
@@ -321,3 +321,10 @@ catalog.rate|Provider rate limit (HTTP {0}). Try again later.|Превышен �
 catalog.http|Provider error (HTTP {0}). Retry or enter an ID manually.|Ошибка провайдера (HTTP {0}). Повторите или введите ID вручную.
 catalog.network|Could not reach the provider. Check your connection and retry.|Нет связи с провайдером. Проверьте подключение и повторите.
 catalog.invalid|Could not read the catalog. Check the key or type a model ID.|Не удалось прочитать список. Проверьте ключ или введите ID модели.
+account.title|DeepSeek Account · Harness|Аккаунт DeepSeek · Harness
+account.help|No API key. Sign in, choose an account model and chat in the Harness browser window. For chat inside Hey Yak, use DeepSeek API.|Без ключа API. Войдите, выберите модель аккаунта и общайтесь в браузере Harness. Для чата внутри Hey Yak выберите DeepSeek API.
+account.locate|Select node.exe in the trusted MellowYak runtime folder|Выберите node.exe в доверенной папке runtime MellowYak
+account.node|Harness runtime|Среда Harness
+account.launch|Start DeepSeek Harness from {0} on this computer? It opens a separate browser chat and manages its own account and permissions.|Запустить DeepSeek Harness из {0} на этом компьютере? Чат откроется в браузере со своей учётной записью и разрешениями.
+account.started|Harness launch requested. In its browser window open Account, sign in and choose a model. Keep its console open while chatting.|Запрошен запуск Harness. В браузере откройте аккаунт, войдите и выберите модель. Не закрывайте консоль во время чата.
+account.missing|Check the Harness runtime folder. It must include node.exe and the installed DeepSeek CLI.|Проверьте папку Harness. Необходимы node.exe и установленный DeepSeek CLI.
