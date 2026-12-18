@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.6
+# Hey Yak · Windows companion · 0.1.0-alpha.7
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -14,7 +14,7 @@ Settings include reduced motion, model name, Windows speech recognizer and inter
 
 ## Scope and privacy
 
-The host displays 16 motion frames plus resting and reaction artwork. It stops animation ticks while hidden. A separate task worker reads a bounded set of visible UI Automation controls, skips controls marked as passwords and sends the request and selected window data to Ollama on loopback. Choose a trusted local model and avoid sensitive windows. Remote-backed models can transmit data. Model service retention is separate from this application.
+The host displays 16 motion frames plus resting and reaction artwork. It stops animation ticks while hidden. A separate task worker reads a bounded set of visible UI Automation controls, skips controls marked as passwords and sends the request and selected window data to the chosen provider. Choose a trusted local model and avoid sensitive windows. Remote-backed models can transmit data. Model service retention is separate from this application.
 
 The worker can answer, select a tab or list item, toggle a checkbox or fill an empty compatible Edit field. Enable **Read only** to block all UIA changes for the request. This switch resets when the app exits. Reading still sends visible control data to the selected model.
 
@@ -39,6 +39,16 @@ Source preview only. Windows build, animation smoothness, resource use and deskt
 
 ## Alpha 5 and developer builds
 
-Chat without window sends text and optional recent dialogue to the selected local model without UI Automation or a screenshot. If the private environment is absent, choose an existing trusted python.exe in Settings. This choice is saved in AppData only. UI Automation and vision still need their listed dependencies. The standard setup command requires a Python launcher that resolves -3.12.
+Chat without window sends text and optional recent dialogue to the selected model without UI Automation or a screenshot. If the private environment is absent, choose an existing trusted python.exe in Settings. This choice is saved in AppData only. UI Automation and vision still need their listed dependencies. The standard setup command requires a Python launcher that resolves -3.12.
 
 Copy tools/YakCompiler to a separate local folder. Start.cmd offers build only (default) or build and publish a GitHub prerelease (option 2, requires an authenticated gh CLI). The compiler clones the configured branch, runs build.cmd and packages only the executable, two Python modules, dependency list and source revision. No dependency installation or automatic tag overwrite. Read PROJECT_HANDOFF.md before continuing development.
+
+## Alpha 7
+
+**Providers.** Choose Local, OpenAI, Anthropic, OpenRouter, Gemini or DeepSeek in Settings. Enter a model ID supporting JSON responses and a session key for cloud use. Provider selection starts locally. Changing provider clears the key. Review the data categories for every cloud task. Requests can incur charges. Images may include sensitive fields. Remote services have independent data policies. Never use sensitive windows. No live cloud calls have been tested.
+
+**Input.** Silent mode uses UI Automation. Active mode uses the real Windows pointer and printable keyboard input for the same narrow set of approved controls. Keep the target visible and unobstructed. Cursor displacement or focus changes can interrupt execution. Ctrl+Alt+Esc stops the worker, but already dispatched events can still take effect. Review the window before retrying. The miniature desk, hands and gaze respond during active tasks. Reduced motion disables tracking.
+
+**Optimization.** Select a profile before Ollama AutoTune. It compares the server default and CPU thread, batch and context combinations using generation tokens per second and three arithmetic checks. An interrupted run can reuse recorded samples. Reset clears the selected model's optimization. Context is a requested setting. This small benchmark cannot measure overall model quality or guarantee acceleration. GPU layers remain manual for llama.cpp.
+
+**Contributing.** Follow AGENTS.md. Application copy belongs in languages.txt. Build scripts use separate developer language resources. The build checks common UI literals, key references, source headers and placeholders.

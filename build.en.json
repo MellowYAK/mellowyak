@@ -1,0 +1,8 @@
+{
+  "speech": "System.Speech missing. Enable .NET Framework 4.8 on Windows x64.",
+  "invalid": "Invalid translation row",
+  "missing": "Missing translation key",
+  "literal": "Inline interface text",
+  "header": "Missing localization policy header",
+  "format": "Mismatched placeholders"
+}

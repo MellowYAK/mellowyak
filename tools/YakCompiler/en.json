@@ -1,0 +1,15 @@
+{
+  "header": "Hey Yak | {0} | {1}",
+  "menu": "1 Build only [default]   2 Build and publish GitHub prerelease   Q Quit",
+  "build": "Hey Yak {0} {1}",
+  "ready": "Ready {0}",
+  "title": "Hey Yak {0}",
+  "notes": "Windows x64. Source {0}. Requires local dependencies.",
+  "error0": "Invalid source",
+  "error1": "Git clone failed",
+  "error2": "Git revision missing",
+  "error3": "Invalid VERSION",
+  "error4": "Compilation failed",
+  "error5": "Release failed. Check gh login or existing tag. Local build retained.",
+  "invalid": "Invalid output {0}"
+}

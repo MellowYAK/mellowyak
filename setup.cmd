@@ -1,3 +1,4 @@
+@rem User-facing text must use translation keys only, including English. Edit language resources first.
 @echo off
 setlocal
 cd /d "%~dp0"

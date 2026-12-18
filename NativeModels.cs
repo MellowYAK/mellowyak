@@ -1,3 +1,4 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
 using System;
 using System.IO;
 using System.Diagnostics;
@@ -18,13 +19,13 @@ sealed partial class Yak {
     void NativePanel(){
         choices.SelectionChanged+=delegate { if(choices.SelectedItem!=null) model.Text=choices.SelectedItem.ToString(); };
         var r=Row(); r.Children.Add(choices);
-        Add(r,L("Load GGUF"),LoadNative);
-        Add(r,L("Unload"),delegate { if(child==null) UnloadNative(); });
+        Add(r,L("ui.load_gguf"),LoadNative);
+        Add(r,L("ui.unload"),delegate { if(child==null) UnloadNative(); });
         settings.Children.Add(r);
         var options=Row();
-        options.Children.Add(new TextBlock { Text=L("Context"), VerticalAlignment=VerticalAlignment.Center });
+        options.Children.Add(new TextBlock { Text=L("ui.context"), VerticalAlignment=VerticalAlignment.Center });
         options.Children.Add(contextSize);
-        options.Children.Add(new TextBlock { Text=L("GPU layers"), VerticalAlignment=VerticalAlignment.Center });
+        options.Children.Add(new TextBlock { Text=L("ui.gpu_layers"), VerticalAlignment=VerticalAlignment.Center });
         options.Children.Add(gpuLayers);
         settings.Children.Add(options); settings.Children.Add(nativeStatus);
         Closed+=delegate { UnloadNative(); };
@@ -41,20 +42,21 @@ sealed partial class Yak {
             try {
                 if(!proc.HasExited) proc.Kill();
                 proc.Dispose(); owned=null;
-                nativeStatus.Text=L("Unloaded");
-            } catch(Exception){nativeStatus.Text=L("Check server");}
+                nativeStatus.Text=L("ui.unloaded");
+            } catch(Exception){nativeStatus.Text=L("ui.check_server");}
         }
     }
     async void LoadNative(){
+        if(provider.SelectedIndex!=0){status.Text=L("provider.local_only");return;}
         if(owned!=null || loading || child!=null) return;
         int ctx,layers;
         if(!Int32.TryParse(contextSize.Text,out ctx)||ctx<512||ctx>131072||
             !Int32.TryParse(gpuLayers.Text,out layers)||layers<0||layers>999){
-            nativeStatus.Text="512–131072 / 0–999"; return;
+            nativeStatus.Text=L("studio.range"); return;
         }
-        var server=new OpenFileDialog { Title=L("Select trusted llama-server.exe"),Filter="llama-server.exe|llama-server.exe" };
+        var server=new OpenFileDialog { Title=L("ui.select_trusted_llama_server_exe"),Filter=L("file.server")+"|llama-server.exe" };
         if(server.ShowDialog(this)!=true || !String.Equals(Path.GetFileName(server.FileName),"llama-server.exe",StringComparison.OrdinalIgnoreCase)) return;
-        var file=new OpenFileDialog { Filter="GGUF|*.gguf" };
+        var file=new OpenFileDialog { Filter=L("file.gguf")+"|*.gguf" };
         if(file.ShowDialog(this)!=true) return;
         int id=++generation;
         try {
@@ -62,14 +64,14 @@ sealed partial class Yak {
                 if(reader.ReadUInt32()!=0x46554747) throw new InvalidDataException();
             }
             foreach(var endpoint in System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
-                if(endpoint.Port==8080){nativeStatus.Text=L("Port in use");return;}
+                if(endpoint.Port==8080){nativeStatus.Text=L("ui.port_in_use");return;}
             loading=true;
             string alias="yak-"+Guid.NewGuid().ToString("N").Substring(0,10);
             Directory.CreateDirectory(home);
             var info=new ProcessStartInfo(server.FileName,"-m \""+file.FileName+"\" --alias "+alias+" --host 127.0.0.1 --port 8080 -c "+ctx+" -ngl "+layers);
             info.WorkingDirectory=home; info.UseShellExecute=false; info.CreateNoWindow=true;
             owned=Process.Start(info);
-            nativeStatus.Text=L("Loading model");
+            nativeStatus.Text=L("ui.loading_model");
             for(int i=0;i<120;i++){
                 await Task.Delay(500);
                 if(id!=generation) return;
@@ -91,7 +93,7 @@ sealed partial class Yak {
             throw new TimeoutException();
         } catch(Exception ex){
             if(id!=generation) return;
-            UnloadNative(); nativeStatus.Text=L("Check server")+" · "+ex.GetType().Name;
+            UnloadNative(); nativeStatus.Text=L("ui.check_server")+" · "+ex.GetType().Name;
         }
     }
 }

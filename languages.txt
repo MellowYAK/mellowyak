@@ -1,72 +1,136 @@
-Settings|Настройки
-Tray|Скрыть
-Reduce motion|Меньше движения
-Ollama model on this PC|Модель Ollama на ПК
-Save|Сохранить
-Choose a window|Выберите окно
-Refresh|Обновить
-Mic|Микр.
-Send|Пуск
-Approve|Да
-Stop|Стоп
-Click to dictate · Right click to type|Клик для диктовки · Правый для ввода
-Hide|Скрыть
-Exit|Выход
-Choose a window and ask about it.|Выберите окно и задайте вопрос.
-Starting microphone…|Включаю микрофон…
-Listening…|Слушаю…
-Review and send.|Проверьте и отправьте.
-No speech detected. Try typing.|Не слышу речь. Введите текст.
-Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
-Stopped.|Остановлено.
-Applying…|Применяю…
-Reading the selected window…|Читаю окно…
-Reading · |Читаю · 
-Verified · |Проверено · 
-Applying · |Выполняю · 
-Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.
-Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.
-Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.
-Check the window and local model · |Проверьте окно и модель · 
-Check setup · |Проверьте установку · 
-Cannot save preferences.|Не удалось сохранить.
-Worker disconnected.|Нет связи с процессом.
-Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
-Read only|Только чтение
-Change blocked in read-only mode.|Изменение запрещено в режиме чтения.
-Stopped at six changes. Check progress.|Лимит в шесть действий. Проверьте результат.
-Stopped to avoid repeating a step.|Остановлено во избежание повтора.
-Target changed. Refresh.|Цель изменилась. Обновите.
-Model reply|Ответ модели
-llama.cpp :8080|llama.cpp :8080
-Local model|Локальная модель
-Speak replies|Озвучка
-Include window image|Снимок окна
-Remember chat|Память
-Browser controls|Браузер
-Voice unavailable|Голос недоступен
-Stop shortcut unavailable|Комбинация занята
-Models|Модели
-Reset|Сброс
-History|История
-Clear|Очистить
-Erase local history?|Удалить историю?
-Tools|Инструменты
-Call|Вызов
-Image may include private data|Снимок может содержать личные данные
-Check read-only mode and input|Проверьте ввод и режим чтения
-Ollama only|Только Ollama
-Load GGUF|Загрузить GGUF
-Unload|Выгрузить
-Unloaded|Выгружено
-Context|Контекст
-GPU layers|Слои GPU
-Check server|Проверьте сервер
-Select trusted llama-server.exe|Выберите доверенный llama-server.exe
-Port in use|Порт занят
-Loading model|Загрузка модели
-No saved actions|Нет сохранённых действий
-Reuse request|Повторить запрос
-Choose trusted Python 3.12|Выбрать доверенный Python 3.12
-Chat without window|Чат без окна
-Missing dependency|Нет зависимости
+# User-facing text must use translation keys only, including English. Edit language resources first.
+ui.settings|Settings|Настройки
+ui.tray|Tray|Скрыть
+ui.reduce_motion|Reduce motion|Меньше движения
+ui.ollama_model_on_this_pc|Ollama model on this PC|Модель Ollama на ПК
+ui.save|Save|Сохранить
+ui.choose_a_window|Choose a window|Выберите окно
+ui.refresh|Refresh|Обновить
+ui.mic|Mic|Микр.
+ui.send|Send|Пуск
+ui.approve|Approve|Да
+ui.stop|Stop|Стоп
+ui.click_to_dictate_right_click_to_type|Click to dictate · Right click to type|Клик для диктовки · Правый для ввода
+ui.hide|Hide|Скрыть
+ui.exit|Exit|Выход
+ui.choose_a_window_and_ask_about_it|Choose a window and ask about it.|Выберите окно и задайте вопрос.
+ui.starting_microphone|Starting microphone…|Включаю микрофон…
+ui.listening|Listening…|Слушаю…
+ui.review_and_send|Review and send.|Проверьте и отправьте.
+ui.no_speech_detected_try_typing|No speech detected. Try typing.|Не слышу речь. Введите текст.
+ui.check_windows_dictation_and_microphone_access_you_can_type_here|Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
+ui.stopped|Stopped.|Остановлено.
+ui.applying|Applying…|Применяю…
+ui.reading_the_selected_window|Reading the selected window…|Читаю окно…
+ui.reading|Reading · |Читаю · 
+ui.verified|Verified · |Проверено · 
+ui.applying_step|Applying · |Выполняю · 
+ui.outcome_unknown_check_the_window_before_retrying|Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.
+ui.window_changed_or_worker_stopped_refresh|Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.
+ui.select_a_window_enter_a_request_and_check_the_model|Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.
+ui.check_the_window_and_local_model|Check the window and local model · |Проверьте окно и модель · 
+ui.check_setup|Check setup · |Проверьте установку · 
+ui.cannot_save_preferences|Cannot save preferences.|Не удалось сохранить.
+ui.worker_disconnected|Worker disconnected.|Нет связи с процессом.
+ui.could_not_stop_worker_check_the_target|Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
+ui.read_only|Read only|Только чтение
+ui.change_blocked_in_read_only_mode|Change blocked in read-only mode.|Изменение запрещено в режиме чтения.
+ui.stopped_at_six_changes_check_progress|Stopped at six changes. Check progress.|Лимит в шесть действий. Проверьте результат.
+ui.stopped_to_avoid_repeating_a_step|Stopped to avoid repeating a step.|Остановлено во избежание повтора.
+ui.target_changed_refresh|Target changed. Refresh.|Цель изменилась. Обновите.
+ui.model_reply|Model reply|Ответ модели
+ui.llama_cpp_8080|llama.cpp :8080|llama.cpp :8080
+ui.local_model|Local model|Локальная модель
+ui.speak_replies|Speak replies|Озвучка
+ui.include_window_image|Include window image|Снимок окна
+ui.remember_chat|Remember chat|Память
+ui.browser_controls|Browser controls|Браузер
+ui.voice_unavailable|Voice unavailable|Голос недоступен
+ui.stop_shortcut_unavailable|Stop shortcut unavailable|Комбинация занята
+ui.models|Models|Модели
+ui.reset|Reset|Сброс
+ui.history|History|История
+ui.clear|Clear|Очистить
+ui.erase_local_history|Erase local history?|Удалить историю?
+ui.tools|Tools|Инструменты
+ui.call|Call|Вызов
+ui.image_may_include_private_data|Image may include private data|Снимок может содержать личные данные
+ui.check_read_only_mode_and_input|Check read-only mode and input|Проверьте ввод и режим чтения
+ui.ollama_only|Ollama only|Только Ollama
+ui.load_gguf|Load GGUF|Загрузить GGUF
+ui.unload|Unload|Выгрузить
+ui.unloaded|Unloaded|Выгружено
+ui.context|Context|Контекст
+ui.gpu_layers|GPU layers|Слои GPU
+ui.check_server|Check server|Проверьте сервер
+ui.select_trusted_llama_server_exe|Select trusted llama-server.exe|Выберите доверенный llama-server.exe
+ui.port_in_use|Port in use|Порт занят
+ui.loading_model|Loading model|Загрузка модели
+ui.no_saved_actions|No saved actions|Нет сохранённых действий
+ui.reuse_request|Reuse request|Повторить запрос
+ui.choose_trusted_python_3_12|Choose trusted Python 3.12|Выбрать доверенный Python 3.12
+ui.chat_without_window|Chat without window|Чат без окна
+ui.missing_dependency|Missing dependency|Нет зависимости
+app.name|Hey Yak|Hey Yak
+app.collapse|—|—
+locale.en|English|English
+locale.ru|Русский|Русский
+locale.label|Language (restart)|Язык (после перезапуска)
+voice.label|Windows speech|Распознавание Windows
+studio.tune|AutoTune|Автонастройка
+studio.python|Python ✓|Python ✓
+studio.range|512–131072 / 0–999|512–131072 / 0–999
+studio.mcp|MCP 127.0.0.1:|MCP 127.0.0.1:
+studio.hotkey|Ctrl + Alt + Esc  ·  |Ctrl + Alt + Esc  ·  
+file.python|Python|Python
+file.gguf|GGUF|GGUF
+file.server|llama-server.exe|llama-server.exe
+task.wait|…|…
+task.sample| {"name":"tool","arguments":{}}| {"name":"tool","arguments":{}}
+tools.none|No tools|Нет инструментов
+tune.progress|{0} threads · {1}/3|Потоков: {0} · {1}/3
+tune.result|{0} · {1} threads · {2}s|{0} · потоков: {1} · {2} с
+tune.default|Default|По умолчанию
+history.clear|Cleared|Очищено
+action.select|Select|Выбрать
+action.toggle|Toggle|Переключить
+action.fill|Fill|Заполнить
+action.MCP|MCP|MCP
+role.TabItem|Tab|Вкладка
+role.Edit|Text field|Поле ввода
+role.ListItem|List item|Элемент списка
+role.CheckBox|Checkbox|Флажок
+effect.unknown|Unknown|Неизвестно
+effect.cancelled|Cancelled|Отменено
+effect.verified|Verified|Проверено
+effect.server_error|Server error|Ошибка сервера
+effect.server_replied|Server replied|Ответ сервера
+tools.call|Call tool|Вызвать инструмент
+provider.local|Local engine|Локальная модель
+provider.openai|OpenAI · GPT|OpenAI · GPT
+provider.anthropic|Anthropic · Claude|Anthropic · Claude
+provider.router|OpenRouter|OpenRouter
+provider.gemini|Google · Gemini|Google · Gemini
+provider.deepseek|DeepSeek|DeepSeek
+provider.model|Model ID|Идентификатор модели
+provider.key|API key (session only)|Ключ API (только сеанс)
+provider.confirm|Send this request to {0}? Data for this task includes {1}. Up to seven model calls may be billed.|Отправить запрос в {0}? Данные задания: {1}. Возможна оплата до семи запросов.
+provider.goal|request text|текст запроса
+provider.controls|visible controls and their values|видимые элементы и их значения
+provider.image|window screenshots|снимки окна
+provider.context|recent conversations|последние диалоги
+provider.local_only|This control requires a local engine.|Эта функция доступна для локальных моделей.
+mode.silent|Silent · no pointer input|Тихий режим · без мыши
+mode.active|Active · mouse and keyboard|Активный режим · мышь и клавиатура
+mode.warn|Active input · Ctrl+Alt+Esc stops|Активный ввод · Ctrl+Alt+Esc для остановки
+mode.unavailable|Active mode requires the emergency shortcut.|Активному режиму нужна комбинация остановки.
+mode.silent_prompt|Background control|Фоновое действие
+mode.pointer|Mouse|Мышь
+mode.keyboard|Keyboard|Клавиатура
+tune.speed|Maximum speed|Максимальная скорость
+tune.balance|Balanced|Баланс
+tune.quality|Response accuracy|Точность ответов
+tune.context|Long context|Длинный контекст
+tune.resources|Low resources|Экономия ресурсов
+tune.summary|{0} · {1} threads · batch {2} · context {3} · {4} → {5} tokens/s · {6}/3 correct|{0} · потоков: {1} · пакет: {2} · контекст: {3} · {4} → {5} токенов/с · верно: {6}/3
+tune.failed|No valid configuration. Previous settings retained.|Нет подходящей конфигурации. Сохранены прежние настройки.

@@ -1,3 +1,4 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -16,7 +17,7 @@ sealed partial class Yak : Window {
     static readonly string prefsFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","preferences.txt");
     static int language;
     static readonly System.Collections.Generic.Dictionary<string,string> labels=new System.Collections.Generic.Dictionary<string,string>();
-    static string L(string key) { string value; return labels.TryGetValue(key,out value)?value:key; }
+    static string L(string key) { string value; return labels.TryGetValue(key,out value)?value:"["+key+"]"; }
     static Yak() {
         try {
             var prefs=File.ReadAllLines(prefsFile);
@@ -26,11 +27,12 @@ sealed partial class Yak : Window {
         using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("languages.txt"))) {
             string line;
             while((line=reader.ReadLine())!=null) {
-                var parts=line.Split('|'); labels[parts[0]]=parts[language];
+                if(line.StartsWith("#") || line.Length==0) continue;
+                var parts=line.Split('|'); labels.Add(parts[0],parts[language+1]);
             }
         }
     }
-    readonly ComboBox locale=new ComboBox { ItemsSource=new[]{"English","Русский"},SelectedIndex=language };
+    readonly ComboBox locale=new ComboBox { ItemsSource=new[]{L("locale.en"),L("locale.ru")},SelectedIndex=language };
     readonly ComboBox voice=new ComboBox { DisplayMemberPath="Description" };
     enum Mood { Rest, Listen, Think, Work, Ask, Happy, Sigh, Halt }
     Mood mood;
@@ -39,7 +41,7 @@ sealed partial class Yak : Window {
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
     readonly Image pet = new Image { Width=112, Height=112, Cursor=System.Windows.Input.Cursors.Hand };
-    readonly CheckBox quiet = new CheckBox { Content=L("Reduce motion"), Margin=new Thickness(6) };
+    readonly CheckBox quiet = new CheckBox { Content=L("ui.reduce_motion"), Margin=new Thickness(6) };
     readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
     readonly StackPanel pane = new StackPanel(), settings = new StackPanel(), controls = Row();
     readonly TextBox input = new TextBox(), model = new TextBox { Text="qwen2.5:7b" };
@@ -53,7 +55,7 @@ sealed partial class Yak : Window {
     SpeechRecognitionEngine speech;
     bool approved, openingMic;
     string pending;
-    readonly CheckBox readOnlyMode = new CheckBox { Content=L("Read only"), Margin=new Thickness(5) };
+    readonly CheckBox readOnlyMode = new CheckBox { Content=L("ui.read_only"), Margin=new Thickness(5) };
     readonly ListBox activity = new ListBox { MaxHeight=82, BorderThickness=new Thickness(0), Background=Brushes.Transparent };
     void TimeoutAfter(int seconds) {
         deadline.Stop();
@@ -109,7 +111,7 @@ sealed partial class Yak : Window {
         mood=next; elapsed.Restart(); Draw(); status.Text=message;
         bool busy=child!=null || speech!=null || openingMic;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
-        settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
+        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
     }
     void Anchor() {
         var work=SystemParameters.WorkArea;
@@ -141,13 +143,13 @@ sealed partial class Yak : Window {
     void Save() {
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{model.Text.Trim(),quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text});
             settings.Visibility=Visibility.Collapsed; Draw();
-        } catch(IOException) { status.Text=L("Cannot save preferences."); }
-        catch(UnauthorizedAccessException) { status.Text=L("Cannot save preferences."); }
+        } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
+        catch(UnauthorizedAccessException) { status.Text=L("ui.cannot_save_preferences"); }
     }
     Yak() {
-        Title="Hey Yak"; WindowStyle=WindowStyle.None; AllowsTransparency=true; Background=Brushes.Transparent;
+        Title=L("app.name"); WindowStyle=WindowStyle.None; AllowsTransparency=true; Background=Brushes.Transparent;
         ShowActivated=false; ShowInTaskbar=false; Topmost=true; ResizeMode=ResizeMode.NoResize;
         SizeToContent=SizeToContent.WidthAndHeight; FontFamily=new FontFamily("Segoe UI"); FontSize=14;
         Atlas("motion.png",4,0); Atlas("mascot.png",2,16);
@@ -162,24 +164,24 @@ sealed partial class Yak : Window {
         model.FlowDirection=FlowDirection.LeftToRight;
         Content=root; root.Children.Add(card); card.Child=pane;
         var head=Row(); pane.Children.Add(head);
-        head.Children.Add(new TextBlock { Text="Hey Yak", FontSize=19, FontWeight=FontWeights.Bold, Margin=new Thickness(4,2,5,4) });
-        Add(head,L("Settings"),delegate { settings.Visibility=settings.IsVisible?Visibility.Collapsed:Visibility.Visible; });
-        Add(head,"—",delegate { if(!stop.IsEnabled) card.Visibility=Visibility.Collapsed; });
-        Add(head,L("Tray"),HideIdle);
+        head.Children.Add(new TextBlock { Text=L("app.name"), FontSize=19, FontWeight=FontWeights.Bold, Margin=new Thickness(4,2,5,4) });
+        Add(head,L("ui.settings"),delegate { settings.Visibility=settings.IsVisible?Visibility.Collapsed:Visibility.Visible; });
+        Add(head,L("app.collapse"),delegate { if(!stop.IsEnabled) card.Visibility=Visibility.Collapsed; });
+        Add(head,L("ui.tray"),HideIdle);
         pane.Children.Add(new ScrollViewer { Content=settings,MaxHeight=255,VerticalScrollBarVisibility=ScrollBarVisibility.Auto }); settings.Visibility=Visibility.Collapsed;
-        settings.Children.Add(new TextBlock { Text=L("Local model") });
+        settings.Children.Add(new TextBlock { Text=L("provider.model") });
         settings.Children.Add(model);
-        settings.Children.Add(new TextBlock { Text=new[]{"Language (restart)","Язык (после перезапуска)"}[language] });
+        settings.Children.Add(new TextBlock { Text=L("locale.label") });
         settings.Children.Add(locale);
-        settings.Children.Add(new TextBlock { Text=new[]{"Windows speech","Распознавание Windows"}[language] });
+        settings.Children.Add(new TextBlock { Text=L("voice.label") });
         settings.Children.Add(voice); settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
         Studio();
-        Add(settings,L("Save"),Save);
+        Add(settings,L("ui.save"),Save);
         var row=Row(); pane.Children.Add(row);
-        row.Children.Add(new TextBlock { Text=L("Choose a window"), Margin=new Thickness(4,6,12,3) });
-        Add(row,L("Refresh"),RefreshTargets); pane.Children.Add(windows);
+        row.Children.Add(new TextBlock { Text=L("ui.choose_a_window"), Margin=new Thickness(4,6,12,3) });
+        Add(row,L("ui.refresh"),RefreshTargets); pane.Children.Add(windows);
         var chatRow=Row(); chatRow.Children.Add(readOnlyMode);
-        Add(chatRow,L("Chat without window"),delegate { Execute("chat"); });
+        Add(chatRow,L("ui.chat_without_window"),delegate { Execute("chat"); });
         pane.Children.Add(chatRow);
         pane.Children.Add(activity);
         pane.Children.Add(new ScrollViewer { Content=status, MaxHeight=150, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
@@ -188,13 +190,13 @@ sealed partial class Yak : Window {
             if(e.Key==System.Windows.Input.Key.Enter && send.IsEnabled) Run();
         };
         pane.Children.Add(input); pane.Children.Add(controls);
-        mic=Add(controls,L("Mic"),Listen); send=Add(controls,L("Send"),Run);
-        accept=Add(controls,L("Approve"),Approve); stop=Add(controls,L("Stop"),Stop);
+        mic=Add(controls,L("ui.mic"),Listen); send=Add(controls,L("ui.send"),Run);
+        accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
         pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); pet.RenderTransform=breath;
-        pet.ToolTip=L("Click to dictate · Right click to type");
+        pet.ToolTip=L("ui.click_to_dictate_right_click_to_type");
         pet.MouseLeftButtonUp+=delegate { Open(); if(mic.IsEnabled) Listen(); };
         pet.MouseRightButtonUp+=delegate { Open(); };
-        root.Children.Add(pet);
+        root.Children.Add(pet); Interaction(root);
         SizeChanged+=delegate { Anchor(); };
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
@@ -202,19 +204,19 @@ sealed partial class Yak : Window {
         tray.Text=Title; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
         tray.DoubleClick+=delegate { Open(); };
         tray.ContextMenu=new Forms.ContextMenu(new[]{
-            new Forms.MenuItem("Hey Yak",delegate { Open(); }),
-            new Forms.MenuItem(L("Hide"),delegate { HideIdle(); }),
-            new Forms.MenuItem(L("Exit"),delegate { Close(); }) });
+            new Forms.MenuItem(L("app.name"),delegate { Open(); }),
+            new Forms.MenuItem(L("ui.hide"),delegate { HideIdle(); }),
+            new Forms.MenuItem(L("ui.exit"),delegate { Close(); }) });
         Closed+=delegate { Stop(); clock.Stop(); tray.Dispose(); };
         PreviewKeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
             if(e.Key==System.Windows.Input.Key.Escape) Stop();
         };
-        State(Mood.Rest,L("Choose a window and ask about it."));
+        State(Mood.Rest,L("ui.choose_a_window_and_ask_about_it"));
     }
     async void Listen() {
         Silence();
         if(!mic.IsEnabled) return;
-        int id=++voiceId; openingMic=true; State(Mood.Think,L("Starting microphone…"));
+        int id=++voiceId; openingMic=true; State(Mood.Think,L("ui.starting_microphone"));
         SpeechRecognitionEngine engine=null;
         try {
             var recognizer=voice.SelectedItem as RecognizerInfo;
@@ -229,15 +231,15 @@ sealed partial class Yak : Window {
                 Dispatcher.BeginInvoke(new Action(delegate {
                     if(id!=voiceId) return;
                     speech=null; engine.Dispose();
-                    if(e.Error!=null || e.Cancelled || e.Result==null) State(Mood.Sigh,L("No speech detected. Try typing."));
-                    else { input.Text=e.Result.Text; State(Mood.Rest,L("Review and send.")); }
+                    if(e.Error!=null || e.Cancelled || e.Result==null) State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
+                    else { input.Text=e.Result.Text; State(Mood.Rest,L("ui.review_and_send")); }
                 }));
             };
-            engine.RecognizeAsync(RecognizeMode.Single); State(Mood.Listen,L("Listening…"));
+            engine.RecognizeAsync(RecognizeMode.Single); State(Mood.Listen,L("ui.listening"));
         } catch(Exception) {
             if(id!=voiceId) return;
             openingMic=false; speech=null; if(engine!=null) engine.Dispose();
-            State(Mood.Sigh,L("Check Windows dictation and microphone access. You can type here."));
+            State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         }
     }
     void Stop() {
@@ -245,23 +247,27 @@ sealed partial class Yak : Window {
         if(loading) UnloadNative(); ++voiceId; openingMic=false;
         var rec=speech; speech=null;
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
-        Finish(Mood.Halt,L("Stopped."));
+        Finish(Mood.Halt,L("ui.stopped"));
     }
     void Finish(Mood next,string message) {
-        deadline.Stop(); pending=null; var p=child; child=null;
+        EndTracking(); deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
-        catch(System.ComponentModel.Win32Exception) { message=L("Could not stop worker. Check the target."); next=Mood.Sigh; }
-        if(approved && next!=Mood.Happy) message=L("Outcome unknown. Check the window before retrying.");
+        catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
+        if(approved && next!=Mood.Happy) message=L("ui.outcome_unknown_check_the_window_before_retrying");
         approved=false; State(next,message);
     }
     async Task Write(Process p,object data) {
         byte[] line=Encoding.UTF8.GetBytes(json.Serialize(data)+"\n");
         await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr window);
+    long activeTarget;
     async void Approve() {
         var p=child; if(p==null || approved || mood!=Mood.Ask || pending==null || readOnlyMode.IsChecked==true) return;
-        var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("Applying…"));
-        try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("Worker disconnected.")); }
+        if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
+        var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
+        try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
     public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} }
     void Run() { Execute("task"); }
@@ -270,68 +276,78 @@ sealed partial class Yak : Window {
         if(!send.IsEnabled || loading) return;
         var item=windows.SelectedItem as ComboBoxItem;
         if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
-            State(Mood.Sigh,L("Select a window, enter a request and check the model.")); return;
+            State(Mood.Sigh,L("ui.select_a_window_enter_a_request_and_check_the_model")); return;
         }
         if(mode=="call" && (readOnlyMode.IsChecked==true || !input.Text.Trim().StartsWith("{"))) {
-            status.Text=L("Check read-only mode and input")+" {\"name\":\"tool\",\"arguments\":{}}"; return;
+            status.Text=L("ui.check_read_only_mode_and_input")+L("task.sample"); return;
         }
         var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
         var python=Path.Combine(home,@"runtime\Scripts\python.exe");
         if(!File.Exists(python)) python=selectedPython;
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
-            settings.Visibility=Visibility.Visible; status.Text=L("Choose trusted Python 3.12"); return;
+            settings.Visibility=Visibility.Visible; status.Text=L("ui.choose_trusted_python_3_12"); return;
         }
+        bool active=mode=="task" && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
+        if(active && !shortcut){ status.Text=L("mode.unavailable");return; }
+        if(!ConfirmCloud(mode)) return;
+        activeTarget=active?t.Item1:0;
         var p=new Process(); child=p;
+        if(active){
+            inputMode.ToolTip=L("mode.warn");
+            if(quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation){desk.Visibility=Visibility.Visible;follow.Start();}
+        }
         var start=p.StartInfo;
         start.FileName=python;
         start.Arguments="-I -B -u worker.py"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
         start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
         start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
-        State(Mood.Think,mode=="task"?L("Reading the selected window…"):"…");
+        State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { profile=profile.SelectedIndex,context=contextSize.Text,active=active,provider=(mode=="task" || mode=="chat")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
-                if(line==null) { Finish(Mood.Sigh,L("Window changed or worker stopped. Refresh.")); return; }
+                if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 switch(ev.kind) {
-                    case "step": TimeoutAfter(mode=="tune"?240:110); State(Mood.Work,L("Reading · ")+ev.text); break;
+                    case "mouse": clickUntil=DateTime.UtcNow.AddMilliseconds(200).Ticks; break;
+                    case "typing": typingUntil=DateTime.UtcNow.AddMilliseconds(200).Ticks; break;
+                    case "step": TimeoutAfter(mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "confirm":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)) {
-                            Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
+                            Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                         }
                         pending=ev.token; TimeoutAfter(30); State(Mood.Ask,ev.text); break;
-                    case "dispatch": State(Mood.Work,L("Applying · ")+ev.text); break;
+                    case "dispatch": State(Mood.Work,L("ui.applying_step")+ev.text); break;
                     case "verified":
-                        if(!approved) { Finish(Mood.Sigh,L("Target changed. Refresh.")); return; }
+                        if(!approved) { Finish(Mood.Sigh,L("ui.target_changed_refresh")); return; }
                         approved=false;
-                        string lineItem=L("Verified · ")+ev.text;
+                        string lineItem=L("ui.verified")+ev.text;
                         activity.Items.Add(lineItem); activity.ScrollIntoView(lineItem);
                         State(Mood.Happy,lineItem); TimeoutAfter(110); break;
-                    case "repeat": Finish(Mood.Halt,L("Stopped to avoid repeating a step.")); return;
-                    case "limit": Finish(Mood.Halt,L("Stopped at six changes. Check progress.")); return;
-                    case "readonly": Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
-                    case "changed": approved=false; Finish(Mood.Halt,L("Target changed. Refresh.")); return;
+                    case "repeat": Finish(Mood.Halt,L("ui.stopped_to_avoid_repeating_a_step")); return;
+                    case "limit": Finish(Mood.Halt,L("ui.stopped_at_six_changes_check_progress")); return;
+                    case "readonly": Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
+                    case "changed": approved=false; Finish(Mood.Halt,L("ui.target_changed_refresh")); return;
                     case "receipt": approved=false; break;
                     case "utility":
                         if(mode=="reuse") {
                             var goals=json.Deserialize<string[]>(ev.text);
-                            routines.ItemsSource=goals; Finish(Mood.Rest,goals.Length==0?L("No saved actions"):L("Review and send."));
+                            routines.ItemsSource=goals; Finish(Mood.Rest,goals.Length==0?L("ui.no_saved_actions"):L("ui.review_and_send"));
                             routines.IsDropDownOpen=goals.Length>0; return;
                         }
                         if(mode=="clear") { routines.ItemsSource=null; activity.Items.Clear(); }
                         if(mode=="models") {choices.ItemsSource=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); choices.IsDropDownOpen=true;} Finish(Mood.Rest,ev.text); return;
-                    case "dependency": Finish(Mood.Sigh,L("Missing dependency")+" · "+ev.text); return;
-                    case "answer": Finish(Mood.Rest,L("Model reply")+"\n"+ev.text); Reply(ev.text); return;
-                    default: Finish(Mood.Sigh,L("Check the window and local model · ")+ev.text); return;
+                    case "dependency": Finish(Mood.Sigh,L("ui.missing_dependency")+" · "+ev.text); return;
+                    case "answer": Finish(Mood.Rest,L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
+                    default: Finish(Mood.Sigh,L("ui.check_the_window_and_local_model")+ev.text); return;
                 }
             }
-        } catch(Exception ex) { if(child==p) Finish(Mood.Sigh,L("Check setup · ")+ex.GetType().Name); }
+        } catch(Exception ex) { if(child==p) Finish(Mood.Sigh,L("ui.check_setup")+ex.GetType().Name); }
         finally { p.Dispose(); }
     }
     [STAThread] static void Main() { new Application().Run(new Yak()); }

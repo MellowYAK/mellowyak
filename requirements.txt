@@ -1,3 +1,4 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
 pywinauto==0.6.9
 psutil>=6,<8
 Pillow>=12.1,<14

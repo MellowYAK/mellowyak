@@ -1,3 +1,4 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
 """Local adapters. No proxies, redirects, external URLs or persisted window captures."""
 import base64
 import io
@@ -12,6 +13,12 @@ import uuid
 class LocalOnly(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+strings = {}
+
+def tr(key,*args):
+    value=strings[key]
+    return value.format(*args) if args else value
 
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
 
@@ -47,6 +54,8 @@ def db():
     root.mkdir(parents=True,exist_ok=True)
     c=sqlite3.connect(root/"memory.sqlite3",timeout=3)
     c.executescript("""PRAGMA secure_delete=ON;
+    CREATE TABLE IF NOT EXISTS optimized(model TEXT PRIMARY KEY, options TEXT);
+    CREATE TABLE IF NOT EXISTS trials(k TEXT PRIMARY KEY, data TEXT);
     CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, goal TEXT, answer TEXT);
     CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, stamp INTEGER, action TEXT, status TEXT);
     CREATE TABLE IF NOT EXISTS routines(goal TEXT PRIMARY KEY, steps TEXT, uses INTEGER);
@@ -80,6 +89,8 @@ def recent(n=3):
         return list(reversed(c.execute("SELECT goal,answer FROM turns ORDER BY id DESC LIMIT ?",(n,)).fetchall()))
 
 def chat(req,messages,threads=None):
+    if req.get("provider"):
+        return cloud(req,messages)
     model=req["model"]
     if req.get("llama"):
         data=dict(model=model,messages=messages,temperature=0,max_tokens=750,
@@ -92,6 +103,11 @@ def chat(req,messages,threads=None):
     opts={"temperature":0,"num_predict":750}
     if threads:
         opts["num_thread"]=threads
+    with db() as c:
+        optimized=c.execute("SELECT options FROM optimized WHERE model=?",(model,)).fetchone()
+        if optimized:
+            opts.pop("num_thread",None)
+            opts.update(json.loads(optimized[0]))
     return request(11434,"/api/chat",dict(model=model,messages=messages,stream=False,
                     format="json",options=opts))[0]["message"]["content"]
 
@@ -115,23 +131,23 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.6"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.7"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
     tools,_=rpc("tools/list",{},sid)
     names=[t["name"] for t in tools["tools"]]
     if method=="list":
-        return "\n".join(names) or "No tools"
+        return "\n".join(names) or tr("tools.none")
     if req["readOnly"] or params["name"] not in names or not isinstance(params["arguments"],dict):
         raise ValueError("Tool unavailable")
     detail=json.dumps(params,ensure_ascii=True,sort_keys=True)
     token=uuid.uuid4().hex
-    emit("confirm",f"127.0.0.1:{port}/mcp · tools/call\n"+detail,token)
+    emit("confirm",f"127.0.0.1:{port}/mcp · "+tr("tools.call")+"\n"+detail,token)
     if read()!={"approve":token}:
         raise ValueError("Approval")
     log_effect(token,"MCP","unknown")
-    emit("dispatch","MCP")
+    emit("dispatch",tr("action.MCP"))
     result,_=rpc("tools/call",params,sid)
     log_effect(token,"MCP","server error" if result.get("isError") else "server replied")
     emit("receipt","MCP")
@@ -146,49 +162,130 @@ def utility(req,emit,read):
     if mode=="tune":
         if req["llama"]:
             raise ValueError("Ollama only")
-        cpu=os.cpu_count() or 1
-        scores=[]
-        prompt=[dict(role="user",content='Reply only with JSON {"result":42} for six times seven.')]
-        chat(req,prompt,1)
-        for n in sorted({1,max(1,cpu//2),cpu}):
-            with db() as c:
-                samples=dict(c.execute("SELECT iteration,elapsed FROM samples WHERE model=? AND threads=?",(req["model"],n)))
-            for i in range(3):
-                if i in samples:
-                    continue
-                emit("step",f"{n} threads · {i+1}/3")
-                start=time.monotonic()
-                valid=json.loads(chat(req,prompt,n)).get("result")==42
-                samples[i]=time.monotonic()-start if valid else -1
-                with db() as c:
-                    c.execute("INSERT OR REPLACE INTO samples VALUES(?,?,?,?)",(req["model"],n,i,samples[i]))
-            if min(samples.values())>0:
-                scores.append((sorted(samples.values())[1],n))
-        with db() as c:
-            c.execute("DELETE FROM samples WHERE model=?",(req["model"],))
-        elapsed,n=min(scores)
-        with db() as c:
-            c.execute("INSERT OR REPLACE INTO profiles VALUES(?,?,?)",(req["model"],n,elapsed))
-        return f'{req["model"]} · {n} threads · {elapsed:.2f}s'
+        return tune(req,emit)
     if mode=="reset":
         with db() as c:
             c.execute("DELETE FROM samples WHERE model=?",(req["model"],))
+            c.execute("DELETE FROM optimized WHERE model=?",(req["model"],))
+            c.execute("DELETE FROM trials WHERE instr(k,?)=1",(json.dumps([req["model"]])[:-1]+",",))
             c.execute("DELETE FROM profiles WHERE model=?",(req["model"],))
-        return "Default"
+        return tr("tune.default")
     if mode=="reuse":
         with db() as c:
             return json.dumps([g for g, in c.execute("SELECT goal FROM routines ORDER BY uses DESC,rowid DESC LIMIT 50")],ensure_ascii=False)
     if mode=="history":
         with db() as c:
             events=c.execute("SELECT action,status FROM effects ORDER BY rowid DESC LIMIT 20").fetchall()
-        return "\n".join(a+" · "+b for a,b in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in recent(20))
+        return "\n".join(tr("action."+a)+" · "+tr("effect."+b.replace(" ","_")) for a,b in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in recent(20))
     if mode=="clear":
         with db() as c:
             c.executescript("DELETE FROM turns; DELETE FROM effects; DELETE FROM routines;")
-        return "✓"
+        return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)
     if mode=="call":
         obj=json.loads(req["goal"])
         return mcp(req,"call",dict(name=obj["name"],arguments=obj.get("arguments",{})),emit,read)
     raise ValueError("mode")
+
+def cloud(req,messages):
+    provider=req["provider"]
+    endpoint={1:"https://api.openai.com/v1/chat/completions",
+              2:"https://api.anthropic.com/v1/messages",
+              3:"https://openrouter.ai/api/v1/chat/completions",
+              4:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+              5:"https://api.deepseek.com/chat/completions"}[provider]
+    key=req["apiKey"].strip()
+    if not key or not key.isascii() or not key.isprintable():
+        raise ValueError()
+    headers={"Content-Type":"application/json"}
+    body={"model":req["model"],"messages":messages,"stream":False}
+    if provider==2:
+        headers.update({"x-api-key":key,"anthropic-version":"2023-06-01"})
+        body.update(system=messages[0]["content"],max_tokens=1024,messages=messages[1:])
+        for msg in body["messages"]:
+            if isinstance(msg["content"],list):
+                for i,part in enumerate(msg["content"]):
+                    if part["type"]=="image_url":
+                        msg["content"][i]={"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":part["image_url"]["url"].split(",",1)[1]}}
+    else:
+        headers["Authorization"]="Bearer "+key
+        body["response_format"]={"type":"json_object"}
+    post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
+    with http.open(post,timeout=65) as response:
+        obj=json.loads(response.read(4194304))
+    if provider==2:
+        result=next(p["text"] for p in obj["content"] if p["type"]=="text")
+    else:
+        result=obj["choices"][0]["message"]["content"]
+    return result.strip().removeprefix("```json").removesuffix("```").strip()
+
+def tune(req,emit):
+    import statistics
+    cpu=os.cpu_count() or 1
+    mode=int(req.get("profile",0))
+    model=req["model"]
+    size=int(req.get("context",4096))
+    if not 512<=size<=131072:
+        raise ValueError()
+    approx=min(size,4096)
+    if mode==3:
+        approx=size
+    if mode==4:
+        approx=min(size,2048)
+    half=max(1,cpu//2)
+    candidates=[{},dict(num_thread=half,num_batch=128,num_ctx=approx),
+                dict(num_thread=cpu,num_batch=512,num_ctx=approx),
+                dict(num_thread=max(1,cpu//4),num_batch=64,num_ctx=min(size,2048))]
+    tests=[("six times seven",42),("sum of integers from 1 through 20",210),("17 squared minus 3",286)]
+    def trial(options,q):
+        body=dict(model=model,stream=False,format="json",options=dict(options,temperature=0,num_predict=128),
+                  messages=[dict(role="user",content='Return only JSON with one numeric field named result. Calculate '+q)])
+        return request(11434,"/api/chat",body)[0]
+    signature=json.dumps([model,cpu,mode,size,"v2"])
+    scores=[]
+    baseline=0
+    with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS trials(k TEXT PRIMARY KEY, data TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS optimized(model TEXT PRIMARY KEY, options TEXT)")
+    for index,options in enumerate(candidates):
+        key=signature+str(index)
+        with db() as c:
+            old=c.execute("SELECT data FROM trials WHERE k=?",(key,)).fetchone()
+        samples=json.loads(old[0]) if old else []
+        if len(samples)<3:
+            emit("step",tr("tune.progress",options.get("num_thread",tr("tune.default")),0))
+            try:
+                trial(options,"one plus one")
+            except (OSError,ValueError):
+                continue
+        for i in range(len(samples),3):
+            emit("step",tr("tune.progress",options.get("num_thread",tr("tune.default")),i+1))
+            try:
+                result=trial(options,tests[i][0])
+                valid=json.loads(result["message"]["content"]).get("result")==tests[i][1]
+                rate=result["eval_count"]*1e9/result["eval_duration"]
+                samples.append([bool(valid),rate])
+            except (OSError,ValueError,KeyError,ZeroDivisionError,AttributeError,TypeError):
+                samples.append([False,0])
+            with db() as c:
+                c.execute("INSERT OR REPLACE INTO trials VALUES(?,?)",(key,json.dumps(samples)))
+        accuracy=sum(v for v,_ in samples)
+        speed=statistics.median(r for _,r in samples)
+        if not index:
+            baseline=speed
+        if accuracy<2 or speed<=0 or (mode==3 and options.get("num_ctx")!=size):
+            continue
+        threads=options.get("num_thread",cpu)
+        rank=[(accuracy,speed/threads**.2),(speed,accuracy),(accuracy,speed),
+              (accuracy,speed),(accuracy,-threads,speed)][mode]
+        scores.append((rank,index,accuracy,speed))
+    with db() as c:
+        c.executemany("DELETE FROM trials WHERE k=?",[(signature+str(i),) for i in range(len(candidates))])
+        if not scores:
+            return tr("tune.failed")
+        _,index,accuracy,speed=max(scores)
+        winner=candidates[index]
+        c.execute("INSERT OR REPLACE INTO optimized VALUES(?,?)",(model,json.dumps(winner)))
+    return tr("tune.summary",model,*(winner.get(k,tr("tune.default")) for k in ("num_thread","num_batch","num_ctx")),
+              format(baseline,".1f") if baseline else "—",format(speed,".1f"),accuracy)
