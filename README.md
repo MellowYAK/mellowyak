@@ -1,6 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.13
+# Hey Yak · Windows companion · 0.1.0-alpha.16
 
 A small animated yak beside the Windows taskbar. Click to type, right-click to dictate, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+
+## Desktop controls
+
+Drag the yak to move it between displays. A short click opens chat. Settings offers 70–160% scaling, reset to the primary display and an option to restore the original sprite artwork. Placement and appearance persist in `%LOCALAPPDATA%\HeyYak\desktop.txt`. See [Desktop roadmap](DESKTOP_ROADMAP.md).
 
 ## Desktop animation
 
@@ -26,7 +30,7 @@ Settings include reduced motion, model name, Windows speech recognizer and inter
 
 ## Scope and privacy
 
-The host displays 16 motion frames plus resting and reaction artwork. It stops animation ticks while hidden. A separate task worker reads a bounded set of visible UI Automation controls, skips controls marked as passwords and sends the request and selected window data to the chosen provider. Choose a trusted local model and avoid sensitive windows. Remote-backed models can transmit data. Model service retention is separate from this application.
+The default vector character has independent head, eyes, jaw and paws. The optional sprite theme uses the original motion frames. It stops animation ticks while hidden. A separate task worker reads a bounded set of visible UI Automation controls, skips controls marked as passwords and sends the request and selected window data to the chosen provider. Choose a trusted local model and avoid sensitive windows. Remote-backed models can transmit data. Model service retention is separate from this application.
 
 The worker can answer, select a tab or list item, toggle a checkbox or fill an empty compatible Edit field. Enable **Read only** to block all UIA changes for the request. This switch resets when the app exits. Reading still sends visible control data to the selected model.
 

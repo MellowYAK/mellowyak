@@ -251,7 +251,7 @@ plan.evidence|Review step activity|Действия текущего шага
 plan.empty|No retained action records for this step. Check the target directly.|Записей об этом шаге нет. Проверьте результат в приложении.
 plan.pause|Pause and review progress|Приостановить и проверить
 setup.other|Gemini or DeepSeek|Gemini или DeepSeek
-desktop.tip|Click to chat · Right-click to dictate|Нажмите для чата · Правая кнопка для диктовки
+desktop.tip|Drag to move · Click to chat · Right-click to dictate|Перетащите для перемещения · Клик для чата · Правая кнопка для диктовки
 desktop.prompt|Type a message, or choose a window for a task.|Введите сообщение или выберите окно для задания.
 desktop.connection|{0}  ·  {1}|{0}  ·  {1}
 desktop.key|Enter session key|Введите ключ сеанса
@@ -267,3 +267,6 @@ desktop.error|Check details|Проверьте детали
 desktop.stop|Stopped|Остановлено
 desktop.tools|Work with a window|Работа с окном
 desktop.chat|Chat|Чат
+pet.classic|Use original sprite artwork|Использовать исходную графику
+pet.size|Companion size|Размер персонажа
+pet.reset|Reset size and position|Сбросить размер и положение

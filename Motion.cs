@@ -35,7 +35,10 @@ sealed partial class Yak {
         pet.RenderTransform=group;
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
-        stage.Children.Add(shadow);stage.Children.Add(pet);
+        stage.Children.Add(shadow);BuildRig();
+        rig.RenderTransformOrigin=new Point(.5,1);rig.RenderTransform=group;
+        stage.Children.Add(rig);stage.Children.Add(pet);
+        stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
             beats[i]=new Ellipse {Width=8,Height=8,Fill=amber,Stroke=shell,StrokeThickness=1.5};
@@ -54,7 +57,7 @@ sealed partial class Yak {
         stage.Children.Add(desk);
         pet.MouseEnter+=delegate {Wake();};
         pet.MouseLeave+=delegate {Wake();};
-        input.TextChanged+=delegate {if(input.IsKeyboardFocused)Wake();};
+        input.TextChanged+=delegate {if(input.IsKeyboardFocused){writingAt=motionTime.ElapsedMilliseconds;Wake();}};
         return stage;
     }
     void Wake(){
@@ -62,6 +65,7 @@ sealed partial class Yak {
         elapsed.Restart();Draw();
     }
     void MotionChanged(object sender,System.ComponentModel.PropertyChangedEventArgs e){
+        if(e.PropertyName=="WorkArea")Dispatcher.BeginInvoke(new Action(Anchor));
         if(e.PropertyName=="ClientAreaAnimation")Dispatcher.BeginInvoke(new Action(Draw));
     }
     void EndTracking(){
@@ -126,6 +130,7 @@ sealed partial class Yak {
             else if(mood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
+        Pose(now,ms,reduced,asleep,working);
         pet.Source=frames[index];lean.Angle=angle;lift.Y=-rise;
         breath.ScaleY=1+.018*wave;breath.ScaleX=1-.006*wave;
         shadow.Opacity=working?0:.19-.008*rise;

@@ -137,10 +137,6 @@ sealed partial class Yak : Window {
         badge.Background=mood==Mood.Ask || mood==Mood.Sigh?Brushes.SaddleBrown:Brushes.DarkSlateGray;
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
-    void Anchor() {
-        var work=SystemParameters.WorkArea;
-        Left=work.Right-ActualWidth-12; Top=work.Bottom-ActualHeight-4;
-    }
     void Open() {
         unread=null; Show(); card.Visibility=Visibility.Visible; Draw(); Activate();
         if(windows.Items.Count==0 && child==null) RefreshTargets();
@@ -251,7 +247,7 @@ sealed partial class Yak : Window {
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
         pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); 
         pet.ToolTip=L("desktop.tip");
-        pet.MouseLeftButtonUp+=delegate { Open(); };
+        LayoutControls();
         pet.MouseRightButtonUp+=delegate { Open(); if(mic.IsEnabled) Listen(); };
         Desktop(root); Interaction(); SetupEntry();
         SizeChanged+=delegate { Anchor(); };
