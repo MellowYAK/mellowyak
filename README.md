@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion
+# Hey Yak · Windows companion · 0.1.0-alpha.3
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -18,6 +18,15 @@ The host displays 16 motion frames plus resting and reaction artwork. It stops a
 
 The worker can answer, select a tab or list item, toggle a checkbox or fill an empty compatible Edit field. Enable **Read only** to block all UIA changes for the request. This switch resets when the app exits. Reading still sends visible control data to the selected model.
 
-A request can include up to six approved changes in one window. Each step uses fresh control references. The worker reads back the control before asking the model what to do next. A repeated operation on the same runtime ID stops the task. Verified steps appear in a temporary activity list until the next request or exit. Model replies are shown separately. A changed window title can end the task. There is no automatic retry after an uncertain outcome. Readback checks the control state only. The companion stores preferences and the Python environment under %LOCALAPPDATA%\HeyYak. It does not write conversation history.
+A request can include up to six approved changes in one window. Each step uses fresh control references. The worker reads back the control before asking the model what to do next. A repeated operation on the same runtime ID stops the task. Verified steps appear in a temporary activity list until the next request or exit. Model replies are shown separately. A changed window title can end the task. There is no automatic retry after an uncertain outcome. Readback checks the control state only. The companion stores preferences and the Python environment under %LOCALAPPDATA%\HeyYak. Conversation history is optional. See below.
 
 Source preview only. Windows build, animation smoothness, resource use and desktop execution remain unverified. The historical DISCLAIMER.md is preserved from the previous product.
+
+## Local controls in alpha 3
+
+- Run build.cmd for the Windows host and both Python modules. The compiled directory needs the existing Python environment described above. To use screenshots it also needs the Pillow version in requirements.txt.
+- Open Settings. Models lists installed model names. Enter a name and save. Default is Ollama on loopback port 11434. For an already running llama.cpp server, choose llama.cpp and enter its model ID (port 8080). AutoTune compares two CPU thread counts on one short JSON task in Ollama, saves the fastest valid result per model and applies it to later calls. Reset removes that choice. Results may vary with GPU offload.
+- Ctrl+Alt+Esc cancels the active request while another window has focus if registration succeeded. It cannot undo a dispatched effect. Verified activity and unresolved dispatches are recorded locally. Stop speech with the shortcut. Choose Speak replies to use the Windows default voice.
+- Browser controls filters UI Automation to selected browser controls. Select the browser window first. Include window image sends a fresh image of the entire chosen window, potentially including sensitive fields, to the selected model. Use only with trusted local providers. No image is written to disk by the companion.
+- Remember chat keeps up to 100 turns locally and includes the last three in new requests across windows. History displays the last 20 turns and recent action statuses. Clear deletes turns and action statuses. This is contextual recall, not model training. Preferences, thread profiles and memory.sqlite3 stay in %LOCALAPPDATA%\HeyYak. Local data is not encrypted by this app. Avoid entering secrets.
+- MCP accepts a local port for a trusted Streamable HTTP server at /mcp supporting 2025-06-18. Tools lists names. For an explicit invocation enter JSON such as {"name":"list_projects","arguments":{}} in the input, open Settings and press Call. Review the server, tool and exact arguments. Read only blocks calls. A reply is a server receipt and does not verify the external outcome. No automatic retry or remote endpoint.

@@ -38,3 +38,21 @@ Stopped at six changes. Check progress.|Лимит в шесть действи�
 Stopped to avoid repeating a step.|Остановлено во избежание повтора.|Me detuve para evitar repetir un paso.|עצרתי כדי למנוע פעולה חוזרת.
 Target changed. Refresh.|Цель изменилась. Обновите.|El destino cambió. Actualiza.|היעד השתנה. רענן.
 Model reply|Ответ модели|Respuesta del modelo|תשובת המודל
+llama.cpp :8080|llama.cpp :8080|llama.cpp :8080|llama.cpp :8080
+Local model|Локальная модель|Modelo local|מודל מקומי
+Speak replies|Озвучка|Leer respuestas|הקראת תשובות
+Include window image|Снимок окна|Captura de ventana|צילום החלון
+Remember chat|Память|Recordar chat|זכור שיחות
+Browser controls|Браузер|Navegador|דפדפן
+Voice unavailable|Голос недоступен|Voz no disponible|קול לא זמין
+Stop shortcut unavailable|Комбинация занята|Atajo no disponible|קיצור העצירה תפוס
+Models|Модели|Modelos|מודלים
+Reset|Сброс|Restablecer|איפוס
+History|История|Historial|היסטוריה
+Clear|Очистить|Borrar|מחיקה
+Erase local history?|Удалить историю?|¿Borrar historial?|למחוק את ההיסטוריה המקומית?
+Tools|Инструменты|Herramientas|כלים
+Call|Вызов|Ejecutar|הפעלה
+Image may include private data|Снимок может содержать личные данные|La captura puede incluir datos privados|הצילום עשוי לכלול מידע אישי
+Check read-only mode and input|Проверьте ввод и режим чтения|Revise entrada y modo de lectura|בדוק מצב קריאה בלבד ואת הקלט
+Ollama only|Только Ollama|Solo Ollama|רק Ollama

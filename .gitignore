@@ -10,3 +10,10 @@ obj/
 *.pem
 __pycache__/
 .venv/
+*.token
+*.pfx
+preferences.txt
+runtime/
+state/
+logs/
+data/

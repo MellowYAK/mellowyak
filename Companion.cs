@@ -12,7 +12,7 @@ using System.Speech.Recognition;
 using System.Threading.Tasks;
 using Forms = System.Windows.Forms;
 
-sealed class Yak : Window {
+sealed partial class Yak : Window {
     static readonly string prefsFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","preferences.txt");
     static int language;
     static readonly System.Collections.Generic.Dictionary<string,string> labels=new System.Collections.Generic.Dictionary<string,string>();
@@ -46,7 +46,7 @@ sealed class Yak : Window {
     readonly ComboBox windows = new ComboBox { Margin=new Thickness(3) };
     readonly TextBlock status = new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(5) };
     readonly Border card = new Border { Background=Brushes.WhiteSmoke, CornerRadius=new CornerRadius(20),
-        Padding=new Thickness(12), Width=324, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
+        Padding=new Thickness(12), Width=402, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     Process child;
@@ -109,7 +109,7 @@ sealed class Yak : Window {
         mood=next; elapsed.Restart(); Draw(); status.Text=message;
         bool busy=child!=null || speech!=null || openingMic;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
-        readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
+        settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
     }
     void Anchor() {
         var work=SystemParameters.WorkArea;
@@ -141,7 +141,7 @@ sealed class Yak : Window {
     void Save() {
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{model.Text.Trim(),quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? ""});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{model.Text.Trim(),quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim()});
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("Cannot save preferences."); }
         catch(UnauthorizedAccessException) { status.Text=L("Cannot save preferences."); }
@@ -167,13 +167,14 @@ sealed class Yak : Window {
         Add(head,L("Settings"),delegate { settings.Visibility=settings.IsVisible?Visibility.Collapsed:Visibility.Visible; });
         Add(head,"—",delegate { if(!stop.IsEnabled) card.Visibility=Visibility.Collapsed; });
         Add(head,L("Tray"),HideIdle);
-        pane.Children.Add(settings); settings.Visibility=Visibility.Collapsed;
-        settings.Children.Add(new TextBlock { Text=L("Ollama model on this PC") });
+        pane.Children.Add(new ScrollViewer { Content=settings,MaxHeight=255,VerticalScrollBarVisibility=ScrollBarVisibility.Auto }); settings.Visibility=Visibility.Collapsed;
+        settings.Children.Add(new TextBlock { Text=L("Local model") });
         settings.Children.Add(model);
         settings.Children.Add(new TextBlock { Text=new[]{"Language (restart)","Язык (после перезапуска)","Idioma (reiniciar)","שפה (לאחר הפעלה מחדש)"}[language] });
         settings.Children.Add(locale);
         settings.Children.Add(new TextBlock { Text=new[]{"Windows speech","Распознавание Windows","Voz de Windows","זיהוי דיבור של Windows"}[language] });
         settings.Children.Add(voice); settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
+        Studio();
         Add(settings,L("Save"),Save);
         var row=Row(); pane.Children.Add(row);
         row.Children.Add(new TextBlock { Text=L("Choose a window"), Margin=new Thickness(4,6,12,3) });
@@ -210,6 +211,7 @@ sealed class Yak : Window {
         State(Mood.Rest,L("Choose a window and ask about it."));
     }
     async void Listen() {
+        Silence();
         if(!mic.IsEnabled) return;
         int id=++voiceId; openingMic=true; State(Mood.Think,L("Starting microphone…"));
         SpeechRecognitionEngine engine=null;
@@ -238,6 +240,7 @@ sealed class Yak : Window {
         }
     }
     void Stop() {
+        Silence();
         ++voiceId; openingMic=false;
         var rec=speech; speech=null;
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
@@ -260,13 +263,18 @@ sealed class Yak : Window {
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("Worker disconnected.")); }
     }
     public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} }
-    async void Run() {
+    void Run() { Execute("task"); }
+    async void Execute(string mode) {
+        Silence();
         if(!send.IsEnabled) return;
         var item=windows.SelectedItem as ComboBoxItem;
-        if(item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text)) {
+        if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
             State(Mood.Sigh,L("Select a window, enter a request and check the model.")); return;
         }
-        var t=(Tuple<long,int,string>)item.Tag;
+        if(mode=="call" && (readOnlyMode.IsChecked==true || !input.Text.Trim().StartsWith("{"))) {
+            status.Text=L("Check read-only mode and input")+" {\"name\":\"tool\",\"arguments\":{}}"; return;
+        }
+        var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
         var p=new Process(); child=p;
         var start=p.StartInfo;
         start.FileName=Path.Combine(home,@"runtime\Scripts\python.exe");
@@ -274,17 +282,18 @@ sealed class Yak : Window {
         start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
         start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
         State(Mood.Think,L("Reading the selected window…"));
-        activity.Items.Clear(); TimeoutAfter(110);
+        if(mode!="task") settings.Visibility=Visibility.Collapsed;
+        activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { mode=mode,llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
                 if(line==null) { Finish(Mood.Sigh,L("Window changed or worker stopped. Refresh.")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 switch(ev.kind) {
-                    case "step": TimeoutAfter(110); State(Mood.Work,L("Reading · ")+ev.text); break;
+                    case "step": TimeoutAfter(mode=="tune"?240:110); State(Mood.Work,L("Reading · ")+ev.text); break;
                     case "confirm":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)) {
                             Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
@@ -301,7 +310,9 @@ sealed class Yak : Window {
                     case "limit": Finish(Mood.Halt,L("Stopped at six changes. Check progress.")); return;
                     case "readonly": Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
                     case "changed": approved=false; Finish(Mood.Halt,L("Target changed. Refresh.")); return;
-                    case "answer": Finish(Mood.Rest,L("Model reply")+"\n"+ev.text); return;
+                    case "receipt": approved=false; break;
+                    case "utility": Finish(Mood.Rest,ev.text); return;
+                    case "answer": Finish(Mood.Rest,L("Model reply")+"\n"+ev.text); Reply(ev.text); return;
                     default: Finish(Mood.Sigh,L("Check the window and local model · ")+ev.text); return;
                 }
             }

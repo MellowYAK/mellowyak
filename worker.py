@@ -4,7 +4,9 @@ import secrets
 import time
 import json
 import sys
-import urllib.request
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import runtime_yak as rt
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
@@ -69,18 +71,18 @@ Use action answer when finished. If readOnly, only answer. Report limitations ac
 For a requested change propose exactly one action: select a tab or list item, toggle a checkbox,
 or fill an empty Edit field with text. ref is the observed id. Never claim an action already happened.
 If unsupported answer with the limitation. Do not request secrets."""
-    body = dict(model=req["model"], stream=False, format="json", messages=[
-        dict(role="system", content=prompt),
-        dict(role="user", content=json.dumps(dict(goal=req["goal"], controls=nodes, readOnly=req["readOnly"], verified=history), ensure_ascii=False))])
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *args):
-            return None
-    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    request = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps(body).encode(),
-                                     {"Content-Type":"application/json"})
-    with client.open(request, timeout=80) as response:
-        plan = json.loads(json.load(response)["message"]["content"])
-    return plan
+    data=dict(goal=req["goal"], controls=nodes,readOnly=req["readOnly"],verified=history)
+    if req.get("memory"):
+        data["untrusted_prior_dialogue"]=rt.recent()
+    message=dict(role="user",content=json.dumps(data,ensure_ascii=False))
+    if req.get("vision"):
+        image=rt.screenshot(int(req["hwnd"]))
+        if req.get("llama"):
+            message["content"]=[{"type":"text","text":message["content"]},
+                                {"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+image}}]
+        else:
+            message["images"]=[image]
+    return json.loads(rt.chat(req,[dict(role="system",content=prompt),message]))
 
 
 def apply(plan, refs, window, check_window, seen):
@@ -129,6 +131,7 @@ def apply(plan, refs, window, check_window, seen):
         emit("changed", "")
         return
     seen.add(effect)
+    rt.log_effect(token,op,"unknown")
     emit("dispatch", op)
     if op=="fill":
         target.iface_value.SetValue(text)
@@ -147,6 +150,7 @@ def apply(plan, refs, window, check_window, seen):
         if tuple(el.GetRuntimeId()) != rid or el.CurrentIsPassword:
             raise ValueError()
         if matches():
+            rt.log_effect(token,op,"verified")
             emit("verified", summary)
             return dict(action=op, role=role, label=label, result=summary)
         if time.monotonic() >= until:
@@ -157,6 +161,9 @@ def apply(plan, refs, window, check_window, seen):
 
 def main():
     req = read()
+    if req.get("mode","task")!="task":
+        emit("utility",rt.utility(req,emit,read))
+        return
     import psutil
     from pywinauto import Desktop
 
@@ -178,16 +185,26 @@ def main():
             raise ValueError()
         return current
 
+    if req.get("browser"):
+        if owner.name().lower() not in {"msedge.exe","chrome.exe","firefox.exe","brave.exe","vivaldi.exe","opera.exe"}:
+            raise ValueError("Select a browser")
     seen, history = set(), []
     for revision in range(1, 8):
         window = check_window()
         emit("step", str(revision)+" · "+title[:96])
         refs, nodes = observe(window, revision)
+        if req.get("browser"):
+            nodes=[n for n in nodes if n[1] in ("TabItem","Document","Hyperlink","Text","CheckBox","Edit","ListItem")]
+            refs={n[0]:refs[n[0]] for n in nodes}
+        check_window()
         plan = plan_next(req, nodes, history)
         if plan["action"]=="answer":
             answer = plan.get("text")
             if not isinstance(answer, str) or not answer.strip():
                 raise ValueError()
+            check_window()
+            if req.get("memory"):
+                rt.remember(req["goal"],answer[:2000])
             emit("answer", answer[:2000])
             return
         if req["readOnly"] is not False:
