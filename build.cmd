@@ -2,7 +2,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-powershell.exe -NoProfile -File "%~dp0CheckLanguages.ps1"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0CheckLanguages.ps1"
 if errorlevel 1 exit /b 1
 set "NET=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
 set "W=%NET%\WPF"

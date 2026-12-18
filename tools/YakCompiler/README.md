@@ -13,7 +13,7 @@ Use Windows x64, Git, Windows PowerShell 5.1, .NET Framework 4.8 with System.Spe
 | B | both | ZIP, folder and launcher |
 | F | folder | Expanded folder only, local builds |
 
-Press Enter at the format prompt to use the JSON default. For unattended local output use `powershell.exe -NoProfile -File .\Compile.ps1 -BuildOnly -Format zip`. Each run clones main into a fresh workspace and reads VERSION from that commit. For example, `Builds\HeyYak-0.1.0-alpha.19\20261219-010101-abcdef12-12345678`. VERSION.txt identifies the full source SHA. Every build gets its own directory even when the same commit is built twice.
+Press Enter at the format prompt to use the JSON default. For unattended local output use `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Compile.ps1 -BuildOnly -Format zip`. Each run clones main into a fresh workspace and reads VERSION from that commit. For example, `Builds\HeyYak-0.1.0-alpha.19\20261219-010101-abcdef12-12345678`. VERSION.txt identifies the full source SHA. Every build gets its own directory even when the same commit is built twice.
 
 ## Portable use
 
