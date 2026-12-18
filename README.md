@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.8
+# Hey Yak · Windows companion · 0.1.0-alpha.9
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -58,3 +58,11 @@ Copy tools/YakCompiler to a separate local folder. Start.cmd offers build only (
 Open Settings → System check to inspect local capabilities. If the interpreter is missing, choose a trusted Python 3.12 executable first. Cloud credentials are never tested by this check.
 
 If a change was interrupted, check the original target and open Settings → Review actions. Confirm only what you can establish. Stop leaves the record open. Reviewing never repeats the operation. Read-only requests remain available. Clear removes completed history but retains unresolved actions. Task and step identifiers distinguish related actions even when conversation memory is disabled.
+
+## Alpha 9 first launch
+
+The three-step setup wizard opens on first launch and when upgrading from preferences without a setup marker. Reopen it from Settings. Set up later leaves setup pending. Use a trusted Python 3.12 interpreter. An explicit selection takes precedence over the private environment.
+
+- Cloud API: select a provider, model ID and session key. Test and save sends a short JSON request that may incur charges. No conversation, screenshot or window data is included. The provider and model persist. Reenter your key each session.
+- Local: start Ollama or llama.cpp on the indicated loopback port. List models or enter the exact ID. Run AutoTune and save. Ollama benchmarks thread, batch and context combinations. The llama.cpp path compares median latency for two cache_prompt requests, with and without caching. Some servers ignore this parameter. The wizard cannot tune server launch flags or GPU offload. A successful check does not prove vision or desktop readiness.
+- The final screen shows the selected model and result. The wizard never installs packages. Use System check for optional desktop and vision requirements.

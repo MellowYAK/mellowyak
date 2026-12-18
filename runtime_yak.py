@@ -111,6 +111,10 @@ def chat(req,messages,threads=None):
     if req.get("llama"):
         data=dict(model=model,messages=messages,temperature=0,max_tokens=750,
                   response_format={"type":"json_object"})
+        with db() as c:
+            row=c.execute("SELECT options FROM optimized WHERE model=?",("llama:"+model,)).fetchone()
+        if row:
+            data["cache_prompt"]=bool(json.loads(row[0])["cache_prompt"])
         return request(8080,"/v1/chat/completions",data)[0]["choices"][0]["message"]["content"]
     if threads is None:
         with db() as c:
@@ -147,7 +151,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.8"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.9"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -171,6 +175,11 @@ def mcp(req,method,params,emit,read):
 
 def utility(req,emit,read):
     mode=req["mode"]
+    if mode=="probe":
+        result=chat(req,[dict(role="system",content="Return a JSON object."),dict(role="user",content='Reply only with JSON {"ok":true}')])
+        if json.loads(result).get("ok") is not True:
+            raise ValueError()
+        return tr("setup.connected")
     if mode=="ready":
         return readiness(req)
     if mode=="review":
@@ -181,10 +190,13 @@ def utility(req,emit,read):
         return "\n".join(m["name"] for m in request(11434,"/api/tags")[0]["models"])
     if mode=="tune":
         if req["llama"]:
-            raise ValueError("Ollama only")
+            return tune_llama(req,emit)
         return tune(req,emit)
     if mode=="reset":
         with db() as c:
+            if req["llama"]:
+                c.execute("DELETE FROM optimized WHERE model=?",("llama:"+req["model"],))
+                return tr("tune.default")
             c.execute("DELETE FROM samples WHERE model=?",(req["model"],))
             c.execute("DELETE FROM optimized WHERE model=?",(req["model"],))
             c.execute("DELETE FROM trials WHERE instr(k,?)=1",(json.dumps([req["model"]])[:-1]+",",))
@@ -387,3 +399,37 @@ def review_next(emit,read):
     if not changed:
         raise ValueError()
     return tr("ready.pending",len(unresolved()))
+
+def tune_llama(req,emit):
+    """Compare request-level prompt caching without restarting a user-owned server."""
+    import statistics
+    model=req["model"]
+    ids={item["id"] for item in request(8080,"/v1/models",timeout=5)[0]["data"]}
+    if model not in ids:
+        return tr("tune.failed")
+    runs=[]
+    for cache in (False,True):
+        samples=[]
+        for i in range(4):
+            emit("step",tr("setup.pass",int(cache)*4+i+1))
+            body=dict(model=model,temperature=0,max_tokens=96,stream=False,cache_prompt=cache,
+                      response_format={"type":"json_object"},
+                      messages=[dict(role="user",content='Return JSON with numeric field result. Multiply 7 by '+str(i+5))])
+            start=time.monotonic()
+            try:
+                reply=request(8080,"/v1/chat/completions",body)[0]
+                elapsed=time.monotonic()-start
+                if json.loads(reply["choices"][0]["message"]["content"])["result"]!=7*(i+5):
+                    break
+                if i:
+                    samples.append(elapsed)
+            except (OSError,KeyError,IndexError,TypeError,ValueError):
+                break
+        if len(samples)==3:
+            runs.append((statistics.median(samples),cache))
+    if not runs:
+        return tr("tune.failed")
+    elapsed,cache=min(runs)
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO optimized VALUES(?,?)",("llama:"+model,json.dumps({"cache_prompt":cache})))
+    return tr("setup.cache",tr("setup.on" if cache else "setup.off"),format(elapsed,".2f"))

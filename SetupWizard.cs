@@ -1,0 +1,186 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
+using System;
+using System.IO;
+using System.Text;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+sealed partial class Yak {
+    bool showingSetup;
+    Process setupProcess;
+    void SetupEntry(){
+        Add(settings,L("setup.open"),ShowSetup);
+        Loaded+=delegate {
+            if(showingSetup) return;
+            try {
+                var a=File.ReadAllLines(prefsFile);
+                int engine,rank;
+                if(a.Length>=14 && a[13]=="1" && Int32.TryParse(a[10],out engine) && engine>=0 && engine<provider.Items.Count){
+                    provider.SelectedIndex=engine;
+                    model.Text=a[11];
+                    if(Int32.TryParse(a[12],out rank) && rank>=0 && rank<profile.Items.Count) profile.SelectedIndex=rank;
+                    if(engine==0) return;
+                    Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session");
+                    return;
+                }
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            ShowSetup();
+        };
+    }
+    void CancelSetupJob(){
+        var p=setupProcess; setupProcess=null;
+        if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(Exception) {}
+    }
+    async Task<string> SetupJob(string python,object payload,TextBlock report){
+        using(var p=new Process()){
+            var start=p.StartInfo;
+            start.FileName=python; start.Arguments="-I -B -u worker.py";
+            start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
+            start.UseShellExecute=false; start.CreateNoWindow=true;
+            start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
+            start.StandardOutputEncoding=Encoding.UTF8;
+            setupProcess=p;
+            try {
+                p.Start(); await Write(p,payload);
+                while(setupProcess==p){
+                    var line=p.StandardOutput.ReadLineAsync();
+                    if(await Task.WhenAny(line,Task.Delay(150000))!=line) break;
+                    var raw=await line;
+                    if(raw==null || setupProcess!=p) break;
+                    var ev=json.Deserialize<Event>(raw);
+                    if(ev.kind=="utility") return ev.text;
+                    if(ev.kind!="step") break;
+                    report.Text=ev.text;
+                }
+                throw new InvalidOperationException();
+            } finally { if(setupProcess==p) CancelSetupJob(); }
+        }
+    }
+    static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
+    static TextBlock Copy(string key,double size,string color){
+        return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};
+    }
+    void ShowSetup(){
+        if(showingSetup || child!=null || loading || speech!=null || openingMic) return;
+        showingSetup=true;
+        var win=new Window {Owner=this,Title=L("setup.open"),Width=Math.Min(560,SystemParameters.WorkArea.Width),
+            Height=Math.Min(710,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,
+            Background=Ink("#FFF9EF"),FontFamily=FontFamily,ResizeMode=ResizeMode.CanResize,Topmost=true};
+        var page=new StackPanel {Margin=new Thickness(26)};
+        win.Content=new ScrollViewer {Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var hero=new DockPanel();
+        var yak=new Image {Source=frames[0],Width=106,Height=106};
+        DockPanel.SetDock(yak,Dock.Right); hero.Children.Add(yak);
+        var title=new StackPanel();
+        var stage=Copy("setup.start",13,"#A54615");
+        var heading=Copy("setup.welcome",29,"#153F40");heading.FontWeight=FontWeights.Bold;
+        title.Children.Add(stage);title.Children.Add(heading);hero.Children.Add(title);page.Children.Add(hero);
+        var intro=Copy("setup.intro",15,"#405859");page.Children.Add(intro);
+        var body=new StackPanel();
+        page.Children.Add(new Border {Background=Brushes.White,CornerRadius=new CornerRadius(18),Padding=new Thickness(18),Child=body});
+        var report=Copy("setup.tip",14,"#185B57");page.Children.Add(report);
+        var footer=Row();page.Children.Add(footer);
+        var engine=new ComboBox {ItemsSource=provider.ItemsSource,SelectedIndex=Math.Max(1,provider.SelectedIndex)};
+        var key=new PasswordBox {MaxLength=512,Padding=new Thickness(7)};
+        if(provider.SelectedIndex>0) key.Password=secret.Password;
+        var backend=new ComboBox {ItemsSource=new[]{L("setup.ollama"),L("setup.llama")},SelectedIndex=llama.IsChecked==true?1:0};
+        var rank=new ComboBox {ItemsSource=profile.ItemsSource,SelectedIndex=profile.SelectedIndex};
+        var name=new ComboBox {IsEditable=true,Text=provider.SelectedIndex==0?model.Text:savedLocal??""};
+        var cloudName=new TextBox {Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
+        var ctx=new TextBox {Text=contextSize.Text,Padding=new Thickness(7)};
+        var python=Path.Combine(home,@"runtime\Scripts\python.exe");
+        if(File.Exists(selectedPython)) python=selectedPython;
+        var path=Copy("setup.python",12,"#605849");
+        Action pathText=delegate {path.Text=File.Exists(python)?python:L("setup.python");};
+        pathText();
+        engine.SelectionChanged+=delegate {key.Clear();cloudName.Clear();};
+        backend.SelectionChanged+=delegate {name.ItemsSource=null;name.Text="";rank.Visibility=ctx.Visibility=backend.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;};
+        bool cloud=false;
+        Action<bool> busy=delegate(bool on){body.IsEnabled=!on;footer.IsEnabled=!on;};
+        var cancel=Add(page,L("ui.stop"),CancelSetupJob);
+        cancel.Visibility=Visibility.Collapsed;
+        Action<string,Control> field=delegate(string label,Control c){
+            var caption=Copy(label,13,"#375856");caption.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=c});
+            body.Children.Add(caption);c.MinHeight=32;body.Children.Add(c);
+        };
+        Action<int> draw=null;
+        draw=delegate(int step){
+            body.Children.Clear();footer.Children.Clear();
+            heading.Text=L(step==0?"setup.welcome":step==2?"setup.done":cloud?"setup.cloud":"setup.local");
+            stage.Text=String.Format(L("setup.stage"),step+1);
+            yak.Source=frames[step==2?19:step==1?5:0];
+            intro.Text=L(step==0?"setup.intro":step==2?"setup.saved":cloud?"setup.cloud_help":"setup.local_help");
+            if(step==0){
+                report.Text=L("setup.tip");
+                foreach(bool remote in new[]{false,true}){
+                    bool useCloud=remote;
+                    var choice=Add(body,L(remote?"setup.cloud":"setup.local"),delegate {cloud=useCloud;draw(1);});
+                    choice.Background=Ink(remote?"#AD491D":"#115A56");choice.FontSize=18;choice.Height=52;
+                    body.Children.Add(Copy(remote?"setup.api_note":"setup.pc_note",14,"#536563"));
+                }
+                Add(footer,L("setup.later"),delegate {win.Close();});return;
+            }
+            if(step==2){
+                body.Children.Add(Copy("setup.model",13,"#536563"));
+                body.Children.Add(new TextBlock {Text=model.Text,FontSize=20,TextWrapping=TextWrapping.Wrap});
+                Add(footer,L("setup.enter"),delegate {win.Close();Open();});return;
+            }
+            report.Text="";
+            if(cloud){
+                field("setup.provider",engine);field("provider.model",cloudName);field("provider.key",key);
+            } else {
+                field("setup.engine",backend);field("provider.model",name);
+                Add(body,L("ui.models"),async delegate {
+                    if(!File.Exists(python)){report.Text=L("setup.python");return;}
+                    busy(true);report.Text=L("task.wait");
+                    try {
+                        var result=await SetupJob(python,new {strings=labels,mode="models",llama=backend.SelectedIndex==1},report);
+                        var names=result.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries);
+                        name.ItemsSource=names;if(names.Length>0)name.SelectedIndex=0;
+                        report.Text=String.Format(L("ready.count"),names.Length);
+                    }catch(Exception){report.Text=L("setup.failed");}finally{busy(false);}
+                });
+                field("setup.profile",rank);field("ui.context",ctx);
+                rank.Visibility=ctx.Visibility=backend.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;
+            }
+            body.Children.Add(path);
+            Add(body,L("ui.choose_trusted_python_3_12"),delegate {
+                var file=new Microsoft.Win32.OpenFileDialog {Filter=L("file.python")+"|python.exe"};
+                if(file.ShowDialog(win)==true && String.Equals(Path.GetFileName(file.FileName),"python.exe",StringComparison.OrdinalIgnoreCase)){
+                    python=file.FileName;pathText();
+                }
+            });
+            Add(footer,L("setup.back"),delegate {draw(0);});
+            Add(footer,L(cloud?"setup.connect":"setup.optimize"),async delegate {
+                string id=(cloud?cloudName.Text:name.Text).Trim();
+                if(!File.Exists(python)){report.Text=L("setup.python");return;}
+                if(id.Length==0 || id.Contains("\n") || id.Contains("\r") || (cloud && String.IsNullOrWhiteSpace(key.Password))){report.Text=L("setup.required");return;}
+                int size;
+                if(!cloud && backend.SelectedIndex==0 && (!Int32.TryParse(ctx.Text,out size)||size<512||size>131072)){report.Text=L("studio.range");return;}
+                busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
+                try {
+                    var result=await SetupJob(python,new {strings=labels,mode=cloud?"probe":"tune",provider=cloud?engine.SelectedIndex:0,
+                        apiKey=cloud?key.Password:"",model=id,llama=!cloud && backend.SelectedIndex==1,context=ctx.Text,profile=rank.SelectedIndex},report);
+                    if(!win.IsVisible) return;
+                    if(result==L("tune.failed")){report.Text=result;return;}
+                    Directory.CreateDirectory(home);
+                    File.WriteAllText(Path.Combine(home,"python-path.txt"),python);
+                    selectedPython=python;
+                    provider.SelectedIndex=cloud?engine.SelectedIndex:0;
+                    secret.Password=cloud?key.Password:""; model.Text=id;
+                    if(!cloud){llama.IsChecked=backend.SelectedIndex==1;profile.SelectedIndex=rank.SelectedIndex;if(backend.SelectedIndex==0)contextSize.Text=ctx.Text;}
+                    Save();
+                    if(!savedPreferences){report.Text=L("ui.cannot_save_preferences");return;}
+                    report.Text=result;draw(2);
+                }catch(Exception){report.Text=L("setup.failed");}
+                finally {busy(false);cancel.Visibility=Visibility.Collapsed;}
+            });
+        };
+        win.Closed+=delegate {CancelSetupJob();key.Clear();showingSetup=false;};
+        draw(0);win.ShowDialog();
+    }
+}

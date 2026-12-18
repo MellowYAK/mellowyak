@@ -162,3 +162,37 @@ effect.observed|User confirmed change|Пользователь подтверд�
 effect.absent|User confirmed no change|Пользователь подтвердил отсутствие изменений
 review.busy|Another task is active. Wait or stop it before reviewing.|Другая задача активна. Дождитесь завершения или остановите её.
 task.audit|Final control check: {0}/{1} changes still confirmed. Check the overall goal separately.|Итоговая проверка: подтверждено изменений {0} из {1}. Проверьте общую цель отдельно.
+setup.open|Setup wizard|Мастер настройки
+setup.start|Hey Yak|Hey Yak
+setup.welcome|Where should I think?|Где мне думать?
+setup.stage|HEY YAK    /    {0} OF 3|HEY YAK    /    {0} ИЗ 3
+setup.intro|Pick a home for your model. You can switch later in Settings.|Выберите, где будет работать модель. Выбор можно изменить в настройках.
+setup.tip|You can explore the companion now and finish setup later.|Можно познакомиться с помощником сейчас и завершить настройку позже.
+setup.local|On this PC|На этом компьютере
+setup.cloud|Cloud API|Облачный API
+setup.pc_note|Choose a running local model. Yak compares settings and saves the best valid result.|Выберите запущенную локальную модель. Як сравнит настройки и сохранит лучший подходящий вариант.
+setup.api_note|Use your own key with GPT, Claude, OpenRouter, Gemini or DeepSeek.|Используйте свой ключ для GPT, Claude, OpenRouter, Gemini или DeepSeek.
+setup.local_help|Start Ollama or llama.cpp first. Ollama compares CPU settings. For llama.cpp, Yak compares prompt caching only.|Сначала запустите Ollama или llama.cpp. Для Ollama сравниваются настройки процессора, для llama.cpp только кэширование запросов.
+setup.cloud_help|Test and save sends one short JSON check to the provider. It may cost money. Your key stays in memory for this session.|Проверка отправит один короткий запрос JSON провайдеру. Возможна плата. Ключ хранится в памяти до конца сеанса.
+setup.engine|Inference engine|Движок
+setup.provider|Provider|Провайдер
+setup.model|Selected model|Выбранная модель
+setup.profile|Optimization goal|Цель оптимизации
+setup.ollama|Ollama · 11434|Ollama · 11434
+setup.llama|llama.cpp · 8080|llama.cpp · 8080
+setup.python|Choose a trusted Python 3.12 interpreter to continue.|Для продолжения выберите доверенный Python 3.12.
+setup.later|Set up later|Настроить позже
+setup.back|Back|Назад
+setup.connect|Test and save|Проверить и сохранить
+setup.optimize|Run AutoTune and save|Настроить и сохранить
+setup.required|Enter a model ID and, for cloud use, an API key.|Укажите модель и ключ API для облака.
+setup.failed|Check Python, the provider and model ID. Retry or go back.|Проверьте Python, провайдера и модель. Повторите попытку или вернитесь назад.
+setup.connected|The provider returned valid JSON.|Провайдер вернул корректный JSON.
+setup.session|Enter your API key for this session.|Введите ключ API для этого сеанса.
+setup.done|Ready to chat|Можно начинать
+setup.saved|Your selection is saved on this PC. Try a text chat first.|Ваш выбор сохранён на этом компьютере. Начните с текстового чата.
+setup.enter|Open Hey Yak|Открыть Hey Yak
+setup.pass|Checking prompt cache · {0}/8|Проверка кэша · {0}/8
+setup.cache|Prompt cache request: {0} · median {1} s|Запрос кэширования: {0} · медиана {1} с
+setup.on|On|Вкл.
+setup.off|Off|Выкл.

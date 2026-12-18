@@ -151,10 +151,13 @@ sealed partial class Yak : Window {
         foreach(var t in targets) windows.Items.Add(new ComboBoxItem { Content=t.Item3, Tag=t });
         windows.IsEnabled=speech==null && !openingMic;
     }
+    bool savedPreferences;
     void Save() {
+        savedPreferences=false;
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1"});
+            savedPreferences=true;
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
         catch(UnauthorizedAccessException) { status.Text=L("ui.cannot_save_preferences"); }
@@ -209,7 +212,7 @@ sealed partial class Yak : Window {
         pet.ToolTip=L("ui.click_to_dictate_right_click_to_type");
         pet.MouseLeftButtonUp+=delegate { Open(); if(mic.IsEnabled) Listen(); };
         pet.MouseRightButtonUp+=delegate { Open(); };
-        root.Children.Add(pet); Interaction(root);
+        root.Children.Add(pet); Interaction(root); SetupEntry();
         SizeChanged+=delegate { Anchor(); };
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
@@ -256,6 +259,7 @@ sealed partial class Yak : Window {
         }
     }
     void Stop() {
+        CancelSetupJob();
         Silence();
         if(loading) UnloadNative(); ++voiceId; openingMic=false;
         var rec=speech; speech=null;
@@ -286,7 +290,7 @@ sealed partial class Yak : Window {
     void Run() { Execute("task"); }
     async void Execute(string mode) {
         Silence();
-        if(!send.IsEnabled || loading) return;
+        if(showingSetup || !send.IsEnabled || loading) return;
         var item=windows.SelectedItem as ComboBoxItem;
         if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
             State(Mood.Sigh,L("ui.select_a_window_enter_a_request_and_check_the_model")); return;
@@ -297,7 +301,7 @@ sealed partial class Yak : Window {
         var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
         var python=Path.Combine(home,@"runtime\Scripts\python.exe");
-        if(!File.Exists(python)) python=selectedPython;
+        if(File.Exists(selectedPython)) python=selectedPython;
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
             settings.Visibility=Visibility.Visible; status.Text=L("ui.choose_trusted_python_3_12"); return;
         }

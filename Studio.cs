@@ -68,7 +68,7 @@ sealed partial class Yak {
         Closed+=delegate { UnregisterHotKey(hookWindow,41); if(speaker!=null) speaker.Dispose(); };
         var models=Row(); models.Children.Add(llama);
         Add(models,L("ui.models"),delegate { Execute("models"); });
-        Add(models,L("studio.tune"),delegate { if(llama.IsChecked!=true) Execute("tune"); else status.Text=L("ui.ollama_only"); });
+        Add(models,L("studio.tune"),delegate { Execute("tune"); });
         Add(models,L("ui.reset"),delegate { Execute("reset"); });
         settings.Children.Add(profile); settings.Children.Add(models); NativePanel();
         var features=Row(); features.Children.Add(speak); features.Children.Add(memory);
