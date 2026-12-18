@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.7
+# Hey Yak · Windows companion · 0.1.0-alpha.8
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -52,3 +52,9 @@ Copy tools/YakCompiler to a separate local folder. Start.cmd offers build only (
 **Optimization.** Select a profile before Ollama AutoTune. It compares the server default and CPU thread, batch and context combinations using generation tokens per second and three arithmetic checks. An interrupted run can reuse recorded samples. Reset clears the selected model's optimization. Context is a requested setting. This small benchmark cannot measure overall model quality or guarantee acceleration. GPU layers remain manual for llama.cpp.
 
 **Contributing.** Follow AGENTS.md. Application copy belongs in languages.txt. Build scripts use separate developer language resources. The build checks common UI literals, key references, source headers and placeholders.
+
+## Alpha 8
+
+Open Settings → System check to inspect local capabilities. If the interpreter is missing, choose a trusted Python 3.12 executable first. Cloud credentials are never tested by this check.
+
+If a change was interrupted, check the original target and open Settings → Review actions. Confirm only what you can establish. Stop leaves the record open. Reviewing never repeats the operation. Read-only requests remain available. Clear removes completed history but retains unresolved actions. Task and step identifiers distinguish related actions even when conversation memory is disabled.

@@ -134,3 +134,31 @@ tune.context|Long context|Длинный контекст
 tune.resources|Low resources|Экономия ресурсов
 tune.summary|{0} · {1} threads · batch {2} · context {3} · {4} → {5} tokens/s · {6}/3 correct|{0} · потоков: {1} · пакет: {2} · контекст: {3} · {4} → {5} токенов/с · верно: {6}/3
 tune.failed|No valid configuration. Previous settings retained.|Нет подходящей конфигурации. Сохранены прежние настройки.
+ready.check|System check|Проверка системы
+ready.python|Python {0} · {1} logical CPUs|Python {0} · логических процессоров: {1}
+ready.ram|RAM available {0} / {1} GiB|Доступно ОЗУ {0} / {1} ГиБ
+ready.gpu|{0} · free VRAM {1} / {2} MiB|{0} · свободно видеопамяти {1} / {2} МиБ
+ready.no_gpu|NVIDIA memory data unavailable|Нет данных о памяти NVIDIA
+ready.desktop|Desktop control (psutil, pywinauto)|Управление ПК (psutil, pywinauto)
+ready.capture|Window capture (Pillow)|Снимок окна (Pillow)
+ready.stop|Emergency hotkey|Аварийная остановка
+ready.present|Available|Доступно
+ready.missing|Unavailable|Недоступно
+ready.cloud|Cloud access not tested. No request sent.|Облако не проверено. Запрос не отправлялся.
+ready.credentials|Model and session key entered|Модель и ключ сеанса указаны
+ready.count|Local server responded · {0} models|Локальный сервер ответил · моделей: {0}
+ready.match|Selected model listed|Выбранная модель в списке
+ready.pick|Choose a model in Settings → Models.|Выберите модель в настройках → Модели.
+ready.offline|Check the local server on port {0}.|Проверьте локальный сервер на порту {0}.
+ready.pending|Unresolved actions: {0}|Действий для проверки: {0}
+review.check|Review actions|Проверить действия
+review.entry|{0} · task {1} · step {2} · {3}|{0} · задача {1} · шаг {2} · {3}
+review.prompt|Check the original target. Did the change happen? Stop if unsure. No action will be repeated.|Проверьте исходное окно. Изменение произошло? Если не уверены, нажмите Стоп. Действие не повторится.
+review.none|No unresolved actions.|Нет действий для проверки.
+review.blocked|Check the target, then open Settings → Review actions. Read-only mode is still available.|Проверьте результат, затем откройте Настройки → Проверить действия. Режим чтения доступен.
+review.yes|I saw the change|Изменение есть
+review.no|I confirmed no change|Изменения нет
+effect.observed|User confirmed change|Пользователь подтвердил изменение
+effect.absent|User confirmed no change|Пользователь подтвердил отсутствие изменений
+review.busy|Another task is active. Wait or stop it before reviewing.|Другая задача активна. Дождитесь завершения или остановите её.
+task.audit|Final control check: {0}/{1} changes still confirmed. Check the overall goal separately.|Итоговая проверка: подтверждено изменений {0} из {1}. Проверьте общую цель отдельно.

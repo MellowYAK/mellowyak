@@ -63,6 +63,16 @@ sealed partial class Yak : Window {
         deadline.Start();
     }
     int voiceId;
+    readonly StackPanel reviewRow=Row();
+    string reviewToken;
+    async void RecordOutcome(string outcome){
+        var p=child;
+        if(p==null || reviewToken==null) return;
+        var key=reviewToken; reviewToken=null;
+        State(Mood.Work,L("task.wait"));
+        try { await Write(p,new {review=key,outcome=outcome}); }
+        catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
+    }
     Button accept, send, mic, stop;
     static StackPanel Row() { return new StackPanel { Orientation=Orientation.Horizontal }; }
     static Button Add(StackPanel row,string caption,Action action) {
@@ -111,7 +121,8 @@ sealed partial class Yak : Window {
         mood=next; elapsed.Restart(); Draw(); status.Text=message;
         bool busy=child!=null || speech!=null || openingMic;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
-        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
+        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
     }
     void Anchor() {
         var work=SystemParameters.WorkArea;
@@ -183,13 +194,15 @@ sealed partial class Yak : Window {
         var chatRow=Row(); chatRow.Children.Add(readOnlyMode);
         Add(chatRow,L("ui.chat_without_window"),delegate { Execute("chat"); });
         pane.Children.Add(chatRow);
+        Add(reviewRow,L("review.yes"),delegate { RecordOutcome("observed"); });
+        Add(reviewRow,L("review.no"),delegate { RecordOutcome("absent"); });
         pane.Children.Add(activity);
         pane.Children.Add(new ScrollViewer { Content=status, MaxHeight=150, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
         input.Padding=new Thickness(7); input.Margin=new Thickness(3); input.MaxLength=1600;
         input.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
             if(e.Key==System.Windows.Input.Key.Enter && send.IsEnabled) Run();
         };
-        pane.Children.Add(input); pane.Children.Add(controls);
+        pane.Children.Add(reviewRow); pane.Children.Add(input); pane.Children.Add(controls);
         mic=Add(controls,L("ui.mic"),Listen); send=Add(controls,L("ui.send"),Run);
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
         pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); pet.RenderTransform=breath;
@@ -250,7 +263,7 @@ sealed partial class Yak : Window {
         Finish(Mood.Halt,L("ui.stopped"));
     }
     void Finish(Mood next,string message) {
-        EndTracking(); deadline.Stop(); pending=null; var p=child; child=null;
+        EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
         if(approved && next!=Mood.Happy) message=L("ui.outcome_unknown_check_the_window_before_retrying");
@@ -307,7 +320,7 @@ sealed partial class Yak : Window {
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { profile=profile.SelectedIndex,context=contextSize.Text,active=active,provider=(mode=="task" || mode=="chat")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -317,6 +330,9 @@ sealed partial class Yak : Window {
                     case "mouse": clickUntil=DateTime.UtcNow.AddMilliseconds(200).Ticks; break;
                     case "typing": typingUntil=DateTime.UtcNow.AddMilliseconds(200).Ticks; break;
                     case "step": TimeoutAfter(mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
+                    case "review":
+                        if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
+                        reviewToken=ev.token; TimeoutAfter(120); State(Mood.Ask,ev.text); break;
                     case "confirm":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)) {
                             Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;

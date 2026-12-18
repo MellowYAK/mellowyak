@@ -35,6 +35,10 @@ sealed partial class Yak {
     string selectedPython="";
     readonly ComboBox profile=new ComboBox { ItemsSource=new[]{L("tune.balance"),L("tune.speed"),L("tune.quality"),L("tune.context"),L("tune.resources")},SelectedIndex=0 };
     void Studio(){
+        var checks=Row();
+        Add(checks,L("ready.check"),delegate { Execute("ready"); });
+        Add(checks,L("review.check"),delegate { Execute("review"); });
+        settings.Children.Add(checks);
         try {
             string path=Path.Combine(home,"python-path.txt");
             if(File.Exists(path)) selectedPython=File.ReadAllText(path).Trim();

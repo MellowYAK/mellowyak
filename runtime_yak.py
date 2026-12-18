@@ -61,12 +61,28 @@ def db():
     CREATE TABLE IF NOT EXISTS routines(goal TEXT PRIMARY KEY, steps TEXT, uses INTEGER);
     CREATE TABLE IF NOT EXISTS samples(model TEXT, threads INTEGER, iteration INTEGER, elapsed REAL, PRIMARY KEY(model,threads,iteration));
     CREATE TABLE IF NOT EXISTS profiles(model TEXT PRIMARY KEY, threads INTEGER, elapsed REAL);""")
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        columns={row[1] for row in c.execute("PRAGMA table_info(effects)")}
+        for field,kind in (("task","TEXT"),("step","INTEGER")):
+            if field not in columns:
+                c.execute(f"ALTER TABLE effects ADD COLUMN {field} {kind}")
     return c
+
+task_id=uuid.uuid4().hex
 
 def log_effect(key,action,status):
     with db() as c:
-        c.execute("INSERT OR REPLACE INTO effects VALUES(?,?,?,?)",(key,int(time.time()),action,status))
-        c.execute("DELETE FROM effects WHERE rowid NOT IN (SELECT rowid FROM effects ORDER BY rowid DESC LIMIT 100)")
+        c.execute("BEGIN IMMEDIATE")
+        if status=="unknown":
+            if c.execute("SELECT 1 FROM effects WHERE status='unknown'").fetchone():
+                raise RuntimeError()
+            step=c.execute("SELECT COALESCE(MAX(step),0)+1 FROM effects WHERE task=?",(task_id,)).fetchone()[0]
+            c.execute("INSERT INTO effects(id,stamp,action,status,task,step) VALUES(?,?,?,?,?,?)",
+                      (key,int(time.time()),action,status,task_id,step))
+        else:
+            c.execute("UPDATE effects SET status=? WHERE id=? AND task=? AND status='unknown'",(status,key,task_id))
+        c.execute("DELETE FROM effects WHERE status!='unknown' AND rowid NOT IN (SELECT rowid FROM effects ORDER BY rowid DESC LIMIT 100)")
 
 def remember(goal,answer,history):
     with db() as c:
@@ -131,7 +147,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.7"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.8"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -155,6 +171,10 @@ def mcp(req,method,params,emit,read):
 
 def utility(req,emit,read):
     mode=req["mode"]
+    if mode=="ready":
+        return readiness(req)
+    if mode=="review":
+        return review_next(emit,read)
     if mode=="models":
         if req["llama"]:
             return "\n".join(m["id"] for m in request(8080,"/v1/models")[0]["data"])
@@ -175,11 +195,11 @@ def utility(req,emit,read):
             return json.dumps([g for g, in c.execute("SELECT goal FROM routines ORDER BY uses DESC,rowid DESC LIMIT 50")],ensure_ascii=False)
     if mode=="history":
         with db() as c:
-            events=c.execute("SELECT action,status FROM effects ORDER BY rowid DESC LIMIT 20").fetchall()
-        return "\n".join(tr("action."+a)+" · "+tr("effect."+b.replace(" ","_")) for a,b in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in recent(20))
+            events=c.execute("SELECT id,stamp,action,task,step,status FROM effects ORDER BY rowid DESC LIMIT 20").fetchall()
+        return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in recent(20))
     if mode=="clear":
         with db() as c:
-            c.executescript("DELETE FROM turns; DELETE FROM effects; DELETE FROM routines;")
+            c.executescript("DELETE FROM turns; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines;")
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)
@@ -289,3 +309,81 @@ def tune(req,emit):
         c.execute("INSERT OR REPLACE INTO optimized VALUES(?,?)",(model,json.dumps(winner)))
     return tr("tune.summary",model,*(winner.get(k,tr("tune.default")) for k in ("num_thread","num_batch","num_ctx")),
               format(baseline,".1f") if baseline else "—",format(speed,".1f"),accuracy)
+
+def readiness(req):
+    import sys
+    import subprocess
+    import inspect
+    lines=[tr("ready.python",sys.version.split()[0],os.cpu_count() or 1)]
+    def show(key,ok):
+        lines.append(tr(key)+" · "+tr("ready.present" if ok else "ready.missing"))
+    try:
+        import psutil
+        mem=psutil.virtual_memory()
+        lines.append(tr("ready.ram",round(mem.available/2**30,1),round(mem.total/2**30,1)))
+        import pywinauto
+        desktop=True
+    except Exception:
+        desktop=False
+    show("ready.desktop",desktop)
+    try:
+        from PIL import ImageGrab
+        vision="window" in inspect.signature(ImageGrab.grab).parameters
+    except Exception:
+        vision=False
+    show("ready.capture",vision)
+    show("ready.stop",req["shortcut"])
+    try:
+        exe=Path(os.environ["SystemRoot"])/"System32"/"nvidia-smi.exe"
+        data=subprocess.run([str(exe),"--query-gpu=name,memory.free,memory.total","--format=csv,noheader,nounits"],
+                            creationflags=subprocess.CREATE_NO_WINDOW,timeout=4,capture_output=True,text=True,check=True)
+        for line in data.stdout.splitlines():
+            name,free,total=line.rsplit(",",2)
+            lines.append(tr("ready.gpu",name,free.strip(),total.strip()))
+    except Exception:
+        lines.append(tr("ready.no_gpu"))
+    if req["provider"]:
+        lines.append(tr("ready.cloud"))
+        show("ready.credentials",bool(req["hasKey"] and req["model"]))
+    else:
+        try:
+            if req["llama"]:
+                names=[m["id"] for m in request(8080,"/v1/models",timeout=4)[0]["data"]]
+            else:
+                names=[m["name"] for m in request(11434,"/api/tags",timeout=4)[0]["models"]]
+            lines.append(tr("ready.count",len(names)))
+            found=any(req["model"]==name or req["model"]+":latest"==name for name in names)
+            show("ready.match",found)
+            if not found:
+                lines.append(tr("ready.pick"))
+        except Exception:
+            lines.append(tr("ready.offline",8080 if req["llama"] else 11434))
+    with db() as c:
+        lines.append(tr("ready.pending",c.execute("SELECT COUNT(*) FROM effects WHERE status='unknown'").fetchone()[0]))
+    return "\n".join(lines)
+
+def unresolved():
+    with db() as c:
+        return c.execute("SELECT id,stamp,action,task,step FROM effects WHERE status='unknown' ORDER BY rowid").fetchall()
+
+def describe(row):
+    key,stamp,op,task,step=row
+    return tr("review.entry",time.strftime("%Y-%m-%d %H:%M",time.localtime(stamp)),
+              (task or key)[:10],step or 1,tr("action."+op))
+
+def review_next(emit,read):
+    rows=unresolved()
+    if not rows:
+        return tr("review.none")
+    row=rows[0]
+    nonce=uuid.uuid4().hex
+    emit("review",describe(row)+"\n"+tr("review.prompt"),nonce)
+    answer=read()
+    if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent"):
+        raise ValueError()
+    with db() as c:
+        changed=c.execute("UPDATE effects SET status=? WHERE id=? AND status='unknown'",
+                          (answer["outcome"],row[0])).rowcount
+    if not changed:
+        raise ValueError()
+    return tr("ready.pending",len(unresolved()))

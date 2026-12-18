@@ -234,7 +234,7 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active):
         if matches():
             rt.log_effect(token,op,"verified")
             emit("verified", summary)
-            return dict(action=op, role=role, label=label, result=summary)
+            return dict(action=op, role=role, label=label, result=summary), (target,rid,matches)
         if time.monotonic() >= until:
             emit("unknown", rt.tr("action."+op))
             return
@@ -244,6 +244,22 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active):
 def main():
     req = read()
     rt.strings=req["strings"]
+    mutable=req["mode"] in ("task","call") and not req["readOnly"]
+    if mutable or req["mode"]=="review":
+        # Keep the handle until the short-lived worker exits, even on forced cancellation.
+        kernel=ctypes.WinDLL("kernel32",use_last_error=True)
+        create=kernel.CreateMutexW
+        create.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_wchar_p]
+        create.restype=ctypes.c_void_p
+        mutex=create(None,True,"Local\\HeyYak_ActionReview")
+        if not mutex or ctypes.get_last_error()==183:
+            emit("utility",rt.tr("review.busy"))
+            return
+    if mutable:
+        open_rows=rt.unresolved()
+        if open_rows:
+            emit("utility",rt.describe(open_rows[0])+"\n"+rt.tr("review.blocked"))
+            return
     if req.get("mode")=="chat":
         messages=[dict(role="system",content='Return JSON {"text":"your answer"} in the user language. You have no window, tools or execution access in this chat.')]
         if req.get("memory"):
@@ -284,7 +300,7 @@ def main():
     if req.get("browser"):
         if owner.name().lower() not in {"msedge.exe","chrome.exe","firefox.exe","brave.exe","vivaldi.exe","opera.exe"}:
             raise ValueError("Select a browser")
-    seen, history = set(), []
+    seen, history, checks = set(), [], []
     for revision in range(1, 8):
         window = check_window()
         emit("step", str(revision)+" · "+title[:96])
@@ -301,7 +317,18 @@ def main():
             check_window()
             if req.get("memory"):
                 rt.remember(req["goal"],answer[:2000],history)
-            emit("answer", answer[:2000])
+            if checks:
+                confirmed=0
+                for control,rid,matches in checks:
+                    try:
+                        el=control.element_info.element
+                        if not el.CurrentIsPassword and tuple(el.GetRuntimeId())==rid and matches():
+                            confirmed+=1
+                    except Exception:
+                        continue
+                check_window()
+                answer=rt.tr("task.audit",confirmed,len(checks))+"\n"+answer
+            emit("answer", answer[:2400])
             return
         if req["readOnly"] is not False:
             emit("readonly", "")
@@ -312,7 +339,9 @@ def main():
         result = apply(plan, refs, window, check_window, seen, int(req["hostHwnd"]),req.get("active",False))
         if result is None:
             return
-        history.append(result)
+        step,check=result
+        history.append(step)
+        checks.append(check)
 
 
 if __name__=="__main__":
