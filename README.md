@@ -1,6 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.12
+# Hey Yak · Windows companion · 0.1.0-alpha.13
 
 A small animated yak beside the Windows taskbar. Click to type, right-click to dictate, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+
+## Desktop animation
+
+The yak blinks, breathes and reacts when you hover. After a minute at rest it dozes until you hover or type. Thinking, listening and finishing a reply have separate gestures. With speech enabled, the yak follows speech events from the selected Windows voice.
+
+During an active window task the yak leans toward the pointer. Clicks and typing animate a miniature mouse, paws and keyboard. The key lights are illustrative and reveal no characters. Silent mode keeps the miniature desk hidden. Reduce motion or disable Windows client animations for static poses.
 
 ## Desktop chat
 

@@ -21,15 +21,35 @@ sealed partial class Yak {
         if(msg==0x312 && w.ToInt32()==41){handled=true; Stop();}
         return IntPtr.Zero;
     }
+    Prompt currentPrompt;
     void Silence(){
-        speakingNow=false;
+        if(speakingNow){mood=Mood.Rest;elapsed.Restart();stop.IsEnabled=false;}
+        speakingNow=false; currentPrompt=null; syllableAt=-1000; Draw();
         if(speaker!=null) try { speaker.SpeakAsyncCancelAll(); } catch(Exception) {}
     }
     void Reply(string text){
         if(speak.IsChecked!=true) return;
         try {
-            if(speaker==null){ speaker=new SpeechSynthesizer(); speaker.VisemeReached+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && speaker.State==SynthesizerState.Speaking && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation){ mood=Mood.Listen; Draw(); stop.IsEnabled=true; } })); }; speaker.SpeakCompleted+=delegate { Dispatcher.BeginInvoke(new Action(delegate { if(child==null && speech==null && !openingMic && speaker.State==SynthesizerState.Ready){ speakingNow=false; mood=Mood.Happy; elapsed.Restart(); Draw(); stop.IsEnabled=false; } })); }; }
-            speaker.SpeakAsync(text); speakingNow=true; stop.IsEnabled=true; UpdateBadge(false);
+            if(speaker==null){
+                speaker=new SpeechSynthesizer();
+                speaker.VisemeReached+=delegate(object sender,VisemeReachedEventArgs e){
+                    Dispatcher.BeginInvoke(new Action(delegate {
+                        if(speakingNow && e.Prompt==currentPrompt && e.Viseme!=0)
+                            syllableAt=motionTime.ElapsedMilliseconds;
+                    }));
+                };
+                speaker.SpeakCompleted+=delegate(object sender,SpeakCompletedEventArgs e){
+                    Dispatcher.BeginInvoke(new Action(delegate {
+                        if(!speakingNow || currentPrompt!=e.Prompt)return;
+                        speakingNow=false; currentPrompt=null;
+                        if(child==null && speech==null && !openingMic){
+                            mood=Mood.Happy; elapsed.Restart(); stop.IsEnabled=false; Draw();
+                        }
+                    }));
+                };
+            }
+            currentPrompt=speaker.SpeakAsync(text);
+            speakingNow=true; mood=Mood.Listen; elapsed.Restart(); stop.IsEnabled=true; Draw();
         } catch(Exception) { status.Text+="\n"+L("ui.voice_unavailable"); }
     }
     readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };

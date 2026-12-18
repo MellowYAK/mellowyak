@@ -96,30 +96,6 @@ sealed partial class Yak : Window {
         new[]{0}, new[]{4,4,5,5,5,6,5,4,7,7}, new[]{11,11,11,9,9,11},
         new[]{8,9,10,9,8,10,9,11}, new[]{5,5,7,7}, new[]{19}, new[]{12,13,14,15}, new[]{1}
     };
-    void Draw() {
-        clock.Stop();
-        if(!IsVisible) return;
-        int ms=(int)(elapsed.ElapsedMilliseconds%100000000);
-        bool reduced=quiet.IsChecked==true || !SystemParameters.ClientAreaAnimation;
-        int delay=reduced?2200:mood==Mood.Work?135:mood==Mood.Listen?200:300;
-        int[] seq=poses[(int)mood];
-        int index=seq[reduced?0:ms/delay%seq.Length];
-        if(mood==Mood.Rest && !reduced) {
-            int cycle=ms%24000;
-            if(ms>=60000) { index=16; delay=500; }
-            else if(cycle>=21000 && cycle<22800) index=cycle<21300?1:cycle<22200?2:3;
-            else if(cycle%5100>=4800 && cycle%5100<4950) { index=1; delay=140; }
-        }
-        if((mood==Mood.Sigh || mood==Mood.Happy || mood==Mood.Halt) && ms>=2100) {
-            mood=Mood.Rest; elapsed.Restart(); index=0;
-        }
-        if((mood==Mood.Happy || mood==Mood.Halt) && ms>=1800) index=0;
-        pet.Source=frames[index];
-        double wave=reduced?0:Math.Sin(ms*(index==16 ? 0.0015 : 0.0024));
-        breath.ScaleY=1+.022*wave; breath.ScaleX=1-.006*wave;
-        UpdateBadge(index==16);
-        if(!reduced || mood==Mood.Happy || mood==Mood.Sigh || mood==Mood.Halt) { clock.Interval=TimeSpan.FromMilliseconds(delay); clock.Start(); }
-    }
     void State(Mood next,string message) {
         unread=card.IsVisible?null:next==Mood.Happy?"desktop.done":next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
         mood=next; elapsed.Restart(); status.Text=message;
@@ -148,7 +124,7 @@ sealed partial class Yak : Window {
         compactStop=Add(strip,L("ui.stop"),Stop);
         compactStop.Background=Ink("#A54615");
         stop.IsEnabledChanged+=delegate {UpdateBadge(false);};
-        dock.Children.Add(badge); dock.Children.Add(pet); root.Children.Add(dock);
+        dock.Children.Add(badge); dock.Children.Add(Stage()); root.Children.Add(dock);
     }
     void UpdateBadge(bool sleeping){
         if(compactStop==null)return;
@@ -273,14 +249,15 @@ sealed partial class Yak : Window {
         pane.Children.Add(reviewRow); pane.Children.Add(input); pane.Children.Add(controls);
         mic=Add(controls,L("ui.mic"),Listen); send=Add(controls,L("desktop.chat"),Run);
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
-        pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); pet.RenderTransform=breath;
+        pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); 
         pet.ToolTip=L("desktop.tip");
         pet.MouseLeftButtonUp+=delegate { Open(); };
         pet.MouseRightButtonUp+=delegate { Open(); if(mic.IsEnabled) Listen(); };
-        Desktop(root); Interaction(root); SetupEntry();
+        Desktop(root); Interaction(); SetupEntry();
         SizeChanged+=delegate { Anchor(); };
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
+        SystemParameters.StaticPropertyChanged+=MotionChanged;
         deadline.Tick+=delegate { Stop(); };
         tray.Text=Title; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
         tray.DoubleClick+=delegate { Open(); };
@@ -288,7 +265,7 @@ sealed partial class Yak : Window {
             new Forms.MenuItem(L("app.name"),delegate { Open(); }),
             new Forms.MenuItem(L("ui.hide"),delegate { HideIdle(); }),
             new Forms.MenuItem(L("ui.exit"),delegate { Close(); }) });
-        Closed+=delegate { Stop(); clock.Stop(); tray.Dispose(); };
+        Closed+=delegate { SystemParameters.StaticPropertyChanged-=MotionChanged; Stop(); clock.Stop(); tray.Dispose(); };
         PreviewKeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
             if(e.Key==System.Windows.Input.Key.Escape) Stop();
         };
@@ -384,7 +361,7 @@ sealed partial class Yak : Window {
         var p=new Process(); child=p;
         if(active){
             inputMode.ToolTip=L("mode.warn");
-            if(quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation){desk.Visibility=Visibility.Visible;follow.Start();}
+            trackPointer=true;
         }
         var start=p.StartInfo;
         start.FileName=python;
@@ -403,8 +380,8 @@ sealed partial class Yak : Window {
                 if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 switch(ev.kind) {
-                    case "mouse": clickUntil=DateTime.UtcNow.AddMilliseconds(200).Ticks; break;
-                    case "typing": typingUntil=DateTime.UtcNow.AddMilliseconds(200).Ticks; break;
+                    case "mouse": clickAt=motionTime.ElapsedMilliseconds; break;
+                    case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
                     case "step": TimeoutAfter(mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
