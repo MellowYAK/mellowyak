@@ -32,3 +32,9 @@ Check setup · |Проверьте установку · |Revisa la instalación
 Cannot save preferences.|Не удалось сохранить.|No se pudo guardar.|השמירה נכשלה.
 Worker disconnected.|Нет связи с процессом.|Proceso desconectado.|התהליך התנתק.
 Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.|No se pudo detener. Revisa la ventana.|העצירה נכשלה. בדוק את החלון.
+Read only|Только чтение|Solo lectura|קריאה בלבד
+Change blocked in read-only mode.|Изменение запрещено в режиме чтения.|Cambio bloqueado en modo de lectura.|השינוי נחסם במצב קריאה בלבד.
+Stopped at six changes. Check progress.|Лимит в шесть действий. Проверьте результат.|Seis cambios. Revisa el progreso.|הגעתי לשישה שינויים. בדוק את ההתקדמות.
+Stopped to avoid repeating a step.|Остановлено во избежание повтора.|Me detuve para evitar repetir un paso.|עצרתי כדי למנוע פעולה חוזרת.
+Target changed. Refresh.|Цель изменилась. Обновите.|El destino cambió. Actualiza.|היעד השתנה. רענן.
+Model reply|Ответ модели|Respuesta del modelo|תשובת המודל

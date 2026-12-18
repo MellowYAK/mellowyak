@@ -14,8 +14,10 @@ Settings include reduced motion, model name, Windows speech recognizer and inter
 
 ## Scope and privacy
 
-The host displays 16 motion frames plus resting and reaction artwork. It stops animation ticks while hidden. A separate single-turn worker reads a bounded set of visible UI Automation controls, skips controls marked as passwords and sends the request and selected window data to Ollama on loopback. Choose a trusted local model and avoid sensitive windows. Remote-backed models can transmit data. Model service retention is separate from this application.
+The host displays 16 motion frames plus resting and reaction artwork. It stops animation ticks while hidden. A separate task worker reads a bounded set of visible UI Automation controls, skips controls marked as passwords and sends the request and selected window data to Ollama on loopback. Choose a trusted local model and avoid sensitive windows. Remote-backed models can transmit data. Model service retention is separate from this application.
 
-The worker can answer, select a tab or list item, toggle a checkbox or fill an empty compatible Edit field. Changes require approval and UIA readback. Readback checks the control state only. The companion stores preferences and the Python environment under %LOCALAPPDATA%\HeyYak. It does not write conversation history.
+The worker can answer, select a tab or list item, toggle a checkbox or fill an empty compatible Edit field. Enable **Read only** to block all UIA changes for the request. This switch resets when the app exits. Reading still sends visible control data to the selected model.
+
+A request can include up to six approved changes in one window. Each step uses fresh control references. The worker reads back the control before asking the model what to do next. A repeated operation on the same runtime ID stops the task. Verified steps appear in a temporary activity list until the next request or exit. Model replies are shown separately. A changed window title can end the task. There is no automatic retry after an uncertain outcome. Readback checks the control state only. The companion stores preferences and the Python environment under %LOCALAPPDATA%\HeyYak. It does not write conversation history.
 
 Source preview only. Windows build, animation smoothness, resource use and desktop execution remain unverified. The historical DISCLAIMER.md is preserved from the previous product.

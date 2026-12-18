@@ -52,6 +52,14 @@ sealed class Yak : Window {
     Process child;
     SpeechRecognitionEngine speech;
     bool approved, openingMic;
+    string pending;
+    readonly CheckBox readOnlyMode = new CheckBox { Content=L("Read only"), Margin=new Thickness(5) };
+    readonly ListBox activity = new ListBox { MaxHeight=82, BorderThickness=new Thickness(0), Background=Brushes.Transparent };
+    void TimeoutAfter(int seconds) {
+        deadline.Stop();
+        deadline.Interval=TimeSpan.FromSeconds(seconds);
+        deadline.Start();
+    }
     int voiceId;
     Button accept, send, mic, stop;
     static StackPanel Row() { return new StackPanel { Orientation=Orientation.Horizontal }; }
@@ -101,7 +109,7 @@ sealed class Yak : Window {
         mood=next; elapsed.Restart(); Draw(); status.Text=message;
         bool busy=child!=null || speech!=null || openingMic;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
-        stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
+        readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; accept.Visibility=next==Mood.Ask?Visibility.Visible:Visibility.Collapsed;
     }
     void Anchor() {
         var work=SystemParameters.WorkArea;
@@ -170,6 +178,8 @@ sealed class Yak : Window {
         var row=Row(); pane.Children.Add(row);
         row.Children.Add(new TextBlock { Text=L("Choose a window"), Margin=new Thickness(4,6,12,3) });
         Add(row,L("Refresh"),RefreshTargets); pane.Children.Add(windows);
+        pane.Children.Add(readOnlyMode);
+        pane.Children.Add(activity);
         pane.Children.Add(new ScrollViewer { Content=status, MaxHeight=150, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
         input.Padding=new Thickness(7); input.Margin=new Thickness(3); input.MaxLength=1600;
         input.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
@@ -234,7 +244,7 @@ sealed class Yak : Window {
         Finish(Mood.Halt,L("Stopped."));
     }
     void Finish(Mood next,string message) {
-        deadline.Stop(); var p=child; child=null;
+        deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("Could not stop worker. Check the target."); next=Mood.Sigh; }
         if(approved && next!=Mood.Happy) message=L("Outcome unknown. Check the window before retrying.");
@@ -245,11 +255,11 @@ sealed class Yak : Window {
         await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);
     }
     async void Approve() {
-        var p=child; if(p==null || approved || mood!=Mood.Ask) return;
-        approved=true; State(Mood.Work,L("Applying…"));
-        try { await Write(p,true); } catch { if(child==p) Finish(Mood.Sigh,L("Worker disconnected.")); }
+        var p=child; if(p==null || approved || mood!=Mood.Ask || pending==null || readOnlyMode.IsChecked==true) return;
+        var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("Applying…"));
+        try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("Worker disconnected.")); }
     }
-    public sealed class Event { public string kind {get;set;} public string text {get;set;} }
+    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} }
     async void Run() {
         if(!send.IsEnabled) return;
         var item=windows.SelectedItem as ComboBoxItem;
@@ -264,21 +274,34 @@ sealed class Yak : Window {
         start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
         start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
         State(Mood.Think,L("Reading the selected window…"));
-        deadline.Interval=TimeSpan.FromSeconds(110); deadline.Start();
+        activity.Items.Clear(); TimeoutAfter(110);
         try {
             p.Start();
-            await Write(p,new { hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text });
+            await Write(p,new { hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
                 if(line==null) { Finish(Mood.Sigh,L("Window changed or worker stopped. Refresh.")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 switch(ev.kind) {
-                    case "step": State(Mood.Work,L("Reading · ")+ev.text); break;
-                    case "confirm": deadline.Stop(); deadline.Interval=TimeSpan.FromSeconds(30); deadline.Start(); State(Mood.Ask,ev.text); break;
+                    case "step": TimeoutAfter(110); State(Mood.Work,L("Reading · ")+ev.text); break;
+                    case "confirm":
+                        if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)) {
+                            Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
+                        }
+                        pending=ev.token; TimeoutAfter(30); State(Mood.Ask,ev.text); break;
                     case "dispatch": State(Mood.Work,L("Applying · ")+ev.text); break;
-                    case "verified": Finish(Mood.Happy,L("Verified · ")+ev.text); return;
-                    case "answer": Finish(Mood.Happy,ev.text); return;
+                    case "verified":
+                        if(!approved) { Finish(Mood.Sigh,L("Target changed. Refresh.")); return; }
+                        approved=false;
+                        string lineItem=L("Verified · ")+ev.text;
+                        activity.Items.Add(lineItem); activity.ScrollIntoView(lineItem);
+                        State(Mood.Happy,lineItem); TimeoutAfter(110); break;
+                    case "repeat": Finish(Mood.Halt,L("Stopped to avoid repeating a step.")); return;
+                    case "limit": Finish(Mood.Halt,L("Stopped at six changes. Check progress.")); return;
+                    case "readonly": Finish(Mood.Halt,L("Change blocked in read-only mode.")); return;
+                    case "changed": approved=false; Finish(Mood.Halt,L("Target changed. Refresh.")); return;
+                    case "answer": Finish(Mood.Rest,L("Model reply")+"\n"+ev.text); return;
                     default: Finish(Mood.Sigh,L("Check the window and local model · ")+ev.text); return;
                 }
             }
