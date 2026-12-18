@@ -66,6 +66,14 @@ sealed partial class Yak {
             shortcut=RegisterHotKey(hookWindow,41,0x4003,0x1B); if(!shortcut) status.Text+= "\n"+L("ui.stop_shortcut_unavailable");
         };
         Closed+=delegate { UnregisterHotKey(hookWindow,41); if(speaker!=null) speaker.Dispose(); };
+        var results=Row();
+        Add(results,L("lab.results"),delegate { Execute("results"); });
+        Add(results,L("lab.rollback"),delegate { Execute("rollback"); });
+        settings.Children.Add(results);
+        Add(settings,L("memory.forget"),delegate {
+            if(String.IsNullOrWhiteSpace(input.Text)){status.Text=L("memory.enter");return;}
+            if(MessageBox.Show(this,L("memory.question"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes) Execute("forget");
+        });
         var models=Row(); models.Children.Add(llama);
         Add(models,L("ui.models"),delegate { Execute("models"); });
         Add(models,L("studio.tune"),delegate { Execute("tune"); });

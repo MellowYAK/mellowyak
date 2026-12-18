@@ -14,6 +14,7 @@ sealed partial class Yak {
     int generation;
     readonly ComboBox choices=new ComboBox { MinWidth=115, MaxWidth=195, Margin=new Thickness(3) };
     readonly TextBox contextSize=new TextBox { Text="4096", Width=55, Margin=new Thickness(3) };
+    readonly TextBox split=new TextBox {MaxLength=80,Margin=new Thickness(3)};
     readonly TextBox gpuLayers=new TextBox { Text="0", Width=42, Margin=new Thickness(3) };
     readonly TextBlock nativeStatus=new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(4) };
     void NativePanel(){
@@ -27,10 +28,13 @@ sealed partial class Yak {
         options.Children.Add(contextSize);
         options.Children.Add(new TextBlock { Text=L("ui.gpu_layers"), VerticalAlignment=VerticalAlignment.Center });
         options.Children.Add(gpuLayers);
-        settings.Children.Add(options); settings.Children.Add(nativeStatus);
+        settings.Children.Add(options);
+        settings.Children.Add(new TextBlock {Text=L("lab.split"),TextWrapping=TextWrapping.Wrap});
+        settings.Children.Add(split);settings.Children.Add(nativeStatus);
         Closed+=delegate { UnloadNative(); };
         try {
             var lines=File.ReadAllLines(prefsFile);
+            if(lines.Length>=15) split.Text=lines[14];
             if(lines.Length>=10){contextSize.Text=lines[8];gpuLayers.Text=lines[9];}
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
@@ -49,6 +53,18 @@ sealed partial class Yak {
     async void LoadNative(){
         if(provider.SelectedIndex!=0){status.Text=L("provider.local_only");return;}
         if(owned!=null || loading || child!=null) return;
+        string extra="";
+        if(!String.IsNullOrWhiteSpace(split.Text)){
+            string[] parts=split.Text.Trim().Split(',');
+            if(parts.Length<2 || parts.Length>16){nativeStatus.Text=L("lab.invalid");return;}
+            foreach(string part in parts){
+                int weight;
+                if(!Int32.TryParse(part,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out weight) || weight<1 || weight>10000){
+                    nativeStatus.Text=L("lab.invalid");return;
+                }
+            }
+            extra=" --split-mode layer --tensor-split "+String.Join(",",parts);
+        }
         int ctx,layers;
         if(!Int32.TryParse(contextSize.Text,out ctx)||ctx<512||ctx>131072||
             !Int32.TryParse(gpuLayers.Text,out layers)||layers<0||layers>999){
@@ -66,9 +82,14 @@ sealed partial class Yak {
             foreach(var endpoint in System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
                 if(endpoint.Port==8080){nativeStatus.Text=L("ui.port_in_use");return;}
             loading=true;
-            string alias="yak-"+Guid.NewGuid().ToString("N").Substring(0,10);
+            var asset=new FileInfo(file.FileName);
+            string alias;
+            using(var sha=System.Security.Cryptography.SHA256.Create()){
+                var identity=asset.FullName+"|"+asset.Length+"|"+asset.LastWriteTimeUtc.Ticks;
+                alias="yak-"+BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(identity))).Replace("-","").Substring(0,24);
+            }
             Directory.CreateDirectory(home);
-            var info=new ProcessStartInfo(server.FileName,"-m \""+file.FileName+"\" --alias "+alias+" --host 127.0.0.1 --port 8080 -c "+ctx+" -ngl "+layers);
+            var info=new ProcessStartInfo(server.FileName,"-m \""+file.FileName+"\" --alias "+alias+" --host 127.0.0.1 --port 8080 -c "+ctx+" -ngl "+layers+extra);
             info.WorkingDirectory=home; info.UseShellExecute=false; info.CreateNoWindow=true;
             owned=Process.Start(info);
             nativeStatus.Text=L("ui.loading_model");

@@ -54,16 +54,21 @@ def db():
     root.mkdir(parents=True,exist_ok=True)
     c=sqlite3.connect(root/"memory.sqlite3",timeout=3)
     c.executescript("""PRAGMA secure_delete=ON;
+    CREATE TABLE IF NOT EXISTS previous(model TEXT PRIMARY KEY,options TEXT);
+    CREATE TABLE IF NOT EXISTS bench(model TEXT,stamp INTEGER,options TEXT,quality INTEGER,rate REAL,latency REAL,PRIMARY KEY(model,options));
     CREATE TABLE IF NOT EXISTS optimized(model TEXT PRIMARY KEY, options TEXT);
     CREATE TABLE IF NOT EXISTS trials(k TEXT PRIMARY KEY, data TEXT);
     CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, goal TEXT, answer TEXT);
     CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, stamp INTEGER, action TEXT, status TEXT);
+    CREATE TABLE IF NOT EXISTS patterns(scope TEXT,goal TEXT,steps TEXT,uses INTEGER,PRIMARY KEY(scope,goal));
     CREATE TABLE IF NOT EXISTS routines(goal TEXT PRIMARY KEY, steps TEXT, uses INTEGER);
     CREATE TABLE IF NOT EXISTS samples(model TEXT, threads INTEGER, iteration INTEGER, elapsed REAL, PRIMARY KEY(model,threads,iteration));
     CREATE TABLE IF NOT EXISTS profiles(model TEXT PRIMARY KEY, threads INTEGER, elapsed REAL);""")
     with c:
         c.execute("BEGIN IMMEDIATE")
         columns={row[1] for row in c.execute("PRAGMA table_info(effects)")}
+        if "scope" not in {row[1] for row in c.execute("PRAGMA table_info(turns)")}:
+            c.execute("ALTER TABLE turns ADD COLUMN scope TEXT DEFAULT 'legacy'")
         for field,kind in (("task","TEXT"),("step","INTEGER")):
             if field not in columns:
                 c.execute(f"ALTER TABLE effects ADD COLUMN {field} {kind}")
@@ -84,25 +89,27 @@ def log_effect(key,action,status):
             c.execute("UPDATE effects SET status=? WHERE id=? AND task=? AND status='unknown'",(status,key,task_id))
         c.execute("DELETE FROM effects WHERE status!='unknown' AND rowid NOT IN (SELECT rowid FROM effects ORDER BY rowid DESC LIMIT 100)")
 
+scope='legacy'
+
 def remember(goal,answer,history):
     with db() as c:
         if history:
             pattern=json.dumps([(step["action"],step["role"]) for step in history])
-            c.execute("INSERT INTO routines VALUES(?,?,1) ON CONFLICT(goal) DO UPDATE SET uses=uses+1,steps=excluded.steps",(goal,pattern))
-            c.execute("DELETE FROM routines WHERE rowid NOT IN (SELECT rowid FROM routines ORDER BY uses DESC,rowid DESC LIMIT 50)")
-        c.execute("INSERT INTO turns(goal,answer) VALUES(?,?)",(goal,answer))
+            c.execute("INSERT INTO patterns VALUES(?,?,?,1) ON CONFLICT(scope,goal) DO UPDATE SET uses=uses+1,steps=excluded.steps",(scope,goal,pattern))
+            c.execute("DELETE FROM patterns WHERE rowid NOT IN (SELECT rowid FROM patterns ORDER BY uses DESC,rowid DESC LIMIT 50)")
+        c.execute("INSERT INTO turns(goal,answer,scope) VALUES(?,?,?)",(goal,answer,scope))
         c.execute("DELETE FROM turns WHERE id NOT IN (SELECT id FROM turns ORDER BY id DESC LIMIT 100)")
 
 def suggested(goal):
     words=set(goal.casefold().split())
     with db() as c:
-        patterns=c.execute("SELECT goal,steps FROM routines ORDER BY uses DESC").fetchall()
+        patterns=c.execute("SELECT goal,steps FROM patterns WHERE scope=? ORDER BY uses DESC",(scope,)).fetchall()
     score,steps=max(((len(words & set(g.casefold().split()))/max(1,len(words | set(g.casefold().split()))),s) for g,s in patterns),default=(0,"[]"))
     return json.loads(steps) if score>=0.6 else []
 
 def recent(n=3):
     with db() as c:
-        return list(reversed(c.execute("SELECT goal,answer FROM turns ORDER BY id DESC LIMIT ?",(n,)).fetchall()))
+        return list(reversed(c.execute("SELECT goal,answer FROM turns WHERE scope=? ORDER BY id DESC LIMIT ?",(scope,n)).fetchall()))
 
 def chat(req,messages,threads=None):
     if req.get("provider"):
@@ -151,7 +158,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.9"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.10"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -192,26 +199,49 @@ def utility(req,emit,read):
         if req["llama"]:
             return tune_llama(req,emit)
         return tune(req,emit)
+    if mode in ("rollback","results"):
+        model=("llama:" if req["llama"] else "")+req["model"]
+        with db() as c:
+            if mode=="rollback":
+                c.execute("BEGIN IMMEDIATE")
+                row=c.execute("SELECT options FROM previous WHERE model=?",(model,)).fetchone()
+                if not row:
+                    return tr("lab.none")
+                activate(c,model,row[0])
+                return tr("lab.restored")
+            active=c.execute("SELECT options FROM optimized WHERE model=?",(model,)).fetchone()
+            lines=[tr("lab.current",describe_profile(active[0] if active else None))]
+            for stamp,options,quality,rate,latency in c.execute("SELECT stamp,options,quality,rate,latency FROM bench WHERE model=? ORDER BY stamp DESC,rate DESC LIMIT 18",(model,)):
+                lines.append(tr("lab.row",time.strftime("%Y-%m-%d %H:%M",time.localtime(stamp)),describe_profile(options),quality,format(rate,".1f"),format(latency,".2f")))
+            return "\n".join(lines)
     if mode=="reset":
         with db() as c:
+            c.execute("BEGIN IMMEDIATE")
             if req["llama"]:
-                c.execute("DELETE FROM optimized WHERE model=?",("llama:"+req["model"],))
+                activate(c,"llama:"+req["model"],None)
                 return tr("tune.default")
             c.execute("DELETE FROM samples WHERE model=?",(req["model"],))
-            c.execute("DELETE FROM optimized WHERE model=?",(req["model"],))
+            activate(c,req["model"],None)
             c.execute("DELETE FROM trials WHERE instr(k,?)=1",(json.dumps([req["model"]])[:-1]+",",))
             c.execute("DELETE FROM profiles WHERE model=?",(req["model"],))
         return tr("tune.default")
     if mode=="reuse":
         with db() as c:
-            return json.dumps([g for g, in c.execute("SELECT goal FROM routines ORDER BY uses DESC,rowid DESC LIMIT 50")],ensure_ascii=False)
+            return json.dumps([g for g, in c.execute("SELECT goal FROM (SELECT goal,uses FROM patterns UNION ALL SELECT goal,uses FROM routines) GROUP BY goal ORDER BY MAX(uses) DESC LIMIT 50")],ensure_ascii=False)
+    if mode=="forget":
+        with db() as c:
+            count=c.execute("DELETE FROM turns WHERE goal=?",(req["goal"],)).rowcount
+            count+=c.execute("DELETE FROM routines WHERE goal=?",(req["goal"],)).rowcount
+            count+=c.execute("DELETE FROM patterns WHERE goal=?",(req["goal"],)).rowcount
+        return tr("memory.removed",count)
     if mode=="history":
         with db() as c:
+            turns=c.execute("SELECT goal,answer FROM turns ORDER BY id DESC LIMIT 20").fetchall()
             events=c.execute("SELECT id,stamp,action,task,step,status FROM effects ORDER BY rowid DESC LIMIT 20").fetchall()
-        return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in recent(20))
+        return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in turns)
     if mode=="clear":
         with db() as c:
-            c.executescript("DELETE FROM turns; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines;")
+            c.executescript("DELETE FROM turns; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns;")
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)
@@ -269,18 +299,23 @@ def tune(req,emit):
     candidates=[{},dict(num_thread=half,num_batch=128,num_ctx=approx),
                 dict(num_thread=cpu,num_batch=512,num_ctx=approx),
                 dict(num_thread=max(1,cpu//4),num_batch=64,num_ctx=min(size,2048))]
+    cards,layers=gpu_info(model)
+    if cards and 0<layers<=512 and mode!=4:
+        for count in sorted({max(1,layers//2),layers}):
+            candidates.append(dict(num_thread=half,num_batch=256,num_ctx=approx,num_gpu=count))
     tests=[("six times seven",42),("sum of integers from 1 through 20",210),("17 squared minus 3",286)]
     def trial(options,q):
         body=dict(model=model,stream=False,format="json",options=dict(options,temperature=0,num_predict=128),
                   messages=[dict(role="user",content='Return only JSON with one numeric field named result. Calculate '+q)])
         return request(11434,"/api/chat",body)[0]
-    signature=json.dumps([model,cpu,mode,size,"v2"])
+    signature=json.dumps([model,cpu,mode,size,"v3",cards,layers])
     scores=[]
     baseline=0
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS trials(k TEXT PRIMARY KEY, data TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS optimized(model TEXT PRIMARY KEY, options TEXT)")
     for index,options in enumerate(candidates):
+        emit("step",tr("lab.candidate",index+1,len(candidates),describe_profile(json.dumps(options))))
         key=signature+str(index)
         with db() as c:
             old=c.execute("SELECT data FROM trials WHERE k=?",(key,)).fetchone()
@@ -294,19 +329,23 @@ def tune(req,emit):
         for i in range(len(samples),3):
             emit("step",tr("tune.progress",options.get("num_thread",tr("tune.default")),i+1))
             try:
+                start=time.monotonic()
                 result=trial(options,tests[i][0])
                 valid=json.loads(result["message"]["content"]).get("result")==tests[i][1]
                 rate=result["eval_count"]*1e9/result["eval_duration"]
-                samples.append([bool(valid),rate])
+                samples.append([bool(valid),rate,time.monotonic()-start])
             except (OSError,ValueError,KeyError,ZeroDivisionError,AttributeError,TypeError):
-                samples.append([False,0])
+                samples.append([False,0,0])
             with db() as c:
                 c.execute("INSERT OR REPLACE INTO trials VALUES(?,?)",(key,json.dumps(samples)))
-        accuracy=sum(v for v,_ in samples)
-        speed=statistics.median(r for _,r in samples)
+        accuracy=sum(v for v,_,_ in samples)
+        speed=statistics.median(r for _,r,_ in samples)
+        latency=statistics.median(t for _,_,t in samples)
+        with db() as c:
+            c.execute("INSERT OR REPLACE INTO bench VALUES(?,?,?,?,?,?)",(model,int(time.time()),json.dumps(options),accuracy,speed,latency))
         if not index:
             baseline=speed
-        if accuracy<2 or speed<=0 or (mode==3 and options.get("num_ctx")!=size):
+        if accuracy<3 or speed<=0 or (mode==3 and options.get("num_ctx")!=size):
             continue
         threads=options.get("num_thread",cpu)
         rank=[(accuracy,speed/threads**.2),(speed,accuracy),(accuracy,speed),
@@ -318,8 +357,8 @@ def tune(req,emit):
             return tr("tune.failed")
         _,index,accuracy,speed=max(scores)
         winner=candidates[index]
-        c.execute("INSERT OR REPLACE INTO optimized VALUES(?,?)",(model,json.dumps(winner)))
-    return tr("tune.summary",model,*(winner.get(k,tr("tune.default")) for k in ("num_thread","num_batch","num_ctx")),
+        activate(c,model,json.dumps(winner))
+    return describe_profile(json.dumps(winner))+"\n"+tr("tune.summary",model,*(winner.get(k,tr("tune.default")) for k in ("num_thread","num_batch","num_ctx")),
               format(baseline,".1f") if baseline else "—",format(speed,".1f"),accuracy)
 
 def readiness(req):
@@ -431,5 +470,38 @@ def tune_llama(req,emit):
         return tr("tune.failed")
     elapsed,cache=min(runs)
     with db() as c:
-        c.execute("INSERT OR REPLACE INTO optimized VALUES(?,?)",("llama:"+model,json.dumps({"cache_prompt":cache})))
+        activate(c,"llama:"+model,json.dumps({"cache_prompt":cache}))
     return tr("setup.cache",tr("setup.on" if cache else "setup.off"),format(elapsed,".2f"))
+
+def activate(c,model,new):
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
+    row=c.execute("SELECT options FROM optimized WHERE model=?",(model,)).fetchone()
+    old=row[0] if row else None
+    if new==old:
+        return
+    c.execute("INSERT OR REPLACE INTO previous VALUES(?,?)",(model,old))
+    if new is None:
+        c.execute("DELETE FROM optimized WHERE model=?",(model,))
+    else:
+        c.execute("INSERT OR REPLACE INTO optimized VALUES(?,?)",(model,new))
+
+def describe_profile(raw):
+    opts=json.loads(raw) if raw else {}
+    if "cache_prompt" in opts:
+        return tr("lab.cache",tr("setup.on" if opts["cache_prompt"] else "setup.off"))
+    if not opts:
+        return tr("tune.default")
+    return tr("lab.options",*(opts.get(k,tr("tune.default")) for k in ("num_thread","num_batch","num_ctx","num_gpu")))
+
+def gpu_info(model):
+    import subprocess
+    try:
+        exe=Path(os.environ["SystemRoot"])/"System32"/"nvidia-smi.exe"
+        cards=subprocess.check_output([str(exe),"--query-gpu=name,memory.total","--format=csv,noheader,nounits"],
+                   creationflags=subprocess.CREATE_NO_WINDOW,timeout=4,text=True).strip()
+        info=request(11434,"/api/show",{"model":model},timeout=8)[0].get("model_info",{})
+        layers=int(info.get(str(info.get("general.architecture"))+".block_count",0))
+        return cards,layers
+    except Exception:
+        return "",0

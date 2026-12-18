@@ -70,7 +70,7 @@ sealed partial class Yak {
     void EndTracking(){ follow.Stop(); desk.Visibility=Visibility.Collapsed; tilt.Angle=0; }
     bool ConfirmCloud(string mode){
         if(provider.SelectedIndex==0) return true;
-        if(mode=="models" || mode=="reset" || mode=="tune"){status.Text=L("provider.local_only");return false;}
+        if(mode=="models" || mode=="reset" || mode=="tune" || mode=="results" || mode=="rollback"){status.Text=L("provider.local_only");return false;}
         if(mode!="task" && mode!="chat") return true;
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
         string fields=L("provider.goal");

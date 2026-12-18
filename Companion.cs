@@ -44,6 +44,8 @@ sealed partial class Yak : Window {
     readonly CheckBox quiet = new CheckBox { Content=L("ui.reduce_motion"), Margin=new Thickness(6) };
     readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
     readonly StackPanel pane = new StackPanel(), settings = new StackPanel(), controls = Row();
+    readonly ComboBox tabList=new ComboBox {Width=160,Margin=new Thickness(3)};
+    readonly TextBox criterion=new TextBox { MaxLength=240,Margin=new Thickness(4) };
     readonly TextBox input = new TextBox(), model = new TextBox { Text="qwen2.5:7b" };
     readonly ComboBox windows = new ComboBox { Margin=new Thickness(3) };
     readonly TextBlock status = new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(5) };
@@ -121,7 +123,7 @@ sealed partial class Yak : Window {
         mood=next; elapsed.Restart(); Draw(); status.Text=message;
         bool busy=child!=null || speech!=null || openingMic;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
-        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
     }
     void Anchor() {
@@ -156,7 +158,7 @@ sealed partial class Yak : Window {
         savedPreferences=false;
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1"});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim()});
             savedPreferences=true;
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
@@ -197,6 +199,15 @@ sealed partial class Yak : Window {
         var chatRow=Row(); chatRow.Children.Add(readOnlyMode);
         Add(chatRow,L("ui.chat_without_window"),delegate { Execute("chat"); });
         pane.Children.Add(chatRow);
+        pane.Children.Add(new Expander {Header=L("goal.label"),Content=criterion,Margin=new Thickness(4),ToolTip=L("goal.help")});
+        var tabs=Row(); tabs.Children.Add(tabList);
+        Add(tabs,L("tab.list"),delegate {Execute("tabs");});
+        Add(tabs,L("tab.select"),delegate {Execute("selectTab");});
+        tabs.Visibility=Visibility.Collapsed;
+        browser.Checked+=delegate {tabs.Visibility=Visibility.Visible;};
+        browser.Unchecked+=delegate {tabs.Visibility=Visibility.Collapsed;tabList.ItemsSource=null;};
+        pane.Children.Add(tabs);
+        windows.SelectionChanged+=delegate { if(child==null){criterion.Clear();tabList.ItemsSource=null;} };
         Add(reviewRow,L("review.yes"),delegate { RecordOutcome("observed"); });
         Add(reviewRow,L("review.no"),delegate { RecordOutcome("absent"); });
         pane.Children.Add(activity);
@@ -298,6 +309,8 @@ sealed partial class Yak : Window {
         if(mode=="call" && (readOnlyMode.IsChecked==true || !input.Text.Trim().StartsWith("{"))) {
             status.Text=L("ui.check_read_only_mode_and_input")+L("task.sample"); return;
         }
+        if((mode=="tabs" || mode=="selectTab") && item==null){status.Text=L("tab.window");return;}
+        if(mode=="selectTab" && (readOnlyMode.IsChecked==true || tabList.SelectedItem==null)){status.Text=L("tab.required");return;}
         var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
         var python=Path.Combine(home,@"runtime\Scripts\python.exe");
@@ -305,7 +318,7 @@ sealed partial class Yak : Window {
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
             settings.Visibility=Visibility.Visible; status.Text=L("ui.choose_trusted_python_3_12"); return;
         }
-        bool active=mode=="task" && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
+        bool active=(mode=="task" || mode=="selectTab") && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
         if(active && !shortcut){ status.Text=L("mode.unavailable");return; }
         if(!ConfirmCloud(mode)) return;
         activeTarget=active?t.Item1:0;
@@ -324,7 +337,7 @@ sealed partial class Yak : Window {
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -355,11 +368,19 @@ sealed partial class Yak : Window {
                     case "changed": approved=false; Finish(Mood.Halt,L("ui.target_changed_refresh")); return;
                     case "receipt": approved=false; break;
                     case "utility":
+                        if(mode=="tabs"){
+                            var names=json.Deserialize<string[]>(ev.text);
+                            tabList.ItemsSource=names;
+                            Finish(Mood.Rest,String.Format(L("tab.count"),names.Length));
+                            tabList.IsDropDownOpen=names.Length>0;return;
+                        }
+                        if(mode=="selectTab") tabList.ItemsSource=null;
                         if(mode=="reuse") {
                             var goals=json.Deserialize<string[]>(ev.text);
                             routines.ItemsSource=goals; Finish(Mood.Rest,goals.Length==0?L("ui.no_saved_actions"):L("ui.review_and_send"));
                             routines.IsDropDownOpen=goals.Length>0; return;
                         }
+                        if(mode=="forget"){ routines.ItemsSource=null;input.Clear(); }
                         if(mode=="clear") { routines.ItemsSource=null; activity.Items.Clear(); }
                         if(mode=="models") {choices.ItemsSource=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); choices.IsDropDownOpen=true;} Finish(Mood.Rest,ev.text); return;
                     case "dependency": Finish(Mood.Sigh,L("ui.missing_dependency")+" · "+ev.text); return;

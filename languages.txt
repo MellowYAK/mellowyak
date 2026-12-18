@@ -196,3 +196,29 @@ setup.pass|Checking prompt cache · {0}/8|Проверка кэша · {0}/8
 setup.cache|Prompt cache request: {0} · median {1} s|Запрос кэширования: {0} · медиана {1} с
 setup.on|On|Вкл.
 setup.off|Off|Выкл.
+lab.results|Tuning results|Результаты настройки
+lab.rollback|Restore previous|Вернуть прежние
+lab.none|No previous profile for this model.|Нет предыдущего профиля для этой модели.
+lab.restored|Profile restored for the next request.|Профиль восстановлен для следующего запроса.
+lab.current|Active settings · {0}|Текущие настройки · {0}
+lab.options|Threads {0} · batch {1} · context {2} · GPU layers {3}|Потоки {0} · пакет {1} · контекст {2} · слои GPU {3}
+lab.cache|Prompt cache · {0}|Кэш запросов · {0}
+lab.row|{0} · {1} · {2}/3 · {3} tokens/s · {4} s|{0} · {1} · {2}/3 · {3} токенов/с · {4} с
+lab.candidate|Configuration {0}/{1} · {2}|Конфигурация {0}/{1} · {2}
+lab.split|Optional GPU weights in device order, e.g. 2,1. Leave blank for automatic distribution.|Веса GPU по порядку устройств, например 2,1. Оставьте пустым для автораспределения.
+lab.invalid|Enter 2–16 whole numbers from 1 to 10000 separated by commas, without spaces.|Введите 2–16 целых чисел от 1 до 10000 через запятую без пробелов.
+memory.forget|Forget matching request|Забыть указанный запрос
+memory.enter|Enter the exact request in the input box first.|Сначала введите точный текст запроса.
+memory.question|Delete all turns and patterns matching this exact request across all models?|Удалить все диалоги и шаблоны с этим точным запросом во всех моделях?
+memory.removed|Matching records removed: {0}|Удалено записей: {0}
+goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
+goal.help|Checked locally after the final reply. Only visible, accessible controls are inspected.|Локальная проверка после ответа. Учитываются только видимые доступные элементы.
+goal.found|Expected text found in the selected window.|Ожидаемый текст найден в выбранном окне.
+goal.missing|Expected text not found in the accessible sample. Check the result.|Ожидаемый текст не найден среди доступных элементов. Проверьте результат.
+goal.tab|Tab selected. Refresh and choose the updated window to continue.|Вкладка выбрана. Обновите список и выберите окно для продолжения.
+tab.list|List tabs|Вкладки
+tab.select|Switch|Перейти
+tab.count|Accessible tabs: {0}|Доступные вкладки: {0}
+tab.window|Select a browser window first.|Сначала выберите окно браузера.
+tab.required|Select a tab and disable read-only mode to switch.|Для перехода выберите вкладку и отключите режим чтения.
+tab.ambiguous|Tab missing or duplicate title. Refresh the list.|Вкладка отсутствует или название повторяется. Обновите список.
