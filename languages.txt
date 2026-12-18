@@ -187,7 +187,7 @@ setup.connect|Test and save|Проверить и сохранить
 setup.optimize|Run AutoTune and save|Настроить и сохранить
 setup.required|Enter a model ID and, for cloud use, an API key.|Укажите модель и ключ API для облака.
 setup.failed|Check Python, the provider and model ID. Retry or go back.|Проверьте Python, провайдера и модель. Повторите попытку или вернитесь назад.
-setup.connected|The provider returned valid JSON.|Провайдер вернул корректный JSON.
+setup.connected|The selected model replied. Settings saved.|Модель ответила. Настройки сохранены.
 setup.session|Enter your API key for this session.|Введите ключ API для этого сеанса.
 setup.done|Ready to chat|Можно начинать
 setup.saved|Your selection is saved on this PC. Try a text chat first.|Ваш выбор сохранён на этом компьютере. Начните с текстового чата.
@@ -316,7 +316,7 @@ chat.replan|Refreshing controls after an invalid proposal|Обновление �
 catalog.count|{0} models loaded. Select a chat model, then test and save.|Загружено моделей: {0}. Выберите модель для чата, проверьте и сохраните.
 catalog.empty|No models returned. Check access or type a model ID.|Нет доступных моделей. Проверьте доступ или введите ID модели.
 catalog.auth|Key rejected (HTTP {0}). Check the provider and key.|Ключ отклонён (HTTP {0}). Проверьте провайдера и ключ.
-catalog.denied|Access denied (HTTP {0}). Check model listing permissions.|Нет доступа (HTTP {0}). Проверьте разрешения на просмотр моделей.
+catalog.denied|Access denied (HTTP {0}). Check provider permissions.|Доступ запрещён (HTTP {0}). Проверьте разрешения провайдера.
 catalog.rate|Provider rate limit (HTTP {0}). Try again later.|Превышен лимит запросов (HTTP {0}). Повторите позже.
 catalog.http|Provider error (HTTP {0}). Retry or enter an ID manually.|Ошибка провайдера (HTTP {0}). Повторите или введите ID вручную.
 catalog.network|Could not reach the provider. Check your connection and retry.|Нет связи с провайдером. Проверьте подключение и повторите.
@@ -326,5 +326,17 @@ account.help|No API key. Sign in, choose an account model and chat in the Harnes
 account.locate|Select node.exe in the trusted MellowYak runtime folder|Выберите node.exe в доверенной папке runtime MellowYak
 account.node|Harness runtime|Среда Harness
 account.launch|Start DeepSeek Harness from {0} on this computer? It opens a separate browser chat and manages its own account and permissions.|Запустить DeepSeek Harness из {0} на этом компьютере? Чат откроется в браузере со своей учётной записью и разрешениями.
-account.started|Harness launch requested. In its browser window open Account, sign in and choose a model. Keep its console open while chatting.|Запрошен запуск Harness. В браузере откройте аккаунт, войдите и выберите модель. Не закрывайте консоль во время чата.
+account.started|Open Account in the Harness browser window to sign in and select a model.|В браузере Harness откройте раздел аккаунта, войдите и выберите модель.
 account.missing|Check the Harness runtime folder. It must include node.exe and the installed DeepSeek CLI.|Проверьте папку Harness. Необходимы node.exe и установленный DeepSeek CLI.
+probe.timeout|The model took too long. Retry or save without testing.|Превышено время ожидания. Повторите или сохраните без проверки.
+probe.wait|Waiting for the model · {0} of 25 seconds|Ожидание ответа модели · {0} из 25 секунд
+probe.balance|Insufficient provider balance (HTTP {0}).|Недостаточно средств на счёте провайдера (HTTP {0}).
+probe.model|The provider rejected this model or request (HTTP {0}). Try another chat model.|Провайдер отклонил модель или запрос (HTTP {0}). Выберите другую модель чата.
+probe.invalid|No usable text reply. Try another chat model or save without testing.|Нет текстового ответа. Выберите другую модель или сохраните без проверки.
+probe.skip|Save without test|Без проверки
+probe.skipped|Settings saved. Model access has not been tested.|Настройки сохранены. Доступ к модели не проверен.
+account.exit|Harness exited with code {0} before opening the page. Check the selected runtime.|Harness завершился с кодом {0} до открытия страницы. Проверьте среду запуска.
+account.timeout|Harness did not provide a local address in 60 seconds. Try again.|Harness не передал локальный адрес за 60 секунд. Повторите попытку.
+account.wait|Starting Harness · {0} of 60 seconds|Запуск Harness · {0} из 60 секунд
+account.browser|Cannot open the local page. Check the Windows default browser.|Не удалось открыть страницу. Проверьте браузер по умолчанию в Windows.
+account.stop|Stop Harness|Остановить Harness

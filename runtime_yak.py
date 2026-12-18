@@ -184,7 +184,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.21"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.22"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -223,11 +223,6 @@ def mcp(req,method,params,emit,read):
 
 def utility(req,emit,read):
     mode=req["mode"]
-    if mode=="probe":
-        result=chat(req,[dict(role="system",content="Return a JSON object."),dict(role="user",content='Reply only with JSON {"ok":true}')])
-        if json.loads(result).get("ok") is not True:
-            raise ValueError()
-        return tr("setup.connected")
     if mode=="ready":
         return readiness(req)
     if mode=="review":
@@ -429,13 +424,18 @@ def cloud(req,messages,emit=None):
     else:
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
+    if req.get("mode")=="probe":
+        body.pop("response_format",None)
+        body["max_completion_tokens" if provider==1 else "max_tokens"]=128
+        if provider==5:
+            body["thinking"]={"type":"disabled"}
     if emit:
         body.pop("response_format",None)
         body["stream"]=True
         if provider in (1,3):
             body["stream_options"]={"include_usage":True}
     post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
-    with http.open(post,timeout=65) as response:
+    with http.open(post,timeout=20 if req.get("mode")=="probe" else 65) as response:
         if emit and response.headers.get_content_type()!="application/json":
             return stream_reply(response,provider,emit)
         obj=json.loads(response.read(4194304))

@@ -259,6 +259,24 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active):
 def main():
     req = read()
     rt.strings=req["strings"]
+    if req["mode"]=="probe":
+        from urllib.error import HTTPError,URLError
+        try:
+            reply=rt.cloud(req,[dict(role="system",content="Answer briefly."),dict(role="user",content="Reply with OK.")])
+            if not reply:
+                raise ValueError()
+            emit("utility",rt.tr("setup.connected"))
+        except HTTPError as exc:
+            label={400:"probe.model",401:"catalog.auth",402:"probe.balance",403:"catalog.denied",404:"probe.model",
+                   422:"probe.model",429:"catalog.rate"}.get(exc.code,"catalog.http")
+            emit("catalogError",rt.tr(label,exc.code))
+        except TimeoutError:
+            emit("catalogError",rt.tr("probe.timeout"))
+        except URLError:
+            emit("catalogError",rt.tr("catalog.network"))
+        except Exception:
+            emit("catalogError",rt.tr("probe.invalid"))
+        return
     if req["mode"]=="catalog":
         from urllib.error import HTTPError,URLError
         try:

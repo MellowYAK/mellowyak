@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.21
+# Hey Yak · Windows companion · 0.1.0-alpha.22
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -14,7 +14,7 @@ A small animated yak beside the Windows taskbar. Click to type, right-click for 
 
 ## DeepSeek connection choices
 
-DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account launches the installed Harness web profile on a loopback port. Sign in and select models in that browser window. Its session, permissions, history and model picker remain in Harness. Closing Hey Yak does not stop that console. Close the Harness console when finished. The optional runtime is detected at D:\MellowYak\runtime or selected manually and is not in the portable Python bundle.
+DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account launches the installed Harness web profile on a loopback port. Sign in and select models in that browser window. Its session, permissions, history and model picker remain in Harness. Hey Yak waits for the loopback address for up to 60 seconds, opens the browser and owns the hidden host until Stop Harness or exit. This uses a separate profile in LocalAppData, so first use requires sign-in. The optional runtime is detected at D:\MellowYak\runtime or selected manually and is not in the portable Python bundle.
 
 ## Desktop controls
 
@@ -93,7 +93,7 @@ If a change was interrupted, check the original target and open Settings → Rev
 
 The three-step setup wizard opens on first launch and when upgrading from preferences without a setup marker. Reopen it from Settings. Set up later leaves setup pending. Use a trusted Python 3.12 interpreter. An explicit selection takes precedence over the private environment.
 
-- Cloud API: select a provider, model ID and session key. Test and save sends a short JSON request that may incur charges. No conversation, screenshot or window data is included. The provider and model persist. Reenter your key each session or opt into encrypted storage in Settings.
+- Cloud API: select a provider, model ID and session key. Test and save sends one short text request that may incur charges. Save without test skips the request. The test waits up to 25 seconds. No conversation, screenshot or window data is included. The provider and model persist. Reenter your key each session or opt into encrypted storage in Settings.
 - Local: start Ollama or llama.cpp on the indicated loopback port. List models or enter the exact ID. Run AutoTune and save. Ollama benchmarks thread, batch and context combinations. The llama.cpp path compares median latency for two cache_prompt requests, with and without caching. Some servers ignore this parameter. The wizard cannot tune server launch flags or GPU offload. A successful check does not prove vision or desktop readiness.
 - The final screen shows the selected model and result. The wizard never installs packages. Use System check for optional desktop and vision requirements.
 

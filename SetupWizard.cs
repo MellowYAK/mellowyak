@@ -13,8 +13,35 @@ sealed partial class Yak {
     sealed class CatalogError : Exception { public CatalogError(string text):base(text){} }
     bool showingSetup;
     Process setupProcess;
-    void OpenHarness(Window owner,TextBlock report){
+    Process harnessHost;
+    Uri harnessPage;
+    bool launching;
+    void StopHarness(){
+        var host=harnessHost;harnessHost=null;harnessPage=null;
+        if(host==null)return;
+        try{if(!host.HasExited)host.Kill();}catch(Exception){}
+        host.Dispose();
+    }
+    static Uri HarnessAddress(string line){
+        if(String.IsNullOrEmpty(line))return null;
+        var text=System.Text.RegularExpressions.Regex.Replace(line,@"\x1B\[[0-9;]*m","");
+        int marker=text.IndexOf("dsh web:",StringComparison.OrdinalIgnoreCase);
+        if(marker<0)return null;
+        Uri address;
+        string value=text.Substring(marker+8).Trim();
+        if(!Uri.TryCreate(value,UriKind.Absolute,out address) || address.Scheme!="http" ||
+           address.Host!="127.0.0.1" || address.UserInfo.Length!=0 || address.Port<=0)return null;
+        return address;
+    }
+    async void OpenHarness(Window owner,TextBlock report){
+        if(launching)return;
+        launching=true;
         try{
+            if(harnessHost!=null && !harnessHost.HasExited && harnessPage!=null){
+                Process.Start(new ProcessStartInfo(harnessPage.AbsoluteUri){UseShellExecute=true});
+                report.Text=L("account.started");return;
+            }
+            StopHarness();
             string state=Path.Combine(home,"Harness");
             Directory.CreateDirectory(state);
             string saved=Path.Combine(state,"runtime.txt");
@@ -31,20 +58,50 @@ sealed partial class Yak {
             }
             if(MessageBox.Show(owner,String.Format(L("account.launch"),runtime),L("account.title"),
                 MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            var start=new ProcessStartInfo(node,"\""+script+"\" --profile web --host 127.0.0.1 --port 0"){
-                WorkingDirectory=state,UseShellExecute=false,CreateNoWindow=false
+            var start=new ProcessStartInfo(node,"\""+script+"\" --profile web --no-open --host 127.0.0.1 --port 0"){
+                WorkingDirectory=state,UseShellExecute=false,CreateNoWindow=true,
+                RedirectStandardOutput=true,RedirectStandardError=true
             };
             start.EnvironmentVariables.Remove("DEEPSEEK_API_KEY");
-            using(var host=Process.Start(start)){
-                if(host==null)throw new InvalidOperationException();
-            }
+            start.EnvironmentVariables["DSH_HOME"]=Path.Combine(state,"profile");
+            var ready=new TaskCompletionSource<Uri>();
+            var host=new Process {StartInfo=start};
+            DataReceivedEventHandler read=delegate(object sender,DataReceivedEventArgs e){
+                var uri=HarnessAddress(e.Data);
+                if(uri!=null)ready.TrySetResult(uri);
+            };
+            host.OutputDataReceived+=read;host.ErrorDataReceived+=read;
+            harnessHost=host;
+            if(!host.Start())throw new InvalidOperationException();
+            host.BeginOutputReadLine();host.BeginErrorReadLine();
             File.WriteAllText(saved,runtime);
+            var timer=Stopwatch.StartNew();
+            while(!ready.Task.IsCompleted){
+                if(host!=harnessHost)return;
+                if(!owner.IsVisible || host.HasExited || timer.Elapsed.TotalSeconds>=60){
+                    report.Text=host.HasExited?String.Format(L("account.exit"),host.ExitCode):L("account.timeout");
+                    StopHarness();return;
+                }
+                report.Text=String.Format(L("account.wait"),(int)timer.Elapsed.TotalSeconds);
+                report.BringIntoView();
+                await Task.WhenAny(ready.Task,Task.Delay(500));
+            }
+            if(host!=harnessHost)return;
+            if(!owner.IsVisible || host.HasExited){StopHarness();report.Text=L("account.missing");return;}
+            harnessPage=await ready.Task;
+            Process.Start(new ProcessStartInfo(harnessPage.AbsoluteUri){UseShellExecute=true});
             report.Text=L("account.started");
-        }catch(Exception){report.Text=L("account.missing");}
+            report.BringIntoView();
+            if(owner!=this)owner.Topmost=false;
+        }catch(Exception){
+            report.Text=L(harnessPage==null?"account.missing":"account.browser");StopHarness();
+        }finally{launching=false;}
     }
     void SetupEntry(){
         Add(settings,L("setup.open"),ShowSetup);
         Add(settings,L("account.title"),delegate {OpenHarness(this,status);});
+        Add(settings,L("account.stop"),delegate {StopHarness();status.Text=L("ui.stopped");});
+        Closed+=delegate {StopHarness();};
         Loaded+=delegate {
             if(showingSetup) return;
             try {
@@ -66,7 +123,7 @@ sealed partial class Yak {
         var p=setupProcess; setupProcess=null;
         if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(Exception) {}
     }
-    async Task<string> SetupJob(string python,object payload,TextBlock report){
+    async Task<string> SetupJob(string python,object payload,TextBlock report,bool probe=false){
         using(var p=new Process()){
             var start=p.StartInfo;
             start.FileName=python; start.Arguments="-I -B -u worker.py";
@@ -79,9 +136,18 @@ sealed partial class Yak {
                 p.Start(); await Write(p,payload);
                 while(setupProcess==p){
                     var line=p.StandardOutput.ReadLineAsync();
-                    if(await Task.WhenAny(line,Task.Delay(150000))!=line) break;
+                    if(probe){
+                        var wait=Stopwatch.StartNew();
+                        while(!line.IsCompleted){
+                            if(setupProcess!=p)throw new CatalogError(L("ui.stopped"));
+                            if(wait.Elapsed.TotalSeconds>=25)throw new CatalogError(L("probe.timeout"));
+                            report.Text=String.Format(L("probe.wait"),(int)wait.Elapsed.TotalSeconds);
+                            await Task.WhenAny(line,Task.Delay(500));
+                        }
+                    }else if(await Task.WhenAny(line,Task.Delay(150000))!=line) break;
                     var raw=await line;
-                    if(raw==null || setupProcess!=p) break;
+                    if(setupProcess!=p)throw new CatalogError(L("ui.stopped"));
+                    if(raw==null) break;
                     var ev=json.Deserialize<Event>(raw);
                     if(ev.kind=="utility") return ev.text;
                     if(ev.kind=="catalogError" && ev.text.Length>0)throw new CatalogError(ev.text);
@@ -204,6 +270,7 @@ sealed partial class Yak {
                 Add(footer,L("setup.later"),delegate {win.Close();});return;
             }
             if(step==2){
+                ((ScrollViewer)win.Content).ScrollToTop();
                 body.Children.Add(Copy("setup.model",13,"#536563"));
                 body.Children.Add(new TextBlock {Text=model.Text,FontSize=20,TextWrapping=TextWrapping.Wrap});
                 Add(footer,L("setup.enter"),delegate {win.Close();Open();});return;
@@ -236,7 +303,7 @@ sealed partial class Yak {
                 }
             });
             Add(footer,L("setup.back"),delegate {draw(0);});
-            Add(footer,L(cloud?"setup.connect":"setup.optimize"),async delegate {
+            Action<bool> finishSetup=async delegate(bool skip) {
                 string id=(cloud?cloudName.Text:name.Text).Trim();
                 if(!File.Exists(python)){report.Text=L("setup.python");return;}
                 if(id.Length==0 || id.Contains("\n") || id.Contains("\r") || (cloud && String.IsNullOrWhiteSpace(key.Password))){report.Text=L("setup.required");return;}
@@ -244,8 +311,8 @@ sealed partial class Yak {
                 if(!cloud && backend.SelectedIndex==0 && (!Int32.TryParse(ctx.Text,out size)||size<512||size>131072)){report.Text=L("studio.range");return;}
                 busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
                 try {
-                    var result=await SetupJob(python,new {strings=labels,mode=cloud?"probe":"tune",provider=cloud?engine.SelectedIndex+1:0,
-                        apiKey=cloud?key.Password:"",model=id,llama=!cloud && backend.SelectedIndex==1,context=ctx.Text,profile=rank.SelectedIndex},report);
+                    var result=skip?L("probe.skipped"):await SetupJob(python,new {strings=labels,mode=cloud?"probe":"tune",provider=cloud?engine.SelectedIndex+1:0,
+                        apiKey=cloud?key.Password:"",model=id,llama=!cloud && backend.SelectedIndex==1,context=ctx.Text,profile=rank.SelectedIndex},report,cloud);
                     if(!win.IsVisible) return;
                     if(result==L("tune.failed")){report.Text=result;return;}
                     Directory.CreateDirectory(home);
@@ -259,9 +326,12 @@ sealed partial class Yak {
                     Save();
                     if(!savedPreferences){report.Text=L("ui.cannot_save_preferences");return;}
                     report.Text=result;draw(2);
+                }catch(CatalogError ex){report.Text=ex.Message;
                 }catch(Exception){report.Text=L("setup.failed");}
                 finally {busy(false);cancel.Visibility=Visibility.Collapsed;}
-            });
+            };
+            Add(footer,L(cloud?"setup.connect":"setup.optimize"),delegate {finishSetup(false);});
+            if(cloud)Add(footer,L("probe.skip"),delegate {finishSetup(true);});
         };
         win.Closed+=delegate {CancelSetupJob();key.Clear();showingSetup=false;};
         draw(0);win.ShowDialog();
