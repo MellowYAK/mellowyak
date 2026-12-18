@@ -1,72 +1,72 @@
-Settings|Настройки|Ajustes|הגדרות
-Tray|Скрыть|Ocultar|הסתר
-Reduce motion|Меньше движения|Reducir movimiento|הפחתת תנועה
-Ollama model on this PC|Модель Ollama на ПК|Modelo local de Ollama|מודל Ollama במחשב
-Save|Сохранить|Guardar|שמירה
-Choose a window|Выберите окно|Elige una ventana|בחר חלון
-Refresh|Обновить|Actualizar|רענון
-Mic|Микр.|Voz|קול
-Send|Пуск|Enviar|שלח
-Approve|Да|Aprobar|אישור
-Stop|Стоп|Parar|עצור
-Click to dictate · Right click to type|Клик для диктовки · Правый для ввода|Clic para dictar · Derecho para escribir|לחיצה להכתבה · לחיצה ימנית להקלדה
-Hide|Скрыть|Ocultar|הסתר
-Exit|Выход|Salir|יציאה
-Choose a window and ask about it.|Выберите окно и задайте вопрос.|Elige una ventana y pregunta.|בחר חלון ושאל עליו.
-Starting microphone…|Включаю микрофон…|Activando micrófono…|מפעיל מיקרופון…
-Listening…|Слушаю…|Escuchando…|מקשיב…
-Review and send.|Проверьте и отправьте.|Revisa y envía.|בדוק ושלח.
-No speech detected. Try typing.|Не слышу речь. Введите текст.|Sin voz. Escribe tu solicitud.|לא זוהה דיבור. אפשר להקליד.
-Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.|Revisa el dictado y el micrófono. Puedes escribir.|בדוק הכתבה וגישה למיקרופון. אפשר להקליד.
-Stopped.|Остановлено.|Detenido.|נעצר.
-Applying…|Применяю…|Aplicando…|מבצע…
-Reading the selected window…|Читаю окно…|Leyendo ventana…|קורא את החלון…
-Reading · |Читаю · |Leyendo · |קורא · 
-Verified · |Проверено · |Verificado · |אומת · 
-Applying · |Выполняю · |Aplicando · |מבצע · 
-Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.|Resultado incierto. Revisa la ventana antes de repetir.|התוצאה לא ידועה. בדוק את החלון לפני ניסיון נוסף.
-Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.|Cambió la ventana o se detuvo el proceso. Actualiza.|החלון השתנה או שהתהליך נעצר. רענן.
-Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.|Elige ventana, escribe y revisa el modelo.|בחר חלון, כתוב בקשה ובדוק את המודל.
-Check the window and local model · |Проверьте окно и модель · |Revisa ventana y modelo · |בדוק את החלון והמודל · 
-Check setup · |Проверьте установку · |Revisa la instalación · |בדוק התקנה · 
-Cannot save preferences.|Не удалось сохранить.|No se pudo guardar.|השמירה נכשלה.
-Worker disconnected.|Нет связи с процессом.|Proceso desconectado.|התהליך התנתק.
-Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.|No se pudo detener. Revisa la ventana.|העצירה נכשלה. בדוק את החלון.
-Read only|Только чтение|Solo lectura|קריאה בלבד
-Change blocked in read-only mode.|Изменение запрещено в режиме чтения.|Cambio bloqueado en modo de lectura.|השינוי נחסם במצב קריאה בלבד.
-Stopped at six changes. Check progress.|Лимит в шесть действий. Проверьте результат.|Seis cambios. Revisa el progreso.|הגעתי לשישה שינויים. בדוק את ההתקדמות.
-Stopped to avoid repeating a step.|Остановлено во избежание повтора.|Me detuve para evitar repetir un paso.|עצרתי כדי למנוע פעולה חוזרת.
-Target changed. Refresh.|Цель изменилась. Обновите.|El destino cambió. Actualiza.|היעד השתנה. רענן.
-Model reply|Ответ модели|Respuesta del modelo|תשובת המודל
-llama.cpp :8080|llama.cpp :8080|llama.cpp :8080|llama.cpp :8080
-Local model|Локальная модель|Modelo local|מודל מקומי
-Speak replies|Озвучка|Leer respuestas|הקראת תשובות
-Include window image|Снимок окна|Captura de ventana|צילום החלון
-Remember chat|Память|Recordar chat|זכור שיחות
-Browser controls|Браузер|Navegador|דפדפן
-Voice unavailable|Голос недоступен|Voz no disponible|קול לא זמין
-Stop shortcut unavailable|Комбинация занята|Atajo no disponible|קיצור העצירה תפוס
-Models|Модели|Modelos|מודלים
-Reset|Сброс|Restablecer|איפוס
-History|История|Historial|היסטוריה
-Clear|Очистить|Borrar|מחיקה
-Erase local history?|Удалить историю?|¿Borrar historial?|למחוק את ההיסטוריה המקומית?
-Tools|Инструменты|Herramientas|כלים
-Call|Вызов|Ejecutar|הפעלה
-Image may include private data|Снимок может содержать личные данные|La captura puede incluir datos privados|הצילום עשוי לכלול מידע אישי
-Check read-only mode and input|Проверьте ввод и режим чтения|Revise entrada y modo de lectura|בדוק מצב קריאה בלבד ואת הקלט
-Ollama only|Только Ollama|Solo Ollama|רק Ollama
-Load GGUF|Загрузить GGUF|Cargar GGUF|טעינת GGUF
-Unload|Выгрузить|Descargar|שחרור
-Unloaded|Выгружено|Liberado|המודל שוחרר
-Context|Контекст|Contexto|הקשר
-GPU layers|Слои GPU|Capas GPU|שכבות GPU
-Check server|Проверьте сервер|Compruebe el servidor|בדוק את השרת
-Select trusted llama-server.exe|Выберите доверенный llama-server.exe|Elija llama-server.exe de confianza|בחר llama-server.exe ממקור מהימן
-Port in use|Порт занят|Puerto ocupado|הפורט תפוס
-Loading model|Загрузка модели|Cargando modelo|טוען מודל
-No saved actions|Нет сохранённых действий|No hay acciones guardadas|אין פעולות שמורות
-Reuse request|Повторить запрос|Reutilizar pedido|שימוש חוזר בבקשה
-Choose trusted Python 3.12|Выбрать доверенный Python 3.12|Elegir Python 3.12 de confianza|בחירת Python 3.12 מהימן
-Chat without window|Чат без окна|Chat sin ventana|שיחה בלי חלון
-Missing dependency|Нет зависимости|Falta una dependencia|חסרה תלות
+Settings|Настройки
+Tray|Скрыть
+Reduce motion|Меньше движения
+Ollama model on this PC|Модель Ollama на ПК
+Save|Сохранить
+Choose a window|Выберите окно
+Refresh|Обновить
+Mic|Микр.
+Send|Пуск
+Approve|Да
+Stop|Стоп
+Click to dictate · Right click to type|Клик для диктовки · Правый для ввода
+Hide|Скрыть
+Exit|Выход
+Choose a window and ask about it.|Выберите окно и задайте вопрос.
+Starting microphone…|Включаю микрофон…
+Listening…|Слушаю…
+Review and send.|Проверьте и отправьте.
+No speech detected. Try typing.|Не слышу речь. Введите текст.
+Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
+Stopped.|Остановлено.
+Applying…|Применяю…
+Reading the selected window…|Читаю окно…
+Reading · |Читаю · 
+Verified · |Проверено · 
+Applying · |Выполняю · 
+Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.
+Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.
+Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.
+Check the window and local model · |Проверьте окно и модель · 
+Check setup · |Проверьте установку · 
+Cannot save preferences.|Не удалось сохранить.
+Worker disconnected.|Нет связи с процессом.
+Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
+Read only|Только чтение
+Change blocked in read-only mode.|Изменение запрещено в режиме чтения.
+Stopped at six changes. Check progress.|Лимит в шесть действий. Проверьте результат.
+Stopped to avoid repeating a step.|Остановлено во избежание повтора.
+Target changed. Refresh.|Цель изменилась. Обновите.
+Model reply|Ответ модели
+llama.cpp :8080|llama.cpp :8080
+Local model|Локальная модель
+Speak replies|Озвучка
+Include window image|Снимок окна
+Remember chat|Память
+Browser controls|Браузер
+Voice unavailable|Голос недоступен
+Stop shortcut unavailable|Комбинация занята
+Models|Модели
+Reset|Сброс
+History|История
+Clear|Очистить
+Erase local history?|Удалить историю?
+Tools|Инструменты
+Call|Вызов
+Image may include private data|Снимок может содержать личные данные
+Check read-only mode and input|Проверьте ввод и режим чтения
+Ollama only|Только Ollama
+Load GGUF|Загрузить GGUF
+Unload|Выгрузить
+Unloaded|Выгружено
+Context|Контекст
+GPU layers|Слои GPU
+Check server|Проверьте сервер
+Select trusted llama-server.exe|Выберите доверенный llama-server.exe
+Port in use|Порт занят
+Loading model|Загрузка модели
+No saved actions|Нет сохранённых действий
+Reuse request|Повторить запрос
+Choose trusted Python 3.12|Выбрать доверенный Python 3.12
+Chat without window|Чат без окна
+Missing dependency|Нет зависимости

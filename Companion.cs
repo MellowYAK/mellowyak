@@ -22,7 +22,7 @@ sealed partial class Yak : Window {
             var prefs=File.ReadAllLines(prefsFile);
             if(prefs.Length>2) Int32.TryParse(prefs[2],out language);
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
-        if(language<0 || language>3) language=0;
+        if(language<0 || language>1) language=0;
         using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("languages.txt"))) {
             string line;
             while((line=reader.ReadLine())!=null) {
@@ -30,7 +30,7 @@ sealed partial class Yak : Window {
             }
         }
     }
-    readonly ComboBox locale=new ComboBox { ItemsSource=new[]{"English","Русский","Español","עברית"},SelectedIndex=language };
+    readonly ComboBox locale=new ComboBox { ItemsSource=new[]{"English","Русский"},SelectedIndex=language };
     readonly ComboBox voice=new ComboBox { DisplayMemberPath="Description" };
     enum Mood { Rest, Listen, Think, Work, Ask, Happy, Sigh, Halt }
     Mood mood;
@@ -159,7 +159,6 @@ sealed partial class Yak : Window {
             if(prefs.Length>=2) { model.Text=prefs[0]; quiet.IsChecked=prefs[1]=="True"; }
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         var root=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right };
-        if(language==3) pane.FlowDirection=FlowDirection.RightToLeft;
         model.FlowDirection=FlowDirection.LeftToRight;
         Content=root; root.Children.Add(card); card.Child=pane;
         var head=Row(); pane.Children.Add(head);
@@ -170,9 +169,9 @@ sealed partial class Yak : Window {
         pane.Children.Add(new ScrollViewer { Content=settings,MaxHeight=255,VerticalScrollBarVisibility=ScrollBarVisibility.Auto }); settings.Visibility=Visibility.Collapsed;
         settings.Children.Add(new TextBlock { Text=L("Local model") });
         settings.Children.Add(model);
-        settings.Children.Add(new TextBlock { Text=new[]{"Language (restart)","Язык (после перезапуска)","Idioma (reiniciar)","שפה (לאחר הפעלה מחדש)"}[language] });
+        settings.Children.Add(new TextBlock { Text=new[]{"Language (restart)","Язык (после перезапуска)"}[language] });
         settings.Children.Add(locale);
-        settings.Children.Add(new TextBlock { Text=new[]{"Windows speech","Распознавание Windows","Voz de Windows","זיהוי דיבור של Windows"}[language] });
+        settings.Children.Add(new TextBlock { Text=new[]{"Windows speech","Распознавание Windows"}[language] });
         settings.Children.Add(voice); settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
         Studio();
         Add(settings,L("Save"),Save);

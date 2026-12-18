@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.5
+# Hey Yak · Windows companion · 0.1.0-alpha.6
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -10,7 +10,7 @@ A small animated yak beside the Windows taskbar. Click to dictate, right-click t
 2. Run `setup.cmd` from the source directory. It calls `build.cmd`, creates a per-user Python environment, installs dependencies and launches the companion. Later, launch `dist\HeyYak.exe` with worker.py beside it.
 3. Select a window and review the dictated or typed request before sending. Try asking which tabs are visible, or asking to select a named tab. Review the exact proposal. Stop cancels a pending proposal. Check the target if interrupted after approval.
 
-Settings include reduced motion, model name, Windows speech recognizer and interface language. Restart for a language change. English, Russian, Spanish and Hebrew UI labels are included. Recognition depends on installed compatible Windows dictation engines. Model answers and UI Automation labels may use other languages.
+Settings include reduced motion, model name, Windows speech recognizer and interface language. Restart for a language change. The interface defaults to English. Russian is available in Settings. Recognition depends on installed compatible Windows dictation engines. Model answers and UI Automation labels may use other languages.
 
 ## Scope and privacy
 
