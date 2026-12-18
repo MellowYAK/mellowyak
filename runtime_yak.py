@@ -115,7 +115,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.4"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.5"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)

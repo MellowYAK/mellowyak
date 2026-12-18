@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.4
+# Hey Yak · Windows companion · 0.1.0-alpha.5
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -36,3 +36,9 @@ Source preview only. Windows build, animation smoothness, resource use and deskt
 - Load GGUF selects an existing trusted Windows llama-server.exe and a local GGUF. Set the context and GPU layers first. The launcher checks the GGUF magic, binds loopback only and checks the unique server alias before selection. Unload stops only the process started here. Select the files again on restart. No model or binary download is performed.
 - When memory is enabled, requests with verified actions can be recalled via Reuse request. Select a target, review the request and send it again. A similar goal can suggest prior operation types to the planner. No previous target, arguments or approval is reused.
 - Ollama CPU tuning now uses the median of three valid samples per candidate (one, half and all logical CPUs). It checkpoints completed samples, resumes on AutoTune and discards samples on Reset. This does not benchmark GPU offload.
+
+## Alpha 5 and developer builds
+
+Chat without window sends text and optional recent dialogue to the selected local model without UI Automation or a screenshot. If the private environment is absent, choose an existing trusted python.exe in Settings. This choice is saved in AppData only. UI Automation and vision still need their listed dependencies. The standard setup command requires a Python launcher that resolves -3.12.
+
+Copy tools/YakCompiler to a separate local folder. Start.cmd offers build only (default) or build and publish a GitHub prerelease (option 2, requires an authenticated gh CLI). The compiler clones the configured branch, runs build.cmd and packages only the executable, two Python modules, dependency list and source revision. No dependency installation or automatic tag overwrite. Read PROJECT_HANDOFF.md before continuing development.

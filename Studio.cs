@@ -31,7 +31,21 @@ sealed partial class Yak {
         } catch(Exception) { status.Text+="\n"+L("Voice unavailable"); }
     }
     readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };
+    string selectedPython="";
     void Studio(){
+        try {
+            string path=Path.Combine(home,"python-path.txt");
+            if(File.Exists(path)) selectedPython=File.ReadAllText(path).Trim();
+        } catch(Exception) {}
+        Add(settings,L("Choose trusted Python 3.12"),delegate {
+            var file=new Microsoft.Win32.OpenFileDialog { Filter="Python|python.exe" };
+            if(file.ShowDialog(this)!=true || !String.Equals(Path.GetFileName(file.FileName),"python.exe",StringComparison.OrdinalIgnoreCase)) return;
+            try {
+                Directory.CreateDirectory(home);
+                File.WriteAllText(Path.Combine(home,"python-path.txt"),file.FileName);
+                selectedPython=file.FileName; status.Text="Python ✓";
+            } catch(Exception){status.Text=L("Cannot save preferences.");}
+        });
         var reuse=Row();
         Add(reuse,L("Reuse request"),delegate { Execute("reuse"); });
         routines.SelectionChanged+=delegate {

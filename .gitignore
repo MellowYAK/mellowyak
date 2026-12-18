@@ -17,3 +17,7 @@ runtime/
 state/
 logs/
 data/
+python-path.txt
+
+/tools/YakCompiler/Builds/
+/tools/YakCompiler/work-*/

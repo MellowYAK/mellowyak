@@ -67,3 +67,6 @@ Port in use|Порт занят|Puerto ocupado|הפורט תפוס
 Loading model|Загрузка модели|Cargando modelo|טוען מודל
 No saved actions|Нет сохранённых действий|No hay acciones guardadas|אין פעולות שמורות
 Reuse request|Повторить запрос|Reutilizar pedido|שימוש חוזר בבקשה
+Choose trusted Python 3.12|Выбрать доверенный Python 3.12|Elegir Python 3.12 de confianza|בחירת Python 3.12 מהימן
+Chat without window|Чат без окна|Chat sin ventana|שיחה בלי חלון
+Missing dependency|Нет зависимости|Falta una dependencia|חסרה תלות

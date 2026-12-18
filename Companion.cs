@@ -179,7 +179,9 @@ sealed partial class Yak : Window {
         var row=Row(); pane.Children.Add(row);
         row.Children.Add(new TextBlock { Text=L("Choose a window"), Margin=new Thickness(4,6,12,3) });
         Add(row,L("Refresh"),RefreshTargets); pane.Children.Add(windows);
-        pane.Children.Add(readOnlyMode);
+        var chatRow=Row(); chatRow.Children.Add(readOnlyMode);
+        Add(chatRow,L("Chat without window"),delegate { Execute("chat"); });
+        pane.Children.Add(chatRow);
         pane.Children.Add(activity);
         pane.Children.Add(new ScrollViewer { Content=status, MaxHeight=150, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
         input.Padding=new Thickness(7); input.Margin=new Thickness(3); input.MaxLength=1600;
@@ -275,13 +277,19 @@ sealed partial class Yak : Window {
             status.Text=L("Check read-only mode and input")+" {\"name\":\"tool\",\"arguments\":{}}"; return;
         }
         var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
+        if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
+        var python=Path.Combine(home,@"runtime\Scripts\python.exe");
+        if(!File.Exists(python)) python=selectedPython;
+        if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
+            settings.Visibility=Visibility.Visible; status.Text=L("Choose trusted Python 3.12"); return;
+        }
         var p=new Process(); child=p;
         var start=p.StartInfo;
-        start.FileName=Path.Combine(home,@"runtime\Scripts\python.exe");
-        start.Arguments="-I -u worker.py"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
+        start.FileName=python;
+        start.Arguments="-I -B -u worker.py"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
         start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
         start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
-        State(Mood.Think,L("Reading the selected window…"));
+        State(Mood.Think,mode=="task"?L("Reading the selected window…"):"…");
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
@@ -319,6 +327,7 @@ sealed partial class Yak : Window {
                         }
                         if(mode=="clear") { routines.ItemsSource=null; activity.Items.Clear(); }
                         if(mode=="models") {choices.ItemsSource=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); choices.IsDropDownOpen=true;} Finish(Mood.Rest,ev.text); return;
+                    case "dependency": Finish(Mood.Sigh,L("Missing dependency")+" · "+ev.text); return;
                     case "answer": Finish(Mood.Rest,L("Model reply")+"\n"+ev.text); Reply(ev.text); return;
                     default: Finish(Mood.Sigh,L("Check the window and local model · ")+ev.text); return;
                 }

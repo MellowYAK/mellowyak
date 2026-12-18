@@ -170,6 +170,19 @@ def apply(plan, refs, window, check_window, seen, host_hwnd):
 
 def main():
     req = read()
+    if req.get("mode")=="chat":
+        messages=[dict(role="system",content='Return JSON {"text":"your answer"} in the user language. You have no window, tools or execution access in this chat.')]
+        if req.get("memory"):
+            for goal,reply in rt.recent():
+                messages.extend([dict(role="user",content=goal),dict(role="assistant",content=json.dumps({"text":reply}))])
+        messages.append(dict(role="user",content=req["goal"]))
+        answer=json.loads(rt.chat(req,messages))["text"]
+        if not isinstance(answer,str) or not answer.strip():
+            raise ValueError()
+        if req.get("memory"):
+            rt.remember(req["goal"],answer[:5000],[])
+        emit("answer",answer[:5000])
+        return
     if req.get("mode","task")!="task":
         emit("utility",rt.utility(req,emit,read))
         return
@@ -231,5 +244,7 @@ def main():
 if __name__=="__main__":
     try:
         main()
+    except ModuleNotFoundError as error:
+        emit("dependency",error.name)
     except Exception as error:
         emit("error", type(error).__name__)
