@@ -184,7 +184,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.19"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.20"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -223,8 +223,6 @@ def mcp(req,method,params,emit,read):
 
 def utility(req,emit,read):
     mode=req["mode"]
-    if mode=="catalog":
-        return catalog(req)
     if mode=="probe":
         result=chat(req,[dict(role="system",content="Return a JSON object."),dict(role="user",content='Reply only with JSON {"ok":true}')])
         if json.loads(result).get("ok") is not True:
@@ -313,19 +311,50 @@ def utility(req,emit,read):
     raise ValueError("mode")
 
 def catalog(req):
+    from urllib.parse import urlencode
     provider=req["provider"]
-    url={1:"https://api.openai.com/v1/models",2:"https://api.anthropic.com/v1/models?limit=100",
-         3:"https://openrouter.ai/api/v1/models"}[provider]
+    endpoint={1:"https://api.openai.com/v1/models",
+              2:"https://api.anthropic.com/v1/models",
+              3:"https://openrouter.ai/api/v1/models",
+              4:"https://generativelanguage.googleapis.com/v1beta/models",
+              5:"https://api.deepseek.com/models"}[provider]
     key=req["apiKey"].strip()
     if not key or not key.isascii() or not key.isprintable():
         raise ValueError()
-    headers={"x-api-key":key,"anthropic-version":"2023-06-01"} if provider==2 else {"Authorization":"Bearer "+key}
-    with http.open(urllib.request.Request(url,headers=headers),timeout=25) as response:
-        rows=json.loads(response.read(8388608))["data"]
-    names=sorted({r["id"] for r in rows if isinstance(r.get("id"),str) and r["id"].isprintable() and len(r["id"])<256})
-    if not names:
-        raise ValueError()
-    return json.dumps(names[:3000])
+    if provider==2:
+        headers={"x-api-key":key,"anthropic-version":"2023-06-01"}
+    elif provider==4:
+        headers={"x-goog-api-key":key}
+    else:
+        headers={"Authorization":"Bearer "+key}
+    names=set()
+    seen=set()
+    params={2:{"limit":100},4:{"pageSize":1000}}.get(provider,{})
+    for _ in range(10):
+        url=endpoint+("?"+urlencode(params) if params else "")
+        with http.open(urllib.request.Request(url,headers=headers),timeout=25) as response:
+            data=json.loads(response.read(16777216))
+        for row in data.get("models" if provider==4 else "data",[]):
+            if provider==4:
+                if "generateContent" not in row.get("supportedGenerationMethods",[]):
+                    continue
+                name=row.get("name","").removeprefix("models/")
+            else:
+                name=row.get("id")
+            if isinstance(name,str) and name.isprintable() and 0<len(name)<256:
+                names.add(name)
+        if provider==2 and data.get("has_more"):
+            field,token="after_id",data.get("last_id")
+        elif provider==4:
+            field,token="pageToken",data.get("nextPageToken")
+        else:
+            break
+        if not token or token in seen:
+            break
+        seen.add(token)
+        params[field]=token
+    preferred={1:("gpt-",),2:("claude-",),3:("openai/","anthropic/","deepseek/"),4:("gemini-",),5:("deepseek-",)}[provider]
+    return json.dumps(sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))[:3000])
 
 
 def stream_reply(response,provider,emit):

@@ -173,7 +173,7 @@ setup.cloud|Cloud API|Облачный API
 setup.pc_note|Choose a running local model. Yak compares settings and saves the best valid result.|Выберите запущенную локальную модель. Як сравнит настройки и сохранит лучший подходящий вариант.
 setup.api_note|Use your own key with GPT, Claude, OpenRouter, Gemini or DeepSeek.|Используйте свой ключ для GPT, Claude, OpenRouter, Gemini или DeepSeek.
 setup.local_help|Start Ollama or llama.cpp first. Ollama compares CPU settings. For llama.cpp, Yak compares prompt caching only.|Сначала запустите Ollama или llama.cpp. Для Ollama сравниваются настройки процессора, для llama.cpp только кэширование запросов.
-setup.cloud_help|Load models with your key or enter an ID. Testing may cost money. To keep a key, save it separately in Settings.|Загрузите модели с ключом или введите ID. Проверка может быть платной. Ключ сохраняется отдельно в настройках.
+setup.cloud_help|Pasting a key loads models from the selected provider. When typing, press Enter or open the list. Testing may cost money.|При вставке ключа модели загружаются у выбранного провайдера. При ручном вводе нажмите Enter или откройте список. Проверка может быть платной.
 setup.engine|Inference engine|Движок
 setup.provider|Provider|Провайдер
 setup.model|Selected model|Выбранная модель
@@ -294,7 +294,7 @@ chat.capture|Include window image in next task|Добавить снимок о�
 chat.tasks|Task board|Задания
 chat.fileContent|attachment contents|содержимое файла
 chat.catalog|Load models from provider|Загрузить список моделей
-chat.manual|Enter a key for OpenAI, Claude or OpenRouter. Other providers require a manual model ID.|Введите ключ OpenAI, Claude или OpenRouter. Для остальных моделей введите ID вручную.
+chat.manual|Enter the selected provider’s API key.|Введите ключ API выбранного провайдера.
 chat.usage|Tokens in {0} · out {1} · reported cost {2}|Токены на входе {0} · на выходе {1} · стоимость {2}
 chat.unknown|unavailable|нет данных
 chat.wake|Listen for “Hey Yak” this session|Слушать «Hey Yak» в этом сеансе
@@ -313,3 +313,11 @@ chat.change|Change this saved turn? This affects future recall.|Изменить
 chat.export|Export JSON|Экспорт JSON
 chat.count|{0} saved exchanges across profiles. Exports are plain JSON in AppData.|Сохранено диалогов во всех профилях: {0}. Экспорт в AppData в открытом формате JSON.
 chat.replan|Refreshing controls after an invalid proposal|Обновление элементов после некорректного предложения
+catalog.count|{0} models loaded. Select a chat model, then test and save.|Загружено моделей: {0}. Выберите модель для чата, проверьте и сохраните.
+catalog.empty|No models returned. Check access or type a model ID.|Нет доступных моделей. Проверьте доступ или введите ID модели.
+catalog.auth|Key rejected (HTTP {0}). Check the provider and key.|Ключ отклонён (HTTP {0}). Проверьте провайдера и ключ.
+catalog.denied|Access denied (HTTP {0}). Check model listing permissions.|Нет доступа (HTTP {0}). Проверьте разрешения на просмотр моделей.
+catalog.rate|Provider rate limit (HTTP {0}). Try again later.|Превышен лимит запросов (HTTP {0}). Повторите позже.
+catalog.http|Provider error (HTTP {0}). Retry or enter an ID manually.|Ошибка провайдера (HTTP {0}). Повторите или введите ID вручную.
+catalog.network|Could not reach the provider. Check your connection and retry.|Нет связи с провайдером. Проверьте подключение и повторите.
+catalog.invalid|Could not read the catalog. Check the key or type a model ID.|Не удалось прочитать список. Проверьте ключ или введите ID модели.

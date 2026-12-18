@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 
 sealed partial class Yak {
+    sealed class CatalogError : Exception { public CatalogError(string text):base(text){} }
     bool showingSetup;
     Process setupProcess;
     void SetupEntry(){
@@ -53,6 +54,7 @@ sealed partial class Yak {
                     if(raw==null || setupProcess!=p) break;
                     var ev=json.Deserialize<Event>(raw);
                     if(ev.kind=="utility") return ev.text;
+                    if(ev.kind=="catalogError" && ev.text.Length>0)throw new CatalogError(ev.text);
                     if(ev.kind!="step") break;
                     report.Text=ev.text;
                 }
@@ -92,7 +94,7 @@ sealed partial class Yak {
         var backend=new ComboBox {ItemsSource=new[]{L("setup.ollama"),L("setup.llama")},SelectedIndex=llama.IsChecked==true?1:0};
         var rank=new ComboBox {ItemsSource=profile.ItemsSource,SelectedIndex=profile.SelectedIndex};
         var name=new ComboBox {IsEditable=true,Text=provider.SelectedIndex==0?model.Text:savedLocal??""};
-        var cloudName=new ComboBox {IsEditable=true,Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
+        var cloudName=new ComboBox {IsEditable=true,IsTextSearchEnabled=false,MaxDropDownHeight=240,Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
         var ctx=new TextBox {Text=contextSize.Text,Padding=new Thickness(7)};
         var python=PythonPath();
         var path=Copy("setup.python",12,"#605849");
@@ -107,6 +109,44 @@ sealed partial class Yak {
         Action<string,Control> field=delegate(string label,Control c){
             var caption=Copy(label,13,"#375856");caption.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=c});
             body.Children.Add(caption);c.MinHeight=32;body.Children.Add(c);
+        };
+        bool fetching=false;
+        Action loadCatalog=async delegate {
+            if(fetching || !win.IsVisible || !cloud || !body.IsEnabled || !cloudName.IsVisible)return;
+            if(engine.SelectedIndex<0 || String.IsNullOrWhiteSpace(key.Password)){report.Text=L("chat.manual");return;}
+            if(!File.Exists(python)){report.Text=L("setup.python");return;}
+            string previous=cloudName.Text.Trim();
+            fetching=true;busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
+            bool loaded=false;
+            try{
+                string result=await SetupJob(python,new {strings=labels,mode="catalog",provider=engine.SelectedIndex+1,apiKey=key.Password.Trim()},report);
+                if(!win.IsVisible)return;
+                var ids=json.Deserialize<string[]>(result);
+                if(ids==null || ids.Length==0){report.Text=L("catalog.empty");return;}
+                cloudName.ItemsSource=ids;
+                int index=Array.IndexOf(ids,previous);
+                cloudName.SelectedIndex=index>=0?index:0;
+                cloudName.Text=ids[cloudName.SelectedIndex];
+                report.Text=String.Format(L("catalog.count"),ids.Length);loaded=true;
+            }catch(CatalogError ex){report.Text=ex.Message;}
+            catch(Exception){report.Text=L("setup.failed");}
+            finally{busy(false);cancel.Visibility=Visibility.Collapsed;fetching=false;}
+            if(loaded && win.IsVisible){cloudName.Focus();cloudName.IsDropDownOpen=true;}
+        };
+        key.PasswordChanged+=delegate {
+            if(!fetching){cloudName.ItemsSource=null;report.Text=L("setup.cloud_help");}
+        };
+        DataObject.AddPastingHandler(key,delegate(object sender,DataObjectPastingEventArgs e){
+            if(!e.CommandCancelled)Dispatcher.BeginInvoke(DispatcherPriority.Background,loadCatalog);
+        });
+        key.KeyDown+=delegate(object sender,System.Windows.Input.KeyEventArgs e){
+            if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;loadCatalog();}
+        };
+        cloudName.DropDownOpened+=delegate {
+            if(!cloudName.HasItems){
+                cloudName.IsDropDownOpen=false;
+                Dispatcher.BeginInvoke(DispatcherPriority.Background,loadCatalog);
+            }
         };
         Action<int> draw=null;
         draw=delegate(int step){
@@ -136,19 +176,7 @@ sealed partial class Yak {
             report.Text="";
             if(cloud){
                 field("setup.provider",engine);field("provider.key",key);
-                Add(body,L("chat.catalog"),async delegate {
-                    if(engine.SelectedIndex<0 || engine.SelectedIndex>2 || key.Password.Length==0){report.Text=L("chat.manual");return;}
-                    if(!File.Exists(python)){report.Text=L("setup.python");return;}
-                    busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
-                    bool loaded=false;
-                    try{
-                        string result=await SetupJob(python,new {strings=labels,mode="catalog",provider=engine.SelectedIndex+1,apiKey=key.Password},report);
-                        var ids=json.Deserialize<string[]>(result);
-                        cloudName.ItemsSource=ids;report.Text=String.Format(L("ready.count"),ids.Length);loaded=true;
-                    }catch(Exception){report.Text=L("setup.failed");}
-                    finally{busy(false);cancel.Visibility=Visibility.Collapsed;}
-                    if(loaded && win.IsVisible)cloudName.IsDropDownOpen=true;
-                });
+                Add(body,L("chat.catalog"),loadCatalog);
                 field("provider.model",cloudName);
             } else {
                 field("setup.engine",backend);field("provider.model",name);

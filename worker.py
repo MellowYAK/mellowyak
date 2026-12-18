@@ -259,6 +259,18 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active):
 def main():
     req = read()
     rt.strings=req["strings"]
+    if req["mode"]=="catalog":
+        from urllib.error import HTTPError,URLError
+        try:
+            emit("utility",rt.catalog(req))
+        except HTTPError as exc:
+            label={401:"catalog.auth",403:"catalog.denied",429:"catalog.rate"}.get(exc.code,"catalog.http")
+            emit("catalogError",rt.tr(label,exc.code))
+        except (URLError,TimeoutError):
+            emit("catalogError",rt.tr("catalog.network"))
+        except Exception:
+            emit("catalogError",rt.tr("catalog.invalid"))
+        return
     if req.get("checkpoint") and req["mode"]=="task":
         import uuid
         rt.task_id=uuid.UUID(req["checkpoint"]).hex

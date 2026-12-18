@@ -1,10 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.19
+# Hey Yak · Windows companion · 0.1.0-alpha.20
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
 ## Chat, privacy and shortcuts
 
-- Use the setup wizard to load a provider catalog with an API key, or enter a compatible model ID manually. OpenAI, Claude and OpenRouter support incremental chat replies. Other adapters use complete replies. Token counts and cost appear only when reported. No price estimates or background requests.
+- Pasting a key in setup requests the selected provider’s catalog. For typed or saved keys, open the model list, press Enter in the key field or use Load models. OpenAI, Claude, OpenRouter, Gemini and DeepSeek support listing. Confirm a compatible chat model or enter an ID manually. Only Test and save sends the setup probe. OpenAI, Claude and OpenRouter support incremental chat replies. Other adapters use complete replies. Token counts and cost appear only when reported. No price estimates or background requests.
 - In Settings, save or remove a provider key for the current Windows account. DPAPI files live in the companion's LocalAppData folder. Deleting a local key does not revoke it at the provider.
 - Drop one TXT, Markdown, CSV or JSON file (UTF-8, 64 KiB) or PNG/JPEG (4 MiB, 24 megapixels) onto the yak. Images are resized to 1440 pixels on the long edge and converted to JPEG up to 1.1 MB. Enter a question and approve the contents for cloud chat. Choose an image-capable model on one of the three streaming providers. Attachment exchanges stay out of saved history. Remove private information first.
 - New chat creates a separate recall scope. Enable Remember chat for contextual follow-ups. Manage local history edits or exports up to 100 retained exchanges across profiles. JSON exports are plain files in LocalAppData and remain after clearing history. Saved instructions are independent encrypted templates. Loading a template only fills the editor.
