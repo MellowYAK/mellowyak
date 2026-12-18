@@ -1,5 +1,5 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
-param([switch]$BuildOnly,[ValidateSet('zip','exe','both','folder')][string]$Format)
+param([switch]$BuildOnly,[switch]$PrepareOnly,[ValidateSet('zip','exe','both','folder')][string]$Format)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $msg=Get-Content -Raw -Encoding UTF8 .\en.json | ConvertFrom-Json
@@ -8,7 +8,7 @@ if($c.repository -ne 'MellowYAK/mellowyak' -or $c.branch -ne 'main'){throw $msg.
 $repo=$c.repository
 $publish=$false
 if(!$Format){$Format=if($c.output_format){$c.output_format}else{'zip'}}
-if(!$BuildOnly){
+if(!$BuildOnly -and !$PrepareOnly){
  Write-Host ($msg.header -f $repo,$c.branch)
  $choice=(Read-Host $msg.menu).Trim()
  if($choice -eq 'q'){return}
@@ -36,12 +36,68 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
+ $ProgressPreference='SilentlyContinue'
+ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+ if(Get-Command git.exe -ErrorAction SilentlyContinue){
  git clone --quiet --depth 1 --single-branch --branch main "https://github.com/$repo.git" $src
  if($LASTEXITCODE){throw $msg.error1}
  $sha=git -C $src rev-parse HEAD
  if($LASTEXITCODE -or $sha -notmatch '^[a-f0-9]{40}$'){throw $msg.error2}
+ }else{
+  $sha=(Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/commits/main" -Headers @{'User-Agent'='HeyYakCompiler'}).sha
+  if($sha -notmatch '^[a-f0-9]{40}$'){throw $msg.error2}
+  Invoke-WebRequest -UseBasicParsing -Uri "https://codeload.github.com/$repo/zip/$sha" -OutFile "$work\source.zip"
+  [IO.Compression.ZipFile]::ExtractToDirectory("$work\source.zip","$work\source")
+  $src=(Get-ChildItem -LiteralPath "$work\source" -Directory | Select-Object -First 1).FullName
+  if(!$src){throw $msg.error1}
+ }
  $version=(Get-Content -LiteralPath "$src\VERSION" -Raw).Trim()
  if($version -notmatch '^\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?$'){throw $msg.error3}
+ Write-Host $msg.python
+ $sdk=Join-Path $PSScriptRoot 'SDK\Portable'
+ New-Item -ItemType Directory -Path $sdk -Force | Out-Null
+ $key=(Get-FileHash -LiteralPath "$src\requirements.txt").Hash.Substring(0,20)
+ $bundle="$sdk\cp31210-x64-$key.zip"
+ $stamp="$bundle.sha256"
+ if(!(Test-Path -LiteralPath $stamp) -or !(Test-Path -LiteralPath $bundle) -or (Get-FileHash -LiteralPath $bundle).Hash -ne (Get-Content -Raw -LiteralPath $stamp).Trim()){
+ $runtime="$work\python.zip"
+ Invoke-WebRequest -UseBasicParsing -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile $runtime
+ $signatureFile="$work\runtime.json"
+ Invoke-WebRequest -UseBasicParsing -OutFile $signatureFile -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip.sigstore'
+ $signature=Get-Content -LiteralPath $signatureFile -Raw -Encoding UTF8 | ConvertFrom-Json
+ $digest=$signature.messageSignature.messageDigest
+ $expected=[BitConverter]::ToString([Convert]::FromBase64String($digest.digest)).Replace('-','')
+ if($digest.algorithm -ne 'SHA2_256' -or $expected -ne (Get-FileHash -LiteralPath $runtime -Algorithm SHA256).Hash){throw $msg.checksum}
+ $basePy="$work\py"
+ [IO.Compression.ZipFile]::ExtractToDirectory($runtime,$basePy)
+ if(!(Test-Path -LiteralPath "$basePy\python312._pth")){throw $msg.runtime}
+ @('python312.zip','.','Lib\site-packages','import site') | Set-Content "$basePy\python312._pth" -Encoding Ascii
+ $pip="$sdk\pip-25.1.1-py3-none-any.whl"
+ if(!(Test-Path -LiteralPath "$pip.sha256") -or !(Test-Path -LiteralPath $pip) -or (Get-FileHash -LiteralPath $pip).Hash -ne (Get-Content -Raw -LiteralPath "$pip.sha256").Trim()){
+  $meta=Invoke-RestMethod -Uri 'https://pypi.org/pypi/pip/25.1.1/json'
+  $wheel=$meta.urls | Where-Object {$_.filename -eq 'pip-25.1.1-py3-none-any.whl'}
+  if($wheel.url -notlike 'https://files.pythonhosted.org/*'){throw $msg.pip}
+  Invoke-WebRequest -UseBasicParsing -Uri $wheel.url -OutFile "$work\pip.whl"
+  if((Get-FileHash -LiteralPath "$work\pip.whl").Hash -ne $wheel.digests.sha256){throw $msg.checksum}
+  Copy-Item -LiteralPath "$work\pip.whl" -Destination $pip -Force
+  $wheel.digests.sha256 | Set-Content -LiteralPath "$pip.sha256" -Encoding Ascii
+ }
+ $wheels="$sdk\wheels"
+ New-Item -ItemType Directory -Force -Path $wheels | Out-Null
+ [IO.Compression.ZipFile]::ExtractToDirectory($pip,"$work\pip")
+ $run=@('-I','-B','-c',"import sys,runpy;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('pip',run_name='__main__')","$work\pip",'--isolated','--disable-pip-version-check','--no-cache-dir')
+ & "$basePy\python.exe" @run download --only-binary=:all: --dest $wheels -r "$src\requirements.txt"
+ if($LASTEXITCODE){throw $msg.pip}
+ & "$basePy\python.exe" @run install --no-warn-script-location --no-compile --only-binary=:all: --no-index --find-links $wheels --target "$basePy\Lib\site-packages" -r "$src\requirements.txt"
+ if($LASTEXITCODE){throw $msg.pip}
+ [IO.Compression.ZipFile]::CreateFromDirectory($basePy,"$work\ready.zip")
+ & "$basePy\python.exe" -I -B -c "import psutil,win32api;from PIL import Image;from pywinauto import Desktop"
+ if($LASTEXITCODE){throw $msg.runtime}
+ Copy-Item -LiteralPath "$work\ready.zip" -Destination $bundle -Force
+ (Get-FileHash -LiteralPath $bundle).Hash | Set-Content -LiteralPath $stamp -Encoding Ascii
+ }
+ Write-Host ($msg.cached -f $bundle)
+ if($PrepareOnly){return}
  Write-Host ($msg.build -f $version,$sha)
  & "$src\build.cmd"
  if($LASTEXITCODE){throw $msg.error4}
@@ -56,24 +112,7 @@ try {
   Copy-Item -LiteralPath $item.FullName -Destination $app
  }
  "$version $sha" | Set-Content "$app\VERSION.txt" -Encoding Ascii
- Write-Host $msg.python
- [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
- $runtime="$work\python.zip"
- Invoke-WebRequest -UseBasicParsing -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile $runtime
- $signatureFile="$work\runtime.json"
- Invoke-WebRequest -UseBasicParsing -OutFile $signatureFile -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip.sigstore'
- $signature=Get-Content -LiteralPath $signatureFile -Raw -Encoding UTF8 | ConvertFrom-Json
- $digest=$signature.messageSignature.messageDigest
- $expected=[BitConverter]::ToString([Convert]::FromBase64String($digest.digest)).Replace('-','')
- if($digest.algorithm -ne 'SHA2_256' -or $expected -ne (Get-FileHash -LiteralPath $runtime -Algorithm SHA256).Hash){throw $msg.checksum}
- [IO.Compression.ZipFile]::ExtractToDirectory($runtime,$py)
- if(!(Test-Path -LiteralPath "$py\python312._pth")){throw $msg.runtime}
- @('python312.zip','.','Lib\site-packages','import site') | Set-Content "$py\python312._pth" -Encoding Ascii
- $pipArgs=@('-m','pip','--isolated','install','--disable-pip-version-check','--no-compile','--only-binary=:all:','--platform','win_amd64','--implementation','cp','--python-version','3.12','--abi','cp312','--target',"$py\Lib\site-packages",'-r',"$app\requirements.txt")
- if(Get-Command py.exe -ErrorAction SilentlyContinue){& py.exe -3 @pipArgs}
- elseif(Get-Command python.exe -ErrorAction SilentlyContinue){& python.exe @pipArgs}
- else{throw $msg.pip}
- if($LASTEXITCODE){throw $msg.pip}
+ [IO.Compression.ZipFile]::ExtractToDirectory($bundle,$py)
  Push-Location $app
  try {
   & "$py\python.exe" -I -B -c "import sys;sys.path.insert(0,'.');import worker,runtime_yak,psutil,win32api;from PIL import Image;from pywinauto import Desktop"

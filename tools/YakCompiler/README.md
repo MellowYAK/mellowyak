@@ -4,7 +4,7 @@ Run Update.cmd from a separate download location. It fetches MellowYAK/mellowyak
 
 ## Build
 
-Use Windows x64, Git, Windows PowerShell 5.1, .NET Framework 4.8 with System.Speech, Python 3 with pip and internet access. No GitHub CLI is needed for local builds. Run Start.cmd. Choose 1 or Enter for local output. Option 2 explicitly publishes the selected assets as a prerelease with authenticated gh. No existing release is overwritten.
+Use Windows x64, Windows PowerShell 5.1, .NET Framework 4.8 with System.Speech and internet access. No system Python or pip is needed. Without Git, local builds fetch a commit-specific GitHub source archive. Update.cmd still requires Git. Copy the entire HEYYAK directory including SDK/Portable to reuse the verified runtime, pip wheel and dependency wheels on another Windows computer. The cache is keyed by the dependency list. Use -PrepareOnly to fill it without compiling or publishing. No GitHub CLI is needed for local builds. Run Start.cmd. Choose 1 or Enter for local output. Option 2 explicitly publishes the selected assets as a prerelease with authenticated gh. No existing release is overwritten.
 
 | Key | output_format | Contents |
 | --- | --- | --- |

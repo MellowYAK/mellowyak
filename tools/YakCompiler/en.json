@@ -15,7 +15,7 @@
   "format": "Z ZIP + folder   E Single EXE   B Both   F Folder only   Enter = {0}",
   "invalidChoice": "Invalid choice. No build started.",
   "python": "Preparing portable Python 3.12 and Windows dependencies",
-  "pip": "A Python installation with pip is required on the build computer.",
+  "pip": "Portable pip or wheel preparation failed. Check network access to PyPI.",
   "runtime": "Portable Python import check failed.",
   "single": "Could not build the standalone launcher.",
   "launchError": "Unable to extract or launch Hey Yak.",
@@ -23,5 +23,6 @@
   "updated": "Compiler updated in {0}. Run Start.cmd.",
   "backup": "Compiler backup saved in {0}",
   "failure": "Update failed. Check Git, permissions and network access.",
-  "checksum": "Invalid package contents."
+  "checksum": "Invalid package contents.",
+  "cached": "Portable runtime ready: {0}"
 }
