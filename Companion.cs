@@ -122,6 +122,8 @@ sealed partial class Yak : Window {
     void State(Mood next,string message) {
         mood=next; elapsed.Restart(); Draw(); status.Text=message;
         bool busy=child!=null || speech!=null || openingMic;
+        if(pauseStep!=null)pauseStep.Visibility=executingStep!=null?Visibility.Visible:Visibility.Collapsed;
+        planPanel.IsEnabled=plan!=null && !busy;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
         inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
@@ -178,7 +180,7 @@ sealed partial class Yak : Window {
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         var root=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right };
         model.FlowDirection=FlowDirection.LeftToRight;
-        Content=root; root.Children.Add(card); card.Child=pane;
+        Content=root; root.Children.Add(card); card.Child=new ScrollViewer {Content=pane,MaxHeight=Math.Max(225,SystemParameters.WorkArea.Height-210),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var head=Row(); pane.Children.Add(head);
         head.Children.Add(new TextBlock { Text=L("app.name"), FontSize=19, FontWeight=FontWeights.Bold, Margin=new Thickness(4,2,5,4) });
         Add(head,L("ui.settings"),delegate { settings.Visibility=settings.IsVisible?Visibility.Collapsed:Visibility.Visible; });
@@ -216,6 +218,7 @@ sealed partial class Yak : Window {
         input.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
             if(e.Key==System.Windows.Input.Key.Enter && send.IsEnabled) Run();
         };
+        InitPlan();
         pane.Children.Add(reviewRow); pane.Children.Add(input); pane.Children.Add(controls);
         mic=Add(controls,L("ui.mic"),Listen); send=Add(controls,L("ui.send"),Run);
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
@@ -282,6 +285,10 @@ sealed partial class Yak : Window {
         if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
         if(approved && next!=Mood.Happy) message=L("ui.outcome_unknown_check_the_window_before_retrying");
+        if(executingStep!=null){
+            ReleasePlan();input.Clear();criterion.Clear();windows.SelectedIndex=-1;
+            message+=Environment.NewLine+L("plan.inspect");
+        }
         approved=false; State(next,message);
     }
     async Task Write(Process p,object data) {
@@ -321,6 +328,7 @@ sealed partial class Yak : Window {
         bool active=(mode=="task" || mode=="selectTab") && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
         if(active && !shortcut){ status.Text=L("mode.unavailable");return; }
         if(!ConfirmCloud(mode)) return;
+        if(!BeginStep())return;
         activeTarget=active?t.Item1:0;
         var p=new Process(); child=p;
         if(active){
@@ -337,7 +345,7 @@ sealed partial class Yak : Window {
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -367,6 +375,14 @@ sealed partial class Yak : Window {
                     case "readonly": Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                     case "changed": approved=false; Finish(Mood.Halt,L("ui.target_changed_refresh")); return;
                     case "receipt": approved=false; break;
+                    case "blocked":
+                        if(executingStep!=null){
+                            if(!UpdatePlan(delegate(PlanData d){d.Steps[0].Review=false;})){
+                                Finish(Mood.Sigh,L("plan.error"));return;
+                            }
+                            ReleasePlan();
+                        }
+                        Finish(Mood.Halt,ev.text);return;
                     case "utility":
                         if(mode=="tabs"){
                             var names=json.Deserialize<string[]>(ev.text);

@@ -158,7 +158,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.10"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.11"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -234,6 +234,11 @@ def utility(req,emit,read):
             count+=c.execute("DELETE FROM routines WHERE goal=?",(req["goal"],)).rowcount
             count+=c.execute("DELETE FROM patterns WHERE goal=?",(req["goal"],)).rowcount
         return tr("memory.removed",count)
+    if mode=="stepHistory":
+        with db() as c:
+            rows=c.execute("SELECT id,stamp,action,task,step,status FROM effects WHERE task=? ORDER BY step",
+                           (uuid.UUID(req["checkpoint"]).hex,)).fetchall()
+        return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in rows) or tr("plan.empty")
     if mode=="history":
         with db() as c:
             turns=c.execute("SELECT goal,answer FROM turns ORDER BY id DESC LIMIT 20").fetchall()

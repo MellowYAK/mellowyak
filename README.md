@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.10
+# Hey Yak · Windows companion · 0.1.0-alpha.11
 
 A small animated yak beside the Windows taskbar. Click to dictate, right-click to type, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -74,3 +74,12 @@ The three-step setup wizard opens on first launch and when upgrading from prefer
 - **Browser.** Choose a browser window, enable browser controls, list accessible tabs and choose one. Switch requires approval. Duplicate or stale titles are refused. Switching uses UI Automation without calling a model. Refresh the target after a title change.
 - **Verification.** Optional expected text is checked locally against a bounded sample of accessible controls after the model replies. A match may predate the action. An absent match is inconclusive. The criterion is not added to the model prompt.
 - **Memory.** Automatic recall is scoped by provider, credential fingerprint, engine, model, mode and desktop application. Windows of the same application can share context. History and manual reuse remain global. Earlier unscoped records stay local and are excluded from automatic recall. To forget a request, place its exact text in the input and confirm removal in Settings. This removes matching turns and learned patterns across contexts, leaving the action journal untouched.
+
+## Alpha 11 · Plans across windows
+
+1. Select a window, type a goal and optionally specify expected text. Open Plan and choose Add step. Repeat with another window to queue up to 40 pending steps.
+2. Select the current window in the intended application. Run next step shows the actual title and request for confirmation. Each action still needs its own approval. An originally read-only step stays read-only.
+3. Pause stops the current worker. Reopening Hey Yak restores the queue, never an old approval or window handle. Review step activity and inspect the actual application. Resolve unknown actions separately in Settings.
+4. Mark the step complete only after verifying the result. To replace a partial step, select a window and type a new instruction limited to unfinished work. No completed step is automatically replayed.
+
+Plan storage is independent of chat memory. Adding a step saves its request, expected text and process name using Windows current-user DPAPI under %LOCALAPPDATA%\HeyYak. Do not include secrets. Clear plan removes the pending queue and count. It does not remove history or resolve uncertain actions. This is user-directed handoff between windows, not unattended cross-application execution.

@@ -222,3 +222,31 @@ tab.count|Accessible tabs: {0}|Доступные вкладки: {0}
 tab.window|Select a browser window first.|Сначала выберите окно браузера.
 tab.required|Select a tab and disable read-only mode to switch.|Для перехода выберите вкладку и отключите режим чтения.
 tab.ambiguous|Tab missing or duplicate title. Refresh the list.|Вкладка отсутствует или название повторяется. Обновите список.
+plan.title|Task plan|План задач
+plan.count|Plan · {0} completed · {1} pending|План · выполнено {0} · осталось {1}
+plan.add|Add step|Добавить
+plan.list|View plan|План
+plan.clear|Clear plan|Очистить
+plan.next|Next · {0} · {1}|Далее · {0} · {1}
+plan.review|Check the result in {0} before continuing · {1}|Проверьте результат в {0} перед продолжением · {1}
+plan.help|Choose a window, enter a request and add a step. Steps are saved privately on this PC.|Выберите окно, введите запрос и добавьте шаг. Шаги сохраняются на этом компьютере.
+plan.refresh|The plan changed in another instance. Review the updated steps.|План изменён в другом экземпляре. Проверьте обновлённые шаги.
+plan.error|Plan unavailable or in use. Close other sessions and reopen the companion.|План недоступен или занят. Закройте другие сеансы и снова откройте приложение.
+plan.select|Select a current window and enter a request.|Выберите открытое окно и введите запрос.
+plan.full|Up to 40 pending steps per plan.|В плане может быть до 40 ожидающих шагов.
+plan.added|Step saved. Choose a window for the next operation.|Шаг сохранён. Выберите окно для следующего действия.
+plan.target|Refresh and select a window belonging to {0}.|Обновите список и выберите окно приложения {0}.
+plan.confirm|Run in {0}? Request: {1} · Expected text: {2}|Выполнить в окне {0}? Запрос: {1} · Ожидаемый текст: {2}
+plan.verified|Have you checked the target and confirmed this step is complete?|Вы проверили результат и подтверждаете завершение шага?
+plan.replace|Replace this step with the new request in the input box? Include only unfinished work.|Заменить шаг новым запросом из поля ввода? Укажите только оставшуюся работу.
+plan.edit|Select a window and type a new request describing only unfinished work before replacing the step.|Выберите окно и введите новый запрос только для оставшейся работы перед заменой шага.
+plan.recorded|Completion recorded. Select a fresh window to continue.|Шаг отмечен выполненным. Выберите окно для продолжения.
+plan.item|{0} · {1} · Expected text: {2}|{0} · {1} · Ожидаемый текст: {2}
+plan.erase|Remove this plan? This cannot undo actions or clear unresolved receipts.|Удалить план? Это не отменит действия и не удалит непроверенные результаты.
+plan.run|Run next step|Следующий шаг
+plan.done|Confirmed complete|Подтверждаю
+plan.remaining|Replace with remaining work|Заменить остатком
+plan.inspect|Check the target and review this step in Plan. No automatic retry.|Проверьте результат и откройте план. Автоматического повтора нет.
+plan.evidence|Review step activity|Действия текущего шага
+plan.empty|No retained action records for this step. Check the target directly.|Записей об этом шаге нет. Проверьте результат в приложении.
+plan.pause|Pause and review progress|Приостановить и проверить

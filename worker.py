@@ -259,6 +259,9 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active):
 def main():
     req = read()
     rt.strings=req["strings"]
+    if req.get("checkpoint") and req["mode"]=="task":
+        import uuid
+        rt.task_id=uuid.UUID(req["checkpoint"]).hex
     import hashlib
     account=hashlib.sha256(req["apiKey"].encode()).hexdigest()[:24] if req.get("apiKey") else ""
     rt.scope=json.dumps([req.get("provider",0),req.get("llama",False),req.get("model",""),req["mode"],account])
@@ -271,12 +274,12 @@ def main():
         create.restype=ctypes.c_void_p
         mutex=create(None,True,"Local\\HeyYak_ActionReview")
         if not mutex or ctypes.get_last_error()==183:
-            emit("utility",rt.tr("review.busy"))
+            emit("blocked",rt.tr("review.busy"))
             return
     if mutable:
         open_rows=rt.unresolved()
         if open_rows:
-            emit("utility",rt.describe(open_rows[0])+"\n"+rt.tr("review.blocked"))
+            emit("blocked",rt.describe(open_rows[0])+"\n"+rt.tr("review.blocked"))
             return
     if req.get("mode")=="chat":
         messages=[dict(role="system",content='Return JSON {"text":"your answer"} in the user language. You have no window, tools or execution access in this chat.')]
