@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 71 · 2026-12-19 · Curious expression
+
+Goal: make alpha.70 eye tracking fit the illustrated face and react with the mouth to pointer motion only while awake. Base: alpha.70, eb66546. Motion.cs softens the eye overlay and shows a clipped surprised mouth for a brief interval after motion. Sleep remains based on idle time and cursor motion does not wake it. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 70 · 2026-12-19 · Visible pointer attention
 
 Goal: resolve alpha.69's ineffective eye movement and wrong apparent body direction. Base: alpha.69, 0a23a2e. Motion.cs uses screen-coordinate direction, mirrored illustration with hysteresis and small moving pupils within the eye clip. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat. Owner visual acceptance remains pending.

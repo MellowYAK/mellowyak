@@ -52,6 +52,8 @@ sealed partial class Yak {
     int stroke;
     double gazeX,gazeY;
     int facingSide=1;
+    int lastPointerX=int.MinValue,lastPointerY=int.MinValue;
+    long pointerMotionAt=-10000;
     static void Place(UIElement item,double x,double y){
         Canvas.SetLeft(item,x); Canvas.SetTop(item,y);
     }
@@ -84,12 +86,10 @@ sealed partial class Yak {
         gazeEyes.Clip=eyeBounds;
         for(int i=0;i<2;i++){
             double x=i==0?70:97;
-            var eye=new Ellipse {Width=8,Height=10,Fill=Ink("#FFF3DE"),Stroke=Ink("#6B4935"),StrokeThickness=.7};
+            var eye=new Ellipse {Width=8,Height=10,Fill=Ink("#F4E1C7"),Opacity=.48};
             Place(eye,x,52);gazeEyes.Children.Add(eye);
-            var iris=new Ellipse {Width=4,Height=6,Fill=Ink("#261B17"),RenderTransform=pupilShift[i]};
+            var iris=new Ellipse {Width=4,Height=5,Fill=Ink("#261B17"),RenderTransform=pupilShift[i]};
             Place(iris,x+2,54);gazeEyes.Children.Add(iris);
-            var gleam=new Ellipse {Width=2,Height=2,Fill=Brushes.White,Opacity=.75,RenderTransform=pupilShift[i]};
-            Place(gleam,x+3,55);gazeEyes.Children.Add(gleam);
         }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
@@ -190,13 +190,15 @@ sealed partial class Yak {
         bool wondering=false;
         if(gazeEnabled){
             var cursor=Forms.Cursor.Position;
+            if(lastPointerX!=int.MinValue && Math.Abs(cursor.X-lastPointerX)+Math.Abs(cursor.Y-lastPointerY)>3)pointerMotionAt=now;
+            lastPointerX=cursor.X;lastPointerY=cursor.Y;
             var center=pet.PointToScreen(new Point(80,70));
             double dx=cursor.X-center.X,dy=cursor.Y-center.Y;
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
             wondering=curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
-        }else{gazeX*=.82;gazeY*=.82;}
+        }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;pointerMotionAt=-10000;}
         if(gazeX<-.25)facingSide=-1;
         else if(gazeX>.25)facingSide=1;
         facing.ScaleX=gazeEnabled && rest && turnHead.IsChecked==true?facingSide:1;
@@ -210,7 +212,10 @@ sealed partial class Yak {
         bool blink=rest && !asleep && now%4700<160;
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
-        petMouth.Opacity=illustrated && (mood==Mood.Happy || speakingNow && syllable>.2)?1:0;
+        bool surprised=illustrated && rest && curiousFace.IsChecked==true && now-pointerMotionAt<1000;
+        petMouth.Source=surprised?desktopYakFrames[5]:desktopYakFrames[4];
+        petMouth.Clip=surprised?new EllipseGeometry(new Rect(77,67,19,17)):new EllipseGeometry(new Rect(54,69,52,32));
+        petMouth.Opacity=illustrated && (surprised || mood==Mood.Happy || speakingNow && syllable>.2)?1:0;
         petFace.Opacity=illustrated && (mood==Mood.Sigh || mood==Mood.Think || mood==Mood.Ask || mood==Mood.Work)?1:0;
         petFace.Source=mood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
         lean.Angle=angle;lift.Y=-rise;

@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.70
+# Hey Yak · Windows companion · 0.1.0-alpha.71
+
+## Alpha 71 · 2026-12-19 · Curious expression
+
+The eye overlay blends into the illustrated eyes without bright outlines, and a moving pointer briefly gives the awake yak a small surprised mouth. Pointer motion does not wake a sleeping yak; click-to-wake and the configured idle sleep delay remain in effect. Owner visual acceptance pending.
 
 ## Alpha 70 · 2026-12-19 · Visible pointer attention
 

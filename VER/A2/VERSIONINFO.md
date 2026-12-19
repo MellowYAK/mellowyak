@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 71 · 2026-12-19 · Curious pointer reaction
+
+Goal: remove detached looking eyes and give the awake yak a brief mouth reaction to moving pointer activity. Base: alpha.70, eb66546. Motion.cs blends the eye regions, removes the artificial eye gleam and clips a mouth expression from existing artwork. Pointer motion does not wake a sleeping yak; click wake and idle sleep continue. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 70 · 2026-12-19 · Screen-coordinate attention
 
 Goal: make the yak visibly face and look toward the actual cursor. Base: alpha.69, 0a23a2e. Motion.cs switches from inverse image coordinates to screen-coordinate deltas, mirrors the body toward the cursor and increases visible pupil motion inside the eye regions. Compiler evidence appears in chat. Owner visual acceptance remains pending.
