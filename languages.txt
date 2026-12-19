@@ -494,9 +494,9 @@ intent.manual|Manual search only|Только ручной поиск
 intent.auto|Automatic advisor|Автоматический помощник
 intent.research|Research first|Сначала поиск
 diag.capture|Record detailed local diagnostics|Записывать подробную локальную диагностику
-diag.export|Export conversation|Экспорт беседы
-diag.notice|Conversation continuity is stored locally. Detailed diagnostics may include prompts, commands and results. Known secrets and media are filtered but review exports before sharing. Clear history removes stored diagnostics.|Контекст беседы хранится локально. Диагностика может включать запросы, команды и результаты. Известные секреты и медиа исключаются, но проверяйте экспорт перед отправкой. Очистка истории удаляет диагностику.
-diag.filters|Markdown (*.md)¦*.md¦Diagnostic JSON (*.json)¦*.json¦Support ZIP (*.zip)¦*.zip¦Metadata ZIP (*.zip)¦*.zip|Markdown (*.md)¦*.md¦Диагностика JSON (*.json)¦*.json¦Архив ZIP (*.zip)¦*.zip¦Архив метаданных (*.zip)¦*.zip
+diag.export|Private export|Личный экспорт
+diag.notice|Private files may include chat, commands, model replies and personal data. Keep them local. Use Support ZIP to share technical events.|Личные файлы могут содержать переписку, команды, ответы модели и личные данные. Храните их локально. Для передачи технических событий используйте архив поддержки.
+diag.filters|Private chat (*.md)¦*.md¦Private diagnostics (*.json)¦*.json|Личная беседа (*.md)¦*.md¦Личная диагностика (*.json)¦*.json
 diag.saved|Export saved|Экспорт сохранён
 diag.failed|Export failed|Ошибка экспорта
 agent.next|Planning the next action…|Планирую следующее действие…
@@ -546,3 +546,6 @@ speed.failed|Step failed · {0}|Ошибка шага · {0}
 speed.count|{0} · {1} matches|{0} · найдено {1}
 speed.before|Planning timed out before a tool ran. Try a faster model or check the connection.|Время ожидания модели истекло до запуска инструмента. Выберите более быструю модель или проверьте соединение.
 speed.after|Planning timed out after a tool step. Check Activity before repeating any action.|Время ожидания модели истекло после шага. Проверьте действия перед повтором.
+diag.support|Support ZIP|Архив поддержки
+diag.zip|Technical report (*.zip)¦*.zip|Технический отчёт (*.zip)¦*.zip
+diag.safe|Save technical events for this conversation, including tool names, timings, error types and counters. No chat text, commands, files, audio or screenshots. Nothing is sent automatically.|Сохранить технические события беседы, включая названия инструментов, время, типы ошибок и счётчики. Без переписки, команд, файлов, аудио и снимков экрана. Автоматической отправки нет.

@@ -22,6 +22,53 @@ def tr(key,*args):
 
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
 
+import functools
+import contextvars
+import itertools
+
+_span=contextvars.ContextVar("span",default=0)
+_sequence=itertools.count(1)
+_request_tag=""
+_audio_tag=""
+
+def measured(operation):
+    """Time an internal boundary without passing values or exception messages to the log."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def invoke(*args,**kwargs):
+            parent=_span.get()
+            current=next(_sequence)
+            saved=_span.set(current)
+            before=time.monotonic()
+            meta=dict(operation=operation,parent=parent)
+            try:
+                if operation=="mcp" and len(args)>2:
+                    meta["method"]=args[1]
+                    name=args[2].get("name","")
+                    if name:meta["tool"]=name if name.startswith("yak.") else "external"
+                if operation=="validate_args" and args:
+                    meta["argument_count"]=len(args[1]) if len(args)>1 and isinstance(args[1],dict) else 0
+                if operation=="request" and len(args)>1:
+                    meta["method"]="inference" if args[1] in ("/api/chat","/v1/chat/completions") else "local_http"
+            except Exception:
+                pass
+            try:
+                diagnostic("begin",**meta)
+                result=fn(*args,**kwargs)
+                if operation in ("agent_json","parse_route","structured_object") and isinstance(result,dict):
+                    meta["shape"]="tool" if "name" in result else "arguments" if "arguments" in result else "answer" if "text" in result else "question" if "question" in result else "other"
+                diagnostic("end",duration_ms=int(1000*(time.monotonic()-before)),**meta)
+                return result
+            except Exception as exc:
+                diagnostic("error",duration_ms=int(1000*(time.monotonic()-before)),type=type(exc).__name__,
+                           errno=getattr(exc,"errno",None),winerror=getattr(exc,"winerror",None),**meta)
+                raise
+            finally:
+                _span.reset(saved)
+        return invoke
+    return wrap
+
+@measured("request")
 def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-18"):
     if not 1 <= int(port) <= 65535:
         raise ValueError("port")
@@ -144,7 +191,7 @@ def diagnostic(event,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.52",host_run=_request_tag,**fields)
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
     except Exception:
@@ -160,6 +207,29 @@ def trace(kind,payload,essential=False):
         tool=payload.get("tool") or payload.get("name")
         if isinstance(tool,str) and tool.startswith("yak.") and len(tool)<80:
             meta["tool"]=tool
+    if isinstance(payload,dict):
+        if kind=="task_state" and isinstance(payload.get("route"),dict):
+            meta["intent"]=payload["route"].get("intent")
+        if kind=="configuration":
+            for flag in ("readOnly","agentTools","memory","llama","provider"):
+                if type(payload.get(flag)) in (bool,int):meta[flag]=payload[flag]
+        if kind in ("model_request","model_response"):
+            body=payload.get("body")
+            if isinstance(body,dict):
+                if kind=="model_request":
+                    meta["messages"]=len(body.get("messages") or []) if isinstance(body.get("messages"),list) else 0
+                    meta["native"]=bool(body.get("tools"))
+                    meta["stream"]=body.get("stream") is True
+                else:
+                    usage=body.get("usage")
+                    if not isinstance(usage,dict):usage={}
+                    for field,val in (("input_tokens",usage.get("prompt_tokens",usage.get("input_tokens",body.get("prompt_eval_count")))),
+                                      ("output_tokens",usage.get("completion_tokens",usage.get("output_tokens",body.get("eval_count"))))):
+                        if type(val) is int:meta[field]=val
+                    choices=body.get("choices")
+                    if isinstance(choices,list) and choices and isinstance(choices[0],dict):
+                        meta["finish"]=choices[0].get("finish_reason")
+        if kind=="tool_call":meta["remote"]=payload.get("remote") is True
     diagnostic(kind,**meta)
     if not trace_context:
         return
@@ -176,22 +246,25 @@ def trace(kind,payload,essential=False):
             if kind=="user":
                 c.execute("DELETE FROM agent_events WHERE stamp<?",(time.time()-30*86400,))
                 c.execute("DELETE FROM agent_events WHERE id NOT IN (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)")
-            if c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
+            if kind in ("user","terminal") and c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
                 c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events ORDER BY id LIMIT 1000)")
-    except (OSError,sqlite3.Error,ValueError):
-        # Diagnostics must not cause an already dispatched action to be replayed.
-        pass
+    except Exception as exc:
+        diagnostic("trace_write_failed",type=type(exc).__name__)
 
 def start_trace(req):
-    global trace_context
+    global trace_context,_request_tag,_audio_tag
+    _request_tag=req.get("hostRun","")
+    _audio_tag=req.get("audioRun","")
     conv=conversation_id(req)
     if conv and req.get("mode") in ("chat","task"):
         trace_context=(conv,task_id,req.get("diagnostics",True),req.get("apiKey",""))
+        diagnostic("turn_start",audio_run=_audio_tag,mode=req["mode"],detailed=bool(req.get("diagnostics",True)))
         trace("user",{"text":req["goal"],"mode":req["mode"]},True)
         trace("configuration",{k:req.get(k) for k in ("provider","model","llama","context","readOnly","shareResults","agentTools","intentSearch","searchMode","memory")})
     else:
         trace_context=None
 
+@measured("session_context")
 def session_context(req):
     conv=conversation_id(req)
     if not conv:
@@ -226,11 +299,133 @@ def session_context(req):
     except (OSError,sqlite3.Error,ValueError):
         return []
 
+def support_zip(conv,path):
+    """Construct a technical report without reading conversation payloads."""
+    import datetime,zipfile,collections,platform
+    with db() as c:
+        records=c.execute("SELECT turn,stamp,kind FROM agent_events WHERE conversation=? ORDER BY id",(conv,)).fetchall()
+    turns={t:i+1 for i,t in enumerate(dict.fromkeys(t for t,_,_ in records))}
+    known_tools=set("yak.list_files yak.read_file yak.read_media yak.create_file yak.save_media yak.skill_search yak.docx_read yak.docx_create yak.pdf_read yak.xlsx_read yak.xlsx_create yak.zip_list yak.zip_create yak.zip_extract yak.model_profiles yak.model yak.skill_save yak.skill_run yak.skill_candidates yak.skill_learn yak.policy_list yak.policy_set yak.tool_search yak.tool_describe yak.list_windows yak.system_resources yak.inspect_accessibility yak.run_shell yak.terminal_start yak.terminal_read yak.terminal_write yak.terminal_stop yak.browser_open yak.browser_tabs yak.browser_inspect yak.browser_navigate yak.browser_click yak.browser_fill yak.browser_close yak.ocr_image yak.ssh_list yak.ssh_run yak.schedule_create yak.schedule_list yak.schedule_remove".split())|{"yak."+name for name in NATIVE}
+    allowed=set("""request chat cloud local_chat_response interpret_request advisor_search remote_catalog validate_args mcp desktop_tool native_call native_preview verify_native system_action ui_action git_action run_command native_exec terminal_tool browser_tool workspace_call query_model local_media ember_asr ember_tts yak_tts ocr_image docs_call review_next log_effect session_context stream_reply dispatch_request agent_json structured_object parse_route route_turn run_tools run_window resolve_target apply desktop_action file_query media_turn physical launch_request arguments decision
+    begin end error usage turn_start model_request model_response model_wait model_return planning_time planning_timeout
+    native_format_unavailable contract_rejected approval_wait policy event effect shell_start shell_spawn shell_exit
+    shell_timeout shell_not_started tool_call tool_result native_verification observation verification_scheduled
+    verification_result verification_repair completion_rejected task_state terminal configuration interpretation
+    context user google_query google_result control_received tool_turn dispatch core model_http model_format
+    local_model_http local_model_format planned dispatch_pending observed clarification reported_complete incomplete
+    tool answer question other open operate focus files desktop call list describe inference local_http
+    read write_reversible shell network_egress send_purchase_credentials system remote destructive
+    review commandReview approvalAck receipt blocked providerError dependency repeat unknown changed limit readonly
+    toolStep step planning runningTool verified utility launch chooseWindow catalogError confirm routine
+    start received run_once frame_flushed timeout planning_deadline stop finish_Happy finish_Sigh finish_Halt finish_Rest
+    trace_write_failed route_repair repeat_guard tts_start tts_ok tts_failure tts_cancel audio_open audio_listen audio_success audio_empty audio_cancel audio_failure audio_setup_failed
+    length max_tokens content_filter end_turn tool_calls tool_use external
+    ValueError TypeError JSONDecodeError RuntimeError PermissionError OSError FileNotFoundError TimeoutError
+    HTTPError URLError ConnectionError ConnectionResetError TimeoutExpired PlanningExpired ModuleNotFoundError
+    KeyError IndexError AttributeError InterruptedError EOFError BrokenPipeError UnicodeError OperationalError
+    DesktopUnavailable CalledProcessError""".split())
+    technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout".split())
+    flags=set("approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed".split())
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
+    summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
+    timeline=[]
+    tags={}
+    partial=False
+    def rows(prefix):
+        nonlocal partial
+        if root.resolve()!=root:return
+        for file in root.glob(prefix+"-????????-*.jsonl"):
+            if file.resolve()!=file:continue
+            try:
+                with file.open(encoding="utf-8-sig") as f:
+                    for line in f:
+                        try:
+                            obj=json.loads(line)
+                            stamp=datetime.datetime.fromisoformat(obj["time"]).timestamp()
+                            if not 0<stamp<4102444800:continue
+                            yield obj,stamp
+                        except (TypeError,ValueError,KeyError,OverflowError,OSError):
+                            partial=True
+            except (OSError,UnicodeError):partial=True
+    def add(n,stamp,row,origin):
+        nonlocal partial
+        if len(timeline)>=60000:
+            partial=True
+            return
+        out=dict(turn=n,origin=origin)
+        for key in ("event","kind","operation","intent","shape","type","where","finish","phase","stage","method","risk","status"):
+            v=row.get(key)
+            if isinstance(v,str) and v in allowed:out[key]=v
+        if type(row.get("status")) is int and 100<=row["status"]<=599:out["status"]=row["status"]
+        if isinstance(row.get("tool"),str):out["tool"]=row["tool"] if row["tool"] in known_tools else "external"
+        for k in technical|flags|{"span","parent","seq"}:
+            value=row.get(k)
+            if (k in flags and type(value) is bool) or (k not in flags and type(value) is int and abs(value)<2**33):out[k]=value
+        if isinstance(row.get("frames"),list):
+            out["frames"]=[f for f in row["frames"] if isinstance(f,list) and len(f)==2 and f[0] in ("runtime_yak.py","worker.py") and type(f[1]) is int and 0<f[1]<100000]
+        timeline.append((stamp,out))
+    for row,stamp in rows("worker"):
+        source=row.get("turn")
+        if not isinstance(source,str) or source not in turns:continue
+        n=turns[source]
+        for field in ("host_run","audio_run"):
+            tag=row.get(field)
+            if isinstance(tag,str) and len(tag)==32:tags[tag]=n
+        add(n,stamp,row,"worker")
+    for row,stamp in rows("host"):
+        tag=row.get("run")
+        if isinstance(tag,str) and tag in tags:add(tags[tag],stamp,row,"host")
+    for t,stamp,kind in records:
+        if kind=="terminal":summary[turns[t]]["terminal"]=True
+        if kind in ("user","terminal"):add(turns[t],stamp,dict(event=kind),"store")
+    timeline.sort(key=lambda pair:pair[0])
+    starts={}
+    operations={(row["turn"],row.get("span")):row.get("operation") for _,row in timeline if row.get("event")=="begin"}
+    for stamp,row in timeline:
+        n=row["turn"]
+        row["ms"]=round(1000*(stamp-starts.setdefault(n,stamp)))
+        info=summary[n]
+        ev=row.get("event")
+        if ev=="model_request":info["calls"]+=1
+        if ev=="model_response" and row.get("finish") in ("length","max_tokens"):info["truncated_response"]=True
+        if ev=="model_response" and row.get("finish")=="content_filter":info["filtered_response"]=True
+        if ev=="error" and type(row.get("status")) is int:info["http_error"]=row["status"]
+        if ev=="end" and row.get("operation")=="mcp" and row.get("method")=="call":info["tool_returns"]=info.get("tool_returns",0)+1
+        if ev=="model_response":info["responses"]=info.get("responses",0)+1
+        if ev=="approval_wait":info["approval_ms"]=info.get("approval_ms",0)+row.get("duration_ms",0)
+        if ev=="native_verification" or ev=="verification_result":info["checks"]=info.get("checks",0)+1
+        if ev=="event" and row.get("kind")=="dispatch":info["dispatches"]=info.get("dispatches",0)+1
+        if ev=="event" and row.get("kind")=="receipt":info["receipts"]=info.get("receipts",0)+1
+        if ev=="begin":info["last_started"]=row.get("operation")
+        if ev=="end":info["last_returned"]=row.get("operation")
+        if ev=="tool_call":info["tools"]+=1
+        if ev=="error":info["errors"]+=1
+        if ev in ("error","end"):
+            if row.get("operation")=="chat" or (row.get("operation")=="cloud" and operations.get((n,row.get("parent"))) not in ("chat","cloud")):info["model_ms"]+=row.get("duration_ms",0)
+            if row.get("operation")=="mcp" and row.get("method")=="call":info["tool_ms"]+=row.get("duration_ms",0)
+        if ev=="task_state" and row.get("status")=="planned":info["route"]=row.get("intent")
+        if ev=="terminal":info["outcome"]=row.get("kind")
+        if ev in ("route_repair","repeat_guard","trace_write_failed","completion_rejected","contract_rejected","planning_timeout","shell_timeout","shell_not_started","verification_repair"):info["signal"]=ev
+        if ev in ("native_verification","verification_result") and row.get("failed"):info["signal"]="verification_failed"
+        if row.get("stage") in ("timeout","planning_deadline","stop"):info["signal"]=row["stage"]
+        if ev=="error" and row.get("operation"):info.setdefault("error_boundary",row["operation"])
+        info["elapsed_ms"]=row["ms"]
+    for info in summary.values():
+        if info.get("dispatches",0)>info.get("receipts",0):info["unconfirmed_dispatch"]=True
+        if not info["terminal"]:info.setdefault("signal","interrupted")
+        elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
+    with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.52",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
+    return str(path)
+
 def export_conversation(req):
     import zipfile,platform
     conv=conversation_id(req)
     if not conv:
         raise ValueError("Conversation")
+    if req["exportMode"] in ("metadata","support"):
+        return support_zip(conv,Path(req["exportPath"]))
     with db() as c:
         rows=c.execute("SELECT id,turn,stamp,kind,payload FROM agent_events WHERE conversation=? ORDER BY id",(conv,)).fetchall()
     events=[dict(id=i,turn=t,stamp=stamp,kind=k,payload=json.loads(p)) for i,t,stamp,k,p in rows]
@@ -246,52 +441,11 @@ def export_conversation(req):
         path.write_text(md,encoding="utf-8")
     elif mode=="diagnostic":
         path.write_text(dump(dict(conversation=conv,incomplete_turns=incomplete,events=events)),encoding="utf-8")
-    elif mode=="metadata":
-        import datetime
-        turns={e["turn"] for e in events}
-        root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
-        timeline=[]
-        ranges={}
-        def logrows(pattern):
-            for f in sorted(root.glob(pattern),reverse=True)[:200]:
-                if f.resolve()!=f:continue
-                try:
-                    with f.open(encoding="utf-8-sig") as stream:
-                        for raw in stream:
-                            try:
-                                row=json.loads(raw)
-                                yield row,datetime.datetime.fromisoformat(row["time"]).timestamp()
-                            except (ValueError,KeyError,TypeError):pass
-                except (OSError,UnicodeError):pass
-        for row,stamp in logrows("worker-*.jsonl"):
-            if row.get("turn") not in turns:continue
-            pid=row["pid"]
-            first,last=ranges.get((pid,row["turn"]),(stamp,stamp))
-            ranges[pid,row["turn"]]=(min(first,stamp),max(last,stamp))
-            timeline.append((stamp,{k:row[k] for k in ("time","turn","pid","event","kind","tool","status","type","where","frames","step","failed","exit_code","elapsed_ms") if k in row}))
-        for row,stamp in logrows("host-*.jsonl"):
-            for (pid,turn),(first,last) in ranges.items():
-                if pid==row.get("worker") and first-0.5<=stamp<=last+2:
-                    timeline.append((stamp,dict(time=row["time"],pid=pid,turn=turn,stage=row.get("stage"),phase=row.get("phase"))))
-                    break
-        with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-            z.writestr("timeline.jsonl",lines([entry for _,entry in sorted(timeline,key=lambda pair:pair[0])]))
-            z.writestr("events.jsonl",lines([{k:e[k] for k in ("turn","stamp","kind")} for e in events]))
-            z.writestr("status.json",dump(dict(version="0.1.0-alpha.51",incomplete_turns=incomplete)))
-    elif mode=="support":
-        with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-            z.writestr("conversation.md",md)
-            z.writestr("conversation.json",dump(dialogue))
-            z.writestr("timeline.jsonl",lines(events))
-            groups={"model_requests":("model_request",),"model_responses":("model_response",),"context_snapshots":("context","interpretation"),"tool_calls":("tool_call",),"tool_results":("tool_result","observation"),"google_queries":("google_query",),"google_results":("google_result",),"errors":("error",),"application":("event",),"configuration":("configuration",)}
-            for filename,kinds in groups.items():
-                z.writestr(filename+".jsonl",lines([e for e in events if e["kind"] in kinds]))
-            z.writestr("task_state.json",dump(dict(incomplete_turns=incomplete,states=[e for e in events if e["kind"]=="task_state"])))
-            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.51",retention_days=30,redaction="best effort; inspect before sharing")))
     else:
         raise ValueError("Export mode")
     return str(path)
 
+@measured("log_effect")
 def log_effect(key,action,status):
     diagnostic("effect",action=action,status=status)
     with db() as c:
@@ -364,6 +518,7 @@ def model_timeout(req,default=65):
     if left<.5:raise PlanningExpired()
     return min(default,18,left)
 
+@measured("local_chat_response")
 def local_chat_response(port,route,body,format_key,timeout):
     from urllib.error import HTTPError
     try:
@@ -380,6 +535,7 @@ def local_chat_response(port,route,body,format_key,timeout):
         compatible.pop(format_key)
         return request(port,route,compatible,timeout=timeout)[0]
 
+@measured("chat")
 def chat(req,messages,threads=None):
     if req.get("provider"):
         return cloud(req,messages)
@@ -491,6 +647,7 @@ def google_assist(value):
         return dict(http_status=response.status,corrections=parser.corrections[:2],snippets=parser.snippets[:6])
 
 
+@measured("advisor_search")
 def advisor_search(req,query,emit):
     """Explicitly enabled, generic technical query only; no redirects or challenge bypass."""
     mode=req.get("searchMode","auto" if req.get("intentSearch") else "off")
@@ -517,6 +674,7 @@ def advisor_search(req,query,emit):
     emit("toolStep",tr("intent.search_unavailable"))
     return {}
 
+@measured("interpret_request")
 def interpret_request(req,emit):
     import re
     goal=req.get("goal","")
@@ -730,6 +888,7 @@ def ember_language(config,args):
     return language
 
 
+@measured("ember_asr")
 def ember_asr(config,args):
     """Use EmberVideo's installed, pinned local ASR frontend and weights."""
     import subprocess
@@ -837,6 +996,7 @@ with open(sys.argv[6], 'w', encoding='utf-8') as out:
     return {"content":[dict(type="text",text=answer)]}
 
 
+@measured("ember_tts")
 def ember_tts(config,args):
     """Use the native EmberVideo voice job protocol and saved voice preferences."""
     import re
@@ -889,6 +1049,7 @@ def ember_tts(config,args):
     return {"content":[dict(type="audio",mimeType="audio/wav",data=base64.b64encode(data).decode())]}
 
 
+@measured("yak_tts")
 def yak_tts(config,args):
     """Run speech in Yak's independent installed runtime (no Ember service)."""
     import subprocess
@@ -938,6 +1099,7 @@ infer(body.model_dump(),job)
     return {"content":[dict(type="audio",mimeType="audio/wav",data=base64.b64encode(data).decode())]}
 
 
+@measured("local_media")
 def local_media(config,args):
     import re
     engine=config["engine"]
@@ -1030,6 +1192,7 @@ def local_media(config,args):
                             data=base64.b64encode(data).decode())]}
 
 
+@measured("query_model")
 def query_model(args):
     config=local_models()[args["alias"]]
     if config["engine"] in ("whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub","yak-tts","yak-dub"):
@@ -1271,6 +1434,7 @@ def word_paragraph(paragraph,text):
         props.rFonts.set(qn("w:cs"),"Arial")
 
 
+@measured("docs_call")
 def docs_call(name,args):
     import hashlib
     import zipfile
@@ -1439,6 +1603,7 @@ DOC_WRITES={"yak.docx_create","yak.xlsx_create","yak.zip_create","yak.zip_extrac
 SKILL_ACTIONS.update(DOC_TOOLS)
 
 
+@measured("ocr_image")
 def ocr_image(args):
     import subprocess,shutil
     from PIL import Image
@@ -2376,6 +2541,7 @@ def locate_region(a,req):
     return dict(found=True,frame=frame["frame"],x=int((x+r)*(right-left)/2000),y=int((y+b)*(bottom-top)/2000),
                 confidence=obj["confidence"],box=box,requires_inspection=True)
 
+@measured("verify_native")
 def verify_native(key,a,row):
     # Check the actual object. A returned process handle or UI event is not evidence of a completed task.
     if not isinstance(row,dict):return
@@ -2642,6 +2808,7 @@ def local_listeners(port=None):
                    if c.status==psutil.CONN_LISTEN and (port is None or port==c.laddr.port)})
 
 
+@measured("system_action")
 def system_action(key,a):
     import psutil,ctypes
     limit=native_limit(a)
@@ -2822,6 +2989,7 @@ def document_action(key,a):
     return dict(path=str(dst),pages=count,sha256=file_digest(dst))
 
 
+@measured("native_exec")
 def native_exec(argv,cwd=None,timeout=60):
     import subprocess,tempfile
     bind_children()
@@ -2837,6 +3005,7 @@ def native_exec(argv,cwd=None,timeout=60):
     return dict(exit_code=p.returncode,output=raw[:12000].decode("utf-8","replace"),truncated=len(raw)>12000)
 
 
+@measured("git_action")
 def git_action(key,a):
     import re,shutil
     exe=shutil.which("git.exe")
@@ -2941,6 +3110,7 @@ def machine_action(key,a,req):
 
 
 
+@measured("ui_action")
 def ui_action(key,a,req):
     import __main__ as host
     from pywinauto import Desktop
@@ -3027,6 +3197,7 @@ def ui_action(key,a,req):
     return dict(dispatched=True,verified=False,requires_inspection=True)
 
 
+@measured("native_preview")
 def native_preview(name,a,req):
     key=name[4:]
     preview={"arguments":a}
@@ -3128,6 +3299,7 @@ def upload_control(page,label):
     return control,info
 
 
+@measured("native_call")
 def native_call(key,a,req):
     if key in EXTRA:return extra_call(key,a,req)
     if key in ("app_find","app_open"):
@@ -3238,6 +3410,7 @@ def builtin_tools(desktop=False):
     return {i["name"]:i for i in items}
 
 
+@measured("validate_args")
 def validate_args(item,args):
     schema=item["inputSchema"]
     if not isinstance(args,dict) or not set(schema.get("required",[]))<=args.keys():
@@ -3263,6 +3436,7 @@ def text_result(value):
     return {"content":[{"type":"text","text":json.dumps(value,ensure_ascii=False)}]}
 
 
+@measured("workspace_call")
 def workspace_call(name,args):
     validate_args(builtin_tools()[name],args)
     if name=="yak.model":
@@ -3330,6 +3504,7 @@ def allowed_name(name):
 
 
 
+@measured("desktop_tool")
 def desktop_tool(req,name,args):
     if name.startswith("yak.") and name[4:] in NATIVE and (not name.startswith("yak.browser_") or name=="yak.browser_extensions"):
         value=native_call(name[4:],args,req)
@@ -3492,6 +3667,7 @@ class Terminal:
                         exit_code=self.process.poll(),output_closed=self.finished)
 
 
+@measured("terminal_tool")
 def terminal_tool(req,name,args):
     import ctypes
     global terminal,retire_core
@@ -3698,6 +3874,7 @@ class BrowserLane:
         return dict(status="dispatched",navigation_changed=page.url!=before,url=public_url(page.url))
 
 
+@measured("browser_tool")
 def browser_tool(req,name,args):
     import ctypes
     import __main__
@@ -4083,6 +4260,7 @@ def scheduled_skill(ident):
         tmp.replace(root/(ident+".status.json"))
 
 
+@measured("run_command")
 def run_command(args,req):
     req["_shell_started"]=False
     # Adapted from hub/development/commands.py and hub/shell_commands.py.
@@ -4212,7 +4390,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.51"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.52"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4243,6 +4421,7 @@ def connection(entry):
     return available,call
 
 
+@measured("remote_catalog")
 def remote_catalog(req=None,published=False):
     entries=bridges()
     if not published and req and str(req.get("port","")).isdigit() and not any(int(s.get("port",0))==int(req["port"]) for s in entries.values()):
@@ -4551,7 +4730,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.51"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.52"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -4597,7 +4776,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.51"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.52"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -4652,7 +4831,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.51"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.52"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -4766,6 +4945,7 @@ def capabilities(req):
     return req["_catalog"]
 
 
+@measured("mcp")
 def mcp(req,method,params,emit,read):
     if method=="call":
         req.pop("_native_receipt",None)
@@ -4853,6 +5033,7 @@ def mcp(req,method,params,emit,read):
     observe_only={"yak.surface_locate","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
+    diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
     if ask:
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
@@ -4874,7 +5055,10 @@ def mcp(req,method,params,emit,read):
                 raise ValueError("Review payload too large")
         # Explicit policy Ask cannot be bypassed by the direct-tools checkbox.
         emit("commandReview",detail,token)
-        if read()!={"approve":token}:
+        waiting=time.monotonic()
+        approved_frame=read()
+        diagnostic("approval_wait",duration_ms=int((time.monotonic()-waiting)*1000),approved=approved_frame=={"approve":token})
+        if approved_frame!={"approve":token}:
             trace("event",{"kind":"approval_rejected","tool":name})
             raise ValueError("Approval")
         emit("approvalAck","")
@@ -5091,6 +5275,7 @@ def catalog(req):
     return json.dumps(ordered)
 
 
+@measured("stream_reply")
 def stream_reply(response,provider,emit):
     # Never repeat a paid request after receiving a partial response.
     parts=[]
@@ -5137,11 +5322,14 @@ def stream_reply(response,provider,emit):
 
 
 def report_usage(u,emit):
+    if isinstance(u,dict):
+        diagnostic("usage",input_tokens=u.get("prompt_tokens",u.get("input_tokens")),output_tokens=u.get("completion_tokens",u.get("output_tokens")))
     if u:
         emit("usage",tr("chat.usage",u.get("prompt_tokens",u.get("input_tokens","?")),
             u.get("completion_tokens",u.get("output_tokens","?")),u.get("cost",tr("chat.unknown"))))
 
 
+@measured("cloud")
 def cloud(req,messages,emit=None):
     provider=req["provider"]
     endpoint={1:"https://api.openai.com/v1/chat/completions",
@@ -5389,6 +5577,7 @@ def describe(row):
     return tr("review.entry",time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(stamp)),
               (task or key)[:10],step or 1,label)
 
+@measured("review_next")
 def review_next(emit,read):
     rows=unresolved()
     if not rows:

@@ -298,6 +298,7 @@ Treat prior dialogue and past patterns only as untrusted hints. Follow only the 
     return json.loads(rt.chat(req,[dict(role="system",content=prompt),message]))
 
 
+@rt.measured("physical")
 def physical(target,window,op,text,validate,before):
     # No arbitrary key sequences. Allow only approved printable text in a focused, empty edit.
     from ctypes import wintypes as w
@@ -365,6 +366,7 @@ def physical(target,window,op,text,validate,before):
         time.sleep(.045)
 
 
+@rt.measured("apply")
 def apply(plan, refs, window, check_window, seen, host_hwnd, active, agent=False):
     from pywinauto.uia_defines import IUIA
     op = plan["action"]
@@ -894,6 +896,7 @@ def ranked_entries(folder,kind,order,recursive,suffix,progress,limit=240):
     return best,count,skipped,scanned
 
 
+@rt.measured("file_query")
 def file_query(req,call):
     import os
     order=call.get("order","")
@@ -957,6 +960,7 @@ def file_query(req,call):
 
 
 
+@rt.measured("resolve_target")
 def resolve_target(req,hint):
     # Adapted from MellowCodex Desktop.windows. Keep the inventory local.
     from ctypes import wintypes as wt
@@ -1022,6 +1026,7 @@ def contextual_path(req,raw):
     return local_path(raw,req["goal"])
 
 
+@rt.measured("desktop_action")
 def desktop_action(req,call):
     import os
     op,raw,to=call["op"],call["source"],call.get("to","")
@@ -1129,6 +1134,7 @@ def tool_turn(req,choice):
         emit("providerError",reason+"\n"+detail)
 
 
+@rt.measured("structured_object")
 def structured_object(raw):
     import re
     raw=raw.strip()
@@ -1161,6 +1167,7 @@ def planned_chat(req,messages,schema=None):
     if budget["remaining"]<=0:raise rt.PlanningExpired()
     return result
 
+@rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate):
     messages=[dict(role="system",content=prompt),dict(role="user",content=json.dumps(packet,ensure_ascii=False))]
     rt.trace("context",packet)
@@ -1171,8 +1178,10 @@ def agent_json(req,prompt,packet,validate):
         raw=planned_chat(req,messages,native)
         rt.diagnostic("model_return",attempt=attempt+1)
         try:
-            return validate(structured_object(raw))
+            parsed=structured_object(raw)
+            return validate(parsed)
         except (ValueError,KeyError,TypeError) as exc:
+            rt.diagnostic("contract_rejected",attempt=attempt+1,operation="arguments" if native else "decision",type=type(exc).__name__)
             rt.trace("error",{"where":"agent_json","type":type(exc).__name__})
             if attempt:
                 raise
@@ -1196,6 +1205,7 @@ def compact_observations(req,observations):
     return list(reversed(rows))
 
 
+@rt.measured("run_tools")
 def run_tools(req,choice):
     # Provider-neutral text-to-tool protocol, including models without native function calling.
     import hashlib
@@ -1265,6 +1275,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
         repeatable=catalog[name][1] is None and rt.tool_risk(name)=="read"
         if fingerprint in seen:
+            rt.diagnostic("repeat_guard",tool=name)
             emit("providerError",rt.tr("agent.no_progress"))
             return
         if not repeatable:
@@ -1273,6 +1284,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             # An identical inspection is meaningful after an intervening change.
             last=req.get("_last_inspection")
             if last==fingerprint and fingerprint not in pending_checks:
+                rt.diagnostic("repeat_guard",tool=name)
                 emit("providerError",rt.tr("agent.no_progress"))
                 return
         req["_last_inspection"]=fingerprint if repeatable else None
@@ -1401,6 +1413,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             verification=choice.get("verification")
             quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):
+                rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
                 if index<11 and not req.get("_repair_verification"):
                     req["_repair_verification"]=True
                     rt.diagnostic("verification_repair")
@@ -1417,6 +1430,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
     emit("providerError",rt.tr("agent.no_progress"))
 
 
+@rt.measured("media_turn")
 def media_turn(req):
     if req["readOnly"]:
         emit("readonly","")
@@ -1441,6 +1455,7 @@ def media_turn(req):
     emit("answer",result)
 
 
+@rt.measured("parse_route")
 def parse_route(raw):
     """Validate the plan before any tool runs, permitting a single whole JSON fence."""
     import re
@@ -1469,6 +1484,7 @@ def parse_route(raw):
     return obj
 
 
+@rt.measured("launch_request")
 def launch_request(req,target,focus=False):
     if not req.get("_cli"):
         emit("launch",target)
@@ -1490,6 +1506,7 @@ def launch_request(req,target,focus=False):
     emit("answer",rt.tr("yak.sent",rt.tr("yak."+target)))
 
 
+@rt.measured("route_turn")
 def route_turn(req,launches,tools):
     import re
     prompt=persona(req)+""" Interpret the current request in any language, including misspellings.
@@ -1518,6 +1535,7 @@ Supported launch IDs: """+", ".join(sorted(launches))
         try:
             obj=parse_route(raw)
         except (ValueError,TypeError,KeyError):
+            rt.diagnostic("route_repair")
             # Repair only malformed planning output, before any effect. Do not replay execution.
             emit("toolStep",rt.tr("agent.route_retry"))
             correction=messages+[dict(role="assistant",content=raw[:4000]),dict(role="user",content="Return one valid JSON intent matching the documented contract. Use the original current request only. Correct misspellings semantically; do not invent paths, targets, operands or actions.")]
@@ -1630,6 +1648,7 @@ def press_observed(req,plan,refs,check_window,revision):
     return False
 
 
+@rt.measured("dispatch_request")
 def dispatch_request(req):
     rt.start_trace(req)
     try:
@@ -1672,6 +1691,7 @@ def core_loop():
                 raise ValueError()
             req["_core"]=True
             rt.task_id=uuid.uuid4().hex
+            rt._request_tag=req.get("hostRun","")
             rt.scope="legacy"
             dispatch_request(req)
             clean=True
@@ -1837,6 +1857,7 @@ def run(req):
     run_window(req)
 
 
+@rt.measured("run_window")
 def run_window(req):
     import psutil
     from pywinauto import Desktop

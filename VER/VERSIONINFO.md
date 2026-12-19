@@ -1,5 +1,14 @@
 # Hey Yak source version continuity
 
+## Alpha 52 · 2026-12-19 · Local execution diagnostics
+
+Source 0.1.0-alpha.52 on main, based on 22a7f6e576b999d576777f6f537ccc20a70ee9d3. Use **Support ZIP** for the current conversation. It saves summary.json and timeline.jsonl locally. No automatic transmission. **Private export** contains chat or detailed diagnostic content and must stay private. Older support archives can include conversations and model requests. Regenerate a technical report before sharing.
+
+Local evidence under %LOCALAPPDATA%/HeyYak includes memory.sqlite3 and Logs. Technical records use host run correlation, nested spans, durations, model request and response counts, route decisions, validation failures, approval waits, command receipts, verification and speech events. ZIP generation reads event identifiers, types and timestamps separately from private payloads. It exports allowlisted metadata with relative times and turn numbers. Paths, prompts, arguments, free-form output, media, account identifiers and exception messages are excluded. Live data and reports do not belong in Git.
+
+IN_PROGRESS. runtime_yak.py and worker.py instrument model, tool, audio and verification boundaries. Companion.cs and Studio.cs correlate desktop and speech events. Chat.cs and languages.txt separate technical and private exports. .gitignore covers default local export names. Source review only. Windows build, deployment and acceptance pending with the owner. Next inspect a new Alpha 52 report from YakCompiler for the last started operation, rejected contracts, unresolved dispatches and actual verification. No inference about semantic correctness follows from timings alone. Earlier logs may lack correlation or nested measurements. Error events can include propagation through multiple calls.
+
+
 ## Alpha 51 · 2026-12-19 · Bounded planning and review recovery
 
 Source 0.1.0-alpha.51 on main. Base 7c8d013195eedb87bfc38b1ba97b4b2da1ef795b. Standard desktop chat combines interpretation, routing and validated arguments where possible. The router and tool planner share 35 seconds of model time, with an 18-second request timeout and a separate host watchdog. Tool time, review and explicit research are separate. This is not an end-to-end duration guarantee. Use yak.port_list with a string prefix for partial ports. Application labels are hints only. Confirm PID, creation time and listener identity before a reviewed stop.
@@ -44,7 +53,7 @@ Companion.cs and languages.txt track approval delivery, stage timeouts and failu
 IN_PROGRESS. MellowCodex source 266fa04f809193a3c7c68d4f12d62576fb6612d7. MIGRATION.tsv tracks reviewed registrations and skill families, including partial equivalents and outstanding ports. Earlier focused checks covered selected file, document and port operations. The reported previous trace ended at commandReview with no recorded effect. Cause unconfirmed. Final IPC changes have not been run. Owner builds with YakCompiler. Windows build, installation and acceptance pending. Next correlate run_once, control_received, approvalAck, dispatch, receipt and independent verification in an owner build. Continue the outstanding inventory and contract gaps.
 
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.51. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.52. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 

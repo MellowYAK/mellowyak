@@ -37,3 +37,9 @@ models/
 *.argosmodel
 provider-*.bin
 MCP/Workspace/
+# Local diagnostics and owner exports
+HeyYak-Support*.zip
+HeyYak-Diagnostic*
+HeyYak-Private*
+/Logs/
+*.sqlite3-*

@@ -62,13 +62,14 @@ sealed partial class Yak : Window {
     readonly CheckBox readOnlyMode = new CheckBox { Content=L("ui.read_only"), Margin=new Thickness(5) };
     readonly ListBox activity = new ListBox { MaxHeight=82, BorderThickness=new Thickness(0), Background=Brushes.Transparent };
     string workerPhase="start";
+    string runTag="",audioTag="";
     void HostLog(string stage) {
         try {
             var now=DateTimeOffset.Now;
             var folder=Path.Combine(home,"Logs");
             Directory.CreateDirectory(folder);
             int pid=child==null?0:child.Id;
-            var record=new {time=now.ToString("o"),worker=pid,stage=stage,phase=workerPhase,approved=approved};
+            var record=new {time=now.ToString("o"),worker=pid,run=stage.StartsWith("audio_",StringComparison.Ordinal)?audioTag:runTag,stage=stage,phase=workerPhase,approved=approved};
             File.AppendAllText(Path.Combine(folder,"host-"+now.ToString("yyyyMMdd")+"-"+System.Diagnostics.Process.GetCurrentProcess().Id+".jsonl"),json.Serialize(record)+Environment.NewLine);
         } catch(Exception) {}
     }
@@ -212,7 +213,7 @@ sealed partial class Yak : Window {
         var body=new DockPanel {Margin=new Thickness(14)};
         var actions=Row();DockPanel.SetDock(actions,Dock.Bottom);body.Children.Add(actions);
         Add(actions,L("review.check"),delegate {dialog.Close();if(child==null)Execute("review");}).IsEnabled=child==null;
-        Add(actions,L("diag.export"),delegate {dialog.Close();ExportConversation();}).IsEnabled=child==null;
+        Add(actions,L("diag.support"),delegate {dialog.Close();ExportReport(true);}).IsEnabled=child==null;
         Add(actions,L("issue.dismiss"),delegate {failureText="";detailsButton.Visibility=Visibility.Collapsed;unread=null;dialog.Close();UpdateBadge(false);});
         var detail=new TextBox {Text=failureText,TextWrapping=TextWrapping.Wrap,IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(10),BorderThickness=new Thickness(0)};
         Direction(detail,failureText);body.Children.Add(detail);dialog.Content=body;dialog.ShowDialog();
@@ -506,7 +507,7 @@ sealed partial class Yak : Window {
                 try {
                     Directory.CreateDirectory(home);
                     var file=Path.Combine(home,"ready-"+nonce.ToString("N")+".txt");
-                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.51");
+                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.52");
                     File.Move(file+".tmp",file);
                 } catch(Exception){HostLog("handshake_failed");}
             }
@@ -521,6 +522,7 @@ sealed partial class Yak : Window {
         StopWake();
         Silence();
         if(!mic.IsEnabled) return;
+        audioTag=Guid.NewGuid().ToString("N");HostLog("audio_open");
         int id=++voiceId; openingMic=true; State(Mood.Think,L("ui.starting_microphone"));
         SpeechRecognitionEngine engine=null;
         try {
@@ -536,14 +538,15 @@ sealed partial class Yak : Window {
                 Dispatcher.BeginInvoke(new Action(delegate {
                     if(id!=voiceId) return;
                     speech=null; engine.Dispose();
+                    HostLog(e.Error!=null?"audio_failure":e.Cancelled?"audio_cancel":e.Result==null?"audio_empty":"audio_success");
                     if(e.Error!=null || e.Cancelled || e.Result==null) State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
                     else { input.Text=e.Result.Text; State(Mood.Rest,L("ui.review_and_send")); }
                 }));
             };
-            engine.RecognizeAsync(RecognizeMode.Single); State(Mood.Listen,L("ui.listening"));
+            engine.RecognizeAsync(RecognizeMode.Single);HostLog("audio_listen"); State(Mood.Listen,L("ui.listening"));
         } catch(Exception) {
             if(id!=voiceId) return;
-            openingMic=false; speech=null; if(engine!=null) engine.Dispose();
+            HostLog("audio_setup_failed");openingMic=false; speech=null; if(engine!=null) engine.Dispose();
             State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         }
     }
@@ -661,7 +664,9 @@ sealed partial class Yak : Window {
         attemptedTool=false;workerPhase="start"; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
-            await Write(p,new { intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            runTag=Guid.NewGuid().ToString("N");HostLog("start");
+            var speechTag=audioTag;audioTag="";
+            await Write(p,new {hostRun=runTag,audioRun=speechTag,intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;

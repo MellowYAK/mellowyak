@@ -1,4 +1,11 @@
-# Hey Yak MCP | Alpha 51
+# Hey Yak MCP | Alpha 52
+
+## Alpha 52 · 2026-12-19 · Local execution diagnostics
+
+Source 0.1.0-alpha.52 on main, based on 22a7f6e576b999d576777f6f537ccc20a70ee9d3. Use **Support ZIP** for the current conversation. It saves summary.json and timeline.jsonl locally. No automatic transmission. **Private export** contains chat or detailed diagnostic content and must stay private. Older support archives can include conversations and model requests. Regenerate a technical report before sharing.
+
+Local evidence under %LOCALAPPDATA%/HeyYak includes memory.sqlite3 and Logs. Technical records use host run correlation, nested spans, durations, model request and response counts, route decisions, validation failures, approval waits, command receipts, verification and speech events. ZIP generation reads event identifiers, types and timestamps separately from private payloads. It exports allowlisted metadata with relative times and turn numbers. Paths, prompts, arguments, free-form output, media, account identifiers and exception messages are excluded. Live data and reports do not belong in Git.
+
 
 ## Alpha 51 · 2026-12-19 · Bounded planning and review recovery
 

@@ -333,16 +333,17 @@ sealed partial class Yak {
         win.Loaded+=async delegate {await refresh("archive");};
         try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
     }
-    async void ExportConversation(){
+    void ExportConversation(){ExportReport(false);}
+    async void ExportReport(bool support){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
-        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L("diag.export"),FileName="HeyYak-Diagnostic",Filter=L("diag.filters").Replace('¦','|'),FilterIndex=4,AddExtension=true,OverwritePrompt=true};
-        if(MessageBox.Show(this,L("diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L(support?"diag.support":"diag.export"),FileName=support?"HeyYak-Support":"HeyYak-Private",Filter=L(support?"diag.zip":"diag.filters").Replace('¦','|'),FilterIndex=1,AddExtension=true,OverwritePrompt=true};
+        if(MessageBox.Show(this,L(support?"diag.safe":"diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
         if(dialog.ShowDialog(this)!=true)return;
         showingSetup=true;
         try{
             status.Text=L("task.wait");
-            string[] modes={"conversation","diagnostic","support","metadata"};
-            await SetupJob(PythonPath(),new {strings=labels,mode="exportConversation",conversation=conversation,exportPath=dialog.FileName,exportMode=modes[dialog.FilterIndex-1]},status);
+            string[] modes={"conversation","diagnostic"};
+            await SetupJob(PythonPath(),new {strings=labels,mode="exportConversation",conversation=conversation,exportPath=dialog.FileName,exportMode=support?"support":modes[dialog.FilterIndex-1]},status);
             status.Text=L("diag.saved")+" · "+dialog.FileName;
         }catch(Exception){status.Text=L("diag.failed");}
         finally{showingSetup=false;CancelSetupJob();}
@@ -382,6 +383,7 @@ sealed partial class Yak {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});
             } catch(Exception){status.Text=L("diag.failed");}
         });
+        Add(settings,L("diag.support"),delegate {ExportReport(true);});
         Add(settings,L("diag.export"),ExportConversation);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});
@@ -402,6 +404,7 @@ sealed partial class Yak {
         };
         var menu=new ContextMenu();pet.ContextMenu=menu;
         MenuAction(menu,"chat.new",NewChat);
+        MenuAction(menu,"diag.support",delegate {ExportReport(true);});
         MenuAction(menu,"diag.export",ExportConversation);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
         MenuAction(menu,"chat.capture",delegate {Open();ShowTools(true);targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});

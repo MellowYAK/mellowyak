@@ -41,6 +41,7 @@ sealed partial class Yak {
                 speaker.SpeakCompleted+=delegate(object sender,SpeakCompletedEventArgs e){
                     Dispatcher.BeginInvoke(new Action(delegate {
                         if(!speakingNow || currentPrompt!=e.Prompt)return;
+                        HostLog(e.Error!=null?"tts_failure":e.Cancelled?"tts_cancel":"tts_ok");
                         speakingNow=false; currentPrompt=null;
                         if(child==null && speech==null && !openingMic){
                             mood=Mood.Happy; elapsed.Restart(); stop.IsEnabled=false; Draw();
@@ -48,9 +49,9 @@ sealed partial class Yak {
                     }));
                 };
             }
-            currentPrompt=speaker.SpeakAsync(text);
+            HostLog("tts_start");currentPrompt=speaker.SpeakAsync(text);
             speakingNow=true; mood=Mood.Listen; elapsed.Restart(); stop.IsEnabled=true; Draw();
-        } catch(Exception) { status.Text+="\n"+L("ui.voice_unavailable"); }
+        } catch(Exception) { HostLog("tts_failure");status.Text+="\n"+L("ui.voice_unavailable"); }
     }
     readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };
     string selectedPython="";
