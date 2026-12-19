@@ -507,3 +507,5 @@ agent.share_required|To continue with the cloud model, enable tool-result sharin
 agent.share_consent|Allow the selected provider ({0}) to receive tool results and prior task context for follow-up execution in this session? Disable result sharing for private local data.|Разрешить выбранному провайдеру ({0}) получать результаты инструментов и контекст задачи для продолжения работы в этой сессии? Для конфиденциальных локальных данных отключите передачу результатов.
 external.review|An external client requests this action. Approve only if it matches your request.|Внешний клиент запрашивает действие. Подтвердите только если оно соответствует вашему запросу.
 bridge.copy_desktop|Copy desktop MCP connection|Копировать подключение MCP рабочего стола
+catalog.search|Search model name or ID|Поиск модели по имени или ID
+catalog.matches|{0} of {1} models match. Clear search to show all.|Найдено {0} из {1} моделей. Очистите поиск, чтобы показать все.

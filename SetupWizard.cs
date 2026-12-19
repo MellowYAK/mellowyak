@@ -191,12 +191,27 @@ sealed partial class Yak {
         var rank=new ComboBox {ItemsSource=profile.ItemsSource,SelectedIndex=profile.SelectedIndex};
         var name=new ComboBox {IsEditable=true,Text=provider.SelectedIndex==0?model.Text:savedLocal??""};
         var cloudName=new ComboBox {IsEditable=true,IsTextSearchEnabled=false,MaxDropDownHeight=240,Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
-        string[] wizardIds=null;
+        string[] wizardIds=null,localIds=null;
+        bool wizardOpenAI=false;
+        var cloudSearch=ModelSearchBox();
+        var localSearch=ModelSearchBox();
+        Action applyCloudSearch=delegate {
+            if(wizardIds==null)return;
+            int count=SearchModels(cloudName,wizardIds,cloudSearch.Text,wizardOpenAI,cloudName.Text);
+            report.Text=String.Format(L("catalog.matches"),count,wizardIds.Length);
+        };
+        Action applyLocalSearch=delegate {
+            if(localIds==null)return;
+            int count=SearchModels(name,localIds,localSearch.Text,false,name.Text);
+            report.Text=String.Format(L("catalog.matches"),count,localIds.Length);
+        };
+        cloudSearch.TextChanged+=delegate {applyCloudSearch();};
+        localSearch.TextChanged+=delegate {applyLocalSearch();};
         var routerHint=Copy("router.hint",13,"#7A3817");
         var autoRow=Row();
         Add(autoRow,L("router.keys"),delegate {KeyPage(report);});
-        Add(autoRow,L("router.openai"),delegate {FilterModels(cloudName,wizardIds,true,report);});
-        Add(autoRow,L("router.all"),delegate {FilterModels(cloudName,wizardIds,false,report);});
+        Add(autoRow,L("router.openai"),delegate {wizardOpenAI=true;applyCloudSearch();});
+        Add(autoRow,L("router.all"),delegate {wizardOpenAI=false;applyCloudSearch();});
         Add(autoRow,L("router.auto"),delegate {cloudName.SelectedIndex=-1;cloudName.Text=RouterAuto;});
         Action showAuto=delegate {routerHint.Visibility=autoRow.Visibility=engine.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;};
         showAuto();engine.SelectionChanged+=delegate {showAuto();};
@@ -205,8 +220,8 @@ sealed partial class Yak {
         var path=Copy("setup.python",12,"#605849");
         Action pathText=delegate {path.Text=File.Exists(python)?python:L("setup.python");};
         pathText();
-        engine.SelectionChanged+=delegate {wizardIds=null;key.Password=ReadKey(engine.SelectedIndex+1);cloudName.ItemsSource=null;cloudName.Text=engine.SelectedIndex==2?RouterAuto:"";};
-        backend.SelectionChanged+=delegate {name.ItemsSource=null;name.Text="";rank.Visibility=ctx.Visibility=backend.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;};
+        engine.SelectionChanged+=delegate {wizardIds=null;wizardOpenAI=false;cloudSearch.Clear();key.Password=ReadKey(engine.SelectedIndex+1);cloudName.ItemsSource=null;cloudName.Text=engine.SelectedIndex==2?RouterAuto:"";};
+        backend.SelectionChanged+=delegate {localIds=null;localSearch.Clear();name.ItemsSource=null;name.Text="";rank.Visibility=ctx.Visibility=backend.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;};
         bool cloud=false;
         Action<bool> busy=delegate(bool on){body.IsEnabled=!on;footer.IsEnabled=!on;};
         var cancel=Add(page,L("ui.stop"),CancelSetupJob);
@@ -233,14 +248,14 @@ sealed partial class Yak {
                 int index=Array.IndexOf(ids,previous);
                 cloudName.SelectedIndex=index>=0?index:0;
                 cloudName.Text=ids[cloudName.SelectedIndex];
-                report.Text=String.Format(L("catalog.count"),ids.Length);loaded=true;
+                applyCloudSearch();loaded=true;
             }catch(CatalogError ex){report.Text=ex.Message;}
             catch(Exception){report.Text=L("setup.failed");}
             finally{busy(false);cancel.Visibility=Visibility.Collapsed;fetching=false;}
             if(loaded && win.IsVisible){cloudName.Focus();cloudName.IsDropDownOpen=true;}
         };
         key.PasswordChanged+=delegate {
-            if(!fetching){string current=cloudName.Text;cloudName.ItemsSource=null;
+            if(!fetching){string current=cloudName.Text;wizardIds=null;cloudName.ItemsSource=null;
                 cloudName.Text=engine.SelectedIndex==2 && String.IsNullOrWhiteSpace(current)?RouterAuto:current;report.Text=L("setup.cloud_help");}
         };
         DataObject.AddPastingHandler(key,delegate(object sender,DataObjectPastingEventArgs e){
@@ -250,7 +265,7 @@ sealed partial class Yak {
             if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;loadCatalog();}
         };
         cloudName.DropDownOpened+=delegate {
-            if(!cloudName.HasItems){
+            if(wizardIds==null){
                 cloudName.IsDropDownOpen=false;
                 Dispatcher.BeginInvoke(DispatcherPriority.Background,loadCatalog);
             }
@@ -291,17 +306,17 @@ sealed partial class Yak {
                 field("setup.provider",engine);field("provider.key",key);
                 Add(body,L("chat.catalog"),loadCatalog);
                 body.Children.Add(routerHint);body.Children.Add(autoRow);
-                field("provider.model",cloudName);
+                field("catalog.search",cloudSearch);field("provider.model",cloudName);
             } else {
-                field("setup.engine",backend);field("provider.model",name);
+                field("setup.engine",backend);field("catalog.search",localSearch);field("provider.model",name);
                 Add(body,L("ui.models"),async delegate {
                     if(!File.Exists(python)){report.Text=L("setup.python");return;}
                     busy(true);report.Text=L("task.wait");
                     try {
                         var result=await SetupJob(python,new {strings=labels,mode="models",llama=backend.SelectedIndex==1},report);
                         var names=result.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries);
-                        name.ItemsSource=names;if(names.Length>0)name.SelectedIndex=0;
-                        report.Text=String.Format(L("ready.count"),names.Length);
+                        localIds=names;name.ItemsSource=names;if(names.Length>0)name.SelectedIndex=0;
+                        applyLocalSearch();
                     }catch(Exception){report.Text=L("setup.failed");}finally{busy(false);}
                 });
                 field("setup.profile",rank);field("ui.context",ctx);

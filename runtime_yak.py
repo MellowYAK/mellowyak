@@ -205,7 +205,7 @@ def export_conversation(req):
             for filename,kinds in groups.items():
                 z.writestr(filename+".jsonl",lines([e for e in events if e["kind"] in kinds]))
             z.writestr("task_state.json",dump(dict(incomplete_turns=incomplete,states=[e for e in events if e["kind"]=="task_state"])))
-            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.46",retention_days=30,redaction="best effort; inspect before sharing")))
+            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.46.1",retention_days=30,redaction="best effort; inspect before sharing")))
     else:
         raise ValueError("Export mode")
     return str(path)
@@ -2416,7 +2416,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.46"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.46.1"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -2569,7 +2569,7 @@ def serve_api(port):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.46"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.46.1"}}
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":list(desktop_external_catalog().values())}
             elif method=="tools/call":
@@ -2599,7 +2599,7 @@ def serve_api(port):
             self.wfile.write(data)
         def do_GET(self):
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.46"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.46.1"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -2652,7 +2652,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.46"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.46.1"))
                 initialized=True
                 ready=False
             elif method=="ping":

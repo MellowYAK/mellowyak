@@ -17,17 +17,38 @@ sealed partial class Yak {
         try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://openrouter.ai/settings/keys"){UseShellExecute=true});}
         catch(Exception){report.Text=L("router.hint");}
     }
-    static void FilterModels(ComboBox list,string[] ids,bool openAI,TextBlock report){
-        if(ids==null || ids.Length<2){report.Text=L("router.first");return;}
-        var choices=openAI?Array.FindAll(ids,delegate(string id){return id.StartsWith("openai/",StringComparison.OrdinalIgnoreCase);}):ids;
-        if(choices.Length==0){report.Text=L("catalog.empty");return;}
-        string previous=list.Text;
-        list.ItemsSource=choices;
-        list.SelectedIndex=Array.IndexOf(choices,previous);
+    // Filter the full cached catalog without changing a manually selected model ID.
+    static int SearchModels(ComboBox list,string[] ids,string search,bool openAI,string selected){
+        string query=(search??"").Trim();
+        string[] matches=Array.FindAll(ids??new string[0],delegate(string id){
+            return (!openAI || id.StartsWith("openai/",StringComparison.OrdinalIgnoreCase)) &&
+                (query.Length==0 || id.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0);
+        });
+        string previous=selected??list.Text;
+        list.ItemsSource=matches;
+        list.SelectedIndex=Array.IndexOf(matches,previous);
         if(list.IsEditable && list.SelectedIndex<0)list.Text=previous;
-        list.Focus();list.IsDropDownOpen=true;
+        return matches.Length;
+    }
+    static TextBox ModelSearchBox(){
+        return new TextBox {MinHeight=28,Padding=new Thickness(5),Margin=new Thickness(0,2,0,4),
+            ToolTip=L("catalog.search")};
+    }
+    static void ModelSearchCaption(Panel parent,TextBox box){
+        parent.Children.Add(new TextBlock {Text=L("catalog.search"),TextWrapping=TextWrapping.Wrap});
+        parent.Children.Add(box);
     }
     string[] routerIds;
+    bool routerOpenAI,routerFiltering;
+    readonly TextBox routerSearch=ModelSearchBox();
+    void ApplyRouterModelSearch(){
+        if(routerIds==null)return;
+        routerFiltering=true;
+        try{
+            int count=SearchModels(routerList,routerIds,routerSearch.Text,routerOpenAI,model.Text.Trim());
+            routerNote.Text=String.Format(L("catalog.matches"),count,routerIds.Length);
+        }finally{routerFiltering=false;}
+    }
     const string RouterAuto="openrouter/auto";
     readonly StackPanel routerBox=new StackPanel {Visibility=Visibility.Collapsed};
     readonly ComboBox routerList=new ComboBox {MaxDropDownHeight=235,IsTextSearchEnabled=true,MinHeight=28};
@@ -65,9 +86,7 @@ sealed partial class Yak {
                 if(reply.kind!="utility")throw new InvalidOperationException();
                 var ids=json.Deserialize<string[]>(reply.text);
                 if(ids.Length==0){routerNote.Text=L("catalog.empty");return;}
-                routerIds=ids;routerList.ItemsSource=ids;
-                routerList.SelectedIndex=Array.IndexOf(ids,model.Text.Trim());
-                routerNote.Text=selected==3?String.Format(L("router.loaded"),ids.Length-1):String.Format(L("catalog.count"),ids.Length);
+                routerIds=ids;ApplyRouterModelSearch();
             }catch(Exception){
                 if(routerJob==job)routerNote.Text=L(selected==3?"router.failed":"setup.failed");
             }finally{if(routerJob==job)StopRouterList();}
@@ -79,8 +98,8 @@ sealed partial class Yak {
         Add(buttons,L("router.reload"),LoadRouterList);
         var links=Row();
         Add(links,L("router.keys"),delegate {KeyPage(routerNote);});
-        Add(links,L("router.openai"),delegate {FilterModels(routerList,routerIds,true,routerNote);});
-        Add(links,L("router.all"),delegate {FilterModels(routerList,routerIds,false,routerNote);});
+        Add(links,L("router.openai"),delegate {routerOpenAI=true;ApplyRouterModelSearch();});
+        Add(links,L("router.all"),delegate {routerOpenAI=false;ApplyRouterModelSearch();});
         var hint=new TextBlock {Text=L("router.hint"),TextWrapping=TextWrapping.Wrap};
         routerBox.Children.Add(hint);
         provider.SelectionChanged+=delegate {
@@ -95,6 +114,8 @@ sealed partial class Yak {
         });
         routerBox.Children.Add(links);
         routerBox.Children.Add(buttons);
+        ModelSearchCaption(routerBox,routerSearch);
+        routerSearch.TextChanged+=delegate {ApplyRouterModelSearch();};
         routerBox.Children.Add(routerList);
         routerBox.Children.Add(routerNote);
         Add(routerBox,L("router.continue"),delegate {
@@ -111,14 +132,14 @@ sealed partial class Yak {
         credentials.Children.Add(routerBox);
         routerList.SelectionChanged+=delegate {
             var value=routerList.SelectedItem as string;
-            if(value!=null && provider.SelectedIndex>0 && child==null && model.Text!=value)model.Text=value;
+            if(!routerFiltering && value!=null && provider.SelectedIndex>0 && child==null && model.Text!=value)model.Text=value;
         };
         model.TextChanged+=delegate {
             if(provider.SelectedIndex>0 && (routerList.SelectedItem as string)!=model.Text)
                 routerList.SelectedIndex=routerList.Items.IndexOf(model.Text);
         };
         routerBox.IsVisibleChanged+=delegate {
-            if(routerBox.IsVisible && routerList.Items.Count<=1)LoadRouterList();
+            if(routerBox.IsVisible && routerIds==null)LoadRouterList();
         };
         Closed+=delegate {StopRouterList();};
     }
@@ -218,7 +239,7 @@ sealed partial class Yak {
         settings.Children.Insert(1,credentials);
         RouterSettings();
         provider.SelectionChanged+=delegate {
-            StopRouterList();routerIds=null;routerBox.Visibility=Visibility.Collapsed;routerList.ItemsSource=null;
+            StopRouterList();routerIds=null;routerOpenAI=false;routerSearch.Clear();routerBox.Visibility=Visibility.Collapsed;routerList.ItemsSource=null;
             secret.Password=ReadKey(provider.SelectedIndex);
             if(provider.SelectedIndex==0){
                 credentials.Visibility=Visibility.Collapsed; model.Text=savedLocal??"";

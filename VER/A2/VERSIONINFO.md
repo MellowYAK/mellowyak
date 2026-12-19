@@ -1,6 +1,6 @@
 # A2 — Model coordination and shell
 
-Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.46 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.46.1 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
 
 ## Implemented source
 
@@ -21,3 +21,5 @@ Resume from the missing items above using the existing implementation; consult P
 2026-12-19 — Alpha 46 STARTED: execution continuity, provider-neutral structured tool loop, diagnostics and tool-aware search. Base main a252cfbaa5b96f5bcbac1b2a5f01a70954ef001d; source snapshot matches Git blobs. Owner builds with YakCompiler.
 
 2026-12-19 — Alpha 46: Provider-neutral action/observation loop, structured JSON repair, reviewed multi-step PowerShell/cmd/Python, bounded durable conversation state, redacted diagnostic export and resource inventory. MellowCodex source patterns reused; full tool/skill parity and arbitrary semantic goal verification remain open. Owner Windows build and acceptance pending; see PROJECT_HANDOFF.md.
+
+2026-12-19 — Alpha 46.1: Model selector search hotfix for cloud/local catalogs and setup, preserves selected model/manual ID, composes provider filters. Static localization check; owner WPF build and runtime acceptance pending. No executor changes.

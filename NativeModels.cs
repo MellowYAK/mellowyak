@@ -12,13 +12,28 @@ sealed partial class Yak {
     Process owned;
     bool loading;
     int generation;
+    string[] nativeModelIds;
+    bool nativeFiltering;
+    readonly TextBox nativeModelSearch=ModelSearchBox();
+    readonly TextBlock nativeModelMatches=new TextBlock {TextWrapping=TextWrapping.Wrap};
+    void ApplyNativeModelSearch(){
+        if(nativeModelIds==null)return;
+        nativeFiltering=true;
+        try{
+            int count=SearchModels(choices,nativeModelIds,nativeModelSearch.Text,false,model.Text.Trim());
+            nativeModelMatches.Text=String.Format(L("catalog.matches"),count,nativeModelIds.Length);
+        }finally{nativeFiltering=false;}
+    }
     readonly ComboBox choices=new ComboBox { MinWidth=115, MaxWidth=195, Margin=new Thickness(3) };
     readonly TextBox contextSize=new TextBox { Text="4096", Width=55, Margin=new Thickness(3) };
     readonly TextBox split=new TextBox {MaxLength=80,Margin=new Thickness(3)};
     readonly TextBox gpuLayers=new TextBox { Text="0", Width=42, Margin=new Thickness(3) };
     readonly TextBlock nativeStatus=new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(4) };
     void NativePanel(){
-        choices.SelectionChanged+=delegate { if(choices.SelectedItem!=null) model.Text=choices.SelectedItem.ToString(); };
+        choices.SelectionChanged+=delegate { if(!nativeFiltering && choices.SelectedItem!=null) model.Text=choices.SelectedItem.ToString(); };
+        ModelSearchCaption(settings,nativeModelSearch);
+        nativeModelSearch.TextChanged+=delegate {ApplyNativeModelSearch();};
+        settings.Children.Add(nativeModelMatches);
         var r=Row(); r.Children.Add(choices);
         Add(r,L("ui.load_gguf"),LoadNative);
         Add(r,L("ui.unload"),delegate { if(child==null) UnloadNative(); });
