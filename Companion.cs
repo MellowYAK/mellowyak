@@ -951,5 +951,9 @@ sealed partial class Yak : Window {
         } catch(Exception ex) { if(child==p) HostLog(ex.GetType().Name); if(child==p) Finish(Mood.Sigh,L("ui.check_setup")+ex.GetType().Name); }
         finally { if(warmCore!=p) p.Dispose(); }
     }
-    [STAThread] static void Main() { new Application().Run(new Yak()); }
+    [STAThread] static void Main() {
+        var yak=new Yak();
+        if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
+        new Application().Run(yak);
+    }
 }

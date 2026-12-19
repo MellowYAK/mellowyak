@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 73 · 2026-12-19 · Direct lab entry
+
+Goal: expose the Animation lab to desktop inspection tools without relying on the transparent companion window. Base: alpha.72, 22d43c2. Companion.cs supports `--animation-lab` at startup. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat; owner acceptance remains pending.
+
 ## Alpha 72 · 2026-12-19 · Animation lab
 
 Goal: inspect all desktop mascot motions locally and correct the unnatural eye overlay reported in alpha.71. Base: alpha.71, 02c6b0f. Motion.cs provides an in-memory preview window for poses, gaze, mouth, eyes and sleep and removes the extra eye white; Companion.cs groups the launcher and languages.txt translates it. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.

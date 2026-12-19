@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 73 · 2026-12-19 · Direct animation preview
+
+Goal: enable direct opening of the local lab for visual troubleshooting. Base: alpha.72, 22d43c2. Companion.cs opens Animation lab after first rendering when launched with `--animation-lab`. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 72 · 2026-12-19 · Mascot animation diagnostics
 
 Goal: let the owner reproduce specific mascot states without screenshots or debug data entering Git. Base: alpha.71, 02c6b0f. Motion.cs adds a temporary local Animation lab with pose, gaze, eye, mouth and sleep controls and a state readout. The synthetic eye white is removed and the mouth region is narrowed. Compiler evidence appears in chat. Owner visual acceptance remains pending.

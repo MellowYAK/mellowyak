@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.72
+# Hey Yak · Windows companion · 0.1.0-alpha.73
+
+## Alpha 73 · 2026-12-19 · Direct animation lab launch
+
+Run HeyYak.exe with `--animation-lab` to open the local animation preview directly, including when the transparent companion window is not discoverable by desktop inspection tools. Owner visual acceptance pending.
 
 ## Alpha 72 · 2026-12-19 · Animation lab
 
