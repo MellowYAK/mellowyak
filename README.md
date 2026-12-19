@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.35
+# Hey Yak · Windows companion · 0.1.0-alpha.36
+
+## Alpha 36 | Workspace documents, archives and OCR
+
+New workspace tools read text from PDF pages, read/create literal XLSX workbooks, read/create DOCX paragraphs with mixed Hebrew RTL handling, and list/create/extract explicit ZIP members. New files are not overwritten and writes have structural or digest readback. ZIP input is bounded by expanded size and member count; extraction requires an explicit workspace destination and rejects traversal and symbolic links. DOCX and spreadsheet RTL behavior selectively adapts MellowCodex hub/documents.py at a7f3bf1. These tools are also usable through reviewed declarative workspace recipes and the existing public scoped stdio MCP.
+
+Desktop OCR can call an installed Tesseract executable with English, Hebrew and Russian language packs. Input is a bounded workspace image; OCR text is evidence, not proof of successful UI operations. Tesseract and its traineddata are not bundled. The owner provides them and the optional Python dependencies in requirements.txt. OCR runs in a retiring worker and is incompatible with an active managed browser/terminal.
+
+This is source-only. Full PDF editing, Word table editing, OCR screen/vision fusion, SSH, scheduler, long-term memory, automatic skill learning, and speech/permissions milestones remain incomplete. Windows compilation and runtime validation are still the owner's responsibility.
 
 ## Alpha 35 | Dedicated Playwright browser
 

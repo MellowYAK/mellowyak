@@ -4,3 +4,6 @@ psutil>=6,<8
 Pillow>=12.1,<14
 pywin32>=306; sys_platform == "win32"
 playwright>=1.51,<2; sys_platform == "win32"
+pypdf>=5,<7
+openpyxl>=3.1,<4
+python-docx>=1.1,<2

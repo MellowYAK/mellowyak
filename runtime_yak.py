@@ -382,7 +382,7 @@ def save_skill(name,recipe):
     folder=parent/("v"+str(version))
     folder.mkdir()
     try:
-        permissions=sorted({("workspace:write" if x["tool"]=="yak.create_file" else "workspace:read") for x in recipe["steps"]})
+        permissions=sorted({("workspace:write" if x["tool"] in DOC_WRITES|{"yak.create_file"} else "workspace:read") for x in recipe["steps"]})
         meta=dict(name=name,version=version,parent=versions[-1] if versions else None,
                   sha256=skill_digest(recipe),permissions=permissions,origin="reviewed",
                   verification="schema_validated; execution requires fresh review")
@@ -424,6 +424,242 @@ def execute_skill(steps):
     return text_result(dict(completed=len(results),results=results))
 
 
+def bounded_archive(path,cap=64*1024*1024):
+    import zipfile
+    if not path.is_file() or path.stat().st_size>32*1024*1024:
+        raise ValueError("Archive too large")
+    archive=zipfile.ZipFile(path)
+    entries=archive.infolist()
+    if len(entries)>2000 or sum(i.file_size for i in entries)>cap:
+        archive.close()
+        raise ValueError("Expanded archive too large")
+    return archive
+
+
+def rtl_text(text):
+    import re
+    return bool(re.search(r"[֐-׿]",text))
+
+
+def word_paragraph(paragraph,text):
+    # Selective adaptation of MellowCodex hub/documents.py at a7f3bf1.
+    # Keep stored Hebrew and mixed Latin/number text in logical order.
+    import re
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    if "�" in text:
+        raise ValueError("Invalid source encoding")
+    if rtl_text(text):
+        properties=paragraph._p.get_or_add_pPr()
+        bidi=OxmlElement("w:bidi")
+        bidi.set(qn("w:val"),"1")
+        properties.append(bidi)
+        paragraph.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+    for span in re.split(r"([A-Za-z0-9][A-Za-z0-9 .:/_+@%\-]*)",text):
+        if not span:
+            continue
+        run=paragraph.add_run(span)
+        run.font.name="Arial"
+        props=run._r.get_or_add_rPr()
+        direction=OxmlElement("w:rtl")
+        direction.set(qn("w:val"),"1" if rtl_text(span) else "0")
+        props.append(direction)
+        props.rFonts.set(qn("w:cs"),"Arial")
+
+
+def docs_call(name,args):
+    import hashlib
+    import zipfile
+    import stat
+    path=scoped_file(args["path"])
+    if name in ("yak.docx_read","yak.docx_create"):
+        from docx import Document
+        if path.suffix.casefold()!=".docx":
+            raise ValueError("DOCX")
+        if name=="yak.docx_read":
+            with bounded_archive(path):
+                pass
+            doc=Document(path)
+            offset=args.get("offset",0)
+            if offset<0:
+                raise ValueError("Offset")
+            paragraphs=doc.paragraphs
+            return text_result(dict(paragraphs=[p.text[:400] for p in paragraphs[offset:offset+10]],
+                next_offset=offset+10 if offset+10<len(paragraphs) else None,tables=len(doc.tables)))
+        paragraphs=args["paragraphs"]
+        if not 1<=len(paragraphs)<=100 or any(not isinstance(t,str) or len(t)>2000 for t in paragraphs):
+            raise ValueError("Paragraphs")
+        doc=Document()
+        for text in paragraphs:
+            word_paragraph(doc.add_paragraph(),text)
+        with path.open("xb") as out:
+            doc.save(out)
+        with bounded_archive(path):
+            pass
+        if [p.text for p in Document(path).paragraphs]!=paragraphs:
+            raise RuntimeError("DOCX readback")
+        return text_result(dict(path=args["path"],paragraphs=len(paragraphs),status="verified"))
+    if name=="yak.pdf_read":
+        from pypdf import PdfReader
+        if path.suffix.casefold()!=".pdf" or path.stat().st_size>16*1024*1024:
+            raise ValueError("PDF")
+        reader=PdfReader(path)
+        if reader.is_encrypted:
+            raise ValueError("Encrypted PDF")
+        page=args.get("page",1)
+        if not 1<=page<=len(reader.pages):
+            raise ValueError("Page")
+        offset=args.get("offset",0)
+        if offset<0:
+            raise ValueError("Offset")
+        text=reader.pages[page-1].extract_text() or ""
+        return text_result(dict(page=page,pages=len(reader.pages),text=text[offset:offset+2500],
+                           next_offset=offset+2500 if offset+2500<len(text) else None,ocr_required=not bool(text.strip())))
+    if name=="yak.xlsx_read":
+        from openpyxl import load_workbook
+        if path.suffix.casefold()!=".xlsx":
+            raise ValueError("XLSX")
+        with bounded_archive(path):
+            pass
+        book=load_workbook(path,read_only=True,data_only=True,keep_links=False)
+        try:
+            sheet=args.get("sheet")
+            if sheet is None:
+                return text_result(dict(sheets=book.sheetnames[:100]))
+            ws=book[sheet]
+            row=args.get("row",1)
+            col=args.get("column",1)
+            if not 1<=row<=1048576 or not 1<=col<=16384:
+                raise ValueError("Cell range")
+            rows=[]
+            for cells in ws.iter_rows(min_row=row,max_row=min(row+9,1048576),min_col=col,max_col=min(col+7,16384),values_only=True):
+                rows.append([str(v)[:48] if v is not None else None for v in cells])
+            return text_result(dict(sheet=sheet,row=row,column=col,rows=rows,next_row=row+len(rows)))
+        finally:
+            book.close()
+    if name=="yak.xlsx_create":
+        from openpyxl import Workbook,load_workbook
+        from openpyxl.styles import Alignment
+        if path.suffix.casefold()!=".xlsx":
+            raise ValueError("XLSX")
+        rows=args["rows"]
+        if not 1<=len(rows)<=100 or any(not isinstance(r,list) or len(r)>20 for r in rows):
+            raise ValueError("Rows")
+        for r in rows:
+            if any(not isinstance(v,(str,int,float,bool,type(None))) or isinstance(v,str) and len(v)>500 for v in r):
+                raise ValueError("Cell")
+        book=Workbook()
+        ws=book.active
+        ws.title=args.get("sheet","Sheet1")
+        for r,row in enumerate(rows,1):
+            for c,value in enumerate(row,1):
+                cell=ws.cell(r,c,value)
+                if isinstance(value,str):
+                    cell.data_type="s" # Data, never spreadsheet formulas.
+                    if rtl_text(value):
+                        ws.sheet_view.rightToLeft=True
+                        cell.alignment=Alignment(horizontal="right",readingOrder=2,wrap_text=True)
+        with path.open("xb") as out:
+            book.save(out)
+        book.close()
+        with bounded_archive(path):
+            pass
+        check=load_workbook(path,read_only=True,data_only=True,keep_links=False)
+        try:
+            for r,row in enumerate(rows,1):
+                for c,value in enumerate(row,1):
+                    actual=check[ws.title].cell(r,c).value
+                    if value=="" and actual is None:
+                        continue
+                    if actual!=value:
+                        raise RuntimeError("Cell readback")
+        finally:
+            check.close()
+        return text_result(dict(path=args["path"],rows=len(rows),status="verified"))
+    if path.suffix.casefold()!=".zip":
+        raise ValueError("ZIP")
+    if name=="yak.zip_create":
+        names=args["files"]
+        if not 1<=len(names)<=100 or any(not isinstance(x,str) for x in names):
+            raise ValueError("Files")
+        sources=[scoped_file(n) for n in names]
+        if len(set(sources))!=len(sources) or any(not x.is_file() or x==path for x in sources) or sum(x.stat().st_size for x in sources)>32*1024*1024:
+            raise ValueError("Archive sources")
+        expected={}
+        with path.open("xb") as out,zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED) as z:
+            for source in sources:
+                data=source.read_bytes()
+                if len(data)>16*1024*1024:
+                    raise ValueError("Member size")
+                member=source.relative_to(workspace()).as_posix()
+                expected[member]=hashlib.sha256(data).digest()
+                z.writestr(member,data)
+        with bounded_archive(path) as z:
+            for member,digest in expected.items():
+                if hashlib.sha256(z.read(member)).digest()!=digest:
+                    raise RuntimeError("ZIP readback")
+        return text_result(dict(path=args["path"],entries=len(expected),status="verified"))
+    with bounded_archive(path) as archive:
+        if name=="yak.zip_list":
+            offset=args.get("offset",0)
+            if offset<0:
+                raise ValueError("Offset")
+            infos=archive.infolist()
+            return text_result(dict(entries=[dict(name=i.filename[:300],size=i.file_size) for i in infos[offset:offset+20]],
+                                next_offset=offset+20 if offset+20<len(infos) else None))
+        if name=="yak.zip_extract":
+            from pathlib import PurePosixPath
+            member=args["member"]
+            parts=PurePosixPath(member)
+            if not member or parts.is_absolute() or ".." in parts.parts or "\\" in member or ":" in member:
+                raise ValueError("Archive member")
+            matches=[i for i in archive.infolist() if i.filename==member]
+            if len(matches)!=1:
+                raise ValueError("Ambiguous member")
+            info=matches[0]
+            if info.is_dir() or stat.S_ISLNK(info.external_attr>>16) or info.file_size>16*1024*1024:
+                raise ValueError("Unsupported member")
+            destination=scoped_file(args["destination"])
+            # Never use extractall or paths supplied by the archive.
+            data=archive.read(info)
+            with destination.open("xb") as out:
+                out.write(data)
+            if hashlib.sha256(destination.read_bytes()).digest()!=hashlib.sha256(data).digest():
+                raise RuntimeError("Archive readback")
+            return text_result(dict(path=args["destination"],bytes=len(data),status="verified"))
+    raise ValueError("Document tool")
+
+
+DOC_TOOLS={"yak.docx_read","yak.docx_create","yak.pdf_read","yak.xlsx_read","yak.xlsx_create","yak.zip_list","yak.zip_create","yak.zip_extract"}
+DOC_WRITES={"yak.docx_create","yak.xlsx_create","yak.zip_create","yak.zip_extract"}
+SKILL_ACTIONS.update(DOC_TOOLS)
+
+
+def ocr_image(args):
+    import subprocess,shutil
+    from PIL import Image
+    path=scoped_file(args["path"])
+    if path.suffix.lower() not in (".png",".jpg",".jpeg",".webp") or path.stat().st_size>8*1024*1024:
+        raise ValueError("Image")
+    with Image.open(path) as im:
+        if im.width*im.height>24000000:
+            raise ValueError("Image dimensions")
+    lang=args.get("language","eng")
+    if lang not in {"eng","heb","rus","heb+eng","rus+eng","heb+rus+eng"}:
+        raise ValueError("OCR language")
+    exe=shutil.which("tesseract.exe")
+    if not exe:
+        raise ModuleNotFoundError("Tesseract OCR executable")
+    bind_children()
+    process=subprocess.run([exe,str(path),"stdout","-l",lang],env=shell_environment(),
+                 stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                 timeout=35,creationflags=subprocess.CREATE_NO_WINDOW)
+    if process.returncode:
+        raise RuntimeError("OCR engine or language pack unavailable")
+    return text_result(dict(text=process.stdout[:12000].decode("utf-8","replace"),truncated=len(process.stdout)>12000))
+
+
 def builtin_tools(desktop=False):
     items=[
         spec("yak.list_files","List a directory relative to Yak MCP Workspace.",{"path":"string","offset":"integer"}),
@@ -432,6 +668,15 @@ def builtin_tools(desktop=False):
         spec("yak.create_file","Create a new UTF-8 workspace document without replacement.",{"path":"string","text":"string"},["path","text"]),
         spec("yak.save_media","Save a new image or audio file from base64 in the workspace.",{"path":"string","data":"string","mimeType":"string"},["path","data","mimeType"])]
     items.append(spec("yak.skill_search","Find available versioned workspace skills by name or description.",{"query":"string"}))
+    items.extend([
+        spec("yak.docx_read","Read bounded paragraphs of a Word DOCX document.",{"path":"string","offset":"integer"},["path"]),
+        spec("yak.docx_create","Create a new DOCX document from Unicode paragraphs with Hebrew RTL support.",{"path":"string","paragraphs":"array"},["path","paragraphs"]),
+        spec("yak.pdf_read","Extract one page of text from a workspace PDF.",{"path":"string","page":"integer","offset":"integer"},["path"]),
+        spec("yak.xlsx_read","List worksheets or read a bounded cell range of an XLSX workbook.",{"path":"string","sheet":"string","row":"integer","column":"integer"},["path"]),
+        spec("yak.xlsx_create","Create a new XLSX workbook with literal cell values; no formulas or replacement.",{"path":"string","sheet":"string","rows":"array"},["path","rows"]),
+        spec("yak.zip_list","List members of a bounded workspace ZIP archive.",{"path":"string","offset":"integer"},["path"]),
+        spec("yak.zip_create","Create a new ZIP from explicit workspace files, with readback.",{"path":"string","files":"array"},["path","files"]),
+        spec("yak.zip_extract","Extract one exact ZIP member to a new explicit workspace path.",{"path":"string","member":"string","destination":"string"},["path","member","destination"])])
     models=local_models()
     if models:
         model=spec("yak.model","Ask a configured local model using a prompt and optional base64 media.",{"alias":"string","prompt":"string","mimeType":"string","data":"string"},["alias","prompt"])
@@ -439,7 +684,7 @@ def builtin_tools(desktop=False):
         items.append(model)
     if desktop:
         items.extend([
-          spec("yak.skill_save","Save a new reviewed version of a workspace recipe. Recipe has description, inputs (string names), steps (tool and arguments); supported tools list_files, read_file, create_file prefixed yak.; parameter references are objects containing input.",{"name":"string","recipe":"object"},["name","recipe"]),
+          spec("yak.skill_save","Save a new reviewed version of a workspace recipe. Recipe has description, inputs (string names), steps (tool and arguments); supported tools are workspace file and document/ZIP tools; parameter references are objects containing input.",{"name":"string","recipe":"object"},["name","recipe"]),
           spec("yak.skill_run","Run a saved workspace skill after reviewing the resolved steps. Version 0 selects latest; older versions can be selected.",{"name":"string","version":"integer","inputs":"object"},["name","inputs"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
@@ -456,7 +701,8 @@ def builtin_tools(desktop=False):
           spec("yak.browser_navigate","Navigate an owned browser tab to the reviewed HTTP(S) URL.",{"tab":"string","url":"string"},["url"]),
           spec("yak.browser_click","Click a fresh DOM snapshot reference after review; never replay uncertain actions.",{"ref":"string"},["ref"]),
           spec("yak.browser_fill","Fill an empty non-sensitive DOM input after review.",{"ref":"string","text":"string"},["ref","text"]),
-          spec("yak.browser_close","Close the owned browser and end its desktop core.",{})])
+          spec("yak.browser_close","Close the owned browser and end its desktop core.",{}),
+          spec("yak.ocr_image","Run installed local Tesseract OCR on a workspace image; supported languages eng, heb, rus and combinations.",{"path":"string","language":"string"},["path"])])
     return {i["name"]:i for i in items}
 
 
@@ -491,6 +737,8 @@ def workspace_call(name,args):
         return query_model(args)
     if name=="yak.skill_search":
         return text_result(skill_search(args.get("query","")))
+    if name in DOC_TOOLS:
+        return docs_call(name,args)
     path=scoped_file(args.get("path","."))
     offset=args.get("offset",0)
     if offset<0:
@@ -555,6 +803,8 @@ def desktop_tool(req,name,args):
         return terminal_tool(req,name,args)
     if name.startswith("yak.browser_"):
         return browser_tool(req,name,args)
+    if name=="yak.ocr_image":
+        return ocr_image(args)
     if name=="yak.list_windows":
         import win32gui
         import win32process
@@ -1031,7 +1281,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.35"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.36"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -1119,7 +1369,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.35"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.36"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -1282,7 +1532,7 @@ def mcp(req,method,params,emit,read):
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
-                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close")
+                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close") or name in DOC_WRITES
     browser_preview=None
     if name in ("yak.browser_click","yak.browser_fill"):
         if browser_lane is None:
@@ -1329,7 +1579,7 @@ def mcp(req,method,params,emit,read):
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.
-        log_effect(token,"MCP","server error" if result.get("isError") else "verified" if name in ("yak.skill_run","yak.browser_fill") else "server replied")
+        log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES) else "server replied")
         emit("receipt","MCP")
     if result.get("isError"):
         raise RuntimeError("Tool error")
