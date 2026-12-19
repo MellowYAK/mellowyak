@@ -334,13 +334,13 @@ sealed partial class Yak {
     }
     async void ExportConversation(){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
-        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L("diag.export"),FileName="HeyYak-Diagnostic",Filter=L("diag.filters").Replace('¦','|'),FilterIndex=3,AddExtension=true,OverwritePrompt=true};
+        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L("diag.export"),FileName="HeyYak-Diagnostic",Filter=L("diag.filters").Replace('¦','|'),FilterIndex=4,AddExtension=true,OverwritePrompt=true};
         if(MessageBox.Show(this,L("diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
         if(dialog.ShowDialog(this)!=true)return;
         showingSetup=true;
         try{
             status.Text=L("task.wait");
-            string[] modes={"conversation","diagnostic","support"};
+            string[] modes={"conversation","diagnostic","support","metadata"};
             await SetupJob(PythonPath(),new {strings=labels,mode="exportConversation",conversation=conversation,exportPath=dialog.FileName,exportMode=modes[dialog.FilterIndex-1]},status);
             status.Text=L("diag.saved")+" · "+dialog.FileName;
         }catch(Exception){status.Text=L("diag.failed");}
@@ -366,6 +366,13 @@ sealed partial class Yak {
         advisorRow.Children.Add(intentSearch);settings.Children.Add(advisorRow);
         diagnosticCapture.IsChecked=true;diagnosticCapture.ToolTip=L("diag.notice");
         settings.Children.Add(diagnosticCapture);
+        Add(settings,L("diag.folder"),delegate {
+            try {
+                var folder=Path.Combine(home,"Logs");
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});
+            } catch(Exception){status.Text=L("diag.failed");}
+        });
         Add(settings,L("diag.export"),ExportConversation);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});

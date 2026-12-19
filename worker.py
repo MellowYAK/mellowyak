@@ -1140,7 +1140,9 @@ def agent_json(req,prompt,packet,validate):
     rt.trace("context",packet)
     for attempt in range(2):
         rt.diagnostic("model_wait",attempt=attempt+1)
-        raw=rt.chat(dict(req,mode="task"),messages)
+        selected=packet.get("tool")
+        native=selected if attempt==0 and isinstance(selected,dict) and "inputSchema" in selected and selected.get("name","").startswith("yak.") else None
+        raw=rt.chat(dict(req,mode="task",_selected_schema=native),messages)
         rt.diagnostic("model_return",attempt=attempt+1)
         try:
             return validate(structured_object(raw))
@@ -1198,6 +1200,9 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         if isinstance(obj.get("text"),str) and obj.get("status") in {"complete","incomplete","clarification"} and isinstance(obj.get("evidence"),list):
             return obj
         raise ValueError("Next action")
+    forced=None
+    proof=None
+    unmet=set()
     for index in range(12):
         if time.monotonic()-started>540:
             break
@@ -1208,7 +1213,11 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         emit("toolStep",name)
         item=rt.mcp(req,"describe",dict(name=name),emit,read)
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
-        detail=agent_json(req,prompt,packet,lambda obj:args_valid(obj,item))
+        if forced is not None:
+            detail=args_valid({"arguments":forced},item)
+            forced=None
+        else:
+            detail=agent_json(req,prompt,packet,lambda obj:args_valid(obj,item))
         if detail.get("question"):
             rt.trace("task_state",dict(goal=req["goal"],status="clarification",next=detail["question"]),True)
             emit("answer",detail["question"][:1800])
@@ -1243,6 +1252,31 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         else:
             receipt=req.get("_last_shell_receipt")
             failed=bool(receipt and receipt.get("exit_code")!=0)
+        if proof:
+            source,params=proof
+            proof=None
+            objective=(source,json.dumps(params,sort_keys=True))
+            try:
+                data=json.loads(result)
+                ok=not failed
+                if source=="yak.process_stop":
+                    ok=ok and data["total"]==0
+                elif source=="yak.service_control":
+                    expected={"start":"running","stop":"stopped"}[params["operation"]]
+                    ok=ok and any(row["name"].casefold()==params["service"].casefold() and row["status"]==expected for row in data["items"])
+                elif source=="yak.git_commit":
+                    ok=ok and data["head"]!=params["head"]
+                elif source=="yak.git_push":
+                    ok=ok and data["head"]==params["head"]
+                elif source=="yak.package_install":
+                    ok=ok and params["version"] in data["output"] and params["id"].lower() in data["output"].lower()
+            except (ValueError,TypeError,KeyError):
+                ok=False
+            if source in ("yak.process_stop","yak.service_control","yak.git_commit","yak.git_push","yak.package_install"):
+                if ok:unmet.discard(objective)
+                else:unmet.add(objective)
+                failed=not ok
+            rt.diagnostic("verification_result",tool=name,failed=failed)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")))
         if req.get("_last_shell_receipt") is not None:
             obs["receipt"]=req["_last_shell_receipt"]
@@ -1252,6 +1286,31 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             emit("answer",result+"\n"+rt.tr("agent.share_required"))
             return
         observations.append(obs)
+        # Independent reads use the same dispatcher, target and policy.
+        if not failed and index<11:
+            a=call["arguments"]
+            check=None
+            if name=="yak.process_stop":
+                check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.process_list",{"pid":a["pid"]})
+            elif name=="yak.service_control":
+                check=("yak.service_list",{"query":a["service"]})
+            elif name in ("yak.git_commit","yak.git_push"):
+                check=("yak.git_status",{"path":a["path"]})
+            elif name in ("yak.package_install","yak.package_remove"):
+                check=("yak.package_status",{"id":a["id"]})
+            elif name in ("yak.file_create","yak.file_replace","yak.file_copy","yak.file_move","yak.folder_create"):
+                check=("yak.path_info",{"path":a.get("destination",a.get("path"))})
+            elif name in ("yak.control_action","yak.window_new_document","yak.surface_input"):
+                check=("yak.control_list",{"target":a["target"]})
+            elif name in ("yak.browser_click","yak.browser_fill","yak.browser_select_option","yak.browser_navigate","yak.browser_scroll","yak.browser_history"):
+                check=("yak.browser_inspect",{})
+            if check and check[0] in catalog and all(v is not None for v in check[1].values()):
+                choice={"name":check[0]}
+                forced=check[1]
+                proof=(name,a)
+                obs["requires_inspection"]=True
+                rt.diagnostic("verification_scheduled",tool=check[0])
+                continue
         # Keep per-step evidence bounded but preserve latest observations and IDs.
         compact=compact_observations(req,observations)
         packet=dict(goal=goal,observations=compact,available=rt.mcp(req,"list",{},emit,read))
@@ -1278,7 +1337,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
             verification=choice.get("verification")
             quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
-            if complete and (failed or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe"}):
+            if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):
                 emit("providerError",rt.tr("agent.unverified"))
                 return
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
@@ -1909,6 +1968,11 @@ def run_window(req):
 def cli():
     import os
     request=read()
+    if isinstance(request,dict) and request.get("mode")=="direct":
+        rt.load_external_labels()
+        result=rt.external_once(request["name"],request.get("arguments",{}),request.get("conversation"),request.get("request_id"))
+        print(json.dumps(result),flush=True)
+        return
     if not isinstance(request,dict) or request.get("mode") not in {"interpret","route","chat","tools","call","task"}:
         raise ValueError("CLI mode")
     locale=request.get("locale","en")
@@ -1948,8 +2012,19 @@ def cli():
 
 
 if __name__=="__main__":
+    if sys.argv[1:]==["--switch-portable"]:
+        print(json.dumps(rt.switch_portable(read())),flush=True)
+        sys.exit(0)
+    if len(sys.argv)==3 and sys.argv[1]=="--task-child":
+        rt.task_child(sys.argv[2])
+        sys.exit(0)
+    if len(sys.argv)==3 and sys.argv[1]=="--model-transfer":
+        sys.exit(rt.download_model(sys.argv[2]))
     if sys.argv[1:] in (["--mcp"],["--desktop-mcp"]):
         rt.serve_stdio(desktop=sys.argv[1]=="--desktop-mcp")
+        sys.exit(0)
+    if len(sys.argv)==3 and sys.argv[1]=="--connector":
+        rt.serve_api(int(sys.argv[2]),rt.Connector())
         sys.exit(0)
     if len(sys.argv)==3 and sys.argv[1]=="--api":
         rt.serve_api(int(sys.argv[2]))

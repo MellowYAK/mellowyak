@@ -1,5 +1,9 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.47
- 
+# Hey Yak · Windows companion · 0.1.0-alpha.48
+
+## Alpha 48 · 2026-12-19 · Independent execution
+
+Source 0.1.0-alpha.48 on main builds on 9b9ffb132b1e6d5aabca12e403b03938ad3ca8e5. The goal is independent Windows operation across local and cloud chat, CLI, MCP and HTTP. The desktop registry gains 41 tools. See [MCP.md](/MCP.md) for configuration and [MIGRATION.tsv](/MIGRATION.tsv) for the 24 newly mapped partial adapters. The restricted workspace server retains its separate scope. No donor service is required.
+
 ## Alpha 47 · 2026-12-19 · Independent Windows execution
 
 Source 0.1.0-alpha.47 on main, based on 9126211f98fccf9e9891754adb02da21e809da4c. Shared runtime_yak.py and worker.py add 48 typed desktop tools for chat and opted-in desktop integrations. Use port_list, inspect the owner, then process_stop with PID, started_us and port for an approved stop. Recheck the listener before claiming success. Browser, files, documents, services, Git and system tools use the shared policy and receipt path. Public tool exposure remains restricted.

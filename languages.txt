@@ -496,7 +496,7 @@ intent.research|Research first|Сначала поиск
 diag.capture|Record detailed local diagnostics|Записывать подробную локальную диагностику
 diag.export|Export conversation|Экспорт беседы
 diag.notice|Conversation continuity is stored locally. Detailed diagnostics may include prompts, commands and results. Known secrets and media are filtered but review exports before sharing. Clear history removes stored diagnostics.|Контекст беседы хранится локально. Диагностика может включать запросы, команды и результаты. Известные секреты и медиа исключаются, но проверяйте экспорт перед отправкой. Очистка истории удаляет диагностику.
-diag.filters|Markdown (*.md)¦*.md¦Diagnostic JSON (*.json)¦*.json¦Support ZIP (*.zip)¦*.zip|Markdown (*.md)¦*.md¦Диагностика JSON (*.json)¦*.json¦Архив ZIP (*.zip)¦*.zip
+diag.filters|Markdown (*.md)¦*.md¦Diagnostic JSON (*.json)¦*.json¦Support ZIP (*.zip)¦*.zip¦Metadata ZIP (*.zip)¦*.zip|Markdown (*.md)¦*.md¦Диагностика JSON (*.json)¦*.json¦Архив ZIP (*.zip)¦*.zip¦Архив метаданных (*.zip)¦*.zip
 diag.saved|Export saved|Экспорт сохранён
 diag.failed|Export failed|Ошибка экспорта
 agent.next|Planning the next action…|Планирую следующее действие…
@@ -510,3 +510,4 @@ catalog.search|Search model name or ID|Поиск модели по имени �
 catalog.matches|{0} of {1} models match. Clear search to show all.|Найдено {0} из {1} моделей. Очистите поиск, чтобы показать все.
 trace.timeout|Worker timed out. Last stage|Время ожидания истекло. Последний этап
 trace.await|Waiting for the worker to acknowledge approval…|Ожидаю подтверждения от исполнителя…
+diag.folder|Open execution logs|Открыть журнал выполнения

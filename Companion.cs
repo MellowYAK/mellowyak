@@ -276,6 +276,18 @@ sealed partial class Yak : Window {
             new Forms.MenuItem(L("app.name"),delegate { Open(); }),
             new Forms.MenuItem(L("ui.hide"),delegate { HideIdle(); }),
             new Forms.MenuItem(L("ui.exit"),delegate { Close(); }) });
+        ContentRendered+=delegate {
+            Guid nonce;
+            if(Guid.TryParseExact(Environment.GetEnvironmentVariable("HEY_YAK_HANDSHAKE"),"N",out nonce)){
+                Environment.SetEnvironmentVariable("HEY_YAK_HANDSHAKE",null);
+                try {
+                    Directory.CreateDirectory(home);
+                    var file=Path.Combine(home,"ready-"+nonce.ToString("N")+".txt");
+                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.48");
+                    File.Move(file+".tmp",file);
+                } catch(Exception){HostLog("handshake_failed");}
+            }
+        };
         Closed+=delegate { SystemParameters.StaticPropertyChanged-=MotionChanged; Stop(); clock.Stop(); tray.Dispose(); };
         PreviewKeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
             if(e.Key==System.Windows.Input.Key.Escape) Stop();

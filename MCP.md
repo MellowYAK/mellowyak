@@ -1,5 +1,30 @@
-# Hey Yak MCP | Alpha 47
- 
+# Hey Yak MCP | Alpha 48
+
+## Alpha 48 · 2026-12-19 · Independent execution
+
+Source 0.1.0-alpha.48 on main builds on 9b9ffb132b1e6d5aabca12e403b03938ad3ca8e5. The goal is independent Windows operation across local and cloud chat, CLI, MCP and HTTP. The desktop registry gains 41 tools. See [MCP.md](/MCP.md) for configuration and [MIGRATION.tsv](/MIGRATION.tsv) for the 24 newly mapped partial adapters. The restricted workspace server retains its separate scope. No donor service is required.
+
+### Local tasks and direct execution
+
+Use the bundled interpreter with `-I -B worker.py --cli` and one JSON line such as `{"mode":"direct","name":"yak.port_list","arguments":{"port":8080}}`. Direct mode uses the Windows review dialog for protected tools. Supply a UUID in request_id to deduplicate a call. Maintain the same conversation UUID for follow-ups. Discover exact schemas with GET /api/tools on the existing authenticated loopback API.
+
+POST /api/tasks/submit accepts name, arguments, request_id (required UUID) and optional conversation UUID. POST /api/tasks/get and /api/tasks/cancel accept {"id":"<UUID>"}. The local MCP endpoint also accepts custom methods tasks/submit, tasks/get and tasks/cancel. A worker runs one stateless desktop call. Use /api/call for browser, terminal and transfer sessions. Queued, running, returned, cancelled and unconfirmed are distinct. A returned response still requires inspection. Cancellation cannot undo actions. A server restart leaves interrupted work unconfirmed. Token rotation changes task access. Task responses may include sensitive local data. Completed task records expire after 14 days at API startup.
+
+### Optional OAuth connector
+
+Run `worker.py --connector PORT` separately from --api. It listens only on 127.0.0.1. A TLS reverse proxy must expose only /mcp and the OAuth protected-resource discovery paths and rewrite Host to 127.0.0.1:PORT. Use an external authorization server with client registration, user consent, token issuance, introspection and revocation. Set environment variables HEY_YAK_ISSUER, HEY_YAK_RESOURCE (HTTPS URL ending in /mcp), HEY_YAK_INTROSPECTION (HTTPS URL), HEY_YAK_INTROSPECTION_BASIC (private encoded client credentials), HEY_YAK_SUBJECT, HEY_YAK_CLIENT_ID and HEY_YAK_SCOPES (space-separated allowed native tool names). Supply these through an owner-managed process environment. Keep credentials out of Git.
+
+Each call requires active introspection with matching iss, aud, sub, client_id, exp and scope. The intersection of owner and token scopes governs listing and use. Start with a minimal read scope. For mutations the client must supply a UUID in params._meta["heyYak/requestId"]. Local review remains authoritative. No public endpoint, issuer, remote registration or client compatibility has been provisioned or tested.
+
+### Desktop adapter contracts
+
+- project_index accepts an absolute fixed-drive root. Local SQLite snapshots include selected source text. Fast mode reads files up to 64 KiB and full mode up to 256 KiB. Default limit is 1000 files. Exclusions cannot identify all secrets. Use a suitable source tree. Refresh after edits. context_expand verifies the current digest. Anchors refer to exact user text, with no inherited action permission.
+- model_install reads %LOCALAPPDATA%/HeyYak/MCP/downloads.json keyed by alias. Each entry needs repo, revision (40 lowercase hex characters), filename (GGUF) and sha256. model_install_huggingface accepts the same fields directly. Both need a unique request_id UUID. Poll model_install_status or request model_install_cancel by id. Verified files are stored in the local Models directory. Activation is separate.
+- browser_extensions accepts status, install with local unpacked path, enable, disable or remove by id. Reviewed MV3 folders start disabled. Enabled extensions require Playwright Chromium and browser restart. Default browser remains Edge. find_login leaves credentials and MFA to the user.
+- surface_observe returns native window pixel bounds and frame digest. surface_input requires the same target and digest, a foreground interactive desktop and explicit review. Use UIA or DOM first. Do not infer visual access from a text-only model.
+- package tools use winget. Driver submission uses PnPUtil and the reviewed INF digest. Windows may require manual elevation or restart. Reinspect installed state. Never infer installation from command submission.
+- For a separately built portable folder, inspect portable_manifest and compare with a trusted digest. Run the previous worker in a separate owner console with --switch-portable and one JSON line containing current, candidate, pid, started_us, sha256, version and optional note. Close the old app normally within 180 seconds. The helper checks the candidate again, launches it, waits for the PID/version handshake and records pending effects. A failed launch or early exit can reopen the unchanged previous folder. A live process without a valid handshake requires manual review. Read update_history before resuming. No task is automatically repeated.
+
 ## Alpha 47 · 2026-12-19 · Independent Windows execution
 
 Source 0.1.0-alpha.47 on main, based on 9126211f98fccf9e9891754adb02da21e809da4c. Shared runtime_yak.py and worker.py add 48 typed desktop tools for chat and opted-in desktop integrations. Use port_list, inspect the owner, then process_stop with PID, started_us and port for an approved stop. Recheck the listener before claiming success. Browser, files, documents, services, Git and system tools use the shared policy and receipt path. Public tool exposure remains restricted.

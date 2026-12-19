@@ -213,6 +213,9 @@ def session_context(req):
             if budget<150:
                 break
         context=list(reversed(result))
+        if req.get("memory") and (not req.get("provider") or req.get("shareResults")):
+            for anchor in memory_action("conversation_anchors",{},req)[:3]:
+                context.append(dict(kind="user_quote",authorization=False,data=anchor))
         marker=workspace().parent.parent/"power-checkpoint.json"
         if marker.is_file() and marker.resolve()==marker and marker.stat().st_size<=8192 and (not req.get("provider") or req.get("shareResults")):
             import psutil
@@ -243,6 +246,38 @@ def export_conversation(req):
         path.write_text(md,encoding="utf-8")
     elif mode=="diagnostic":
         path.write_text(dump(dict(conversation=conv,incomplete_turns=incomplete,events=events)),encoding="utf-8")
+    elif mode=="metadata":
+        import datetime
+        turns={e["turn"] for e in events}
+        root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
+        timeline=[]
+        ranges={}
+        def logrows(pattern):
+            for f in sorted(root.glob(pattern),reverse=True)[:200]:
+                if f.resolve()!=f:continue
+                try:
+                    with f.open(encoding="utf-8-sig") as stream:
+                        for raw in stream:
+                            try:
+                                row=json.loads(raw)
+                                yield row,datetime.datetime.fromisoformat(row["time"]).timestamp()
+                            except (ValueError,KeyError,TypeError):pass
+                except (OSError,UnicodeError):pass
+        for row,stamp in logrows("worker-*.jsonl"):
+            if row.get("turn") not in turns:continue
+            pid=row["pid"]
+            first,last=ranges.get((pid,row["turn"]),(stamp,stamp))
+            ranges[pid,row["turn"]]=(min(first,stamp),max(last,stamp))
+            timeline.append((stamp,{k:row[k] for k in ("time","turn","pid","event","kind","tool","status","type","where","frames","step","failed","exit_code","elapsed_ms") if k in row}))
+        for row,stamp in logrows("host-*.jsonl"):
+            for (pid,turn),(first,last) in ranges.items():
+                if pid==row.get("worker") and first-0.5<=stamp<=last+2:
+                    timeline.append((stamp,dict(time=row["time"],pid=pid,turn=turn,stage=row.get("stage"),phase=row.get("phase"))))
+                    break
+        with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
+            z.writestr("timeline.jsonl",lines([entry for _,entry in sorted(timeline,key=lambda pair:pair[0])]))
+            z.writestr("events.jsonl",lines([{k:e[k] for k in ("turn","stamp","kind")} for e in events]))
+            z.writestr("status.json",dump(dict(version="0.1.0-alpha.48",incomplete_turns=incomplete)))
     elif mode=="support":
         with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
             z.writestr("conversation.md",md)
@@ -252,7 +287,7 @@ def export_conversation(req):
             for filename,kinds in groups.items():
                 z.writestr(filename+".jsonl",lines([e for e in events if e["kind"] in kinds]))
             z.writestr("task_state.json",dump(dict(incomplete_turns=incomplete,states=[e for e in events if e["kind"]=="task_state"])))
-            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.47",retention_days=30,redaction="best effort; inspect before sharing")))
+            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.48",retention_days=30,redaction="best effort; inspect before sharing")))
     else:
         raise ValueError("Export mode")
     return str(path)
@@ -1561,6 +1596,587 @@ NATIVE={
 }
 
 
+
+# Task-local discovery changes ranking only. Policy remains authoritative.
+EXTRA={
+ "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
+ "update_history":("read","Show portable switch checkpoint status and pending task notes without executing them.",""),
+ "driver_packages":("read","Inspect Windows driver store using PnPUtil.",""),
+ "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
+ "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
+ "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, click, double, right, drag, scroll (ticks), keys (array) or text. Window-relative pixels.","target* frame* operation* x:i y:i end_x:i end_y:i ticks:i keys:a text"),
+ "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
+ "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
+ "project_index_status":("read","Read index revision, coverage and limits.","root*"),
+ "project_brief":("read","Summarize indexed code and recent annotations.","root*"),
+ "project_context":("read","Retrieve matching source excerpts and local annotations.","root* query offset:i"),
+ "context_refresh":("write_reversible","Rebuild local index after source changes.","root*"),
+ "context_search":("read","Search indexed paths, text, tags and notes.","root* query* offset:i"),
+ "context_expand":("read","Read verified current lines of an indexed relative path.","root* path* line:i"),
+ "context_related":("read","Find indexed references to a file or symbol.","root* path* query"),
+ "context_annotate":("write_reversible","Record tags, aliases, constraints and notes on an indexed file.","root* path* notes tags:a aliases:a must_not_break:a"),
+ "conversation_anchors":("write_reversible","List pinned quotes or pin an exact user quote with source_task_id and quote.","source_task_id quote"),
+ "conversation_memory_review":("write_reversible","Check an exact quote against stored turn evidence. Does not establish current state.","source_task_id* evidence_quote* claim*"),
+ "conversation_memory_reviews":("read","List saved evidence checks for this conversation.",""),
+ "conversation_history":("read","List recent user turns with source IDs for this conversation.","offset:i"),
+ "tools_enable":("read","Prioritize matching tool groups for this task without changing access.","groups*:a"),
+ "session_status":("read","Report interactive input availability and monitor geometry.",""),
+ "window_new_document":("system","Create one tab using an observed button and verify text in a new empty edit.","target* button* text*"),
+ "desktop_shortcut":("system","Create or inspect a named user Desktop shortcut. Never overwrite.","action* name* target arguments working_directory"),
+ "browser_extensions":("system","Inspect managed browser extension workers or manage local reviewed MV3 bundles for next startup.","action* path id"),
+ "browser_script":("shell","Run one reviewed JavaScript function on the exact observed managed page.","url* function* tab"),
+ "find_login":("network_egress","Locate a sign-in form or open a unique observed sign-in control. Manual sign-in only.","label tab"),
+ "browser_history":("network_egress","Navigate back, forward or reload one managed tab.","action* tab"),
+ "browser_frames":("read","List managed page frames and optionally extract a frame by index.","tab index:i"),
+ "model_memory_status":("read","Show system memory, GPU inventory and installed model files.",""),
+ "model_install":("network_egress","Download a pinned GGUF from a configured model entry in downloads.json.","model* request_id*"),
+ "model_install_huggingface":("network_egress","Download a public GGUF from a pinned repository revision. Verify expected SHA256.","repo* revision* filename* sha256* request_id*"),
+ "model_install_cancel":("system","Cancel an active model transfer by ID.","id*"),
+ "model_install_status":("read","Inspect transfer progress and verification by ID.","id*"),
+ "package_find":("network_egress","Search Windows Package Manager community source by name.","query*"),
+ "package_status":("read","Inspect installed package by exact ID.","id*"),
+ "package_install":("system","Install an exact package version from winget with default integrity checks.","id* version*"),
+ "package_remove":("destructive","Uninstall exact installed package and version through winget.","id* version*"),
+ "network_probe":("network_egress","Check a single TCP endpoint with a short timeout.","host* port*:i"),
+ "host_health":("read","Inspect boot time, system, CPU, RAM and disk space.",""),
+}
+NATIVE.update(EXTRA)
+
+def extras_db():
+    c=db()
+    c.execute("CREATE TABLE IF NOT EXISTS yak_records(bucket TEXT,k TEXT,v TEXT,PRIMARY KEY(bucket,k))")
+    return c
+
+def lookup(bucket,k,default=None):
+    with extras_db() as c:
+        row=c.execute("SELECT v FROM yak_records WHERE bucket=? AND k=?",(bucket,k)).fetchone()
+        return json.loads(row[0]) if row else default
+
+def remember_record(bucket,k,v):
+    with extras_db() as c:
+        c.execute("INSERT OR REPLACE INTO yak_records VALUES(?,?,?)",(bucket,k,json.dumps(v,ensure_ascii=False)))
+    return v
+
+def indexed(key,a):
+    import re,stat,hashlib
+    root=Path(command_directory(a["root"]))
+    scope=str(root).casefold()
+    config=lookup("settings",scope,dict(enabled=True,max_files=1000,mode="fast"))
+    if key=="project_index_settings":
+        config.update({k:a[k] for k in config if k in a})
+        if config["mode"] not in {"fast","full"} or not 1<=config["max_files"]<=3000:
+            raise ValueError("Settings")
+        return remember_record("settings",scope,config)
+    summary=lookup("index",scope,{})
+    if key=="project_index_status":
+        return dict(settings=config,index=summary)
+    if not config["enabled"]:
+        raise PermissionError("Index disabled")
+    if key in ("project_index","context_refresh"):
+        files=[]
+        skipped=used=0
+        start=time.monotonic()
+        capped=False
+        ignore={".git",".svn",".venv","node_modules","venv","dist","build","__pycache__","bin","obj"}
+        for base,dirs,names in os.walk(root,followlinks=False):
+            dirs[:]=sorted(d for d in dirs if d.lower() not in ignore and not d.startswith(".") and not (os.lstat(Path(base)/d).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT))
+            for name in sorted(names):
+                if len(files)>=config["max_files"] or used>=16*1024**2 or time.monotonic()-start>30:
+                    capped=True
+                    break
+                p=Path(base)/name
+                if p.suffix.lower() not in ".md .py .js .jsx .ts .tsx .cs .h .cpp .c .rs .java .ps1 .go .css .html .sql .rb .sh .vue .kt .swift .toml".split() or re.search(r"(?i)secret|credential|password|token|^\.|private.key",name):
+                    skipped+=1
+                    continue
+                try:
+                    p=native_path(p)
+                    with p.open("rb") as f:
+                        data=f.read(262145 if config["mode"]=="full" else 65537)
+                    if len(data)>(262144 if config["mode"]=="full" else 65536) or b"\0" in data:
+                        skipped+=1
+                        continue
+                    files.append((scope,p.relative_to(root).as_posix(),hashlib.sha256(data).hexdigest(),data.decode("utf-8-sig")))
+                    used+=len(data)
+                except (OSError,ValueError):
+                    skipped+=1
+            if capped:break
+        summary=dict(count=len(files),skipped=skipped,limited=capped,bytes=used,revision=uuid.uuid4().hex,stamp=time.time())
+        with extras_db() as c:
+            c.execute("CREATE TABLE IF NOT EXISTS src(root TEXT,path TEXT,digest TEXT,body TEXT,PRIMARY KEY(root,path))")
+            c.execute("DELETE FROM src WHERE root=?",(scope,))
+            c.executemany("INSERT INTO src VALUES(?,?,?,?)",files)
+            c.execute("INSERT OR REPLACE INTO yak_records VALUES('index',?,?)",(scope,json.dumps(summary)))
+        return summary
+    if not summary:
+        raise ValueError("Index required")
+    path=a.get("path","").replace("\\","/")
+    with extras_db() as c:
+        if path:
+            entry=c.execute("SELECT digest,body FROM src WHERE root=? AND path=?",(scope,path)).fetchone()
+            if not entry or file_digest(native_path(root/path))!=entry[0]:
+                raise ValueError("Refresh index")
+            if key=="context_expand":
+                line=max(1,a.get("line",1))
+                return dict(path=path,line=line,sha256=entry[0],text="\n".join(entry[1].splitlines()[line-1:line+99])[:6000])
+            if key=="context_annotate":
+                val={k:v for k,v in a.items() if k not in ("root","path")}
+                if len(json.dumps(val))>4000:raise ValueError("Note")
+                return remember_record("notes:"+scope,path,val)
+        query=a.get("query",Path(path).stem if path else "").casefold()
+        terms=query.split()[:10]
+        matches=[]
+        for f,digest,body,note in c.execute("SELECT path,digest,body,v FROM src LEFT JOIN yak_records ON bucket=? AND k=path WHERE root=? ORDER BY path",("notes:"+scope,scope)):
+            if key=="context_related" and f==path:continue
+            lower=body.casefold()
+            meta=(f+" "+(note or "")).casefold()
+            score=sum(4*(t in meta)+(t in lower) for t in terms)
+            if terms and not score:continue
+            at=min((lower.find(t) for t in terms if t in lower),default=0)
+            matches.append(dict(path=f,sha256=digest,score=score,line=body.count("\n",0,at)+1,excerpt=body[max(0,at-80):at+240] if key!="project_brief" else "",note=(note or "")[:250]))
+        offset=max(0,a.get("offset",0))
+        matches.sort(key=lambda r:-r["score"])
+        return dict(snapshot=summary,total=len(matches),results=matches[offset:offset+10])
+
+def memory_action(key,a,req):
+    conv=conversation_id(req)
+    if not conv:raise ValueError("Conversation")
+    bucket=("anchors:" if key=="conversation_anchors" else "reviews:")+conv
+    source=a.get("source_task_id")
+    with extras_db() as c:
+        if key=="conversation_history":
+            rows=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND kind='user' ORDER BY id DESC LIMIT 12 OFFSET ?",(conv,max(0,a.get("offset",0))))
+            return [dict(source_task_id=t,text=json.loads(p).get("text","")[:480]) for t,p in rows]
+        if not source:
+            return [json.loads(row[0]) for row in c.execute("SELECT v FROM yak_records WHERE bucket=? ORDER BY rowid DESC LIMIT 8",(bucket,))]
+        quote=a.get("quote",a.get("evidence_quote",""))
+        if not quote.strip() or len(quote)>600 or len(a.get("claim",""))>400:raise ValueError("Quote")
+        row=c.execute("SELECT payload FROM agent_events WHERE conversation=? AND turn=? AND kind='user' LIMIT 1",(conv,source)).fetchone()
+        if not row or quote not in json.loads(row[0]).get("text",""):
+            raise ValueError("Missing evidence")
+    return remember_record(bucket,uuid.uuid4().hex,dict(source=source,quote=quote,claim=a.get("claim"),exact_quote=True,semantic_verified=False,stamp=time.time()))
+
+
+def model_plan(a):
+    import re
+    data=a
+    if "model" in a:
+        config=native_path(workspace().parent/"downloads.json")
+        data=json.loads(config.read_text(encoding="utf-8-sig"))[a["model"]]
+    repo,rev,name,digest=[data[k] for k in ("repo","revision","filename","sha256")]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+",repo) or ".." in repo or not re.fullmatch("[a-f0-9]{40}",rev):
+        raise ValueError("Pinned repository required")
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.gguf",name) or not re.fullmatch("[a-f0-9]{64}",digest):
+        raise ValueError("GGUF filename and SHA256 required")
+    return dict(repo=repo,revision=rev,filename=name,sha256=digest)
+
+def transfer(key,a):
+    import subprocess,sys,psutil
+    folder=workspace().parent.parent/"Models"
+    folder.mkdir(exist_ok=True)
+    command_directory(folder)
+    if key=="model_memory_status":
+        return dict(memory=psutil.virtual_memory()._asdict(),models=[dict(name=p.name,bytes=p.stat().st_size) for p in list(folder.glob("*.gguf"))[:80]],gpu=gpu_info(""))
+    ident=uuid.UUID(a.get("id") or a["request_id"]).hex
+    state=lookup("models",ident)
+    if key=="model_install_cancel":
+        if not state or state["state"] not in ("queued","running"):raise ValueError("Inactive transfer")
+        return remember_record("model_cancel",ident,dict(id=ident,cancel_requested=True,pending=True))
+    if state:
+        if state["state"] in ("queued","running") and time.time()-state["updated"]>120:
+            return dict(state,state="stale",verified=False)
+        return state
+    if "id" in a:raise ValueError("Unknown transfer")
+    plan=model_plan(a)
+    if native_path(folder/plan["filename"]).exists():raise FileExistsError()
+    state=dict(id=ident,state="queued",plan=plan,updated=time.time(),pending=True)
+    with extras_db() as c:
+        c.execute("INSERT INTO yak_records VALUES('models',?,?)",(ident,json.dumps(state)))
+    try:
+        subprocess.Popen([sys.executable,"-I","-B",str(Path(__file__).with_name("worker.py")),"--model-transfer",ident],
+            env=shell_environment(),creationflags=subprocess.CREATE_NO_WINDOW,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    except Exception:
+        remember_record("models",ident,dict(state,state="spawn_failed",pending=False))
+        raise
+    return state
+
+def download_model(ident):
+    import hashlib
+    ident=uuid.UUID(ident).hex
+    state=lookup("models",ident)
+    if not state or state["state"]!="queued":return 1
+    plan=model_plan(state["plan"])
+    folder=workspace().parent.parent/"Models"
+    dst=native_path(folder/plan["filename"])
+    part=native_path(folder/(uuid.uuid4().hex+".part"))
+    digest=hashlib.sha256()
+    count=0
+    def save(status):
+        diagnostic("transfer",status=status,bytes=count)
+        remember_record("models",ident,dict(state,state=status,updated=time.time(),bytes=count,pending=status=="running",verified=status=="verified"))
+    try:
+        save("running")
+        url="https://huggingface.co/{repo}/resolve/{revision}/{filename}".format(**plan)
+        with urllib.request.urlopen(url,timeout=40) as response,part.open("xb") as out:
+            if not response.geturl().startswith("https://"):raise ValueError("Transport")
+            while True:
+                if lookup("model_cancel",ident):
+                    save("cancelled")
+                    return 0
+                block=response.read(1024**2)
+                if not block:break
+                if not count and block[:4]!=b"GGUF":raise ValueError("Format")
+                out.write(block)
+                digest.update(block)
+                count+=len(block)
+                if count%(16*1024**2)==0:save("running")
+        if not count or digest.hexdigest()!=plan["sha256"]:raise ValueError("Digest")
+        if lookup("model_cancel",ident):
+            save("cancelled")
+            return 0
+        part.rename(dst)
+        save("verified")
+        return 0
+    except Exception as exc:
+        save(type(exc).__name__)
+        return 1
+    finally:
+        part.unlink(missing_ok=True)
+
+def extension_bundle(path):
+    import hashlib,stat
+    root=Path(command_directory(path))
+    if "," in str(root):raise ValueError("Extension path")
+    digest=hashlib.sha256()
+    total=0
+    for base,dirs,files in os.walk(root):
+        dirs.sort()
+        for name in sorted(dirs+files):
+            p=Path(base)/name
+            if p.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:raise ValueError("Redirect")
+            if p.is_file():
+                total+=p.stat().st_size
+                if total>32*1024**2:raise ValueError("Bundle size")
+                digest.update(json.dumps([str(p.relative_to(root)),file_digest(p)]).encode())
+    manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8-sig"))
+    if manifest["manifest_version"]!=3:raise ValueError("MV3 required")
+    return dict(path=str(root),id=digest.hexdigest(),manifest=manifest)
+
+def extensions(a):
+    records=lookup("browser","bundles",{})
+    op=a["action"]
+    if op=="install":
+        item=extension_bundle(a["path"])
+        records[item["id"]]=dict(item,enabled=False)
+    elif op=="remove":
+        del records[a["id"]]
+    elif op in ("enable","disable"):
+        item=records[a["id"]]
+        if op=="enable" and extension_bundle(item["path"])["id"]!=a["id"]:raise ValueError("Bundle changed")
+        item["enabled"]=op=="enable"
+    elif op!="status":raise ValueError("Extension action")
+    if op!="status":remember_record("browser","bundles",records)
+    return dict(configured=records,restart_required=op!="status",workers=[public_url(w.url) for w in browser_lane.context.service_workers] if browser_lane else [])
+
+def extra_browser(key,a):
+    page=browser_lane.page(a.get("tab"))
+    browser_lane.refs={}
+    if key=="browser_frames":
+        rows=[dict(index=i,name=f.name,url=public_url(f.url)) for i,f in enumerate(page.frames)]
+        return dict(frames=rows[:60],text=page.frames[a["index"]].locator("body").inner_text()[:5000] if "index" in a else None)
+    if key=="browser_history":
+        {"back":page.go_back,"forward":page.go_forward,"reload":page.reload}[a["action"]](wait_until="domcontentloaded",timeout=15000)
+        return dict(url=public_url(page.url),title=page.title())
+    if key=="browser_script":
+        if a["url"]!=page.url or len(a["function"])>8000:raise ValueError("Page changed")
+        out=page.evaluate(a["function"])
+        return dict(value=json.dumps(out,ensure_ascii=False)[:6000],requires_inspection=True)
+    if key=="find_login":
+        def found():
+            return bool(page.locator('input[type=password]:visible,input[autocomplete=username]:visible').count())
+        if not found() and a.get("label"):
+            control=page.get_by_role("link",name=a["label"],exact=True).or_(page.get_by_role("button",name=a["label"],exact=True))
+            if control.count()!=1:raise ValueError("Unique login control required")
+            control.click()
+        return dict(form_visible=found(),manual=True,url=public_url(page.url),controls=page.locator("a:visible,button:visible").all_inner_texts()[:40])
+
+def shortcut(a):
+    import win32com.client
+    shell=win32com.client.Dispatch("WScript.Shell")
+    name=a["name"]
+    if Path(name).name!=name or not name.strip():raise ValueError("Name")
+    p=native_path(Path(shell.SpecialFolders("Desktop"))/(name+".lnk"))
+    if a["action"]=="create":
+        target=native_path(a["target"])
+        if not target.is_file():raise FileNotFoundError()
+        args=a.get("arguments","")
+        cwd=command_directory(a.get("working_directory",target.parent))
+        if not p.exists():
+            temp=p.with_name(uuid.uuid4().hex+".lnk")
+            try:
+                link=shell.CreateShortcut(str(temp))
+                link.TargetPath=str(target)
+                link.Arguments=args
+                link.WorkingDirectory=cwd
+                link.Save()
+                temp.rename(p)
+            finally:temp.unlink(missing_ok=True)
+    elif a["action"]!="inspect":raise ValueError("Action")
+    if not p.is_file():raise FileNotFoundError()
+    link=shell.CreateShortcut(str(p))
+    if a["action"]=="create" and (Path(link.TargetPath)!=target or link.Arguments!=args or Path(link.WorkingDirectory)!=Path(cwd)):
+        raise FileExistsError("Different shortcut")
+    return dict(path=str(p),target=link.TargetPath,arguments=link.Arguments,cwd=link.WorkingDirectory)
+
+def new_document(a,req):
+    import __main__ as host
+    from pywinauto import Desktop
+    target=host.resolve_target(req,a["target"])
+    if not target:raise ValueError("Target")
+    host.check_identity(target[4])
+    window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
+    def edits():
+        return {tuple(e.element_info.runtime_id):e for e in window.descendants() if e.element_info.control_type in ("Document","Edit") and e.is_visible() and not e.element_info.element.CurrentIsPassword}
+    old=edits()
+    buttons=[b for b in window.descendants(control_type="Button") if b.window_text()==a["button"] and b.is_enabled() and b.is_visible()]
+    if len(buttons)!=1:raise ValueError("Button")
+    host.check_identity(target[4])
+    buttons[0].invoke()
+    for _ in range(20):
+        time.sleep(.1)
+        host.check_identity(target[4])
+        fresh=[e for k,e in edits().items() if k not in old]
+        if len(fresh)==1:
+            control=fresh[0].iface_value
+            if control.CurrentValue or control.CurrentIsReadOnly:raise ValueError("Not empty")
+            control.SetValue(a["text"])
+            host.check_identity(target[4])
+            return dict(text_verified=control.CurrentValue==a["text"],verified=control.CurrentValue==a["text"])
+    return dict(tab_requested=True,verified=False)
+
+
+def surface(a,req,save=False):
+    import __main__ as host,win32gui,ctypes
+    from PIL import ImageGrab
+    host.session_gate()
+    t=host.resolve_target(req,a["target"])
+    if not t or win32gui.IsIconic(t[0]):raise ValueError("Visible unique target required")
+    host.check_identity(t[4])
+    hwnd=t[0]
+    rect=win32gui.GetWindowRect(hwnd)
+    frame=ImageGrab.grab(window=hwnd).convert("RGB")
+    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or not frame.getbbox():raise ValueError("Unsupported capture")
+    host.check_identity(t[4])
+    if rect!=win32gui.GetWindowRect(hwnd):raise ValueError("Geometry")
+    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)))
+    info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
+    if save:
+        p=workspace()/(uuid.uuid4().hex+".png")
+        with p.open("xb") as f:frame.save(f,"PNG")
+        info.update(path=p.name,width=frame.width,height=frame.height)
+    return info,t[4]
+
+def physical_input(a,req):
+    import __main__ as host,win32gui,win32api,ctypes
+    from ctypes import wintypes as w
+    info,binding=surface(a,req)
+    if info["frame"]!=a["frame"]:raise ValueError("Stale frame")
+    hwnd=info["hwnd"]
+    rect=info["rect"]
+    op=a["operation"]
+    u=ctypes.windll.user32
+    class Mouse(ctypes.Structure):
+        _fields_=[("x",w.LONG),("y",w.LONG),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
+    class Keyboard(ctypes.Structure):
+        _fields_=[("key",w.WORD),("scan",w.WORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
+    class Payload(ctypes.Union):
+        _fields_=[("mouse",Mouse),("keyboard",Keyboard)]
+    class Input(ctypes.Structure):
+        _fields_=[("kind",w.DWORD),("data",Payload)]
+    def send(events):
+        buf=(Input*len(events))(*events)
+        if u.SendInput(len(events),buf,ctypes.sizeof(Input))!=len(events):raise OSError("Input rejected")
+    def mouse(flag,data=0):
+        return Input(0,Payload(mouse=Mouse(0,0,data,flag,0,0x59414B)))
+    def key(v,up=False,unicode=False):
+        return Input(1,Payload(keyboard=Keyboard(0 if unicode else v,v if unicode else 0,(2 if up else 0)|(4 if unicode else 0),0,0x59414B)))
+    def point(x,y):
+        pos=(rect[0]+x,rect[1]+y)
+        if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
+        if u.GetAncestor(ctypes.c_void_p(win32gui.WindowFromPoint(pos)),2)!=hwnd:raise ValueError("Occluded point")
+        return pos
+    cursor=win32api.GetCursorPos()
+    def guard(drag=False):
+        host.session_gate()
+        host.check_identity(binding)
+        if win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=rect or win32api.GetCursorPos()!=cursor:
+            raise InterruptedError("Target changed")
+        if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if not (drag and i==1)):
+            raise InterruptedError("User input")
+    guard()
+    if op in ("keys","text"):
+        if op=="text":
+            raw=a["text"].encode("utf-16-le")
+            if not 0<len(raw)<=512 or any(ord(c)<32 for c in a["text"]):raise ValueError("Text length")
+            from pywinauto.uia_defines import IUIA
+            focus=IUIA().iuia.GetFocusedElement()
+            if focus.CurrentIsPassword or focus.CurrentProcessId!=info["pid"]:raise ValueError("Focus")
+            events=[key(int.from_bytes(raw[i:i+2],"little"),up,True) for i in range(0,len(raw),2) for up in (False,True)]
+        else:
+            codes=dict(ctrl=17,shift=16,alt=18,enter=13,tab=9,space=32,backspace=8,delete=46,home=36,end=35,left=37,right=39,up=38,down=40,escape=27)
+            codes.update({chr(i).lower():i for i in list(range(65,91))+list(range(48,58))})
+            keys=[codes[k.lower()] for k in a["keys"]]
+            if not 1<=len(keys)<=3 or any(k not in (16,17,18) for k in keys[:-1]) or keys[-1] in (16,17,18):raise ValueError("Chord")
+            events=[key(v) for v in keys]+[key(v,True) for v in reversed(keys)]
+        guard()
+        send(events)
+    else:
+        if op not in ("move","click","double","right","drag","scroll"):raise ValueError("Operation")
+        start=point(a["x"],a["y"])
+        guard()
+        win32api.SetCursorPos(start)
+        cursor=start
+        guard()
+        if op=="drag":
+            end=point(a["end_x"],a["end_y"])
+            send([mouse(2)])
+            try:
+                for n in range(1,21):
+                    guard(True)
+                    pos=tuple(round(x+(y-x)*n/20) for x,y in zip(start,end))
+                    point(pos[0]-rect[0],pos[1]-rect[1])
+                    win32api.SetCursorPos(pos)
+                    cursor=pos
+                    time.sleep(.015)
+            finally:send([mouse(4)])
+        elif op=="scroll":
+            if not 0<abs(a["ticks"])<=10:raise ValueError("Distance")
+            send([mouse(0x800,a["ticks"]*120)])
+        elif op!="move":
+            send([mouse(i) for i in ([8,16] if op=="right" else [2,4]*(2 if op=="double" else 1))])
+    return dict(dispatched=True,requires_inspection=True,hwnd=hwnd)
+
+
+def portable_manifest(folder):
+    import stat
+    root=Path(command_directory(folder))
+    if not all((root/n).is_file() for n in ("HeyYak.exe","runtime_yak.py","worker.py","languages.txt")):
+        raise ValueError("Portable build")
+    digest=hashlib.sha256()
+    count=0
+    for base,dirs,files in os.walk(root):
+        dirs.sort()
+        for name in sorted(dirs+files):
+            item=Path(base)/name
+            if item.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:raise ValueError("Redirection")
+            if item.is_file():
+                count+=1
+                digest.update(json.dumps([item.relative_to(root).as_posix(),file_digest(item)]).encode())
+    return dict(folder=str(root),sha256=digest.hexdigest(),files=count)
+
+def switch_portable(plan):
+    # Owner launches this separate helper from a console. No running binary is modified.
+    import subprocess,psutil,ctypes
+    if ctypes.windll.shell32.IsUserAnAdmin():raise PermissionError("Standard user")
+    old=Path(command_directory(plan["current"]))
+    new=Path(command_directory(plan["candidate"]))
+    if old==new or old in new.parents or new in old.parents:raise ValueError("Separate builds required")
+    proc=psutil.Process(plan["pid"])
+    if Path(proc.exe())!=old/"HeyYak.exe" or identity(proc.pid)["started_us"]!=plan["started_us"]:
+        raise ValueError("Current build identity")
+    if portable_manifest(new)["sha256"]!=plan["sha256"]:raise ValueError("Candidate mismatch")
+    previous=portable_manifest(old)
+    ident=uuid.uuid4().hex
+    record=dict(id=ident,previous=previous,candidate=str(new),version=plan["version"],note=str(plan.get("note",""))[:2000],automatic_replay=False)
+    def stage(state):
+        return remember_record("updates",ident,dict(record,state=state,stamp=time.time()))
+    stage("waiting_for_owner_exit")
+    try:proc.wait(180)
+    except psutil.TimeoutExpired:return stage("cancelled")
+    if portable_manifest(new)["sha256"]!=plan["sha256"]:return stage("candidate_changed")
+    marker=workspace().parent.parent/("ready-"+ident+".txt")
+    env=shell_environment()
+    env["HEY_YAK_HANDSHAKE"]=ident
+    stage("starting")
+    try:
+        child=subprocess.Popen([str(new/"HeyYak.exe")],cwd=new,env=env)
+    except OSError:
+        child=None
+    for _ in range(120):
+        if not child or child.poll() is not None:break
+        if marker.is_file():
+            actual=marker.read_text(encoding="utf-8-sig").strip()
+            if actual==str(child.pid)+"|"+plan["version"]:
+                time.sleep(1)
+                if child.poll() is None:
+                    marker.unlink(missing_ok=True)
+                    record["pending_effects"]=len(unresolved())
+                    return stage("ready")
+            break
+        time.sleep(.25)
+    if child and child.poll() is None:return stage("manual_review")
+    if portable_manifest(old)==previous:
+        subprocess.Popen([str(old/"HeyYak.exe")],cwd=old,env=shell_environment())
+        return stage("rollback_requested")
+    return stage("manual_review")
+
+def driver_tool(key,a):
+    import re
+    exe=Path(os.environ["SystemRoot"])/"System32"/"pnputil.exe"
+    if key=="driver_packages":
+        return native_exec([str(exe),"/enum-drivers"])
+    if key=="driver_remove":
+        if not re.fullmatch(r"oem[0-9]+\.inf",a["inf"].lower()):raise ValueError("Published INF")
+        return dict(native_exec([str(exe),"/delete-driver",a["inf"],"/uninstall"]),requires_inspection=True)
+    inf=native_path(a["path"])
+    if inf.suffix.lower()!=".inf" or file_digest(inf)!=a["sha256"]:raise ValueError("Driver digest")
+    return dict(native_exec([str(exe),"/add-driver",str(inf),"/install"]),requires_inspection=True)
+
+def extra_call(key,a,req):
+    if key=="portable_manifest":return portable_manifest(a["folder"])
+    if key=="update_history":
+        with extras_db() as c:return [json.loads(x[0]) for x in c.execute("SELECT v FROM yak_records WHERE bucket='updates' ORDER BY rowid DESC LIMIT 4")]
+    if key.startswith("driver_"):return driver_tool(key,a)
+    if key=="surface_observe":return surface(a,req,True)[0]
+    if key=="surface_input":return physical_input(a,req)
+    if key.startswith(("context_","project_")):return indexed(key,a)
+    if key.startswith("conversation_"):return memory_action(key,a,req)
+    if key.startswith("model_"):return transfer(key,a)
+    if key=="browser_extensions":return extensions(a)
+    if key=="desktop_shortcut":return shortcut(a)
+    if key=="window_new_document":return new_document(a,req)
+    if key=="tools_enable":
+        groups={str(g).lower() for g in a["groups"]}
+        names=[k for k in capabilities(req) if any(g in k.lower() or g in capabilities(req)[k][0]["description"].lower() for g in groups)]
+        req["_priority"]=names
+        return names
+    if key=="session_status":
+        import __main__ as host,win32api
+        try:host.session_gate()
+        except host.DesktopUnavailable:return dict(physical=False)
+        return dict(physical=True,monitors=[list(rect) for _,_,rect in win32api.EnumDisplayMonitors()])
+    if key=="network_probe":
+        import socket
+        with socket.create_connection((a["host"],a["port"]),timeout=5) as conn:
+            return dict(connected=True,address=conn.getpeername())
+    if key=="host_health":
+        import psutil,platform
+        return dict(platform=platform.platform(),boot=psutil.boot_time(),cpu=psutil.cpu_percent(.2),memory=psutil.virtual_memory()._asdict(),disk=psutil.disk_usage(workspace())._asdict())
+    if key.startswith("package_"):
+        import re
+        exe=Path(os.environ["LOCALAPPDATA"])/"Microsoft"/"WindowsApps"/"winget.exe"
+        if not exe.is_file():raise FileNotFoundError("winget")
+        op={"package_find":"search","package_status":"list","package_install":"install","package_remove":"uninstall"}[key]
+        term=a.get("id",a.get("query",""))
+        if not re.fullmatch(r"[a-zA-Z0-9][\w. +_-]{0,120}",term):raise ValueError("Package")
+        argv=[str(exe),op,"--disable-interactivity","--source","winget"]
+        argv+=["--query",term] if op=="search" else ["--exact","--id",term]
+        if "version" in a:
+            if not re.fullmatch(r"\d[\w.+-]{0,70}",a["version"]):raise ValueError("Version")
+            argv+=["--version",a["version"]]
+        return dict(native_exec(argv,timeout=90),requires_inspection="version" in a)
+    raise ValueError("Tool")
+
 def native_specs():
     for key,(_,description,fields) in NATIVE.items():
         types={}
@@ -1717,8 +2333,8 @@ def identity(pid):
 
 def local_listeners(port=None):
     import psutil
-    return sorted({(c.laddr.port,c.pid) for c in psutil.net_connections(kind="tcp")
-                   if c.status==psutil.CONN_LISTEN and c.pid and (port is None or port==c.laddr.port)})
+    return sorted({(c.laddr.port,c.pid or 0) for c in psutil.net_connections(kind="tcp")
+                   if c.status==psutil.CONN_LISTEN and (port is None or port==c.laddr.port)})
 
 
 def system_action(key,a):
@@ -1740,7 +2356,7 @@ def system_action(key,a):
                 if query in item["name"].casefold() and pid==a.get("pid",pid):
                     rows.append(dict(item,port=port))
             except psutil.Error:
-                continue
+                if key=="port_list":rows.append(dict(port=port,pid=pid,identity_unavailable=True))
         return dict(total=len(rows),items=rows[:limit])
     if key=="process_stop":
         import win32api,win32event
@@ -1760,7 +2376,9 @@ def system_action(key,a):
             _winapi.TerminateProcess(int(handle),1)
             if win32event.WaitForSingleObject(handle,8000)!=0:
                 raise TimeoutError()
-            return dict(stopped=pid,port_free=not local_listeners(a["port"]) if "port" in a else None)
+            time.sleep(.35)
+            free=not local_listeners(a["port"]) if "port" in a else None
+            return dict(stopped=pid,port_free=free,verified=free is not False,requires_inspection=True)
         finally:
             handle.Close()
     if key=="service_list":
@@ -2135,7 +2753,23 @@ def native_preview(name,a,req):
         if not target:
             raise ValueError("Target")
         preview["window"]=target[:3]
-    elif key.startswith("browser_"):
+    elif key=="browser_extensions":
+        if a["action"]=="install":preview["extension"]=extension_bundle(a["path"])
+        elif "id" in a:preview["extension"]=lookup("browser","bundles",{}).get(a["id"])
+    elif key in ("model_install","model_install_huggingface"):
+        preview["plan"]=model_plan(a)
+    elif key=="driver_install":
+        preview["sha256"]=file_digest(native_path(a["path"]))
+        if preview["sha256"]!=a["sha256"]:raise ValueError("Driver digest")
+    elif key=="surface_input":
+        preview["binding"]=surface(a,req)[0]
+        if preview["binding"]["frame"]!=a["frame"]:raise ValueError("Stale frame")
+    elif key=="window_new_document":
+        import __main__
+        target=__main__.resolve_target(req,a["target"])
+        if not target:raise ValueError("Window")
+        preview["window"]=target[:3]
+    elif key.startswith("browser_") or key=="find_login":
         if browser_lane is None:
             raise ValueError("Browser not running")
         if "ref" in a:
@@ -2176,6 +2810,7 @@ def upload_control(page,label):
 
 
 def native_call(key,a,req):
+    if key in EXTRA:return extra_call(key,a,req)
     if key in ("app_find","app_open"):
         info=app_path(a)
         if key=="app_open":
@@ -2377,7 +3012,7 @@ def allowed_name(name):
 
 
 def desktop_tool(req,name,args):
-    if name.startswith("yak.") and name[4:] in NATIVE and not name.startswith("yak.browser_"):
+    if name.startswith("yak.") and name[4:] in NATIVE and (not name.startswith("yak.browser_") or name=="yak.browser_extensions"):
         return text_result(native_call(name[4:],args,req))
     if name=="yak.run_shell":
         return run_command(args)
@@ -2617,7 +3252,13 @@ class BrowserLane:
         bind_children(terminal_only=True)
         self.driver=sync_playwright().start()
         try:
-            self.context=self.driver.chromium.launch_persistent_context(str(root),channel="msedge",headless=False,
+            bundles=[]
+            for ident,entry in lookup("browser","bundles",{}).items():
+                if entry["enabled"]:
+                    if extension_bundle(entry["path"])["id"]!=ident:raise ValueError("Changed extension")
+                    bundles.append(entry["path"])
+            flags=["--disable-extensions-except="+",".join(bundles),"--load-extension="+",".join(bundles)] if bundles else []
+            self.context=self.driver.chromium.launch_persistent_context(str(root),channel="chromium" if bundles else "msedge",args=flags,headless=False,
                 accept_downloads=True,timeout=20000,env=shell_environment())
         except Exception:
             self.driver.stop()
@@ -2743,6 +3384,9 @@ def browser_tool(req,name,args):
     if not req.get("_core") or ctypes.windll.shell32.IsUserAnAdmin():
         raise PermissionError("Standard-user desktop core required")
     __main__.session_gate()
+    if name[4:] in EXTRA:
+        if browser_lane is None:raise ValueError("Browser")
+        return text_result(extra_browser(name[4:],args))
     if name=="yak.browser_open":
         web_url(args["url"])
         if browser_lane is not None or terminal is not None or retire_core:
@@ -3245,7 +3889,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.47"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.48"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -3377,6 +4021,7 @@ def desktop_external_call(name,args,conversation=None):
         req=dict(mode="call",readOnly=False,host=os.getpid(),disableRemote=True,agentTools=False,_core=True,conversation=conv,
                  _catalog={k:(v,None,k) for k,v in desktop_external_catalog().items()})
         def notify(kind,text,token=""):
+            if task_progress:task_progress(kind)
             trace("event",{"kind":kind,"text":text})
             events.append({"kind":kind,"text":text})
             if kind in ("commandReview","confirm","routine"):
@@ -3412,18 +4057,167 @@ def load_external_labels():
             key,en,ru=line.split("|")
             strings[key]=ru if locale=="ru" else en
 
-def serve_api(port):
+
+# Local task records are namespaced by the authenticated API principal.
+class TaskQueue:
+    def __init__(self,token):
+        import threading
+        self.owner=hashlib.sha256(token.encode()).hexdigest()
+        self.lock=threading.Lock()
+        self.running={}
+        self.bucket="task:"+self.owner
+        with extras_db() as c:
+            c.execute("DELETE FROM yak_records WHERE bucket=? AND json_extract(v,'$.updated')<? AND json_extract(v,'$.state') NOT IN ('running','queued')",(self.bucket,time.time()-14*86400))
+
+    def submit(self,msg):
+        import threading
+        ident=uuid.UUID(msg["request_id"]).hex
+        tool=msg["name"]
+        if tool not in desktop_external_catalog() or tool.startswith(("yak.browser_","yak.terminal_")) or tool in {"yak.find_login","yak.model_install","yak.model_install_huggingface"}:
+            raise ValueError("Use a live session for stateful tools")
+        args=msg.get("arguments",{})
+        validate_args(desktop_external_catalog()[tool],args)
+        conv=uuid.UUID(msg.get("conversation",ident)).hex
+        body=json.dumps([tool,args,conv],sort_keys=True).encode()
+        digest=hashlib.sha256(body).hexdigest()
+        with self.lock:
+            prior=lookup(self.bucket,ident)
+            if prior:
+                if prior["digest"]!=digest:raise ValueError("ID conflict")
+                return self.status(ident)
+            if self.running:raise RuntimeError("Task busy")
+            state=dict(id=ident,tool=tool,digest=digest,state="queued",updated=time.time(),events=[])
+            with extras_db() as c:
+                c.execute("INSERT INTO yak_records VALUES(?,?,?)",(self.bucket,ident,json.dumps(state)))
+            self.running[ident]=None
+            threading.Thread(target=self.execute,args=(ident,body,state),daemon=True).start()
+            return dict(id=ident,state="queued")
+
+    def status(self,ident):
+        ident=uuid.UUID(ident).hex
+        row=lookup(self.bucket,ident)
+        if not row:raise ValueError("Unknown task")
+        if row["state"] in {"queued","running"} and ident not in self.running:
+            row.update(state="unconfirmed",replayed=False)
+        return row
+
+    def cancel(self,ident):
+        ident=uuid.UUID(ident).hex
+        with self.lock:
+            if ident in self.running:
+                p=self.running.pop(ident)
+                if p is not None and p.poll() is None:p.kill()
+                state=self.status(ident)
+                state.update(state="unconfirmed" if p is not None else "cancelled",cancel_requested=True,updated=time.time())
+                remember_record(self.bucket,ident,state)
+        return self.status(ident)
+
+    def execute(self,ident,body,state):
+        import subprocess,sys
+        p=None
+        try:
+            with self.lock:
+                if ident not in self.running:return
+                p=subprocess.Popen([sys.executable,"-I","-B","-u",str(Path(__file__).with_name("worker.py")),"--task-child",ident],
+                    env=shell_environment(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
+                self.running[ident]=p
+                state.update(state="running",updated=time.time())
+                remember_record(self.bucket,ident,state)
+            p.stdin.write(body)
+            p.stdin.close()
+            for line in p.stdout:
+                event=json.loads(line)
+                with self.lock:
+                    if ident not in self.running:return
+                    if "phase" in event:
+                        state["events"].append(event)
+                        state["updated"]=time.time()
+                        remember_record(self.bucket,ident,state)
+                    else:
+                        state.update(event)
+            if p.wait()!=0 or state["state"]=="running":state.update(state="unconfirmed")
+        except Exception as exc:
+            if p and p.poll() is None:p.kill()
+            state.update(state="unconfirmed",error=type(exc).__name__)
+        finally:
+            with self.lock:
+                if ident in self.running:
+                    state.update(updated=time.time())
+                    remember_record(self.bucket,ident,state)
+                    self.running.pop(ident,None)
+
+def task_child(ident):
+    import sys
+    global task_progress
+    def send(**fields):print(json.dumps(fields),flush=True)
+    task_progress=lambda phase:send(phase=phase,stamp=time.time())
+    load_external_labels()
+    try:
+        name,args,conversation=json.load(sys.stdin)
+        result=external_once(name,args,conversation,ident)
+        send(state="returned",result=result)
+    except Exception as exc:
+        send(state="unconfirmed",error=type(exc).__name__)
+
+task_progress=None
+
+
+class Connector:
+    """Optional loopback OAuth resource server behind an owner-managed TLS proxy."""
+    def __init__(self):
+        from urllib.parse import urlsplit
+        def address(name):
+            value=os.environ["HEY_YAK_"+name]
+            p=urlsplit(value)
+            if p.scheme!="https" or not p.hostname or p.username or p.password or p.fragment or p.query or not value.isascii() or any(c in value for c in '\r\n" '):
+                raise ValueError("HTTPS endpoint")
+            return value.rstrip("/")
+        self.issuer=address("ISSUER")
+        self.resource=address("RESOURCE")
+        if urlsplit(self.resource).path!="/mcp":raise ValueError("Resource path")
+        self.discovery=self.resource[:-4]+"/.well-known/oauth-protected-resource/mcp"
+        self.endpoint=address("INTROSPECTION")
+        self.owner=os.environ["HEY_YAK_SUBJECT"]
+        self.client=os.environ["HEY_YAK_CLIENT_ID"]
+        self.auth=os.environ["HEY_YAK_INTROSPECTION_BASIC"]
+        if not all((self.owner,self.client,self.auth)):raise ValueError("Missing connector credentials")
+        self.allow=set(os.environ["HEY_YAK_SCOPES"].split())
+        if not self.allow or not self.allow<=set(desktop_external_catalog()):raise ValueError("Explicit native scopes required")
+        self.metadata=dict(resource=self.resource,authorization_servers=[self.issuer],scopes_supported=sorted(self.allow),bearer_methods_supported=["header"])
+
+    def authorize(self,header):
+        from urllib.parse import urlencode
+        if not header.startswith("Bearer ") or not 8<len(header)<8192:raise PermissionError()
+        post=urllib.request.Request(self.endpoint,urlencode({"token":header[7:]}).encode(),{"Authorization":"Basic "+self.auth,"Accept":"application/json"})
+        with http.open(post,timeout=6) as res:
+            claims=json.loads(res.read(65536))
+        aud=claims.get("aud")
+        if claims.get("active") is not True or claims.get("iss")!=self.issuer or claims.get("sub")!=self.owner or claims.get("client_id")!=self.client:
+            raise PermissionError()
+        if not (aud==self.resource or isinstance(aud,list) and self.resource in aud) or not float(claims["exp"])>time.time():
+            raise PermissionError()
+        scopes=self.allow.intersection(claims["scope"].split())
+        if not scopes:raise PermissionError()
+        return scopes
+
+def serve_api(port,connector=None):
     """Authenticated localhost HTTP API and stateless JSON MCP transport."""
     from http.server import BaseHTTPRequestHandler,HTTPServer
     import hmac
-    token=os.environ.get("HEY_YAK_API_TOKEN","")
+    token=uuid.uuid4().hex if connector else os.environ.get("HEY_YAK_API_TOKEN","")
     if len(token)<32 or not token.isascii() or not token.isprintable():
         raise ValueError("Set a random HEY_YAK_API_TOKEN of at least 32 characters")
     if not 1024<=port<=65535:
         raise ValueError("Port")
     load_external_labels()
     conversation=uuid.uuid4().hex
-    def mcp_request(msg):
+    tasks=None if connector else TaskQueue(token)
+    def task_rpc(method,msg):
+        if method=="tasks/submit":return tasks.submit(msg)
+        if method=="tasks/get":return tasks.status(msg["id"])
+        if method=="tasks/cancel":return tasks.cancel(msg["id"])
+        raise ValueError("Task method")
+    def mcp_request(msg,scopes=None):
         ident=msg.get("id")
         method=msg.get("method")
         params=msg.get("params",{})
@@ -3434,11 +4228,16 @@ def serve_api(port):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.47"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.48"}}
+            elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
-            elif method=="tools/list":result={"tools":list(desktop_external_catalog().values())}
+            elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
             elif method=="tools/call":
-                try:result=external_once(params["name"],params.get("arguments",{}),conversation,params.get("_meta",{}).get("heyYak/requestId"))
+                rid=params.get("_meta",{}).get("heyYak/requestId")
+                if connector:
+                    if params["name"] not in scopes:raise PermissionError()
+                    if tool_risk(params["name"])!="read" and not rid:raise ValueError("Request ID required")
+                try:result=external_once(params["name"],params.get("arguments",{}),conversation,rid)
                 except Exception as exc:result={"isError":True,"content":[{"type":"text","text":type(exc).__name__+": "+str(exc)[:400]}]}
             else:raise ValueError("Method")
             return {"jsonrpc":"2.0","id":ident,"result":result}
@@ -3453,18 +4252,29 @@ def serve_api(port):
             # Require exact local host and no browser cross-origin requests.
             host=self.headers.get("Host","")
             origin=self.headers.get("Origin")
+            if connector:
+                if self.path!="/mcp" or host!=f"127.0.0.1:{port}" or origin not in (None,connector.resource[:-4]):return False
+                try:
+                    self.scopes=connector.authorize(self.headers.get("Authorization",""))
+                    return True
+                except Exception:return False
             return host in {f"127.0.0.1:{port}",f"localhost:{port}"} and (origin is None or origin in {f"http://127.0.0.1:{port}",f"http://localhost:{port}"}) and hmac.compare_digest(self.headers.get("Authorization","").encode("utf-8"),("Bearer "+token).encode("utf-8"))
         def respond(self,status,value=None):
             data=json.dumps(value,ensure_ascii=False).encode() if value is not None else b""
             self.send_response(status)
+            if connector and status==401:
+                self.send_header("WWW-Authenticate",'Bearer resource_metadata="'+connector.discovery+'"')
             self.send_header("Content-Type","application/json; charset=utf-8")
             self.send_header("Cache-Control","no-store")
             self.send_header("Content-Length",str(len(data)))
             self.end_headers()
             self.wfile.write(data)
         def do_GET(self):
+            if connector and self.path in ("/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/mcp"):
+                self.respond(200,connector.metadata)
+                return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.47"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.48"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -3475,8 +4285,10 @@ def serve_api(port):
                 msg=json.loads(self.rfile.read(length))
                 if not isinstance(msg,dict):raise ValueError("Object")
                 if self.path=="/mcp":
-                    reply=mcp_request(msg)
+                    reply=mcp_request(msg,getattr(self,"scopes",None))
                     self.respond(202 if reply is None else 200,reply)
+                elif self.path in ("/api/tasks/submit","/api/tasks/get","/api/tasks/cancel"):
+                    self.respond(200,task_rpc(self.path[5:],msg))
                 elif self.path=="/api/call":
                     self.respond(200,external_once(msg["name"],msg.get("arguments",{}),msg.get("conversation",conversation),msg.get("request_id")))
                 else:self.respond(404)
@@ -3517,7 +4329,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.47"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.48"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -3645,7 +4457,7 @@ def mcp(req,method,params,emit,read):
             def score(pair):
                 name,item=pair
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))
-                return (name in {"yak.tool_search","yak.tool_describe","yak.run_shell","yak.list_windows"},len(terms&words),name.startswith("yak."))
+                return (name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.run_shell","yak.list_windows"},len(terms&words),name.startswith("yak."))
             lines=[]
             size=0
             for name,item in sorted(catalog.items(),key=score,reverse=True):
@@ -3697,7 +4509,7 @@ def mcp(req,method,params,emit,read):
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     if not call and name[4:] in NATIVE:
-        review=risk!="read" or name in ("yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
+        review=risk!="read" or name in {"yak.update_history","yak.portable_manifest"} or name[4:].startswith(("context_","conversation_","project_")) or name in ("yak.browser_frames","yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
     browser_preview=native_preview(name,args,req) if review and not call and name[4:] in NATIVE else None
     ssh_plan=ssh_prepare(args) if name=="yak.ssh_run" else None
     schedule_plan=schedule_prepare(args) if name=="yak.schedule_create" else schedule_record(args["id"]) if name=="yak.schedule_remove" else None
@@ -3862,7 +4674,14 @@ def utility(req,emit,read):
             events=c.execute("SELECT id,stamp,action,task,step,status FROM effects ORDER BY rowid DESC LIMIT 20").fetchall()
         return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in turns)
     if mode=="clear":
-        with db() as c:
+        logroot=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
+        if logroot.resolve()==logroot:
+            for pattern in ("worker-????????-*.jsonl","host-????????-*.jsonl"):
+                for logfile in logroot.glob(pattern):
+                    try:logfile.unlink()
+                    except OSError:pass
+        with extras_db() as c:
+            c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
             c.executescript("DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
         return tr("history.clear")
     if mode=="tools":
@@ -4000,6 +4819,19 @@ def cloud(req,messages,emit=None):
     else:
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
+    schema=req.get("_selected_schema")
+    if schema and not emit:
+        # One already-selected tool. The provider has no direct execution channel.
+        body.pop("response_format",None)
+        label="selected_action"
+        params=json.loads(json.dumps(schema["inputSchema"]))
+        for field in params.get("properties",{}).values():
+            if field.get("type")=="array":field.setdefault("items",{})
+        if provider==2:
+            body["tools"]=[dict(name=label,description=schema["description"],input_schema=params)]
+        else:
+            body["tools"]=[dict(type="function",function=dict(name=label,description=schema["description"],parameters=params))]
+        body["tool_choice"]="auto" if provider!=2 else {"type":"auto"}
     if provider==5 and req.get("mode")=="chat":
         body.pop("response_format",None)
     if req.get("mode")=="probe":
@@ -4028,6 +4860,9 @@ def cloud(req,messages,emit=None):
         obj,streamed=fetch()
     except HTTPError as exc:
         trace("error",{"where":"model_http","status":exc.code})
+        if schema and exc.code in (400,404,422) and "tools" in body:
+            diagnostic("native_format_unavailable",status=exc.code)
+            return cloud({k:v for k,v in req.items() if k!="_selected_schema"},messages)
         if emit or exc.code not in (400,422) or "response_format" not in body:
             raise
         detail=exc.read(8192).decode("utf-8",errors="replace")
@@ -4041,6 +4876,16 @@ def cloud(req,messages,emit=None):
         return obj
     if emit:
         report_usage(obj.get("usage"),emit)
+    if schema:
+        calls=([p for p in obj["content"] if p["type"]=="tool_use"] if provider==2 else
+               [v["function"] for v in obj["choices"][0]["message"].get("tool_calls") or []])
+        if calls:
+            if len(calls)!=1 or calls[0].get("name")!="selected_action":return "{}"
+            try:
+                values=calls[0]["input"] if provider==2 else json.loads(calls[0]["arguments"])
+                validate_args(schema,values)
+                return json.dumps(dict(arguments=values),ensure_ascii=False)
+            except (TypeError,ValueError,KeyError):return "{}"
     if provider==2:
         result=next(p["text"] for p in obj["content"] if p["type"]=="text")
     else:
@@ -4267,6 +5112,7 @@ def gpu_info(model):
         exe=Path(os.environ["SystemRoot"])/"System32"/"nvidia-smi.exe"
         cards=subprocess.check_output([str(exe),"--query-gpu=name,memory.total","--format=csv,noheader,nounits"],
                    creationflags=subprocess.CREATE_NO_WINDOW,timeout=4,text=True).strip()
+        if not model:return cards,0
         info=request(11434,"/api/show",{"model":model},timeout=8)[0].get("model_info",{})
         layers=int(info.get(str(info.get("general.architecture"))+".block_count",0))
         return cards,layers
