@@ -244,7 +244,7 @@ sealed partial class Yak {
                 rise=10*Math.Max(0,Math.Sin(ms*.011))*Math.Exp(-ms/550.0);
                 if(ms>1700)index=0;
             }else if(shownMood==Mood.Think)angle=-3+2*Math.Sin(ms*.003);
-            else if(shownMood==Mood.Listen)angle=4+1.5*wave;
+            else if(shownMood==Mood.Listen)angle=8*Math.Min(1,ms/350.0);
             else if(shownMood==Mood.Ask)rise=2+2*wave;
             else if(shownMood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
@@ -280,7 +280,7 @@ sealed partial class Yak {
         bool attending=rest || manualGaze;
         facing.ScaleX=gazeEnabled && attending && turnHead.IsChecked==true?facingSide:1;
         for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.6*gazeX*facing.ScaleX;pupilShift[i].Y=2.5*gazeY;}
-        gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
+        gazeEyes.Visibility=(gazeEnabled && rest || classic.IsChecked!=true && shownMood==Mood.Listen && !speakingNow) && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && attending)angle+=5*bodyGazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && attending?-4*bodyGazeX:0;
         if(wondering && !reduced)rise+=1.5;

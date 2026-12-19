@@ -715,3 +715,4 @@ speech.output_language|Speech output language|Язык синтеза речи
 speech.whisper_cuda|Use NVIDIA CUDA for local Whisper|Использовать NVIDIA CUDA для локального Whisper
 personality.eye_speed|Eye tracking speed|Скорость движения глаз
 personality.body_speed|Body turning speed|Скорость поворота тела
+speech.auto_send|Send recognized speech automatically|Отправлять распознанную речь автоматически

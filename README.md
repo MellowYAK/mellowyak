@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.91
+# Hey Yak · Windows companion · 0.1.0-alpha.92
+
+## Alpha 92 · 2026-12-19 · Listening pose and optional voice submission
+
+Goal: give the yak a gentle listening tilt with illustrated eyes and let users choose automatic chat submission after speaking. Base: alpha.91, fd3fdbc. Motion.cs tilts the listening pose and keeps the gaze eye layer during microphone listening. Microphone.cs stops voice capture after detected speech followed by 1.2 seconds of silence, up to 30 seconds. VoiceOptions.cs persists an opt-in automatic send choice, default off for existing and new users; Companion.cs submits recognized nonempty speech to chat when enabled. The owner selected automatic submission locally. Recognition and silence detection may be affected by background noise; the owner will assess behavior and appearance. No extra tests were run as requested. Next: owner installs and evaluates the build.
 
 ## Alpha 91 · 2026-12-19 · Adjustable eye and body speed
 

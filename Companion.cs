@@ -661,13 +661,13 @@ sealed partial class Yak : Window {
         try {
             State(Mood.Listen,L("ui.listening"));
             var gain=microphoneGain.Value;
-            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,6500,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token));
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true));
             if(id!=voiceId)return;
             var words=await RecognizeWave(wav);
             if(id!=voiceId)return;
             HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
             if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
-            else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));}
+            else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
         } catch(Exception) {
             if(id!=voiceId) return;
             HostLog("audio_setup_failed");

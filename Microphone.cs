@@ -26,7 +26,7 @@ static class MicrophoneCapture {
         for(uint id=0;id<waveInGetNumDevs();id++){Caps caps;if(waveInGetDevCaps(id,out caps,(uint)Marshal.SizeOf(typeof(Caps)))==0)result.Add(new Device{Id=id,Name=caps.name});}
         return result.ToArray();
     }
-    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel){
+    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false){
         var format=new Format {tag=1,channels=1,rate=16000,bytesPerSecond=32000,blockAlign=2,bits=16,extra=0};
         var size=(uint)Marshal.SizeOf(typeof(Header));
         var buffers=new IntPtr[4];var data=new IntPtr[4];
@@ -41,6 +41,7 @@ static class MicrophoneCapture {
                 }
                 if(waveInStart(input)!=0)throw new IOException("microphone_start");
                 var end=DateTime.UtcNow.AddMilliseconds(milliseconds);
+                bool heard=false;DateTime lastVoice=DateTime.UtcNow;
                 while(DateTime.UtcNow<end && !cancel.IsCancellationRequested){
                     signal.WaitOne(80);
                     for(int i=0;i<buffers.Length;i++){
@@ -51,12 +52,15 @@ static class MicrophoneCapture {
                             var block=new byte[count];Marshal.Copy(data[i],block,0,count);
                             double sum=0;
                             for(int p=0;p<count;p+=2){int sample=(short)(block[p]|block[p+1]<<8);sample=(int)Math.Max(-32768,Math.Min(32767,sample*gain));sum+=sample*sample;block[p]=(byte)sample;block[p+1]=(byte)(sample>>8);}
-                            samples.Write(block,0,count);if(level!=null)level(Math.Min(1,Math.Sqrt(sum/(count/2))/12000));
+                            double rms=Math.Sqrt(sum/(count/2));
+                            samples.Write(block,0,count);if(level!=null)level(Math.Min(1,rms/12000));
+                            if(rms>450){heard=true;lastVoice=DateTime.UtcNow;}
                         }
                         waveInUnprepareHeader(input,buffers[i],size);
                         Marshal.StructureToPtr(new Header {data=data[i],length=3200},buffers[i],false);
                         if(waveInPrepareHeader(input,buffers[i],size)!=0 || waveInAddBuffer(input,buffers[i],size)!=0)throw new IOException("microphone_buffer");
                     }
+                    if(stopAfterSilence && heard && (DateTime.UtcNow-lastVoice).TotalMilliseconds>=1200)break;
                 }
                 var pcm=samples.ToArray();using(var wave=new MemoryStream())using(var writer=new BinaryWriter(wave)){
                     writer.Write(new[]{'R','I','F','F'});writer.Write(36+pcm.Length);writer.Write(new[]{'W','A','V','E'});writer.Write(new[]{'f','m','t',' '});writer.Write(16);writer.Write((short)1);writer.Write((short)1);writer.Write(16000);writer.Write(32000);writer.Write((short)2);writer.Write((short)16);writer.Write(new[]{'d','a','t','a'});writer.Write(pcm.Length);writer.Write(pcm);writer.Flush();return wave.ToArray();
