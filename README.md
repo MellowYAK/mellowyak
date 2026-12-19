@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.87
+# Hey Yak · Windows companion · 0.1.0-alpha.88
+
+## Alpha 88 · 2026-12-19 · Local Whisper folder
+
+Goal: enable testing copied local Whisper models with Hebrew priority. Base: alpha.87, b0fa4ec. VoiceOptions.cs adds a saved local model folder; speech_runtime.py uses its dedicated runtime and Hebrew turbo model or multilingual small for Russian and English. Hebrew model loaded successfully on CPU. Voice catalog integration, independent speech synthesis, microphone acceptance and customer installation remain pending. Next: test microphone and implement voice selection and synthesis.
 
 ## Required compiler workflow
 

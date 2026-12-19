@@ -24,6 +24,7 @@ sealed partial class Yak {
     readonly ComboBox speechVoice=new ComboBox {Margin=new Thickness(4)};
     readonly Slider microphoneGain=new Slider {Minimum=.25,Maximum=3,Value=1,TickFrequency=.25,Margin=new Thickness(4)};
     readonly ProgressBar microphoneLevel=new ProgressBar {Minimum=0,Maximum=1,Height=14,Margin=new Thickness(4)};
+    readonly TextBox localModelsFolder=new TextBox {Margin=new Thickness(4)};
     readonly TextBox asrEndpoint=new TextBox {Margin=new Thickness(4)};
     readonly TextBox ttsEndpoint=new TextBox {Margin=new Thickness(4)};
     readonly TextBox asrModel=new TextBox {Text=L("speech.default_asr_model"),Margin=new Thickness(4)};
@@ -84,7 +85,7 @@ sealed partial class Yak {
     }
     void SaveVoiceOptions(){
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
-        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim()});
+        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim()});
         if(speechApiKey.Password.Length>0)File.WriteAllBytes(VoiceKeyPath,ProtectedData.Protect(Encoding.UTF8.GetBytes(speechApiKey.Password),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));
         else if(File.Exists(VoiceKeyPath))File.Delete(VoiceKeyPath);
     }
@@ -97,6 +98,9 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(microphoneLevel);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.language"),Margin=new Thickness(4)});
         speechLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};speechLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(speechLanguage);
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.local_models_folder"),Margin=new Thickness(4)});
+        var modelRow=Row();modelRow.Children.Add(localModelsFolder);localModelsFolder.MinWidth=330;
+        Add(modelRow,L("speech.browse"),delegate {using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK)localModelsFolder.Text=dialog.SelectedPath;}});voiceOptionsPanel.Children.Add(modelRow);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.recognition"),Margin=new Thickness(4)});
         recognitionEngine.ItemsSource=new[]{L("speech.windows"),L("speech.whisper"),L("speech.api")};recognitionEngine.SelectedIndex=0;voiceOptionsPanel.Children.Add(recognitionEngine);
         speechLanguage.SelectionChanged+=delegate {if(speechLanguage.SelectedIndex==2 && recognitionEngine.SelectedIndex==0)recognitionEngine.SelectedIndex=1;if(dubbingEngine.SelectedIndex>0 && dubbingEngine.SelectedIndex<5)RefreshSpeechVoices();};
@@ -126,13 +130,14 @@ sealed partial class Yak {
             if(data.Length>3 && Int32.TryParse(data[3],out n))recognitionEngine.SelectedIndex=Math.Max(0,Math.Min(2,n));
             if(data.Length>4 && Int32.TryParse(data[4],out n))dubbingEngine.SelectedIndex=Math.Max(0,Math.Min(5,n));
             if(data.Length>5 && Int32.TryParse(data[5],out n))speechVoice.SelectedIndex=Math.Max(0,Math.Min(speechVoice.Items.Count-1,n));
+            if(data.Length>10)localModelsFolder.Text=data[10];
             if(data.Length>6)asrEndpoint.Text=data[6];if(data.Length>7)ttsEndpoint.Text=data[7];if(data.Length>8)asrModel.Text=data[8];if(data.Length>9)ttsModel.Text=data[9];
         }catch(IOException){}catch(UnauthorizedAccessException){}
         try{if(File.Exists(VoiceKeyPath))speechApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(VoiceKeyPath),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));}catch(Exception){}
     }
     async void TestMicrophone(){
         if(microphoneCancel!=null)return;
-        if(recognitionEngine.SelectedIndex==1 && !SpeechModelInstalled("whisper")){microphoneReport.Text=L("speech.install_first");return;}
+        if(recognitionEngine.SelectedIndex==1 && !SpeechModelInstalled("whisper") && !File.Exists(Path.Combine(localModelsFolder.Text.Trim(),"runtime","Scripts","python.exe"))){microphoneReport.Text=L("speech.install_first");return;}
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
         if(device==null){microphoneReport.Text=L("speech.no_microphone");return;}
         microphoneReport.Text=L("speech.testing");microphoneLevel.Value=0;
@@ -148,7 +153,7 @@ sealed partial class Yak {
     async Task<string> RecognizeWave(byte[] wav){
         if(recognitionEngine.SelectedIndex==2){var endpoint=asrEndpoint.Text.Trim();var key=speechApiKey.Password;var model=asrModel.Text.Trim();var lang=SpeechLanguage();return await Task.Run(()=>ApiRecognize(wav,endpoint,key,model,lang));}
         if(recognitionEngine.SelectedIndex==1){
-            if(!SpeechInstalled())throw new InvalidOperationException("speech_not_installed");
+            if(!SpeechInstalled() && !File.Exists(Path.Combine(localModelsFolder.Text.Trim(),"runtime","Scripts","python.exe")))throw new InvalidOperationException("speech_not_installed");
             var path=Path.Combine(home,"speech-input-"+Guid.NewGuid().ToString("N")+".wav");
             try{File.WriteAllBytes(path,wav);var result=await RunLocalSpeech(new {mode="asr",language=SpeechLanguage(),audio=path});object text;return result.TryGetValue("text",out text)?Convert.ToString(text):"";}
             finally{if(File.Exists(path))File.Delete(path);}
@@ -190,12 +195,15 @@ sealed partial class Yak {
     async Task<System.Collections.Generic.Dictionary<string,object>> RunLocalSpeech(object request){
         Directory.CreateDirectory(home);
         var root=SpeechRoot();var python=Path.Combine(root,"engine",".tools","voice","venv","Scripts","python.exe");
+        var requested=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(json.Serialize(request));object requestMode;
+        var alternative=localModelsFolder.Text.Trim();
+        if(requested.TryGetValue("mode",out requestMode) && Convert.ToString(requestMode)=="asr" && File.Exists(Path.Combine(alternative,"runtime","Scripts","python.exe"))){root=alternative;python=Path.Combine(root,"runtime","Scripts","python.exe");requested["external_models"]=true;}
         var script=Path.Combine(home,"speech-installer","speech_runtime.py");
         if(!File.Exists(python))throw new FileNotFoundException();
         Directory.CreateDirectory(Path.GetDirectoryName(script));
         using(var source=typeof(Yak).Assembly.GetManifestResourceStream("speech_runtime.py"))using(var output=File.Create(script)){if(source==null)throw new FileNotFoundException();source.CopyTo(output);}
         var path=Path.Combine(home,"speech-request-"+Guid.NewGuid().ToString("N")+".json");
-        var values=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(json.Serialize(request));values["root"]=root;
+        var values=requested;values["root"]=root;
         File.WriteAllText(path,json.Serialize(values));
         try{return await Task.Run(delegate {
             using(var process=Process.Start(new ProcessStartInfo(python,"\""+script+"\" --request \""+path+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=root})){

@@ -10,6 +10,19 @@ def main():
     request_file=Path(sys.argv[2]).resolve()
     request=json.loads(request_file.read_text(encoding="utf-8"))
     root=Path(request["root"]).resolve()
+    if request.get("external_models"):
+        from faster_whisper import WhisperModel
+        language=request["language"]
+        if language=="he":
+            source=root/"models"/"ivrit-large-v3-turbo"
+        else:
+            snapshots=root/"models"/"whisper"/"models--Systran--faster-whisper-small"/"snapshots"
+            source=next((p for p in sorted(snapshots.iterdir()) if (p/"model.bin").is_file()),None)
+        if source is None or not (source/"model.bin").is_file():raise RuntimeError("whisper_model_missing")
+        recognizer=WhisperModel(str(source),device="cpu",compute_type="int8",local_files_only=True)
+        segments,_=recognizer.transcribe(request["audio"],language=language,vad_filter=True,beam_size=5)
+        print(json.dumps({"text":" ".join(s.text.strip() for s in segments)},ensure_ascii=False))
+        return
     engine=root/"engine"
     voice=engine/".tools"/"voice"
     if not (voice/"venv"/"Scripts"/"python.exe").is_file():

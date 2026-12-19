@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 88 · 2026-12-19 · Local Whisper folder
+
+Goal: enable testing copied local Whisper models with Hebrew priority. Base: alpha.87, b0fa4ec. VoiceOptions.cs adds a saved local model folder; speech_runtime.py uses its dedicated runtime and Hebrew turbo model or multilingual small for Russian and English. Hebrew model loaded successfully on CPU. Voice catalog integration, independent speech synthesis, microphone acceptance and customer installation remain pending. Next: test microphone and implement voice selection and synthesis.
+
 ## Alpha 87 · 2026-12-19 · Stable surprise during mouse movement
 
 Goal: keep the surprised mouth visible while the mouse moves after the configured delay. Base: alpha.86, a8c9aec. Motion.cs detects single-pixel movement, tolerates brief gaps between samples, removes the cursor distance limit, and aligns the timing values with their displayed labels. The existing return delay still controls when the expression clears after motion stops, with a short sampling tolerance. build.cmd passed, including language validation; installation and owner visual acceptance remain pending. Next: run the rebuilt EXE and verify sustained movement and return timing.

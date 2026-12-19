@@ -710,3 +710,4 @@ animation.eyes|Show eye layer|Показать слой глаз
 animation.mouth|Show curious mouth|Показать любопытный рот
 animation.sleep|Preview sleep|Показать сон
 animation.readout|Pose: {0} · gaze: {1}, {2} · asleep: {3} · mouth: {4}|Поза: {0} · взгляд: {1}, {2} · сон: {3} · рот: {4}
+speech.local_models_folder|Local Whisper models and runtime folder|Папка локальных моделей и среды Whisper
