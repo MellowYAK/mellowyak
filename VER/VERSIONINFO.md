@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 85 · 2026-12-19 · Resume saved chats
+
+Goal: reopen a conversation from history by double-click and continue with its ID and recent context. Base: alpha.84, bf2eea1. Chat.cs, Companion.cs, runtime_yak.py, languages.txt and version records updated. Selected-item design and continuation cue improved. Windows build and owner acceptance pending.
+
 ## Alpha 84 · 2026-12-19 · Conversation history browser
 
 Goal: expose saved local conversations with previews and complete dialogue. Base: alpha.83, 13cec32. Chat.cs, Companion.cs, runtime_yak.py, languages.txt and version records updated. Windows build and owner acceptance pending; legacy turns lack conversation IDs.

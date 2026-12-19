@@ -642,7 +642,9 @@ def session_context(req):
         if targets and targets[0]:
             result.append(dict(kind="last_unique_process",data=targets[0],authorization=False,requires_fresh_lookup=True))
         for turn,kind,payload in rows:
-            if kind in ("observation","terminal") and req.get("provider") and not req.get("shareResults"):
+            if kind=="observation" and req.get("provider") and not req.get("shareResults"):
+                continue
+            if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
                 continue
             record=json.loads(payload)
             cap=min(budget, max(220,min(1000,budget//3)))
@@ -5638,14 +5640,16 @@ def utility(req,emit,read):
             ids=c.execute("SELECT conversation,MAX(id) FROM agent_events WHERE kind IN ('user','terminal') GROUP BY conversation ORDER BY MAX(id) DESC LIMIT 80").fetchall()
             for conv,_ in ids:
                 entries=[]
-                for stamp,kind,payload in c.execute("SELECT stamp,kind,payload FROM agent_events WHERE conversation=? AND kind IN ('user','terminal') ORDER BY id LIMIT 160",(conv,)):
+                first_row=c.execute("SELECT payload FROM agent_events WHERE conversation=? AND kind='user' ORDER BY id LIMIT 1",(conv,)).fetchone()
+                for stamp,kind,payload in reversed(c.execute("SELECT stamp,kind,payload FROM agent_events WHERE conversation=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT 160",(conv,)).fetchall()):
                     try:detail=json.loads(payload)
                     except (TypeError,ValueError):continue
                     body=detail.get("text","")
                     if not isinstance(body,str) or not body.strip():continue
                     entries.append(dict(role=kind,text=body[:16000],stamp=stamp))
                 if entries:
-                    first=next((e["text"] for e in entries if e["role"]=="user"),entries[0]["text"])
+                    try:first=json.loads(first_row[0]).get("text","") if first_row else entries[0]["text"]
+                    except (TypeError,ValueError):first=entries[0]["text"]
                     conversations.append(dict(id=conv,title=first[:140],preview=entries[-1]["text"][:240],stamp=entries[-1]["stamp"],entries=entries))
         return json.dumps(conversations,ensure_ascii=False)
     if mode=="history":

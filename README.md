@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.84
+# Hey Yak · Windows companion · 0.1.0-alpha.85
+
+## Alpha 85 · 2026-12-19 · Resume a saved conversation
+
+Double-click a history item or use Continue this chat to reopen its messages in the active chat. The same conversation ID is used for later messages so bounded local context can continue. The selected item is clearer and the history window explains the action. Recent messages are shown for long conversations. Owner runtime acceptance remains pending.
 
 ## Alpha 84 · 2026-12-19 · Conversation history browser
 

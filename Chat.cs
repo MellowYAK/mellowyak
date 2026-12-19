@@ -22,6 +22,7 @@ sealed partial class Yak {
     readonly DispatcherTimer dismiss=new DispatcherTimer {Interval=TimeSpan.FromSeconds(9)};
     TextBlock pendingText;
     string document="",photo="",usage="",conversation=Guid.NewGuid().ToString("N");
+    bool resumedChat;
     string KeyPath(int id){return Path.Combine(home,"provider-"+id+".bin");}
     byte[] Entropy(int id){return Encoding.UTF8.GetBytes("HeyYak/provider/"+id);}
     string ReadKey(int id){
@@ -286,7 +287,7 @@ sealed partial class Yak {
     void NewChat(){
         if(child!=null || speech!=null || openingMic)return;
         thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;
-        ResetContext();conversation=Guid.NewGuid().ToString("N");Open();ShowTools(false);status.Text="";
+        ResetContext();conversation=Guid.NewGuid().ToString("N");resumedChat=false;Open();ShowTools(false);status.Text="";
     }
     void MenuAction(ContextMenu menu,string key,Action action){
         var entry=new MenuItem {Header=L(key)};
@@ -312,13 +313,28 @@ sealed partial class Yak {
     }
     readonly CheckBox useNotes=Option("notes.use");
     void Archive(){ShowChatHistory();}
+    void ResumeChat(HistoryConversation selected){
+        if(selected==null || String.IsNullOrWhiteSpace(selected.id))return;
+        ResetContext();conversation=selected.id;resumedChat=true;
+        thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;pendingText=null;bubble.IsOpen=false;
+        foreach(var entry in selected.entries ?? new HistoryEntry[0]){
+            if(entry.role=="user"){Turn(L("chat.you"),entry.text,true);RememberGoal(entry.text);}
+            else if(entry.role=="terminal")Turn(L("app.name"),entry.text,false);
+        }
+        Open();ShowTools(false);status.Text="";feed.ScrollToEnd();input.Focus();
+    }
     void ShowChatHistory(){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         StopWake();showingSetup=true;
         var win=new Window {Owner=this,Title=L("ui.history"),Width=790,Height=590,MinWidth=620,MinHeight=430,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
+        HistoryConversation resume=null;
         var root=new DockPanel {Margin=new Thickness(16)};win.Content=root;
         var heading=new TextBlock {Text=L("ui.history"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("#143952"),Margin=new Thickness(2,0,0,12)};
         DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
+        var hint=new TextBlock {Text=L("history.open_hint"),Foreground=Ink("#527481"),Margin=new Thickness(2,0,0,12)};
+        DockPanel.SetDock(hint,Dock.Top);root.Children.Add(hint);
+        var continueButton=new Button {Content=L("history.continue"),Background=Ink("#008E83"),Foreground=Brushes.White,Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
+        DockPanel.SetDock(continueButton,Dock.Bottom);root.Children.Add(continueButton);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(270)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});root.Children.Add(columns);
         var list=new ListBox {Background=Brushes.Transparent,BorderThickness=new Thickness(0),Margin=new Thickness(0,0,12,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
         Grid.SetColumn(list,0);columns.Children.Add(list);
@@ -339,7 +355,18 @@ sealed partial class Yak {
             }
             previewScroll.ScrollToTop();
         };
-        list.SelectionChanged+=delegate {var item=list.SelectedItem as ListBoxItem;show(item==null?null:item.Tag as HistoryConversation);};
+        list.SelectionChanged+=delegate {
+            var item=list.SelectedItem as ListBoxItem;continueButton.IsEnabled=item!=null;
+            foreach(ListBoxItem row in list.Items){var frame=row.Content as Border;if(frame==null)continue;frame.BorderBrush=Ink(row==item?"#008E83":"#D4E4E9");frame.BorderThickness=new Thickness(row==item?2:1);frame.Background=Ink(row==item?"#E7F5F2":"#FFFFFF");}
+            show(item==null?null:item.Tag as HistoryConversation);
+        };
+        Action continueSelected=delegate {var item=list.SelectedItem as ListBoxItem;if(item==null)return;resume=item.Tag as HistoryConversation;win.Close();};
+        continueButton.Click+=delegate {continueSelected();};
+        list.MouseDoubleClick+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){
+            var node=e.OriginalSource as DependencyObject;
+            while(node!=null && !(node is ListBoxItem))node=VisualTreeHelper.GetParent(node);
+            if(node is ListBoxItem)continueSelected();
+        };
         win.Loaded+=async delegate {
             previewPanel.Children.Add(new TextBlock {Text=L("task.wait"),Margin=new Thickness(12)});
             try{
@@ -358,6 +385,7 @@ sealed partial class Yak {
             }catch(Exception){previewPanel.Children.Clear();previewPanel.Children.Add(new TextBlock {Text=L("chat.failed"),Margin=new Thickness(12)});}
         };
         try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
+        if(resume!=null)ResumeChat(resume);
     }
     void ManageArchive(bool notes){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;

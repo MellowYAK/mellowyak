@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 85 · 2026-12-19 · History continuation
+
+Goal: double-click a saved chat to restore visible messages and continue with its conversation ID. Base: alpha.84, bf2eea1. Chat.cs, Companion.cs, runtime_yak.py and languages.txt implement the resumed flow and clearer selection. Compiler and owner acceptance pending.
+
 ## Alpha 84 · 2026-12-19 · Local conversation history
 
 Goal: browse grouped chat history from the application with previews. Base: alpha.83, 13cec32. runtime_yak.py reads bounded agent_events dialogue; Chat.cs presents grouped conversations; Companion.cs adds access in chat toolbar. Compiler and owner acceptance pending.
