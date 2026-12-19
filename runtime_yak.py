@@ -277,7 +277,7 @@ def export_conversation(req):
         with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
             z.writestr("timeline.jsonl",lines([entry for _,entry in sorted(timeline,key=lambda pair:pair[0])]))
             z.writestr("events.jsonl",lines([{k:e[k] for k in ("turn","stamp","kind")} for e in events]))
-            z.writestr("status.json",dump(dict(version="0.1.0-alpha.49",incomplete_turns=incomplete)))
+            z.writestr("status.json",dump(dict(version="0.1.0-alpha.50",incomplete_turns=incomplete)))
     elif mode=="support":
         with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
             z.writestr("conversation.md",md)
@@ -287,7 +287,7 @@ def export_conversation(req):
             for filename,kinds in groups.items():
                 z.writestr(filename+".jsonl",lines([e for e in events if e["kind"] in kinds]))
             z.writestr("task_state.json",dump(dict(incomplete_turns=incomplete,states=[e for e in events if e["kind"]=="task_state"])))
-            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.49",retention_days=30,redaction="best effort; inspect before sharing")))
+            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.50",retention_days=30,redaction="best effort; inspect before sharing")))
     else:
         raise ValueError("Export mode")
     return str(path)
@@ -3299,7 +3299,7 @@ def desktop_tool(req,name,args):
         verify_native(name[4:],args,value)
         return text_result(value)
     if name=="yak.run_shell":
-        return run_command(args)
+        return run_command(args,req)
     if name.startswith("yak.terminal_"):
         return terminal_tool(req,name,args)
     if name.startswith("yak.browser_"):
@@ -4046,7 +4046,8 @@ def scheduled_skill(ident):
         tmp.replace(root/(ident+".status.json"))
 
 
-def run_command(args):
+def run_command(args,req):
+    req["_shell_started"]=False
     # Adapted from hub/development/commands.py and hub/shell_commands.py.
     import tempfile
     import subprocess
@@ -4084,6 +4085,7 @@ def run_command(args):
             diagnostic("shell_start",shell=shell,timeout=timeout)
             process=subprocess.Popen(argv,cwd=cwd,env=shell_environment(),stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
                                      creationflags=subprocess.CREATE_NO_WINDOW)
+            req["_shell_started"]=True
             try:
                 diagnostic("shell_spawn",child=process.pid)
                 code=process.wait(timeout)
@@ -4173,7 +4175,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.49"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.50"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4512,7 +4514,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.49"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.50"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -4558,7 +4560,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.49"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.50"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -4613,7 +4615,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.49"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.50"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -4728,7 +4730,10 @@ def capabilities(req):
 
 
 def mcp(req,method,params,emit,read):
-    if method=="call":req.pop("_native_receipt",None)
+    if method=="call":
+        req.pop("_native_receipt",None)
+        req.pop("_shell_preflight_failed",None)
+        req.pop("_shell_started",None)
     catalog=capabilities(req)
     if method=="list":
         if req["mode"]=="chat":
@@ -4863,11 +4868,21 @@ def mcp(req,method,params,emit,read):
                 if current!=browser_preview:
                     raise ValueError("Browser review changed")
             except Exception:
-                if mutation:log_effect(token,"MCP","cancelled")
+                if mutation:
+                    log_effect(token,"MCP","cancelled")
+                    emit("receipt","MCP")
                 raise
         if browser_preview is not None and "plan" in browser_preview and name[4:] in {"archive_pack","archive_unpack","folder_copy","service_bundle_control","service_bundle_status"}:
             req["_approved_plan"]=browser_preview["plan"]
-        result=desktop_tool(req,name,args)
+        try:
+            result=desktop_tool(req,name,args)
+        except Exception:
+            if name=="yak.run_shell" and req.get("_shell_started") is False:
+                log_effect(token,"MCP","cancelled")
+                req["_shell_preflight_failed"]=True
+                diagnostic("shell_not_started")
+                emit("receipt","MCP")
+            raise
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
@@ -5322,8 +5337,17 @@ def unresolved():
 
 def describe(row):
     key,stamp,op,task,step=row
-    return tr("review.entry",time.strftime("%Y-%m-%d %H:%M",time.localtime(stamp)),
-              (task or key)[:10],step or 1,tr("action."+op))
+    label=tr("action."+op)
+    if op=="MCP" and task:
+        try:
+            with db() as c:
+                event=c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='tool_call' AND stamp<? ORDER BY id DESC LIMIT 1",(task,stamp+1)).fetchone()
+            if event:
+                name=json.loads(event[0]).get("name")
+                if isinstance(name,str) and name.startswith("yak.") and len(name)<80:label=name
+        except (ValueError,sqlite3.Error,TypeError,AttributeError):pass
+    return tr("review.entry",time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(stamp)),
+              (task or key)[:10],step or 1,label)
 
 def review_next(emit,read):
     rows=unresolved()

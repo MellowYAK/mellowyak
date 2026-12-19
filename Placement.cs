@@ -31,7 +31,7 @@ sealed partial class Yak {
         var screen=Forms.Screen.PrimaryScreen;
         foreach(var s in Forms.Screen.AllScreens)if(s.DeviceName==monitorName)screen=s;
         var area=Area(screen);
-        ((ScrollViewer)card.Child).MaxHeight=Math.Max(90,area.Height-152*zoom.ScaleY-48);
+        FitCard(area.Height-152*zoom.ScaleY-48);
         Left=Math.Max(area.Left,area.Right-ActualWidth-marginX);
         Top=Math.Max(area.Top,area.Bottom-ActualHeight-marginY);
     }

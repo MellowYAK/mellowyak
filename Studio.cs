@@ -97,7 +97,6 @@ sealed partial class Yak {
         });
         var checks=Row();
         Add(checks,L("ready.check"),delegate { Execute("ready"); });
-        Add(checks,L("review.check"),delegate { Execute("review"); });
         settings.Children.Add(checks);
         try {
             string path=Path.Combine(home,"python-path.txt");

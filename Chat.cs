@@ -12,8 +12,8 @@ using System.Windows.Threading;
 
 sealed partial class Yak {
     readonly StackPanel thread=new StackPanel();
-    readonly ScrollViewer feed=new ScrollViewer {MaxHeight=215,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-    readonly TextBlock fileLabel=new TextBlock {MaxWidth=160,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+    readonly ScrollViewer feed=new ScrollViewer {Margin=new Thickness(0,6,0,0),HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    readonly TextBlock fileLabel=new TextBlock {MaxWidth=112,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
     readonly ComboBox tone=new ComboBox {ItemsSource=new[]{L("chat.normal"),L("chat.pro"),L("chat.warm"),L("chat.fun"),L("chat.short")},SelectedIndex=0};
     readonly CheckBox preview=Option("chat.preview");
     readonly ComboBox intentSearch=new ComboBox {ItemsSource=new[]{L("intent.off"),L("intent.manual"),L("intent.auto"),L("intent.research")},SelectedIndex=0};
@@ -175,13 +175,14 @@ sealed partial class Yak {
         }catch(Exception){Detach();status.Text=L("chat.badFile");}
     }
     TextBlock Turn(string name,string text,bool user){
-        var line=new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap,Foreground=user?Brushes.White:Ink("#173B40")};
+        var line=new TextBlock {Text=DisplayMessage(text),TextWrapping=TextWrapping.Wrap,Foreground=user?Brushes.White:Ink("#173B40")};
+        AutoDirection(line);line.FontSize=15;
         var stack=new StackPanel();
         stack.Children.Add(new TextBlock {Text=name,FontWeight=FontWeights.Bold,TextWrapping=TextWrapping.Wrap,Foreground=line.Foreground,Margin=new Thickness(0,0,0,4)});
         stack.Children.Add(line);
         thread.Children.Add(new Border {Child=stack,CornerRadius=new CornerRadius(14),Padding=new Thickness(12,8,12,8),
             Margin=new Thickness(3),MaxWidth=310,HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left,
-            Background=user?Ink("#14605A"):Brushes.White});
+            Background=user?Ink("#007F77"):Brushes.White});
         while(thread.Children.Count>60)thread.Children.RemoveAt(0);
         feed.ScrollToEnd();return line;
     }
@@ -263,7 +264,7 @@ sealed partial class Yak {
     }
     void EndChat(string answer){
         if(pendingText==null)return;
-        pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):answer+(usage==""?"":Environment.NewLine+usage);
+        pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):DisplayMessage(answer)+(usage==""?"":Environment.NewLine+usage);
         pendingText=null;feed.ScrollToEnd();
         if(answer==null)return;
         RememberGoal(currentGoal);currentGoal="";
@@ -278,7 +279,7 @@ sealed partial class Yak {
     void NewChat(){
         if(child!=null || speech!=null || openingMic)return;
         thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;
-        ResetContext();conversation=Guid.NewGuid().ToString("N");Open();status.Text=L("desktop.prompt");
+        ResetContext();conversation=Guid.NewGuid().ToString("N");Open();ShowTools(false);status.Text="";
     }
     void MenuAction(ContextMenu menu,string key,Action action){
         var entry=new MenuItem {Header=L(key)};
@@ -352,15 +353,23 @@ sealed partial class Yak {
         dismiss.Tick+=delegate {bubble.IsOpen=false;dismiss.Stop();};
         Closed+=delegate {dismiss.Stop();bubble.IsOpen=false;};
         IsVisibleChanged+=delegate {if(!IsVisible)bubble.IsOpen=false;};
-        feed.Content=thread;pane.Children.Add(feed);
-        var bar=Row();pane.Children.Add(bar);
-        Add(bar,L("chat.new"),NewChat);
-        Add(bar,L("chat.attach"),delegate {
+        feed.Content=thread;
+        var bar=footer;
+        Icon(Add(bar,L("chat.new"),NewChat),"glyph.new","chat.new");
+        var attachButton=Add(bar,L("chat.attach"),delegate {
             if(child!=null)return;
             var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("chat.files")+"|*.txt;*.md;*.csv;*.json;*.png;*.jpg;*.jpeg;*.wav;*.mp3;*.ogg;*.flac"};
             if(pick.ShowDialog(this)==true)Attach(pick.FileName);
         });
-        bar.Children.Add(fileLabel);Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
+        Icon(attachButton,"glyph.attach","chat.attach");
+        bar.Children.Add(fileLabel);
+        var detachButton=Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
+        Icon(detachButton,"glyph.close","issue.closeFile");
+        detachButton.Visibility=Visibility.Collapsed;
+        var fileWatch=System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock));
+        EventHandler updateFile=delegate {detachButton.Visibility=fileLabel.Text.Length==0?Visibility.Collapsed:Visibility.Visible;};
+        fileWatch.AddValueChanged(fileLabel,updateFile);
+        Closed+=delegate {fileWatch.RemoveValueChanged(fileLabel,updateFile);};
         intentSearch.ToolTip=L("intent.search_notice");
         var advisorRow=Row();advisorRow.Children.Add(new TextBlock {Text=L("intent.search_mode"),VerticalAlignment=VerticalAlignment.Center});
         advisorRow.Children.Add(intentSearch);settings.Children.Add(advisorRow);
@@ -395,9 +404,9 @@ sealed partial class Yak {
         MenuAction(menu,"chat.new",NewChat);
         MenuAction(menu,"diag.export",ExportConversation);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
-        MenuAction(menu,"chat.capture",delegate {Open();targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
-        MenuAction(menu,"chat.tasks",delegate {Open();planPanel.IsExpanded=true;planPanel.BringIntoView();});
-        MenuAction(menu,"ui.settings",delegate {Open();settings.Visibility=Visibility.Visible;});
+        MenuAction(menu,"chat.capture",delegate {Open();ShowTools(true);targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
+        MenuAction(menu,"chat.tasks",delegate {Open();ShowTools(true);planPanel.IsExpanded=true;planPanel.BringIntoView();});
+        MenuAction(menu,"ui.settings",delegate {Open();ShowSettings();});
         MenuAction(menu,"ui.hide",HideIdle);
     }
 }

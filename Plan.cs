@@ -153,7 +153,7 @@ sealed partial class Yak {
         Add(planCommands,L("plan.run"),RunNext);
         Add(planReview,L("plan.done"),delegate {ResolveStep(true);});
         Add(planReview,L("plan.remaining"),delegate {ResolveStep(false);});
-        pane.Children.Add(planPanel);
+        workTools.Children.Add(planPanel);
         pauseStep=Add(pane,L("plan.pause"),Stop);
         pauseStep.Visibility=Visibility.Collapsed;
         try {plan=ReadPlan();ShowPlan();planPanel.IsExpanded=plan.Steps.Count>0;}

@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 50 · 2026-12-19 · Chat and action recovery
+
+Source 0.1.0-alpha.50 on main includes Alpha 49 (fac1ddf72c3481d9e143a55f8f1c474435b56bdc). The conversation, settings and window tools share the center of the card. The composer stays below them. Enter adds a line, Ctrl+Enter sends, and Ctrl+Shift+Space switches writing direction until the editor is cleared. Automatic direction uses the first letter. Mixed URL and path formatting is display-only. The composer grows up to eight lines depending on available height. The last error stays available after the animation ends. Settings opens with Read only and Review actions. Review an uncertain effect against the original target before marking its outcome.
+
+IN_PROGRESS. Companion.cs, Chat.cs, Placement.cs, Studio.cs, Plan.cs and languages.txt implement the layout, keyboard controls and error access. worker.py and runtime_yak.py distinguish known shell startup failures from unconfirmed execution and include tool and task metadata. Prior unknown effects are preserved. The original runtime failure has not been reproduced. Source inspection only. Owner builds main using YakCompiler. Windows execution, installation, mixed-direction rendering and acceptance remain unverified. Next confirm long input, URL punctuation, review access and the outcome of the previously interrupted action on the owner build.
+
+
 ## Alpha 49 · 2026-12-19 · Independent execution and verification
 
 Development source 0.1.0-alpha.49 on executor-alpha-49, based on main ede3af849e9ee92513a8de6041b22d9ec8b6f185. Owner evaluation of Alpha 48 remains separate. This branch maps the 12 donor skill families into discoverable native operations. The runtime adds directory ranking, verified folder copies, ZIP trees, configured service bundles and local visual localization. Direct calls and chat share postcondition checks for supported file, process, service and Git operations. Chat can request a distinct observation if evidence is insufficient.
@@ -28,7 +35,7 @@ Companion.cs and languages.txt track approval delivery, stage timeouts and failu
 IN_PROGRESS. MellowCodex source 266fa04f809193a3c7c68d4f12d62576fb6612d7. MIGRATION.tsv tracks reviewed registrations and skill families, including partial equivalents and outstanding ports. Earlier focused checks covered selected file, document and port operations. The reported previous trace ended at commandReview with no recorded effect. Cause unconfirmed. Final IPC changes have not been run. Owner builds with YakCompiler. Windows build, installation and acceptance pending. Next correlate run_once, control_received, approvalAck, dispatch, receipt and independent verification in an owner build. Continue the outstanding inventory and contract gaps.
 
 
-Date: 2026-12-19. Branch: executor-alpha-49. Development source: 0.1.0-alpha.49. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.50. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 

@@ -511,3 +511,29 @@ catalog.matches|{0} of {1} models match. Clear search to show all.|Найден�
 trace.timeout|Worker timed out. Last stage|Время ожидания истекло. Последний этап
 trace.await|Waiting for the worker to acknowledge approval…|Ожидаю подтверждения от исполнителя…
 diag.folder|Open execution logs|Открыть журнал выполнения
+compose.hint|Enter starts a new line. Ctrl+Enter sends.|Enter — новая строка. Ctrl+Enter — отправить.
+compose.send|Send (Ctrl+Enter)|Отправить (Ctrl+Enter)
+issue.dismiss|Dismiss|Скрыть
+issue.hint|Read only prevents changes. Review actions lets you resolve an earlier action whose outcome is unknown.|Режим чтения запрещает изменения. Проверьте действия, если результат предыдущей операции неизвестен.
+issue.tool|{0} · {1} · task {2}|{0} · {1} · задача {2}
+issue.notStarted|The command did not start. No changes were made by this command.|Команда не запустилась и не внесла изменений.
+issue.closeFile|Remove attachment|Убрать вложение
+issue.activity|Activity and window tools|Действия и окна
+issue.access|Access and actions|Доступ и действия
+issue.appearance|Appearance and voice|Внешний вид и голос
+issue.advanced|Advanced settings|Дополнительные настройки
+issue.provider|Provider and model|Провайдер и модель
+issue.direction|Switch writing direction (Ctrl+Shift+Space)|Сменить направление текста (Ctrl+Shift+Пробел)
+glyph.mic||
+glyph.send||
+glyph.settings||
+glyph.down||
+glyph.tools||
+glyph.new||
+glyph.attach||
+glyph.close||
+glyph.tray||
+glyph.stop||
+glyph.back||
+glyph.direction||
+compose.shortcut|Ctrl+Enter|Ctrl+Enter

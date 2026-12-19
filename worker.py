@@ -1122,7 +1122,11 @@ def tool_turn(req,choice):
         raise
     except Exception as exc:
         rt.trace("error",{"where":"tool_turn","type":type(exc).__name__})
-        emit("providerError",rt.tr("bridge.error"))
+        where=req.get("_active_tool","MCP")
+        reason=rt.tr("issue.notStarted") if req.get("_shell_preflight_failed") else rt.tr("bridge.error")
+        detail=rt.tr("issue.tool",where,type(exc).__name__,rt.task_id[:10])
+        if rt.unresolved():detail+="\n"+rt.tr("review.blocked")
+        emit("providerError",reason+"\n"+detail)
 
 
 def structured_object(raw):
@@ -1211,6 +1215,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         if name not in catalog:
             emit("providerError",rt.tr("bridge.unknown"))
             return
+        req["_active_tool"]=name
         emit("toolStep",name)
         item=rt.mcp(req,"describe",dict(name=name),emit,read)
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
@@ -1246,7 +1251,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         except Exception as exc:
             rt.trace("error",{"where":"tool","name":name,"type":type(exc).__name__})
             # Any unknown effect, denied approval or policy is a hard stop; never replay it.
-            if rt.unresolved() or isinstance(exc,PermissionError) or str(exc)=="Approval":
+            if req.get("_shell_preflight_failed") or rt.unresolved() or isinstance(exc,PermissionError) or str(exc)=="Approval":
                 raise
             result=type(exc).__name__+": "+str(exc)[:500]
             failed=True

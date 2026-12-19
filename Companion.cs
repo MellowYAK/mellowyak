@@ -49,8 +49,8 @@ sealed partial class Yak : Window {
     readonly TextBox input = new TextBox(), model = new TextBox { Text="qwen2.5:7b" };
     readonly ComboBox windows = new ComboBox { Margin=new Thickness(3) };
     readonly TextBlock status = new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(5) };
-    readonly Border card = new Border { Background=Ink("#FFF9EF"), CornerRadius=new CornerRadius(20),
-        Padding=new Thickness(12), Width=402, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
+    readonly Border card = new Border { Background=Ink("#F5FAFD"), CornerRadius=new CornerRadius(24),
+        Padding=new Thickness(12), Width=420, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     readonly JavaScriptSerializer json = new JavaScriptSerializer {MaxJsonLength=12582912};
     Process child,warmCore;
@@ -109,10 +109,210 @@ sealed partial class Yak : Window {
         new[]{0}, new[]{4,4,5,5,5,6,5,4,7,7}, new[]{11,11,11,9,9,11},
         new[]{8,9,10,9,8,10,9,11}, new[]{5,5,7,7}, new[]{19}, new[]{12,13,14,15}, new[]{1}
     };
+    readonly DockPanel shellView=new DockPanel();
+    readonly Grid pages=new Grid();
+    readonly StackPanel workTools=new StackPanel();
+    readonly ScrollViewer toolPage=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Visibility=Visibility.Collapsed};
+    readonly ScrollViewer settingsPage=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    readonly StackPanel alerts=Row();
+    readonly StackPanel footer=Row();
+    readonly TextBlock modeLabel=new TextBlock {VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216"),Margin=new Thickness(4)};
+    string failureText="";
+    Button detailsButton,reviewButton,gear,toolsButton;
+    static bool RightToLeftText(string value){
+        foreach(char c in value??""){
+            if(!Char.IsLetter(c))continue;
+            var bidi=System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c);
+            if(bidi==System.Globalization.UnicodeCategory.ModifierLetter)continue;
+            return (c>=0x590 && c<=0x8ff) || (c>=0xfb1d && c<=0xfdff) || (c>=0xfe70 && c<=0xfefc);
+        }
+        return false;
+    }
+    static string DisplayMessage(string value){
+        if(!RightToLeftText(value))return value;
+        // Keep trailing path separators and URL punctuation with the Latin run.
+        // The original editor text, model payload and stored conversation stay untouched.
+        return System.Text.RegularExpressions.Regex.Replace(value,@"(?i)(?:https?://|[a-z]:\\|www\.)[^\s\u0590-\u08ff]+|[a-z]:\\|[a-z0-9_.+-]+@[a-z0-9_.-]+",delegate(System.Text.RegularExpressions.Match m){
+            return "\u200e"+m.Value+"\u200e";
+        });
+    }
+    static void Direction(FrameworkElement control,string value){
+        var dir=RightToLeftText(value)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
+        if(control.FlowDirection!=dir)control.FlowDirection=dir;
+    }
+    sealed class MessageDirection:System.Windows.Data.IValueConverter {
+        public object Convert(object value,Type type,object parameter,System.Globalization.CultureInfo culture){
+            return RightToLeftText(value as string)?System.Windows.FlowDirection.RightToLeft:System.Windows.FlowDirection.LeftToRight;
+        }
+        public object ConvertBack(object value,Type type,object parameter,System.Globalization.CultureInfo culture){
+            return System.Windows.Data.Binding.DoNothing;
+        }
+    }
+    static void AutoDirection(TextBlock line){
+        line.SetBinding(FrameworkElement.FlowDirectionProperty,new System.Windows.Data.Binding("Text"){Source=line,Converter=new MessageDirection()});
+    }
+    static void Icon(Button button,string key,string hint){
+        button.Content=L(key);button.ToolTip=L(hint);
+        System.Windows.Automation.AutomationProperties.SetName(button,L(hint));
+        RoundButton(button);button.FontFamily=new FontFamily("Segoe MDL2 Assets");
+        button.Width=34;button.Height=34;button.FontSize=16;
+        button.Padding=new Thickness(0);button.Background=Brushes.Transparent;button.Foreground=Ink("#086B67");
+    }
+    static void RoundButton(Button button){
+        var border=new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));
+        border.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
+        var content=new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
+        content.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+        border.AppendChild(content);
+        button.Template=new ControlTemplate(typeof(Button)){VisualTree=border};
+        button.Cursor=System.Windows.Input.Cursors.Hand;
+        button.MouseEnter+=delegate {button.Opacity=.72;};
+        button.MouseLeave+=delegate {button.Opacity=button.IsEnabled?1:.42;};
+        button.IsEnabledChanged+=delegate {button.Opacity=button.IsEnabled?1:.42;};
+    }
+    void FitCard(double available){
+        shellView.Height=Math.Min(570,Math.Max(270,available));
+        input.MinLines=available<380?2:3;
+        input.MaxLines=available<380?3:available<480?5:8;
+    }
+    void ShowTools(bool show){
+        settings.Visibility=Visibility.Collapsed;
+        toolPage.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        if(show)toolPage.ScrollToTop();
+    }
+    void ShowSettings(){
+        toolPage.Visibility=Visibility.Collapsed;
+        settings.Visibility=Visibility.Visible;
+        settingsPage.ScrollToTop();
+    }
+    void RefreshPages(){
+        bool prefs=settings.Visibility==Visibility.Visible;
+        if(prefs)toolPage.Visibility=Visibility.Collapsed;
+        settingsPage.Visibility=prefs?Visibility.Visible:Visibility.Collapsed;
+        bool tools=toolPage.Visibility==Visibility.Visible;
+        feed.Visibility=prefs||tools?Visibility.Collapsed:Visibility.Visible;
+        footer.Visibility=prefs?Visibility.Collapsed:Visibility.Visible;
+        gear.Content=L(prefs?"glyph.back":"glyph.settings");
+        toolsButton.Content=L(tools?"glyph.back":"glyph.tools");
+        gear.ToolTip=L(prefs?"desktop.chat":"ui.settings");
+        toolsButton.ToolTip=L(tools?"desktop.chat":"issue.activity");
+    }
+    void RememberFailure(string message){
+        failureText=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"  ·  "+workerPhase+Environment.NewLine+message;
+        detailsButton.Visibility=Visibility.Visible;
+        if(approved || workerPhase=="blocked" || message.Contains(L("review.blocked")))reviewButton.Visibility=Visibility.Visible;
+        UpdateBadge(false);
+    }
+    void ShowFailure(){
+        if(failureText.Length==0)return;
+        var dialog=new Window {Title=L("desktop.error"),Owner=this,Width=Math.Min(480,SystemParameters.WorkArea.Width),Height=Math.Min(340,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var body=new DockPanel {Margin=new Thickness(14)};
+        var actions=Row();DockPanel.SetDock(actions,Dock.Bottom);body.Children.Add(actions);
+        Add(actions,L("review.check"),delegate {dialog.Close();if(child==null)Execute("review");}).IsEnabled=child==null;
+        Add(actions,L("diag.export"),delegate {dialog.Close();ExportConversation();}).IsEnabled=child==null;
+        Add(actions,L("issue.dismiss"),delegate {failureText="";detailsButton.Visibility=Visibility.Collapsed;unread=null;dialog.Close();UpdateBadge(false);});
+        var detail=new TextBox {Text=failureText,TextWrapping=TextWrapping.Wrap,IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(10),BorderThickness=new Thickness(0)};
+        Direction(detail,failureText);body.Children.Add(detail);dialog.Content=body;dialog.ShowDialog();
+    }
+    bool manualDirection;
+    void SwitchDirection(){
+        manualDirection=true;
+        input.FlowDirection=input.FlowDirection==FlowDirection.LeftToRight?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
+        input.Focus();
+    }
+    static Expander Section(string key,StackPanel content,bool expanded){
+        return new Expander {Header=new TextBlock {Text=L(key),FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952")},Content=content,IsExpanded=expanded,Margin=new Thickness(5,8,5,4)};
+    }
+    void GroupSettings(){
+        var providerGroup=new StackPanel();
+        var accessGroup=new StackPanel();
+        var displayGroup=new StackPanel();
+        var extraGroup=new StackPanel();
+        var items=new UIElement[settings.Children.Count];
+        settings.Children.CopyTo(items,0);
+        settings.Children.Clear();
+        foreach(var item in items){
+            var label=item as TextBlock;
+            var button=item as Button;
+            if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
+            else if(item==askCloud || item==askActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
+            else if(item==voice || item==quiet || item==tone || item==preview || item==locale || item==classic || item==sizeControl || item==autoRest || item==wakeWord || (label!=null && (label.Text==L("voice.label") || label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
+            else if(button!=null && Object.Equals(button.Content,L("ui.save")))settings.Children.Add(item);
+            else extraGroup.Children.Add(item);
+        }
+        settings.Children.Insert(0,Section("issue.access",accessGroup,false));
+        settings.Children.Insert(0,Section("issue.provider",providerGroup,true));
+        settings.Children.Insert(2,Section("issue.appearance",displayGroup,false));
+        settings.Children.Add(Section("issue.advanced",extraGroup,false));
+    }
+    void ComposeCard(){
+        GroupSettings();
+        toolPage.Content=workTools;
+        settingsPage.Content=settings;
+        pages.Children.Add(feed);pages.Children.Add(toolPage);pages.Children.Add(settingsPage);
+        DockPanel.SetDock(pane,Dock.Bottom);shellView.Children.Add(pane);shellView.Children.Add(pages);
+        settings.Visibility=Visibility.Collapsed;
+        var watch=System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty,typeof(UIElement));
+        EventHandler refresh=delegate {RefreshPages();};
+        watch.AddValueChanged(settings,refresh);watch.AddValueChanged(toolPage,refresh);
+        Closed+=delegate {watch.RemoveValueChanged(settings,refresh);watch.RemoveValueChanged(toolPage,refresh);};
+        var access=Row();access.Children.Add(readOnlyMode);
+        Add(access,L("review.check"),delegate {Execute("review");});
+        settings.Children.Insert(0,access);
+        settings.Children.Insert(1,new TextBlock {Text=L("issue.hint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#526577")});
+        readOnlyMode.Checked+=delegate {modeLabel.Text=L("ui.read_only");};
+        readOnlyMode.Unchecked+=delegate {modeLabel.Text="";};
+        detailsButton=Add(alerts,L("desktop.error"),ShowFailure);
+        detailsButton.Background=Ink("#995621");
+        reviewButton=Add(alerts,L("review.check"),delegate {Execute("review");});
+        reviewButton.Visibility=detailsButton.Visibility=Visibility.Collapsed;
+        alerts.Children.Add(modeLabel);
+        pane.Children.Add(alerts);
+        pane.Children.Add(reviewRow);
+        pane.Children.Add(footer);
+        var editor=new DockPanel {LastChildFill=true};
+        DockPanel.SetDock(controls,Dock.Right);controls.VerticalAlignment=VerticalAlignment.Bottom;
+        editor.Children.Add(controls);editor.Children.Add(input);
+        pane.Children.Add(new Border {Child=editor,Background=Brushes.White,BorderBrush=Ink("#B9D8D9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(5),Margin=new Thickness(0,4,0,0)});
+        input.AcceptsReturn=true;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=0;
+        input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;input.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
+        input.BorderThickness=new Thickness(0);input.Padding=new Thickness(5,4,5,4);input.FontSize=15;
+        input.ToolTip=L("compose.hint");
+        input.TextChanged+=delegate {
+            if(input.Text.Length==0)manualDirection=false;
+            if(!manualDirection)Direction(input,input.Text);
+        };
+        Icon(Add(footer,L("issue.direction"),SwitchDirection),"glyph.direction","issue.direction");
+        footer.Children.Add(new TextBlock {Text=L("compose.shortcut"),FontSize=11,VerticalAlignment=VerticalAlignment.Center,Foreground=Ink("#516A78")});
+        input.PreviewKeyDown+=delegate(object sender,System.Windows.Input.KeyEventArgs e){
+            if(e.Key==System.Windows.Input.Key.Space && System.Windows.Input.Keyboard.Modifiers==(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift)){
+                e.Handled=true;if(!e.IsRepeat)SwitchDirection();return;
+            }
+            if(e.Key==System.Windows.Input.Key.Enter && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control)!=0){
+                e.Handled=true;if(!e.IsRepeat && send.IsEnabled)Run();
+            }
+        };
+        Icon(mic,"glyph.mic","ui.mic");Icon(send,"glyph.send","compose.send");
+        send.Background=Ink("#007F77");send.Foreground=Brushes.White;
+        Icon(stop,"glyph.stop","ui.stop");stop.Foreground=Ink("#AC4120");
+        stop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
+        stop.IsEnabledChanged+=delegate {stop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;};
+        controls.Children.Remove(accept);pane.Children.Insert(pane.Children.IndexOf(reviewRow),accept);
+        accept.Visibility=Visibility.Collapsed;
+        AutoDirection(status);
+        RefreshPages();FitCard(SystemParameters.WorkArea.Height-200);
+    }
     void State(Mood next,string message) {
+        if(detailsButton!=null && (next==Mood.Sigh || (next==Mood.Halt && message!=L("ui.stopped"))))RememberFailure(message);
         unread=card.IsVisible?null:next==Mood.Happy?"desktop.done":next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
-        mood=next; elapsed.Restart(); status.Text=message;
+        mood=next; elapsed.Restart(); status.Text=message==L("desktop.prompt")||message==L("desktop.done")?"":message;
+        if(reviewButton!=null)reviewButton.IsEnabled=child==null;
+        if(detailsButton!=null)detailsButton.IsEnabled=child==null;
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
+        if(footer!=null && detailsButton!=null)footer.IsEnabled=child==null;
         Draw();
         bool busy=child!=null || speech!=null || openingMic;
         if(pauseStep!=null)pauseStep.Visibility=executingStep!=null?Visibility.Visible:Visibility.Collapsed;
@@ -133,7 +333,7 @@ sealed partial class Yak : Window {
         var dock=Row(); dock.HorizontalAlignment=HorizontalAlignment.Right;
         var strip=Row(); badge.Child=strip; strip.Children.Add(badgeText);
         badgeText.Cursor=System.Windows.Input.Cursors.Hand;
-        badgeText.MouseLeftButtonUp+=delegate {Open();};
+        badgeText.MouseLeftButtonUp+=delegate {Open();if(failureText.Length>0 && child==null)ShowFailure();};
         compactStop=Add(strip,L("ui.stop"),Stop);
         compactStop.Background=Ink("#A54615");
         stop.IsEnabledChanged+=delegate {UpdateBadge(false);};
@@ -146,7 +346,7 @@ sealed partial class Yak : Window {
             mood==Mood.Work?"desktop.work":mood==Mood.Ask?"desktop.ask":
             mood==Mood.Happy?"desktop.done":mood==Mood.Sigh?"desktop.error":
             mood==Mood.Halt?"desktop.stop":"desktop.rest";
-        badgeText.Text=L(!speakingNow && unread!=null?unread:key);
+        badgeText.Text=L(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
         badge.Background=mood==Mood.Ask || mood==Mood.Sigh?Brushes.SaddleBrown:Brushes.DarkSlateGray;
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
@@ -200,14 +400,18 @@ sealed partial class Yak : Window {
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         var root=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right };
         model.FlowDirection=FlowDirection.LeftToRight;
-        Content=root; root.Children.Add(card); card.Child=new ScrollViewer {Content=pane,MaxHeight=Math.Max(225,SystemParameters.WorkArea.Height-265),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        var head=Row(); pane.Children.Add(head);
-        head.Children.Add(new TextBlock { Text=L("app.name"), FontSize=19, FontWeight=FontWeights.Bold, Margin=new Thickness(4,2,5,4) });
-        Add(head,L("ui.settings"),delegate { settings.Visibility=settings.IsVisible?Visibility.Collapsed:Visibility.Visible; });
-        Add(head,L("app.collapse"),delegate { if(mood!=Mood.Ask) card.Visibility=Visibility.Collapsed; });
-        Add(head,L("ui.tray"),HideIdle);
-        var connection=Add(pane,L("setup.open"),ShowSetup);
-        connection.Background=Ink("#164845");connection.FontSize=14;
+        Content=root;root.Children.Add(card);card.Child=shellView;
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
+        var head=Row();top.Children.Add(head);
+        head.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49"),Width=166,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)});
+        toolsButton=Add(head,L("desktop.tools"),delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});
+        Icon(toolsButton,"glyph.tools","issue.activity");
+        gear=Add(head,L("ui.settings"),delegate {if(settings.Visibility==Visibility.Visible)ShowTools(false);else ShowSettings();});
+        Icon(gear,"glyph.settings","ui.settings");
+        Icon(Add(head,L("app.collapse"),delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","app.collapse");
+        Icon(Add(head,L("ui.tray"),HideIdle),"glyph.tray","ui.tray");
+        var connection=Add(top,L("setup.open"),ShowSetup);
+        connection.Background=Ink("#E3F3F1");connection.Foreground=Ink("#175451");connection.FontSize=12;RoundButton(connection);
         Action refreshConnection=delegate {
             connection.Content=new TextBlock {Text=String.Format(L("desktop.connection"),provider.SelectedItem,
                 provider.SelectedIndex>0 && secret.Password.Length==0?L("desktop.key"):model.Text),
@@ -217,7 +421,7 @@ sealed partial class Yak : Window {
         model.TextChanged+=delegate {refreshConnection();};
         secret.PasswordChanged+=delegate {refreshConnection();};
         refreshConnection();
-        pane.Children.Add(new ScrollViewer { Content=settings,MaxHeight=255,VerticalScrollBarVisibility=ScrollBarVisibility.Auto }); settings.Visibility=Visibility.Collapsed;
+        settings.Visibility=Visibility.Collapsed;
         settings.Children.Add(new TextBlock { Text=L("provider.model") });
         settings.Children.Add(model);
         settings.Children.Add(new TextBlock { Text=L("locale.label") });
@@ -229,7 +433,7 @@ sealed partial class Yak : Window {
         var row=Row(); targetPanel.Children.Add(row);
         row.Children.Add(new TextBlock { Text=L("ui.choose_a_window"), Margin=new Thickness(4,6,12,3) });
         Add(row,L("ui.refresh"),RefreshTargets); targetPanel.Children.Add(windows);
-        var chatRow=Row(); chatRow.Children.Add(readOnlyMode);
+        var chatRow=Row();
         Add(chatRow,L("ui.chat_without_window"),delegate { Execute("chat"); });
         targetPanel.Children.Add(chatRow);
         targetPanel.Children.Add(new Expander {Header=L("goal.label"),Content=criterion,Margin=new Thickness(4),ToolTip=L("goal.help")});
@@ -244,27 +448,23 @@ sealed partial class Yak : Window {
         targetSection.Collapsed+=delegate(object sender,RoutedEventArgs e){
             if(e.OriginalSource==targetSection) windows.SelectedIndex=-1;
         };
-        pane.Children.Add(targetSection);
+        workTools.Children.Add(targetSection);
         windows.SelectionChanged+=delegate {
-            send.Content=L(windows.SelectedItem==null?"desktop.chat":"ui.send");
+            if(send!=null)send.ToolTip=L(windows.SelectedItem==null?"compose.send":"ui.send");
             if(child==null){criterion.Clear();tabList.ItemsSource=null;} };
         Add(reviewRow,L("review.yes"),delegate { RecordOutcome("observed"); });
         Add(reviewRow,L("review.no"),delegate { RecordOutcome("absent"); });
-        pane.Children.Add(activity); ChatPanel();
-        pane.Children.Add(new ScrollViewer { Content=status, MaxHeight=150, VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
-        input.Padding=new Thickness(7); input.Margin=new Thickness(3); input.MaxLength=1600;
-        input.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
-            if(e.Key==System.Windows.Input.Key.Enter && send.IsEnabled) Run();
-        };
+        workTools.Children.Add(activity);ChatPanel();
+        pane.Children.Add(new ScrollViewer {Content=status,MaxHeight=76,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        status.FontSize=12;status.Foreground=Ink("#415D70");
         InitPlan();
-        pane.Children.Add(reviewRow); pane.Children.Add(input); pane.Children.Add(controls);
         mic=Add(controls,L("ui.mic"),Listen); send=Add(controls,L("desktop.chat"),Run);
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
         pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); 
         pet.ToolTip=L("desktop.tip");
         LayoutControls();
         
-        Desktop(root); Interaction(); Extras(); SetupEntry();
+        Desktop(root); Interaction(); Extras(); SetupEntry(); ComposeCard();
         SizeChanged+=delegate { Anchor(); };
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
@@ -283,7 +483,7 @@ sealed partial class Yak : Window {
                 try {
                     Directory.CreateDirectory(home);
                     var file=Path.Combine(home,"ready-"+nonce.ToString("N")+".txt");
-                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.49");
+                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.50");
                     File.Move(file+".tmp",file);
                 } catch(Exception){HostLog("handshake_failed");}
             }
@@ -345,9 +545,9 @@ sealed partial class Yak : Window {
     void Finish(Mood next,string message) {
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         HostLog("finish_"+next.ToString());
-        if(approved && next!=Mood.Happy) message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");
+        if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
         if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
-            pendingText.Text=message;pendingText=null;feed.ScrollToEnd();
+            pendingText.Text=DisplayMessage(message);pendingText=null;feed.ScrollToEnd();
         }
         EndChat(null); EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null && coreReady && (next==Mood.Happy || next==Mood.Rest)){
@@ -407,7 +607,7 @@ sealed partial class Yak : Window {
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
             settings.Visibility=Visibility.Visible; status.Text=L("ui.choose_trusted_python_3_12"); return;
         }
-        bool active=(mode=="task" || mode=="selectTab") && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
+        bool active=(mode=="chat" || mode=="task" || mode=="selectTab") && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
         if(active && !shortcut){ status.Text=L("mode.unavailable");return; }
         if((mode=="task" && fileLabel.Text.Length>0) || (mode=="chat" && photo.Length>0 && (provider.SelectedIndex<1 || provider.SelectedIndex>3))){
             status.Text=L("chat.chatOnly");return;
@@ -434,6 +634,7 @@ sealed partial class Yak : Window {
         }
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
+        if(mode=="chat" || mode=="task" || mode=="review")ShowTools(false);
         workerPhase="start"; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
@@ -450,7 +651,7 @@ sealed partial class Yak : Window {
                     case "approvalAck": TimeoutAfter(30);State(Mood.Work,L("ui.applying"));break;
                     case "coreReady":coreReady=true;terminalActive=ev.token=="terminal";break;
                     case "partial":
-                        if(mode=="chat" && pendingText!=null){pendingText.Text=ev.text;feed.ScrollToEnd();}
+                        if(mode=="chat" && pendingText!=null){pendingText.Text=DisplayMessage(ev.text);feed.ScrollToEnd();}
                         break;
                     case "usage": if(mode=="chat")usage=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; break;
@@ -504,6 +705,12 @@ sealed partial class Yak : Window {
                         }
                         Finish(Mood.Halt,ev.text);return;
                     case "utility":
+                        if(mode=="review"){
+                            reviewButton.Visibility=Visibility.Collapsed;
+                            if(failureText.Contains(L("review.blocked")) || failureText.Contains(L("ui.outcome_unknown_check_the_window_before_retrying"))){
+                                failureText="";detailsButton.Visibility=Visibility.Collapsed;
+                            }
+                        }
                         if(mode=="tabs"){
                             var names=json.Deserialize<string[]>(ev.text);
                             tabList.ItemsSource=names;
@@ -545,13 +752,13 @@ sealed partial class Yak : Window {
                     case "chooseWindow":
                         if(mode!="chat"){Stop();return;}
                         EndChat(L("yak.target"));Finish(Mood.Rest,L("yak.target"));
-                        input.Text=ev.text;targetSection.IsExpanded=true;RefreshTargets();windows.BringIntoView();return;
+                        input.Text=ev.text;ShowTools(true);targetSection.IsExpanded=true;RefreshTargets();windows.BringIntoView();return;
                     case "answer":
                         if(mode=="chat" || mode=="media")EndChat(ev.text);
                         Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
                     case "providerError":
                         if((mode=="chat" || mode=="media") && pendingText!=null){
-                            pendingText.Text=ev.text;
+                            pendingText.Text=DisplayMessage(ev.text);
                             pendingText=null;
                             feed.ScrollToEnd();
                         }

@@ -1,4 +1,9 @@
-# Hey Yak MCP | Alpha 49
+# Hey Yak MCP | Alpha 50
+
+## Alpha 50 · 2026-12-19 · Chat and action recovery
+
+Source 0.1.0-alpha.50 on main includes Alpha 49 (fac1ddf72c3481d9e143a55f8f1c474435b56bdc). The conversation, settings and window tools share the center of the card. The composer stays below them. Enter adds a line, Ctrl+Enter sends, and Ctrl+Shift+Space switches writing direction until the editor is cleared. Automatic direction uses the first letter. Mixed URL and path formatting is display-only. The composer grows up to eight lines depending on available height. The last error stays available after the animation ends. Settings opens with Read only and Review actions. Review an uncertain effect against the original target before marking its outcome.
+
 
 ## Alpha 49 · 2026-12-19 · Independent execution and verification
 
