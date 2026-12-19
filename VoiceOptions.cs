@@ -29,7 +29,7 @@ sealed partial class Yak {
         bool pressed=listenShortcut.SelectedIndex==1 && modifiers && KeyDown(0x10) || listenShortcut.SelectedIndex==2 && modifiers && KeyDown(0x20);
         if(pressed && !listenShortcutHeld && !showingSetup){
             if(shortcutRecording && microphoneCancel!=null)microphoneCancel.Cancel();
-            else if(mic.IsEnabled && microphoneCancel==null){Open();StartListening(true);}
+            else if(mic.IsEnabled && microphoneCancel==null){Open();StartListening();}
         }
         listenShortcutHeld=pressed;
     }

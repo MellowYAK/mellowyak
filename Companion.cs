@@ -664,8 +664,8 @@ sealed partial class Yak : Window {
         };
         State(Mood.Rest,L("desktop.prompt"));
     }
-    void Listen(){StartListening(false);}
-    async void StartListening(bool manualStop) {
+    void Listen(){StartListening();}
+    async void StartListening() {
         StopWake();
         Silence();
         if(!mic.IsEnabled || microphoneCancel!=null) return;
@@ -678,8 +678,8 @@ sealed partial class Yak : Window {
         try {
             State(Mood.Listen,L("ui.listening"));
             var gain=microphoneGain.Value;bool playStartSound=listenSound.IsChecked==true;
-            shortcutRecording=manualStop;
-            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,manualStop?300000:30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,!manualStop,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}}));
+            shortcutRecording=true;
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}}));
             shortcutRecording=false;
             if(id!=voiceId)return;
             words=await RecognizeWave(wav);

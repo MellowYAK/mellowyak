@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.100
+# Hey Yak · Windows companion · 0.1.0-alpha.101
+
+## Alpha 101 · 2026-12-20 · Restore silence detection with optional shortcut finish
+
+Goal: restore automatic end of speech after a short pause while allowing the same shortcut to finish recording early. Base: alpha.100, 8380529. Companion.cs restores the previous 30-second maximum and silence detection for shortcut recording and other listening entry points. VoiceOptions.cs retains the shortcut toggle to end any active dictation capture early; captured audio proceeds to recognition and follows the saved auto-send setting. Stop still cancels the request. No additional tests were run at owner request; owner acceptance remains pending.
 
 ## Alpha 100 · 2026-12-20 · Toggle shortcut recording
 

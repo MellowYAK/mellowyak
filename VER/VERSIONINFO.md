@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 101 · 2026-12-20 · Restore silence detection with optional shortcut finish
+
+Goal: restore automatic end of speech after a short pause while allowing the same shortcut to finish recording early. Base: alpha.100, 8380529. Companion.cs restores the previous 30-second maximum and silence detection for shortcut recording and other listening entry points. VoiceOptions.cs retains the shortcut toggle to end any active dictation capture early; captured audio proceeds to recognition and follows the saved auto-send setting. Stop still cancels the request. No additional tests were run at owner request; owner acceptance remains pending.
+
 ## Alpha 100 · 2026-12-20 · Toggle shortcut recording
 
 Goal: let the owner press the same listening shortcut again to finish recording and transcribe immediately. Base: alpha.99, f3b3a1a. VoiceOptions.cs toggles a shortcut-started recording; Companion.cs sends its captured audio to the existing recognition path. Shortcut recordings use manual completion instead of silence detection, with a five-minute upper limit. Existing auto-send preference still decides whether recognized text is sent or left for review; Stop remains cancellation. Other microphone entry points retain silence detection. Owner requested no additional tests; installation and behavior await owner acceptance.
