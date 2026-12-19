@@ -129,7 +129,17 @@ sealed partial class Yak : Window {
     void DesktopYakAtlas(){
         using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("desktop_yak_listening.png")){
             var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
-            bmp.Freeze();desktopYakListening=bmp;
+            var pixels=new FormatConvertedBitmap(bmp,PixelFormats.Bgra32,null,0);
+            int width=bmp.PixelWidth,height=bmp.PixelHeight,stride=width*4;
+            var data=new byte[stride*height];pixels.CopyPixels(data,stride,0);
+            int left=width,top=height,right=0,bottom=0;
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(data[y*stride+x*4+3]>24){left=Math.Min(left,x);right=Math.Max(right,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);}
+            if(left>right){left=top=0;right=width-1;bottom=height-1;}
+            var box=new Int32Rect(left,top,right-left+1,bottom-top+1);
+            var crop=new CroppedBitmap(bmp,box);double scale=Math.Min(138.0/box.Width,145.0/box.Height);
+            var drawing=new DrawingVisual();
+            using(var dc=drawing.RenderOpen())dc.DrawImage(crop,new Rect(80-box.Width*scale/2,155-box.Height*scale,box.Width*scale,box.Height*scale));
+            var frame=new RenderTargetBitmap(160,160,96,96,PixelFormats.Pbgra32);frame.Render(drawing);frame.Freeze();desktopYakListening=frame;
         }
         using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("desktop_yak_states.png")){
             var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);

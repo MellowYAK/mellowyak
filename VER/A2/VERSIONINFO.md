@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 95 · 2026-12-20 · Listening scale and sound waves
+
+Goal: correct the owner screenshot showing a small listening pose and add moving sound waves toward the listening indicator. Base: alpha.94, 8ab9174. Companion.cs normalizes the transparent listening artwork using its visible bounds and a shared foot baseline. Motion.cs draws three animated cyan arcs to the left during listening, with static arcs under reduced motion. Owner requested no additional tests. Installation and visual acceptance remain pending. Next: owner checks size and wave placement in the compiler package.
+
 ## Alpha 94 · 2026-12-20 · Illustrated listening pose
 
 Goal: replace the clipped sideways lean with a dedicated listening illustration holding an earpiece, and a gentle nod-like motion. Base: alpha.93, 0c18747. desktop_yak_listening.png is a new transparent illustrated pose embedded by build.cmd and loaded by Companion.cs; Motion.cs selects it only while listening and adds a small motion with padding around the horns. The illustration is a whole-body sprite; its nod-like motion is not independently articulated. Owner requested no additional tests. Owner visual acceptance and installation remain pending. Next: owner evaluates the compiler package.

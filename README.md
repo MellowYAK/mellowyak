@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.94
+# Hey Yak · Windows companion · 0.1.0-alpha.95
+
+## Alpha 95 · 2026-12-20 · Listening scale and sound waves
+
+Goal: correct the owner screenshot showing a small listening pose and add moving sound waves toward the listening indicator. Base: alpha.94, 8ab9174. Companion.cs normalizes the transparent listening artwork using its visible bounds and a shared foot baseline. Motion.cs draws three animated cyan arcs to the left during listening, with static arcs under reduced motion. Owner requested no additional tests. Installation and visual acceptance remain pending. Next: owner checks size and wave placement in the compiler package.
 
 ## Alpha 94 · 2026-12-20 · Illustrated listening pose
 

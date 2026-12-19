@@ -91,6 +91,7 @@ sealed partial class Yak {
         IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly Rectangle[] caps=new Rectangle[18];
     readonly Ellipse[] beats=new Ellipse[3];
+    readonly System.Windows.Shapes.Path[] listeningWaves=new System.Windows.Shapes.Path[3];
     readonly Brush shell=Ink("#173B40"), ivory=Ink("#FFF0D0"), amber=Ink("#FFB353"), fur=Ink("#C87636");
     Rectangle leftPaw,rightPaw,pointer;
     Ellipse shadow;
@@ -164,6 +165,13 @@ sealed partial class Yak {
         for(int i=0;i<3;i++){
             beats[i]=new Ellipse {Width=8,Height=8,Fill=amber,Stroke=shell,StrokeThickness=1.5};
             accents.Children.Add(beats[i]);
+        }
+        for(int i=0;i<listeningWaves.Length;i++){
+            double x=25-i*6,span=8+i*4;
+            var geometry=new PathGeometry();var figure=new PathFigure {StartPoint=new Point(x,73-span),IsClosed=false};
+            figure.Segments.Add(new QuadraticBezierSegment(new Point(x-5-i*2,73),new Point(x,73+span),true));geometry.Figures.Add(figure);
+            listeningWaves[i]=new System.Windows.Shapes.Path {Data=geometry,Stroke=Ink("#32A8C5"),StrokeThickness=2.5,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Visibility=Visibility.Collapsed};
+            accents.Children.Add(listeningWaves[i]);
         }
         stage.Children.Add(accents);
         Part(4,8,128,31,13,shell);
@@ -310,6 +318,11 @@ sealed partial class Yak {
             double phase=(now/1300.0+i/3.0)%1;
             beats[i].Opacity=.3+.7*Math.Sin(Math.PI*phase);
             Place(beats[i],9+i*11,asleep?32-27*phase:14-6*Math.Sin(phase*2*Math.PI));
+        }
+        for(int i=0;i<listeningWaves.Length;i++){
+            bool listening=shownMood==Mood.Listen && !speakingNow && classic.IsChecked!=true;
+            listeningWaves[i].Visibility=listening?Visibility.Visible:Visibility.Collapsed;
+            if(listening)listeningWaves[i].Opacity=reduced?.8:.3+.7*(.5+.5*Math.Sin(now*.006-i*1.05));
         }
         UpdateBadge(asleep);
         if(reduced && !terminal)return;
