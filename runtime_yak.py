@@ -445,7 +445,11 @@ def builtin_tools(desktop=False):
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
           spec("yak.list_windows","List visible application windows locally.",{}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
-          spec("yak.run_shell","Propose one PowerShell or cmd command for the desktop user's review. No elevation. Use for general Windows tasks and compound queries.",{"shell":"string","command":"string","timeout":"integer"},["shell","command"])])
+          spec("yak.run_shell","Propose one PowerShell or cmd command for the desktop user's review. No elevation. Use for general Windows tasks and compound queries.",{"shell":"string","command":"string","timeout":"integer","cwd":"string"},["shell","command"]),
+          spec("yak.terminal_start","Start one reviewed long-running shell in the desktop core. Use for builds or servers. Specify an existing absolute local working directory.",{"shell":"string","command":"string","cwd":"string"},["shell","command","cwd"]),
+          spec("yak.terminal_read","Read recent bounded output of the owned terminal; omit session for the current terminal.",{"session":"string","offset":"integer"}),
+          spec("yak.terminal_write","Send reviewed literal input followed by a newline to the owned terminal; omit session for current.",{"session":"string","text":"string"},["text"]),
+          spec("yak.terminal_stop","Stop the owned terminal and its child process tree; omit session for current.",{"session":"string"})])
     return {i["name"]:i for i in items}
 
 
@@ -540,6 +544,8 @@ def allowed_name(name):
 def desktop_tool(req,name,args):
     if name=="yak.run_shell":
         return run_command(args)
+    if name.startswith("yak.terminal_"):
+        return terminal_tool(req,name,args)
     if name=="yak.list_windows":
         import win32gui
         import win32process
@@ -570,13 +576,20 @@ def desktop_tool(req,name,args):
 
 
 command_job=None
+terminal=None
+retire_core=False
 
 
-def bind_children():
+def bind_children(terminal_only=False):
     import win32job
     import win32api
     # Bind the disposable worker first so descendants cannot outlive Stop.
-    global command_job
+    global command_job,retire_core
+    if not terminal_only:
+        # An unrelated shell or stdio MCP process must not share a terminal job.
+        if terminal is not None:
+            raise ValueError("Stop the owned terminal before starting another child process")
+        retire_core=True
     if command_job is not None:
         return
     job=win32job.CreateJobObject(None,None)
@@ -586,6 +599,112 @@ def bind_children():
     win32job.SetInformationJobObject(job,key,limits)
     win32job.AssignProcessToJobObject(job,win32api.GetCurrentProcess())
     command_job=job
+
+
+def command_directory(raw):
+    import ctypes
+    path=Path(raw)
+    if not path.is_absolute() or not path.drive or path.drive.startswith("\\"):
+        raise ValueError("Absolute local directory required")
+    if path.resolve()!=path or not path.is_dir() or ctypes.windll.kernel32.GetDriveTypeW(str(path.anchor))!=3:
+        raise ValueError("Local fixed-drive directory required")
+    return str(path)
+
+
+def shell_environment():
+    # Do not inherit arbitrary secret-bearing provider environment variables.
+    permit={"SYSTEMROOT","WINDIR","SYSTEMDRIVE","COMSPEC","PATH","PATHEXT","TEMP","TMP",
+            "USERPROFILE","LOCALAPPDATA","APPDATA","PROGRAMFILES","PROGRAMFILES(X86)",
+            "PROGRAMW6432","PROGRAMDATA","HOMEDRIVE","HOMEPATH","USERNAME","USERDOMAIN",
+            "PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS"}
+    return {k:v for k,v in os.environ.items() if k.upper() in permit}
+
+
+class Terminal:
+    def __init__(self,argv,cwd):
+        import subprocess
+        import threading
+        self.id=uuid.uuid4().hex
+        self.lock=threading.Lock()
+        self.buffer=bytearray()
+        self.base=0
+        self.finished=False
+        self.process=subprocess.Popen(argv,cwd=cwd,env=shell_environment(),stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+        def reader():
+            try:
+                while True:
+                    data=self.process.stdout.read1(4096)
+                    if not data:
+                        break
+                    with self.lock:
+                        self.buffer.extend(data)
+                        excess=max(0,len(self.buffer)-65536)
+                        if excess:
+                            del self.buffer[:excess]
+                            self.base+=excess
+            finally:
+                self.finished=True
+        threading.Thread(target=reader,daemon=True).start()
+
+    def write(self,value):
+        if not isinstance(value,str) or not value or len(value)>20000 or "\x00" in value:
+            raise ValueError("Terminal input")
+        if self.process.poll() is not None:
+            raise ValueError("Terminal exited")
+        self.process.stdin.write((value+"\r\n").encode("utf-8"))
+        self.process.stdin.flush()
+
+    def read(self,offset=0):
+        if offset<0:
+            raise ValueError("Offset")
+        with self.lock:
+            first=max(offset,self.base)
+            end=self.base+len(self.buffer)
+            if first>end:
+                raise ValueError("Offset")
+            data=bytes(self.buffer[first-self.base:first-self.base+12000])
+            return dict(session=self.id,offset=first,next_offset=first+len(data),dropped=max(0,self.base-offset),
+                        output=data.decode("utf-8","replace"),running=self.process.poll() is None,
+                        exit_code=self.process.poll(),output_closed=self.finished)
+
+
+def terminal_tool(req,name,args):
+    import ctypes
+    global terminal,retire_core
+    if not req.get("_core") or ctypes.windll.shell32.IsUserAnAdmin():
+        raise PermissionError("Standard-user desktop core required")
+    if name=="yak.terminal_start":
+        if terminal is not None or retire_core or args["shell"] not in {"powershell","cmd"}:
+            raise ValueError("Terminal unavailable")
+        command=args["command"]
+        if not command.strip() or len(command)>20000 or "\x00" in command:
+            raise ValueError("Command")
+        cwd=command_directory(args["cwd"])
+        system=Path(os.environ["SystemRoot"])/"System32"
+        if args["shell"]=="powershell":
+            argv=[str(system/"WindowsPowerShell"/"v1.0"/"powershell.exe"),"-NoLogo","-NoProfile","-NonInteractive","-Command","-"]
+            prefix="[Console]::InputEncoding=[Text.UTF8Encoding]::new(); [Console]::OutputEncoding=[Text.UTF8Encoding]::new()"
+        else:
+            argv=[str(system/"cmd.exe"),"/d","/q"]
+            prefix="chcp 65001 >nul"
+        bind_children(terminal_only=True)
+        terminal=Terminal(argv,cwd)
+        terminal.write(prefix)
+        terminal.write(command)
+        return text_result(terminal.read())
+    if terminal is None or args.get("session",terminal.id)!=terminal.id:
+        raise ValueError("Unknown terminal")
+    if name=="yak.terminal_read":
+        return text_result(terminal.read(args.get("offset",0)))
+    if name=="yak.terminal_write":
+        terminal.write(args["text"])
+        return text_result(terminal.read())
+    if name=="yak.terminal_stop":
+        # Leaving the process closes its kill-on-close job, including descendants.
+        retire_core=True
+        return text_result(dict(session=terminal.id,status="stop_requested"))
+    raise ValueError("Terminal tool")
 
 
 def run_command(args):
@@ -612,7 +731,10 @@ def run_command(args):
             script.write_text("@echo off\nchcp 65001 >nul\n"+command+"\n",encoding="utf-8")
             argv=[str(system/"cmd.exe"),"/d","/c",script.name]
         with tempfile.TemporaryFile() as output:
-            process=subprocess.Popen(argv,cwd=directory,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
+            cwd=command_directory(args["cwd"]) if args.get("cwd") else directory
+            if shell=="cmd" and args.get("cwd"):
+                argv[-1]=str(script)
+            process=subprocess.Popen(argv,cwd=cwd,env=shell_environment(),stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
                                      creationflags=subprocess.CREATE_NO_WINDOW)
             try:
                 code=process.wait(timeout)
@@ -700,7 +822,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.33"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.34"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -737,6 +859,8 @@ def remote_catalog(req=None,published=False):
         entries[""]={"port":int(req["port"])}
     output={}
     for alias,entry in entries.items():
+        if terminal is not None and "command" in entry:
+            continue
         if published and not entry.get("publish"):
             continue
         try:
@@ -786,7 +910,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.33"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.34"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -948,12 +1072,14 @@ def mcp(req,method,params,emit,read):
         skill_id(args["name"])
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
-    review=name=="yak.run_shell"
+    review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop")
     skill_write=name in ("yak.skill_run","yak.skill_save")
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
-            detail=name+"\n"+args["shell"]+"\n"+args["command"]
+            detail=name+"\n"+json.dumps(args,ensure_ascii=False,indent=2)
+            if len(detail)>24000:
+                raise ValueError("Review payload too large")
         elif skill_write:
             detail=name+"\n"+json.dumps(prepared if prepared is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
@@ -979,6 +1105,8 @@ def mcp(req,method,params,emit,read):
     else:
         result=desktop_tool(req,name,args)
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
+        # Starting a shell or writing its stdin is a dispatch receipt, not proof of
+        # the requested build or command result.
         log_effect(token,"MCP","server error" if result.get("isError") else "verified" if name=="yak.skill_run" else "server replied")
         emit("receipt","MCP")
     if result.get("isError"):

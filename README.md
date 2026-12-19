@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.33
+# Hey Yak · Windows companion · 0.1.0-alpha.34
+
+## Alpha 34 | Warm desktop core and owned terminal
+
+The main WPF host now reuses a clean Python worker using inherited private stdin/stdout JSON frames. A request is only reusable after its action mutex is released, request data is discarded and a completion handshake is received. UIA stays on the same thread. No public network port or named-pipe server is added. Setup/probe and public stdio MCP retain their separate process paths. A failed, cancelled or incomplete turn retires the core. Stop and application close kill active/idle workers. Credentials are not persisted by the core; Python heap zeroization is not guaranteed.
+
+The desktop model registry now provides reviewed terminal start/write/stop and bounded terminal read. One owned shell can run across requests, with an explicit fixed-drive working directory, a scrubbed environment and a 64 KiB rolling output buffer. Stop retires the worker and closes the kill-on-close Windows job for descendants. One-shot shell also accepts a working directory. Stdio MCP children and one-shot commands use the retiring-worker path and are not run alongside an owned terminal; HTTP MCP remains available. An active terminal keeps the Stop control available. See MCP.md for the interaction contract.
+
+This is a first persistent desktop process, not a complete named-pipe service or independently durable scheduler. A worker crash, Stop or application exit ends the terminal, and its output is not retained after exit. Windows compilation and live shell/UIA behavior require owner verification. The remaining roadmap features, including multiple independent terminals, Playwright, OCR, SSH, speech and general learned skills, are not complete.
 
 ## Alpha 33 | Windows target fencing and reusable workspace skills
 

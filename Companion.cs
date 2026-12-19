@@ -53,7 +53,9 @@ sealed partial class Yak : Window {
         Padding=new Thickness(12), Width=402, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     readonly JavaScriptSerializer json = new JavaScriptSerializer {MaxJsonLength=12582912};
-    Process child;
+    Process child,warmCore;
+    string warmPython="";
+    bool coreReady,terminalActive;
     SpeechRecognitionEngine speech;
     bool approved, openingMic;
     string pending;
@@ -106,7 +108,7 @@ sealed partial class Yak : Window {
         planPanel.IsEnabled=plan!=null && !busy;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
         targetSection.IsEnabled=!busy;
-        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
     }
     Expander targetSection;
@@ -299,7 +301,15 @@ sealed partial class Yak : Window {
             State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         }
     }
+    void RetireWarmCore(){
+        var idle=warmCore;warmCore=null;warmPython="";terminalActive=false;
+        if(idle==null)return;
+        try{if(!idle.HasExited)idle.Kill();}catch(Exception){}
+        idle.Dispose();
+    }
     void Stop() {
+        coreReady=false;
+        RetireWarmCore();
         wakeWord.IsChecked=false;StopWake();
         CancelSetupJob();
         Silence();
@@ -311,8 +321,12 @@ sealed partial class Yak : Window {
     void Finish(Mood next,string message) {
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndChat(null); EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
-        if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
+        if(p!=null && coreReady && (next==Mood.Happy || next==Mood.Rest)){
+            warmCore=p;warmPython=p.StartInfo.FileName;
+        }else if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
+        if(!coreReady || (next!=Mood.Happy && next!=Mood.Rest))terminalActive=false;
+        coreReady=false;
         if(approved && next!=Mood.Happy) message=L("ui.outcome_unknown_check_the_window_before_retrying");
         if(executingStep!=null){
             ReleasePlan();input.Clear();criterion.Clear();windows.SelectedIndex=-1;
@@ -372,21 +386,26 @@ sealed partial class Yak : Window {
         StopWake();
         if(mode=="chat" || mode=="media")BeginChat();
         activeTarget=active?t.Item1:0;
-        var p=new Process(); child=p;
+        if(warmCore!=null && (!String.Equals(warmPython,python,StringComparison.OrdinalIgnoreCase) || warmCore.HasExited))RetireWarmCore();
+        bool reuseCore=warmCore!=null;
+        var p=reuseCore?warmCore:new Process();
+        warmCore=null;warmPython="";coreReady=false;child=p;
         if(active){
             inputMode.ToolTip=L("mode.warn");
             trackPointer=true;
         }
-        var start=p.StartInfo;
-        start.FileName=python;
-        start.Arguments="-I -B -u worker.py"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
-        start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
-        start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
+        if(!reuseCore){
+            var start=p.StartInfo;
+            start.FileName=python;
+            start.Arguments="-I -B -u worker.py --core"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
+            start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
+            start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
+        }
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
-            p.Start();
+            if(!reuseCore)p.Start();
             await Write(p,new { shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
@@ -394,6 +413,7 @@ sealed partial class Yak : Window {
                 if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 switch(ev.kind) {
+                    case "coreReady":coreReady=true;terminalActive=ev.token=="terminal";break;
                     case "partial":
                         if(mode=="chat" && pendingText!=null){pendingText.Text=ev.text;feed.ScrollToEnd();}
                         break;
@@ -503,7 +523,7 @@ sealed partial class Yak : Window {
                 }
             }
         } catch(Exception ex) { if(child==p) Finish(Mood.Sigh,L("ui.check_setup")+ex.GetType().Name); }
-        finally { p.Dispose(); }
+        finally { if(warmCore!=p) p.Dispose(); }
     }
     [STAThread] static void Main() { new Application().Run(new Yak()); }
 }

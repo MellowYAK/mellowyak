@@ -74,3 +74,15 @@ The initial chat catalog is context-bounded. Ask for an unavailable capability u
 `yak.skill_search` lists matching saved recipes. `yak.skill_run` accepts name, inputs (an object mapping input names to strings), and optional version (0 means latest). The desktop shows the resolved steps for review before dispatch. Only workspace list, read and create-file operations are supported; no replacement, path escape, shell or arbitrary Python. Writes are verified by reading the SHA-256 digest; failed or interrupted sequences may leave partial output and are never automatically replayed. The recipe hash detects local corruption, not malicious editing by the same Windows user. Public MCP clients may search skills but must use the desktop for saving or execution. No approval is stored with a skill.
 
 The full executable skill lifecycle, remote skill installation, automatic learning from verified traces and durable background sessions remain future work.
+
+## Alpha 34: desktop terminal sessions
+
+The local desktop model can start a reviewed long-running cmd or PowerShell shell:
+
+```json
+{"shell":"powershell","command":"Get-ChildItem","cwd":"C:/Users/Public"}
+```
+
+The example is illustrative, not a machine-specific setting. The actual working directory must be supplied by the user/model and exist on a local fixed drive. The terminal returns the session ID, output offset, next offset, dropped-byte count, running flag and shell exit code. The shell process status is not an individual command's exit status. Use `yak.terminal_read` with the next offset to retrieve new output, or omit the session ID to address the current shell. `yak.terminal_write` reviews literal input and a newline. `yak.terminal_stop` requests teardown; the host retires the worker and its job. The global Stop shortcut also ends the terminal. A failed turn may terminate the terminal; do not use this first implementation for unattended jobs requiring crash persistence.
+
+Stdio upstream MCP processes and one-shot reviewed commands have a separate retiring-core lifetime. Disable stdio tool discovery before starting a terminal; do not request another process-based tool while a terminal is running. Public MCP clients cannot start or control a desktop terminal. No terminal input/output is intentionally retained by the terminal manager after process exit.
