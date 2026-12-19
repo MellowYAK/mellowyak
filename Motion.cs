@@ -30,6 +30,8 @@ sealed partial class Yak {
     readonly ComboBox sleepDelay=new ComboBox {Margin=new Thickness(4)};
     readonly ComboBox curiosityDelay=new ComboBox {Margin=new Thickness(4)};
     readonly ComboBox curiosityReturn=new ComboBox {Margin=new Thickness(4)};
+    readonly Slider eyeSpeed=new Slider {Minimum=10,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
+    readonly Slider bodySpeed=new Slider {Minimum=10,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
     readonly Slider idleEnergy=new Slider {Minimum=0,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
     string PersonalityPath {get{return System.IO.Path.Combine(home,"personality.txt");}}
     long SleepThreshold(){
@@ -47,11 +49,14 @@ sealed partial class Yak {
                 if(Int32.TryParse(lines[4],out n))sleepDelay.SelectedIndex=Math.Max(0,Math.Min(4,n));
                 if(Int32.TryParse(lines[5],out n))idleEnergy.Value=Math.Max(0,Math.Min(100,n));}
             if(lines.Length>=8){if(Int32.TryParse(lines[6],out n))curiosityDelay.SelectedIndex=Math.Max(0,Math.Min(3,n));if(Int32.TryParse(lines[7],out n))curiosityReturn.SelectedIndex=Math.Max(0,Math.Min(3,n));}
+            if(lines.Length>=10){if(Int32.TryParse(lines[8],out n))eyeSpeed.Value=Math.Max(10,Math.Min(100,n));if(Int32.TryParse(lines[9],out n))bodySpeed.Value=Math.Max(10,Math.Min(100,n));}
         }catch(IOException){}catch(UnauthorizedAccessException){}
         settings.Children.Add(followCursor);settings.Children.Add(turnHead);settings.Children.Add(curiousFace);settings.Children.Add(wakeOnClick);
         settings.Children.Add(new TextBlock {Text=L("personality.sleep"),Margin=new Thickness(5)});settings.Children.Add(sleepDelay);
         settings.Children.Add(new TextBlock {Text=L("personality.curious_delay"),Margin=new Thickness(5)});settings.Children.Add(curiosityDelay);
         settings.Children.Add(new TextBlock {Text=L("personality.curious_return"),Margin=new Thickness(5)});settings.Children.Add(curiosityReturn);
+        settings.Children.Add(new TextBlock {Text=L("personality.eye_speed"),Margin=new Thickness(5)});settings.Children.Add(eyeSpeed);
+        settings.Children.Add(new TextBlock {Text=L("personality.body_speed"),Margin=new Thickness(5)});settings.Children.Add(bodySpeed);
         settings.Children.Add(new TextBlock {Text=L("personality.energy"),Margin=new Thickness(5)});settings.Children.Add(idleEnergy);
         Add(settings,L("animation.lab"),OpenAnimationLab);
     }
@@ -80,7 +85,7 @@ sealed partial class Yak {
         win.Show();Draw();
     }
     void SavePersonality(){
-        File.WriteAllLines(PersonalityPath,new[]{followCursor.IsChecked.ToString(),turnHead.IsChecked.ToString(),curiousFace.IsChecked.ToString(),wakeOnClick.IsChecked.ToString(),sleepDelay.SelectedIndex.ToString(),((int)idleEnergy.Value).ToString(),curiosityDelay.SelectedIndex.ToString(),curiosityReturn.SelectedIndex.ToString()});
+        File.WriteAllLines(PersonalityPath,new[]{followCursor.IsChecked.ToString(),turnHead.IsChecked.ToString(),curiousFace.IsChecked.ToString(),wakeOnClick.IsChecked.ToString(),sleepDelay.SelectedIndex.ToString(),((int)idleEnergy.Value).ToString(),curiosityDelay.SelectedIndex.ToString(),curiosityReturn.SelectedIndex.ToString(),((int)eyeSpeed.Value).ToString(),((int)bodySpeed.Value).ToString()});
     }
     readonly Canvas desk=new Canvas {Width=136,Height=40,VerticalAlignment=VerticalAlignment.Bottom,
         IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -92,7 +97,7 @@ sealed partial class Yak {
     bool trackPointer;
     long keyAt=-1000,clickAt=-1000,syllableAt=-1000;
     int stroke;
-    double gazeX,gazeY;
+    double gazeX,gazeY,bodyGazeX;
     int facingSide=1;
     int lastPointerX=int.MinValue,lastPointerY=int.MinValue;
     long pointerMotionAt=-10000;
@@ -265,18 +270,19 @@ sealed partial class Yak {
             double dx=cursor.X-center.X,dy=cursor.Y-center.Y;
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
-            gazeX+=.5*(targetX-gazeX);gazeY+=.5*(targetY-gazeY);
+            double eyeRate=eyeSpeed.Value/100.0,bodyRate=bodySpeed.Value/100.0;
+            gazeX+=eyeRate*(targetX-gazeX);gazeY+=eyeRate*(targetY-gazeY);bodyGazeX+=bodyRate*(targetX-bodyGazeX);
             wondering=!overControls && curiousActive && curiousFace.IsChecked==true && rest;
-        }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
-        if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
-        if(gazeX<-.25)facingSide=-1;
-        else if(gazeX>.25)facingSide=1;
+        }else{gazeX*=.82;gazeY*=.82;bodyGazeX*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
+        if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;bodyGazeX=gazeX;}
+        if(bodyGazeX<-.25)facingSide=-1;
+        else if(bodyGazeX>.25)facingSide=1;
         bool attending=rest || manualGaze;
         facing.ScaleX=gazeEnabled && attending && turnHead.IsChecked==true?facingSide:1;
         for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.6*gazeX*facing.ScaleX;pupilShift[i].Y=2.5*gazeY;}
         gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
-        if(gazeEnabled && turnHead.IsChecked==true && !reduced && attending)angle+=5*gazeX;
-        gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && attending?-4*gazeX:0;
+        if(gazeEnabled && turnHead.IsChecked==true && !reduced && attending)angle+=5*bodyGazeX;
+        gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && attending?-4*bodyGazeX:0;
         if(wondering && !reduced)rise+=1.5;
         int illustratedPose=asleep?7:shownMood==Mood.Happy?4:shownMood==Mood.Think || shownMood==Mood.Work || shownMood==Mood.Ask?5:shownMood==Mood.Sigh || shownMood==Mood.Halt?6:0;
         pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[illustratedPose];

@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.90
+# Hey Yak · Windows companion · 0.1.0-alpha.91
+
+## Alpha 91 · 2026-12-19 · Adjustable eye and body speed
+
+Goal: preserve the owner-approved alpha.90 motion as the default and add independent eye and body tracking speed controls in Personality. Base: alpha.90, 3c6bacb. Motion.cs persists two backward-compatible sliders; languages.txt provides labels. Existing preferences default to the approved 50% response. Owner performs visual acceptance; no additional tests requested. Next: owner installs the compiler package and adjusts both controls.
 
 ## Alpha 90 · 2026-12-19 · Faster, smoother gaze
 

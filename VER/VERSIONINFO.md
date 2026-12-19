@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 91 · 2026-12-19 · Adjustable eye and body speed
+
+Goal: preserve the owner-approved alpha.90 motion as the default and add independent eye and body tracking speed controls in Personality. Base: alpha.90, 3c6bacb. Motion.cs persists two backward-compatible sliders; languages.txt provides labels. Existing preferences default to the approved 50% response. Owner performs visual acceptance; no additional tests requested. Next: owner installs the compiler package and adjusts both controls.
+
 ## Alpha 90 · 2026-12-19 · Faster, smoother gaze
 
 Goal: make the illustrated eyes respond more quickly and smoothly to cursor movement. Base: alpha.89, a2d89f6. Motion.cs updates awake pointer-tracking rest frames at 33 ms and increases gaze interpolation to reduce visible lag. Reduced-motion behavior remains unchanged. Owner requested no functional or visual tests; the compiler workflow remains the required build and Git checkpoint. Installation and visual acceptance are pending. Next: owner runs the built package and evaluates gaze response.

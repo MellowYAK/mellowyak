@@ -713,3 +713,5 @@ animation.readout|Pose: {0} · gaze: {1}, {2} · asleep: {3} · mouth: {4}|По�
 speech.local_models_folder|Local Whisper models and runtime folder|Папка локальных моделей и среды Whisper
 speech.output_language|Speech output language|Язык синтеза речи
 speech.whisper_cuda|Use NVIDIA CUDA for local Whisper|Использовать NVIDIA CUDA для локального Whisper
+personality.eye_speed|Eye tracking speed|Скорость движения глаз
+personality.body_speed|Body turning speed|Скорость поворота тела
