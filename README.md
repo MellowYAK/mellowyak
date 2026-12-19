@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.102
+# Hey Yak · Windows companion · 0.1.0-alpha.103
+
+## Alpha 103 · 2026-12-20 · Editable settings during action review
+
+Goal: fix the owner screenshot showing every settings control disabled when reviewing an uncertain action. Base: alpha.102, 9eb1cb6. Companion.cs keeps the settings panel, provider and model controls enabled while an action review token is active, while chat submission and active task controls remain governed by the busy state. Changes affect subsequent requests; the review remains unresolved until the owner selects an outcome or stops it. No additional tests were run at owner request; installation and acceptance are pending.
 
 ## Alpha 102 · 2026-12-20 · Browser reuse, dictation transition and action prompts
 

@@ -479,11 +479,12 @@ sealed partial class Yak : Window {
         if(footer!=null && detailsButton!=null)footer.IsEnabled=child==null;
         Draw();
         bool busy=child!=null || speech!=null || openingMic;
+        bool settingsAvailable=!busy || reviewToken!=null;
         if(pauseStep!=null)pauseStep.Visibility=executingStep!=null?Visibility.Visible:Visibility.Collapsed;
         planPanel.IsEnabled=plan!=null && !busy;
-        send.IsEnabled=!busy; mic.IsEnabled=!busy; intentSearch.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
+        send.IsEnabled=!busy; mic.IsEnabled=!busy; intentSearch.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=settingsAvailable;
         targetSection.IsEnabled=!busy;
-        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        inputMode.IsEnabled=!busy; provider.IsEnabled=settingsAvailable; settings.IsEnabled=settingsAvailable; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
     }
     Expander targetSection;

@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 103 · 2026-12-20 · Editable settings during action review
+
+Goal: fix the owner screenshot showing every settings control disabled when reviewing an uncertain action. Base: alpha.102, 9eb1cb6. Companion.cs keeps the settings panel, provider and model controls enabled while an action review token is active, while chat submission and active task controls remain governed by the busy state. Changes affect subsequent requests; the review remains unresolved until the owner selects an outcome or stops it. No additional tests were run at owner request; installation and acceptance are pending.
+
 ## Alpha 102 · 2026-12-20 · Browser reuse, dictation transition and action prompts
 
 Goal: address owner logs showing a second browser-open failed after a first successful browser request, improve shortcut finish visibility, and expose opt-in automatic approval. Base: alpha.101, c77f257. runtime_yak.py opens a new tab in the existing managed browser rather than rejecting another browser_open and explicitly requests Edge even when extensions are enabled; an active terminal or retired core still blocks opening. VoiceOptions.cs detects the shortcut more frequently and shows transcribing immediately when finishing; Companion.cs also switches to transcribing after capture completes. Interaction.cs adds a persistent opt-in auto-approve checkbox; the owner enabled it locally. This skips action review prompts but does not remove read-only, denial, validation, uncertain-action, provider, or OS boundaries. The prior browser action was rejected before a second browser was opened; its journal may still need owner review. No additional tests were run at owner request. Next: owner evaluates shortcut, navigation and settings.
