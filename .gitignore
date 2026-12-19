@@ -22,3 +22,18 @@ python-path.txt
 
 /tools/YakCompiler/Builds/
 /tools/YakCompiler/work-*/
+
+# Local-only user configuration, speech assets and installer receipts
+speech-location.json
+servers.json
+Speech/
+.tools/
+models/
+*.safetensors
+*.onnx
+*.gguf
+*.pt
+*.pth
+*.argosmodel
+provider-*.bin
+MCP/Workspace/

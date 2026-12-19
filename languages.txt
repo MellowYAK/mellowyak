@@ -448,3 +448,7 @@ action.calculator|Calculator operation|Операция калькулятора
 action.scroll|Scroll|Прокрутка
 action.press|Press|Нажатие
 action.scheduled_skill|Scheduled skill|Запланированный навык
+speech.setup|Install or repair local speech models|Установить или восстановить локальные модели речи
+speech.setup_started|Speech setup opened. Follow its progress in the installer window.|Установка речи открыта. Следите за ходом установки в окне.
+speech.setup_failed|Unable to open speech installer. Check the trusted Python path.|Не удалось открыть установщик речи. Проверьте путь к Python.
+speech.folder|Choose a dedicated local speech-model folder|Выберите отдельную локальную папку для моделей речи

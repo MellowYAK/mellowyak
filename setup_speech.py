@@ -1,0 +1,147 @@
+"""Optional per-user speech installation. Source and model caches never enter Git."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+
+CORE = "chatterbox,he-pronunciation,whisper,hebrew-turbo"
+EXTRA = {"espeech", "qwen", "cosyvoice", "enhance", "hebrew-full"}
+HERE = Path(__file__).resolve().parent
+MANIFEST = HERE / "speech_source_manifest.json"
+
+
+def user_root():
+    return Path(os.environ["LOCALAPPDATA"]) / "HeyYak"
+
+
+def read_root(explicit=None):
+    pointer = user_root() / "speech-location.json"
+    previous = json.loads(pointer.read_text(encoding="utf-8-sig")) if pointer.exists() else {}
+    root = Path(explicit or previous.get("root") or str(user_root() / "Speech"))
+    if not root.is_absolute() or str(root).startswith("\\\\"):
+        raise ValueError("Speech installation requires a local absolute path")
+    root = root.resolve()
+    if root == Path(root.anchor):
+        raise ValueError("Select a dedicated speech directory")
+    if root.is_relative_to(HERE) or any((ancestor/".git").exists() for ancestor in (root,*root.parents)):
+        raise ValueError("Choose speech storage outside the application and all Git worktrees")
+    if explicit and previous.get("root") and Path(previous["root"]).resolve() != root:
+        raise ValueError("An existing speech location is configured; move it explicitly before changing roots")
+    return root
+
+
+def atomic_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        json.dump(value, f, indent=2, ensure_ascii=False)
+        tmp = Path(f.name)
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def git_blob(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+
+
+def source(root):
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    app = root / "engine"
+    files = manifest["files"]
+    def matches(path, entry):
+        return path.is_file() and path.stat().st_size == entry["size"] and git_blob(path.read_bytes()) == entry["sha"]
+    if all(matches(app / name, entry) for name, entry in files.items()):
+        print("Reusing verified speech engine source", flush=True)
+        return app, manifest["commit"]
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="source-", dir=root) as scratch:
+        archive = Path(scratch) / "source.zip"
+        url = "https://codeload.github.com/" + manifest["repository"] + "/zip/" + manifest["commit"]
+        print("Downloading pinned speech engine source (no model weights)", flush=True)
+        req = urllib.request.Request(url, headers={"User-Agent": "HeyYak-Speech-Setup"})
+        with urllib.request.urlopen(req, timeout=90) as response, archive.open("wb") as out:
+            remaining = 150 * 1024 * 1024
+            while chunk := response.read(1024 * 1024):
+                remaining -= len(chunk)
+                if remaining < 0:
+                    raise ValueError("Source archive exceeds limit")
+                out.write(chunk)
+        with zipfile.ZipFile(archive) as z:
+            # Resolve only the exact tracked paths in the manifest, never extract arbitrary ZIP paths.
+            members = {"/".join(item.filename.split("/")[1:]): item for item in z.infolist() if "/" in item.filename}
+            for name, entry in files.items():
+                item = members.get(name)
+                if item is None or item.file_size != entry["size"]:
+                    raise ValueError("Missing or mismatched source: " + name)
+                data = z.read(item)
+                if git_blob(data) != entry["sha"]:
+                    raise ValueError("Source hash mismatch: " + name)
+                staged = Path(scratch) / "verified" / name
+                staged.parent.mkdir(parents=True, exist_ok=True)
+                staged.write_bytes(data)
+            for name, entry in files.items():
+                path = app / name
+                if not matches(path, entry):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(Path(scratch) / "verified" / name, path)
+    return app, manifest["commit"]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--root", help="Dedicated local speech storage (defaults to LOCALAPPDATA or existing location)")
+    p.add_argument("--compute", choices=["cpu","cuda"], default="cpu")
+    p.add_argument("--extra", action="append", choices=sorted(EXTRA), default=[])
+    p.add_argument("--public-voices", action="store_true", help="Download reconstructible licensed reference voices")
+    args = p.parse_args()
+    if os.name != "nt" or sys.version_info[:2] != (3, 12):
+        raise SystemExit("Speech setup requires Windows and trusted Python 3.12")
+    root = read_root(args.root)
+    root.mkdir(parents=True, exist_ok=True)
+    # Conservative headroom for packages/staging; Ember installer checks each transfer too.
+    if shutil.disk_usage(root).free < 4 * 1024**3:
+        raise SystemExit("Insufficient free storage; select a larger dedicated speech directory")
+    app, commit = source(root)
+    voice = app / ".tools" / "voice"
+    models = CORE + ("," + ",".join(dict.fromkeys(args.extra)) if args.extra else "")
+    env = os.environ.copy()
+    # Do not inherit another application's paths or credentials.
+    for name in list(env):
+        if name.startswith(("EMBER_", "HF_", "PIP_")) or name in ("PYTHONPATH","PYTHONHOME","TORCH_HOME","XDG_CACHE_HOME"):
+            env.pop(name, None)
+    command = [sys.executable, str(app / "scripts" / "online_setup.py"),
+               "--components", "audio,dubbing", "--models", models, "--compute", args.compute,
+               "--packs", "voices-he,voices-ru,voices-en" if args.public_voices else "none",
+               "--resource-mode", "low"]
+    print("Provisioning speech components into " + str(root), flush=True)
+    subprocess.run(command, cwd=app, env=env, check=True)
+    report = json.loads((app / ".tools" / "setup" / "online-install.json").read_text(encoding="utf-8"))
+    required = {"shared-audio", "model-chatterbox", "model-he-pronunciation", "model-whisper", "dubbing", "model-hebrew-turbo"}
+    if not required <= set(report.get("completed", [])):
+        raise SystemExit("Speech installation incomplete; check engine/.tools/setup/online-install.json and retry")
+    if report.get("failed"):
+        raise SystemExit("Some selected speech components failed; repair is required: " + ", ".join(report["failed"]))
+    python = voice / "venv" / "Scripts" / "python.exe"
+    turbo = voice / "models" / "ivrit-large-v3-turbo"
+    if not python.is_file() or not (turbo / "model.bin").is_file():
+        raise SystemExit("Speech runtime or Hebrew model missing")
+    # Local activation references this installation, not any original Ember directory.
+    he = voice / "hebrew-asr.json"
+    full = voice / "models" / "ivrit-large-v3"
+    chosen, repo, revision = (full, "ivrit-ai/whisper-large-v3-ct2", "e9ed4a4a98d761b0f617d668303de2c514236c66") if "hebrew-full" in args.extra and (full/"model.bin").is_file() else (turbo, "ivrit-ai/whisper-large-v3-turbo-ct2", "72ad623a37947395efcc3933132353790e5a12f5")
+    atomic_json(he, {"repository": repo, "revision": revision, "path": str(chosen)})
+    atomic_json(root / "ready.json", {"schema": 1, "source_commit": commit, "models": models.split(","), "runtime_verified": False})
+    atomic_json(user_root() / "speech-location.json", {"mode":"owned","root": str(root)})
+    print("Speech installation provisioned. Models are local; inference has not been tested.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

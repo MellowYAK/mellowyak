@@ -145,15 +145,15 @@ Reuse the installed EmberVideo project instead of adding a second speech model l
 - `ember-translate`: uses the installed `dubbing_worker.translate_texts` offline CT2 route, including English pivot between Hebrew and Russian and repetition handling. Supports explicit source/target he/ru/en, chunked text.
 - `ember-dub`: short WAV/MP3 -> Ember specialized ASR -> installed translation -> selected target voice. Returns the translated text and generated audio. This is speech-to-speech, not video dubbing or timing/lip-sync.
 
-Merge example aliases into the existing `models` object in `MCP/servers.json` (do not replace unrelated entries). The supplied path is an example from the owner; confirm it contains the actual `ember_video` package and adjust `voice_home`/interpreter if the installed layout differs.
+Merge example aliases into the existing `models` object in `MCP/servers.json` (do not replace unrelated entries). The path below is an illustrative placeholder; confirm it contains the actual `ember_video` package and adjust `voice_home`/interpreter if the installed layout differs.
 
 ```json
 {
   "models": {
-    "ember-he-listen": {"engine":"ember-asr","model":"ivrit-ai/whisper-large-v3-turbo-ct2","app_path":"E:/EmberVideo/app","language":"he","languages":["he","ru","en"],"inputs":["audio/wav","audio/mpeg"]},
+    "ember-he-listen": {"engine":"ember-asr","model":"ivrit-ai/whisper-large-v3-turbo-ct2","app_path":"C:/Example/EmberVideoApp","language":"he","languages":["he","ru","en"],"inputs":["audio/wav","audio/mpeg"]},
     "ember-he-speak": {"engine":"ember-tts","model":"chatterbox","port":8890,"voice":"general","language":"he","languages":["he","ru","en"],"use_saved":true,"inputs":[]},
-    "ember-he-to-ru": {"engine":"ember-translate","model":"ember-local-ct2","app_path":"E:/EmberVideo/app","language":"he","target_language":"ru","languages":["he","ru","en"],"inputs":[]},
-    "ember-he-dub-ru": {"engine":"ember-dub","model":"chatterbox","app_path":"E:/EmberVideo/app","port":8890,"voice":"general","language":"he","target_language":"ru","languages":["he","ru","en"],"use_saved":true,"inputs":["audio/wav","audio/mpeg"]}
+    "ember-he-to-ru": {"engine":"ember-translate","model":"ember-local-ct2","app_path":"C:/Example/EmberVideoApp","language":"he","target_language":"ru","languages":["he","ru","en"],"inputs":[]},
+    "ember-he-dub-ru": {"engine":"ember-dub","model":"chatterbox","app_path":"C:/Example/EmberVideoApp","port":8890,"voice":"general","language":"he","target_language":"ru","languages":["he","ru","en"],"use_saved":true,"inputs":["audio/wav","audio/mpeg"]}
   }
 }
 ```
@@ -163,3 +163,20 @@ The ASR/translation adapters default to `<app_path>/.tools/voice` and its `venv/
 Use Send to model under MCP tools and media models, or call `yak.model` with the same alias and optional `language` and `targetLanguage`. Desktop uses the alias defaults. For example switch source Russian to target Hebrew by configuring a second alias or passing language=ru,targetLanguage=he via MCP. The existing scoped output handling saves returned WAV files. Inputs and generated audio stay bounded to 4 MiB; long media is outside this adapter's scope. Explicit Stop may leave an already submitted Ember voice job running; the adapter requests cancellation on its own polling timeout. Existing policy checks remain in effect. These are trusted owner-configured installed paths; they cannot be provided by a model call.
 
 Source-only: no live Ember job, Windows build, PTT capture, automatic playback, real-time mixed-language transcription, Hebrew RTL UI or installed voice quality has been verified. The existing Windows dictation and speech paths remain unchanged.
+
+
+## Speech storage and optional setup (Alpha 42)
+
+Development may use the installed EmberVideo paths **without copying weights or voices**. The owner can create `%LOCALAPPDATA%/HeyYak/speech-location.json` with:
+
+```json
+{"mode":"shared","app_path":"C:/Example/EmberVideoApp","voice_home":"C:/Example/EmberVideoApp/.tools/voice","python":"C:/Example/EmberVideoApp/.tools/voice/venv/Scripts/python.exe","port":8890}
+```
+
+This points to the existing model cache, Hebrew ASR activation config, voice library, pronunciation models and Python runtime. Shared TTS uses the already-installed EmberVideo loopback voice server; speech and translation require its installed packages. This is an owner-local development configuration, never a hardcoded production dependency. Existing explicit servers.json aliases remain supported.
+
+For a new user, Settings → **Install or repair local speech models** opens a folder picker and then the online installer. Alternatively run `python setup_speech.py --root "D:/MyYakSpeech"` with trusted Windows Python 3.12. No EmberVideo installation is required. The installer retrieves source pinned to EmberVideo **0.3.440-rc34** (cc9b32e), verifies each allowed source file against the tracked Git blob hash, and runs its selective audio/dubbing online installer in the chosen directory. The engine source, packages, weights and caches stay there; no model weights are committed to the Hey Yak repository or bundled in its installer. Only a small location pointer lives in AppData. An existing shared setting is replaced only after independent setup succeeds.
+
+Default components: Chatterbox, Hebrew pronunciation frontends, multilingual Whisper small, Ivrit.ai large-v3-turbo and HE/RU/EN translation. CLI flags `--compute cuda`, `--extra hebrew-full`, `--extra espeech`, `--extra cosyvoice`, `--extra qwen`, `--extra enhance`, `--public-voices` are optional. It uses Ember's existing receipt/inventory/reconciliation mechanisms and downloads missing dependencies/models; the underlying model downloads have the same pinning limitations as the pinned Ember installer. New local TTS calls run in the independent Python process rather than starting Ember's UI or using its port. Model aliases are automatically discovered after setup (or shared config): `yak-he-listen`, `yak-ru-speak`, `yak-he-to-ru`, `yak-he-to-ru-dub`, and other he/ru/en combinations. Owner-defined aliases may override them.
+
+Source-only change. Installer and inference not run in the cloud; no Windows build, PTT, real-time voice playback or customer acceptance verified. Setup is optional and user-triggered; the basic Yak package remains lightweight.

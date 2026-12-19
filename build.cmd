@@ -19,4 +19,8 @@ copy /y worker.py dist\worker.py >nul
 if errorlevel 1 exit /b 1
 copy /y runtime_yak.py dist\runtime_yak.py >nul
 if errorlevel 1 exit /b 1
+copy /y setup_speech.py dist\setup_speech.py >nul
+if errorlevel 1 exit /b 1
+copy /y speech_source_manifest.json dist\speech_source_manifest.json >nul
+if errorlevel 1 exit /b 1
 echo dist\HeyYak.exe

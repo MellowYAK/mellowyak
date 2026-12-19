@@ -223,23 +223,71 @@ def spec(name,description,fields,required=()):
 
 
 
+def owned_speech_models():
+    home=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
+    pointer=home/"speech-location.json"
+    selected={}
+    if pointer.is_file():
+        if pointer.stat().st_size>16384:
+            raise ValueError("Speech location")
+        selected=json.loads(pointer.read_text(encoding="utf-8-sig"))
+    shared=selected.get("mode")=="shared"
+    if shared:
+        app=Path(selected["app_path"])
+        voice=Path(selected["voice_home"])
+        python=Path(selected.get("python",str(voice/"venv"/"Scripts"/"python.exe")))
+        if not all(p.is_absolute() for p in (app,voice,python)):
+            raise ValueError("Shared speech paths must be local absolute paths")
+        if not python.is_file() or not (app/"ember_video"/"transcription.py").is_file():
+            return {}
+        extra=dict(port=int(selected.get("port",8890)),use_saved=True)
+    else:
+        root=Path(selected.get("root",str(home/"Speech")))
+        if not root.is_absolute() or str(root).startswith("\\"):
+            raise ValueError("Local speech location")
+        receipt=root/"ready.json"
+        app=root/"engine"
+        voice=app/".tools"/"voice"
+        python=voice/"venv"/"Scripts"/"python.exe"
+        if not receipt.is_file() or not python.is_file():
+            return {}
+        if receipt.stat().st_size>16384:
+            raise ValueError("Speech installation receipt")
+        installed=json.loads(receipt.read_text(encoding="utf-8-sig"))
+        if installed.get("schema")!=1 or installed.get("source_commit")!="cc9b32eda3a0fd20a841af6ca215f09f0fe3f2f3":
+            return {}
+        extra={}
+    base=dict(app_path=str(app),voice_home=str(voice),python=str(python),languages=["he","ru","en"],**extra)
+    models={}
+    for lang in ("he","ru","en"):
+        audio=["audio/wav","audio/mpeg"]
+        models["yak-"+lang+"-listen"]=dict(base,engine="ember-asr",model="local-speech-asr",language=lang,inputs=audio)
+        models["yak-"+lang+"-speak"]=dict(base,engine="ember-tts" if shared else "yak-tts",model="chatterbox",language=lang,inputs=[])
+        for target in ("he","ru","en"):
+            if lang!=target:
+                key="yak-"+lang+"-to-"+target
+                models[key]=dict(base,engine="ember-translate",model="local-ct2",language=lang,target_language=target,inputs=[])
+                models[key+"-dub"]=dict(base,engine="ember-dub" if shared else "yak-dub",model="chatterbox",language=lang,target_language=target,inputs=audio)
+    return models
+
+
 def local_models():
     path=workspace().parent/"servers.json"
-    if not path.exists():
-        return {}
-    if path.resolve()!=path or path.stat().st_size>262144:
-        raise ValueError("Model configuration")
-    models=json.loads(path.read_text(encoding="utf-8-sig")).get("models",{})
-    engines={"ollama","openai","whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub"}
+    models=owned_speech_models()
+    if path.exists():
+        if path.resolve()!=path or path.stat().st_size>262144:
+            raise ValueError("Model configuration")
+        models.update(json.loads(path.read_text(encoding="utf-8-sig")).get("models",{}))
+    engines={"ollama","openai","whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub","yak-tts","yak-dub"}
     return {alias:m for alias,m in models.items() if isinstance(m,dict) and m.get("engine") in engines and
-            isinstance(m.get("model"),str) and (m["engine"] in ("ember-asr","ember-translate") or 1<=int(m.get("port",0))<=65535)}
+            isinstance(m.get("model"),str) and (m["engine"] in ("ember-asr","ember-translate","yak-tts","yak-dub") or 1<=int(m.get("port",0))<=65535)}
 
 
 def model_profiles():
     profiles=[]
     for alias,m in local_models().items():
         engine=m["engine"]
-        output={"whisper":"text","openai-image":"image","openai-tts":"audio","ember-asr":"text","ember-tts":"audio","ember-dub":"audio"}.get(engine,"text")
+        output={"whisper":"text","openai-image":"image","openai-tts":"audio","ember-asr":"text","ember-tts":"audio","ember-dub":"audio","yak-tts":"audio","yak-dub":"audio"}.get(engine,"text")
         profiles.append(dict(alias=alias,model=m["model"],engine=engine,inputs=m.get("inputs",[]),
                              output=output,trust="local",languages=m.get("languages",[]),context_tokens=m.get("context_tokens"),
                              native_tools=m.get("native_tools",False),json_mode=m.get("json_mode",False),
@@ -277,6 +325,8 @@ def ember_asr(config,args):
     script="""import json, os, sys
 sys.path.insert(0, sys.argv[1])
 os.environ['EMBER_VOICE_HOME'] = sys.argv[2]
+os.environ['EMBER_VIDEO_HOME'] = os.path.join(sys.argv[1],'.tools','ember-video')
+os.environ['HF_HOME'] = os.path.join(sys.argv[2],'models')
 from ember_video.transcription import recognize
 words = recognize(sys.argv[3], sys.argv[4], lambda **kw: None)
 with open(sys.argv[5], 'w', encoding='utf-8') as out:
@@ -325,6 +375,8 @@ def ember_translate(config,args):
     script="""import json, os, sys
 sys.path.insert(0, sys.argv[1])
 os.environ['EMBER_VOICE_HOME'] = sys.argv[2]
+os.environ['EMBER_VIDEO_HOME'] = os.path.join(sys.argv[1],'.tools','ember-video')
+os.environ['HF_HOME'] = os.path.join(sys.argv[2],'models')
 from ember_video.dubbing_worker import translate_texts
 with open(sys.argv[3], encoding='utf-8') as inp:
     source = json.load(inp)
@@ -409,6 +461,55 @@ def ember_tts(config,args):
     return {"content":[dict(type="audio",mimeType="audio/wav",data=base64.b64encode(data).decode())]}
 
 
+def yak_tts(config,args):
+    """Run speech in Yak's independent installed runtime (no Ember service)."""
+    import subprocess
+    import tempfile
+    language=ember_language(config,args)
+    prompt=args["prompt"]
+    if args.get("data") or not prompt.strip() or len(prompt)>8000:
+        raise ValueError("Speech text")
+    app=Path(config["app_path"])
+    home=Path(config["voice_home"])
+    python=Path(config["python"])
+    if not all(p.is_absolute() for p in (app,home,python)):
+        raise ValueError("Absolute speech paths required")
+    spec=dict(mode="tts",language=language,voice=config.get("voice","general"),model=config["model"],
+              text=prompt,use_saved=False,cleanup="off",cleanup_override="off")
+    if "pronunciations" in config:
+        spec["pronunciations"]=config["pronunciations"]
+    script="""import sys, os, json
+from pathlib import Path
+app,home,job=map(Path,sys.argv[1:4])
+sys.path[:0]=[str(app),str(app/'scripts')]
+os.environ.update(EMBER_VOICE_HOME=str(home),EMBER_VIDEO_HOME=str(app/'.tools'/'ember-video'),HF_HOME=str(home/'models'),HF_HUB_OFFLINE='1')
+from ember_video.voice_server import prepare_job, infer
+body,turns=prepare_job((job/'request.json').read_text(encoding='utf-8'))
+if turns:
+    (job/'dialogue.json').write_text(json.dumps(turns,ensure_ascii=False),encoding='utf-8')
+infer(body.model_dump(),job)
+"""
+    with tempfile.TemporaryDirectory(prefix="yak-speech-tts-") as folder:
+        job=Path(folder)
+        (job/"request.json").write_text(json.dumps(spec,ensure_ascii=False),encoding="utf-8")
+        if os.name=="nt":
+            bind_children()
+        try:
+            subprocess.run([str(python),"-I","-B","-c",script,str(app),str(home),str(job)],cwd=str(app),
+                           env=dict(shell_environment(),HF_HUB_OFFLINE="1"),check=True,timeout=180,
+                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        except subprocess.SubprocessError as e:
+            raise ValueError("Local speech synthesis failed or timed out") from e
+        out=job/"output.wav"
+        if not out.is_file() or not 12<=out.stat().st_size<=4194304:
+            raise ValueError("Local speech WAV size")
+        data=out.read_bytes()
+    if data[:4]!=b"RIFF" or data[8:12]!=b"WAVE":
+        raise ValueError("Local speech WAV format")
+    return {"content":[dict(type="audio",mimeType="audio/wav",data=base64.b64encode(data).decode())]}
+
+
 def local_media(config,args):
     import re
     engine=config["engine"]
@@ -416,16 +517,18 @@ def local_media(config,args):
         return ember_asr(config,args)
     if engine=="ember-tts":
         return ember_tts(config,args)
+    if engine=="yak-tts":
+        return yak_tts(config,args)
     if engine=="ember-translate":
         return ember_translate(config,args)
-    if engine=="ember-dub":
+    if engine in ("ember-dub","yak-dub"):
         source=ember_asr(config,args)["content"][0]["text"]
         if not source.strip():
             raise ValueError("No speech recognized")
         translated=ember_translate(config,dict(prompt=source,language=ember_language(config,args),
                                                targetLanguage=args.get("targetLanguage") or config.get("target_language")))["content"][0]["text"]
         target=args.get("targetLanguage") or config.get("target_language")
-        voice=ember_tts(config,dict(prompt=translated,language=target))
+        voice=(yak_tts if engine=="yak-dub" else ember_tts)(config,dict(prompt=translated,language=target))
         return {"content":[dict(type="text",text=translated),*voice["content"]]}
     port=int(config["port"])
     prompt=args["prompt"]
@@ -501,7 +604,7 @@ def local_media(config,args):
 
 def query_model(args):
     config=local_models()[args["alias"]]
-    if config["engine"] in ("whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub"):
+    if config["engine"] in ("whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub","yak-tts","yak-dub"):
         return local_media(config,args)
     port=int(config["port"])
     prompt=args["prompt"]

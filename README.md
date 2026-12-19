@@ -1,6 +1,6 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.41
+# Hey Yak · Windows companion · 0.1.0-alpha.42
 
-Alpha 41 adds opt-in native EmberVideo Hebrew/Russian/English transcription, speech, translation and short audio dubbing. See [MCP.md](MCP.md#embervideo-speech-and-translation-alpha-41) for configuration.
+Alpha 42: shared local speech assets for development, or an independent optional speech installation in a user-chosen directory. Alpha 41 adds opt-in native EmberVideo Hebrew/Russian/English transcription, speech, translation and short audio dubbing. See [MCP.md](MCP.md#embervideo-speech-and-translation-alpha-41) for configuration.
 
 ## Alpha 40 | Configurable multimodal local model adapters
 

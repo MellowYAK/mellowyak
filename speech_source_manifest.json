@@ -1,0 +1,871 @@
+{
+  "version": 1,
+  "repository": "MellowYAK/EmberVideo",
+  "commit": "cc9b32eda3a0fd20a841af6ca215f09f0fe3f2f3",
+  "files": {
+    "VERSION": {
+      "sha": "e94f3518217fbd086e58ac0d11987ed94915de53",
+      "size": 13
+    },
+    "app/locales/en.json": {
+      "sha": "265807410f38412ecfddb275d2e2f1880e349f2f",
+      "size": 9009
+    },
+    "app/locales/he.json": {
+      "sha": "bbd6d2050857d3e5fd8de67cb6ea4d85ddf0ee81",
+      "size": 483015
+    },
+    "app/locales/ru.json": {
+      "sha": "3e1679b7ef69ffbd817750484faa19ad6e871521",
+      "size": 1347468
+    },
+    "assets/local_voices/manifest.json": {
+      "sha": "188ba61a6fe7dbf012812acd6ae685e4b6bf05ea",
+      "size": 20635
+    },
+    "ember_video/README.md": {
+      "sha": "8926fb863b28a27bca66b81d418f1f03542e6ddf",
+      "size": 2927
+    },
+    "ember_video/__init__.py": {
+      "sha": "5e8fa9d34d66f31561d1025a9d29859294341440",
+      "size": 68
+    },
+    "ember_video/activity.css": {
+      "sha": "7d9a88f18be06bb8288caf97369a15772c70f98c",
+      "size": 2959
+    },
+    "ember_video/activity.html": {
+      "sha": "abce524285f1c80cf5bd5bbcb3dc267456b12b46",
+      "size": 2378
+    },
+    "ember_video/activity.js": {
+      "sha": "210ae86a4f0807cf9bff2294f45656d924538a46",
+      "size": 14525
+    },
+    "ember_video/activity.py": {
+      "sha": "2811ec28fd41fdd0c2defe26b5fb8b18cc660320",
+      "size": 7985
+    },
+    "ember_video/animation.js": {
+      "sha": "b48b7d79b295fba310dd9bd316cc41b7f6ec497a",
+      "size": 9172
+    },
+    "ember_video/animation.py": {
+      "sha": "362eb6f854cd14f389fcaa1eb9ffe636bb348700",
+      "size": 13136
+    },
+    "ember_video/audio_client.py": {
+      "sha": "95a825c4eb0aef6ec4583ed361badd4dd93d730f",
+      "size": 1325
+    },
+    "ember_video/auth.py": {
+      "sha": "53d85038c62b4d8a8956124285c9dfa7b93359fc",
+      "size": 9660
+    },
+    "ember_video/buffer_social.py": {
+      "sha": "9a35a99b978c3a63fb402625d2d8f33980c98795",
+      "size": 7496
+    },
+    "ember_video/caption_spelling.py": {
+      "sha": "e486d0373444fd0cb1f8fe3e74f2261d4090de6c",
+      "size": 2242
+    },
+    "ember_video/channel_history.py": {
+      "sha": "9e0558271e5685bf89dbd5ce63c5591287097ab3",
+      "size": 3350
+    },
+    "ember_video/chat_recovery.js": {
+      "sha": "6bdd63e78b70922df967cf4189fd7abaa4c5050e",
+      "size": 3158
+    },
+    "ember_video/chat_recovery.py": {
+      "sha": "18ea388eb119a7e6362248b4199a2f4886c5d050",
+      "size": 10051
+    },
+    "ember_video/client_metadata.py": {
+      "sha": "45a9919a48d17e093ac1ec12a8d5a0196b94ff07",
+      "size": 3028
+    },
+    "ember_video/clip_audio.py": {
+      "sha": "0cd062b9c86e1165f5bd4f040381b02464c4ff1a",
+      "size": 2043
+    },
+    "ember_video/clip_reader.py": {
+      "sha": "1aedd1e79e8359df5ffdacdb7073bc2e908c35a0",
+      "size": 1397
+    },
+    "ember_video/clip_review.py": {
+      "sha": "9997aecca9cb9593a475c7388aea874b55e17079",
+      "size": 5814
+    },
+    "ember_video/comment_inbox.css": {
+      "sha": "b40313cb6e857be09e66a50871e0db9c2727cfe2",
+      "size": 346
+    },
+    "ember_video/comment_inbox.html": {
+      "sha": "9ff9b9cf2d3a751f7fbd32a5aa24198f25bfdde1",
+      "size": 695
+    },
+    "ember_video/comment_inbox.js": {
+      "sha": "96067e4cdb85de2f6db8123330b3a4ab5fa547b7",
+      "size": 3216
+    },
+    "ember_video/comment_inbox.py": {
+      "sha": "f5cb7b3703dc69ab1ff9d9856e18de5edae5b518",
+      "size": 14031
+    },
+    "ember_video/compute_backend.py": {
+      "sha": "0a50f27698f7f1fcca07b1e73422dad8b13e16dd",
+      "size": 567
+    },
+    "ember_video/config.py": {
+      "sha": "e266d315931a12efc2e534212f613ff7807d908b",
+      "size": 1038
+    },
+    "ember_video/connection_diagnostics.py": {
+      "sha": "3a71ec1bed9428131bd1651b5a1be185eeee2de6",
+      "size": 13467
+    },
+    "ember_video/cutout_worker.py": {
+      "sha": "853da28054951be678a8d0bbc1996f8d03bd20dc",
+      "size": 381
+    },
+    "ember_video/download-tools.js": {
+      "sha": "4daf3dbd5bba31f9eede0c033612c624caecf8fa",
+      "size": 10921
+    },
+    "ember_video/download_tools.py": {
+      "sha": "cfb78293ac605e54e32643c2f0bb8394a921420d",
+      "size": 15338
+    },
+    "ember_video/dubbing.css": {
+      "sha": "3ce8b473f4485e7b26894c8a9f4982e7665337d6",
+      "size": 2833
+    },
+    "ember_video/dubbing.html": {
+      "sha": "7ff60a66cc05dcb89234751f6a09f8f8de03c021",
+      "size": 4641
+    },
+    "ember_video/dubbing.js": {
+      "sha": "188b0b742a66eaa09d01fdeb7b15f4ce55947fd5",
+      "size": 9120
+    },
+    "ember_video/dubbing.py": {
+      "sha": "71ba250f018d182f78c15ab03c560e98a9ed02ba",
+      "size": 12571
+    },
+    "ember_video/dubbing_asr.py": {
+      "sha": "91026b545fae35beb2ab5d6267e6fec189792d31",
+      "size": 1645
+    },
+    "ember_video/dubbing_coverage.py": {
+      "sha": "fbd8cc85aa2243e1d0e23ac9547de00bb1eada8f",
+      "size": 1007
+    },
+    "ember_video/dubbing_languages.py": {
+      "sha": "f92ee62796049116e4bacbb849991b1cab2feb7f",
+      "size": 4880
+    },
+    "ember_video/dubbing_timing.py": {
+      "sha": "f3e9dffdca043b145169b1b21af72f0c098a3666",
+      "size": 1169
+    },
+    "ember_video/dubbing_worker.py": {
+      "sha": "d10f89daf79d5a0799372477c37bc94baab6076c",
+      "size": 18160
+    },
+    "ember_video/effect_templates.py": {
+      "sha": "3616d07cde1d1d504f828d8a38ebc8efd23a3b7f",
+      "size": 4706
+    },
+    "ember_video/engine-control.js": {
+      "sha": "a6eaee98e8bd7363dc7cc60c84a4870101473b7a",
+      "size": 2051
+    },
+    "ember_video/enhance_options.py": {
+      "sha": "e86b11a677fb39b889a46582198332459dbcc43c",
+      "size": 632
+    },
+    "ember_video/enhance_studio.css": {
+      "sha": "9edc5dfacbd776f6650365a2aad3be1b8525e15f",
+      "size": 3048
+    },
+    "ember_video/enhance_studio.js": {
+      "sha": "09319e02f3b07a1c2faeed4e32424f261910cd84",
+      "size": 5390
+    },
+    "ember_video/enhance_studio.py": {
+      "sha": "434792f4ba8da4207b7c6ccb176c16b1fd938917",
+      "size": 4362
+    },
+    "ember_video/gateway.py": {
+      "sha": "c28b4ac38b437cdd16ed4f38c636a71e1d5dd873",
+      "size": 78998
+    },
+    "ember_video/hebrew_pronunciations.json": {
+      "sha": "3081e8c2a0ba8135de010ab82d85440630ab466b",
+      "size": 61
+    },
+    "ember_video/help_pages.css": {
+      "sha": "b31ca93ad4f6ff9bed43709f6d8e0654f70fffc2",
+      "size": 1140
+    },
+    "ember_video/help_pages.py": {
+      "sha": "d32ee1e76f772a7131e2326ece3b3e2af64f9f67",
+      "size": 3217
+    },
+    "ember_video/hub.css": {
+      "sha": "ef5aefe0d22d9569cb002b34eb780b36f8022197",
+      "size": 1186
+    },
+    "ember_video/i18n.py": {
+      "sha": "99d825c011127f465dd6b5e8e89d13635a665455",
+      "size": 1077
+    },
+    "ember_video/icon.png": {
+      "sha": "c0900558264f265b0d1c285430b8a149479b9633",
+      "size": 46447
+    },
+    "ember_video/image-video.html": {
+      "sha": "2b048899badb47241252ced5f24a5ff01b11a8db",
+      "size": 3117
+    },
+    "ember_video/image-video.js": {
+      "sha": "2be0bdde94a69d0a41327c6f63543f7d78421bda",
+      "size": 6140
+    },
+    "ember_video/image_layers.py": {
+      "sha": "39cc3b99d5038c7de0fb08547ea9d092238fa28c",
+      "size": 4855
+    },
+    "ember_video/image_video.py": {
+      "sha": "251630ce245f1728a3277cf4c81143606895fb0a",
+      "size": 10592
+    },
+    "ember_video/image_video_models.json": {
+      "sha": "978599f4ac1e6a9c98527a2fce61628110347620",
+      "size": 154
+    },
+    "ember_video/image_video_worker.py": {
+      "sha": "add7619c46fb58a2a97732c63a8eae505b9d7b04",
+      "size": 7387
+    },
+    "ember_video/install_enhance.py": {
+      "sha": "95a0da8be5db6e2017b2f7e468862130f04ba674",
+      "size": 2401
+    },
+    "ember_video/install_espeech.py": {
+      "sha": "175de784f01ef49cdcf7a0f86335327fc64f9606",
+      "size": 1266
+    },
+    "ember_video/install_image_video.py": {
+      "sha": "31af9dd9d233a92a7e73c4405b280c30d18b7812",
+      "size": 3558
+    },
+    "ember_video/install_qwen.py": {
+      "sha": "69bb19ca5695597cdc346ad74a264ce08a428731",
+      "size": 1080
+    },
+    "ember_video/local_library.py": {
+      "sha": "319680dcffec25c35aca4d2fb7fcd649cf39d6fc",
+      "size": 2416
+    },
+    "ember_video/manage.py": {
+      "sha": "a7a9df99256d3a77994e2d6699540bbdb16b27bc",
+      "size": 4668
+    },
+    "ember_video/mcp_diagnostics.py": {
+      "sha": "948f62e51b6f20b339117fa2e01dc4cffbd9878c",
+      "size": 2447
+    },
+    "ember_video/mcp_stdio.py": {
+      "sha": "94eea1f26e7f29753d03c844a9006b1584d61814",
+      "size": 1877
+    },
+    "ember_video/mcp_workspace.py": {
+      "sha": "a08672751251c9ce81ebe09781b1e3bc1b4be154",
+      "size": 1755
+    },
+    "ember_video/media-extras.js": {
+      "sha": "a0db266c9fa92f87699e42e7fa8b237ddea17490",
+      "size": 22461
+    },
+    "ember_video/media.js": {
+      "sha": "f18b439cbedc26c0ce9f81fb7f0328231d8165c3",
+      "size": 11952
+    },
+    "ember_video/media.py": {
+      "sha": "620f5485b58ea2d01fe0d3a60fd62a858bf76f45",
+      "size": 29216
+    },
+    "ember_video/media_captions.py": {
+      "sha": "6d82de2ade315af37f40ff158a27a895274a5d63",
+      "size": 4149
+    },
+    "ember_video/media_download.py": {
+      "sha": "6400a23bc61741064a0b2d34b48fde1eee20afed",
+      "size": 2226
+    },
+    "ember_video/media_mix.py": {
+      "sha": "67970e3dda5fd165aed1a71ac61c5a2c91fbce3d",
+      "size": 2731
+    },
+    "ember_video/media_options.py": {
+      "sha": "9cc106c6b5a1d68a838779303757cb8d5d3aec17",
+      "size": 4587
+    },
+    "ember_video/media_previews.py": {
+      "sha": "5289296cf8f9104ab63353ccdac0392a42e34da9",
+      "size": 2008
+    },
+    "ember_video/media_signing.py": {
+      "sha": "e414a9f164ed5915e3137dbef853f3e628927f2b",
+      "size": 574
+    },
+    "ember_video/media_worker.py": {
+      "sha": "4e617d420de431a350df2bfbb19a46a3eea8224a",
+      "size": 15549
+    },
+    "ember_video/music.py": {
+      "sha": "80ec885b60a36b2d8a113f195223f82f6f2d168c",
+      "size": 7419
+    },
+    "ember_video/page_turn.py": {
+      "sha": "d2c0b8ec7688c0ee0be9d923081011a74b09c10a",
+      "size": 2287
+    },
+    "ember_video/panel.html": {
+      "sha": "ba9262fc4dc6b5c681784e47887080f28d59eaa6",
+      "size": 2762
+    },
+    "ember_video/panel.js": {
+      "sha": "5ec5c66166c797057a665de80c24bc678a43b348",
+      "size": 8035
+    },
+    "ember_video/panel.py": {
+      "sha": "43b5ef6569cc92d8fcf15c45fa7b1b09299e2af8",
+      "size": 7755
+    },
+    "ember_video/plugin.json": {
+      "sha": "7227b4f53deea8abd31d6bf47eed503571ec161c",
+      "size": 195
+    },
+    "ember_video/project_handoff.py": {
+      "sha": "43b5034b51befda1d2c262f0c5e057917c849ac0",
+      "size": 4507
+    },
+    "ember_video/project_tracking.py": {
+      "sha": "5635fa7943dd4a44135b48bcc26fe3a249ebba64",
+      "size": 6213
+    },
+    "ember_video/projects.py": {
+      "sha": "5688312693d8a5ae7a1c0e12244a24ce22d32ebd",
+      "size": 15772
+    },
+    "ember_video/relay.py": {
+      "sha": "3ff85c4e95a24e43c5f3c9b2536e95af2a619a21",
+      "size": 2278
+    },
+    "ember_video/release_updates.py": {
+      "sha": "98d8810f4783dff6c750ff063e5294901373d6a7",
+      "size": 22616
+    },
+    "ember_video/requirements-russian.txt": {
+      "sha": "9fa452dad23441dee136b1bdcafd3ca437d9c860",
+      "size": 18
+    },
+    "ember_video/requirements-video.txt": {
+      "sha": "d9026ad3080776f06406c6fc3b0ca109b0e52c36",
+      "size": 218
+    },
+    "ember_video/run_audio.py": {
+      "sha": "0c64f830038655f0d5f0d989ed3086bdb26a6288",
+      "size": 306
+    },
+    "ember_video/scene_audio.py": {
+      "sha": "fab36ee11c51c2bab4c23a684d3d66999395c4bb",
+      "size": 1028
+    },
+    "ember_video/scene_builder.css": {
+      "sha": "530abaec8a8bdb9262cd4fe913d01bd57c539fe8",
+      "size": 4313
+    },
+    "ember_video/scene_builder.html": {
+      "sha": "7259922567a77964241eaa96d4f5bfabf6d0aa8a",
+      "size": 6492
+    },
+    "ember_video/scene_builder.js": {
+      "sha": "7dff96b9d6eaba984a301d8b33f9476df5b58b4f",
+      "size": 30944
+    },
+    "ember_video/scene_builder.py": {
+      "sha": "8d3d2cdf9e2ad34edc474e2f0e9434cbc0c4ecfe",
+      "size": 11394
+    },
+    "ember_video/scene_render_cache.py": {
+      "sha": "82b78617dd87e81a449eb8e8ea858193090bbf33",
+      "size": 6462
+    },
+    "ember_video/scene_visual.py": {
+      "sha": "8ad24a9706591bc5e6dd940244da988ff35c94a8",
+      "size": 2540
+    },
+    "ember_video/social.py": {
+      "sha": "cf0af4133e22c26a59abc8c7ed1c6e3b25811e48",
+      "size": 16094
+    },
+    "ember_video/sound_labels.json": {
+      "sha": "a377d3eac0719946d5da64f2c915d8399fd8b259",
+      "size": 71973
+    },
+    "ember_video/sounds.js": {
+      "sha": "14496b5b74d26a6e367ce39e7aca0ed3b78a4002",
+      "size": 7303
+    },
+    "ember_video/sounds.py": {
+      "sha": "8a0b1739d86d5542748470c42b26364aab82b47b",
+      "size": 8817
+    },
+    "ember_video/source_captions.py": {
+      "sha": "6a4811ab395daa20fff0241d448bc42f4e641aad",
+      "size": 4552
+    },
+    "ember_video/start.bat": {
+      "sha": "f8a483508d724c662c3a5fde527d3f2affbfd617",
+      "size": 144
+    },
+    "ember_video/stickers.py": {
+      "sha": "0b43bf433312d7acd8ada1ef3ab689d4ba214607",
+      "size": 2244
+    },
+    "ember_video/stock.js": {
+      "sha": "6a5c0a7f24de2e2759323e4e11d54ef7883947d7",
+      "size": 3558
+    },
+    "ember_video/stock_video.py": {
+      "sha": "06ab40c25b9017631243bd06f24b8453aa01730a",
+      "size": 6135
+    },
+    "ember_video/text-image.html": {
+      "sha": "44be631b7c00b2ae16eb23f46cf28ab2c7e53795",
+      "size": 2243
+    },
+    "ember_video/text-image.js": {
+      "sha": "a96525975b577bbca5c0965e06fd3d8af9148bda",
+      "size": 4315
+    },
+    "ember_video/text_image.py": {
+      "sha": "3fc5f2fd01c17a3b81719910ad6622184f564508",
+      "size": 4306
+    },
+    "ember_video/text_image_service.py": {
+      "sha": "49e7a52e8182b7b30a91532822cfd583af755348",
+      "size": 6288
+    },
+    "ember_video/tiktok-setup.css": {
+      "sha": "d128fed2e3137b67110734dd0a3a639d9c6a53da",
+      "size": 506
+    },
+    "ember_video/tiktok-setup.js": {
+      "sha": "a2edda1128bef3813a49df24076f46f9c2377839",
+      "size": 1084
+    },
+    "ember_video/tiktok.py": {
+      "sha": "6795581a17598c08e38d23b3b375ba42c607c79e",
+      "size": 10602
+    },
+    "ember_video/transcription.py": {
+      "sha": "8f5453b4910b3d7727787f57141fcf825554e4bc",
+      "size": 3505
+    },
+    "ember_video/visual-studio.css": {
+      "sha": "868c66b1514b9745b6e34c421d6e73f43ac35b95",
+      "size": 3146
+    },
+    "ember_video/voice-designer.js": {
+      "sha": "09e9135213074da66c8c698f228a718ec035288e",
+      "size": 10768
+    },
+    "ember_video/voice-library.js": {
+      "sha": "17d92b49a4644982fb0eec15666ffad88749b7d2",
+      "size": 8660
+    },
+    "ember_video/voice-training.js": {
+      "sha": "7fc8a9a8abf6c276394c93392b8c6024921a93ef",
+      "size": 10082
+    },
+    "ember_video/voice_acceleration.py": {
+      "sha": "40027ffbea08a0cf01135ace94562c7d76562af3",
+      "size": 4568
+    },
+    "ember_video/voice_cosy.py": {
+      "sha": "afc6c23e5424ff04fa0de665a4b7af14f297f8cc",
+      "size": 5960
+    },
+    "ember_video/voice_cosy_cache.py": {
+      "sha": "f900251187d9a1498db0b20986730f4ab868f0a9",
+      "size": 1031
+    },
+    "ember_video/voice_cosy_control.py": {
+      "sha": "c3c76e4374da961667554103a7f0958347102a23",
+      "size": 2631
+    },
+    "ember_video/voice_cosy_join.py": {
+      "sha": "88965cfc05eff6552db7f3e971507da5b54d0cbf",
+      "size": 1553
+    },
+    "ember_video/voice_cosy_training.py": {
+      "sha": "511513daf516f652e820c1ab6c970adfe14c3fd8",
+      "size": 2006
+    },
+    "ember_video/voice_design_worker.py": {
+      "sha": "d5ae49c2e76d6fa4eecf50f7eca0a02ed954e024",
+      "size": 4578
+    },
+    "ember_video/voice_designer.py": {
+      "sha": "0383bec71babf17fef2813a5683c142a4a42fab7",
+      "size": 5937
+    },
+    "ember_video/voice_dialogue.py": {
+      "sha": "5073d3acc2c93a6af2903509a16c36957003d6d1",
+      "size": 3943
+    },
+    "ember_video/voice_engine.py": {
+      "sha": "904fe5fffa551aaba02a4166072e6a0bc2604120",
+      "size": 25455
+    },
+    "ember_video/voice_enhance.py": {
+      "sha": "97350b5d376f30c7f466d90f5e33f7107379f672",
+      "size": 4838
+    },
+    "ember_video/voice_espeech.py": {
+      "sha": "aa4e49e1df9a079c0ab3c983f0d01069136066e2",
+      "size": 9376
+    },
+    "ember_video/voice_hebrew.py": {
+      "sha": "84088d5eef2a0b674751ced6746ee623bab9bebf",
+      "size": 2421
+    },
+    "ember_video/voice_job_io.py": {
+      "sha": "b9e728065634c24acdab31972f02eedb6442baf5",
+      "size": 693
+    },
+    "ember_video/voice_models.py": {
+      "sha": "e96ce1f6ba94e1dd72bb5e3c32bffadc20679c53",
+      "size": 2254
+    },
+    "ember_video/voice_panel.css": {
+      "sha": "4aef80f6ffed186266cfc68d97288081f9bddf68",
+      "size": 19501
+    },
+    "ember_video/voice_panel.html": {
+      "sha": "601f8205e8cd1ea53c6a4fb082d7fa14b2550ba8",
+      "size": 48302
+    },
+    "ember_video/voice_panel.js": {
+      "sha": "2641a4e2efb37ab0fe6931a6bc5f33e80587f526",
+      "size": 25015
+    },
+    "ember_video/voice_processing.py": {
+      "sha": "f9182f38b02c240b3b2c012c79311d00335c840a",
+      "size": 5215
+    },
+    "ember_video/voice_profiles.py": {
+      "sha": "5b6bb9fe594b1b0b22aa4a583098b27642826d48",
+      "size": 611
+    },
+    "ember_video/voice_progress.py": {
+      "sha": "83f5558d25eaf7d955a6450e5adb274867b20a17",
+      "size": 1375
+    },
+    "ember_video/voice_pronunciation.py": {
+      "sha": "8fe27f0f537c4e03b196fdf92607636504daa699",
+      "size": 1151
+    },
+    "ember_video/voice_qwen.py": {
+      "sha": "772ac743ce73ff1c4833b301c95bb3211711bdb6",
+      "size": 4363
+    },
+    "ember_video/voice_russian.py": {
+      "sha": "b2312947e0db8d55c2f12ca70c39812a4fdee474",
+      "size": 3086
+    },
+    "ember_video/voice_script.py": {
+      "sha": "79f21409c7bde0e25e971f98528310c5cef35f99",
+      "size": 3463
+    },
+    "ember_video/voice_selection.py": {
+      "sha": "2eb2f89a73a5145a66cdda135bb3adaed4619680",
+      "size": 1055
+    },
+    "ember_video/voice_server.py": {
+      "sha": "113ac68ee9908b86f8ae1a062e80677b5b0fb59c",
+      "size": 39250
+    },
+    "ember_video/voice_tail.py": {
+      "sha": "ff2279dd45f893ae866f1aeb9ce8cd76a16e76f2",
+      "size": 3038
+    },
+    "ember_video/voice_training.py": {
+      "sha": "6d00593bc3dfb8647d60887d4e61e478d70eac8e",
+      "size": 13644
+    },
+    "ember_video/voice_training_lora.py": {
+      "sha": "f1d19dd070f42e5930181aab14d3cead3a706084",
+      "size": 1773
+    },
+    "ember_video/voice_training_worker.py": {
+      "sha": "c658daf1c2c9ee5597fd0d917df1d6649c21a5f1",
+      "size": 10380
+    },
+    "ember_video/voice_warm_worker.py": {
+      "sha": "abb9caab2789e1435e2f1f785de7d07b2018d1af",
+      "size": 2490
+    },
+    "ember_video/windows_shell.py": {
+      "sha": "eef124cd267f11a34a55fd62dc2f91274a3fbb39",
+      "size": 497
+    },
+    "ember_video/word_avoidance.js": {
+      "sha": "d25420843bf14e4c95a39736407f27c0bcba765e",
+      "size": 1886
+    },
+    "ember_video/word_avoidance.py": {
+      "sha": "cec5920f396e00b4dd37c57998c34bb8d577039b",
+      "size": 6775
+    },
+    "ember_video/workspace.js": {
+      "sha": "1ea9cbbf1695433f65e16b85bf13d1b9c85eec0f",
+      "size": 13061
+    },
+    "ember_video/youtube-management.js": {
+      "sha": "8de09475a47a177c3beae3f4957a568c3a82bf08",
+      "size": 7357
+    },
+    "ember_video/youtube.py": {
+      "sha": "7f10a076a9ea5a945b490fd0d1dde93846778118",
+      "size": 21851
+    },
+    "requirements-windows/cosyvoice.txt": {
+      "sha": "1278e06a5ae3bd07150caa302a08da5c1652da1f",
+      "size": 436
+    },
+    "requirements-windows/dubbing.txt": {
+      "sha": "08322161f8ad92501b382283dbaf1f6f7b2cc28d",
+      "size": 59
+    },
+    "requirements-windows/enhance.txt": {
+      "sha": "fa58031048aab4e945bda5d109589b5f223f437f",
+      "size": 60
+    },
+    "requirements-windows/espeech.txt": {
+      "sha": "cc6f343ef3a7ad6d9ddfdb38ee15af3ed644e584",
+      "size": 1420
+    },
+    "requirements-windows/i2v.txt": {
+      "sha": "2b66d3978c841ed1ea4c32ff7322c79858a785b5",
+      "size": 212
+    },
+    "requirements-windows/qwen.txt": {
+      "sha": "b37b467c818282744f19e46d42b26ddac6cf243e",
+      "size": 103
+    },
+    "requirements-windows/sounds.json": {
+      "sha": "2bad81e262424e6d6e35a4a801769bef373b4b3c",
+      "size": 55217
+    },
+    "requirements-windows/text-image-manifest.json": {
+      "sha": "cbcfdd3d4cc9d3053a284b661321afe4a19cf364",
+      "size": 1914
+    },
+    "requirements-windows/voice.txt": {
+      "sha": "5de70f7c566e354625216aa4f01f0dff940556dc",
+      "size": 2613
+    },
+    "requirements-windows/vulkan-image-manifest.json": {
+      "sha": "b02d9acc751a31035c84f3d4d10aaddc18a9d21a",
+      "size": 311
+    },
+    "requirements.txt": {
+      "sha": "78f347b2f02e183d2541ff2e7c02f05351119588",
+      "size": 342
+    },
+    "scripts/Copper.cs": {
+      "sha": "490ceb28f851b3a6cf04f4069d59d5535fb41bc2",
+      "size": 2411
+    },
+    "scripts/EmberBrand.cs": {
+      "sha": "4f1451ab5f4b13911ef56bad4fd66dfa66c58fa7",
+      "size": 5228
+    },
+    "scripts/EmberTray.cs": {
+      "sha": "706f8258fa4a1de190883a9120a0942418ed6cef",
+      "size": 16112
+    },
+    "scripts/WindowsSetup.cs": {
+      "sha": "a124aa5673d953e1c664eee356330a1829944352",
+      "size": 63180
+    },
+    "scripts/archive_delivery.py": {
+      "sha": "8615e59e65980d76404a85cc857d8c446564acf5",
+      "size": 813
+    },
+    "scripts/benchmark_cosy_threads.py": {
+      "sha": "004ae966dcb0e772450d19dcb18efc53481279d2",
+      "size": 1866
+    },
+    "scripts/bootstrap.py": {
+      "sha": "fed50b9a1023e42de7b72102d2dd10a2e718310a",
+      "size": 3168
+    },
+    "scripts/build_windows_release.ps1": {
+      "sha": "8ea5e1534b2df5e079124b110d9c50e64cd1022a",
+      "size": 8057
+    },
+    "scripts/check_python_syntax.py": {
+      "sha": "f248a7151a124c2b0044361684f547ab544f4ecd",
+      "size": 500
+    },
+    "scripts/component_state.py": {
+      "sha": "a0e87bbf14d6f1d671cca8d79e3051bf2efa7cb9",
+      "size": 35225
+    },
+    "scripts/configure_legacy_bridge.py": {
+      "sha": "803c67ca59e616c51962d1f8341cf7a6273b2ab5",
+      "size": 2252
+    },
+    "scripts/configure_mcp.py": {
+      "sha": "afa09fb337b2dbdfdab90a50963bcbe49fa88083",
+      "size": 3571
+    },
+    "scripts/convert_voice_performance.py": {
+      "sha": "0d851fe0ebe79ddfb37b6fefe06b523a501e3cca",
+      "size": 536
+    },
+    "scripts/install_dubbing.py": {
+      "sha": "c9397900e070d050b255d9516cb027452f7a4947",
+      "size": 3086
+    },
+    "scripts/install_hebrew_asr.py": {
+      "sha": "ba856be5326171fa15d3032b26746f67dd35c422",
+      "size": 2953
+    },
+    "scripts/install_video_shortcut.ps1": {
+      "sha": "363efff95bfee376bf9f7da0656dbd7d5eb8ae16",
+      "size": 1244
+    },
+    "scripts/local_gpu_slot.py": {
+      "sha": "0acfe4b5e7947b74470c04d990c8e59760e3e9b2",
+      "size": 3009
+    },
+    "scripts/local_host.py": {
+      "sha": "fdc80ffa8524e565be6af7a51da7acf65a286e58",
+      "size": 225
+    },
+    "scripts/local_services.py": {
+      "sha": "5e313225e6336c39521540f2f94561d2e80a5868",
+      "size": 9529
+    },
+    "scripts/online_setup.py": {
+      "sha": "5663c4b81ab5c6691b135b566e88b499601ee399",
+      "size": 58955
+    },
+    "scripts/relay_client.py": {
+      "sha": "12d90a5ad26697ca7700c09441f0e6e669b47c59",
+      "size": 841
+    },
+    "scripts/runtime_platform.py": {
+      "sha": "5acada7d3a75c9dd716d06fc31cae24ff8456d45",
+      "size": 553
+    },
+    "scripts/setup-strings.tsv": {
+      "sha": "382256472b8b59b274f3c035faa0d8ea802a3652",
+      "size": 28093
+    },
+    "scripts/setup_media_packs.py": {
+      "sha": "23c1233c8a6d135c4efc5e9835446f22429d9e99",
+      "size": 8577
+    },
+    "scripts/setup_pip_progress.py": {
+      "sha": "f300322ee24288d052280e4382031f84a91e4f05",
+      "size": 4480
+    },
+    "scripts/speech_director.py": {
+      "sha": "dede23517794a2d49b64d7725462b60a60832e10",
+      "size": 3677
+    },
+    "scripts/validate_dubbing_local.py": {
+      "sha": "968ba8ddd70ba631f83234959b4791a098ec804b",
+      "size": 2636
+    },
+    "scripts/validate_dubbing_regression.py": {
+      "sha": "66dc37ff65b4cd2c80706ec571f1a21ffabfe89d",
+      "size": 1952
+    },
+    "scripts/voice_acceleration.py": {
+      "sha": "f4a8408e6651b5b0608793c18cf8db0044d60fd8",
+      "size": 261
+    },
+    "scripts/voice_acceleration_check.py": {
+      "sha": "09b06a0c74499a71894d59f30978d1a4f4b8f769",
+      "size": 2261
+    },
+    "scripts/voice_benchmark.py": {
+      "sha": "ef360ae66d3ad085ba117a2a5801ff1a0ac0cb6d",
+      "size": 2903
+    },
+    "scripts/voice_engine.py": {
+      "sha": "038241421d889faafd9e599135bfca629e159308",
+      "size": 255
+    },
+    "scripts/voice_graph_check.py": {
+      "sha": "56c2e4b3ab1babb29dc3189274bcb6bfc3c39b65",
+      "size": 1630
+    },
+    "scripts/voice_hebrew.py": {
+      "sha": "f85a3a79ebcfa20f39cde87849aed897b439d468",
+      "size": 255
+    },
+    "scripts/voice_library_check.py": {
+      "sha": "e091c502731a31c2ce714d8b2c7f4559068443a6",
+      "size": 854
+    },
+    "scripts/voice_numbered_benchmark.py": {
+      "sha": "881554b378c35b5a7e24b572b194b933ef847a6e",
+      "size": 975
+    },
+    "scripts/voice_processing.py": {
+      "sha": "1ad2b396a6dc9fd91f537d9a3715a2d4f759e679",
+      "size": 259
+    },
+    "scripts/voice_profiles.py": {
+      "sha": "bf7a165926478c107e63f525b4ca96d9df0ef278",
+      "size": 257
+    },
+    "scripts/voice_progress.py": {
+      "sha": "dc498ffe1fcdb9d6c3456a04b8d829d027895ef9",
+      "size": 257
+    },
+    "scripts/voice_pronunciation.py": {
+      "sha": "5fea9b4bb1cb8dbf94c8fe66e4ec59c9e8955150",
+      "size": 262
+    },
+    "scripts/voice_reference_smoke.py": {
+      "sha": "425132aaaf72787acf0c57ef442a1699873768c1",
+      "size": 1477
+    },
+    "scripts/voice_server.py": {
+      "sha": "22a593f8661f2cab83b9e7d4f422f1aba86a9693",
+      "size": 301
+    },
+    "scripts/voice_smoke.py": {
+      "sha": "ef605312dd182ec7c24362a212beaa3fc90cbe2a",
+      "size": 1004
+    },
+    "scripts/windows_preflight.ps1": {
+      "sha": "ad38c2182b06bd910b57da561a2d80d53011274e",
+      "size": 7364
+    }
+  }
+}

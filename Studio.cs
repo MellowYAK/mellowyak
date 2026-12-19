@@ -62,6 +62,24 @@ sealed partial class Yak {
     }
     readonly ComboBox profile=new ComboBox { ItemsSource=new[]{L("tune.balance"),L("tune.speed"),L("tune.quality"),L("tune.context"),L("tune.resources")},SelectedIndex=0 };
     void Studio(){
+        Add(settings,L("speech.setup"),delegate {
+            try {
+                var python=PythonPath();
+                var root=AppDomain.CurrentDomain.BaseDirectory;
+                var script=Path.Combine(root,"setup_speech.py");
+                if(!File.Exists(python) || !File.Exists(script)) {status.Text=L("speech.setup_failed");return;}
+                // Explicit owner click; independent installer console retains progress and
+                // the existing speech-location selection. No automatic background downloads.
+                using(var folder=new System.Windows.Forms.FolderBrowserDialog()){
+                    folder.Description=L("speech.folder");
+                    folder.ShowNewFolderButton=true;
+                    if(folder.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        python,"\""+script+"\" --root \""+folder.SelectedPath.TrimEnd('\\')+"\""){WorkingDirectory=root,UseShellExecute=true});
+                }
+                status.Text=L("speech.setup_started");
+            }catch(Exception){status.Text=L("speech.setup_failed");}
+        });
         var checks=Row();
         Add(checks,L("ready.check"),delegate { Execute("ready"); });
         Add(checks,L("review.check"),delegate { Execute("review"); });
