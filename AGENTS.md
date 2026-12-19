@@ -1,5 +1,9 @@
 # Repository rules
 
+## Owner testing preference
+
+Do not run functional, synthetic, visual, or other tests unless the owner explicitly requests them. The owner performs acceptance testing. Continue the required compiler workflow below; distinguish mandatory build steps from additional tests.
+
 ## Required compiler workflow
 
 Edit source only in this src checkout. For every code change, update VERSION, README.md, PROJECT_HANDOFF.md and the applicable version records in src. From D:\YAKCOMPILER\HeyYak run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Compile.ps1 -BuildOnly -Format exe`; this builds the executable package and commits and pushes tracked changes after compilation succeeds. build.cmd alone is only a local compilation and does not complete this workflow. Verify the compiler output, commit, push and package separately; installation and owner acceptance remain separate.
