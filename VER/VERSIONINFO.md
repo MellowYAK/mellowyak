@@ -1,6 +1,6 @@
 # Hey Yak source version continuity
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.40. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.41. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 
@@ -14,7 +14,8 @@ Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.40. Base: 0.1.0-
 
 ## Source checkpoints (newest first)
 
-- Alpha 40: configurable local transcription, image and TTS model adapters; this source checkpoint.
+- Alpha 41: A3 native EmberVideo transcription, translation, TTS and short audio dubbing; this source checkpoint.
+- Alpha 40: configurable local transcription, image and TTS model adapters — f4ac73f8cba175f1ef6db8ea373fcbf1e16f36be.
 - Alpha 39: local capability policy and learned parameterized skill candidates — 4bb5f8394cfc4294d1598f2158f8975143f95a70.
 - Alpha 38: reviewed scheduled workspace skills — 38201282b2867049a89907129f9e7957c0902813.
 - Alpha 37: reviewed SSH — 4ff72176d6d8dc6f38b4abf4cfb55e06f0728745.

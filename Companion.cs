@@ -403,7 +403,7 @@ sealed partial class Yak : Window {
         }
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
-        activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
+        activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
             await Write(p,new { shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
@@ -420,7 +420,7 @@ sealed partial class Yak : Window {
                     case "usage": if(mode=="chat")usage=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
-                    case "step": TimeoutAfter(mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
+                    case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
                         reviewToken=ev.token; TimeoutAfter(120); State(Mood.Ask,ev.text); break;
@@ -447,7 +447,7 @@ sealed partial class Yak : Window {
                             Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                         }
                         pending=ev.token; TimeoutAfter(30); State(Mood.Ask,ev.text); break;
-                    case "dispatch": TimeoutAfter(115);State(Mood.Work,L("ui.applying_step")+ev.text); break;
+                    case "dispatch": TimeoutAfter(mode=="media"?540:115);State(Mood.Work,L("ui.applying_step")+ev.text); break;
                     case "verified":
                         if(!approved) { Finish(Mood.Sigh,L("ui.target_changed_refresh")); return; }
                         approved=false;

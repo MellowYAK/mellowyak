@@ -230,26 +230,203 @@ def local_models():
     if path.resolve()!=path or path.stat().st_size>262144:
         raise ValueError("Model configuration")
     models=json.loads(path.read_text(encoding="utf-8-sig")).get("models",{})
-    engines={"ollama","openai","whisper","openai-image","openai-tts"}
+    engines={"ollama","openai","whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub"}
     return {alias:m for alias,m in models.items() if isinstance(m,dict) and m.get("engine") in engines and
-            isinstance(m.get("model"),str) and 1<=int(m.get("port",0))<=65535}
+            isinstance(m.get("model"),str) and (m["engine"] in ("ember-asr","ember-translate") or 1<=int(m.get("port",0))<=65535)}
 
 
 def model_profiles():
     profiles=[]
     for alias,m in local_models().items():
         engine=m["engine"]
-        output={"whisper":"text","openai-image":"image","openai-tts":"audio"}.get(engine,"text")
+        output={"whisper":"text","openai-image":"image","openai-tts":"audio","ember-asr":"text","ember-tts":"audio","ember-dub":"audio"}.get(engine,"text")
         profiles.append(dict(alias=alias,model=m["model"],engine=engine,inputs=m.get("inputs",[]),
-                             output=output,trust="local",context_tokens=m.get("context_tokens"),
+                             output=output,trust="local",languages=m.get("languages",[]),context_tokens=m.get("context_tokens"),
                              native_tools=m.get("native_tools",False),json_mode=m.get("json_mode",False),
                              vision=any(str(x).startswith("image/") for x in m.get("inputs",[]))))
     return text_result(profiles)
 
 
+def ember_language(config,args):
+    language=args.get("language") or config.get("language","he")
+    if language not in ("he","ru","en"):
+        raise ValueError("EmberVideo language")
+    return language
+
+
+def ember_asr(config,args):
+    """Use EmberVideo's installed, pinned local ASR frontend and weights."""
+    import subprocess
+    import tempfile
+    mime=args.get("mimeType")
+    if mime not in ("audio/wav","audio/mpeg") or mime not in config.get("inputs",[]):
+        raise ValueError("EmberVideo ASR input")
+    data=base64.b64decode(args["data"],validate=True)
+    if not 1<=len(data)<=4194304:
+        raise ValueError("Audio size")
+    language=ember_language(config,args)
+    app=Path(config["app_path"])
+    home=Path(config.get("voice_home",str(app/".tools"/"voice")))
+    python=Path(config.get("python",str(home/"venv"/"Scripts"/"python.exe")))
+    if not all(p.is_absolute() for p in (app,home,python)):
+        raise ValueError("Absolute EmberVideo installation paths required")
+    if not (app/"ember_video"/"transcription.py").is_file() or not python.is_file():
+        raise ValueError("EmberVideo ASR installation not found")
+    # The owner-configured installed interpreter and package are trusted, not
+    # model-provided paths. No shell, network download or project write.
+    script="""import json, os, sys
+sys.path.insert(0, sys.argv[1])
+os.environ['EMBER_VOICE_HOME'] = sys.argv[2]
+from ember_video.transcription import recognize
+words = recognize(sys.argv[3], sys.argv[4], lambda **kw: None)
+with open(sys.argv[5], 'w', encoding='utf-8') as out:
+    json.dump({'text': ' '.join(word['text'] for word in words), 'words': words}, out, ensure_ascii=False)
+"""
+    with tempfile.TemporaryDirectory(prefix="yak-ember-asr-") as folder:
+        source=Path(folder)/("input.wav" if mime=="audio/wav" else "input.mp3")
+        result=Path(folder)/"transcript.json"
+        source.write_bytes(data)
+        if os.name=="nt":
+            bind_children()
+        try:
+            subprocess.run([str(python),"-I","-B","-c",script,str(app),str(home),str(source),language,str(result)],
+                           cwd=str(app),env=dict(shell_environment(),HF_HUB_OFFLINE="1"),check=True,timeout=150,stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        except subprocess.SubprocessError as e:
+            raise ValueError("EmberVideo ASR failed or timed out") from e
+        if not result.is_file() or result.stat().st_size>1048576:
+            raise ValueError("EmberVideo transcription response")
+        answer=json.loads(result.read_text(encoding="utf-8"))["text"]
+    if not isinstance(answer,str):
+        raise ValueError("Transcription response")
+    return {"content":[dict(type="text",text=answer)]}
+
+
+def ember_translate(config,args):
+    """Call the installed dubbing translator, including English pivot and repetition handling."""
+    import subprocess
+    import tempfile
+    source=ember_language(config,args)
+    target=args.get("targetLanguage") or config.get("target_language")
+    if target not in ("he","ru","en"):
+        raise ValueError("EmberVideo target language")
+    prompt=args["prompt"]
+    if args.get("data") or not prompt.strip() or len(prompt)>8000:
+        raise ValueError("EmberVideo translation text")
+    if source==target:
+        return {"content":[dict(type="text",text=prompt)]}
+    app=Path(config["app_path"])
+    home=Path(config.get("voice_home",str(app/".tools"/"voice")))
+    python=Path(config.get("python",str(home/"venv"/"Scripts"/"python.exe")))
+    if not all(p.is_absolute() for p in (app,home,python)):
+        raise ValueError("Absolute EmberVideo installation paths required")
+    if not (app/"ember_video"/"dubbing_worker.py").is_file() or not python.is_file():
+        raise ValueError("EmberVideo dubbing installation not found")
+    script="""import json, os, sys
+sys.path.insert(0, sys.argv[1])
+os.environ['EMBER_VOICE_HOME'] = sys.argv[2]
+from ember_video.dubbing_worker import translate_texts
+with open(sys.argv[3], encoding='utf-8') as inp:
+    source = json.load(inp)
+import textwrap
+chunks = textwrap.wrap(source, width=360, break_long_words=False, break_on_hyphens=False)
+if any(len(chunk)>512 for chunk in chunks):
+    raise ValueError('Overlong unbroken translation input')
+answer = ' '.join(translate_texts(chunks, sys.argv[4], sys.argv[5]))
+with open(sys.argv[6], 'w', encoding='utf-8') as out:
+    json.dump(answer, out, ensure_ascii=False)
+"""
+    with tempfile.TemporaryDirectory(prefix="yak-ember-translate-") as folder:
+        inp=Path(folder)/"input.json"
+        out=Path(folder)/"output.json"
+        inp.write_text(json.dumps(prompt,ensure_ascii=False),encoding="utf-8")
+        if os.name=="nt":
+            bind_children()
+        try:
+            subprocess.run([str(python),"-I","-B","-c",script,str(app),str(home),str(inp),source,target,str(out)],
+                           cwd=str(app),env=dict(shell_environment(),HF_HUB_OFFLINE="1"),check=True,timeout=150,
+                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        except subprocess.SubprocessError as e:
+            raise ValueError("EmberVideo translation failed or timed out") from e
+        if not out.is_file() or out.stat().st_size>1048576:
+            raise ValueError("EmberVideo translation response")
+        answer=json.loads(out.read_text(encoding="utf-8"))
+        if not isinstance(answer,str):
+            raise ValueError("EmberVideo translation response")
+    return {"content":[dict(type="text",text=answer)]}
+
+
+def ember_tts(config,args):
+    """Use the native EmberVideo voice job protocol and saved voice preferences."""
+    import re
+    language=ember_language(config,args)
+    prompt=args["prompt"]
+    if args.get("data") or not prompt.strip() or len(prompt)>8000:
+        raise ValueError("EmberVideo TTS text")
+    port=int(config["port"])
+    voice=config.get("voice","general")
+    model=config["model"]
+    if model not in ("chatterbox","espeech_ru","cosyvoice3","qwen3_1_7b"):
+        raise ValueError("EmberVideo voice model")
+    use_saved=config.get("use_saved",True)
+    if not isinstance(use_saved,bool):
+        raise ValueError("EmberVideo saved voice preference")
+    spec_body=dict(mode="tts",language=language,voice=voice,model=model,text=prompt,use_saved=use_saved)
+    if "pronunciations" in config:
+        spec_body["pronunciations"]=config["pronunciations"]
+    boundary="yak-"+uuid.uuid4().hex
+    payload=("--"+boundary+"\r\nContent-Disposition: form-data; name=\"spec\"\r\n\r\n"+
+             json.dumps(spec_body,ensure_ascii=False)+"\r\n--"+boundary+"--\r\n").encode("utf-8")
+    base="http://127.0.0.1:"+str(port)
+    req=urllib.request.Request(base+"/jobs",data=payload,
+        headers={"Content-Type":"multipart/form-data; boundary="+boundary,"Accept":"application/json","X-Ember-Request":"1"})
+    with http.open(req,timeout=30) as res:
+        raw=res.read(65537)
+    if len(raw)>65536:
+        raise ValueError("EmberVideo job response")
+    job=json.loads(raw)["id"]
+    if not isinstance(job,str) or not re.fullmatch(r"[a-f0-9]{24}",job):
+        raise ValueError("EmberVideo job ID")
+    deadline=time.monotonic()+150
+    while time.monotonic()<deadline:
+        state=request(port,"/jobs/"+job,timeout=10)[0]
+        if state.get("status")=="ready":
+            break
+        if state.get("status") not in ("queued","running","cancelling"):
+            raise ValueError("EmberVideo voice job failed: "+str(state.get("error_type","unknown"))[:100])
+        time.sleep(.5)
+    else:
+        try:
+            http.open(urllib.request.Request(base+"/jobs/"+job+"/cancel",data=b"",headers={"X-Ember-Request":"1"}),timeout=5).close()
+        except Exception:
+            pass
+        raise ValueError("EmberVideo voice job timed out")
+    with http.open(base+"/jobs/"+job+"/audio",timeout=30) as res:
+        data=res.read(4194305)
+    if not 12<=len(data)<=4194304 or data[:4]!=b"RIFF" or data[8:12]!=b"WAVE":
+        raise ValueError("EmberVideo WAV response")
+    return {"content":[dict(type="audio",mimeType="audio/wav",data=base64.b64encode(data).decode())]}
+
+
 def local_media(config,args):
     import re
     engine=config["engine"]
+    if engine=="ember-asr":
+        return ember_asr(config,args)
+    if engine=="ember-tts":
+        return ember_tts(config,args)
+    if engine=="ember-translate":
+        return ember_translate(config,args)
+    if engine=="ember-dub":
+        source=ember_asr(config,args)["content"][0]["text"]
+        if not source.strip():
+            raise ValueError("No speech recognized")
+        translated=ember_translate(config,dict(prompt=source,language=ember_language(config,args),
+                                               targetLanguage=args.get("targetLanguage") or config.get("target_language")))["content"][0]["text"]
+        target=args.get("targetLanguage") or config.get("target_language")
+        voice=ember_tts(config,dict(prompt=translated,language=target))
+        return {"content":[dict(type="text",text=translated),*voice["content"]]}
     port=int(config["port"])
     prompt=args["prompt"]
     if len(prompt)>8000:
@@ -324,7 +501,7 @@ def local_media(config,args):
 
 def query_model(args):
     config=local_models()[args["alias"]]
-    if config["engine"] in ("whisper","openai-image","openai-tts"):
+    if config["engine"] in ("whisper","openai-image","openai-tts","ember-asr","ember-tts","ember-translate","ember-dub"):
         return local_media(config,args)
     port=int(config["port"])
     prompt=args["prompt"]
@@ -887,7 +1064,7 @@ def builtin_tools(desktop=False):
     models=local_models()
     if models:
         items.append(spec("yak.model_profiles","List configured local model adapters and declared input/output capabilities.",{}))
-        model=spec("yak.model","Invoke a configured local chat, vision, transcription, image generation or speech model. Discover capabilities using yak.model_profiles.",{"alias":"string","prompt":"string","mimeType":"string","data":"string","language":"string"},["alias","prompt"])
+        model=spec("yak.model","Invoke a configured local chat, vision, transcription, translation, dubbing, image generation or speech model. Discover capabilities using yak.model_profiles.",{"alias":"string","prompt":"string","mimeType":"string","data":"string","language":"string","targetLanguage":"string"},["alias","prompt"])
         model["inputSchema"]["properties"]["alias"]["enum"]=list(models)
         items.append(model)
     if desktop:

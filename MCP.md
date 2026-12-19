@@ -134,3 +134,32 @@ Memory-enabled successful workspace tool calls can leave a parameterized candida
 ```
 
 These are examples, not installed services. Whisper uses local /v1/audio/transcriptions and accepts WAV/MP3 media with optional language. Image generation uses local /v1/images/generations and requires b64_json, not remote URLs. Speech synthesis uses local /v1/audio/speech and accepts text, configured voice, and WAV/MP3 output. All adapters use loopback, reject redirects and cap output. Configure actual locally running compatible servers; weights, servers and language models are not bundled. The existing desktop media attachment/Send to model path supports them, as does the workspace MCP server. Live microphone transcription and automatic capability probes are still separate work.
+
+
+## EmberVideo speech and translation (Alpha 41)
+
+Reuse the installed EmberVideo project instead of adding a second speech model library. Verified implementation reference: [EmberVideo rc12-copper source, cc9b32e](https://github.com/MellowYAK/EmberVideo/tree/cc9b32eda3a0fd20a841af6ca215f09f0fe3f2f3/ember_video). The Windows installation itself was not inspected.
+
+- `ember-asr`: calls the installed `ember_video.transcription.recognize` using EmberVideo's existing interpreter and model cache. Hebrew selects its pinned ivrit.ai large-v3-turbo CT2 or configured large-v3; Russian/English use the installed multilingual small model. Uses CPU INT8, VAD, five-beam decoding and no previous-text conditioning. No automatic model download.
+- `ember-tts`: calls the native loopback voice server on port 8890, submits a job using the required Ember request header, waits for completion and returns the WAV. Saved voice settings (including Hebrew Dicta/Phonikud and Russian pronunciation preprocessing where supported by the selected model and voice) remain in EmberVideo, not duplicated in Yak.
+- `ember-translate`: uses the installed `dubbing_worker.translate_texts` offline CT2 route, including English pivot between Hebrew and Russian and repetition handling. Supports explicit source/target he/ru/en, chunked text.
+- `ember-dub`: short WAV/MP3 -> Ember specialized ASR -> installed translation -> selected target voice. Returns the translated text and generated audio. This is speech-to-speech, not video dubbing or timing/lip-sync.
+
+Merge example aliases into the existing `models` object in `MCP/servers.json` (do not replace unrelated entries). The supplied path is an example from the owner; confirm it contains the actual `ember_video` package and adjust `voice_home`/interpreter if the installed layout differs.
+
+```json
+{
+  "models": {
+    "ember-he-listen": {"engine":"ember-asr","model":"ivrit-ai/whisper-large-v3-turbo-ct2","app_path":"E:/EmberVideo/app","language":"he","languages":["he","ru","en"],"inputs":["audio/wav","audio/mpeg"]},
+    "ember-he-speak": {"engine":"ember-tts","model":"chatterbox","port":8890,"voice":"general","language":"he","languages":["he","ru","en"],"use_saved":true,"inputs":[]},
+    "ember-he-to-ru": {"engine":"ember-translate","model":"ember-local-ct2","app_path":"E:/EmberVideo/app","language":"he","target_language":"ru","languages":["he","ru","en"],"inputs":[]},
+    "ember-he-dub-ru": {"engine":"ember-dub","model":"chatterbox","app_path":"E:/EmberVideo/app","port":8890,"voice":"general","language":"he","target_language":"ru","languages":["he","ru","en"],"use_saved":true,"inputs":["audio/wav","audio/mpeg"]}
+  }
+}
+```
+
+The ASR/translation adapters default to `<app_path>/.tools/voice` and its `venv/Scripts/python.exe`. Set absolute `voice_home` and `python` if EmberVideo uses different paths. Model files and required packages must already be installed; no download or installation is initiated. Start EmberVideo's local voice server for TTS/dub. A named existing user voice may be set instead of general; with `use_saved:true`, the saved voice model/settings take precedence over the configured model. For explicit model selection use `use_saved:false` and a compatible voice/model (chatterbox supports he/ru/en; espeech_ru supports ru; qwen3_1_7b and cosyvoice3 support ru/en in the inspected version).
+
+Use Send to model under MCP tools and media models, or call `yak.model` with the same alias and optional `language` and `targetLanguage`. Desktop uses the alias defaults. For example switch source Russian to target Hebrew by configuring a second alias or passing language=ru,targetLanguage=he via MCP. The existing scoped output handling saves returned WAV files. Inputs and generated audio stay bounded to 4 MiB; long media is outside this adapter's scope. Explicit Stop may leave an already submitted Ember voice job running; the adapter requests cancellation on its own polling timeout. Existing policy checks remain in effect. These are trusted owner-configured installed paths; they cannot be provided by a model call.
+
+Source-only: no live Ember job, Windows build, PTT capture, automatic playback, real-time mixed-language transcription, Hebrew RTL UI or installed voice quality has been verified. The existing Windows dictation and speech paths remain unchanged.
