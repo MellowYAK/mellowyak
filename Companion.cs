@@ -43,6 +43,7 @@ sealed partial class Yak : Window {
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
     readonly Image pet = new Image { Width=160, Height=160, Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8) };
+    readonly Image petPrevious = new Image {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false,Opacity=0};
     readonly CheckBox quiet = new CheckBox { Content=L("ui.reduce_motion"), Margin=new Thickness(6) };
     readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
     readonly StackPanel pane = new StackPanel(), settings = new StackPanel(), controls = Row();
@@ -126,9 +127,30 @@ sealed partial class Yak : Window {
         using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("desktop_yak_states.png")){
             var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
             int width=bmp.PixelWidth/4,height=bmp.PixelHeight/2;
+            var crops=new BitmapSource[desktopYakFrames.Length];
+            var bounds=new Int32Rect[desktopYakFrames.Length];
+            int maxWidth=1,maxHeight=1;
             for(int i=0;i<desktopYakFrames.Length;i++){
                 var tile=new CroppedBitmap(bmp,new Int32Rect((i%4)*width,(i/4)*height,width,height));
-                tile.Freeze();desktopYakFrames[i]=tile;
+                var pixels=new FormatConvertedBitmap(tile,PixelFormats.Bgra32,null,0);
+                int stride=width*4;
+                var data=new byte[stride*height];pixels.CopyPixels(data,stride,0);
+                int left=width,top=height,right=0,bottom=0;
+                for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(data[y*stride+x*4+3]>24){
+                    left=Math.Min(left,x);right=Math.Max(right,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);
+                }
+                if(left>right){left=top=0;right=width-1;bottom=height-1;}
+                var box=new Int32Rect(left,top,right-left+1,bottom-top+1);
+                bounds[i]=box;crops[i]=new CroppedBitmap(tile,box);
+                maxWidth=Math.Max(maxWidth,box.Width);maxHeight=Math.Max(maxHeight,box.Height);
+            }
+            double scale=Math.Min(146.0/maxWidth,150.0/maxHeight);
+            for(int i=0;i<desktopYakFrames.Length;i++){
+                var box=bounds[i];
+                var drawing=new DrawingVisual();
+                using(var dc=drawing.RenderOpen())dc.DrawImage(crops[i],new Rect(80-box.Width*scale/2,155-box.Height*scale,box.Width*scale,box.Height*scale));
+                var frame=new RenderTargetBitmap(160,160,96,96,PixelFormats.Pbgra32);
+                frame.Render(drawing);frame.Freeze();desktopYakFrames[i]=frame;
             }
         }
     }

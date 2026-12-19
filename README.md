@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.62
+# Hey Yak · Windows companion · 0.1.0-alpha.63
+
+## Alpha 63 · 2026-12-19 · Stable mascot transitions
+
+Desktop sprite poses are normalized to one visual center, height and foot baseline when loaded. Pose changes use a short crossfade, and idle walking alternates through slower neutral and step poses. The main mascot uses one consistent atlas across ordinary moods to avoid abrupt changes in character scale. Owner visual and runtime acceptance pending.
 
 ## Alpha 62 · 2026-12-19 · Illustrated desktop companion
 

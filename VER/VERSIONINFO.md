@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 63 · 2026-12-19 · Stable mascot transitions
+
+Goal: correct visible jumps and size shifts between alpha.62 poses. Base: alpha.62, cb8b55f. Companion.cs normalizes alpha bounds into a common 160-pixel frame and foot baseline. Motion.cs uses a 260 ms crossfade and slower walk cadence, with the desktop atlas for ordinary moods. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. Build evidence appears in chat; owner visual and runtime acceptance remain open. Limb animation remains pose based.
+
 ## Alpha 62 · 2026-12-19 · Illustrated desktop companion
 
 Goal: make the main mascot visually match the settings art and animate naturally along the taskbar edge. Base: alpha.61, e74c900. desktop_yak_states.png supplies eight illustrated poses; Companion.cs loads them, Motion.cs maps moods and idle walking, Placement.cs sizes the stage, and build.cmd embeds the atlas. Reduced motion stops walking; original sprite mode remains. VERSION, README.md, PROJECT_HANDOFF.md and A2 stage record advance together. Build and Git evidence appear in chat; owner visual and runtime acceptance remain open.

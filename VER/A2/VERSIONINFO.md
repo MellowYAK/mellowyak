@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 63 · 2026-12-19 · Stable mascot transitions
+
+Goal: address the owner's report that alpha.62 poses appear cut out and shift sideways. Base: cb8b55f. Atlas frames share scale, center and foot baseline, and pose changes crossfade at a slower walk cadence. This is pose animation with smoother alignment; owner visual acceptance remains open. Compiler evidence appears in chat.
+
 ## Alpha 62 · 2026-12-19 · Illustrated desktop companion
 
 Goal: replace the default vector appearance with illustrated yak poses that match the settings art. Base: alpha.61, e74c900. Eight states cover idle, stepping, delight, thought, anger and sleep; speech and work use the corresponding settings poses. Motion.cs keeps breathing and mood timing, adds bounded movement at the desktop work-area bottom, and respects reduced motion. The taller stage is reflected in Placement.cs. Build evidence appears in chat; owner visual and runtime acceptance remain open.
