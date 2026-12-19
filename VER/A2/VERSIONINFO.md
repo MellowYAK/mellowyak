@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 75 · 2026-12-19 · Observed eye correction
+
+Goal: correct the artificial eye blob seen in the live Animation lab. Base: alpha.74, 53be68a. Motion.cs keeps the natural illustrated eyes in normal use and moves the curious mouth crop to the observed mouth area. Compiler evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 74 · 2026-12-19 · Lab mascot preview
 
 Goal: show the same live mascot visual inside the local animation tool, not only its controls. Base: alpha.73, 7fe4be2. Motion.cs adds a VisualBrush preview of the live stage. Compiler evidence appears in chat; visual inspection and owner acceptance remain pending.

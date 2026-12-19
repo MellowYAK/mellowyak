@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 75 · 2026-12-19 · Lab-guided face correction
+
+Goal: address the observed eye blob and weak curious mouth in the live alpha.74 preview. Base: alpha.74, 53be68a. Motion.cs disables the artificial eye layer in ordinary use, leaves it optional in the lab, and lowers the mouth crop. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner acceptance remains pending.
+
 ## Alpha 74 · 2026-12-19 · Live lab preview
 
 Goal: show the mascot in the Animation lab after observing controls without a visual preview in alpha.73. Base: alpha.73, 7fe4be2. Motion.cs uses a VisualBrush of the live stage in the lab and enlarges the window. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.

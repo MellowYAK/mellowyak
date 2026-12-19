@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.74
+# Hey Yak · Windows companion · 0.1.0-alpha.75
+
+## Alpha 75 · 2026-12-19 · Lab-guided expression correction
+
+Live lab comparison showed the additional eye layer creates a dark blob over the illustration. It is off in normal use and optional in the lab. The curious mouth crop moves to the actual mouth region. Owner visual acceptance pending.
 
 ## Alpha 74 · 2026-12-19 · Live lab preview
 

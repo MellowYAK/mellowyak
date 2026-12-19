@@ -57,7 +57,7 @@ sealed partial class Yak {
         body.Children.Add(labPose);
         body.Children.Add(new TextBlock {Text=L("animation.gaze")});
         labGaze=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,Margin=new Thickness(0,0,0,10)};body.Children.Add(labGaze);
-        labEyes=Option("animation.eyes");labEyes.IsChecked=true;body.Children.Add(labEyes);
+        labEyes=Option("animation.eyes");labEyes.IsChecked=false;body.Children.Add(labEyes);
         labMouth=Option("animation.mouth");body.Children.Add(labMouth);
         labSleep=Option("animation.sleep");body.Children.Add(labSleep);
         labReadout=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,12,4,0)};body.Children.Add(labReadout);
@@ -233,7 +233,7 @@ sealed partial class Yak {
         else if(gazeX>.25)facingSide=1;
         facing.ScaleX=gazeEnabled && rest && turnHead.IsChecked==true?facingSide:1;
         for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.2*gazeX*facing.ScaleX;pupilShift[i].Y=1.6*gazeY;}
-        gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
+        gazeEyes.Visibility=gazeEnabled && rest && animationLab!=null && labEyes.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && rest?-4*gazeX:0;
         if(wondering && !reduced)rise+=1.5;
@@ -244,7 +244,7 @@ sealed partial class Yak {
         petEyes.Opacity=illustrated && blink?1:0;
         bool surprised=illustrated && rest && curiousFace.IsChecked==true && now-pointerMotionAt<1000 || animationLab!=null && labMouth!=null && labMouth.IsChecked==true && !asleep;
         petMouth.Source=surprised?desktopYakFrames[5]:desktopYakFrames[4];
-        petMouth.Clip=surprised?new EllipseGeometry(new Rect(78,60,17,12)):new EllipseGeometry(new Rect(54,69,52,32));
+        petMouth.Clip=surprised?new EllipseGeometry(new Rect(81,72,16,16)):new EllipseGeometry(new Rect(54,69,52,32));
         petMouth.Opacity=illustrated && (surprised || shownMood==Mood.Happy || speakingNow && syllable>.2)?1:0;
         petFace.Opacity=illustrated && (shownMood==Mood.Sigh || shownMood==Mood.Think || shownMood==Mood.Ask || shownMood==Mood.Work)?1:0;
         petFace.Source=shownMood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
