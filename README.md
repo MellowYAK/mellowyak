@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.107
+# Hey Yak · Windows companion · 0.1.0-alpha.108
+
+## Alpha 108 · Native pointer foundation
+
+Goal: begin the independently authored Windows mouse and keyboard infrastructure requested by the owner. Base: alpha.107, 29c44e74. runtime_yak.py extends the existing surface observation with actual cursor and capture geometry and adds locally interpolated, bounded pointer movement, cursor readback, hover, middle click and horizontal wheel to surface_input. Existing foreground, target identity, exact frame and hit-test restrictions remain; cursor movement stops when the target or pointer changes. Drag remains within the observed window. Dispatch does not confirm an application effect. No new dependency or provider image transmission was added.
+
+The full requested infrastructure remains in progress: desktop and cross-window scopes, observation-scoped coordinate conversion, multimodal provider delivery, keyboard expansion, complete partial-injection cleanup, accessible cancellation and adjustable persistent preferences remain open. The exact pixel frame requirement can reject dynamic windows. No functional, visual or synthetic tests were requested; the mandatory compiler workflow is required separately. Installation, runtime operation and owner acceptance remain unverified. Next: inspect compiler and push results, then continue input cleanup and authorized coordinate scopes with owner acceptance.
+
 
 ## Accessibility handoff and natural interaction
 

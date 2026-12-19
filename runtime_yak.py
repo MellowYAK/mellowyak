@@ -2168,7 +2168,7 @@ EXTRA={
  "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
  "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
- "surface_input":("system","Foreground only with current frame hash. Use move, click, double, right, drag, scroll (ticks), keys (array) or text. Window-relative pixels.","target* frame* operation* x:i y:i end_x:i end_y:i ticks:i keys:a text"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, hover, click, double, right, middle, drag, scroll, scroll_horizontal (ticks), keys (array) or text. Window-relative pixels; duration_ms optionally controls pointer movement (0-2000).","target* frame* operation* x:i y:i end_x:i end_y:i ticks:i duration_ms:i keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -2519,7 +2519,7 @@ def new_document(a,req):
 
 
 def surface(a,req,save=False):
-    import __main__ as host,win32gui,ctypes
+    import __main__ as host,win32gui,win32api,ctypes
     from PIL import ImageGrab
     host.session_gate()
     t=host.resolve_target(req,a["target"])
@@ -2533,6 +2533,11 @@ def surface(a,req,save=False):
     if rect!=win32gui.GetWindowRect(hwnd):raise ValueError("Geometry")
     info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)))
     info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
+    cursor=win32api.GetCursorPos()
+    relative=[cursor[0]-rect[0],cursor[1]-rect[1]]
+    within=0<=relative[0]<frame.width and 0<=relative[1]<frame.height
+    info["capture"]={"origin":list(rect[:2]),"original_size":list(frame.size),"image_size":list(frame.size),"coordinate_space":"desktop_pixels"}
+    info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within}
     if save:
         p=workspace()/(uuid.uuid4().hex+".png")
         with p.open("xb") as f:frame.save(f,"PNG")
@@ -2576,6 +2581,25 @@ def physical_input(a,req):
             raise InterruptedError("Target changed")
         if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if not (drag and i==1)):
             raise InterruptedError("User input")
+    def move_to(destination,duration_ms,drag=False):
+        nonlocal cursor
+        if not 0<=duration_ms<=2000:raise ValueError("Movement duration")
+        origin=cursor
+        started=time.monotonic()
+        duration=duration_ms/1000.0
+        while True:
+            guard(drag)
+            fraction=1.0 if not duration else min(1.0,(time.monotonic()-started)/duration)
+            eased=fraction*fraction*(3-2*fraction)
+            pos=tuple(round(x+(y-x)*eased) for x,y in zip(origin,destination))
+            if pos!=cursor:
+                if drag:point(pos[0]-rect[0],pos[1]-rect[1])
+                win32api.SetCursorPos(pos)
+                actual=win32api.GetCursorPos()
+                if actual!=pos:raise InterruptedError("Cursor position changed or clipped")
+                cursor=actual
+            if fraction>=1:break
+            time.sleep(min(.015,max(0,duration-(time.monotonic()-started))))
     guard()
     if op in ("keys","text"):
         from pywinauto.uia_defines import IUIA
@@ -2597,30 +2621,26 @@ def physical_input(a,req):
         if fresh.CurrentIsPassword or tuple(fresh.GetRuntimeId())!=focused_id:raise InterruptedError("Focus changed")
         send(events)
     else:
-        if op not in ("move","click","double","right","drag","scroll"):raise ValueError("Operation")
+        if op not in ("move","hover","click","double","right","middle","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
         start=point(a["x"],a["y"])
         guard()
-        win32api.SetCursorPos(start)
-        cursor=start
+        distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
+        duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
+        move_to(start,duration)
         guard()
+        point(a["x"],a["y"])
         if op=="drag":
             end=point(a["end_x"],a["end_y"])
             send([mouse(2)])
             try:
-                for n in range(1,21):
-                    guard(True)
-                    pos=tuple(round(x+(y-x)*n/20) for x,y in zip(start,end))
-                    point(pos[0]-rect[0],pos[1]-rect[1])
-                    win32api.SetCursorPos(pos)
-                    cursor=pos
-                    time.sleep(.015)
+                move_to(end,a.get("duration_ms",300),True)
             finally:send([mouse(4)])
-        elif op=="scroll":
+        elif op in ("scroll","scroll_horizontal"):
             if not 0<abs(a["ticks"])<=10:raise ValueError("Distance")
-            send([mouse(0x800,a["ticks"]*120)])
-        elif op!="move":
-            send([mouse(i) for i in ([8,16] if op=="right" else [2,4]*(2 if op=="double" else 1))])
-    return dict(dispatched=True,requires_inspection=True,hwnd=hwnd)
+            send([mouse(0x1000 if op=="scroll_horizontal" else 0x800,a["ticks"]*120)])
+        elif op not in ("move","hover"):
+            send([mouse(i) for i in ([8,16] if op=="right" else [0x20,0x40] if op=="middle" else [2,4]*(2 if op=="double" else 1))])
+    return dict(dispatched=True,requires_inspection=op not in ("move","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()))
 
 
 def portable_manifest(folder):
