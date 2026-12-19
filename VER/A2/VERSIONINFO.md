@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 111 · Mouse targeting and scrolling foundation
+
+Goal: prioritize natural control of the real Windows pointer. Base: alpha.110, ea5b664e. runtime_yak.py adds window, native capture-image, desktop screen and normalized coordinate forms to surface_input; all still resolve and validate inside the observed target window. Vertical and horizontal wheel ticks are sent in individually guarded steps with a bounded configurable interval. The existing visual locator now hashes only the identity and frame fields originally used by surface(), excluding later cursor and capture metadata, and checks the frame rather than cursor metadata when testing freshness. This corrects a source-level integration defect introduced in alpha.108; no runtime diagnosis is claimed. Dispatch remains distinct from confirmed application effects.
+
+Desktop-wide targeting, cross-window drag, display-scale transformations for resized images, image delivery to remote providers, accessible cancellation and complete input serialization remain open. Exact frame matching may reject animated content. No functional, synthetic or visual tests were requested. Compiler build and publication, installation and owner acceptance are separate facts; consult delivery for actual build evidence. Next: add authorized desktop observations and scoped target identities while preserving user control.
+
+
 ## Alpha 110 · Additional window-scoped mouse controls
 
 Goal: continue the owner's requested mouse control foundation. Base: alpha.109, 03436d11. runtime_yak.py adds movement relative to the measured cursor, bounded hover dwell, logical primary and secondary clicks honoring the Windows swapped-button setting, and left, right, middle, primary or secondary button drag. Double-clicks use a bounded interval based on the system setting and recheck target and user activity before the second click. Targets remain within the observed foreground window, with identity, geometry, exact frame and hit-test checks; drag is not cross-window. Existing click and right retain their physical button semantics. Actions may have partial or uncertain effects and require independent observation.

@@ -2169,7 +2169,7 @@ EXTRA={
  "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
  "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
- "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. Points use window-relative pixels; duration_ms 0-2000, hover dwell_ms 0-2000; drag button is left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i ticks:i duration_ms:i dwell_ms:i button keys:a text"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -2608,6 +2608,15 @@ def physical_input(a,req):
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
         if u.GetAncestor(ctypes.c_void_p(win32gui.WindowFromPoint(pos)),2)!=hwnd:raise ValueError("Occluded point")
         return pos
+    def coordinates(x,y):
+        space=a.get("coordinate_space","window")
+        width,height=info["capture"]["original_size"]
+        if space=="screen":x,y=x-rect[0],y-rect[1]
+        elif space=="normalized_10000":
+            if not (0<=x<10000 and 0<=y<10000):raise ValueError("Coordinate range")
+            x,y=x*width//10000,y*height//10000
+        elif space not in ("window","image"):raise ValueError("Coordinate space")
+        return x,y
     cursor=win32api.GetCursorPos()
     def guard(drag_button=None):
         host.session_gate()
@@ -2665,11 +2674,13 @@ def physical_input(a,req):
         drag_button=a.get("button","left")
         if op=="drag" and drag_button not in buttons:raise ValueError("Button")
         if op in ("scroll","scroll_horizontal") and not 0<abs(a["ticks"])<=10:raise ValueError("Distance")
+        interval=a.get("scroll_interval_ms",35)
+        if not 0<=interval<=250:raise ValueError("Scroll interval")
         dwell=a.get("dwell_ms",0)
         if not 0<=dwell<=2000:raise ValueError("Hover duration")
-        x,y=(cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else (a["x"],a["y"])
+        x,y=(cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"])
         start=point(x,y)
-        end=point(a["end_x"],a["end_y"]) if op=="drag" else None
+        end=point(*coordinates(a["end_x"],a["end_y"])) if op=="drag" else None
         guard()
         distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
         duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
@@ -2683,7 +2694,11 @@ def physical_input(a,req):
                 move_to(end,a.get("duration_ms",300),vk)
             finally:send([mouse(up)])
         elif op in ("scroll","scroll_horizontal"):
-            send([mouse(0x1000 if op=="scroll_horizontal" else 0x800,a["ticks"]*120)])
+            for n in range(abs(a["ticks"])):
+                guard()
+                point(x,y)
+                send([mouse(0x1000 if op=="scroll_horizontal" else 0x800,120 if a["ticks"]>0 else -120)])
+                if n+1<abs(a["ticks"]) and interval:time.sleep(interval/1000.0)
         elif op=="hover":
             until=time.monotonic()+dwell/1000.0
             while time.monotonic()<until:
@@ -2978,7 +2993,8 @@ def locate_region(a,req):
         raise ValueError("Local vision profile required")
     host.check_identity(binding)
     im=ImageGrab.grab(window=frame["hwnd"]).convert("RGB")
-    if hashlib.sha256(json.dumps({k:v for k,v in frame.items() if k!="frame"},sort_keys=True).encode()+im.tobytes()).hexdigest()!=a["frame"]:
+    identity_fields={k:frame[k] for k in ("hwnd","pid","started_us","rect","dpi")}
+    if hashlib.sha256(json.dumps(identity_fields,sort_keys=True).encode()+im.tobytes()).hexdigest()!=a["frame"]:
         raise ValueError("Frame changed")
     im.thumbnail((1600,1200))
     data=io.BytesIO()
@@ -2993,7 +3009,7 @@ def locate_region(a,req):
     if not isinstance(box,list) or len(box)!=4 or not all(type(v) in (int,float) and 0<=v<=1000 for v in box):raise ValueError("Box")
     x,y,r,b=box
     if not (0<r-x<700 and 0<b-y<500):return dict(found=False)
-    if surface(a,req)[0]!=frame:return dict(found=False,stale=True)
+    if surface(a,req)[0]["frame"]!=frame["frame"]:return dict(found=False,stale=True)
     left,top,right,bottom=frame["rect"]
     return dict(found=True,frame=frame["frame"],x=int((x+r)*(right-left)/2000),y=int((y+b)*(bottom-top)/2000),
                 confidence=obj["confidence"],box=box,requires_inspection=True)

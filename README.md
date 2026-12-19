@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.110
+# Hey Yak · Windows companion · 0.1.0-alpha.111
+
+## Alpha 111 · Mouse targeting and scrolling foundation
+
+Goal: prioritize natural control of the real Windows pointer. Base: alpha.110, ea5b664e. runtime_yak.py adds window, native capture-image, desktop screen and normalized coordinate forms to surface_input; all still resolve and validate inside the observed target window. Vertical and horizontal wheel ticks are sent in individually guarded steps with a bounded configurable interval. The existing visual locator now hashes only the identity and frame fields originally used by surface(), excluding later cursor and capture metadata, and checks the frame rather than cursor metadata when testing freshness. This corrects a source-level integration defect introduced in alpha.108; no runtime diagnosis is claimed. Dispatch remains distinct from confirmed application effects.
+
+Desktop-wide targeting, cross-window drag, display-scale transformations for resized images, image delivery to remote providers, accessible cancellation and complete input serialization remain open. Exact frame matching may reject animated content. No functional, synthetic or visual tests were requested. Compiler build and publication, installation and owner acceptance are separate facts; consult delivery for actual build evidence. Next: add authorized desktop observations and scoped target identities while preserving user control.
+
 
 ## Alpha 110 · Additional window-scoped mouse controls
 
