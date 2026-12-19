@@ -340,3 +340,5 @@ account.timeout|Harness did not provide a local address in 60 seconds. Try again
 account.wait|Starting Harness · {0} of 60 seconds|Запуск Harness · {0} из 60 секунд
 account.browser|Cannot open the local page. Check the Windows default browser.|Не удалось открыть страницу. Проверьте браузер по умолчанию в Windows.
 account.stop|Stop Harness|Остановить Harness
+api.balance|DeepSeek reports insufficient API balance for this key (HTTP {0}). Check the account linked to the key.|DeepSeek сообщает о нехватке средств на счёте API для этого ключа (HTTP {0}). Проверьте аккаунт ключа.
+api.http|Provider request failed (HTTP {0}).|Ошибка запроса к провайдеру (HTTP {0}).

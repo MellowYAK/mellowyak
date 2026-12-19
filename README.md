@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.22
+# Hey Yak · Windows companion · 0.1.0-alpha.23
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 

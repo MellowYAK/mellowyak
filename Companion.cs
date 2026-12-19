@@ -438,6 +438,13 @@ sealed partial class Yak : Window {
                     case "answer":
                         if(mode=="chat")EndChat(ev.text);
                         Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
+                    case "providerError":
+                        if(mode=="chat" && pendingText!=null){
+                            pendingText.Text=ev.text;
+                            pendingText=null;
+                            feed.ScrollToEnd();
+                        }
+                        Finish(Mood.Sigh,ev.text); return;
                     default: Finish(Mood.Sigh,L("ui.check_the_window_and_local_model")+ev.text); return;
                 }
             }

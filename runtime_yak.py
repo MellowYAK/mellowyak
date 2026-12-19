@@ -184,7 +184,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.22"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.23"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -424,6 +424,8 @@ def cloud(req,messages,emit=None):
     else:
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
+    if provider==5 and req.get("mode")=="chat":
+        body.pop("response_format",None)
     if req.get("mode")=="probe":
         body.pop("response_format",None)
         body["max_completion_tokens" if provider==1 else "max_tokens"]=128
@@ -445,7 +447,7 @@ def cloud(req,messages,emit=None):
         result=next(p["text"] for p in obj["content"] if p["type"]=="text")
     else:
         result=obj["choices"][0]["message"]["content"]
-    if emit:
+    if emit or (provider==5 and req.get("mode")=="chat"):
         return result.strip()
     return result.strip().removeprefix("```json").removesuffix("```").strip()
 
