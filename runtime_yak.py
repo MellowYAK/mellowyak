@@ -2169,7 +2169,7 @@ EXTRA={
  "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
  "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
- "surface_input":("system","Foreground only with current frame hash. Use move, hover, click, double, right, middle, drag, scroll, scroll_horizontal (ticks), keys (array) or text. Window-relative pixels; duration_ms optionally controls pointer movement (0-2000).","target* frame* operation* x:i y:i end_x:i end_y:i ticks:i duration_ms:i keys:a text"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. Points use window-relative pixels; duration_ms 0-2000, hover dwell_ms 0-2000; drag button is left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i ticks:i duration_ms:i dwell_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -2609,26 +2609,26 @@ def physical_input(a,req):
         if u.GetAncestor(ctypes.c_void_p(win32gui.WindowFromPoint(pos)),2)!=hwnd:raise ValueError("Occluded point")
         return pos
     cursor=win32api.GetCursorPos()
-    def guard(drag=False):
+    def guard(drag_button=None):
         host.session_gate()
         host.check_identity(binding)
         if win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=rect or win32api.GetCursorPos()!=cursor:
             raise InterruptedError("Target changed")
-        if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if not (drag and i==1)):
+        if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if i!=drag_button):
             raise InterruptedError("User input")
-    def move_to(destination,duration_ms,drag=False):
+    def move_to(destination,duration_ms,drag_button=None):
         nonlocal cursor
         if not 0<=duration_ms<=2000:raise ValueError("Movement duration")
         origin=cursor
         started=time.monotonic()
         duration=duration_ms/1000.0
         while True:
-            guard(drag)
+            guard(drag_button)
             fraction=1.0 if not duration else min(1.0,(time.monotonic()-started)/duration)
             eased=fraction*fraction*(3-2*fraction)
             pos=tuple(round(x+(y-x)*eased) for x,y in zip(origin,destination))
             if pos!=cursor:
-                if drag:point(pos[0]-rect[0],pos[1]-rect[1])
+                if drag_button is not None:point(pos[0]-rect[0],pos[1]-rect[1])
                 win32api.SetCursorPos(pos)
                 actual=win32api.GetCursorPos()
                 if actual!=pos:raise InterruptedError("Cursor position changed or clipped")
@@ -2657,26 +2657,47 @@ def physical_input(a,req):
         if fresh.CurrentIsPassword or tuple(fresh.GetRuntimeId())!=focused_id:raise InterruptedError("Focus changed")
         send(events)
     else:
-        if op not in ("move","hover","click","double","right","middle","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
-        start=point(a["x"],a["y"])
+        if op not in ("move","move_relative","hover","click","double","right","middle","primary","secondary","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
+        swapped=bool(u.GetSystemMetrics(23))
+        buttons={"left":(2,4,1),"right":(8,16,2),"middle":(0x20,0x40,4)}
+        buttons["primary"]=buttons["right" if swapped else "left"]
+        buttons["secondary"]=buttons["left" if swapped else "right"]
+        drag_button=a.get("button","left")
+        if op=="drag" and drag_button not in buttons:raise ValueError("Button")
+        if op in ("scroll","scroll_horizontal") and not 0<abs(a["ticks"])<=10:raise ValueError("Distance")
+        dwell=a.get("dwell_ms",0)
+        if not 0<=dwell<=2000:raise ValueError("Hover duration")
+        x,y=(cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else (a["x"],a["y"])
+        start=point(x,y)
+        end=point(a["end_x"],a["end_y"]) if op=="drag" else None
         guard()
         distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
         duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
         move_to(start,duration)
         guard()
-        point(a["x"],a["y"])
+        point(x,y)
         if op=="drag":
-            end=point(a["end_x"],a["end_y"])
-            send([mouse(2)])
+            down,up,vk=buttons[drag_button]
+            send([mouse(down)])
             try:
-                move_to(end,a.get("duration_ms",300),True)
-            finally:send([mouse(4)])
+                move_to(end,a.get("duration_ms",300),vk)
+            finally:send([mouse(up)])
         elif op in ("scroll","scroll_horizontal"):
-            if not 0<abs(a["ticks"])<=10:raise ValueError("Distance")
             send([mouse(0x1000 if op=="scroll_horizontal" else 0x800,a["ticks"]*120)])
-        elif op not in ("move","hover"):
-            send([mouse(i) for i in ([8,16] if op=="right" else [0x20,0x40] if op=="middle" else [2,4]*(2 if op=="double" else 1))])
-    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()))
+        elif op=="hover":
+            until=time.monotonic()+dwell/1000.0
+            while time.monotonic()<until:
+                guard()
+                time.sleep(min(.015,max(0,until-time.monotonic())))
+        elif op not in ("move","move_relative","hover"):
+            down,up,_=buttons[{"click":"left","double":"left"}.get(op,op)]
+            send([mouse(down),mouse(up)])
+            if op=="double":
+                time.sleep(min(.05,u.GetDoubleClickTime()/2000.0))
+                guard()
+                point(x,y)
+                send([mouse(down),mouse(up)])
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()))
 
 
 def portable_manifest(folder):

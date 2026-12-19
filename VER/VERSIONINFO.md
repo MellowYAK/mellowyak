@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 110 · Additional window-scoped mouse controls
+
+Goal: continue the owner's requested mouse control foundation. Base: alpha.109, 03436d11. runtime_yak.py adds movement relative to the measured cursor, bounded hover dwell, logical primary and secondary clicks honoring the Windows swapped-button setting, and left, right, middle, primary or secondary button drag. Double-clicks use a bounded interval based on the system setting and recheck target and user activity before the second click. Targets remain within the observed foreground window, with identity, geometry, exact frame and hit-test checks; drag is not cross-window. Existing click and right retain their physical button semantics. Actions may have partial or uncertain effects and require independent observation.
+
+Full desktop control is not complete: desktop and cross-window observation and authorization, model image transport, observation-scoped target conversion, complete accessible cancellation and inter-process input serialization remain open. No functional, visual or synthetic tests were requested. Required compiler build and Git push are separate from installation, runtime verification and owner acceptance; see delivery for actual evidence. Next: develop an authorized desktop observation and target-binding path without weakening identity and user takeover checks.
+
+
 ## Alpha 109 · Keyboard and input recovery foundation
 
 Goal: extend the native input foundation for the owner's mouse and keyboard request. Base: alpha.108, 6512d94. runtime_yak.py serializes surface_input calls in the worker, adds Windows-key chords, F1-F24 and additional navigation keys with extended-key flags where applicable, and attempts to release agent-held keys and mouse buttons when SendInput reports partial delivery. Chords reject repeated keys. Successful results include an action ID. Partial delivery remains an uncertain application effect; cleanup itself can fail and is reported. The existing text path uses UTF-16 packets; app compatibility is not established.
