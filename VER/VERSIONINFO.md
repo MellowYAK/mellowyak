@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 76 · 2026-12-19 · Clean curious mouth
+
+Goal: correct the observed scarf patch in the alpha.75 mouth preview. Base: alpha.75, 2364ea3. Motion.cs draws a localized surprised mouth independent of the alternate artwork frame. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner acceptance remains pending.
+
 ## Alpha 75 · 2026-12-19 · Lab-guided face correction
 
 Goal: address the observed eye blob and weak curious mouth in the live alpha.74 preview. Base: alpha.74, 53be68a. Motion.cs disables the artificial eye layer in ordinary use, leaves it optional in the lab, and lowers the mouth crop. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner acceptance remains pending.

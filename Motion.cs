@@ -17,6 +17,7 @@ sealed partial class Yak {
     readonly TranslateTransform lift=new TranslateTransform();
     readonly TranslateTransform stroll=new TranslateTransform();
     readonly Canvas gazeEyes=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false};
+    readonly Canvas wowMouth=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false,Opacity=0};
     readonly TranslateTransform[] pupilShift={new TranslateTransform(),new TranslateTransform()};
     Window animationLab;
     Grid animationStage;
@@ -109,6 +110,9 @@ sealed partial class Yak {
         faceMask.GradientStops.Add(new GradientStop(Colors.Transparent,1));
         petFace.OpacityMask=faceMask;
         petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
+        wowMouth.RenderTransform=group;wowMouth.RenderTransformOrigin=pet.RenderTransformOrigin;
+        var mouthShape=new Ellipse {Width=6,Height=7,Fill=Ink("#4A241D"),Stroke=Ink("#E5A879"),StrokeThickness=.8};
+        Place(mouthShape,86,64);wowMouth.Children.Add(mouthShape);
         gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
         var eyeBounds=new GeometryGroup();
         eyeBounds.Children.Add(new EllipseGeometry(new Rect(68,50,12,14)));
@@ -123,7 +127,7 @@ sealed partial class Yak {
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
         stage.Children.Add(shadow);BuildRig();
         rig.RenderTransformOrigin=new Point(.5,1);rig.RenderTransform=group;
-        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(gazeEyes);stage.Children.Add(petEyes);stage.Children.Add(petMouth);
+        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(gazeEyes);stage.Children.Add(petEyes);stage.Children.Add(petMouth);stage.Children.Add(wowMouth);
         stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
@@ -243,9 +247,8 @@ sealed partial class Yak {
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
         bool surprised=illustrated && rest && curiousFace.IsChecked==true && now-pointerMotionAt<1000 || animationLab!=null && labMouth!=null && labMouth.IsChecked==true && !asleep;
-        petMouth.Source=surprised?desktopYakFrames[5]:desktopYakFrames[4];
-        petMouth.Clip=surprised?new EllipseGeometry(new Rect(81,72,16,16)):new EllipseGeometry(new Rect(54,69,52,32));
-        petMouth.Opacity=illustrated && (surprised || shownMood==Mood.Happy || speakingNow && syllable>.2)?1:0;
+        petMouth.Opacity=illustrated && (shownMood==Mood.Happy || speakingNow && syllable>.2)?1:0;
+        wowMouth.Opacity=surprised?1:0;
         petFace.Opacity=illustrated && (shownMood==Mood.Sigh || shownMood==Mood.Think || shownMood==Mood.Ask || shownMood==Mood.Work)?1:0;
         petFace.Source=shownMood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
         lean.Angle=angle;lift.Y=-rise;

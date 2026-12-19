@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.75
+# Hey Yak · Windows companion · 0.1.0-alpha.76
+
+## Alpha 76 · 2026-12-19 · Clean curious mouth
+
+Live lab inspection showed the cropped curious mouth included a green scarf patch. A small independent mouth expression replaces that crop; the original speaking mouth remains unchanged. Owner visual acceptance pending.
 
 ## Alpha 75 · 2026-12-19 · Lab-guided expression correction
 

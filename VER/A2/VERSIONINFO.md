@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 76 · 2026-12-19 · Local mouth expression
+
+Goal: fix the green scarf patch observed in the lab's curious mouth preview. Base: alpha.75, 2364ea3. Motion.cs uses an independent small mouth shape instead of cropping another pose. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 75 · 2026-12-19 · Observed eye correction
 
 Goal: correct the artificial eye blob seen in the live Animation lab. Base: alpha.74, 53be68a. Motion.cs keeps the natural illustrated eyes in normal use and moves the curious mouth crop to the observed mouth area. Compiler evidence appears in chat; owner visual acceptance remains pending.
