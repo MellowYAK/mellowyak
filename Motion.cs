@@ -244,7 +244,7 @@ sealed partial class Yak {
                 rise=10*Math.Max(0,Math.Sin(ms*.011))*Math.Exp(-ms/550.0);
                 if(ms>1700)index=0;
             }else if(shownMood==Mood.Think)angle=-3+2*Math.Sin(ms*.003);
-            else if(shownMood==Mood.Listen)angle=8*Math.Min(1,ms/350.0);
+            else if(shownMood==Mood.Listen){double settle=Math.Min(1,ms/350.0);angle=settle*(14+2*Math.Sin(ms*.003));rise=settle*(1.5+Math.Sin(ms*.003));}
             else if(shownMood==Mood.Ask)rise=2+2*wave;
             else if(shownMood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}

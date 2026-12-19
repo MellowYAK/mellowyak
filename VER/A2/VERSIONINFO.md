@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 93 · 2026-12-20 · Clearer listening motion
+
+Goal: address the owner report that the listening pose was difficult to see. Base: alpha.92, 1236620. Motion.cs increases the listening tilt and adds a slow, gentle listening motion while keeping illustrated eyes. Existing reduced-motion handling remains. Owner requested no additional tests; installation and visual acceptance remain pending. Next: owner evaluates the compiler package.
+
 ## Alpha 92 · 2026-12-19 · Listening pose and optional voice submission
 
 Goal: give the yak a gentle listening tilt with illustrated eyes and let users choose automatic chat submission after speaking. Base: alpha.91, fd3fdbc. Motion.cs tilts the listening pose and keeps the gaze eye layer during microphone listening. Microphone.cs stops voice capture after detected speech followed by 1.2 seconds of silence, up to 30 seconds. VoiceOptions.cs persists an opt-in automatic send choice, default off for existing and new users; Companion.cs submits recognized nonempty speech to chat when enabled. The owner selected automatic submission locally. Recognition and silence detection may be affected by background noise; the owner will assess behavior and appearance. No extra tests were run as requested. Next: owner installs and evaluates the build.

@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.92
+# Hey Yak · Windows companion · 0.1.0-alpha.93
+
+## Alpha 93 · 2026-12-20 · Clearer listening motion
+
+Goal: address the owner report that the listening pose was difficult to see. Base: alpha.92, 1236620. Motion.cs increases the listening tilt and adds a slow, gentle listening motion while keeping illustrated eyes. Existing reduced-motion handling remains. Owner requested no additional tests; installation and visual acceptance remain pending. Next: owner evaluates the compiler package.
 
 ## Alpha 92 · 2026-12-19 · Listening pose and optional voice submission
 
