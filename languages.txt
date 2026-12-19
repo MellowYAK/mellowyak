@@ -375,3 +375,12 @@ yak.calculator|Calculator|Калькулятор
 yak.paint|Paint|Paint
 yak.settings|Windows Settings|Параметры Windows
 yak.taskmanager|Task Manager|Диспетчер задач
+desk.up|Scroll up|Прокрутить вверх
+desk.down|Scroll down|Прокрутить вниз
+desk.open|Open|Открыть
+desk.app|Launch application|Запустить приложение
+desk.mkdir|Create folder|Создать папку
+desk.copy|Copy|Копировать
+desk.rename|Rename|Переименовать
+desk.move|Move|Переместить
+desk.failed|Operation incomplete. Check the exact local path, existing destination or scrollable window. Check for partial copies before retrying.|Операция не завершена. Проверьте локальный путь, наличие файла назначения или окно прокрутки. Перед повтором проверьте частичные копии.

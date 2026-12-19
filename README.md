@@ -1,6 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.26
+# Hey Yak · Windows companion · 0.1.0-alpha.27
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
+
+## Desktop actions in alpha 27
+
+Use the main chat with no window selected for local file operations. Give the exact path or use Desktop, Documents, Pictures, Downloads, Music or Videos under the user profile. For example, “Copy Downloads/report.pdf to Documents” or “Rename Documents/report.pdf to final.pdf”. The model sees the request. Directory listings stay local and display up to 100 entries. One desktop operation runs per request.
+
+Open a directory or supported document, list entries, create a folder, copy a file or directory, move or rename without replacement. Fixed local drives only. Moving directories between drives and traversing reparse points are unsupported. An interrupted recursive copy can leave partial output. Check it before retrying. App discovery uses machine App Paths. Scroll a uniquely named window or select it in the window panel. Scrolling requires a visible UI Automation scroll pattern and checks for a position change. Read-only mode blocks dispatch. Windows action prompts remain optional. MCP schema sharing and direct MCP calls are separate session choices.
 
 ## Chat, privacy and shortcuts
 
