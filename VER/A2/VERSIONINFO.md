@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 64 · 2026-12-19 · Stable idle position
+
+Goal: address the owner's evidence of side-step jitter and ghost silhouettes. Base: alpha.63, f1a2cc8. The mascot remains anchored and retains breathing, blinking and sleep; horizontal idle drift and whole-body idle crossfade are removed. Natural walking is deferred until separate leg motion exists. Compiler evidence appears in chat; owner visual acceptance remains open.
+
 ## Alpha 63 · 2026-12-19 · Stable mascot transitions
 
 Goal: address the owner's report that alpha.62 poses appear cut out and shift sideways. Base: cb8b55f. Atlas frames share scale, center and foot baseline, and pose changes crossfade at a slower walk cadence. This is pose animation with smoother alignment; owner visual acceptance remains open. Compiler evidence appears in chat.

@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 64 · 2026-12-19 · Stable idle position
+
+Goal: correct the lateral sliding and ghosting reported in alpha.63 while preserving breathing and sleep. Base: alpha.63, f1a2cc8. Motion.cs stops side-step pose cycling and horizontal drift, and skips full-body crossfade for idle changes. Walking is deferred until articulated leg animation exists. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. Build evidence appears in chat; owner acceptance remains open.
+
 ## Alpha 63 · 2026-12-19 · Stable mascot transitions
 
 Goal: correct visible jumps and size shifts between alpha.62 poses. Base: alpha.62, cb8b55f. Companion.cs normalizes alpha bounds into a common 160-pixel frame and foot baseline. Motion.cs uses a 260 ms crossfade and slower walk cadence, with the desktop atlas for ordinary moods. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. Build evidence appears in chat; owner visual and runtime acceptance remain open. Limb animation remains pose based.

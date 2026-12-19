@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.63
+# Hey Yak · Windows companion · 0.1.0-alpha.64
+
+## Alpha 64 · 2026-12-19 · Stable idle position
+
+The desktop yak no longer slides horizontally or cycles through mismatched side-step poses while idle. It stays at its anchored position, keeping breathing, subtle head motion, blinking and sleep. Idle face changes do not crossfade full-body images, avoiding ghost silhouettes. Walking remains deferred until articulated leg motion can be implemented. Owner visual acceptance pending.
 
 ## Alpha 63 · 2026-12-19 · Stable mascot transitions
 

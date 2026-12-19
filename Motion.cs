@@ -135,15 +135,10 @@ sealed partial class Yak {
             else if(mood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
-        bool wandering=rest && !asleep && !reduced && !dragging && !pet.IsMouseOver;
-        long wanderPhase=ms%24000;
-        if(wandering && wanderPhase<6000){stroll.X=-42.0*wanderPhase/6000;index=new[]{0,2,0,3}[(int)(ms/700)%4];rise=2*Math.Abs(Math.Sin(ms*.008));angle=1.5*Math.Sin(ms*.008);}
-        else if(wandering && wanderPhase<12000){stroll.X=-42;}
-        else if(wandering && wanderPhase<18000){stroll.X=-42+42.0*(wanderPhase-12000)/6000;index=new[]{0,3,0,2}[(int)(ms/700)%4];rise=2*Math.Abs(Math.Sin(ms*.008));angle=1.5*Math.Sin(ms*.008);}
-        else stroll.X=0;
+        stroll.X=0;
         BitmapSource art=desktopYakFrames[0];
         if(asleep)art=desktopYakFrames[7];
-        else if(rest)art=desktopYakFrames[index==2 || index==3?index:now%4700<500?1:0];
+        else if(rest)art=desktopYakFrames[now%4700<500?1:0];
         else if(speakingNow || mood==Mood.Listen)art=desktopYakFrames[4];
         else if(mood==Mood.Work)art=desktopYakFrames[5];
         else if(mood==Mood.Think || mood==Mood.Ask)art=desktopYakFrames[5];
@@ -151,8 +146,8 @@ sealed partial class Yak {
         else if(mood==Mood.Sigh)art=desktopYakFrames[6];
         else if(mood==Mood.Halt)art=desktopYakFrames[7];
         var next=classic.IsChecked==true?frames[index]:art;
-        if(pet.Source!=next){petPrevious.Source=pet.Source;pet.Source=next;frameChangedAt=now;}
-        double fade=reduced || petPrevious.Source==null?1:Math.Min(1,(now-frameChangedAt)/260.0);
+        if(pet.Source!=next){petPrevious.Source=rest?null:pet.Source;pet.Source=next;frameChangedAt=now;}
+        double fade=rest || reduced || petPrevious.Source==null?1:Math.Min(1,(now-frameChangedAt)/260.0);
         pet.Opacity=fade;petPrevious.Opacity=1-fade;
         lean.Angle=angle;lift.Y=-rise;
         breath.ScaleY=1+.018*wave;breath.ScaleX=1-.006*wave;
