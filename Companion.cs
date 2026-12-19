@@ -61,6 +61,17 @@ sealed partial class Yak : Window {
     string pending;
     readonly CheckBox readOnlyMode = new CheckBox { Content=L("ui.read_only"), Margin=new Thickness(5) };
     readonly ListBox activity = new ListBox { MaxHeight=82, BorderThickness=new Thickness(0), Background=Brushes.Transparent };
+    string workerPhase="start";
+    void HostLog(string stage) {
+        try {
+            var now=DateTimeOffset.Now;
+            var folder=Path.Combine(home,"Logs");
+            Directory.CreateDirectory(folder);
+            int pid=child==null?0:child.Id;
+            var record=new {time=now.ToString("o"),worker=pid,stage=stage,phase=workerPhase,approved=approved};
+            File.AppendAllText(Path.Combine(folder,"host-"+now.ToString("yyyyMMdd")+"-"+System.Diagnostics.Process.GetCurrentProcess().Id+".jsonl"),json.Serialize(record)+Environment.NewLine);
+        } catch(Exception) {}
+    }
     void TimeoutAfter(int seconds) {
         deadline.Stop();
         deadline.Interval=TimeSpan.FromSeconds(seconds);
@@ -258,7 +269,7 @@ sealed partial class Yak : Window {
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
         SystemParameters.StaticPropertyChanged+=MotionChanged;
-        deadline.Tick+=delegate { Stop(); };
+        deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); Finish(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
         tray.Text=Title; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
         tray.DoubleClick+=delegate { Open(); };
         tray.ContextMenu=new Forms.ContextMenu(new[]{
@@ -308,6 +319,7 @@ sealed partial class Yak : Window {
         idle.Dispose();
     }
     void Stop() {
+        HostLog("stop");
         coreReady=false;
         RetireWarmCore();
         wakeWord.IsChecked=false;StopWake();
@@ -320,6 +332,11 @@ sealed partial class Yak : Window {
     }
     void Finish(Mood next,string message) {
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
+        HostLog("finish_"+next.ToString());
+        if(approved && next!=Mood.Happy) message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");
+        if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
+            pendingText.Text=message;pendingText=null;feed.ScrollToEnd();
+        }
         EndChat(null); EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null && coreReady && (next==Mood.Happy || next==Mood.Rest)){
             warmCore=p;warmPython=p.StartInfo.FileName;
@@ -327,7 +344,7 @@ sealed partial class Yak : Window {
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
         if(!coreReady || (next!=Mood.Happy && next!=Mood.Rest))terminalActive=false;
         coreReady=false;
-        if(approved && next!=Mood.Happy) message=L("ui.outcome_unknown_check_the_window_before_retrying");
+
         if(executingStep!=null){
             ReleasePlan();input.Clear();criterion.Clear();windows.SelectedIndex=-1;
             message+=Environment.NewLine+L("plan.inspect");
@@ -336,7 +353,9 @@ sealed partial class Yak : Window {
     }
     async Task Write(Process p,object data) {
         byte[] line=Encoding.UTF8.GetBytes(json.Serialize(data)+"\n");
-        await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);
+        var stream=p.StandardInput.BaseStream;
+        await Task.Run(delegate { stream.Write(line,0,line.Length); stream.Flush(); });
+        if(child==p)HostLog("frame_flushed");
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr window);
@@ -403,7 +422,7 @@ sealed partial class Yak : Window {
         }
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
-        activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
+        workerPhase="start"; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
             await Write(p,new { intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
@@ -412,7 +431,11 @@ sealed partial class Yak : Window {
                 if(child!=p) return;
                 if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
+                if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
+                    workerPhase=ev.kind;HostLog("received");
+                }
                 switch(ev.kind) {
+                    case "approvalAck": TimeoutAfter(30);State(Mood.Work,L("ui.applying"));break;
                     case "coreReady":coreReady=true;terminalActive=ev.token=="terminal";break;
                     case "partial":
                         if(mode=="chat" && pendingText!=null){pendingText.Text=ev.text;feed.ScrollToEnd();}
@@ -427,10 +450,11 @@ sealed partial class Yak : Window {
                     case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
-                        TimeoutAfter(180);
+                        deadline.Stop();
                         if(!ReviewCommand(ev.text) || child!=p){if(child==p)Stop();return;}
                         if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
-                        approved=true;
+                        approved=true;workerPhase="approval";HostLog("run_once");
+                        TimeoutAfter(15);State(Mood.Work,L("trace.await"));
                         await Write(p,new {approve=ev.token});
                         break;
                     case "routine":
@@ -523,7 +547,7 @@ sealed partial class Yak : Window {
                     default: Finish(Mood.Sigh,L("ui.check_the_window_and_local_model")+ev.text); return;
                 }
             }
-        } catch(Exception ex) { if(child==p) Finish(Mood.Sigh,L("ui.check_setup")+ex.GetType().Name); }
+        } catch(Exception ex) { if(child==p) HostLog(ex.GetType().Name); if(child==p) Finish(Mood.Sigh,L("ui.check_setup")+ex.GetType().Name); }
         finally { if(warmCore!=p) p.Dispose(); }
     }
     [STAThread] static void Main() { new Application().Run(new Yak()); }

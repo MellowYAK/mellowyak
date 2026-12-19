@@ -1,4 +1,12 @@
-# Hey Yak MCP | Alpha 32
+# Hey Yak MCP | Alpha 47
+ 
+## Alpha 47 · 2026-12-19 · Independent Windows execution
+
+Source 0.1.0-alpha.47 on main, based on 9126211f98fccf9e9891754adb02da21e809da4c. Shared runtime_yak.py and worker.py add 48 typed desktop tools for chat and opted-in desktop integrations. Use port_list, inspect the owner, then process_stop with PID, started_us and port for an approved stop. Recheck the listener before claiming success. Browser, files, documents, services, Git and system tools use the shared policy and receipt path. Public tool exposure remains restricted.
+
+Companion.cs and languages.txt track approval delivery, stage timeouts and failures. Run once flushes a control frame and waits up to 15 seconds for acknowledgment. Check %LOCALAPPDATA%\\HeyYak\\Logs for daily host and worker JSONL by worker PID and time. Worker cleanup targets files older than 14 days. Metadata excludes command bodies and model content. Existing conversation diagnostics are separate. Do not retry uncertain changes without inspection.
+
+
 
 ## Connect a client
 

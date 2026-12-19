@@ -508,3 +508,5 @@ external.review|An external client requests this action. Approve only if it matc
 bridge.copy_desktop|Copy desktop MCP connection|Копировать подключение MCP рабочего стола
 catalog.search|Search model name or ID|Поиск модели по имени или ID
 catalog.matches|{0} of {1} models match. Clear search to show all.|Найдено {0} из {1} моделей. Очистите поиск, чтобы показать все.
+trace.timeout|Worker timed out. Last stage|Время ожидания истекло. Последний этап
+trace.await|Waiting for the worker to acknowledge approval…|Ожидаю подтверждения от исполнителя…

@@ -1,6 +1,15 @@
 # Hey Yak source version continuity
+ 
+## Alpha 47 · 2026-12-19 · Independent Windows execution
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.46.2. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Source 0.1.0-alpha.47 on main, based on 9126211f98fccf9e9891754adb02da21e809da4c. Shared runtime_yak.py and worker.py add 48 typed desktop tools for chat and opted-in desktop integrations. Use port_list, inspect the owner, then process_stop with PID, started_us and port for an approved stop. Recheck the listener before claiming success. Browser, files, documents, services, Git and system tools use the shared policy and receipt path. Public tool exposure remains restricted.
+
+Companion.cs and languages.txt track approval delivery, stage timeouts and failures. Run once flushes a control frame and waits up to 15 seconds for acknowledgment. Check %LOCALAPPDATA%\\HeyYak\\Logs for daily host and worker JSONL by worker PID and time. Worker cleanup targets files older than 14 days. Metadata excludes command bodies and model content. Existing conversation diagnostics are separate. Do not retry uncertain changes without inspection.
+
+IN_PROGRESS. MellowCodex source 266fa04f809193a3c7c68d4f12d62576fb6612d7. MIGRATION.tsv tracks reviewed registrations and skill families, including partial equivalents and outstanding ports. Earlier focused checks covered selected file, document and port operations. The reported previous trace ended at commandReview with no recorded effect. Cause unconfirmed. Final IPC changes have not been run. Owner builds with YakCompiler. Windows build, installation and acceptance pending. Next correlate run_once, control_received, approvalAck, dispatch, receipt and independent verification in an owner build. Continue the outstanding inventory and contract gaps.
+
+
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.47. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 

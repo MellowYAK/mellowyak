@@ -1,5 +1,5 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
-"""Local adapters. No proxies, redirects, external URLs or persisted window captures."""
+"""Local adapters. Window captures are saved only through the reviewed capture tool."""
 import base64
 import io
 import json
@@ -120,7 +120,47 @@ def safe_record(value,secret=""):
         return value
     return value
 
+_log_day=None
+_log_start=time.monotonic()
+
+def diagnostic(event,**fields):
+    # Only protocol metadata. Never serialize arguments, tokens or response bodies.
+    global _log_day
+    try:
+        import datetime,sys,traceback
+        now=datetime.datetime.now().astimezone()
+        day=now.strftime("%Y%m%d")
+        root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
+        root.mkdir(parents=True,exist_ok=True)
+        if day!=_log_day:
+            _log_day=day
+            for pattern in ("host-????????-*.jsonl","worker-????????-*.jsonl"):
+                for old in root.glob(pattern):
+                    try:
+                        if old.stat().st_mtime<time.time()-14*86400:
+                            old.unlink()
+                    except OSError:
+                        pass
+        if event=="error" and sys.exc_info()[2]:
+            fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
+        row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,**fields)
+        with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
+            out.write(json.dumps(row,separators=(",",":"))+"\n")
+    except Exception:
+        pass
+
 def trace(kind,payload,essential=False):
+    meta={}
+    if isinstance(payload,dict):
+        for key in ("kind","status","step","failed","where","type","shareResults","requires_inspection"):
+            val=payload.get(key)
+            if isinstance(val,(bool,int)) or isinstance(val,str) and val.isascii() and val.replace("_","").isalnum() and len(val)<=48:
+                meta[key]=val
+        tool=payload.get("tool") or payload.get("name")
+        if isinstance(tool,str) and tool.startswith("yak.") and len(tool)<80:
+            meta["tool"]=tool
+    diagnostic(kind,**meta)
     if not trace_context:
         return
     conv,turn,enabled,secret=trace_context
@@ -172,7 +212,14 @@ def session_context(req):
             budget-=len(payload)
             if budget<150:
                 break
-        return list(reversed(result))
+        context=list(reversed(result))
+        marker=workspace().parent.parent/"power-checkpoint.json"
+        if marker.is_file() and marker.resolve()==marker and marker.stat().st_size<=8192 and (not req.get("provider") or req.get("shareResults")):
+            import psutil
+            entry=json.loads(marker.read_text(encoding="utf-8"))
+            if entry.get("conversation")==conv and 0<=time.time()-entry["timestamp"]<=86400 and abs(entry["boot"]-psutil.boot_time())>5:
+                context.append(dict(kind="post_boot_observation",data=dict(note=entry["note"],boot_changed=True,authorization=False)))
+        return context
     except (OSError,sqlite3.Error,ValueError):
         return []
 
@@ -205,12 +252,13 @@ def export_conversation(req):
             for filename,kinds in groups.items():
                 z.writestr(filename+".jsonl",lines([e for e in events if e["kind"] in kinds]))
             z.writestr("task_state.json",dump(dict(incomplete_turns=incomplete,states=[e for e in events if e["kind"]=="task_state"])))
-            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.46.2",retention_days=30,redaction="best effort; inspect before sharing")))
+            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.47",retention_days=30,redaction="best effort; inspect before sharing")))
     else:
         raise ValueError("Export mode")
     return str(path)
 
 def log_effect(key,action,status):
+    diagnostic("effect",action=action,status=status)
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if status=="unknown":
@@ -1458,7 +1506,702 @@ def policy_write(category,mode):
     return text_result(rules)
 
 
+
+# Native desktop adapters migrated from the MellowCodex skill families.
+# Fields marked with * are required. Desktop-only paths never enter workspace MCP.
+NATIVE={
+ "app_find":("read","Resolve one installed application by exact registry name or product name.","name*"),
+ "app_open":("system","Launch the reviewed App Paths executable by name with its expected SHA-256.","name* sha256*"),
+ "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
+ "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
+ "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
+ "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
+ "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
+ "control_list":("read","Get live UI Automation references by app or window name. Page by offset.","target* offset:i limit:i"),
+ "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, select, toggle, expand, collapse, up, down. Inspect after dispatch.","target* ref* operation* text"),
+ "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
+ "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
+ "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in.","path* pattern recursive:b offset:i limit:i"),
+ "file_read":("read","Read a bounded local text page and digest. Encoding defaults to UTF-8.","path* encoding offset:i limit:i"),
+ "file_create":("write_reversible","Create a new text file using the selected encoding.","path* text* encoding"),
+ "file_replace":("write_reversible","Patch exactly one occurrence in a file matching the supplied SHA-256.","path* sha256* before* after* encoding"),
+ "file_copy":("write_reversible","Copy a local file without replacing an existing file and verify the digest.","path* destination*"),
+ "file_move":("write_reversible","Move or rename a file or directory on one volume without replacement.","path* destination*"),
+ "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
+ "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
+ "process_list":("read","Look up running process identity by PID or name.","pid:i query limit:i"),
+ "port_list":("read","Report local TCP listeners with process identity. Optional port filter.","port:i limit:i"),
+ "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
+ "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
+ "service_control":("system","Start or stop a named service and verify its state.","service* operation*"),
+ "drive_list":("read","List local fixed drives and space use.",""),
+ "app_inventory":("read","Search installed software by display name in Windows uninstall registries.","query limit:i"),
+ "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
+ "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
+ "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
+ "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
+ "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
+ "pdf_merge":("write_reversible","Combine an ordered list of PDF documents into a new verified PDF.","sources*:a destination*"),
+ "pdf_split":("write_reversible","Extract numbered PDF pages in order to a new verified file.","path* pages*:a destination*"),
+ "pdf_metadata":("read","Read PDF metadata and page count.","path*"),
+ "csv_read":("read","Page delimited text rows using a specified encoding and delimiter.","path* delimiter encoding offset:i limit:i"),
+ "power_preview":("read","Report Windows boot identity and any pending Yak power checkpoint.",""),
+ "power_request":("system","Checkpoint the current conversation before a reviewed restart or shutdown without forcing applications closed. Requires boot ID.","operation* boot*:i note*"),
+ "git_commit":("system","Commit only the named tracked files with the expected HEAD after review. No automatic push.","path* head* message* files*:a"),
+ "git_push":("remote","Push expected HEAD to an explicit existing remote and branch without force, then verify remote revision.","path* head* remote* branch*"),
+ "driver_inventory":("read","Find local PnP devices and installed signed-driver metadata by name or hardware ID.","query* limit:i"),
+ "git_status":("read","Inspect working tree and branch without refreshing the index.","path*"),
+ "git_diff":("read","Read staged or unstaged tracked changes with no external diff or text conversion.","path* staged:b"),
+ "git_log":("read","Inspect recent commit IDs and subjects.","path* limit:i"),
+ "browser_extract":("read","Read page text from a managed tab using offset and limit.","tab offset:i limit:i"),
+ "browser_select_tab":("network_egress","Activate a managed tab by its exact tab ID.","tab*"),
+ "browser_close_tab":("network_egress","Close one managed tab and verify it is closed.","tab*"),
+ "browser_scroll":("network_egress","Scroll a managed tab by a signed pixel distance and return position.","tab pixels*:i"),
+ "browser_save_pdf":("network_egress","Print the current managed page to a new PDF file.","tab destination*")
+}
+
+
+def native_specs():
+    for key,(_,description,fields) in NATIVE.items():
+        types={}
+        required=[]
+        for field in fields.split():
+            field,_,code=field.partition(":")
+            label=field.rstrip("*")
+            if field.endswith("*"):
+                required.append(label)
+            types[label]={"":"string","i":"integer","b":"boolean","a":"array","o":"object"}[code]
+        yield spec("yak."+key,description,types,required)
+
+
+def native_path(raw):
+    import stat
+    p=Path(raw)
+    if not p.is_absolute() or not p.name or ":" in str(p)[2:] or p.is_reserved() or any(s.endswith((" ",".")) for s in p.parts):
+        raise ValueError("Local path")
+    command_directory(p.parent)
+    if p.resolve()!=p or (p.exists() and getattr(p.lstat(),"st_file_attributes",0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise ValueError("Redirected path")
+    return p
+
+
+def fingerprint(p):
+    s=p.stat()
+    return dict(path=str(p),size=s.st_size,mtime=s.st_mtime_ns,device=s.st_dev,inode=s.st_ino)
+
+
+def file_digest(p):
+    import hashlib
+    with p.open("rb") as stream:
+        return hashlib.file_digest(stream,"sha256").hexdigest()
+
+
+def native_encoding(a):
+    value=a.get("encoding","utf-8").lower()
+    if value not in {"utf-8","utf-8-sig","utf-16","utf-16-le","utf-16-be","cp1251","cp1252","cp1255"}:
+        raise ValueError("Encoding")
+    return value
+
+
+def native_limit(a,default=40,cap=200):
+    n=a.get("limit",default)
+    if not 1<=n<=cap or not 0<=a.get("offset",0)<=1000000:
+        raise ValueError("Page")
+    return n
+
+
+def native_files(key,a):
+    import itertools,fnmatch,shutil,hashlib
+    if key=="directory_scan":
+        root=Path(command_directory(a["path"]))
+        limit=native_limit(a)
+        offset=a.get("offset",0)
+        def entries():
+            pending=[root]
+            while pending:
+                here=pending.pop()
+                if here.resolve()!=here:
+                    continue
+                with os.scandir(here) as items:
+                    for item in items:
+                        info=item.stat(follow_symlinks=False)
+                        if getattr(info,"st_file_attributes",0) & 1024:
+                            continue
+                        directory=item.is_dir(follow_symlinks=False)
+                        if directory and a.get("recursive"):
+                            pending.append(Path(item.path))
+                        if fnmatch.fnmatch(item.name,a.get("pattern","*")):
+                            yield dict(path=item.path,directory=directory,bytes=info.st_size,modified=info.st_mtime)
+        rows=list(itertools.islice(entries(),offset,offset+limit+1))
+        return dict(entries=rows[:limit],next_offset=offset+limit if len(rows)>limit else None)
+    p=native_path(a["path"])
+    if key=="folder_create":
+        p.mkdir()
+        return fingerprint(p)
+    if key=="file_create":
+        data=a["text"].encode(native_encoding(a))
+        with p.open("xb") as out:
+            out.write(data)
+        if file_digest(p)!=hashlib.sha256(data).hexdigest():
+            raise IOError("Readback")
+        return fingerprint(p)
+    if key=="path_info":
+        return dict(fingerprint(p),directory=p.is_dir(),sha256=file_digest(p) if a.get("hash") else None)
+    if key=="file_move":
+        dst=native_path(a["destination"])
+        if dst.exists() or dst.drive!=p.drive or p in dst.parents:
+            raise ValueError("Move")
+        old=p.stat()
+        p.rename(dst)
+        if p.exists() or not os.path.samestat(old,dst.stat()):
+            raise IOError("Move verification")
+        return fingerprint(dst)
+    if not p.is_file():
+        raise ValueError("File")
+    if key=="file_copy":
+        dst=native_path(a["destination"])
+        expected=file_digest(p)
+        with p.open("rb") as source,dst.open("xb") as output:
+            shutil.copyfileobj(source,output,1024*1024)
+        if file_digest(dst)!=expected:
+            raise IOError("Copy verification")
+        return dict(fingerprint(dst),sha256=expected)
+    if key=="file_recycle":
+        import win32com.shell.shell as shell
+        import win32com.shell.shellcon as sc
+        if file_digest(p)!=a["sha256"]:
+            raise ValueError("Recycle unavailable")
+        code,aborted=shell.SHFileOperation((0,sc.FO_DELETE,str(p),None,sc.FOF_ALLOWUNDO|sc.FOF_WANTNUKEWARNING,None,None))
+        if code or aborted or p.exists():
+            raise IOError("Recycle cancelled")
+        return dict(removed=str(p))
+    if key=="csv_read":
+        import csv
+        n=native_limit(a)
+        offset=a.get("offset",0)
+        with p.open("r",encoding=native_encoding(a),newline="") as source:
+            rows=list(itertools.islice(csv.reader(source,delimiter=a.get("delimiter",",")),offset,offset+n))
+        return dict(rows=rows,offset=offset)
+    if p.stat().st_size>16777216:
+        raise ValueError("Text too large")
+    data=p.read_bytes()
+    enc=native_encoding(a)
+    source=data.decode(enc)
+    digest=hashlib.sha256(data).hexdigest()
+    if key=="file_read":
+        start=a.get("offset",0)
+        end=start+native_limit(a,3000,6000)
+        return dict(content=source[start:end],next_offset=end if end<len(source) else None,sha256=digest)
+    if key!="file_replace" or digest!=a["sha256"] or not a["before"] or source.count(a["before"])!=1:
+        raise ValueError("Patch conflict")
+    new=source.replace(a["before"],a["after"],1).encode(enc)
+    temp=p.with_name(uuid.uuid4().hex+".tmp")
+    try:
+        with temp.open("xb") as out:
+            out.write(new)
+        if file_digest(p)!=digest:
+            raise ValueError("Changed during edit")
+        os.replace(temp,p)
+    finally:
+        temp.unlink(missing_ok=True)
+    if p.read_bytes()!=new:
+        raise IOError("Readback")
+    return dict(fingerprint(p),sha256=file_digest(p))
+
+
+def identity(pid):
+    import psutil
+    p=psutil.Process(pid)
+    return dict(pid=pid,name=p.name(),started_us=round(p.create_time()*1000000))
+
+
+def local_listeners(port=None):
+    import psutil
+    return sorted({(c.laddr.port,c.pid) for c in psutil.net_connections(kind="tcp")
+                   if c.status==psutil.CONN_LISTEN and c.pid and (port is None or port==c.laddr.port)})
+
+
+def system_action(key,a):
+    import psutil,ctypes
+    limit=native_limit(a)
+    query=a.get("query","").casefold()
+    if key=="drive_list":
+        rows=[]
+        for drive in psutil.disk_partitions():
+            if ctypes.windll.kernel32.GetDriveTypeW(drive.mountpoint)==3:
+                rows.append(dict(path=drive.mountpoint,**psutil.disk_usage(drive.mountpoint)._asdict()))
+        return rows
+    if key in {"process_list","port_list"}:
+        rows=[]
+        ids=local_listeners(a.get("port")) if key=="port_list" else [(None,pid) for pid in psutil.pids()]
+        for port,pid in ids:
+            try:
+                item=identity(pid)
+                if query in item["name"].casefold() and pid==a.get("pid",pid):
+                    rows.append(dict(item,port=port))
+            except psutil.Error:
+                continue
+        return dict(total=len(rows),items=rows[:limit])
+    if key=="process_stop":
+        import win32api,win32event
+        pid=a["pid"]
+        if pid<=4 or pid==os.getpid() or pid in {p.pid for p in psutil.Process().parents()}:
+            raise PermissionError("Protected process")
+        handle=win32api.OpenProcess(0x100000|0x1000|1,False,pid)
+        try:
+            proc=psutil.Process(pid)
+            if (identity(pid)["started_us"]!=a["started_us"] or proc.username()!=psutil.Process().username()
+                    or proc.name().lower() in {"explorer.exe","winlogon.exe","csrss.exe","lsass.exe","services.exe","wininit.exe","svchost.exe"}
+                    or ("port" in a and (a["port"],pid) not in local_listeners(a["port"]))):
+                raise PermissionError("Process identity")
+            if win32event.WaitForSingleObject(handle,0)!=258:
+                raise ValueError("Not running")
+            import _winapi
+            _winapi.TerminateProcess(int(handle),1)
+            if win32event.WaitForSingleObject(handle,8000)!=0:
+                raise TimeoutError()
+            return dict(stopped=pid,port_free=not local_listeners(a["port"]) if "port" in a else None)
+        finally:
+            handle.Close()
+    if key=="service_list":
+        rows=[]
+        for service in psutil.win_service_iter():
+            try:
+                if query in (service.name()+" "+service.display_name()).casefold():
+                    rows.append(dict(name=service.name(),title=service.display_name(),status=service.status()))
+            except psutil.Error:
+                continue
+        return dict(items=rows[:limit],total=len(rows))
+    if key=="service_control":
+        import win32serviceutil
+        svc=psutil.win_service_get(a["service"])
+        action=a["operation"]
+        expected={"start":"running","stop":"stopped"}[action]
+        if svc.status()!=expected:
+            (win32serviceutil.StartService if action=="start" else win32serviceutil.StopService)(svc.name())
+        for _ in range(40):
+            if svc.status()==expected:
+                return dict(service=svc.name(),status=expected)
+            time.sleep(.25)
+        raise TimeoutError()
+    if key=="app_inventory":
+        import winreg
+        rows=set()
+        for hive in (winreg.HKEY_CURRENT_USER,winreg.HKEY_LOCAL_MACHINE):
+            for view in (winreg.KEY_WOW64_32KEY,winreg.KEY_WOW64_64KEY):
+                try:
+                    root=winreg.OpenKey(hive,r"Software\Microsoft\Windows\CurrentVersion\Uninstall",0,winreg.KEY_READ|view)
+                except OSError:
+                    continue
+                with root:
+                    for index in range(winreg.QueryInfoKey(root)[0]):
+                        try:
+                            with winreg.OpenKey(root,winreg.EnumKey(root,index)) as app:
+                                title=str(winreg.QueryValueEx(app,"DisplayName")[0])
+                                if query in title.casefold():
+                                    rows.add(title)
+                        except OSError:
+                            continue
+        return dict(items=sorted(rows)[:limit],total=len(rows))
+    import win32gui,win32process
+    if key=="window_inspect":
+        from pywinauto import Desktop
+        d=Desktop(backend="win32")
+        items=d.window(handle=a["handle"]).wrapper_object().children() if "handle" in a else d.windows(visible_only=True)
+        return [dict(handle=int(c.handle),title=c.window_text()[:160],pid=c.process_id(),window_class=c.class_name()) for c in items[:limit]
+                if not c.class_name().lower().startswith("edit")]
+    h=a["handle"]
+    if not win32gui.IsWindowVisible(h) or win32gui.GetWindowText(h)!=a["title"] or win32process.GetWindowThreadProcessId(h)[1]!=a["pid"]:
+        raise ValueError("Changed window")
+    if key=="window_focus":
+        win32gui.SetForegroundWindow(h)
+        return dict(focused=win32gui.GetForegroundWindow()==h)
+    if key=="window_close":
+        win32gui.PostMessage(h,16,0,0)
+        for _ in range(20):
+            if not win32gui.IsWindow(h):
+                return dict(closed=True)
+            time.sleep(.1)
+        return dict(closed=False,pending=True)
+    raise ValueError("Operation")
+
+
+def document_action(key,a):
+    import io
+    if key=="xlsx_edit":
+        import openpyxl,re
+        src=native_path(a["path"])
+        dst=native_path(a["destination"])
+        if src.suffix.lower()!=".xlsx" or dst.suffix.lower()!=".xlsx" or not 1<=len(a["cells"])<=1000:
+            raise ValueError("Workbook")
+        bounded_archive(src).close()
+        book=openpyxl.load_workbook(src)
+        try:
+            sheet=book[a["sheet"]] if a.get("sheet") else book.active
+            title=sheet.title
+            for address,value in a["cells"].items():
+                if not re.fullmatch("[A-Za-z]{1,3}[1-9][0-9]{0,6}",address):
+                    raise ValueError("Cell")
+                sheet[address]=value
+            data=io.BytesIO()
+            book.save(data)
+        finally:
+            book.close()
+        data.seek(0)
+        check=openpyxl.load_workbook(data,read_only=True)
+        try:
+            if any(check[title][k].value!=v for k,v in a["cells"].items()):
+                raise ValueError("Cell verification")
+        finally:
+            check.close()
+        with dst.open("xb") as out:
+            out.write(data.getvalue())
+        return dict(path=str(dst),cells=len(a["cells"]),sha256=file_digest(dst))
+    from pypdf import PdfReader,PdfWriter
+    def reader(value):
+        path=native_path(value)
+        if path.suffix.lower()!=".pdf" or path.stat().st_size>67108864:
+            raise ValueError("PDF")
+        return PdfReader(str(path))
+    if key=="pdf_metadata":
+        pdf=reader(a["path"])
+        return dict(pages=len(pdf.pages),metadata={str(k):str(v)[:500] for k,v in (pdf.metadata or {}).items()})
+    dst=native_path(a["destination"])
+    if dst.suffix.lower()!=".pdf":
+        raise ValueError("PDF")
+    writer=PdfWriter()
+    try:
+        if key=="pdf_merge":
+            if not 1<=len(a["sources"])<=32:
+                raise ValueError("PDF count")
+            for source in a["sources"]:
+                writer.append(reader(source))
+        else:
+            source=reader(a["path"])
+            if not 1<=len(a["pages"])<=1000:
+                raise ValueError("Pages")
+            for page in a["pages"]:
+                if type(page)!=int or not 1<=page<=len(source.pages):
+                    raise ValueError("Page")
+                writer.add_page(source.pages[page-1])
+        count=len(writer.pages)
+        with dst.open("xb") as stream:
+            writer.write(stream)
+    finally:
+        writer.close()
+    if len(reader(str(dst)).pages)!=count:
+        raise IOError("PDF verification")
+    return dict(path=str(dst),pages=count,sha256=file_digest(dst))
+
+
+def native_exec(argv,cwd=None,timeout=60):
+    import subprocess,tempfile
+    bind_children()
+    env=shell_environment()
+    env.update(GIT_TERMINAL_PROMPT="0",GIT_OPTIONAL_LOCKS="0")
+    with tempfile.TemporaryFile() as output:
+        p=subprocess.run(argv,cwd=cwd,env=env,timeout=timeout,stdin=subprocess.DEVNULL,
+                         stdout=output,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+        output.seek(0)
+        raw=output.read(12001)
+    if p.returncode:
+        raise RuntimeError("Child exit "+str(p.returncode))
+    return dict(exit_code=p.returncode,output=raw[:12000].decode("utf-8","replace"),truncated=len(raw)>12000)
+
+
+def git_action(key,a):
+    import re,shutil
+    exe=shutil.which("git.exe")
+    if not exe:
+        raise FileNotFoundError("git")
+    folder=command_directory(a["path"])
+    def git(*params):
+        return native_exec([exe,"--no-pager","--literal-pathspecs","-c","core.fsmonitor=false",*params],folder)
+    def head():
+        return git("rev-parse","--verify","HEAD")["output"].strip()
+    if key=="git_status":
+        return dict(git("status","--porcelain=v2","--branch"),head=head())
+    if key=="git_log":
+        return git("log","--no-show-signature","--oneline","-n",str(native_limit(a)))
+    if key=="git_diff":
+        return git("diff","--no-ext-diff","--no-textconv",*(["--cached"] if a.get("staged") else []),"--")
+    if head()!=a["head"]:
+        raise ValueError("HEAD changed")
+    if key=="git_commit":
+        files=a["files"]
+        if not files or not a["message"].strip():
+            raise ValueError("Empty commit")
+        for raw in files:
+            if not isinstance(raw,str) or Path(raw).anchor or ".." in Path(raw).parts or not native_path(Path(folder)/raw).is_file():
+                raise ValueError("Tracked file")
+            git("ls-files","--error-unmatch","--",raw)
+        result=git("commit","--only","-m",a["message"],"--",*files)
+        current=head()
+        if current==a["head"]:
+            raise ValueError("Unchanged HEAD")
+        return dict(result,head=current)
+    remote=a["remote"]
+    branch=a["branch"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*",remote) or remote not in git("remote")["output"].splitlines():
+        raise ValueError("Remote")
+    ref="refs/heads/"+branch
+    git("check-ref-format",ref)
+    result=git("push",remote,a["head"]+":"+ref)
+    actual=git("ls-remote","--heads",remote,ref)["output"].split()
+    if actual!=[a["head"],ref]:
+        raise ValueError("Remote verification")
+    return dict(result,remote_head=actual[0])
+
+
+def cloud_action(a):
+    import shutil,re
+    exe=shutil.which("rclone.exe")
+    if not exe:
+        raise FileNotFoundError("rclone")
+    def checked(p):
+        if Path(p).is_absolute():
+            return command_directory(p)
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]+:[^:\r\n]*",p) or ".." in p.replace("\\","/").split("/"):
+            raise ValueError("Use a configured remote")
+        return p
+    op=a["operation"]
+    dry=a.get("dry_run",True)
+    if op=="remotes":
+        argv=["listremotes"]
+    elif op=="list":
+        argv=["lsjson",checked(a["source"]),"--max-depth","1"]
+    elif op in ("copy","sync"):
+        if op=="sync" and not dry and not a.get("allow_delete"):
+            raise PermissionError("Explicit delete consent required")
+        argv=[op,checked(a["source"]),checked(a["destination"]),"--stats","0","--retries","1","--low-level-retries","1","--timeout","30s"]
+        if dry:
+            argv.extend(["--dry-run","-v"])
+    else:
+        raise ValueError("Cloud operation")
+    result=native_exec([exe,*argv],timeout=75)
+    return dict(result,operation=op,preview=dry if op in ("sync","copy") else False)
+
+
+def machine_action(key,a,req):
+    import psutil
+    system=Path(os.environ["SystemRoot"])/"System32"
+    if key=="driver_inventory":
+        # Only fixed PowerShell source runs here. The search term is data.
+        query=base64.b64encode(a["query"].encode()).decode()
+        script=("$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new();"
+                "$q=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+query+"'));"
+                "Get-CimInstance Win32_PnPSignedDriver | Where-Object {"
+                "($_.DeviceName+' '+$_.DeviceID+' '+$_.HardWareID).IndexOf($q,[StringComparison]::OrdinalIgnoreCase) -ge 0} | "
+                "Select-Object -First "+str(native_limit(a))+" -Property DeviceName,DeviceID,HardWareID,DriverVersion,DriverProviderName,IsSigned,InfName | ConvertTo-Json -Compress")
+        return native_exec([str(system/"WindowsPowerShell"/"v1.0"/"powershell.exe"),"-NoProfile","-NonInteractive","-Command",script])
+    boot=round(psutil.boot_time())
+    marker=workspace().parent.parent/"power-checkpoint.json"
+    previous=json.loads(marker.read_text(encoding="utf-8")) if marker.is_file() else None
+    if key=="power_preview":
+        return dict(boot=boot,checkpoint=previous,boot_changed=bool(previous and abs(previous["boot"]-boot)>5))
+    if abs(a["boot"]-boot)>5 or a["operation"] not in ("restart","shutdown") or not a["note"].strip() or len(a["note"])>500:
+        raise ValueError("Power precondition")
+    checkpoint=dict(boot=boot,operation=a["operation"],note=a["note"],conversation=conversation_id(req),timestamp=int(time.time()))
+    tmp=marker.with_suffix(".tmp")
+    with tmp.open("w",encoding="utf-8") as out:
+        json.dump(checkpoint,out)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(tmp,marker)
+    native_exec([str(system/"shutdown.exe"),"/r" if a["operation"]=="restart" else "/s","/t","0"])
+    return dict(dispatched=True,checkpoint=checkpoint)
+
+
+
+def ui_action(key,a,req):
+    import __main__ as host
+    from pywinauto import Desktop
+    target=host.resolve_target(req,a["target"])
+    if not target:
+        raise ValueError("Ambiguous target")
+    binding=target[4]
+    host.check_identity(binding)
+    if key=="window_capture":
+        data=base64.b64decode(screenshot(target[0]),validate=True)
+        host.check_identity(binding)
+        path=workspace()/(uuid.uuid4().hex+".jpg")
+        with path.open("xb") as out:
+            out.write(data)
+        return dict(path=path.name,sha256=file_digest(path),bytes=len(data))
+    def inspect():
+        host.check_identity(binding)
+        window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
+        refs,rows=host.observe(window,1)
+        host.check_identity(binding)
+        valid={}
+        summary=[]
+        for ref,role,label,value,meta in rows:
+            item,_,_,rid=refs[ref]
+            token=hashlib.sha256(repr((binding,rid,role,label,value,meta)).encode()).hexdigest()[:24]
+            valid[token]=item
+            summary.append(dict(ref=token,role=role,label=label,value=value,**meta))
+        return valid,summary
+    valid,rows=inspect()
+    if key=="control_list":
+        n=native_limit(a,10,20)
+        start=a.get("offset",0)
+        return dict(items=rows[start:start+n],total=len(rows),offset=start)
+    ref=a["ref"]
+    if ref not in valid:
+        raise ValueError("Control changed")
+    row=next(r for r in rows if r["ref"]==ref)
+    if key=="control_preview":
+        return dict(window=target[:3],role=row["role"],label=row["label"])
+    item=valid[ref]
+    el=item.element_info.element
+    if not row["enabled"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+        raise PermissionError("Unavailable control")
+    op=a["operation"]
+    role=row["role"]
+    host.check_identity(binding)
+    if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
+        item.iface_invoke.Invoke()
+    elif op=="fill" and role in ("Edit","Document") and item.iface_value.CurrentValue=="" and a["text"].isprintable() and len(a["text"])<=2000:
+        item.iface_value.SetValue(a["text"])
+    elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
+        item.iface_selection_item.Select()
+    elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
+        item.iface_toggle.Toggle()
+    elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):
+        pattern=item.iface_expand_collapse
+        (pattern.Expand if op=="expand" else pattern.Collapse)()
+    elif op in ("up","down") and item.iface_scroll.CurrentVerticallyScrollable:
+        scroll=item.iface_scroll
+        previous=scroll.CurrentVerticalScrollPercent
+        scroll.Scroll(2,0 if op=="up" else 3)
+    else:
+        raise ValueError("Action not supported for control")
+    for _ in range(8):
+        time.sleep(.15)
+        host.check_identity(binding)
+        if op=="invoke":
+            if inspect()[1]!=rows:
+                return dict(dispatched=True,changed=True,verified=False,requires_inspection=True)
+        elif op=="fill":
+            if item.iface_value.CurrentValue==a["text"]:
+                return dict(verified=True,characters=len(a["text"]))
+        elif op=="select":
+            if item.iface_selection_item.CurrentIsSelected:
+                return dict(verified=True,selected=True)
+        elif op=="toggle":
+            if item.iface_toggle.CurrentToggleState==1-row["value"]:
+                return dict(verified=True,state=1-row["value"])
+        elif op in ("expand","collapse"):
+            if pattern.CurrentExpandCollapseState==int(op=="expand"):
+                return dict(verified=True,expanded=op=="expand")
+        elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
+            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent)
+    return dict(dispatched=True,verified=False,requires_inspection=True)
+
+
+def native_preview(name,a,req):
+    key=name[4:]
+    preview={"arguments":a}
+    if key in {"git_commit","git_push"}:
+        if git_action("git_status",a)["head"]!=a["head"]:
+            raise ValueError("Stale repository")
+        if key=="git_commit":
+            preview["content"]={f:file_digest(native_path(Path(a["path"])/f)) for f in a["files"] if isinstance(f,str) and not Path(f).anchor and ".." not in Path(f).parts}
+            if len(preview["content"])!=len(a["files"]):
+                raise ValueError("File set")
+    if key=="app_open":
+        preview["executable"]=app_path(a)
+    elif key=="process_stop":
+        item=identity(a["pid"])
+        if item["started_us"]!=a["started_us"]:
+            raise ValueError("PID reused")
+        preview["process"]=item
+    elif key=="service_control":
+        import psutil
+        service=psutil.win_service_get(a["service"])
+        preview.update(service_name=service.display_name(),status=service.status())
+    elif key in {"file_replace","file_copy","file_recycle","file_move","pdf_split","xlsx_edit"}:
+        path=native_path(a["path"])
+        preview["source"]=fingerprint(path)
+        if "sha256" in a and file_digest(path)!=a["sha256"]:
+            raise ValueError("File changed")
+    elif key=="pdf_merge":
+        preview["sources"]=[fingerprint(native_path(p)) for p in a["sources"]]
+    elif key=="control_action":
+        preview["control"]=ui_action("control_preview",a,req)
+    elif key=="window_capture":
+        import __main__
+        target=__main__.resolve_target(req,a["target"])
+        if not target:
+            raise ValueError("Target")
+        preview["window"]=target[:3]
+    elif key.startswith("browser_"):
+        if browser_lane is None:
+            raise ValueError("Browser not running")
+        if "ref" in a:
+            preview["control"]=browser_lane.preview(name,a)
+            page,_,_=browser_lane.checked(a["ref"])
+        else:
+            page=browser_lane.page(a.get("tab"))
+        if key=="browser_upload":
+            path=native_path(a["path"])
+            if not path.is_file() or file_digest(path)!=a["sha256"]:
+                raise ValueError("Upload digest")
+            preview["file"]=fingerprint(path)
+            preview["input"]=upload_control(page,a["label"])[1]
+        preview.update(tab=browser_lane.current,url=public_url(page.url),title=page.title()[:160])
+    if "destination" in a and key!="cloud_sync" and native_path(a["destination"]).exists():
+        raise FileExistsError()
+    return preview
+
+
+def app_path(a):
+    import __main__ as host
+    p=native_path(host.installed(a["name"],a["name"]))
+    digest=file_digest(p)
+    if a.get("sha256",digest)!=digest:
+        raise ValueError("App changed")
+    return dict(path=str(p),sha256=digest)
+
+
+def upload_control(page,label):
+    control=page.get_by_label(label,exact=True)
+    if not label or control.count()!=1 or not control.is_enabled():
+        raise ValueError("Upload target")
+    info=control.evaluate("""e => e.type==='file' && e.tagName==='INPUT' && !e.files.length ?
+        {name:e.name,id:e.id,action:e.form?.action||location.href} : null""")
+    if not info or not info["action"].startswith("https://") or not page.url.startswith("https://"):
+        raise ValueError("Secure upload target")
+    return control,info
+
+
+def native_call(key,a,req):
+    if key in ("app_find","app_open"):
+        info=app_path(a)
+        if key=="app_open":
+            import subprocess
+            child=subprocess.Popen([info["path"]],cwd=str(Path(info["path"]).parent),env=shell_environment(),
+                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            info.update(pid=child.pid,dispatched=True)
+        return info
+    if key in {"control_list","control_action","window_capture"}:
+        return ui_action(key,a,req)
+    if key.startswith("git_"):
+        return git_action(key,a)
+    if key.startswith(("power_","driver_")):
+        return machine_action(key,a,req)
+    if key=="cloud_sync":
+        return cloud_action(a)
+    if key.startswith(("process_","port_","drive_","service_","window_","app_")):
+        return system_action(key,a)
+    if key.startswith(("xlsx_","pdf_")):
+        return document_action(key,a)
+    return native_files(key,a)
+
+
 def tool_risk(name,remote=False):
+    if not remote and name.startswith("yak.") and name[4:] in NATIVE:
+        return NATIVE[name[4:]][0]
     if remote or name=="yak.ssh_run":
         return "remote"
     if name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop","yak.ocr_image"):
@@ -1536,6 +2279,8 @@ def builtin_tools(desktop=False):
           spec("yak.schedule_create","Register one reviewed saved workspace skill with Windows Task Scheduler. Use daily HH:MM or once YYYY-MM-DDTHH:MM local time.",{"name":"string","version":"integer","inputs":"object","recurrence":"string","when":"string"},["name","inputs","recurrence","when"]),
           spec("yak.schedule_list","List reviewed local skill schedules and last outcome metadata.",{}),
           spec("yak.schedule_remove","Disable and remove one previously registered Yak schedule by ID, after review.",{"id":"string"},["id"])])
+    if desktop:
+        items.extend(native_specs())
     return {i["name"]:i for i in items}
 
 
@@ -1632,6 +2377,8 @@ def allowed_name(name):
 
 
 def desktop_tool(req,name,args):
+    if name.startswith("yak.") and name[4:] in NATIVE and not name.startswith("yak.browser_"):
+        return text_result(native_call(name[4:],args,req))
     if name=="yak.run_shell":
         return run_command(args)
     if name.startswith("yak.terminal_"):
@@ -1696,6 +2443,7 @@ def desktop_tool(req,name,args):
 command_job=None
 terminal=None
 browser_lane=None
+external_lane_owner=None
 retire_core=False
 
 
@@ -1870,7 +2618,7 @@ class BrowserLane:
         self.driver=sync_playwright().start()
         try:
             self.context=self.driver.chromium.launch_persistent_context(str(root),channel="msedge",headless=False,
-                accept_downloads=False,timeout=20000,env=shell_environment())
+                accept_downloads=True,timeout=20000,env=shell_environment())
         except Exception:
             self.driver.stop()
             raise
@@ -2009,6 +2757,83 @@ def browser_tool(req,name,args):
         return text_result(browser_lane.inventory())
     if name=="yak.browser_inspect":
         return text_result(browser_lane.inspect(args.get("tab"),args.get("offset",0)))
+    if name[4:] in NATIVE:
+        if "ref" in args:
+            page,el,desc=browser_lane.checked(args["ref"])
+            browser_lane.refs={}
+            if name=="yak.browser_select_option":
+                if desc["tag"]!="select":
+                    raise ValueError("Select")
+                selected=el.select_option(label=args["label"])
+                labels=el.evaluate("e=>Array.from(e.selectedOptions,o=>o.label)")
+                if args["label"] not in labels:
+                    raise ValueError("Option verification")
+                return text_result(dict(selected=labels))
+            if name=="yak.browser_hover":
+                el.hover()
+                return text_result(dict(verified=el.evaluate("e=>e.matches(':hover')")))
+            if name=="yak.browser_download":
+                if desc["tag"]!="a" or not desc["href"]:
+                    raise ValueError("Link required")
+                path=native_path(args["destination"])
+                with page.expect_download(timeout=20000) as download:
+                    el.click()
+                artifact=download.value
+                try:
+                    with artifact.path().open("rb") as source,path.open("xb") as out:
+                        import shutil
+                        shutil.copyfileobj(source,out)
+                    if file_digest(artifact.path())!=file_digest(path):
+                        raise IOError("Download verification")
+                    return text_result(dict(path=str(path),bytes=path.stat().st_size,sha256=file_digest(path)))
+                finally:
+                    artifact.delete()
+        page=browser_lane.page(args.get("tab"))
+        if name=="yak.browser_upload":
+            p=native_path(args["path"])
+            control,_=upload_control(page,args["label"])
+            if file_digest(p)!=args["sha256"]:
+                raise ValueError("Changed upload")
+            control.set_input_files(str(p))
+            browser_lane.refs={}
+            return text_result(dict(attached=control.evaluate("e=>Array.from(e.files,f=>f.name)"),requires_inspection=True))
+        if name=="yak.browser_frame":
+            path=workspace()/(uuid.uuid4().hex+".png")
+            data=page.screenshot(type="png",mask=[page.locator("input,textarea,[contenteditable]")])
+            with path.open("xb") as out:
+                out.write(data)
+            return text_result(dict(path=path.name,bytes=len(data),sha256=file_digest(path)))
+        if name=="yak.browser_extract":
+            start=args.get("offset",0)
+            end=start+native_limit(args,3000,6000)
+            text=page.locator("body").inner_text(timeout=5000)
+            return text_result(dict(url=public_url(page.url),text=text[start:end],next_offset=end if end<len(text) else None))
+        browser_lane.refs={}
+        if name=="yak.browser_select_tab":
+            page.bring_to_front()
+            return text_result(dict(tab=browser_lane.current,url=public_url(page.url),focused=page.evaluate("document.hasFocus()")))
+        if name=="yak.browser_close_tab":
+            if len(browser_lane.context.pages)<=1:
+                raise ValueError("Use browser_close for the last tab")
+            page.close()
+            return text_result(dict(closed=page.is_closed(),tabs=browser_lane.inventory()))
+        if name=="yak.browser_scroll":
+            pixels=args["pixels"]
+            if not 0<abs(pixels)<=8000:
+                raise ValueError("Distance")
+            before=page.evaluate("window.scrollY")
+            page.evaluate("n => window.scrollBy({top:n,behavior:'instant'})",pixels)
+            return text_result(dict(before=before,after=page.evaluate("window.scrollY")))
+        if name=="yak.browser_save_pdf":
+            dst=native_path(args["destination"])
+            if dst.suffix.lower()!=".pdf":
+                raise ValueError("PDF")
+            data=page.pdf(print_background=True)
+            if not data.startswith(b"%PDF-"):
+                raise ValueError("PDF output")
+            with dst.open("xb") as stream:
+                stream.write(data)
+            return text_result(dict(path=str(dst),bytes=dst.stat().st_size,sha256=file_digest(dst)))
     if name=="yak.browser_navigate":
         page=browser_lane.page(args.get("tab"))
         browser_lane.refs={}
@@ -2328,11 +3153,15 @@ def run_command(args):
             cwd=command_directory(args["cwd"]) if args.get("cwd") else directory
             if shell=="cmd" and args.get("cwd"):
                 argv[-1]=str(script)
+            diagnostic("shell_start",shell=shell,timeout=timeout)
             process=subprocess.Popen(argv,cwd=cwd,env=shell_environment(),stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
                                      creationflags=subprocess.CREATE_NO_WINDOW)
             try:
+                diagnostic("shell_spawn",child=process.pid)
                 code=process.wait(timeout)
+                diagnostic("shell_exit",exit_code=code)
             except subprocess.TimeoutExpired:
+                diagnostic("shell_timeout",child=process.pid)
                 process.kill()
                 process.wait()
                 raise
@@ -2416,7 +3245,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.46.2"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.47"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -2478,11 +3307,41 @@ def desktop_external_catalog():
     # administration is intentionally left to the local UI.
     return {k:v for k,v in builtin_tools(True).items() if k!="yak.policy_set"}
 
+def external_once(name,args,conversation,request_id=None):
+    # Separate from JSON-RPC IDs, which clients can reuse after reconnects.
+    if request_id is None:
+        return desktop_external_call(name,args,conversation)
+    key=uuid.UUID(request_id).hex
+    payload=json.dumps([name,args],sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()
+    digest=hashlib.sha256(payload).hexdigest()
+    def record(state):
+        with db() as connection:
+            connection.execute("UPDATE external_requests SET state=?,updated=? WHERE id=?",
+                               (state,int(time.time()),key))
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute("CREATE TABLE IF NOT EXISTS external_requests(id TEXT PRIMARY KEY,digest TEXT,state TEXT,updated INTEGER)")
+        previous=connection.execute("SELECT digest,state,updated FROM external_requests WHERE id=?",(key,)).fetchone()
+        if previous:
+            if previous[0]!=digest:
+                raise ValueError("Request identity conflict")
+            return text_result(dict(request_id=key,duplicate=True,replayed=False,prior_state=previous[1],updated=previous[2]))
+        connection.execute("INSERT INTO external_requests VALUES(?,?,?,?)",(key,digest,"pending",int(time.time())))
+    try:
+        response=desktop_external_call(name,args,conversation)
+    except Exception:
+        record("unconfirmed")
+        raise
+    record("returned")
+    response["structuredContent"]["request_id"]=key
+    return response
+
+
 def desktop_external_call(name,args,conversation=None):
     """Use the same reviewed dispatcher as desktop chat with an OS-native dialog."""
     import ctypes
     import __main__
-    global task_id,trace_context,scope
+    global task_id,trace_context,scope,external_lane_owner,retire_core
     if os.name!="nt":
         raise RuntimeError("Windows required")
     if name not in desktop_external_catalog():
@@ -2509,7 +3368,13 @@ def desktop_external_call(name,args,conversation=None):
         if unresolved():
             raise RuntimeError("Unresolved prior action; review in Hey Yak first")
         trace("user",{"text":name,"mode":"external_tool"},True)
-        req=dict(mode="call",readOnly=False,host=os.getpid(),disableRemote=True,agentTools=False,
+        if terminal is not None or browser_lane is not None:
+            if external_lane_owner!=conv:
+                raise PermissionError("Session mismatch")
+        else:
+            external_lane_owner=conv
+            retire_core=False
+        req=dict(mode="call",readOnly=False,host=os.getpid(),disableRemote=True,agentTools=False,_core=True,conversation=conv,
                  _catalog={k:(v,None,k) for k,v in desktop_external_catalog().items()})
         def notify(kind,text,token=""):
             trace("event",{"kind":kind,"text":text})
@@ -2569,11 +3434,11 @@ def serve_api(port):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.46.2"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.47"}}
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":list(desktop_external_catalog().values())}
             elif method=="tools/call":
-                try:result=desktop_external_call(params["name"],params.get("arguments",{}),conversation)
+                try:result=external_once(params["name"],params.get("arguments",{}),conversation,params.get("_meta",{}).get("heyYak/requestId"))
                 except Exception as exc:result={"isError":True,"content":[{"type":"text","text":type(exc).__name__+": "+str(exc)[:400]}]}
             else:raise ValueError("Method")
             return {"jsonrpc":"2.0","id":ident,"result":result}
@@ -2599,7 +3464,7 @@ def serve_api(port):
             self.wfile.write(data)
         def do_GET(self):
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.46.2"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.47"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -2613,7 +3478,7 @@ def serve_api(port):
                     reply=mcp_request(msg)
                     self.respond(202 if reply is None else 200,reply)
                 elif self.path=="/api/call":
-                    self.respond(200,desktop_external_call(msg["name"],msg.get("arguments",{}),msg.get("conversation",conversation)))
+                    self.respond(200,external_once(msg["name"],msg.get("arguments",{}),msg.get("conversation",conversation),msg.get("request_id")))
                 else:self.respond(404)
             except Exception as exc:self.respond(400,{"error":type(exc).__name__,"message":str(exc)[:400]})
     with HTTPServer(("127.0.0.1",port),Handler) as server:
@@ -2652,7 +3517,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.46.2"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.47"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -2677,7 +3542,7 @@ def serve_stdio(desktop=False):
                 args=params.get("arguments",{})
                 try:
                     if desktop:
-                        result=desktop_external_call(name,args,conversation)
+                        result=external_once(name,args,conversation,params.get("_meta",{}).get("heyYak/requestId"))
                     elif name in own:
                         # Public Workspace has no on-device dialog. Retain the
                         # established scoped contract unless explicitly denied.
@@ -2831,7 +3696,9 @@ def mcp(req,method,params,emit,read):
     token=uuid.uuid4().hex
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
-    browser_preview=None
+    if not call and name[4:] in NATIVE:
+        review=risk!="read" or name in ("yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
+    browser_preview=native_preview(name,args,req) if review and not call and name[4:] in NATIVE else None
     ssh_plan=ssh_prepare(args) if name=="yak.ssh_run" else None
     schedule_plan=schedule_prepare(args) if name=="yak.schedule_create" else schedule_record(args["id"]) if name=="yak.schedule_remove" else None
     if name in ("yak.browser_click","yak.browser_fill"):
@@ -2839,7 +3706,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    mutation=bool(call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
+    mutation=bool(call or (review and risk!="read") or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     if ask:
         detail=json.dumps(args,ensure_ascii=False,indent=2)
@@ -2865,7 +3732,8 @@ def mcp(req,method,params,emit,read):
         if read()!={"approve":token}:
             trace("event",{"kind":"approval_rejected","tool":name})
             raise ValueError("Approval")
-        trace("event",{"kind":"approval_granted","tool":name})
+        emit("approvalAck","")
+        trace("event",{"kind":"approval_granted","tool":name},True)
     if mutation:
         log_effect(token,"MCP","unknown")
         emit("dispatch",tr("action.MCP"))
@@ -2891,12 +3759,17 @@ def mcp(req,method,params,emit,read):
     else:
         if browser_preview is not None:
             try:
-                if browser_lane.preview(name,args)!=browser_preview:
+                current=native_preview(name,args,req) if name[4:] in NATIVE else browser_lane.preview(name,args)
+                if current!=browser_preview:
                     raise ValueError("Browser review changed")
             except Exception:
                 log_effect(token,"MCP","cancelled")
                 raise
         result=desktop_tool(req,name,args)
+    if not call and name[4:] in NATIVE:
+        receipt=json.loads(result["content"][0]["text"])
+        if isinstance(receipt,dict):
+            req["_verify_next"]=bool(receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False)
     if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.
@@ -2906,6 +3779,8 @@ def mcp(req,method,params,emit,read):
     if result.get("isError"):
         raise RuntimeError("Tool error")
     remember_tool_shape(req,name,args)
+    if not call and name[4:] in NATIVE:
+        return result["content"][0]["text"][:12000]
     if name=="yak.run_shell":
         report=json.loads(result["content"][0]["text"])
         req["_last_shell_receipt"]=report
