@@ -1,6 +1,6 @@
 # B1 — Browser, documents, OCR and MCP
 
-Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage B1, not a new stage number. Base: alpha.32.
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.45 on main. Original target: attached Hey Yak roadmap stage B1, not a new stage number. Base: alpha.32.
 
 ## Implemented source
 
@@ -13,3 +13,5 @@ Python syntax and static translation-key checks passed. No Windows build, instal
 ## Next action
 
 Resume from the missing items above using the existing implementation; consult PROJECT_HANDOFF.md and VER/VERSIONINFO.md for source checkpoints. Keep runtime files and secrets outside Git. Do not claim stage completion or a deployed version until its actual conditions are met.
+
+2026-12-19 — Alpha 45: optional session-scoped Google search assistance through one bounded public HTML request; no browser UI, API key or cookie jar. Spelling and general procedural snippets are summarized as untrusted context; no challenge bypass. CLI upstream MCP connection is explicitly opt-in, public stdio unchanged. Live web and Windows verification pending.

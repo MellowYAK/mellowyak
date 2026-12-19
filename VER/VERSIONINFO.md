@@ -1,6 +1,6 @@
 # Hey Yak source version continuity
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.44. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.45. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 
@@ -14,7 +14,8 @@ Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.44. Base: 0.1.0-
 
 ## Source checkpoints (newest first)
 
-- Alpha 44: provider-independent disk comparisons, structured routing correction and mandatory development handoff; this source checkpoint.
+- Alpha 45: general input interpretation, bounded optional background search consultation, local CLI with optional upstream MCP; this source checkpoint.
+- Alpha 44: provider-independent disk comparisons, structured routing correction and mandatory development handoff — 52115047bf566a9cd52c4871650f070cd61a1fd5.
 - Alpha 43: fix speech setup localization gate and package resources for older/newer YakCompiler — 154d0ae5f2f8c06cc4be507d706c6ae716eff858.
 - Alpha 42: selective per-user speech setup and shared development paths, no bundled weights — 77fcc3acc0d5d485800c5bd13b74d44a52179a64.
 - Alpha 41: A3 native EmberVideo transcription, translation, TTS and short audio dubbing — a6a89bf50f7cf0a7420bca0c0079a21c9ad609f5.

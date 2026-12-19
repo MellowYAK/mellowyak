@@ -483,3 +483,9 @@ files.partial|Ranking covers accessible entries only. Skipped items can change t
 files.scan|Scan and compare contents under {0}?|Просканировать и сравнить содержимое {0}?
 files.progress|Scanning local entries: {0}|Сканирование локальных объектов: {0}
 agent.route_retry|Correcting the action plan before execution…|Исправление плана действий перед выполнением…
+intent.thinking|Understanding your request…|Уточняю смысл запроса…
+intent.searching|Consulting online search…|Консультируюсь с онлайн-поиском…
+intent.search_unavailable|Online search assistance unavailable; continuing with the model.|Онлайн-проверка недоступна; продолжаю с моделью.
+intent.search_mode|Google search assist|Помощь поиска Google
+intent.search_notice|Optional: send a short eligible request to Google when wording is unclear or procedural help is useful. No attachments or conversation history. Avoid private requests in this mode. Search stays in the background. Uncheck for normal mode.|Необязательно: короткий допустимый запрос отправляется в Google, если формулировка неясна или нужны сведения о способе действия. Без вложений и истории разговора. Не используйте для личных запросов. Поиск в фоне. Снимите отметку для обычного режима.
+cli.focus_unavailable|Focusing a previously linked window requires the desktop host. Specify the current window explicitly.|Для активации ранее связанного окна нужен рабочий интерфейс. Укажите текущее окно явно.

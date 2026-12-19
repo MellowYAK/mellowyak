@@ -16,6 +16,7 @@ sealed partial class Yak {
     readonly TextBlock fileLabel=new TextBlock {MaxWidth=160,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
     readonly ComboBox tone=new ComboBox {ItemsSource=new[]{L("chat.normal"),L("chat.pro"),L("chat.warm"),L("chat.fun"),L("chat.short")},SelectedIndex=0};
     readonly CheckBox preview=Option("chat.preview");
+    readonly CheckBox intentSearch=Option("intent.search_mode");
     readonly Popup bubble=new Popup {Placement=PlacementMode.Top,AllowsTransparency=true};
     readonly DispatcherTimer dismiss=new DispatcherTimer {Interval=TimeSpan.FromSeconds(9)};
     TextBlock pendingText;
@@ -345,6 +346,9 @@ sealed partial class Yak {
             if(pick.ShowDialog(this)==true)Attach(pick.FileName);
         });
         bar.Children.Add(fileLabel);Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
+        intentSearch.ToolTip=L("intent.search_notice");
+        intentSearch.Checked+=delegate {status.Text=L("intent.search_notice");};
+        pane.Children.Add(intentSearch);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});
         Add(vault,L("chat.remove"),delegate {Vault(true);});

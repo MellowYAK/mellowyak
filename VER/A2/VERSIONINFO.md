@@ -1,6 +1,6 @@
 # A2 — Model coordination and shell
 
-Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.44 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.45 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
 
 ## Implemented source
 
@@ -15,3 +15,5 @@ Python syntax and static translation-key checks passed. No Windows build, instal
 Resume from the missing items above using the existing implementation; consult PROJECT_HANDOFF.md and VER/VERSIONINFO.md for source checkpoints. Keep runtime files and secrets outside Git. Do not claim stage completion or a deployed version until its actual conditions are met.
 
 2026-12-19 — Alpha 44: explicit multilingual disk file/folder comparisons bypass provider planning; directory total size includes descendants, with bounded scan, skipped-entry report and reviewed selection. Added generic pre-dispatch intent schema validation + one correction and action routing eligibility. Focused pure Python checks passed. Owner Explorer and Windows build verification pending. Follow-up optional Hebrew normalization/translation model is deferred by user; no dependency added. Read PROJECT_HANDOFF.md for current next action.
+
+2026-12-19 — Alpha 45: local keyboard-layout candidates plus selected-model semantic interpretation; common structured planner across action types, exact original preserved for target/permission guards; optional web guidance, OpenRouter explicit format rejection fallback, local CLI route/interpret/chat/task/tools/call. Owner Windows/model acceptance pending. No specialist model dependency.
