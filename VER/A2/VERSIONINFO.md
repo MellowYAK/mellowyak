@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 78 · 2026-12-19 · Coherent mascot previews
+
+Goal: remove illustrated face seams and make Animation lab Live follow the pointer. Base: alpha.77, 0da1f54. Motion.cs selects whole artwork poses and allows two-axis manual gaze only for selected poses. The curious mouth moves below the nose. Compiler evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 77 · 2026-12-19 · Separated preview poses
 
 Goal: keep the lab's curious mouth from overlaying Happy and move it to the face's mouth position. Base: alpha.76, 9570ecc. Motion.cs applies the curious mouth only in Rest. The sleep preview was visually observed. Compiler evidence appears in chat; owner acceptance remains pending.

@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 78 · 2026-12-19 · Coherent poses and live gaze
+
+Goal: eliminate cross-pose face artifacts and restore cursor tracking in the lab's Live setting. Base: alpha.77, 0da1f54. Motion.cs uses complete raster poses and separates Live pointer gaze from manual horizontal and vertical controls. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 77 · 2026-12-19 · Lab pose separation
 
 Goal: correct the observed overlap of the lab's curious mouth with Happy and align that mouth with the illustration. Base: alpha.76, 9570ecc. Motion.cs confines the curious expression to Rest. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner acceptance remains pending.

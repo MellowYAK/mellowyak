@@ -635,6 +635,7 @@ animation.happy|Happy|Радуется
 animation.sigh|Sigh|Вздыхает
 animation.halt|Stop|Стоп
 animation.gaze|Gaze direction · left to right|Направление взгляда · слева направо
+animation.gaze_vertical|Gaze direction · up to down|Направление взгляда · сверху вниз
 animation.eyes|Show eye layer|Показать слой глаз
 animation.mouth|Show curious mouth|Показать любопытный рот
 animation.sleep|Preview sleep|Показать сон

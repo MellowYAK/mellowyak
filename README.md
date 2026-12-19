@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.77
+# Hey Yak · Windows companion · 0.1.0-alpha.78
+
+## Alpha 78 · 2026-12-19 · Coherent pose previews
+
+The illustrated yak uses complete artwork poses for thinking, work, asking, happiness and failure, avoiding face fragments from unrelated frames. Animation lab Live follows the actual pointer; selecting a pose enables independent horizontal and vertical gaze controls. The small curious mouth sits below the nose. Owner visual acceptance pending.
 
 ## Alpha 77 · 2026-12-19 · Lab pose separation
 

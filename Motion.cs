@@ -22,7 +22,7 @@ sealed partial class Yak {
     Window animationLab;
     Grid animationStage;
     ComboBox labPose;
-    Slider labGaze;
+    Slider labGaze,labGazeY;
     CheckBox labSleep,labMouth,labEyes;
     TextBlock labReadout;
     readonly CheckBox followCursor=Option("personality.follow"),turnHead=Option("personality.turn"),curiousFace=Option("personality.curious"),wakeOnClick=Option("personality.wake");
@@ -57,14 +57,16 @@ sealed partial class Yak {
         labPose=new ComboBox {ItemsSource=new[]{L("animation.live"),L("animation.rest"),L("animation.listen"),L("animation.think"),L("animation.work"),L("animation.ask"),L("animation.happy"),L("animation.sigh"),L("animation.halt")},SelectedIndex=0,Margin=new Thickness(0,0,0,10)};
         body.Children.Add(labPose);
         body.Children.Add(new TextBlock {Text=L("animation.gaze")});
-        labGaze=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,Margin=new Thickness(0,0,0,10)};body.Children.Add(labGaze);
+        labGaze=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,IsEnabled=false,Margin=new Thickness(0,0,0,6)};body.Children.Add(labGaze);
+        body.Children.Add(new TextBlock {Text=L("animation.gaze_vertical")});
+        labGazeY=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,IsEnabled=false,Margin=new Thickness(0,0,0,10)};body.Children.Add(labGazeY);
         labEyes=Option("animation.eyes");labEyes.IsChecked=false;body.Children.Add(labEyes);
         labMouth=Option("animation.mouth");body.Children.Add(labMouth);
         labSleep=Option("animation.sleep");body.Children.Add(labSleep);
         labReadout=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,12,4,0)};body.Children.Add(labReadout);
-        labPose.SelectionChanged+=delegate {Draw();};labGaze.ValueChanged+=delegate {Draw();};
+        labPose.SelectionChanged+=delegate {labGaze.IsEnabled=labGazeY.IsEnabled=labPose.SelectedIndex>0;Draw();};labGaze.ValueChanged+=delegate {Draw();};labGazeY.ValueChanged+=delegate {Draw();};
         labEyes.Click+=delegate {Draw();};labMouth.Click+=delegate {Draw();};labSleep.Click+=delegate {Draw();};
-        win.Closed+=delegate {animationLab=null;labPose=null;labGaze=null;labSleep=null;labMouth=null;labEyes=null;labReadout=null;Draw();};
+        win.Closed+=delegate {animationLab=null;labPose=null;labGaze=labGazeY=null;labSleep=null;labMouth=null;labEyes=null;labReadout=null;Draw();};
         win.Show();Draw();
     }
     void SavePersonality(){
@@ -112,7 +114,7 @@ sealed partial class Yak {
         petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
         wowMouth.RenderTransform=group;wowMouth.RenderTransformOrigin=pet.RenderTransformOrigin;
         var mouthShape=new Ellipse {Width=6,Height=7,Fill=Ink("#4A241D"),Stroke=Ink("#E5A879"),StrokeThickness=.8};
-        Place(mouthShape,82,59);wowMouth.Children.Add(mouthShape);
+        Place(mouthShape,84,68);wowMouth.Children.Add(mouthShape);
         gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
         var eyeBounds=new GeometryGroup();
         eyeBounds.Children.Add(new EllipseGeometry(new Rect(68,50,12,14)));
@@ -219,7 +221,8 @@ sealed partial class Yak {
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
         stroll.X=0;
-        bool gazeEnabled=followCursor.IsChecked==true && classic.IsChecked!=true && !asleep && pet.IsLoaded;
+        bool manualGaze=animationLab!=null && labPose!=null && labPose.SelectedIndex>0;
+        bool gazeEnabled=(followCursor.IsChecked==true || manualGaze) && classic.IsChecked!=true && !asleep && pet.IsLoaded;
         bool wondering=false;
         if(gazeEnabled){
             var cursor=Forms.Cursor.Position;
@@ -232,7 +235,7 @@ sealed partial class Yak {
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
             wondering=curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
         }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;pointerMotionAt=-10000;}
-        if(animationLab!=null && labGaze!=null && !asleep)gazeX=labGaze.Value;
+        if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
         if(gazeX<-.25)facingSide=-1;
         else if(gazeX>.25)facingSide=1;
         facing.ScaleX=gazeEnabled && rest && turnHead.IsChecked==true?facingSide:1;
@@ -241,15 +244,16 @@ sealed partial class Yak {
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && rest?-4*gazeX:0;
         if(wondering && !reduced)rise+=1.5;
-        pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[asleep?7:0];
+        int illustratedPose=asleep?7:shownMood==Mood.Happy?4:shownMood==Mood.Think || shownMood==Mood.Work || shownMood==Mood.Ask?5:shownMood==Mood.Sigh || shownMood==Mood.Halt?6:0;
+        pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[illustratedPose];
         double syllable=speakingNow?Math.Max(0,1-(now-syllableAt)/190.0):0;
         bool blink=rest && !asleep && now%4700<160;
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
-        bool surprised=illustrated && rest && (curiousFace.IsChecked==true && now-pointerMotionAt<1000 || animationLab!=null && labMouth!=null && labMouth.IsChecked==true);
-        petMouth.Opacity=illustrated && (shownMood==Mood.Happy || speakingNow && syllable>.2)?1:0;
+        bool surprised=illustrated && rest && (!manualGaze && curiousFace.IsChecked==true && now-pointerMotionAt<1000 || manualGaze && labMouth!=null && labMouth.IsChecked==true);
+        petMouth.Opacity=0;
         wowMouth.Opacity=surprised?1:0;
-        petFace.Opacity=illustrated && (shownMood==Mood.Sigh || shownMood==Mood.Think || shownMood==Mood.Ask || shownMood==Mood.Work)?1:0;
+        petFace.Opacity=0;
         petFace.Source=shownMood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
         lean.Angle=angle;lift.Y=-rise;
         if(labReadout!=null)labReadout.Text=String.Format(L("animation.readout"),shownMood,gazeX.ToString("F2"),gazeY.ToString("F2"),asleep,surprised);
