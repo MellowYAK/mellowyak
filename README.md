@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.30
+# Hey Yak · Windows companion · 0.1.0-alpha.31
+
+## Alpha 31 | File queries and automatic target selection
+
+An explicit file request can replace the last application. The router handles file size, modification date and name ordering with optional extension filtering. Bare drive letters are accepted for local fixed drives. The worker scans the requested directory locally, including zero-byte regular files, and skips reparse points. Subfolders are opt-in. Ties use the case-insensitive path. Results report the path, byte size, number compared and inaccessible entries. A result with skipped entries covers only accessible files.
+
+For a reveal request the worker tries Shell.Application selection in an existing matching Explorer view, otherwise requests explorer.exe /select with a non-activating show hint. It checks SelectedItems and distinguishes a verified selection from a file found without confirmation. Windows may activate a new window. Searches without reveal use no Explorer UI. Neither path sends mouse or keyboard input.
+
+The automatic target resolver adapts MellowCodex hub/desktop.py Desktop.windows at 266fa04f809193a3c7c68d4f12d62576fb6612d7. Window enumeration stays local. A unique process or caption can replace a stale binding. Ambiguity requests a name in chat. Background actions use the existing UI Automation patterns consistent with hub/accessibility.py. Target controls may be sent to the configured provider. This is a targeted adaptation, not a bundled MellowCodex service. Windows verification remains with the owner.
 
 ## Alpha 30 | Cross-application follow-ups
 

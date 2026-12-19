@@ -61,6 +61,17 @@ sealed partial class Yak {
         return WindowOwner(h,out pid)!=0 && pid==linkedPid && WindowCaption(h,title,title.Capacity)>0 &&
                title.ToString()==linkedTitle && SetForegroundWindow(h);
     }
+    void BindObserved(string value){
+        ForgetWindow();
+        long hwnd;
+        if(!Int64.TryParse(value,out hwnd) || hwnd==0)return;
+        var h=new IntPtr(hwnd);
+        int pid;
+        var caption=new StringBuilder(1024);
+        if(WindowOwner(h,out pid)==0 || pid==System.Diagnostics.Process.GetCurrentProcess().Id ||
+           !VisibleTarget(h) || WindowCaption(h,caption,caption.Capacity)==0)return;
+        linkedWindow=hwnd;linkedPid=pid;linkedTitle=caption.ToString();
+    }
     void ForgetWindow(){
         ++linkRevision;linkedWindow=0;linkedPid=0;linkedTitle="";
     }

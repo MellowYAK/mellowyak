@@ -396,3 +396,17 @@ agent.press|Press {0}|Нажать {0}
 agent.focus|Returned to {0}.|Окно снова активно — {0}.
 agent.unknown|The window changed or the action could not be verified. Check it before retrying.|Окно изменилось или действие не удалось подтвердить. Проверьте результат перед повтором.
 agent.incomplete|The request could not be completed. Check the current window and select it if needed.|Не удалось завершить запрос. Проверьте текущее окно и при необходимости выберите его.
+files.smallest|Smallest file|Самый маленький файл
+files.largest|Largest file|Самый большой файл
+files.newest|Most recently modified file|Последний изменённый файл
+files.oldest|Least recently modified file|Самый давно изменённый файл
+files.name|First file by name|Первый файл по имени
+files.result|{0} · {1} bytes · {2} files compared · {3} inaccessible entries|{0} · {1} байт · проверено файлов {2} · недоступно объектов {3}
+files.empty|No matching regular files in {0}. Inaccessible entries {1}.|В {0} нет подходящих обычных файлов. Недоступно объектов {1}.
+files.select|Select {0} in Explorer?|Выделить {0} в Проводнике?
+files.selected|Selection verified in Explorer.|Выделение в Проводнике подтверждено.
+files.unverified|Found the file but could not verify the Explorer selection.|Файл найден, но выделение в Проводнике не подтверждено.
+files.changed|The file changed during the search. Search again.|Во время поиска файл изменился. Повторите поиск.
+files.timeout|The search stopped before all folders were scanned. Narrow the search folder.|Поиск остановлен до завершения обхода. Выберите меньшую папку.
+files.path|Could not resolve the file request. Check the drive or folder name.|Не удалось выполнить запрос. Проверьте имя диска или папки.
+agent.targetName|I could not identify a unique target. Specify the app or document name in chat.|Не удалось определить нужное окно. Уточните название приложения или документа в чате.

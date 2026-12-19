@@ -454,6 +454,14 @@ sealed partial class Yak : Window {
                         if(mode=="clear" || mode=="forget") { thread.Children.Clear();bubble.IsOpen=false; routines.ItemsSource=null; activity.Items.Clear(); }
                         if(mode=="models") {choices.ItemsSource=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); choices.IsDropDownOpen=true;} Finish(Mood.Rest,ev.text); return;
                     case "dependency": Finish(Mood.Sigh,L("ui.missing_dependency")+" · "+ev.text); return;
+                    case "fileContext":
+                    case "bindTarget":
+                        if(mode=="chat" && pendingText!=null){
+                            lastTarget=ev.kind=="fileContext"?"explorer":ev.text;
+                            lastFolder=ev.kind=="fileContext"?ev.text:"";
+                            BindObserved(ev.token);
+                        }
+                        break;
                     case "desktopContext":
                         if(mode=="chat" && pendingText!=null){
                             lastTarget=ev.text;lastFolder=ev.text=="explorer"?(ev.token??""):"";
