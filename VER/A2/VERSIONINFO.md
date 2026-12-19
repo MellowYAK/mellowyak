@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 106 · 2026-12-20 · Consistent automatic action preference
+
+Goal: honor the owner-selected persistent automatic-action preference across additional task flows without repeated prompts. Base: alpha.105, b48fd6b. Plan.cs suppresses the plan-step confirmation when automatic actions are enabled. Interaction.cs honors the same preference for the result-sharing question while the independent result-sharing switch continues to control what is sent. Explicit read-only settings, configured denials, uncertain outcomes and operating system constraints retain their existing behavior. No additional tests were run at owner request. The owner will evaluate the built package and accessibility workflow; this is not a guarantee that all Windows applications or actions are supported.
+
 ## Alpha 105 · 2026-12-20 · One-time action preference in setup
 
 Goal: make the existing persistent automatic-approval choice visible during first setup and apply it consistently to ordinary app launches and task planning. Base: alpha.104, ffda033. SetupWizard.cs offers an opt-in checkbox with a plain-language explanation, saved in the existing auto-approve preference and changeable in Safety. Chat.cs and Companion.cs honor it for direct app launches and planner agent mode; existing action-review handling already uses this preference. No automatic acceptance is implied and preexisting explicit policy denies, read-only, platform permissions and outcome handling remain. Owner requested no additional tests; installer and accessibility acceptance remain pending. Next: owner installs and evaluates setup and voice workflow.

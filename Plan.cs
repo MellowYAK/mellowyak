@@ -108,7 +108,7 @@ sealed partial class Yak {
         var step=plan.Steps[0];
         if(TargetApp()!=step.App){status.Text=String.Format(L("plan.target"),step.App);return;}
         var item=(ComboBoxItem)windows.SelectedItem;
-        if(askActions.IsChecked==true && MessageBox.Show(this,String.Format(L("plan.confirm"),item.Content,step.Goal,step.Expected),Title,
+        if(autoApproveActions.IsChecked!=true && askActions.IsChecked==true && MessageBox.Show(this,String.Format(L("plan.confirm"),item.Content,step.Goal,step.Expected),Title,
             MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(TargetApp()!=step.App || windows.SelectedItem!=item)return;
         if(step.Safe)readOnlyMode.IsChecked=true;
