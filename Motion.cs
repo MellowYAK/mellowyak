@@ -265,7 +265,7 @@ sealed partial class Yak {
             double dx=cursor.X-center.X,dy=cursor.Y-center.Y;
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
-            gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
+            gazeX+=.5*(targetX-gazeX);gazeY+=.5*(targetY-gazeY);
             wondering=!overControls && curiousActive && curiousFace.IsChecked==true && rest;
         }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
         if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
@@ -307,7 +307,7 @@ sealed partial class Yak {
         }
         UpdateBadge(asleep);
         if(reduced && !terminal)return;
-        clock.Interval=TimeSpan.FromMilliseconds(reduced ? 2200 : (working || speakingNow || terminal) ? 33 : rest ? 90 : 60);
+        clock.Interval=TimeSpan.FromMilliseconds(reduced ? 2200 : (working || speakingNow || terminal || gazeEnabled && rest) ? 33 : rest ? 90 : 60);
         clock.Start();
     }
 }

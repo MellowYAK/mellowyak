@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.89
+# Hey Yak · Windows companion · 0.1.0-alpha.90
+
+## Alpha 90 · 2026-12-19 · Faster, smoother gaze
+
+Goal: make the illustrated eyes respond more quickly and smoothly to cursor movement. Base: alpha.89, a2d89f6. Motion.cs updates awake pointer-tracking rest frames at 33 ms and increases gaze interpolation to reduce visible lag. Reduced-motion behavior remains unchanged. Owner requested no functional or visual tests; the compiler workflow remains the required build and Git checkpoint. Installation and visual acceptance are pending. Next: owner runs the built package and evaluates gaze response.
 
 ## Alpha 89 · 2026-12-19 · Local voice catalog and CUDA speech
 

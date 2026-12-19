@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 90 · 2026-12-19 · Faster, smoother gaze
+
+Goal: make the illustrated eyes respond more quickly and smoothly to cursor movement. Base: alpha.89, a2d89f6. Motion.cs updates awake pointer-tracking rest frames at 33 ms and increases gaze interpolation to reduce visible lag. Reduced-motion behavior remains unchanged. Owner requested no functional or visual tests; the compiler workflow remains the required build and Git checkpoint. Installation and visual acceptance are pending. Next: owner runs the built package and evaluates gaze response.
+
 ## Alpha 89 · 2026-12-19 · Local voice catalog and CUDA speech
 
 Goal: offer local Hebrew-first recognition and speech with separate input/output languages and named voices. Base: alpha.88, f4296ac. VoiceOptions.cs adds output language, named catalog, saved voice ID and optional Whisper CUDA. speech_runtime.py reads the selected local model collection, enumerates personal/public voices, runs Whisper locally and invokes the copied Chatterbox engine with Hebrew pronunciation resources. The existing installer remains available for independently provisioned installations; the imported collection needs its own runtime and engine files and is not automatically provisioned on another computer. Local checks: the Hebrew turbo model transcribed a Hebrew recording using CUDA, and Chatterbox generated a Hebrew WAV using GPU and its pronunciation frontend. Subjective voice quality, microphone interaction, Russian/English and clean-machine installation remain unverified. Other synthesis engines still require their own installed runtimes. Next: owner tests settings and microphone, and clean-machine setup must be verified.
