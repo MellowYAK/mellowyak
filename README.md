@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.81
+# Hey Yak · Windows companion · 0.1.0-alpha.82
+
+## Alpha 82 · 2026-12-19 · Persistent eye tracking
+
+Pointer gaze and the illustrated eyes remain active when the pointer is over the yak, chat, or settings. Only the curious mouth returns to normal during interaction. Owner runtime acceptance remains pending.
 
 ## Alpha 81 · 2026-12-19 · Activity aware curiosity
 

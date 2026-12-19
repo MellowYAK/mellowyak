@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 82 · 2026-12-19 · Persistent gaze during interaction
+
+Goal: keep illustrated eye tracking visible when hovering over the yak; reset only the curious mouth. Base: alpha.81, 2ad1f6d. Motion.cs and version records updated. Windows build and owner acceptance pending.
+
 ## Alpha 81 · 2026-12-19 · Activity aware curiosity
 
 Goal: make curiosity respond to sustained mouse movement and return to normal during yak, chat, or settings interaction. Base: alpha.80, 503e756. Motion.cs, Companion.cs, Placement.cs, languages.txt and version records updated. Local compiler and owner runtime acceptance pending.

@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 82 · 2026-12-19 · Eye tracking on hover
+
+Goal: preserve pointer gaze over yak, chat, and settings while suppressing the curious mouth. Base: alpha.81, 2ad1f6d. Motion.cs separates these states. Compiler and owner runtime acceptance pending.
+
 ## Alpha 81 · 2026-12-19 · Personality animation timing
 
 Goal: make the curious expression conditional on continuous pointer movement and count chat/settings use as activity for wake and sleep. Base: alpha.80, 503e756. Motion.cs, Companion.cs, Placement.cs and languages.txt implement configurable curiosity start/return timing and interaction reset. Compiler and owner runtime acceptance pending.

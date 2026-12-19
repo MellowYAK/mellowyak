@@ -247,7 +247,8 @@ sealed partial class Yak {
         bool manualGaze=animationLab!=null && labPose!=null && labPose.SelectedIndex>0;
         var cursor=Forms.Cursor.Position;
         bool overControls=PointerOver(pet,cursor) || PointerOver(card,cursor) || settingsWindow!=null && PointerOver(settingsWindow,cursor);
-        bool gazeEnabled=(followCursor.IsChecked==true || manualGaze) && classic.IsChecked!=true && !asleep && pet.IsLoaded && (!overControls || manualGaze);
+        if(overControls && !manualGaze)ResetCuriosity(now);
+        bool gazeEnabled=(followCursor.IsChecked==true || manualGaze) && classic.IsChecked!=true && !asleep && pet.IsLoaded;
         bool wondering=false;
         if(gazeEnabled){
             bool moved=lastPointerX!=int.MinValue && Math.Abs(cursor.X-lastPointerX)+Math.Abs(cursor.Y-lastPointerY)>3;
@@ -264,7 +265,7 @@ sealed partial class Yak {
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
-            wondering=curiousActive && curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
+            wondering=!overControls && curiousActive && curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
         }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
         if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
         if(gazeX<-.25)facingSide=-1;
