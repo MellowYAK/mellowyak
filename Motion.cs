@@ -27,21 +27,30 @@ sealed partial class Yak {
     TextBlock labReadout;
     readonly CheckBox followCursor=Option("personality.follow"),turnHead=Option("personality.turn"),curiousFace=Option("personality.curious"),wakeOnClick=Option("personality.wake");
     readonly ComboBox sleepDelay=new ComboBox {Margin=new Thickness(4)};
+    readonly ComboBox curiosityDelay=new ComboBox {Margin=new Thickness(4)};
+    readonly ComboBox curiosityReturn=new ComboBox {Margin=new Thickness(4)};
     readonly Slider idleEnergy=new Slider {Minimum=0,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
     string PersonalityPath {get{return System.IO.Path.Combine(home,"personality.txt");}}
     long SleepThreshold(){
         switch(sleepDelay.SelectedIndex){case 0:return Int64.MaxValue;case 2:return 120000;case 3:return 300000;case 4:return 600000;default:return 60000;}
     }
+    long CuriosityThreshold(){return new long[]{400,800,1500,2500}[Math.Max(0,Math.Min(3,curiosityDelay.SelectedIndex))];}
+    long CuriosityReturn(){return new long[]{0,350,750,1500}[Math.Max(0,Math.Min(3,curiosityReturn.SelectedIndex))];}
     void PersonalitySettings(){
         followCursor.IsChecked=turnHead.IsChecked=curiousFace.IsChecked=wakeOnClick.IsChecked=true;
         sleepDelay.ItemsSource=new[]{L("personality.never"),L("personality.one"),L("personality.two"),L("personality.five"),L("personality.ten")};sleepDelay.SelectedIndex=1;
+        curiosityDelay.ItemsSource=new[]{L("personality.seconds_half"),L("personality.seconds_one"),L("personality.seconds_one_half"),L("personality.seconds_two_half")};curiosityDelay.SelectedIndex=1;
+        curiosityReturn.ItemsSource=new[]{L("personality.immediate"),L("personality.seconds_half"),L("personality.seconds_one"),L("personality.seconds_one_half")};curiosityReturn.SelectedIndex=1;
         try {var lines=File.ReadAllLines(PersonalityPath);int n;
             if(lines.Length>=6){followCursor.IsChecked=lines[0]=="True";turnHead.IsChecked=lines[1]=="True";curiousFace.IsChecked=lines[2]=="True";wakeOnClick.IsChecked=lines[3]=="True";
                 if(Int32.TryParse(lines[4],out n))sleepDelay.SelectedIndex=Math.Max(0,Math.Min(4,n));
                 if(Int32.TryParse(lines[5],out n))idleEnergy.Value=Math.Max(0,Math.Min(100,n));}
+            if(lines.Length>=8){if(Int32.TryParse(lines[6],out n))curiosityDelay.SelectedIndex=Math.Max(0,Math.Min(3,n));if(Int32.TryParse(lines[7],out n))curiosityReturn.SelectedIndex=Math.Max(0,Math.Min(3,n));}
         }catch(IOException){}catch(UnauthorizedAccessException){}
         settings.Children.Add(followCursor);settings.Children.Add(turnHead);settings.Children.Add(curiousFace);settings.Children.Add(wakeOnClick);
         settings.Children.Add(new TextBlock {Text=L("personality.sleep"),Margin=new Thickness(5)});settings.Children.Add(sleepDelay);
+        settings.Children.Add(new TextBlock {Text=L("personality.curious_delay"),Margin=new Thickness(5)});settings.Children.Add(curiosityDelay);
+        settings.Children.Add(new TextBlock {Text=L("personality.curious_return"),Margin=new Thickness(5)});settings.Children.Add(curiosityReturn);
         settings.Children.Add(new TextBlock {Text=L("personality.energy"),Margin=new Thickness(5)});settings.Children.Add(idleEnergy);
         Add(settings,L("animation.lab"),OpenAnimationLab);
     }
@@ -70,7 +79,7 @@ sealed partial class Yak {
         win.Show();Draw();
     }
     void SavePersonality(){
-        File.WriteAllLines(PersonalityPath,new[]{followCursor.IsChecked.ToString(),turnHead.IsChecked.ToString(),curiousFace.IsChecked.ToString(),wakeOnClick.IsChecked.ToString(),sleepDelay.SelectedIndex.ToString(),((int)idleEnergy.Value).ToString()});
+        File.WriteAllLines(PersonalityPath,new[]{followCursor.IsChecked.ToString(),turnHead.IsChecked.ToString(),curiousFace.IsChecked.ToString(),wakeOnClick.IsChecked.ToString(),sleepDelay.SelectedIndex.ToString(),((int)idleEnergy.Value).ToString(),curiosityDelay.SelectedIndex.ToString(),curiosityReturn.SelectedIndex.ToString()});
     }
     readonly Canvas desk=new Canvas {Width=136,Height=40,VerticalAlignment=VerticalAlignment.Bottom,
         IsHitTestVisible=false,Visibility=Visibility.Collapsed};
@@ -86,6 +95,15 @@ sealed partial class Yak {
     int facingSide=1;
     int lastPointerX=int.MinValue,lastPointerY=int.MinValue;
     long pointerMotionAt=-10000;
+    long continuousMotionAt=-1,curiousBlockedUntil=-1;
+    bool curiousActive;
+    void ResetCuriosity(long now){continuousMotionAt=-1;pointerMotionAt=-10000;curiousActive=false;curiousBlockedUntil=now+500;}
+    void MarkActive(){if(mood==Mood.Rest)elapsed.Restart();ResetCuriosity(motionTime.ElapsedMilliseconds);Draw();}
+    bool PointerOver(FrameworkElement element,System.Drawing.Point cursor){
+        if(!element.IsVisible || !element.IsLoaded)return false;
+        var p=element.PointFromScreen(new Point(cursor.X,cursor.Y));
+        return p.X>=0 && p.Y>=0 && p.X<element.ActualWidth && p.Y<element.ActualHeight;
+    }
     static void Place(UIElement item,double x,double y){
         Canvas.SetLeft(item,x); Canvas.SetTop(item,y);
     }
@@ -227,19 +245,27 @@ sealed partial class Yak {
         }
         stroll.X=0;
         bool manualGaze=animationLab!=null && labPose!=null && labPose.SelectedIndex>0;
-        bool gazeEnabled=(followCursor.IsChecked==true || manualGaze) && classic.IsChecked!=true && !asleep && pet.IsLoaded;
+        var cursor=Forms.Cursor.Position;
+        bool overControls=PointerOver(pet,cursor) || PointerOver(card,cursor) || settingsWindow!=null && PointerOver(settingsWindow,cursor);
+        bool gazeEnabled=(followCursor.IsChecked==true || manualGaze) && classic.IsChecked!=true && !asleep && pet.IsLoaded && (!overControls || manualGaze);
         bool wondering=false;
         if(gazeEnabled){
-            var cursor=Forms.Cursor.Position;
-            if(lastPointerX!=int.MinValue && Math.Abs(cursor.X-lastPointerX)+Math.Abs(cursor.Y-lastPointerY)>3)pointerMotionAt=now;
+            bool moved=lastPointerX!=int.MinValue && Math.Abs(cursor.X-lastPointerX)+Math.Abs(cursor.Y-lastPointerY)>3;
+            if(moved && now>=curiousBlockedUntil){
+                if(!manualGaze && rest)elapsed.Restart();
+                if(now-pointerMotionAt>260)continuousMotionAt=now;
+                pointerMotionAt=now;
+                if(continuousMotionAt>=0 && now-continuousMotionAt>=CuriosityThreshold())curiousActive=true;
+            }
             lastPointerX=cursor.X;lastPointerY=cursor.Y;
+            if(now-pointerMotionAt>CuriosityReturn())curiousActive=false;
             var center=pet.PointToScreen(new Point(80,70));
             double dx=cursor.X-center.X,dy=cursor.Y-center.Y;
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
-            wondering=curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
-        }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;pointerMotionAt=-10000;}
+            wondering=curiousActive && curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
+        }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
         if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
         if(gazeX<-.25)facingSide=-1;
         else if(gazeX>.25)facingSide=1;
@@ -256,7 +282,7 @@ sealed partial class Yak {
         bool blink=rest && !asleep && now%4700<160;
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
-        bool surprised=illustrated && rest && (!manualGaze && curiousFace.IsChecked==true && now-pointerMotionAt<1000 || manualGaze && labMouth!=null && labMouth.IsChecked==true);
+        bool surprised=illustrated && rest && (!manualGaze && wondering || manualGaze && labMouth!=null && labMouth.IsChecked==true);
         petMouth.Opacity=0;
         wowMouth.Opacity=surprised?1:0;
         petFace.Opacity=0;

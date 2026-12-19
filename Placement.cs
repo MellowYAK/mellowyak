@@ -69,6 +69,7 @@ sealed partial class Yak {
         Loaded+=delegate {Anchor();Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=ScreensChanged;};
         Closed+=delegate {Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=ScreensChanged;};
         pet.MouseLeftButtonDown+=delegate {
+            MarkActive();
             origin=Forms.Cursor.Position;startLeft=Left;startTop=Top;
             held=pet.CaptureMouse();
         };

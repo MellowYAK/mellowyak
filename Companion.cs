@@ -236,6 +236,7 @@ sealed partial class Yak : Window {
     }
     Window settingsWindow;
     void ShowSettings(){
+        MarkActive();
         if(settingsWindow!=null){settingsWindow.Activate();return;}
         settingsPage.Content=null;
         var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=680,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
@@ -243,6 +244,9 @@ sealed partial class Yak : Window {
         win.SizeChanged+=delegate {settingsLayout.Height=Math.Max(380,win.ActualHeight-100);};
         settingsWindow=win;
         settings.Visibility=Visibility.Visible;
+        win.PreviewMouseDown+=delegate {MarkActive();};
+        win.PreviewKeyDown+=delegate {MarkActive();};
+        win.MouseMove+=delegate {MarkActive();};
         win.Closed+=delegate {settingsWindow=null;settings.Visibility=Visibility.Collapsed;win.Content=null;settingsPage.Content=settingsBody;};
         win.Show();
     }
@@ -304,7 +308,7 @@ sealed partial class Yak : Window {
         foreach(var item in items){
             var label=item as TextBlock;
             var button=item as Button;
-            if(item==followCursor || item==turnHead || item==curiousFace || item==wakeOnClick || item==sleepDelay || item==idleEnergy || button!=null && Object.Equals(button.Content,L("animation.lab")) || (label!=null && (label.Text==L("personality.sleep") || label.Text==L("personality.energy"))))personalityGroup.Children.Add(item);
+            if(item==followCursor || item==turnHead || item==curiousFace || item==wakeOnClick || item==sleepDelay || item==curiosityDelay || item==curiosityReturn || item==idleEnergy || button!=null && Object.Equals(button.Content,L("animation.lab")) || (label!=null && (label.Text==L("personality.sleep") || label.Text==L("personality.curious_delay") || label.Text==L("personality.curious_return") || label.Text==L("personality.energy"))))personalityGroup.Children.Add(item);
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
@@ -496,7 +500,7 @@ sealed partial class Yak : Window {
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
     void Open() {
-        resting=false; bubble.IsOpen=false; unread=null; Show(); card.Visibility=Visibility.Visible; Draw(); Activate();
+        MarkActive();resting=false; bubble.IsOpen=false; unread=null; Show(); card.Visibility=Visibility.Visible; Draw(); Activate();
         if(windows.Items.Count==0 && child==null) RefreshTargets();
         input.Focus();
     }
@@ -548,6 +552,7 @@ sealed partial class Yak : Window {
         var root=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right };
         model.FlowDirection=FlowDirection.LeftToRight;
         Content=root;root.Children.Add(card);card.Child=shellView;
+        card.MouseMove+=delegate {MarkActive();};
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
         var head=Row();top.Children.Add(head);
         head.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49"),Width=166,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)});
@@ -636,7 +641,9 @@ sealed partial class Yak : Window {
             }
         };
         Closed+=delegate { SystemParameters.StaticPropertyChanged-=MotionChanged; Stop(); clock.Stop(); tray.Dispose(); };
+        PreviewMouseDown+=delegate {MarkActive();};
         PreviewKeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e) {
+            MarkActive();
             if(e.Key==System.Windows.Input.Key.Escape) Stop();
         };
         State(Mood.Rest,L("desktop.prompt"));

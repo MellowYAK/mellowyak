@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 81 · 2026-12-19 · Personality animation timing
+
+Goal: make the curious expression conditional on continuous pointer movement and count chat/settings use as activity for wake and sleep. Base: alpha.80, 503e756. Motion.cs, Companion.cs, Placement.cs and languages.txt implement configurable curiosity start/return timing and interaction reset. Compiler and owner runtime acceptance pending.
+
 ## Alpha 79 · 2026-12-19 · Highlight gaze
 
 Goal: return visible pointer gaze without a duplicate pupil layer and make manual gaze controls work for every pose preview. Base: alpha.78, 3ebb71b. Motion.cs uses clipped moving highlights and extends pose turning in the lab. Compiler evidence appears in chat. Owner acceptance remains pending.

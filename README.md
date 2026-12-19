@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.80
+# Hey Yak · Windows companion · 0.1.0-alpha.81
+
+## Alpha 81 · 2026-12-19 · Activity aware curiosity
+
+The curious face appears after sustained pointer movement away from the yak, chat, and settings, then returns to normal after a configurable delay. Interacting with chat or settings wakes the yak and resets inactivity. Personality settings now control the curiosity start and return times alongside sleep timing. Owner runtime acceptance remains pending.
 
 ## Alpha 80 · 2026-12-19 · Illustrated curious face
 

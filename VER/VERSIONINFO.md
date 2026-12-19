@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 81 · 2026-12-19 · Activity aware curiosity
+
+Goal: make curiosity respond to sustained mouse movement and return to normal during yak, chat, or settings interaction. Base: alpha.80, 503e756. Motion.cs, Companion.cs, Placement.cs, languages.txt and version records updated. Local compiler and owner runtime acceptance pending.
+
 ## Alpha 79 · 2026-12-19 · Natural eye highlights
 
 Goal: show pointer attention without the synthetic eye blobs and make manual lab gaze affect selected poses. Base: alpha.78, 3ebb71b. Motion.cs uses moving highlights in the original eyes and applies lab turn controls across poses. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.

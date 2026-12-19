@@ -623,6 +623,13 @@ personality.two|2 minutes|2 минуты
 personality.five|5 minutes|5 минут
 personality.ten|10 minutes|10 минут
 personality.energy|Idle animation energy|Выразительность в покое
+personality.curious_delay|Show curiosity after continuous mouse movement|Показывать любопытство после непрерывного движения мыши
+personality.curious_return|Return to normal after the mouse stops|Возвращаться к обычному виду после остановки мыши
+personality.immediate|Immediately|Сразу
+personality.seconds_half|0.5 seconds|0,5 секунды
+personality.seconds_one|1 second|1 секунда
+personality.seconds_one_half|1.5 seconds|1,5 секунды
+personality.seconds_two_half|2.5 seconds|2,5 секунды
 animation.lab|Animation lab|Лаборатория анимации
 animation.help|Preview the yak's poses, gaze, eyes, mouth and sleep locally. Closing this window returns to live behavior.|Просматривайте позы, взгляд, глаза, рот и сон яка локально. После закрытия вернётся обычное поведение.
 animation.live|Live|Обычно
