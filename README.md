@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.60
+# Hey Yak · Windows companion · 0.1.0-alpha.61
+
+## Alpha 61 · 2026-12-19 · Distinct advanced mascot
+
+Advanced & Support now has its own hard-hat yak illustration. General includes reduced-motion behavior; Safety includes MCP sharing and direct-call permissions. The other settings mascots and fixed image area from alpha.60 remain. Owner visual and runtime acceptance pending.
 
 ## Alpha 60 · 2026-12-19 · Settings mascots and page sizing
 

@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 61 · 2026-12-19 · Distinct advanced mascot
+
+Goal: provide a distinct image in every settings section and complete the category audit. Base: alpha.60, efdd6ea. settings_advanced_yak.png adds a hard-hat Advanced mascot; Companion.cs and build.cmd load and embed it. Reduced motion moves to General, MCP permissions to Safety. VERSION, README.md, PROJECT_HANDOFF.md and A2 record advance together. Build evidence is in chat; owner visual and runtime acceptance remain open.
+
 ## Alpha 60 · 2026-12-19 · Settings mascots and page sizing
 
 Goal: show a distinct yak on each settings section and limit scrolling to content that needs it. Base: alpha.59, f1310b6. settings_yaks.png is a generated transparent six-pose atlas, bundled by build.cmd and cropped by Companion.cs. The image is outside the page scroller; the settings window uses the available screen height and leaves Save visible. VERSION, README.md, PROJECT_HANDOFF.md and A2 stage record advance together. Compiler and Git evidence appear in chat; owner installation and acceptance remain open.

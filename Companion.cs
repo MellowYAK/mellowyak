@@ -37,7 +37,7 @@ sealed partial class Yak : Window {
     enum Mood { Rest, Listen, Think, Work, Ask, Happy, Sigh, Halt }
     Mood mood;
     readonly BitmapSource[] frames = new BitmapSource[20];
-    readonly BitmapSource[] settingsYaks=new BitmapSource[6];
+    readonly BitmapSource[] settingsYaks=new BitmapSource[7];
     readonly DispatcherTimer clock = new DispatcherTimer(), deadline = new DispatcherTimer();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
@@ -111,10 +111,14 @@ sealed partial class Yak : Window {
         using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("settings_yaks.png")){
             var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
             int width=bmp.PixelWidth/3,height=bmp.PixelHeight/2;
-            for(int i=0;i<settingsYaks.Length;i++){
+            for(int i=0;i<6;i++){
                 var tile=new CroppedBitmap(bmp,new Int32Rect((i%3)*width,(i/3)*height,width,height));
                 tile.Freeze();settingsYaks[i]=tile;
             }
+        }
+        using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("settings_advanced_yak.png")){
+            var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            bmp.Freeze();settingsYaks[6]=bmp;
         }
     }
     static readonly int[][] poses = {
@@ -266,19 +270,19 @@ sealed partial class Yak : Window {
             if(item==profile){localModels=true;providerGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))providerGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
-            else if(item==askCloud || item==askActions || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
-            else if(item==voice || item==quiet || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
+            else if(item==askCloud || item==askActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
+            else if(item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
             else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
                 var row=item as StackPanel;
                 if(row!=null && row.Children.Contains(speak)){row.Children.Remove(speak);voiceGroup.Children.Add(speak);}
                 localModels=false;
                 memoryGroup.Children.Add(item);
             }
-            else if(item==agentTools || item==directTools || item is Expander && (Object.Equals(((Expander)item).Header,L("chat.skills")) || Object.Equals(((Expander)item).Header,L("bridge.title"))) || item is StackPanel && ((StackPanel)item).Children.Contains(port))skillsGroup.Children.Add(item);
+            else if(item is Expander && (Object.Equals(((Expander)item).Header,L("chat.skills")) || Object.Equals(((Expander)item).Header,L("bridge.title"))) || item is StackPanel && ((StackPanel)item).Children.Contains(port))skillsGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("scene.settings")))providerGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("setup.open")))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("speech.setup")))voiceGroup.Children.Add(item);
-            else if(item==tone || item==preview || item==locale || item==classic || item==sizeControl || item==autoRest || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
+            else if(item==tone || item==preview || item==locale || item==classic || item==sizeControl || item==autoRest || item==quiet || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("ui.save")))settings.Children.Add(item);
             else extraGroup.Children.Add(item);
         }
@@ -287,7 +291,7 @@ sealed partial class Yak : Window {
         var scroller=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,skillsGroup,extraGroup};
         var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.skills","settings.advanced"};
-        var moods=new[]{0,1,2,3,4,5,5};
+        var moods=new[]{0,1,2,3,4,5,6};
         for(int i=0;i<groups.Length;i++){
             var index=i;
             var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(4)};

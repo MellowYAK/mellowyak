@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 61 · 2026-12-19 · Distinct advanced mascot
+
+Goal: complete unique settings mascots and category placement after alpha.60. Base: efdd6ea. Advanced gets a hard-hat yak; reduced motion belongs to General and MCP permission controls to Safety. The compiler build is reported in chat; owner visual and runtime acceptance remain open.
+
 ## Alpha 60 · 2026-12-19 · Settings mascots and page sizing
 
 Goal: correct the clipped settings mascot and unnecessary scrolling shown in the owner's screenshots. Base: alpha.59, f1310b6. Six generated yak poses cover the seven sections, with Skills and Advanced sharing the focused laptop pose. Companion.cs fixes the mascot below the page scroller, sizes the window to the desktop and keeps Save visible. build.cmd embeds the new atlas. Build evidence appears in chat; owner visual and runtime acceptance remain open.
