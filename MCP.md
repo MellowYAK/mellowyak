@@ -60,3 +60,17 @@ Models configured with engine ollama use loopback /api/chat. Engine openai uses 
 ## Source lineage
 
 Adapted from MellowYAK/MellowCodex a7f3bf1a5e5d16b5421fe07ba282479b8dd2b246. The paged reader comes from hub/text_files.py. Command preparation, bounds and dispatch use hub/shell_commands.py, hub/development/commands.py and hub/tools.py as references. The stdio adapter is independent of the Codex supervision server and UI. No changes to MellowCodex, Guard, SelfDevelop or OwnerBroker. No claim of full native tool parity.
+
+## Alpha 33: progressive discovery and reviewed recipes
+
+The initial chat catalog is context-bounded. Ask for an unavailable capability using `yak.tool_search` (query) and `yak.tool_describe` (name); these are desktop model tools, not public stdio tools.
+
+`yak.skill_save` saves an immutable reviewed recipe version after schema validation. A recipe has a description, a list of string input names and up to eight steps. Example arguments:
+
+```json
+{"name":"write-note","recipe":{"description":"Create a note in the MCP workspace","inputs":["filename","body"],"steps":[{"tool":"yak.create_file","arguments":{"path":{"input":"filename"},"text":{"input":"body"}}}]}}
+```
+
+`yak.skill_search` lists matching saved recipes. `yak.skill_run` accepts name, inputs (an object mapping input names to strings), and optional version (0 means latest). The desktop shows the resolved steps for review before dispatch. Only workspace list, read and create-file operations are supported; no replacement, path escape, shell or arbitrary Python. Writes are verified by reading the SHA-256 digest; failed or interrupted sequences may leave partial output and are never automatically replayed. The recipe hash detects local corruption, not malicious editing by the same Windows user. Public MCP clients may search skills but must use the desktop for saving or execution. No approval is stored with a skill.
+
+The full executable skill lifecycle, remote skill installation, automatic learning from verified traces and durable background sessions remain future work.

@@ -31,7 +31,7 @@ sealed partial class Yak {
     }
     string lastTarget="",lastFolder="",currentGoal="";
     readonly System.Collections.Generic.Queue<string> recentGoals=new System.Collections.Generic.Queue<string>();
-    long linkedWindow;
+    long linkedWindow,linkedStamp;
     int linkedPid,linkRevision;
     string linkedTitle="";
     delegate bool WindowVisitor(IntPtr h,IntPtr data);
@@ -54,11 +54,15 @@ sealed partial class Yak {
         return result;
     }
     System.Collections.Generic.HashSet<long> beforeChat;
+    static long ProcessStamp(int pid){
+        try{using(var proc=System.Diagnostics.Process.GetProcessById(pid))return proc.StartTime.ToFileTimeUtc();}
+        catch(Exception){return 0;}
+    }
     bool FocusLinked(){
         var h=new IntPtr(linkedWindow);
         int pid;
         var title=new StringBuilder(1024);
-        return WindowOwner(h,out pid)!=0 && pid==linkedPid && WindowCaption(h,title,title.Capacity)>0 &&
+        return WindowOwner(h,out pid)!=0 && pid==linkedPid && linkedStamp!=0 && ProcessStamp(pid)==linkedStamp && WindowCaption(h,title,title.Capacity)>0 &&
                title.ToString()==linkedTitle && SetForegroundWindow(h);
     }
     void BindObserved(string value){
@@ -70,10 +74,10 @@ sealed partial class Yak {
         var caption=new StringBuilder(1024);
         if(WindowOwner(h,out pid)==0 || pid==System.Diagnostics.Process.GetCurrentProcess().Id ||
            !VisibleTarget(h) || WindowCaption(h,caption,caption.Capacity)==0)return;
-        linkedWindow=hwnd;linkedPid=pid;linkedTitle=caption.ToString();
+        linkedStamp=ProcessStamp(pid);if(linkedStamp==0)return;linkedWindow=hwnd;linkedPid=pid;linkedTitle=caption.ToString();
     }
     void ForgetWindow(){
-        ++linkRevision;linkedWindow=0;linkedPid=0;linkedTitle="";
+        ++linkRevision;linkedWindow=0;linkedPid=0;linkedStamp=0;linkedTitle="";
     }
     async void TrackLaunch(System.Collections.Generic.HashSet<long> before,int launchedPid){
         ForgetWindow();
@@ -101,7 +105,7 @@ sealed partial class Yak {
                 }catch(Exception){continue;}
             }
             if(attempt<1)continue;
-            linkedWindow=h.ToInt64();linkedPid=pid;linkedTitle=caption.ToString();return;
+            linkedStamp=ProcessStamp(pid);if(linkedStamp==0)continue;linkedWindow=h.ToInt64();linkedPid=pid;linkedTitle=caption.ToString();return;
         }
     }
     void ResetContext(){

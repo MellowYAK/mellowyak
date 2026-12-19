@@ -433,3 +433,13 @@ bridge.unknown|The selected tool is unavailable. Check the MCP catalog and conne
 bridge.error|Tool failed or returned no verified result. Check the server, arguments and permissions before retrying.|Нет подтверждённого результата. Проверьте сервер, аргументы и права перед повтором.
 bridge.exit|Exit code {0}|Код завершения {0}
 bridge.truncated|Output truncated.|Вывод сокращён.
+desktop.session|Desktop is locked or unavailable. Unlock it and retry.|Рабочий стол заблокирован или недоступен. Разблокируйте его и повторите попытку.
+desktop.identity|The selected window identity changed or could not be verified. Select it again.|Не удалось подтвердить окно или оно изменилось. Выберите его снова.
+desktop.integrity|The target runs with elevated privileges. Use a standard-user window.|Целевое окно работает с повышенными правами. Используйте окно с обычными правами.
+action.expand|Expand|Развернуть
+action.collapse|Collapse|Свернуть
+role.Document|Document|Документ
+role.RadioButton|Radio button|Переключатель
+role.ComboBox|Combo box|Список
+role.MenuItem|Menu item|Пункт меню
+role.TreeItem|Tree item|Элемент дерева

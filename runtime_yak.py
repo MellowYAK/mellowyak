@@ -265,6 +265,165 @@ def query_model(args):
     return {"content":[dict(type="text",text=reply)]}
 
 
+# Versioned, declarative skills. No downloaded executable code is run by this engine.
+# A skill is always confined to the same workspace tools as a normal request.
+SKILL_ACTIONS={"yak.list_files","yak.read_file","yak.create_file"}
+
+
+def skill_root():
+    root=workspace().parent.parent/"skills"
+    root.mkdir(exist_ok=True)
+    if root.resolve()!=root:
+        raise ValueError("Skill directory")
+    return root
+
+
+def skill_id(value):
+    import re
+    if not isinstance(value,str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,47}",value) or Path(value).is_reserved():
+        raise ValueError("Skill ID")
+    return value
+
+
+def skill_digest(value):
+    import hashlib
+    return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+
+
+def skill_validate(recipe):
+    if not isinstance(recipe,dict) or set(recipe)!={"description","inputs","steps"}:
+        raise ValueError("Recipe")
+    if not isinstance(recipe["description"],str) or not 1<=len(recipe["description"])<=500:
+        raise ValueError("Description")
+    inputs=recipe["inputs"]
+    if not isinstance(inputs,list) or len(inputs)>12 or len(set(inputs))!=len(inputs):
+        raise ValueError("Inputs")
+    for key in inputs:
+        skill_id(key)
+    steps=recipe["steps"]
+    if not isinstance(steps,list) or not 1<=len(steps)<=8:
+        raise ValueError("Steps")
+    for step in steps:
+        if not isinstance(step,dict) or set(step)!={"tool","arguments"} or step["tool"] not in SKILL_ACTIONS:
+            raise ValueError("Skill action")
+        schema=builtin_tools()[step["tool"]]
+        args=step["arguments"]
+        if not isinstance(args,dict):
+            raise ValueError("Arguments")
+        example={}
+        for key,value in args.items():
+            if isinstance(value,dict):
+                if set(value)!={"input"} or value["input"] not in inputs:
+                    raise ValueError("Input reference")
+                example[key]="placeholder"
+            else:
+                example[key]=value
+        validate_args(schema,example)
+    if len(json.dumps(recipe,ensure_ascii=False).encode())>30000:
+        raise ValueError("Recipe size")
+
+
+def skill_versions(name):
+    root=skill_root()/skill_id(name)
+    if not root.exists():
+        return []
+    if root.resolve()!=root:
+        raise ValueError("Skill directory")
+    return sorted(int(p.name[1:]) for p in root.iterdir() if p.is_dir() and
+                  p.name.startswith("v") and p.name[1:].isdigit() and len(p.name)<10)
+
+
+def load_skill(name,version=0):
+    versions=skill_versions(name)
+    if not versions or (version and version not in versions):
+        raise ValueError("Unknown skill")
+    version=version or versions[-1]
+    folder=skill_root()/name/("v"+str(version))
+    manifest=folder/"MANIFEST.json"
+    recipe_file=folder/"recipe.json"
+    if any(p.resolve()!=p for p in (folder,manifest,recipe_file)):
+        raise ValueError("Skill path")
+    if recipe_file.stat().st_size>40000 or manifest.stat().st_size>4000:
+        raise ValueError("Skill size")
+    recipe=json.loads(recipe_file.read_text(encoding="utf-8"))
+    meta=json.loads(manifest.read_text(encoding="utf-8"))
+    skill_validate(recipe)
+    if meta.get("sha256")!=skill_digest(recipe) or meta.get("version")!=version or meta.get("name")!=name:
+        raise ValueError("Skill integrity")
+    return recipe,meta
+
+
+def skill_search(query=""):
+    import re
+    terms=set(re.findall(r"\w+",query.casefold()))
+    result=[]
+    from itertools import islice
+    for root in islice(skill_root().iterdir(),200):
+        try:
+            recipe,meta=load_skill(root.name)
+            words=set(re.findall(r"\w+",(root.name+" "+recipe["description"]).casefold()))
+            score=len(terms & words)
+            if not terms or score:
+                result.append((score,dict(name=root.name,version=meta["version"],description=recipe["description"],
+                                          inputs=recipe["inputs"],permissions=meta["permissions"])))
+        except (OSError,ValueError,TypeError,KeyError):
+            continue
+    return [obj for _,obj in sorted(result,key=lambda x:(-x[0],x[1]["name"]))[:30]]
+
+
+def save_skill(name,recipe):
+    import shutil
+    skill_id(name)
+    skill_validate(recipe)
+    versions=skill_versions(name)
+    version=(versions[-1]+1) if versions else 1
+    parent=skill_root()/name
+    parent.mkdir(exist_ok=True)
+    folder=parent/("v"+str(version))
+    folder.mkdir()
+    try:
+        permissions=sorted({("workspace:write" if x["tool"]=="yak.create_file" else "workspace:read") for x in recipe["steps"]})
+        meta=dict(name=name,version=version,parent=versions[-1] if versions else None,
+                  sha256=skill_digest(recipe),permissions=permissions,origin="reviewed",
+                  verification="schema_validated; execution requires fresh review")
+        (folder/"recipe.json").write_text(json.dumps(recipe,ensure_ascii=False,indent=2),encoding="utf-8")
+        (folder/"SKILL.md").write_text("---\nname: "+name+"\ndescription: "+json.dumps(recipe["description"],ensure_ascii=False)+
+                                      "\nversion: "+str(version)+"\n---\n"+recipe["description"]+"\n",encoding="utf-8")
+        (folder/"MANIFEST.json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
+    except Exception:
+        shutil.rmtree(folder)
+        raise
+    return text_result(meta)
+
+
+def prepare_skill(args):
+    recipe,meta=load_skill(args["name"],args.get("version",0))
+    inputs=args["inputs"]
+    if not isinstance(inputs,dict) or set(inputs)!=set(recipe["inputs"]) or any(not isinstance(v,str) or len(v)>20000 for v in inputs.values()):
+        raise ValueError("Skill inputs")
+    steps=[]
+    for step in recipe["steps"]:
+        params={k:inputs[v["input"]] if isinstance(v,dict) else v for k,v in step["arguments"].items()}
+        validate_args(builtin_tools()[step["tool"]],params)
+        scoped_file(params.get("path","."))
+        steps.append(dict(tool=step["tool"],arguments=params))
+    return meta,steps
+
+
+def execute_skill(steps):
+    import hashlib
+    results=[]
+    for step in steps:
+        name,args=step["tool"],step["arguments"]
+        result=workspace_call(name,args)
+        if name=="yak.create_file":
+            expected=hashlib.sha256(args["text"].encode()).digest()
+            if hashlib.sha256(scoped_file(args["path"]).read_bytes()).digest()!=expected:
+                raise RuntimeError("Readback")
+        results.append(dict(tool=name,result=result["content"][0]["text"][:3500]))
+    return text_result(dict(completed=len(results),results=results))
+
+
 def builtin_tools(desktop=False):
     items=[
         spec("yak.list_files","List a directory relative to Yak MCP Workspace.",{"path":"string","offset":"integer"}),
@@ -272,6 +431,7 @@ def builtin_tools(desktop=False):
         spec("yak.read_media","Return an image or audio file from the workspace as an MCP content block.",{"path":"string"},["path"]),
         spec("yak.create_file","Create a new UTF-8 workspace document without replacement.",{"path":"string","text":"string"},["path","text"]),
         spec("yak.save_media","Save a new image or audio file from base64 in the workspace.",{"path":"string","data":"string","mimeType":"string"},["path","data","mimeType"])]
+    items.append(spec("yak.skill_search","Find available versioned workspace skills by name or description.",{"query":"string"}))
     models=local_models()
     if models:
         model=spec("yak.model","Ask a configured local model using a prompt and optional base64 media.",{"alias":"string","prompt":"string","mimeType":"string","data":"string"},["alias","prompt"])
@@ -279,6 +439,10 @@ def builtin_tools(desktop=False):
         items.append(model)
     if desktop:
         items.extend([
+          spec("yak.skill_save","Save a new reviewed version of a workspace recipe. Recipe has description, inputs (string names), steps (tool and arguments); supported tools list_files, read_file, create_file prefixed yak.; parameter references are objects containing input.",{"name":"string","recipe":"object"},["name","recipe"]),
+          spec("yak.skill_run","Run a saved workspace skill after reviewing the resolved steps. Version 0 selects latest; older versions can be selected.",{"name":"string","version":"integer","inputs":"object"},["name","inputs"]),
+          spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
+          spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
           spec("yak.list_windows","List visible application windows locally.",{}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
           spec("yak.run_shell","Propose one PowerShell or cmd command for the desktop user's review. No elevation. Use for general Windows tasks and compound queries.",{"shell":"string","command":"string","timeout":"integer"},["shell","command"])])
@@ -314,6 +478,8 @@ def workspace_call(name,args):
     validate_args(builtin_tools()[name],args)
     if name=="yak.model":
         return query_model(args)
+    if name=="yak.skill_search":
+        return text_result(skill_search(args.get("query","")))
     path=scoped_file(args.get("path","."))
     offset=args.get("offset",0)
     if offset<0:
@@ -393,10 +559,13 @@ def desktop_tool(req,name,args):
         target=__main__.resolve_target(req,args["target"])
         if not target:
             raise ValueError("Target")
+        __main__.check_identity(target[4])
         window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
         if (window.process_id(),window.window_text())!=target[1:3]:
             raise ValueError("Changed")
-        return text_result(__main__.observe(window,1)[1])
+        nodes=__main__.observe(window,1)[1]
+        __main__.check_identity(target[4])
+        return text_result(nodes)
     raise ValueError("Tool")
 
 
@@ -531,7 +700,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.32"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.33"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -617,7 +786,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.32"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.33"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -726,9 +895,28 @@ def capabilities(req):
 def mcp(req,method,params,emit,read):
     catalog=capabilities(req)
     if method=="list":
-        lines=[name+" "+item[0]["description"][:120] for name,item in catalog.items()]
-        if req["mode"]=="chat" and sum(map(len,lines))>24000:
-            lines=list(catalog)
+        if req["mode"]=="chat":
+            try:
+                ctx=max(1024,int(req.get("context",8192)))
+            except (ValueError,TypeError):
+                ctx=8192
+            budget=min(18000,max(1200,ctx//2))
+            import re
+            words=set(re.findall(r"\w+",req.get("goal","").casefold()))
+            def score(pair):
+                name,item=pair
+                terms=set(re.findall(r"\w+",(name+" "+item[0].get("description","")).casefold()))
+                return (name in {"yak.tool_search","yak.tool_describe"},len(terms&words),name.startswith("yak."))
+            lines=[]
+            size=0
+            for name,item in sorted(catalog.items(),key=score,reverse=True):
+                line=name+" "+str(item[0].get("description",""))[:120]
+                if size+len(line)>budget:
+                    break
+                lines.append(line)
+                size+=len(line)+1
+        else:
+            lines=[name+" "+str(item[0].get("description",""))[:120] for name,item in catalog.items()]
         if req.get("_offline"):
             lines.append(tr("bridge.offline",", ".join(req["_offline"])))
         return "\n".join(lines)
@@ -740,30 +928,58 @@ def mcp(req,method,params,emit,read):
     if req["readOnly"]:
         raise ValueError("Read only")
     validate_args(item,args)
+    if name=="yak.tool_describe":
+        return json.dumps(catalog[args["name"]][0],ensure_ascii=False)
+    if name=="yak.tool_search":
+        import re
+        words=set(re.findall(r"\w+",args["query"].casefold()))
+        found=[]
+        for key,row in catalog.items():
+            desc=str(row[0].get("description",""))[:240]
+            terms=set(re.findall(r"\w+",(key+" "+desc).casefold()))
+            score=len(words&terms)
+            if score or not words:
+                found.append((score,key,desc))
+        return json.dumps([dict(name=k,description=d) for _,k,d in sorted(found,reverse=True)[:20]],ensure_ascii=False)
+    prepared=None
+    if name=="yak.skill_run":
+        prepared=prepare_skill(args)
+    elif name=="yak.skill_save":
+        skill_id(args["name"])
+        skill_validate(args["recipe"])
     token=uuid.uuid4().hex
     review=name=="yak.run_shell"
-    if call or review or name in ("yak.create_file","yak.save_media","yak.model"):
+    skill_write=name in ("yak.skill_run","yak.skill_save")
+    if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
             detail=name+"\n"+args["shell"]+"\n"+args["command"]
+        elif skill_write:
+            detail=name+"\n"+json.dumps(prepared if prepared is not None else args,ensure_ascii=False,indent=2)
+            if len(detail)>24000:
+                raise ValueError("Review payload too large")
         elif req["mode"]=="media":
             detail=name+"\n"+req["goal"][:500]+"\n"+req.get("mediaMime","")
         else:
             detail=name+"\n"+detail[:5000]
-        emit("commandReview" if review else "confirm",detail,token)
+        emit("commandReview" if review or skill_write else "confirm",detail,token)
         if read()!={"approve":token}:
             raise ValueError("Approval")
         log_effect(token,"MCP","unknown")
         emit("dispatch",tr("action.MCP"))
-    if call:
+    if name=="yak.skill_save":
+        result=save_skill(args["name"],args["recipe"])
+    elif name=="yak.skill_run":
+        result=execute_skill(prepared[1])
+    elif call:
         result=call(original,args)
         result=poll_task(result,catalog,name,emit)
     elif name in builtin_tools():
         result=workspace_call(name,args)
     else:
         result=desktop_tool(req,name,args)
-    if call or review or name in ("yak.create_file","yak.save_media","yak.model"):
-        log_effect(token,"MCP","server error" if result.get("isError") else "server replied")
+    if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
+        log_effect(token,"MCP","server error" if result.get("isError") else "verified" if name=="yak.skill_run" else "server replied")
         emit("receipt","MCP")
     if result.get("isError"):
         raise RuntimeError("Tool error")

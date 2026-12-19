@@ -86,10 +86,10 @@ sealed partial class Yak {
     string TargetApp(){
         var item=windows.SelectedItem as ComboBoxItem;
         if(item==null)return null;
-        var target=(Tuple<long,int,string>)item.Tag;
+        var target=(Tuple<long,int,string,long>)item.Tag;
         try {
             using(var proc=System.Diagnostics.Process.GetProcessById(target.Item2)){
-                if(proc.MainWindowHandle.ToInt64()!=target.Item1 || proc.MainWindowTitle!=target.Item3)return null;
+                if(proc.MainWindowHandle.ToInt64()!=target.Item1 || proc.MainWindowTitle!=target.Item3 || proc.StartTime.ToFileTimeUtc()!=target.Item4)return null;
                 return proc.ProcessName;
             }
         }catch(Exception){return null;}

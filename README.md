@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.32
+# Hey Yak · Windows companion · 0.1.0-alpha.33
+
+## Alpha 33 | Windows target fencing and reusable workspace skills
+
+The worker batches accessibility descriptors with UI Automation CacheRequest, bounded child traversal, AutomationId, ClassName and framework metadata. Protected/offscreen subtrees are skipped; live patterns are checked before dispatch. Expand/collapse, radio selection, bounded TextPattern and legacy value/invoke fallback extend supported controls. A window binding includes the process creation FILETIME, executable, class and unique hosted CoreWindow process when present. The WPF selection stores the original FILETIME; stale targets fail rather than silently rebinding. The worker checks the interactive WTS/input desktop and refuses high-integrity targets. Scroll, Calculator and button dispatch receive durable pre-dispatch receipts; an uncertain effect remains subject to review. Observable change is not proof of the complete user goal.
+
+The existing tool catalog now ranks a bounded initial disclosure by request and configured context size. Tool search/describe reach registered upstream tools without sending all schemas. Reviewed declarative workspace skills are versioned under LocalAppData/HeyYak/skills, have hash-checked recipes and explicit permissions, and are reused via skill search/run. The skill runner supports only scoped list/read/create workspace operations; creation is verified by digest. The public stdio MCP exposes skill search, not desktop execution or skill mutation. Earlier versions remain selectable. Skill definitions are not a sandbox or a general executable plugin system. See MCP.md.
+
+Source-only milestone. Windows UIA cache behavior, hosted-app identity, token integrity, and .NET compilation still require owner validation. The existing one-process-per-request architecture, long-running terminal sessions, DOM/Playwright, SSH, scripted/learned skills, scheduler, multilingual STT and full permission engine remain open. No claim of completing the entire attached architecture roadmap.
 
 ## Alpha 32 | MCP server, client and model adapter
 

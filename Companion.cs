@@ -148,10 +148,10 @@ sealed partial class Yak : Window {
         windows.IsEnabled=false;
         int self=Process.GetCurrentProcess().Id;
         var targets=await Task.Run(delegate {
-            var list=new System.Collections.Generic.List<Tuple<long,int,string>>();
+            var list=new System.Collections.Generic.List<Tuple<long,int,string,long>>();
             foreach(var p in Process.GetProcesses()) using(p) try {
                 long h=p.MainWindowHandle.ToInt64(); string title=p.MainWindowTitle;
-                if(h!=0 && p.Id!=self && title.Length>0) list.Add(Tuple.Create(h,p.Id,title));
+                if(h!=0 && p.Id!=self && title.Length>0) list.Add(Tuple.Create(h,p.Id,title,p.StartTime.ToFileTimeUtc()));
             } catch(Exception) {}
             return list;
         });
@@ -355,7 +355,7 @@ sealed partial class Yak : Window {
         }
         if((mode=="tabs" || mode=="selectTab") && item==null){status.Text=L("tab.window");return;}
         if(mode=="selectTab" && (readOnlyMode.IsChecked==true || tabList.SelectedItem==null)){status.Text=L("tab.required");return;}
-        var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
+        var t=item==null?Tuple.Create(0L,0,"",0L):(Tuple<long,int,string,long>)item.Tag;
         if(mode=="chat" && mediaData.Length>0){status.Text=L("bridge.audio");settings.Visibility=Visibility.Visible;return;}
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
         var python=PythonPath();
@@ -387,7 +387,7 @@ sealed partial class Yak : Window {
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
