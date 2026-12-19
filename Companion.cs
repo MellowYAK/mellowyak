@@ -304,7 +304,7 @@ sealed partial class Yak : Window {
         foreach(var item in items){
             var label=item as TextBlock;
             var button=item as Button;
-            if(item==followCursor || item==turnHead || item==curiousFace || item==wakeOnClick || item==sleepDelay || item==idleEnergy || (label!=null && (label.Text==L("personality.sleep") || label.Text==L("personality.energy"))))personalityGroup.Children.Add(item);
+            if(item==followCursor || item==turnHead || item==curiousFace || item==wakeOnClick || item==sleepDelay || item==idleEnergy || button!=null && Object.Equals(button.Content,L("animation.lab")) || (label!=null && (label.Text==L("personality.sleep") || label.Text==L("personality.energy"))))personalityGroup.Children.Add(item);
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);

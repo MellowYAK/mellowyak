@@ -18,6 +18,11 @@ sealed partial class Yak {
     readonly TranslateTransform stroll=new TranslateTransform();
     readonly Canvas gazeEyes=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false};
     readonly TranslateTransform[] pupilShift={new TranslateTransform(),new TranslateTransform()};
+    Window animationLab;
+    ComboBox labPose;
+    Slider labGaze;
+    CheckBox labSleep,labMouth,labEyes;
+    TextBlock labReadout;
     readonly CheckBox followCursor=Option("personality.follow"),turnHead=Option("personality.turn"),curiousFace=Option("personality.curious"),wakeOnClick=Option("personality.wake");
     readonly ComboBox sleepDelay=new ComboBox {Margin=new Thickness(4)};
     readonly Slider idleEnergy=new Slider {Minimum=0,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
@@ -36,6 +41,26 @@ sealed partial class Yak {
         settings.Children.Add(followCursor);settings.Children.Add(turnHead);settings.Children.Add(curiousFace);settings.Children.Add(wakeOnClick);
         settings.Children.Add(new TextBlock {Text=L("personality.sleep"),Margin=new Thickness(5)});settings.Children.Add(sleepDelay);
         settings.Children.Add(new TextBlock {Text=L("personality.energy"),Margin=new Thickness(5)});settings.Children.Add(idleEnergy);
+        Add(settings,L("animation.lab"),OpenAnimationLab);
+    }
+    void OpenAnimationLab(){
+        if(animationLab!=null){animationLab.Activate();return;}
+        var win=new Window {Title=L("animation.lab"),Owner=this,Width=450,Height=480,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD")};
+        animationLab=win;
+        var body=new StackPanel {Margin=new Thickness(16)};win.Content=body;
+        body.Children.Add(new TextBlock {Text=L("animation.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
+        labPose=new ComboBox {ItemsSource=new[]{L("animation.live"),L("animation.rest"),L("animation.listen"),L("animation.think"),L("animation.work"),L("animation.ask"),L("animation.happy"),L("animation.sigh"),L("animation.halt")},SelectedIndex=0,Margin=new Thickness(0,0,0,10)};
+        body.Children.Add(labPose);
+        body.Children.Add(new TextBlock {Text=L("animation.gaze")});
+        labGaze=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,Margin=new Thickness(0,0,0,10)};body.Children.Add(labGaze);
+        labEyes=Option("animation.eyes");labEyes.IsChecked=true;body.Children.Add(labEyes);
+        labMouth=Option("animation.mouth");body.Children.Add(labMouth);
+        labSleep=Option("animation.sleep");body.Children.Add(labSleep);
+        labReadout=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,12,4,0)};body.Children.Add(labReadout);
+        labPose.SelectionChanged+=delegate {Draw();};labGaze.ValueChanged+=delegate {Draw();};
+        labEyes.Click+=delegate {Draw();};labMouth.Click+=delegate {Draw();};labSleep.Click+=delegate {Draw();};
+        win.Closed+=delegate {animationLab=null;labPose=null;labGaze=null;labSleep=null;labMouth=null;labEyes=null;labReadout=null;Draw();};
+        win.Show();Draw();
     }
     void SavePersonality(){
         File.WriteAllLines(PersonalityPath,new[]{followCursor.IsChecked.ToString(),turnHead.IsChecked.ToString(),curiousFace.IsChecked.ToString(),wakeOnClick.IsChecked.ToString(),sleepDelay.SelectedIndex.ToString(),((int)idleEnergy.Value).ToString()});
@@ -86,9 +111,7 @@ sealed partial class Yak {
         gazeEyes.Clip=eyeBounds;
         for(int i=0;i<2;i++){
             double x=i==0?70:97;
-            var eye=new Ellipse {Width=8,Height=10,Fill=Ink("#F4E1C7"),Opacity=.48};
-            Place(eye,x,52);gazeEyes.Children.Add(eye);
-            var iris=new Ellipse {Width=4,Height=5,Fill=Ink("#261B17"),RenderTransform=pupilShift[i]};
+            var iris=new Ellipse {Width=4,Height=5,Fill=Ink("#261B17"),Opacity=.56,RenderTransform=pupilShift[i]};
             Place(iris,x+2,54);gazeEyes.Children.Add(iris);
         }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
@@ -154,13 +177,14 @@ sealed partial class Yak {
         if(terminal && ms>=2100){
             mood=Mood.Rest;elapsed.Restart();ms=0;terminal=false;
         }
-        bool rest=mood==Mood.Rest;
-        bool asleep=rest && ms>=SleepThreshold();
+        Mood shownMood=animationLab!=null && labPose!=null && labPose.SelectedIndex>0?(Mood)(labPose.SelectedIndex-1):mood;
+        bool rest=shownMood==Mood.Rest;
+        bool asleep=rest && ms>=SleepThreshold() || animationLab!=null && labSleep!=null && labSleep.IsChecked==true;
         bool working=trackPointer && child!=null && !reduced;
         desk.Visibility=working && classic.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
         if(working && classic.IsChecked==true)PlayDesk(now);
-        int[] seq=poses[(int)mood];
-        int interval=mood==Mood.Work?145:mood==Mood.Listen?190:300;
+        int[] seq=poses[(int)shownMood];
+        int interval=shownMood==Mood.Work?145:shownMood==Mood.Listen?190:300;
         int index=seq[reduced?0:(int)(ms/interval%seq.Length)];
         double angle=0,rise=0,wave=0;
         if(!reduced){
@@ -176,13 +200,13 @@ sealed partial class Yak {
                 double beat=Math.Max(0,1-(now-syllableAt)/165.0);
                 index=beat>.65?6:beat>.2?5:4;
                 rise=beat*2.4;angle=2*Math.Sin(ms*.004);
-            }else if(mood==Mood.Happy){
+            }else if(shownMood==Mood.Happy){
                 rise=10*Math.Max(0,Math.Sin(ms*.011))*Math.Exp(-ms/550.0);
                 if(ms>1700)index=0;
-            }else if(mood==Mood.Think)angle=-3+2*Math.Sin(ms*.003);
-            else if(mood==Mood.Listen)angle=4+1.5*wave;
-            else if(mood==Mood.Ask)rise=2+2*wave;
-            else if(mood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
+            }else if(shownMood==Mood.Think)angle=-3+2*Math.Sin(ms*.003);
+            else if(shownMood==Mood.Listen)angle=4+1.5*wave;
+            else if(shownMood==Mood.Ask)rise=2+2*wave;
+            else if(shownMood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
         stroll.X=0;
@@ -199,11 +223,12 @@ sealed partial class Yak {
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
             wondering=curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
         }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;pointerMotionAt=-10000;}
+        if(animationLab!=null && labGaze!=null && !asleep)gazeX=labGaze.Value;
         if(gazeX<-.25)facingSide=-1;
         else if(gazeX>.25)facingSide=1;
         facing.ScaleX=gazeEnabled && rest && turnHead.IsChecked==true?facingSide:1;
         for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.2*gazeX*facing.ScaleX;pupilShift[i].Y=1.6*gazeY;}
-        gazeEyes.Visibility=gazeEnabled && rest?Visibility.Visible:Visibility.Collapsed;
+        gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && rest?-4*gazeX:0;
         if(wondering && !reduced)rise+=1.5;
@@ -212,13 +237,14 @@ sealed partial class Yak {
         bool blink=rest && !asleep && now%4700<160;
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
-        bool surprised=illustrated && rest && curiousFace.IsChecked==true && now-pointerMotionAt<1000;
+        bool surprised=illustrated && rest && curiousFace.IsChecked==true && now-pointerMotionAt<1000 || animationLab!=null && labMouth!=null && labMouth.IsChecked==true && !asleep;
         petMouth.Source=surprised?desktopYakFrames[5]:desktopYakFrames[4];
-        petMouth.Clip=surprised?new EllipseGeometry(new Rect(77,67,19,17)):new EllipseGeometry(new Rect(54,69,52,32));
-        petMouth.Opacity=illustrated && (surprised || mood==Mood.Happy || speakingNow && syllable>.2)?1:0;
-        petFace.Opacity=illustrated && (mood==Mood.Sigh || mood==Mood.Think || mood==Mood.Ask || mood==Mood.Work)?1:0;
-        petFace.Source=mood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
+        petMouth.Clip=surprised?new EllipseGeometry(new Rect(78,60,17,12)):new EllipseGeometry(new Rect(54,69,52,32));
+        petMouth.Opacity=illustrated && (surprised || shownMood==Mood.Happy || speakingNow && syllable>.2)?1:0;
+        petFace.Opacity=illustrated && (shownMood==Mood.Sigh || shownMood==Mood.Think || shownMood==Mood.Ask || shownMood==Mood.Work)?1:0;
+        petFace.Source=shownMood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
         lean.Angle=angle;lift.Y=-rise;
+        if(labReadout!=null)labReadout.Text=String.Format(L("animation.readout"),shownMood,gazeX.ToString("F2"),gazeY.ToString("F2"),asleep,surprised);
         double energy=idleEnergy.Value/50.0;
         breath.ScaleY=1+.018*energy*wave;breath.ScaleX=1-.006*energy*wave;
         shadow.Opacity=working?0:.19-.008*rise;

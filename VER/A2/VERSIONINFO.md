@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 72 · 2026-12-19 · Mascot animation diagnostics
+
+Goal: let the owner reproduce specific mascot states without screenshots or debug data entering Git. Base: alpha.71, 02c6b0f. Motion.cs adds a temporary local Animation lab with pose, gaze, eye, mouth and sleep controls and a state readout. The synthetic eye white is removed and the mouth region is narrowed. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 71 · 2026-12-19 · Curious pointer reaction
 
 Goal: remove detached looking eyes and give the awake yak a brief mouth reaction to moving pointer activity. Base: alpha.70, eb66546. Motion.cs blends the eye regions, removes the artificial eye gleam and clips a mouth expression from existing artwork. Pointer motion does not wake a sleeping yak; click wake and idle sleep continue. Compiler evidence appears in chat. Owner visual acceptance remains pending.

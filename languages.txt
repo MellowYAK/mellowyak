@@ -623,3 +623,19 @@ personality.two|2 minutes|2 минуты
 personality.five|5 minutes|5 минут
 personality.ten|10 minutes|10 минут
 personality.energy|Idle animation energy|Выразительность в покое
+animation.lab|Animation lab|Лаборатория анимации
+animation.help|Preview the yak's poses, gaze, eyes, mouth and sleep locally. Closing this window returns to live behavior.|Просматривайте позы, взгляд, глаза, рот и сон яка локально. После закрытия вернётся обычное поведение.
+animation.live|Live|Обычно
+animation.rest|Rest|Покой
+animation.listen|Listen|Слушает
+animation.think|Think|Думает
+animation.work|Work|Работает
+animation.ask|Ask|Спрашивает
+animation.happy|Happy|Радуется
+animation.sigh|Sigh|Вздыхает
+animation.halt|Stop|Стоп
+animation.gaze|Gaze direction · left to right|Направление взгляда · слева направо
+animation.eyes|Show eye layer|Показать слой глаз
+animation.mouth|Show curious mouth|Показать любопытный рот
+animation.sleep|Preview sleep|Показать сон
+animation.readout|Pose: {0} · gaze: {1}, {2} · asleep: {3} · mouth: {4}|Поза: {0} · взгляд: {1}, {2} · сон: {3} · рот: {4}

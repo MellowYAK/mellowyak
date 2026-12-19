@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 72 · 2026-12-19 · Animation lab
+
+Goal: inspect all desktop mascot motions locally and correct the unnatural eye overlay reported in alpha.71. Base: alpha.71, 02c6b0f. Motion.cs provides an in-memory preview window for poses, gaze, mouth, eyes and sleep and removes the extra eye white; Companion.cs groups the launcher and languages.txt translates it. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 71 · 2026-12-19 · Curious expression
 
 Goal: make alpha.70 eye tracking fit the illustrated face and react with the mouth to pointer motion only while awake. Base: alpha.70, eb66546. Motion.cs softens the eye overlay and shows a clipped surprised mouth for a brief interval after motion. Sleep remains based on idle time and cursor motion does not wake it. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat; owner visual acceptance remains pending.

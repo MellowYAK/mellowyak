@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.71
+# Hey Yak · Windows companion · 0.1.0-alpha.72
+
+## Alpha 72 · 2026-12-19 · Animation lab
+
+Personality settings now open an Animation lab with live and manual poses, gaze direction, eye layer, curious mouth and sleep previews plus a state readout. Preview state stays in memory and returns to live behavior when closed; no diagnostic data is committed. The extra eye white is removed and the curious mouth crop is tightened. Owner visual acceptance pending.
 
 ## Alpha 71 · 2026-12-19 · Curious expression
 
