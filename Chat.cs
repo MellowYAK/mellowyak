@@ -31,7 +31,70 @@ sealed partial class Yak {
     }
     string lastTarget="",lastFolder="",currentGoal="";
     readonly System.Collections.Generic.Queue<string> recentGoals=new System.Collections.Generic.Queue<string>();
+    long linkedWindow;
+    int linkedPid,linkRevision;
+    string linkedTitle="";
+    delegate bool WindowVisitor(IntPtr h,IntPtr data);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="EnumWindows")]
+    static extern bool ScanWindows(WindowVisitor visitor,IntPtr data);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetForegroundWindow")]
+    static extern IntPtr CurrentFront();
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="IsWindowVisible")]
+    static extern bool VisibleTarget(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowThreadProcessId")]
+    static extern uint WindowOwner(IntPtr h,out int pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowTextW",ExactSpelling=true,CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int WindowCaption(IntPtr h,StringBuilder title,int size);
+    static System.Collections.Generic.HashSet<long> WindowSet(){
+        var result=new System.Collections.Generic.HashSet<long>();
+        ScanWindows(delegate(IntPtr h,IntPtr ignored){
+            if(VisibleTarget(h))result.Add(h.ToInt64());
+            return true;
+        },IntPtr.Zero);
+        return result;
+    }
+    System.Collections.Generic.HashSet<long> beforeChat;
+    bool FocusLinked(){
+        var h=new IntPtr(linkedWindow);
+        int pid;
+        var title=new StringBuilder(1024);
+        return WindowOwner(h,out pid)!=0 && pid==linkedPid && WindowCaption(h,title,title.Capacity)>0 &&
+               title.ToString()==linkedTitle && SetForegroundWindow(h);
+    }
+    void ForgetWindow(){
+        ++linkRevision;linkedWindow=0;linkedPid=0;linkedTitle="";
+    }
+    async void TrackLaunch(System.Collections.Generic.HashSet<long> before,int launchedPid){
+        ForgetWindow();
+        if(before==null)return;
+        int revision=linkRevision,self=System.Diagnostics.Process.GetCurrentProcess().Id;
+        for(int attempt=0;attempt<32;attempt++){
+            await System.Threading.Tasks.Task.Delay(125);
+            if(revision!=linkRevision)return;
+            IntPtr h=CurrentFront();
+            int pid;
+            if(h==IntPtr.Zero || !VisibleTarget(h) || WindowOwner(h,out pid)==0 || pid==self)continue;
+            if(lastTarget=="app" && pid!=launchedPid)continue;
+            if(pid!=launchedPid && before.Contains(h.ToInt64()))continue;
+            var caption=new StringBuilder(1024);
+            if(WindowCaption(h,caption,caption.Capacity)==0)continue;
+            if(pid!=launchedPid && lastTarget!="app" && lastTarget!="file"){
+                try{
+                    using(var proc=System.Diagnostics.Process.GetProcessById(pid)){
+                        string name=proc.ProcessName.ToLowerInvariant();
+                        string expected=lastTarget=="paint"?"mspaint":lastTarget=="taskmanager"?"taskmgr":
+                            lastTarget=="settings"?"systemsettings":lastTarget=="calculator"?"calculator":
+                            lastTarget=="notepad"?"notepad":"explorer";
+                        if(name!=expected && name!=expected+"app" && name!="applicationframehost")continue;
+                    }
+                }catch(Exception){continue;}
+            }
+            if(attempt<1)continue;
+            linkedWindow=h.ToInt64();linkedPid=pid;linkedTitle=caption.ToString();return;
+        }
+    }
     void ResetContext(){
+        ForgetWindow();
         recentGoals.Clear();lastTarget=lastFolder=currentGoal="";
     }
     void RememberGoal(string value){
@@ -128,6 +191,13 @@ sealed partial class Yak {
         string result=L("ui.stopped");
         Mood outcome=Mood.Halt;
         if(readOnlyMode.IsChecked==true)result=L("ui.change_blocked_in_read_only_mode");
+        else if(action==lastTarget && linkedWindow!=0 && VisibleTarget(new IntPtr(linkedWindow))){
+            if(!FocusLinked()){result=L("yak.target");}
+            else{
+            outcome=Mood.Happy;result=String.Format(L("agent.focus"),title);
+            if(!proposed)RememberGoal(input.Text);
+            }
+        }
         else if(askActions.IsChecked!=true || MessageBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
             MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
             try{
@@ -147,12 +217,15 @@ sealed partial class Yak {
                     default:throw new InvalidOperationException();
                 }
                 if(args.Length>0)args="\""+args+"\"";
-                using(var launched=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,args){UseShellExecute=true})){}
+                var before=WindowSet();
+                int launchedPid=0;
+                using(var launched=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,args){UseShellExecute=true})){if(launched!=null)try{launchedPid=launched.Id;}catch(InvalidOperationException){}}
                 lastTarget=action;lastFolder="";
                 if(action=="documents")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 if(action=="pictures")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
                 if(action=="desktop")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if(action=="downloads")lastFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+                TrackLaunch(before,launchedPid);
                 if(!proposed)RememberGoal(input.Text);
                 outcome=Mood.Happy;result=String.Format(L("yak.sent"),title);
             }catch(Exception){outcome=Mood.Sigh;result=String.Format(L("yak.failed"),title);}
@@ -162,6 +235,7 @@ sealed partial class Yak {
         if(outcome==Mood.Happy)RefreshTargets();
     }
     void BeginChat(){
+        beforeChat=WindowSet();
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);

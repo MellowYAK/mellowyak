@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.29
+# Hey Yak · Windows companion · 0.1.0-alpha.30
+
+## Alpha 30 | Cross-application follow-ups
+
+After a launch, capture a visible foreground window, its process and caption. The main chat routes subsequent requests by meaning in the user's language. The structured router separates answers, new launches, desktop operations, registered tools and work in the current window. A repeated launch proposal gets a second interpretation before dispatch. An ambiguous target requires window selection. The existing arithmetic adapter also accepts normalized expressions with matching operands and uses the bound instance when available.
+
+Automatic window tasks can share visible accessibility labels and values with the selected provider, with no automatic screenshot. A routing request can precede the planner and a repeated target can add a clarification call. The existing planner supports selection, toggling, filling empty fields and scrolling. Button invocation rechecks identity and requires an observable UI change. A change alone does not establish completion. Controls without accessible patterns, elevated apps, reused windows and changing captions may require manual selection. New chat resets the binding. Source only, Windows validation pending.
 
 ## Alpha 29 | Calculator repair
 

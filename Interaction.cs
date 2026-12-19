@@ -179,7 +179,7 @@ sealed partial class Yak {
         if(askCloud.IsChecked!=true)return true;
         string fields=L("provider.goal");
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
-        if(mode=="task") fields+=", "+L("provider.controls");
+        if(mode=="task" || (mode=="chat" && linkedWindow!=0 && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true)) fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
         if(mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true && (recentGoals.Count>0 || lastTarget.Length>0))fields+=", "+L("desk.recent");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");

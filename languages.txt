@@ -114,7 +114,7 @@ provider.gemini|Google · Gemini|Google · Gemini
 provider.deepseek|DeepSeek API|DeepSeek API
 provider.model|Model ID|Идентификатор модели
 provider.key|API key|Ключ API
-provider.confirm|Send this request to {0}? Data for this task includes {1}. Up to seven model calls may be billed.|Отправить запрос в {0}? Данные задания: {1}. Возможна оплата до семи запросов.
+provider.confirm|Send this request to {0}? Data for this task includes {1}. Up to nine model calls may be billed.|Отправить запрос в {0}? Данные задания: {1}. Возможна оплата до девяти запросов.
 provider.goal|request text|текст запроса
 provider.controls|visible controls and their values|видимые элементы и их значения
 provider.image|window screenshots|снимки окна
@@ -392,3 +392,7 @@ calc.invoke|Calculator input stopped. Check the display before retrying.|Вво�
 calc.display|Could not verify the calculator display. Check the result before retrying.|Не удалось подтвердить показания калькулятора. Проверьте результат перед повтором.
 desk.driveFailed|Could not open {0}. Check that it is an accessible fixed local drive.|Не удалось открыть {0}. Проверьте доступность локального диска.
 desk.recent|recent chat requests and last target type|последние запросы и тип последнего приложения
+agent.press|Press {0}|Нажать {0}
+agent.focus|Returned to {0}.|Окно снова активно — {0}.
+agent.unknown|The window changed or the action could not be verified. Check it before retrying.|Окно изменилось или действие не удалось подтвердить. Проверьте результат перед повтором.
+agent.incomplete|The request could not be completed. Check the current window and select it if needed.|Не удалось завершить запрос. Проверьте текущее окно и при необходимости выберите его.
