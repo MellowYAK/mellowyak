@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.86
+# Hey Yak · Windows companion · 0.1.0-alpha.87
+
+## Alpha 87 · 2026-12-19 · Stable surprise during mouse movement
+
+Goal: keep the surprised mouth visible while the mouse moves after the configured delay. Base: alpha.86, a8c9aec. Motion.cs detects single-pixel movement, tolerates brief gaps between samples, removes the cursor distance limit, and aligns the timing values with their displayed labels. The existing return delay still controls when the expression clears after motion stops, with a short sampling tolerance. build.cmd passed, including language validation; installation and owner visual acceptance remain pending. Next: run the rebuilt EXE and verify sustained movement and return timing.
 
 ## Alpha 86 · 2026-12-19 · Independent voice setup
 

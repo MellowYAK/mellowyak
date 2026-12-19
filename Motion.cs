@@ -35,8 +35,8 @@ sealed partial class Yak {
     long SleepThreshold(){
         switch(sleepDelay.SelectedIndex){case 0:return Int64.MaxValue;case 2:return 120000;case 3:return 300000;case 4:return 600000;default:return 60000;}
     }
-    long CuriosityThreshold(){return new long[]{400,800,1500,2500}[Math.Max(0,Math.Min(3,curiosityDelay.SelectedIndex))];}
-    long CuriosityReturn(){return new long[]{0,350,750,1500}[Math.Max(0,Math.Min(3,curiosityReturn.SelectedIndex))];}
+    long CuriosityThreshold(){return new long[]{500,1000,1500,2500}[Math.Max(0,Math.Min(3,curiosityDelay.SelectedIndex))];}
+    long CuriosityReturn(){return new long[]{0,500,1000,1500}[Math.Max(0,Math.Min(3,curiosityReturn.SelectedIndex))];}
     void PersonalitySettings(){
         followCursor.IsChecked=turnHead.IsChecked=curiousFace.IsChecked=wakeOnClick.IsChecked=true;
         sleepDelay.ItemsSource=new[]{L("personality.never"),L("personality.one"),L("personality.two"),L("personality.five"),L("personality.ten")};sleepDelay.SelectedIndex=1;
@@ -252,21 +252,21 @@ sealed partial class Yak {
         bool gazeEnabled=(followCursor.IsChecked==true || manualGaze) && classic.IsChecked!=true && !asleep && pet.IsLoaded;
         bool wondering=false;
         if(gazeEnabled){
-            bool moved=lastPointerX!=int.MinValue && Math.Abs(cursor.X-lastPointerX)+Math.Abs(cursor.Y-lastPointerY)>3;
+            bool moved=lastPointerX!=int.MinValue && (cursor.X!=lastPointerX || cursor.Y!=lastPointerY);
             if(moved && now>=curiousBlockedUntil){
                 if(!manualGaze && rest)elapsed.Restart();
-                if(now-pointerMotionAt>260)continuousMotionAt=now;
+                if(now-pointerMotionAt>Math.Max(260,CuriosityReturn()))continuousMotionAt=now;
                 pointerMotionAt=now;
                 if(continuousMotionAt>=0 && now-continuousMotionAt>=CuriosityThreshold())curiousActive=true;
             }
             lastPointerX=cursor.X;lastPointerY=cursor.Y;
-            if(now-pointerMotionAt>CuriosityReturn())curiousActive=false;
+            if(now-pointerMotionAt>Math.Max(260,CuriosityReturn())){curiousActive=false;continuousMotionAt=-1;}
             var center=pet.PointToScreen(new Point(80,70));
             double dx=cursor.X-center.X,dy=cursor.Y-center.Y;
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
-            wondering=!overControls && curiousActive && curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
+            wondering=!overControls && curiousActive && curiousFace.IsChecked==true && rest;
         }else{gazeX*=.82;gazeY*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
         if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
         if(gazeX<-.25)facingSide=-1;

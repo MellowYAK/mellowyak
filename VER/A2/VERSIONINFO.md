@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 87 · 2026-12-19 · Stable surprise during mouse movement
+
+Goal: keep the surprised mouth visible while the mouse moves after the configured delay. Base: alpha.86, a8c9aec. Motion.cs detects single-pixel movement, tolerates brief gaps between samples, removes the cursor distance limit, and aligns the timing values with their displayed labels. The existing return delay still controls when the expression clears after motion stops, with a short sampling tolerance. build.cmd passed, including language validation; installation and owner visual acceptance remain pending. Next: run the rebuilt EXE and verify sustained movement and return timing.
+
 ## Alpha 86 · 2026-12-19 · Voice settings and setup
 
 Goal: microphone monitoring and test plus independent local/API recognition and speech. Base: alpha.85, 0d9ac7e. VoiceOptions.cs, Microphone.cs, speech_runtime.py, setup_speech.py, Companion.cs, Studio.cs, build.cmd and languages.txt implement the route. Windows compilation is the local gate; clean-machine dependencies, model download, live ASR/TTS and owner acceptance remain unverified. Next: owner checks the built EXE and installs selected components into a new HeyYak folder.
