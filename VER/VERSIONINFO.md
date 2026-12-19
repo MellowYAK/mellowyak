@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 60 · 2026-12-19 · Settings mascots and page sizing
+
+Goal: show a distinct yak on each settings section and limit scrolling to content that needs it. Base: alpha.59, f1310b6. settings_yaks.png is a generated transparent six-pose atlas, bundled by build.cmd and cropped by Companion.cs. The image is outside the page scroller; the settings window uses the available screen height and leaves Save visible. VERSION, README.md, PROJECT_HANDOFF.md and A2 stage record advance together. Compiler and Git evidence appear in chat; owner installation and acceptance remain open.
+
 ## Alpha 59 · 2026-12-19 · Dedicated settings window
 
 Goal: address the owner's alpha.58 screenshot findings against the mockups. Base: alpha.58, 2d79edf. Companion.cs separates settings from chat, fixes sidebar and page scrolling, and groups live controls in cards; SetupWizard.cs opens the same window. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. The compiler build and Git result are reported in chat; installed behavior and owner acceptance are open.

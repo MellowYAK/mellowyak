@@ -37,6 +37,7 @@ sealed partial class Yak : Window {
     enum Mood { Rest, Listen, Think, Work, Ask, Happy, Sigh, Halt }
     Mood mood;
     readonly BitmapSource[] frames = new BitmapSource[20];
+    readonly BitmapSource[] settingsYaks=new BitmapSource[6];
     readonly DispatcherTimer clock = new DispatcherTimer(), deadline = new DispatcherTimer();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
@@ -103,6 +104,16 @@ sealed partial class Yak : Window {
             for(int i=0;i<count*count;i++) {
                 var tile=new CroppedBitmap(bmp,new Int32Rect(i%count*n,i/count*n,n,n));
                 tile.Freeze(); frames[start+i]=tile;
+            }
+        }
+    }
+    void SettingsAtlas(){
+        using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("settings_yaks.png")){
+            var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            int width=bmp.PixelWidth/3,height=bmp.PixelHeight/2;
+            for(int i=0;i<settingsYaks.Length;i++){
+                var tile=new CroppedBitmap(bmp,new Int32Rect((i%3)*width,(i/3)*height,width,height));
+                tile.Freeze();settingsYaks[i]=tile;
             }
         }
     }
@@ -188,7 +199,9 @@ sealed partial class Yak : Window {
     void ShowSettings(){
         if(settingsWindow!=null){settingsWindow.Activate();return;}
         settingsPage.Content=null;
-        var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=560,MinWidth=680,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
+        var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=680,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
+        settingsLayout.Height=win.Height-100;
+        win.SizeChanged+=delegate {settingsLayout.Height=Math.Max(380,win.ActualHeight-100);};
         settingsWindow=win;
         settings.Visibility=Visibility.Visible;
         win.Closed+=delegate {settingsWindow=null;settings.Visibility=Visibility.Collapsed;win.Content=null;settingsPage.Content=settingsBody;};
@@ -234,6 +247,7 @@ sealed partial class Yak : Window {
         return new Expander {Header=new TextBlock {Text=L(key),FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952")},Content=content,IsExpanded=expanded,Margin=new Thickness(5,8,5,4)};
     }
     readonly StackPanel safetySettings=new StackPanel();
+    readonly Grid settingsLayout=new Grid();
     void GroupSettings(){
         var providerGroup=new StackPanel();
         var accessGroup=safetySettings;
@@ -273,7 +287,7 @@ sealed partial class Yak : Window {
         var scroller=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,skillsGroup,extraGroup};
         var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.skills","settings.advanced"};
-        var moods=new[]{0,2,4,19,11,8,12};
+        var moods=new[]{0,1,2,3,4,5,5};
         for(int i=0;i<groups.Length;i++){
             var index=i;
             var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(4)};
@@ -290,15 +304,22 @@ sealed partial class Yak : Window {
                 var cell=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
                 panel.Children.Add(cell);
             }
-            panel.Children.Add(new Image {Source=frames[moods[i]],Width=95,Height=95,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,6,0)});
             content.Children.Add(panel);
             var choice=new Button {Content=L(keys[i]),Margin=new Thickness(5,4,5,4),Padding=new Thickness(12,10,12,10),HorizontalContentAlignment=HorizontalAlignment.Left,BorderThickness=new Thickness(0),Background=i==0?Ink("#008F80"):Brushes.Transparent,Foreground=i==0?Brushes.White:Ink("#143952"),FontWeight=FontWeights.SemiBold};
             choice.Click+=delegate {for(int n=0;n<content.Children.Count;n++)((StackPanel)content.Children[n]).Visibility=n==index?Visibility.Visible:Visibility.Collapsed;foreach(Button b in nav.Children){b.Background=b==choice?Ink("#008F80"):Brushes.Transparent;b.Foreground=b==choice?Brushes.White:Ink("#143952");}scroller.ScrollToTop();};
             nav.Children.Add(choice);
         }
-        var layout=new Grid {Height=445,Margin=new Thickness(12,12,12,0)};layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
+        var layout=settingsLayout;layout.Height=520;layout.Margin=new Thickness(12,12,12,0);layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
         scroller.Content=content;
-        Grid.SetColumn(nav,0);Grid.SetColumn(scroller,1);layout.Children.Add(nav);layout.Children.Add(scroller);
+        var right=new Grid();right.RowDefinitions.Add(new RowDefinition());right.RowDefinitions.Add(new RowDefinition {Height=new GridLength(108)});
+        right.Children.Add(scroller);
+        var yak=new Image {Source=settingsYaks[0],Width=104,Height=104,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,12,0)};
+        Grid.SetRow(yak,1);right.Children.Add(yak);
+        for(int i=0;i<nav.Children.Count;i++){
+            var choice=(Button)nav.Children[i];int index=i;
+            choice.Click+=delegate {yak.Source=settingsYaks[moods[index]];};
+        }
+        Grid.SetColumn(nav,0);Grid.SetColumn(right,1);layout.Children.Add(nav);layout.Children.Add(right);
         settings.Children.Insert(0,layout);
     }
     readonly StackPanel settingsBody=new StackPanel();
@@ -467,7 +488,7 @@ sealed partial class Yak : Window {
         Title=L("app.name"); WindowStyle=WindowStyle.None; AllowsTransparency=true; Background=Brushes.Transparent;
         ShowActivated=false; ShowInTaskbar=false; Topmost=true; ResizeMode=ResizeMode.NoResize;
         SizeToContent=SizeToContent.WidthAndHeight; FontFamily=new FontFamily("Segoe UI"); FontSize=14;
-        Atlas("motion.png",4,0); Atlas("mascot.png",2,16);
+        Atlas("motion.png",4,0); Atlas("mascot.png",2,16); SettingsAtlas();
         voice.SelectedValuePath="Id";
         try { voice.ItemsSource=SpeechRecognitionEngine.InstalledRecognizers(); voice.SelectedIndex=0; } catch(Exception) {}
         try {

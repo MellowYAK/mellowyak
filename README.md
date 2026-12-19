@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.59
+# Hey Yak · Windows companion · 0.1.0-alpha.60
+
+## Alpha 60 · 2026-12-19 · Settings mascots and page sizing
+
+All seven settings sections use their own illustrated yak pose from the bundled transparent sprite atlas. The mascot occupies a fixed area below the section content, so it is not clipped by the scroll view. The settings window grows to available desktop height. Short sections fit without content scrolling; longer sections retain scrolling. Save remains visible below the page. Owner visual and runtime acceptance pending.
 
 ## Alpha 59 · 2026-12-19 · Dedicated settings window
 

@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 60 · 2026-12-19 · Settings mascots and page sizing
+
+Goal: correct the clipped settings mascot and unnecessary scrolling shown in the owner's screenshots. Base: alpha.59, f1310b6. Six generated yak poses cover the seven sections, with Skills and Advanced sharing the focused laptop pose. Companion.cs fixes the mascot below the page scroller, sizes the window to the desktop and keeps Save visible. build.cmd embeds the new atlas. Build evidence appears in chat; owner visual and runtime acceptance remain open.
+
 ## Alpha 59 · 2026-12-19 · Dedicated settings window
 
 Goal: correct the alpha.58 settings layout shown in owner screenshots. Base: alpha.58, 2d79edf. A dedicated window separates settings from the chat composer, holds a fixed sidebar and scrollable cards, and keeps existing control handlers. SetupWizard uses the same entry point. Build evidence appears in chat; installation and owner acceptance remain open.
