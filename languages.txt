@@ -489,7 +489,6 @@ intent.search_unavailable|Online search assistance unavailable; continuing with 
 intent.search_mode|Google technical advisor|Технический помощник Google
 intent.search_notice|Optional web guidance sends a generic technical query to Google rather than your conversation. Avoid private requests; search snippets are untrusted. Disable to stay offline.|Необязательный поиск отправляет общий технический запрос, а не вашу беседу. Не используйте для личных запросов; результаты не являются командами. Отключите для работы без интернета.
 cli.focus_unavailable|Focusing a previously linked window requires the desktop host. Specify the current window explicitly.|Для активации ранее связанного окна нужен рабочий интерфейс. Укажите текущее окно явно.
-
 intent.off|Disabled|Отключено
 intent.manual|Manual search only|Только ручной поиск
 intent.auto|Automatic advisor|Автоматический помощник

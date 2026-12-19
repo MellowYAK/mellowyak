@@ -1,6 +1,6 @@
 # Hey Yak source version continuity
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.46.1. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.46.2. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 
@@ -34,3 +34,5 @@ Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.46.1. Base: 0.1.
 - Alpha 32: original MCP milestone — 7bd5539f30521b1e8886fe7c57803d126f35c287.
 
 See PROJECT_HANDOFF.md and MCP.md for exact usage and restrictions. Continue from the first incomplete roadmap requirement; do not restart or recopy completed work.
+
+- Alpha 46.2: removed invalid empty translation row; equivalent static localization validation passes (509 keys). Windows build pending.
