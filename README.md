@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.98
+# Hey Yak · Windows companion · 0.1.0-alpha.99
+
+## Alpha 99 · 2026-12-20 · Gentle listening cue
+
+Goal: replace the harsh system notification reported by the owner with a short, gentle listening cue. Base: alpha.98, 17b33ba. Microphone.cs synthesizes a quiet 120 ms rising tone with a smooth envelope; Companion.cs plays it immediately before capture starts when the existing sound option is enabled. No system volume is changed. Owner requested no additional tests; sound preference and installation remain pending owner acceptance.
 
 ## Alpha 98 · 2026-12-20 · Listening shortcut and start sound
 

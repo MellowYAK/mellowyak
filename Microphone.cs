@@ -26,6 +26,24 @@ static class MicrophoneCapture {
         for(uint id=0;id<waveInGetNumDevs();id++){Caps caps;if(waveInGetDevCaps(id,out caps,(uint)Marshal.SizeOf(typeof(Caps)))==0)result.Add(new Device{Id=id,Name=caps.name});}
         return result.ToArray();
     }
+    public static void PlayListenCue(){
+        const int rate=24000,count=2880;
+        using(var wave=new MemoryStream()){
+            using(var writer=new BinaryWriter(wave,System.Text.Encoding.UTF8,true)){
+                writer.Write(new[]{'R','I','F','F'});writer.Write(36+count*2);writer.Write(new[]{'W','A','V','E'});
+                writer.Write(new[]{'f','m','t',' '});writer.Write(16);writer.Write((short)1);writer.Write((short)1);
+                writer.Write(rate);writer.Write(rate*2);writer.Write((short)2);writer.Write((short)16);
+                writer.Write(new[]{'d','a','t','a'});writer.Write(count*2);
+                for(int i=0;i<count;i++){
+                    double t=(double)i/rate, envelope=Math.Sin(Math.PI*i/(count-1));
+                    double tone=Math.Sin(2*Math.PI*(660*t+550*t*t));
+                    writer.Write((short)(tone*envelope*3500));
+                }
+                writer.Flush();
+            }
+            wave.Position=0;using(var player=new System.Media.SoundPlayer(wave))player.PlaySync();
+        }
+    }
     public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false,Action started=null){
         var format=new Format {tag=1,channels=1,rate=16000,bytesPerSecond=32000,blockAlign=2,bits=16,extra=0};
         var size=(uint)Marshal.SizeOf(typeof(Header));

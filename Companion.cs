@@ -677,7 +677,7 @@ sealed partial class Yak : Window {
         try {
             State(Mood.Listen,L("ui.listening"));
             var gain=microphoneGain.Value;bool playStartSound=listenSound.IsChecked==true;
-            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)System.Media.SystemSounds.Asterisk.Play();}));
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}}));
             if(id!=voiceId)return;
             words=await RecognizeWave(wav);
             if(id!=voiceId)return;

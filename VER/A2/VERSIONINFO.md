@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 99 · 2026-12-20 · Gentle listening cue
+
+Goal: replace the harsh system notification reported by the owner with a short, gentle listening cue. Base: alpha.98, 17b33ba. Microphone.cs synthesizes a quiet 120 ms rising tone with a smooth envelope; Companion.cs plays it immediately before capture starts when the existing sound option is enabled. No system volume is changed. Owner requested no additional tests; sound preference and installation remain pending owner acceptance.
+
 ## Alpha 98 · 2026-12-20 · Listening shortcut and start sound
 
 Goal: start microphone listening using a configurable global shortcut and signal successful microphone start. Base: alpha.97, fa66502. VoiceOptions.cs adds a persistent choice: disabled, Ctrl+Alt+Shift (default) or Ctrl+Alt+Space, plus an optional start sound enabled by default. A lightweight dispatcher timer detects the key chord once per press even while hidden. Microphone.cs invokes the sound only after capture starts. Modifier-only chords can overlap with other shortcuts and are configurable. No additional tests were run at owner request; owner installation and acceptance remain pending.
