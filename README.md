@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.34
+# Hey Yak · Windows companion · 0.1.0-alpha.35
+
+## Alpha 35 | Dedicated Playwright browser
+
+Desktop tools can open a separate visible Microsoft Edge profile, list its tabs, inspect bounded visible DOM controls and text, navigate, fill empty non-sensitive inputs and click freshly observed elements. Snapshot references bind to the exact element handle and page URL, expire after 120 seconds and are invalidated on navigation or mutation. The desktop reviews the selected control and resolved payload before dispatch and rechecks the evidence after review. Credential fields and credential forms are refused; no raw JavaScript, download, public MCP browser control or automatic replay is exposed. Value fill has independent DOM readback; a click merely records dispatch, not a completed goal.
+
+The browser uses Playwright with the installed Edge channel, not the existing user's browser profile or a public CDP endpoint. The optional Windows dependency is in requirements.txt. It uses the warm core's owned job, so the global Stop ends it; it cannot coexist with an owned terminal or stdio process tools in this version. DOM snapshots cover the top-level document, not arbitrary embedded frames, shadow DOM semantics or screenshot grounding. See MCP.md.
+
+Source delivery only. Playwright installation, browser startup, WPF compilation and real site interactions are unverified. Document/OCR/SSH skills, full permission policy, scheduler, voice and complete recovery remain open.
 
 ## Alpha 34 | Warm desktop core and owned terminal
 

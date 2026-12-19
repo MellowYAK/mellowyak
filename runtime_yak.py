@@ -449,7 +449,14 @@ def builtin_tools(desktop=False):
           spec("yak.terminal_start","Start one reviewed long-running shell in the desktop core. Use for builds or servers. Specify an existing absolute local working directory.",{"shell":"string","command":"string","cwd":"string"},["shell","command","cwd"]),
           spec("yak.terminal_read","Read recent bounded output of the owned terminal; omit session for the current terminal.",{"session":"string","offset":"integer"}),
           spec("yak.terminal_write","Send reviewed literal input followed by a newline to the owned terminal; omit session for current.",{"session":"string","text":"string"},["text"]),
-          spec("yak.terminal_stop","Stop the owned terminal and its child process tree; omit session for current.",{"session":"string"})])
+          spec("yak.terminal_stop","Stop the owned terminal and its child process tree; omit session for current.",{"session":"string"}),
+          spec("yak.browser_open","Open a dedicated visible Edge browser profile controlled by Yak, with a reviewed HTTP(S) URL.",{"url":"string"},["url"]),
+          spec("yak.browser_tabs","List tabs in the owned browser.",{}),
+          spec("yak.browser_inspect","Read a bounded snapshot of visible DOM controls and text in an owned browser tab.",{"tab":"string","offset":"integer"}),
+          spec("yak.browser_navigate","Navigate an owned browser tab to the reviewed HTTP(S) URL.",{"tab":"string","url":"string"},["url"]),
+          spec("yak.browser_click","Click a fresh DOM snapshot reference after review; never replay uncertain actions.",{"ref":"string"},["ref"]),
+          spec("yak.browser_fill","Fill an empty non-sensitive DOM input after review.",{"ref":"string","text":"string"},["ref","text"]),
+          spec("yak.browser_close","Close the owned browser and end its desktop core.",{})])
     return {i["name"]:i for i in items}
 
 
@@ -546,6 +553,8 @@ def desktop_tool(req,name,args):
         return run_command(args)
     if name.startswith("yak.terminal_"):
         return terminal_tool(req,name,args)
+    if name.startswith("yak.browser_"):
+        return browser_tool(req,name,args)
     if name=="yak.list_windows":
         import win32gui
         import win32process
@@ -577,6 +586,7 @@ def desktop_tool(req,name,args):
 
 command_job=None
 terminal=None
+browser_lane=None
 retire_core=False
 
 
@@ -587,8 +597,8 @@ def bind_children(terminal_only=False):
     global command_job,retire_core
     if not terminal_only:
         # An unrelated shell or stdio MCP process must not share a terminal job.
-        if terminal is not None:
-            raise ValueError("Stop the owned terminal before starting another child process")
+        if terminal is not None or browser_lane is not None:
+            raise ValueError("Close the owned terminal or browser before starting another child process")
         retire_core=True
     if command_job is not None:
         return
@@ -675,7 +685,7 @@ def terminal_tool(req,name,args):
     if not req.get("_core") or ctypes.windll.shell32.IsUserAnAdmin():
         raise PermissionError("Standard-user desktop core required")
     if name=="yak.terminal_start":
-        if terminal is not None or retire_core or args["shell"] not in {"powershell","cmd"}:
+        if terminal is not None or browser_lane is not None or retire_core or args["shell"] not in {"powershell","cmd"}:
             raise ValueError("Terminal unavailable")
         command=args["command"]
         if not command.strip() or len(command)>20000 or "\x00" in command:
@@ -705,6 +715,205 @@ def terminal_tool(req,name,args):
         retire_core=True
         return text_result(dict(session=terminal.id,status="stop_requested"))
     raise ValueError("Terminal tool")
+
+
+# A dedicated Edge profile keeps browser automation separate from the user's
+# existing browser processes, sessions and windows. No raw JS tool is exposed.
+BROWSER_SELECTOR="button,a[href],input,textarea,select,[role=button],[role=checkbox],[role=tab]"
+BROWSER_DESCRIPTOR=r"""el => {
+ const type=(el.getAttribute('type')||'').toLowerCase();
+ const ac=(el.getAttribute('autocomplete')||'').toLowerCase();
+ const ident=[el.id,el.getAttribute('name'),el.getAttribute('aria-label'),el.getAttribute('placeholder')].join(' ').toLowerCase();
+ const hidden=type==='password'||type==='hidden'||type==='file'||/password|passcode|secret|credit.card|card.number|security.code|otp|token/.test(ident)||/password|one-time-code|cc-|username/.test(ac);
+ const rect=el.getBoundingClientRect();
+ const style=getComputedStyle(el);
+ if(hidden||rect.width<=0||rect.height<=0||style.visibility==='hidden'||style.display==='none'||el.closest('[aria-hidden="true"]')) return null;
+ const label=(el.getAttribute('aria-label')||el.getAttribute('title')||el.getAttribute('placeholder')||el.innerText||'').trim().slice(0,160);
+ const href=el.tagName==='A'?el.getAttribute('href'):null;
+ return {tag:el.tagName.toLowerCase(),type,id:el.id.slice(0,120),name:(el.getAttribute('name')||'').slice(0,120),
+ role:el.getAttribute('role')||'',label,href,disabled:!!el.disabled||el.getAttribute('aria-disabled')==='true',
+ empty:typeof el.value==='string'?el.value==='':null,checked:typeof el.checked==='boolean'?el.checked:null};
+}"""
+
+
+def web_url(url):
+    from urllib.parse import urlsplit
+    parsed=urlsplit(url)
+    if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.username or parsed.password or len(url)>2048:
+        raise ValueError("HTTP(S) URL required")
+    return url
+
+
+def public_url(url):
+    from urllib.parse import urlsplit,urlunsplit
+    p=urlsplit(url)
+    return urlunsplit((p.scheme,p.netloc,p.path,"","")) if p.scheme in ("http","https") else p.scheme+":"
+
+
+class BrowserLane:
+    def __init__(self):
+        from playwright.sync_api import sync_playwright
+        root=workspace().parent.parent/"browser-profile"
+        root.mkdir(exist_ok=True)
+        if root.resolve()!=root:
+            raise ValueError("Browser profile")
+        bind_children(terminal_only=True)
+        self.driver=sync_playwright().start()
+        try:
+            self.context=self.driver.chromium.launch_persistent_context(str(root),channel="msedge",headless=False,
+                accept_downloads=False,timeout=20000,env=shell_environment())
+        except Exception:
+            self.driver.stop()
+            raise
+        self.context.set_default_timeout(5000)
+        self.refs={}
+        self.tabs={}
+        self.current=None
+
+    def inventory(self):
+        pages=self.context.pages
+        self.tabs={k:v for k,v in self.tabs.items() if v in pages}
+        for page in pages:
+            if page not in self.tabs.values():
+                self.tabs[uuid.uuid4().hex[:12]]=page
+        return [dict(tab=key,url=public_url(page.url),title=page.title()[:160]) for key,page in self.tabs.items()]
+
+    def page(self,tab=None):
+        self.inventory()
+        if tab is not None:
+            if tab not in self.tabs:
+                raise ValueError("Browser tab")
+            self.current=tab
+        if self.current not in self.tabs:
+            if len(self.tabs)!=1:
+                raise ValueError("Select a browser tab")
+            self.current=next(iter(self.tabs))
+        return self.tabs[self.current]
+
+    def inspect(self,tab=None,offset=0):
+        from urllib.parse import urljoin
+        if not 0<=offset<=2000:
+            raise ValueError("DOM offset")
+        page=self.page(tab)
+        web_url(page.url)
+        url=page.url
+        self.refs={}
+        locator=page.locator(BROWSER_SELECTOR)
+        rows=[]
+        total=min(locator.count(),2000)
+        stop=min(total,offset+10)
+        for index in range(offset,stop):
+            try:
+                el=locator.nth(index).element_handle(timeout=1000)
+                desc=el.evaluate(BROWSER_DESCRIPTOR)
+                if desc is None:
+                    continue
+                # Reference binds to this exact live element, not a later index.
+                ref=uuid.uuid4().hex[:16]
+                self.refs[ref]=(page,url,el,desc,time.monotonic())
+                display=dict(desc)
+                if display["href"]:
+                    display["href"]=public_url(urljoin(url,display["href"]))[:180]
+                rows.append(dict(ref=ref,**display))
+            except Exception:
+                continue
+        # Walk only bounded visible text nodes and omit editable/password content.
+        text=page.evaluate(r"""() => {
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let out='',n,iterations=0;
+ while((n=w.nextNode())&&iterations++<1500&&out.length<1000){
+   const e=n.parentElement;
+   if(!e||e.closest('script,style,input,textarea,[contenteditable],[aria-hidden="true"]'))continue;
+   if(e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden')out+=' '+n.textContent.trim().slice(0,500);
+ }
+ return out.slice(0,1000);
+}""")
+        if page.url!=url:
+            self.refs={}
+            raise ValueError("Page changed")
+        return dict(tab=self.current,url=public_url(url),controls=rows,text=text,next_offset=stop if stop<total else None)
+
+    def checked(self,ref):
+        page,url,el,desc,stamp=self.refs[ref]
+        if page.is_closed() or page.url!=url or time.monotonic()-stamp>120 or el.evaluate(BROWSER_DESCRIPTOR)!=desc or desc["disabled"]:
+            raise ValueError("Stale browser reference")
+        return page,el,desc
+
+    def preview(self,name,args):
+        page,el,desc=self.checked(args["ref"])
+        if name=="yak.browser_fill":
+            if desc["tag"] not in ("input","textarea") or desc["type"] not in ("","text","search","url","tel","email","number") or not desc["empty"]:
+                raise ValueError("Non-empty or unsupported field")
+            if not args["text"] or len(args["text"])>1000:
+                raise ValueError("Input")
+        else:
+            # Disallow credential form submission, and expose ordinary form
+            # values only in the on-device review, never in model observations.
+            form=el.evaluate(r"""el => {
+ const f=el.form||el.closest('form');
+ if(!f)return [];
+ const fields=Array.from(f.elements);
+ if(fields.some(x=>x.type==='password'||x.type==='file'||/cc-|password|one-time-code|username/.test(x.autocomplete||'')))return null;
+ const visible=fields.filter(x=>x.name&&!x.disabled&&x.type!=='hidden'&&x.type!=='submit');
+ if(visible.length>25||visible.some(x=>String(x.value||'').length>500))return null;
+ return visible.map(x=>[x.name,String(x.value||'')]);
+}""")
+            if form is None:
+                raise ValueError("Credential form")
+            desc=dict(desc,form=form)
+        return dict(url=public_url(page.url),control=desc,arguments=args)
+
+    def action(self,name,args):
+        page,el,desc=self.checked(args["ref"])
+        before=page.url
+        self.refs={}
+        if name=="yak.browser_fill":
+            if not desc["empty"] or desc["tag"] not in ("input","textarea") or desc["type"] not in ("","text","search","url","tel","email","number"):
+                raise ValueError("Field changed")
+            el.fill(args["text"])
+            if el.input_value()!=args["text"]:
+                raise RuntimeError("DOM value not verified")
+            return dict(status="verified_value",url=public_url(page.url))
+        el.click()
+        # The dispatch itself is not proof of a purchase, submission or goal.
+        return dict(status="dispatched",navigation_changed=page.url!=before,url=public_url(page.url))
+
+
+def browser_tool(req,name,args):
+    import ctypes
+    import __main__
+    global browser_lane,retire_core
+    if not req.get("_core") or ctypes.windll.shell32.IsUserAnAdmin():
+        raise PermissionError("Standard-user desktop core required")
+    __main__.session_gate()
+    if name=="yak.browser_open":
+        web_url(args["url"])
+        if browser_lane is not None or terminal is not None or retire_core:
+            raise ValueError("Browser unavailable")
+        browser_lane=BrowserLane()
+        page=browser_lane.context.pages[0] if browser_lane.context.pages else browser_lane.context.new_page()
+        page.goto(args["url"],wait_until="domcontentloaded",timeout=20000)
+        return text_result(dict(tabs=browser_lane.inventory(),url=public_url(page.url)))
+    if browser_lane is None:
+        raise ValueError("Open Yak browser first")
+    if name=="yak.browser_tabs":
+        return text_result(browser_lane.inventory())
+    if name=="yak.browser_inspect":
+        return text_result(browser_lane.inspect(args.get("tab"),args.get("offset",0)))
+    if name=="yak.browser_navigate":
+        page=browser_lane.page(args.get("tab"))
+        browser_lane.refs={}
+        page.goto(web_url(args["url"]),wait_until="domcontentloaded",timeout=20000)
+        return text_result(dict(url=public_url(page.url)))
+    if name in ("yak.browser_click","yak.browser_fill"):
+        return text_result(browser_lane.action(name,args))
+    if name=="yak.browser_close":
+        browser_lane.context.close()
+        browser_lane.driver.stop()
+        browser_lane=None
+        retire_core=True
+        return text_result(dict(status="closed"))
+    raise ValueError("Browser tool")
 
 
 def run_command(args):
@@ -822,7 +1031,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.34"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.35"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -859,7 +1068,7 @@ def remote_catalog(req=None,published=False):
         entries[""]={"port":int(req["port"])}
     output={}
     for alias,entry in entries.items():
-        if terminal is not None and "command" in entry:
+        if (terminal is not None or browser_lane is not None) and "command" in entry:
             continue
         if published and not entry.get("publish"):
             continue
@@ -910,7 +1119,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.34"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.35"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -1072,12 +1281,18 @@ def mcp(req,method,params,emit,read):
         skill_id(args["name"])
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
-    review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop")
+    review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
+                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close")
+    browser_preview=None
+    if name in ("yak.browser_click","yak.browser_fill"):
+        if browser_lane is None:
+            raise ValueError("Open Yak browser first")
+        browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save")
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
-            detail=name+"\n"+json.dumps(args,ensure_ascii=False,indent=2)
+            detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
         elif skill_write:
@@ -1103,11 +1318,18 @@ def mcp(req,method,params,emit,read):
     elif name in builtin_tools():
         result=workspace_call(name,args)
     else:
+        if browser_preview is not None:
+            try:
+                if browser_lane.preview(name,args)!=browser_preview:
+                    raise ValueError("Browser review changed")
+            except Exception:
+                log_effect(token,"MCP","cancelled")
+                raise
         result=desktop_tool(req,name,args)
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.
-        log_effect(token,"MCP","server error" if result.get("isError") else "verified" if name=="yak.skill_run" else "server replied")
+        log_effect(token,"MCP","server error" if result.get("isError") else "verified" if name in ("yak.skill_run","yak.browser_fill") else "server replied")
         emit("receipt","MCP")
     if result.get("isError"):
         raise RuntimeError("Tool error")
