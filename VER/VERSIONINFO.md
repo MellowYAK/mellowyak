@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 68 · 2026-12-19 · Correct desktop face overlays
+
+Goal: remove the visible eye dots and thinking-paw ghost reported in alpha.67. Base: alpha.67, 2bca8bf. Motion.cs keeps the illustrated base eyes, stops drawing synthetic pupils, and avoids blending the thinking face into idle curiosity. Pointer turn and a small curious lift remain. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat. Owner installation and visual acceptance remain pending; independent eye motion is open.
+
 ## Alpha 67 · 2026-12-19 · Brain roles and scene continuity
 
 Goal: organize Brain settings and connect main conversation to specialized vision, image, video and story models while preserving visual composition through corrections. Base: alpha.66, 37f9cca. Chat.cs and Companion.cs add six focused tabs and persisted role choices. worker.py routes vision and story requests; runtime_yak.py filters vision catalogs and anchors continued visual scenes. Motion.cs shrinks pupil overlays. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence is reported in chat. Owner installation and runtime acceptance remain open.

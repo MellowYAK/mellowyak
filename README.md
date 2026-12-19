@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.67
+# Hey Yak · Windows companion · 0.1.0-alpha.68
+
+## Alpha 68 · 2026-12-19 · Clean desktop expression
+
+The desktop yak keeps the original illustrated eyes during idle and pointer tracking. The cursor no longer draws misplaced pupil dots, and proximity no longer blends the thinking pose and its paw into the resting face. Pointer movement still turns the yak gently, while curiosity adds a small lift. Owner visual and runtime acceptance pending.
 
 ## Alpha 67 · 2026-12-19 · Brain roles and coherent scenes
 

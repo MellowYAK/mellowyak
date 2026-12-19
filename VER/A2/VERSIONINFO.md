@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 68 · 2026-12-19 · Clean desktop eyes
+
+Goal: correct alpha.67 screenshots where synthetic pupils sit outside the illustrated eyes and the thinking hand appears during idle. Base: alpha.67, 2bca8bf. Motion.cs removes synthetic gaze eyes and limits the thinking-face overlay to active moods. The illustrated eyes stay intact while pointer attention uses a bounded turn and curiosity lift. Compiler evidence appears in chat. Owner visual acceptance and independent eye articulation remain open.
+
 ## Alpha 67 · 2026-12-19 · Specialized brain roles
 
 Goal: make Brain settings readable and support separate vision, image, video and story models with the main brain coordinating requests. Base: alpha.66, 37f9cca. Six Brain tabs separate the main connection from the local model and role choices. Vision catalogs filter image-input models; continued media prompts retain an original scene anchor for corrections. Motion.cs removes oversized white eye overlays. Compiler evidence appears in chat. Owner visual, paid generation and runtime acceptance remain open.
