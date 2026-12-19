@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 79 · 2026-12-19 · Highlight gaze
+
+Goal: return visible pointer gaze without a duplicate pupil layer and make manual gaze controls work for every pose preview. Base: alpha.78, 3ebb71b. Motion.cs uses clipped moving highlights and extends pose turning in the lab. Compiler evidence appears in chat. Owner acceptance remains pending.
+
 ## Alpha 78 · 2026-12-19 · Coherent mascot previews
 
 Goal: remove illustrated face seams and make Animation lab Live follow the pointer. Base: alpha.77, 0da1f54. Motion.cs selects whole artwork poses and allows two-axis manual gaze only for selected poses. The curious mouth moves below the nose. Compiler evidence appears in chat; owner visual acceptance remains pending.

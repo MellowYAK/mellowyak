@@ -60,7 +60,7 @@ sealed partial class Yak {
         labGaze=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,IsEnabled=false,Margin=new Thickness(0,0,0,6)};body.Children.Add(labGaze);
         body.Children.Add(new TextBlock {Text=L("animation.gaze_vertical")});
         labGazeY=new Slider {Minimum=-1,Maximum=1,Value=0,TickFrequency=.25,IsEnabled=false,Margin=new Thickness(0,0,0,10)};body.Children.Add(labGazeY);
-        labEyes=Option("animation.eyes");labEyes.IsChecked=false;body.Children.Add(labEyes);
+        labEyes=Option("animation.eyes");labEyes.IsChecked=true;body.Children.Add(labEyes);
         labMouth=Option("animation.mouth");body.Children.Add(labMouth);
         labSleep=Option("animation.sleep");body.Children.Add(labSleep);
         labReadout=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,12,4,0)};body.Children.Add(labReadout);
@@ -121,9 +121,9 @@ sealed partial class Yak {
         eyeBounds.Children.Add(new EllipseGeometry(new Rect(95,50,12,14)));
         gazeEyes.Clip=eyeBounds;
         for(int i=0;i<2;i++){
-            double x=i==0?70:97;
-            var iris=new Ellipse {Width=4,Height=5,Fill=Ink("#261B17"),Opacity=.56,RenderTransform=pupilShift[i]};
-            Place(iris,x+2,54);gazeEyes.Children.Add(iris);
+            double x=i==0?73:100;
+            var highlight=new Ellipse {Width=2,Height=2,Fill=Brushes.White,Opacity=.76,RenderTransform=pupilShift[i]};
+            Place(highlight,x,54);gazeEyes.Children.Add(highlight);
         }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
@@ -238,11 +238,12 @@ sealed partial class Yak {
         if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;}
         if(gazeX<-.25)facingSide=-1;
         else if(gazeX>.25)facingSide=1;
-        facing.ScaleX=gazeEnabled && rest && turnHead.IsChecked==true?facingSide:1;
+        bool attending=rest || manualGaze;
+        facing.ScaleX=gazeEnabled && attending && turnHead.IsChecked==true?facingSide:1;
         for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.2*gazeX*facing.ScaleX;pupilShift[i].Y=1.6*gazeY;}
-        gazeEyes.Visibility=gazeEnabled && rest && animationLab!=null && labEyes.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
-        if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
-        gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && rest?-4*gazeX:0;
+        gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
+        if(gazeEnabled && turnHead.IsChecked==true && !reduced && attending)angle+=5*gazeX;
+        gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && attending?-4*gazeX:0;
         if(wondering && !reduced)rise+=1.5;
         int illustratedPose=asleep?7:shownMood==Mood.Happy?4:shownMood==Mood.Think || shownMood==Mood.Work || shownMood==Mood.Ask?5:shownMood==Mood.Sigh || shownMood==Mood.Halt?6:0;
         pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[illustratedPose];

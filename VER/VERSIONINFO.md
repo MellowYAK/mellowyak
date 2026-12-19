@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 79 · 2026-12-19 · Natural eye highlights
+
+Goal: show pointer attention without the synthetic eye blobs and make manual lab gaze affect selected poses. Base: alpha.78, 3ebb71b. Motion.cs uses moving highlights in the original eyes and applies lab turn controls across poses. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 78 · 2026-12-19 · Coherent poses and live gaze
 
 Goal: eliminate cross-pose face artifacts and restore cursor tracking in the lab's Live setting. Base: alpha.77, 0da1f54. Motion.cs uses complete raster poses and separates Live pointer gaze from manual horizontal and vertical controls. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.

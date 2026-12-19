@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.78
+# Hey Yak · Windows companion · 0.1.0-alpha.79
+
+## Alpha 79 · 2026-12-19 · Illustrated eye highlights
+
+Pointer gaze moves only tiny highlights inside the original illustrated eyes, avoiding a second set of pupils. Animation lab manual gaze now turns any selected pose as well as Rest. Owner visual acceptance pending.
 
 ## Alpha 78 · 2026-12-19 · Coherent pose previews
 
