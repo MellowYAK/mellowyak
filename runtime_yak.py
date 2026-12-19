@@ -5632,6 +5632,22 @@ def utility(req,emit,read):
                 raise ValueError()
             return json.dumps([dict(id=i,goal=g,reply=a) for i,g,a in c.execute(
                 "SELECT id,goal,answer FROM turns ORDER BY id DESC LIMIT 100")],ensure_ascii=False)
+    if mode=="chatHistory":
+        conversations=[]
+        with db() as c:
+            ids=c.execute("SELECT conversation,MAX(id) FROM agent_events WHERE kind IN ('user','terminal') GROUP BY conversation ORDER BY MAX(id) DESC LIMIT 80").fetchall()
+            for conv,_ in ids:
+                entries=[]
+                for stamp,kind,payload in c.execute("SELECT stamp,kind,payload FROM agent_events WHERE conversation=? AND kind IN ('user','terminal') ORDER BY id LIMIT 160",(conv,)):
+                    try:detail=json.loads(payload)
+                    except (TypeError,ValueError):continue
+                    body=detail.get("text","")
+                    if not isinstance(body,str) or not body.strip():continue
+                    entries.append(dict(role=kind,text=body[:16000],stamp=stamp))
+                if entries:
+                    first=next((e["text"] for e in entries if e["role"]=="user"),entries[0]["text"])
+                    conversations.append(dict(id=conv,title=first[:140],preview=entries[-1]["text"][:240],stamp=entries[-1]["stamp"],entries=entries))
+        return json.dumps(conversations,ensure_ascii=False)
     if mode=="history":
         with db() as c:
             turns=c.execute("SELECT goal,answer FROM turns ORDER BY id DESC LIMIT 20").fetchall()

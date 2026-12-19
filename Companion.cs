@@ -558,6 +558,7 @@ sealed partial class Yak : Window {
         head.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49"),Width=166,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)});
         toolsButton=Add(head,L("desktop.tools"),delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});
         Icon(toolsButton,"glyph.tools","issue.activity");
+        Icon(Add(head,L("ui.history"),Archive),"glyph.history","ui.history");
         gear=Add(head,L("ui.settings"),delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});
         Icon(gear,"glyph.settings","ui.settings");
         Icon(Add(head,L("app.collapse"),delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","app.collapse");

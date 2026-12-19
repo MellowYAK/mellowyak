@@ -536,6 +536,10 @@ glyph.tray||
 glyph.stop||
 glyph.back||
 glyph.direction||
+glyph.history||
+history.you|You|Вы
+history.yak|Hey Yak|Hey Yak
+history.empty|No saved conversations yet. New chats will appear here after the first message.|Сохранённых бесед пока нет. Новые беседы появятся здесь после первого сообщения.
 compose.shortcut|Ctrl+Enter|Ctrl+Enter
 speed.wait|Waiting for the model · call {0}|Жду ответ модели · запрос {0}
 speed.clock|{0} / {1} s|{0} / {1} с

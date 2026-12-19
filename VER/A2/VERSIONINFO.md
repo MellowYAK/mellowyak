@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 84 · 2026-12-19 · Local conversation history
+
+Goal: browse grouped chat history from the application with previews. Base: alpha.83, 13cec32. runtime_yak.py reads bounded agent_events dialogue; Chat.cs presents grouped conversations; Companion.cs adds access in chat toolbar. Compiler and owner acceptance pending.
+
 ## Alpha 83 · 2026-12-19 · Tracking eye blink
 
 Goal: blink the animated eyes without reverting to the old dark artwork. Base: alpha.82, 432bfc1. Motion.cs uses per-eye vertical transforms for a short single or double blink. Compiler and owner runtime acceptance pending.

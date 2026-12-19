@@ -298,8 +298,67 @@ sealed partial class Yak {
         public string reply {get;set;}
         public string source {get;set;}
     }
+    public sealed class HistoryEntry {
+        public string role {get;set;}
+        public string text {get;set;}
+        public double stamp {get;set;}
+    }
+    public sealed class HistoryConversation {
+        public string id {get;set;}
+        public string title {get;set;}
+        public string preview {get;set;}
+        public double stamp {get;set;}
+        public HistoryEntry[] entries {get;set;}
+    }
     readonly CheckBox useNotes=Option("notes.use");
-    void Archive(){ManageArchive(false);}
+    void Archive(){ShowChatHistory();}
+    void ShowChatHistory(){
+        if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
+        StopWake();showingSetup=true;
+        var win=new Window {Owner=this,Title=L("ui.history"),Width=790,Height=590,MinWidth=620,MinHeight=430,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
+        var root=new DockPanel {Margin=new Thickness(16)};win.Content=root;
+        var heading=new TextBlock {Text=L("ui.history"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("#143952"),Margin=new Thickness(2,0,0,12)};
+        DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
+        var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(270)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});root.Children.Add(columns);
+        var list=new ListBox {Background=Brushes.Transparent,BorderThickness=new Thickness(0),Margin=new Thickness(0,0,12,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        Grid.SetColumn(list,0);columns.Children.Add(list);
+        var previewPanel=new StackPanel {Margin=new Thickness(8)};
+        var previewScroll=new ScrollViewer {Content=previewPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.White};
+        var previewBorder=new Border {Background=Brushes.White,BorderBrush=Ink("#D4E4E9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=previewScroll};
+        Grid.SetColumn(previewBorder,1);columns.Children.Add(previewBorder);
+        Action<HistoryConversation> show=delegate(HistoryConversation selected){
+            previewPanel.Children.Clear();
+            if(selected==null)return;
+            previewPanel.Children.Add(new TextBlock {Text=selected.title,FontSize=18,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,12)});
+            foreach(var entry in selected.entries ?? new HistoryEntry[0]){
+                bool user=entry.role=="user";
+                var message=new StackPanel {Margin=new Thickness(10)};
+                message.Children.Add(new TextBlock {Text=L(user?"history.you":"history.yak"),FontWeight=FontWeights.Bold,Foreground=Ink("#075B55"),Margin=new Thickness(0,0,0,5)});
+                message.Children.Add(new TextBlock {Text=entry.text,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#193747")});
+                previewPanel.Children.Add(new Border {Child=message,Background=Ink(user?"#E7F5F2":"#F2F7FA"),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,9)});
+            }
+            previewScroll.ScrollToTop();
+        };
+        list.SelectionChanged+=delegate {var item=list.SelectedItem as ListBoxItem;show(item==null?null:item.Tag as HistoryConversation);};
+        win.Loaded+=async delegate {
+            previewPanel.Children.Add(new TextBlock {Text=L("task.wait"),Margin=new Thickness(12)});
+            try{
+                var raw=await SetupJob(PythonPath(),new {strings=labels,mode="chatHistory"},new TextBlock());
+                var rows=json.Deserialize<HistoryConversation[]>(raw);
+                previewPanel.Children.Clear();
+                if(rows==null || rows.Length==0){previewPanel.Children.Add(new TextBlock {Text=L("history.empty"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12)});return;}
+                foreach(var row in rows){
+                    var card=new StackPanel {Margin=new Thickness(10)};
+                    card.Children.Add(new TextBlock {Text=row.title,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=42,Foreground=Ink("#143952")});
+                    card.Children.Add(new TextBlock {Text=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("g"),FontSize=11,Foreground=Ink("#527481"),Margin=new Thickness(0,5,0,3)});
+                    card.Children.Add(new TextBlock {Text=row.preview,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=36,Foreground=Ink("#3F5862")});
+                    list.Items.Add(new ListBoxItem {Content=new Border {Child=card,Background=Brushes.White,BorderBrush=Ink("#D4E4E9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,8)},Tag=row,Padding=new Thickness(0),BorderThickness=new Thickness(0),Background=Brushes.Transparent});
+                }
+                list.SelectedIndex=0;
+            }catch(Exception){previewPanel.Children.Clear();previewPanel.Children.Add(new TextBlock {Text=L("chat.failed"),Margin=new Thickness(12)});}
+        };
+        try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
+    }
     void ManageArchive(bool notes){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         var python=PythonPath();

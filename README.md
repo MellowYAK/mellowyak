@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.83
+# Hey Yak · Windows companion · 0.1.0-alpha.84
+
+## Alpha 84 · 2026-12-19 · Conversation history browser
+
+The chat toolbar and Memory settings open a conversation history browser. Conversations are grouped, ordered by recent activity, and displayed with a title, timestamp, short preview, and full local dialogue. The existing saved-turn storage remains separate. Owner runtime acceptance remains pending.
 
 ## Alpha 83 · 2026-12-19 · Blinking tracking eyes
 

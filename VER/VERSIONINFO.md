@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 84 · 2026-12-19 · Conversation history browser
+
+Goal: expose saved local conversations with previews and complete dialogue. Base: alpha.83, 13cec32. Chat.cs, Companion.cs, runtime_yak.py, languages.txt and version records updated. Windows build and owner acceptance pending; legacy turns lack conversation IDs.
+
 ## Alpha 83 · 2026-12-19 · Blinking tracking eyes
 
 Goal: add eyelid motion to the illustrated gaze layer. Base: alpha.82, 432bfc1. Motion.cs and version records updated. Windows build and owner acceptance pending.
