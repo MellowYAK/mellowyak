@@ -12,8 +12,11 @@ using Forms=System.Windows.Forms;
 sealed partial class Yak {
     readonly Stopwatch motionTime=Stopwatch.StartNew();
     readonly RotateTransform lean=new RotateTransform();
+    readonly SkewTransform gazeTurn=new SkewTransform();
     readonly TranslateTransform lift=new TranslateTransform();
     readonly TranslateTransform stroll=new TranslateTransform();
+    readonly Canvas gazeEyes=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false};
+    readonly TranslateTransform[] pupilShift={new TranslateTransform(),new TranslateTransform()};
     readonly CheckBox followCursor=Option("personality.follow"),turnHead=Option("personality.turn"),curiousFace=Option("personality.curious"),wakeOnClick=Option("personality.wake");
     readonly ComboBox sleepDelay=new ComboBox {Margin=new Thickness(4)};
     readonly Slider idleEnergy=new Slider {Minimum=0,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
@@ -57,7 +60,7 @@ sealed partial class Yak {
     Grid Stage(){
         var stage=new Grid {Width=160,Height=176,RenderTransform=stroll};
         var group=new TransformGroup();
-        group.Children.Add(breath);group.Children.Add(lean);group.Children.Add(lift);
+        group.Children.Add(breath);group.Children.Add(gazeTurn);group.Children.Add(lean);group.Children.Add(lift);
         pet.RenderTransform=group;
         petFace.RenderTransform=group;
         petFace.RenderTransformOrigin=pet.RenderTransformOrigin;
@@ -72,11 +75,23 @@ sealed partial class Yak {
         faceMask.GradientStops.Add(new GradientStop(Colors.Transparent,1));
         petFace.OpacityMask=faceMask;
         petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
+        gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
+        var eyeBounds=new GeometryGroup();
+        eyeBounds.Children.Add(new EllipseGeometry(new Rect(68,50,12,14)));
+        eyeBounds.Children.Add(new EllipseGeometry(new Rect(95,50,12,14)));
+        gazeEyes.Clip=eyeBounds;
+        for(int i=0;i<2;i++){
+            double x=i==0?72:99;
+            var iris=new Ellipse {Width=4,Height=5,Fill=Ink("#261B17"),Opacity=.78,RenderTransform=pupilShift[i]};
+            Place(iris,x,55);gazeEyes.Children.Add(iris);
+            var gleam=new Ellipse {Width=2,Height=2,Fill=Brushes.White,Opacity=.75,RenderTransform=pupilShift[i]};
+            Place(gleam,x+1,55);gazeEyes.Children.Add(gleam);
+        }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
         stage.Children.Add(shadow);BuildRig();
         rig.RenderTransformOrigin=new Point(.5,1);rig.RenderTransform=group;
-        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(petEyes);stage.Children.Add(petMouth);
+        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(gazeEyes);stage.Children.Add(petEyes);stage.Children.Add(petMouth);
         stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
@@ -177,7 +192,10 @@ sealed partial class Yak {
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
             wondering=curiousFace.IsChecked==true && rest && Math.Abs(local.X-80)<260 && Math.Abs(local.Y-70)<210;
         }else{gazeX*=.82;gazeY*=.82;}
+        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.4*gazeX;pupilShift[i].Y=1.8*gazeY;}
+        gazeEyes.Visibility=gazeEnabled && rest?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
+        gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && rest?-4*gazeX:0;
         if(wondering && !reduced)rise+=1.5;
         pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[asleep?7:0];
         double syllable=speakingNow?Math.Max(0,1-(now-syllableAt)/190.0):0;

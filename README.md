@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.68
+# Hey Yak · Windows companion · 0.1.0-alpha.69
+
+## Alpha 69 · 2026-12-19 · Directional cursor gaze
+
+The illustrated yak tracks the pointer with small pupils confined to the actual eyes in its normalized artwork. A gentle shear and turn aim the body toward the pointer on either side of the desktop, while the idle face remains the original illustration. Owner visual acceptance pending.
 
 ## Alpha 68 · 2026-12-19 · Clean desktop expression
 

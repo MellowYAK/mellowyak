@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 69 · 2026-12-19 · Directional cursor gaze
+
+Goal: aim the yak's eyes and body at the actual pointer on either side of the screen. Base: alpha.68, 73fbe82. Motion.cs maps pupils to the illustrated eye centers, clips the overlay to both eyes, and adds a small pointer-driven shear and turn. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 68 · 2026-12-19 · Correct desktop face overlays
 
 Goal: remove the visible eye dots and thinking-paw ghost reported in alpha.67. Base: alpha.67, 2bca8bf. Motion.cs keeps the illustrated base eyes, stops drawing synthetic pupils, and avoids blending the thinking face into idle curiosity. Pointer turn and a small curious lift remain. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat. Owner installation and visual acceptance remain pending; independent eye motion is open.

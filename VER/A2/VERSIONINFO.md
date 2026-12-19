@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 69 · 2026-12-19 · Directed attention
+
+Goal: address the owner's alpha.68 screenshot where cursor attention is absent or points the wrong way. Base: alpha.68, 73fbe82. Motion.cs constrains moving pupils to the mapped eye regions and combines the gaze with a bounded turn and shear toward the pointer. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 68 · 2026-12-19 · Clean desktop eyes
 
 Goal: correct alpha.67 screenshots where synthetic pupils sit outside the illustrated eyes and the thinking hand appears during idle. Base: alpha.67, 2bca8bf. Motion.cs removes synthetic gaze eyes and limits the thinking-face overlay to active moods. The illustrated eyes stay intact while pointer attention uses a bounded turn and curiosity lift. Compiler evidence appears in chat. Owner visual acceptance and independent eye articulation remain open.
