@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 74 · 2026-12-19 · Live lab preview
+
+Goal: show the mascot in the Animation lab after observing controls without a visual preview in alpha.73. Base: alpha.73, 7fe4be2. Motion.cs uses a VisualBrush of the live stage in the lab and enlarges the window. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner visual acceptance remains pending.
+
 ## Alpha 73 · 2026-12-19 · Direct lab entry
 
 Goal: expose the Animation lab to desktop inspection tools without relying on the transparent companion window. Base: alpha.72, 22d43c2. Companion.cs supports `--animation-lab` at startup. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat; owner acceptance remains pending.

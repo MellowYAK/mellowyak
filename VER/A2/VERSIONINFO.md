@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 74 · 2026-12-19 · Lab mascot preview
+
+Goal: show the same live mascot visual inside the local animation tool, not only its controls. Base: alpha.73, 7fe4be2. Motion.cs adds a VisualBrush preview of the live stage. Compiler evidence appears in chat; visual inspection and owner acceptance remain pending.
+
 ## Alpha 73 · 2026-12-19 · Direct animation preview
 
 Goal: enable direct opening of the local lab for visual troubleshooting. Base: alpha.72, 22d43c2. Companion.cs opens Animation lab after first rendering when launched with `--animation-lab`. Compiler evidence appears in chat. Owner visual acceptance remains pending.

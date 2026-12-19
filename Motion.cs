@@ -19,6 +19,7 @@ sealed partial class Yak {
     readonly Canvas gazeEyes=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false};
     readonly TranslateTransform[] pupilShift={new TranslateTransform(),new TranslateTransform()};
     Window animationLab;
+    Grid animationStage;
     ComboBox labPose;
     Slider labGaze;
     CheckBox labSleep,labMouth,labEyes;
@@ -45,10 +46,13 @@ sealed partial class Yak {
     }
     void OpenAnimationLab(){
         if(animationLab!=null){animationLab.Activate();return;}
-        var win=new Window {Title=L("animation.lab"),Owner=this,Width=450,Height=480,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD")};
+        var win=new Window {Title=L("animation.lab"),Owner=this,Width=450,Height=690,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD")};
         animationLab=win;
         var body=new StackPanel {Margin=new Thickness(16)};win.Content=body;
         body.Children.Add(new TextBlock {Text=L("animation.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
+        var preview=new Border {Width=240,Height=220,Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12)};
+        preview.Child=new Rectangle {Fill=new VisualBrush(animationStage){Stretch=Stretch.Uniform}};
+        body.Children.Add(preview);
         labPose=new ComboBox {ItemsSource=new[]{L("animation.live"),L("animation.rest"),L("animation.listen"),L("animation.think"),L("animation.work"),L("animation.ask"),L("animation.happy"),L("animation.sigh"),L("animation.halt")},SelectedIndex=0,Margin=new Thickness(0,0,0,10)};
         body.Children.Add(labPose);
         body.Children.Add(new TextBlock {Text=L("animation.gaze")});
@@ -88,6 +92,7 @@ sealed partial class Yak {
     }
     Grid Stage(){
         var stage=new Grid {Width=160,Height=176,RenderTransform=stroll};
+        animationStage=stage;
         var group=new TransformGroup();
         group.Children.Add(breath);group.Children.Add(facing);group.Children.Add(gazeTurn);group.Children.Add(lean);group.Children.Add(lift);
         pet.RenderTransform=group;

@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.73
+# Hey Yak · Windows companion · 0.1.0-alpha.74
+
+## Alpha 74 · 2026-12-19 · Live lab preview
+
+The Animation lab now shows the live mascot visual beside its controls, so the same pose and layer changes can be inspected without relying on the transparent desktop window. Owner visual acceptance pending.
 
 ## Alpha 73 · 2026-12-19 · Direct animation lab launch
 
