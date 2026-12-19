@@ -550,3 +550,9 @@ diag.support|Support ZIP|Архив поддержки
 diag.zip|Technical report (*.zip)¦*.zip|Технический отчёт (*.zip)¦*.zip
 diag.safe|Save technical events for this conversation, including tool names, timings, error types and counters. No chat text, commands, files, audio or screenshots. Nothing is sent automatically.|Сохранить технические события беседы, включая названия инструментов, время, типы ошибок и счётчики. Без переписки, команд, файлов, аудио и снимков экрана. Автоматической отправки нет.
 speed.pid|PID {0}|ИД процесса {0}
+notes.use|Use saved memories across chats and models|Использовать воспоминания между чатами и моделями
+notes.title|Manage memories|Управление памятью
+notes.help|Local notes, observed apps and past tool sequences. Add aliases to the title. With result sharing enabled, matching notes can reach your cloud model. Never save secrets. Deleting a note does not delete chat logs.|Локальные заметки, приложения и прошлые действия. Добавляйте другие названия в заголовок. При включённой передаче результатов подходящие заметки могут отправляться облачной модели. Не храните секреты. Удаление заметки не удаляет журналы чата.
+notes.new|New note|Новая заметка
+notes.add|Add note|Добавить
+route.invalid|The model returned an invalid action plan. No action started. Check the requested item type and try again.|Модель вернула некорректный план. Действие не началось. Уточните тип объекта и повторите запрос.

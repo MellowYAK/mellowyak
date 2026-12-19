@@ -1,4 +1,10 @@
-# Hey Yak MCP | Alpha 54
+# Hey Yak MCP | Alpha 55
+
+## Alpha 55 · 2026-12-19 · Durable references and compound comparisons
+
+Source 0.1.0-alpha.55. Manage memories in Settings. Saved notes are local to the Windows profile, independent of model, chat and build. This alpha enables note retrieval by default. Matching notes may reach a cloud provider when result sharing is enabled. Raw history has its own setting. Structured listener observations and reported tool sequences can be indexed from retained events. User quotes require model selection or manual entry. Matching uses words and approximate phonetic keys, not guaranteed translation. Add aliases to a title to resolve ambiguity. Deleting a note removes its linked source, not diagnostic logs. Future observations may create new notes.
+
+The reviewed saved_web_open tool requires a previously observed executable and a live matching loopback HTTP listener. It checks the application, source and current identity. It does not restart stopped processes. Dispatch alone does not prove page rendering. File ranking supports both categories in one pass, reporting both paths in chat. Invalid router alternatives are repaired from user context or rejected before dispatch. Source only, owner build pending.
 
 ## Alpha 54 · 2026-12-19 · Follow-up actions and shell startup
 

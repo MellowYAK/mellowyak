@@ -291,41 +291,53 @@ sealed partial class Yak {
         public long id {get;set;}
         public string goal {get;set;}
         public string reply {get;set;}
+        public string source {get;set;}
     }
-    void Archive(){
+    readonly CheckBox useNotes=Option("notes.use");
+    void Archive(){ManageArchive(false);}
+    void ManageArchive(bool notes){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         var python=PythonPath();
         StopWake();showingSetup=true;
-        var win=new Window {Owner=this,Title=L("chat.archive"),Width=490,Height=540,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var win=new Window {Owner=this,Title=L(notes?"notes.title":"chat.archive"),Width=490,Height=540,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         var panel=new StackPanel {Margin=new Thickness(14)};
         win.Content=new ScrollViewer {Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var pick=new ComboBox {DisplayMemberPath="goal"};
         var goal=new TextBox {MaxLength=1600,Height=76,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var reply=new TextBox {MaxLength=5000,Height=225,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var report=new TextBlock {TextWrapping=TextWrapping.Wrap};
+        if(notes)panel.Children.Add(new TextBlock {Text=L("notes.help"),TextWrapping=TextWrapping.Wrap});
+        var sourceInfo=new TextBlock {TextWrapping=TextWrapping.Wrap};
         panel.Children.Add(pick);panel.Children.Add(goal);panel.Children.Add(reply);
+        if(notes)panel.Children.Add(sourceInfo);
         var actions=Row();panel.Children.Add(actions);panel.Children.Add(report);
         pick.SelectionChanged+=delegate {
             var t=pick.SelectedItem as ArchivedTurn;
             goal.Text=t==null?"":t.goal;reply.Text=t==null?"":t.reply;
+            sourceInfo.Text=t==null?"":t.source??"";
         };
         Func<string,System.Threading.Tasks.Task> refresh=async delegate(string mode){
             var t=pick.SelectedItem as ArchivedTurn;
-            if(mode!="archive" && (t==null || MessageBox.Show(win,L("chat.change"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes))return;
+            if(mode!="archive" && mode!="noteAdd" && (t==null || MessageBox.Show(win,L("chat.change"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes))return;
             panel.IsEnabled=false;report.Text=L("task.wait");
             try{
-                string raw=await SetupJob(python,new {strings=labels,apiKey="",mode=mode,rowId=t==null?0:t.id,oldGoal=t==null?"":t.goal,
+                string op=notes?(mode=="archive"?"notes":mode=="revise"?"noteEdit":mode=="eraseTurn"?"noteDelete":mode):mode;
+                string raw=await SetupJob(python,new {strings=labels,apiKey="",mode=op,rowId=t==null?0:t.id,oldGoal=t==null?"":t.goal,
                     oldReply=t==null?"":t.reply,newGoal=goal.Text,newReply=reply.Text},report);
                 var rows=json.Deserialize<ArchivedTurn[]>(raw);
                 pick.ItemsSource=rows;pick.SelectedIndex=rows.Length==0?-1:0;
                 report.Text=String.Format(L("chat.count"),rows.Length);
-                if(mode!="archive"){ResetContext();conversation=Guid.NewGuid().ToString("N");thread.Children.Clear();bubble.IsOpen=false;}
+                if(!notes && mode!="archive"){ResetContext();conversation=Guid.NewGuid().ToString("N");thread.Children.Clear();bubble.IsOpen=false;}
             }catch(Exception){report.Text=L("chat.failed");}
             finally{panel.IsEnabled=true;}
         };
         Add(actions,L("ui.save"),async delegate {await refresh("revise");});
         Add(actions,L("chat.delete"),async delegate {await refresh("eraseTurn");});
-        Add(actions,L("chat.export"),delegate {
+        if(notes){
+            Add(actions,L("notes.new"),delegate {pick.SelectedIndex=-1;goal.Clear();reply.Clear();goal.Focus();});
+            Add(actions,L("notes.add"),async delegate {await refresh("noteAdd");});
+        }
+        else Add(actions,L("chat.export"),delegate {
             try{
                 Directory.CreateDirectory(home);
                 var path=Path.Combine(home,"history-"+Guid.NewGuid().ToString("N")+".json");
@@ -391,6 +403,18 @@ sealed partial class Yak {
         Add(vault,L("chat.store"),delegate {Vault(false);});
         Add(vault,L("chat.remove"),delegate {Vault(true);});
         Add(settings,L("chat.archive"),Archive);
+        var offFile=Path.Combine(home,"notes-off.flag");
+        useNotes.IsChecked=!File.Exists(offFile);
+        useNotes.ToolTip=L("notes.help");
+        useNotes.Click+=delegate {
+            try{
+                Directory.CreateDirectory(home);
+                if(useNotes.IsChecked==true)File.Delete(offFile);
+                else File.WriteAllText(offFile,"1");
+            }catch(Exception){useNotes.IsChecked=!File.Exists(offFile);status.Text=L("chat.failed");}
+        };
+        settings.Children.Add(useNotes);
+        Add(settings,L("notes.title"),delegate {ManageArchive(true);});
         settings.Children.Insert(0,preview);settings.Children.Insert(0,tone);
         secret.PasswordChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};
         model.TextChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};

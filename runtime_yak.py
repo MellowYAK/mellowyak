@@ -108,6 +108,11 @@ def db():
     root.mkdir(parents=True,exist_ok=True)
     c=sqlite3.connect(root/"memory.sqlite3",timeout=3)
     c.executescript("""PRAGMA secure_delete=ON;
+    CREATE TABLE IF NOT EXISTS saved_memories(id INTEGER PRIMARY KEY,origin TEXT UNIQUE,goal TEXT,answer TEXT,stamp REAL);
+    CREATE TABLE IF NOT EXISTS app_sources(origin TEXT PRIMARY KEY,app TEXT,port INTEGER,exe TEXT,script TEXT);
+    CREATE TRIGGER IF NOT EXISTS forget_source AFTER DELETE ON saved_memories BEGIN DELETE FROM app_sources WHERE origin=OLD.origin; END;
+    CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
+    INSERT OR IGNORE INTO memory_cursor VALUES(1,0);
     CREATE TABLE IF NOT EXISTS previous(model TEXT PRIMARY KEY,options TEXT);
     CREATE TABLE IF NOT EXISTS bench(model TEXT,stamp INTEGER,options TEXT,quality INTEGER,rate REAL,latency REAL,PRIMARY KEY(model,options));
     CREATE TABLE IF NOT EXISTS optimized(model TEXT PRIMARY KEY, options TEXT);
@@ -191,7 +196,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.54",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.55",host_run=_request_tag,**fields)
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
         ctx=globals().get("trace_context")
@@ -277,6 +282,165 @@ def start_trace(req):
     else:
         trace_context=None
 
+
+
+def process_source(pid):
+    import psutil
+    proc=psutil.Process(pid)
+    exe=Path(proc.exe())
+    source=""
+    if exe.stem.casefold() in ("python","pythonw","python3","node","dotnet","java","javaw"):
+        for arg in proc.cmdline()[1:8]:
+            if arg in ("-m","-c","-e","-Command"):break
+            if Path(arg).suffix.casefold() in (".py",".pyw",".js",".mjs",".dll",".jar"):
+                path=Path(arg)
+                if not path.is_absolute():path=Path(proc.cwd())/path
+                if path.is_file():source=str(path.resolve())
+                break
+    return str(exe),source
+
+def remember_sources(req,receipt):
+    if not req.get("useNotes"):return
+    with db() as c:
+        for row in receipt.get("items",[])[:60]:
+            app=row.get("app")
+            if not app or not row.get("port"):continue
+            try:
+                exe,script=process_source(row["pid"])
+                if identity(row["pid"])["started_us"]!=row["started_us"]:continue
+                if process_label(row["pid"])!=app:continue
+            except Exception:continue
+            origin="port:"+app.casefold()+":"+str(row["port"])
+            c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",
+                      (origin,app.replace("_"," "),json.dumps(dict(application=app,port=row["port"],process=row["name"],tool="yak.port_list")),time.time()))
+            c.execute("INSERT OR IGNORE INTO app_sources VALUES(?,?,?,?,?)",(origin,app,row["port"],exe,script))
+
+def saved_endpoint(a,req):
+    import http.client
+    if not req.get("useNotes") or req.get("mode")!="chat":raise PermissionError("Memory disabled")
+    with db() as c:
+        match=c.execute("SELECT s.app,s.port,s.exe,s.script FROM app_sources s JOIN saved_memories m ON s.origin=m.origin WHERE m.id=?",(a["id"],)).fetchone()
+    if not match:raise ValueError("No recorded source")
+    app,port,exe,script=match
+    def current():
+        owners={pid for p,pid in local_listeners(port) if p==port}
+        if len(owners)!=1:raise ValueError("No unique listener")
+        pid=owners.pop()
+        item=identity(pid)
+        if process_label(pid)!=app or process_source(pid)!=(exe,script):raise ValueError("Owner changed")
+        return item
+    owner=current()
+    conn=http.client.HTTPConnection("127.0.0.1",port,timeout=2)
+    try:
+        conn.request("HEAD","/")
+        response=conn.getresponse()
+        if not 200<=response.status<300:raise ValueError("Endpoint unavailable")
+    finally:conn.close()
+    if current()!=owner:raise ValueError("Listener changed")
+    return dict(url="http://127.0.0.1:"+str(port)+"/",application=app,owner=owner)
+
+def save_quote(req,obj):
+    # A model can propose only a verbatim span of this user's message, never executable instructions.
+    if not req.get("useNotes") or req.get("mode")!="chat" or not isinstance(obj,dict):return
+    quote=obj.get("memory_quote")
+    if not isinstance(quote,str) or not 5<=len(quote)<=400 or quote not in req["goal"]:return
+    import re
+    if safe_record(quote,req.get("apiKey",""))!=quote or re.search(r"(?i)password|secret|token|api.key|://|\S{32,}",quote):return
+    refs=[n for n in req.get("_prior_context",[]) if n.get("kind")=="historical_reference"]
+    candidate=obj.get("memory_id")
+    if candidate is not None and not any(n["data"]["id"]==candidate for n in refs):return
+    with db() as c:
+        if candidate is not None:
+            c.execute("UPDATE saved_memories SET answer=substr(answer,1,4400)||char(10)||?,stamp=? WHERE id=? AND instr(answer,?)=0",(quote,time.time(),candidate,quote))
+        else:
+            import hashlib
+            c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",
+                      ("quote:"+hashlib.sha256(quote.encode()).hexdigest(),quote[:100],quote,time.time()))
+
+def recall_keys(text):
+    import re,unicodedata
+    text=unicodedata.normalize("NFKD",text.casefold())
+    text="".join(c for c in text if not unicodedata.combining(c))
+    # Match aliases by consonant skeleton as well as exact Unicode words.
+    letters="\u05d0\u05d1\u05d2\u05d3\u05d4\u05d5\u05d6\u05d7\u05d8\u05d9\u05da\u05db\u05dc\u05dd\u05de\u05df\u05e0\u05e1\u05e2\u05e3\u05e4\u05e5\u05e6\u05e7\u05e8\u05e9\u05ea"
+    table=dict(zip(letters,"abgdhvzhtikklmmnnsappcckrst"))
+    table.update(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя","abvgdeejziiklmnoprstufhccssyyaeua"))
+    keys=set()
+    for word in re.findall(r"[^\W_]+",text):
+        if len(word)<2:continue
+        keys.add(word)
+        latin="".join(table.get(ch,ch) for ch in word)
+        skeleton=re.sub("[aeiouy]","",latin)
+        skeleton=re.sub(r"(.)\1+",r"\1",skeleton)
+        if len(skeleton)>=2 and skeleton.isascii() and skeleton.isalpha():
+            keys.add("~"+skeleton)
+    return keys
+
+def index_evidence(c):
+    # Import structured local observations once, never parse free-form model claims as facts.
+    cursor=c.execute("SELECT last_event FROM memory_cursor WHERE id=1").fetchone()[0]
+    rows=c.execute("SELECT id,kind,payload,stamp,turn FROM agent_events WHERE id>? AND kind IN ('observation','task_state') ORDER BY id",(cursor,)).fetchall()
+    for i,kind,payload,stamp,turn in rows:
+        try:
+            obj=json.loads(payload)
+            if kind=="observation" and obj.get("tool")=="yak.port_list" and not obj.get("failed"):
+                items=json.loads(obj["result"])["items"]
+                for row in items[:60]:
+                    app=row.get("app","").strip()
+                    if not app or not isinstance(row.get("port"),int):continue
+                    title=app.replace("_"," ")
+                    value=json.dumps(dict(application=app,port=row["port"],process=row.get("name"),tool="yak.port_list"),ensure_ascii=False)
+                    c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",("port:"+app.casefold()+":"+str(row["port"]),title,value,stamp))
+            elif kind=="task_state" and obj.get("status")=="reported_complete":
+                steps=[]
+                for data, in c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='observation' AND id<? ORDER BY id",(turn,i)):
+                    observation=json.loads(data)
+                    if not observation.get("failed") and observation.get("tool","").startswith("yak."):
+                        steps.append(observation["tool"])
+                if steps:
+                    sequence=" > ".join(steps[:12])
+                    config=c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='configuration' LIMIT 1",(turn,)).fetchone()
+                    label=str(obj.get("goal",""))[:180] if config and json.loads(config[0]).get("memory") else ""
+                    c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",("steps:"+sequence,label or sequence,json.dumps(dict(previous_tools=steps[:12],reported_only=True)),stamp))
+        except (ValueError,TypeError,KeyError,AttributeError):
+            continue
+    if rows:c.execute("UPDATE memory_cursor SET last_event=? WHERE id=1",(rows[-1][0],))
+
+def memory_notes(req):
+    with db() as c:
+        index_evidence(c)
+        mode=req["mode"]
+        if mode=="noteAdd":
+            if not req["newGoal"].strip() or not req["newReply"].strip():raise ValueError("Empty note")
+            c.execute("INSERT INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",(uuid.uuid4().hex,req["newGoal"],req["newReply"],time.time()))
+        elif mode in ("noteEdit","noteDelete"):
+            match=(req["rowId"],req["oldGoal"],req["oldReply"])
+            if mode=="noteEdit":
+                n=c.execute("UPDATE saved_memories SET goal=?,answer=?,stamp=? WHERE id=? AND goal=? AND answer=?",(req["newGoal"],req["newReply"],time.time(),*match))
+            else:n=c.execute("DELETE FROM saved_memories WHERE id=? AND goal=? AND answer=?",match)
+            if n.rowcount!=1:raise ValueError("Stale note")
+        return json.dumps([dict(id=i,goal=g,reply=a,source="\n".join(x for x in (exe,script) if x)) for i,g,a,exe,script in c.execute("SELECT m.id,m.goal,m.answer,s.exe,s.script FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC")],ensure_ascii=False)
+
+def related_notes(req):
+    if not req.get("useNotes") or req.get("mode") not in ("chat","task"):return []
+    with db() as c:
+        index_evidence(c)
+        if req.get("provider") and not req.get("shareResults"):return []
+        rows=c.execute("SELECT m.id,m.goal,m.answer,m.stamp,s.origin IS NOT NULL FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC").fetchall()
+    query=recall_keys(req.get("goal",""))
+    ranked=[]
+    for ident,title,value,stamp,has_source in rows:
+        matches=query & recall_keys(title+" "+value[:300])
+        score=sum(1 if w.startswith("~") else 3 for w in matches)
+        if score<2 and not any(len(w)>=4 for w in matches):continue
+        if len(matches)==1 and not any(len(w)>=4 or w.isdigit() for w in matches):continue
+        ranked.append((score,stamp,title,value,ident,has_source))
+    result=[dict(kind="historical_reference",authorization=False,requires_fresh_lookup=True,
+                 data=dict(id=i,label=t[:200],note=v if len(v)<=600 else v[:300]+" … "+v[-300:],stamp=s,can_check_web=bool(src))) for _,s,t,v,i,src in sorted(ranked,reverse=True)[:3]]
+    if result:req["_recent_tools"]=list(dict.fromkeys(req.get("_recent_tools",[])+["yak.port_list","yak.saved_web_open"]))
+    diagnostic("memory_lookup",matches=len(result))
+    return result
+
 @measured("session_context")
 def session_context(req):
     conv=conversation_id(req)
@@ -330,6 +494,8 @@ def session_context(req):
             if budget<150:
                 break
         context=list(reversed(result))
+        try:context.extend(related_notes(req))
+        except (sqlite3.Error,ValueError,TypeError) as exc:diagnostic("memory_lookup_failed",type=type(exc).__name__)
         if req.get("memory") and (not req.get("provider") or req.get("shareResults")):
             for anchor in memory_action("conversation_anchors",{},req)[:3]:
                 context.append(dict(kind="user_quote",authorization=False,data=anchor))
@@ -460,7 +626,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.54",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.55",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
     return str(path)
 
@@ -1785,6 +1951,7 @@ NATIVE={
  "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
  "process_list":("read","Look up running process identity by PID or name.","pid:i query limit:i"),
+ "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
@@ -3257,6 +3424,8 @@ def native_preview(name,a,req):
             preview["content"]={f:file_digest(native_path(Path(a["path"])/f)) for f in a["files"] if isinstance(f,str) and not Path(f).anchor and ".." not in Path(f).parts}
             if len(preview["content"])!=len(a["files"]):
                 raise ValueError("File set")
+    if key=="saved_web_open":
+        preview["endpoint"]=saved_endpoint(a,req)
     if key=="app_open":
         preview["executable"]=app_path(a)
     elif key=="process_stop":
@@ -3346,6 +3515,11 @@ def upload_control(page,label):
 
 @measured("native_call")
 def native_call(key,a,req):
+    if key=="saved_web_open":
+        endpoint=saved_endpoint(a,req)
+        if endpoint!=req.pop("_approved_endpoint",None):raise ValueError("Endpoint changed")
+        os.startfile(endpoint["url"])
+        return dict(dispatched=True,url=endpoint["url"])
     if key in EXTRA:return extra_call(key,a,req)
     if key in ("app_find","app_open"):
         info=app_path(a)
@@ -4463,7 +4637,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.54"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.55"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4803,7 +4977,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.54"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.55"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -4849,7 +5023,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.54"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.55"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -4904,7 +5078,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.54"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.55"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -5180,6 +5354,7 @@ def mcp(req,method,params,emit,read):
                 raise
         if browser_preview is not None and "plan" in browser_preview and name[4:] in {"archive_pack","archive_unpack","folder_copy","service_bundle_control","service_bundle_status"}:
             req["_approved_plan"]=browser_preview["plan"]
+        if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
@@ -5197,6 +5372,9 @@ def mcp(req,method,params,emit,read):
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
             req["_native_receipt"]=receipt
+            if name=="yak.port_list":
+                try:remember_sources(req,receipt)
+                except Exception as exc:diagnostic("source_capture_failed",type=type(exc).__name__)
             req["_verify_next"]=bool(receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False)
     if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
@@ -5292,13 +5470,13 @@ def utility(req,emit,read):
     if mode=="clear":
         logroot=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
         if logroot.resolve()==logroot:
-            for pattern in ("worker-????????-*.jsonl","host-????????-*.jsonl"):
+            for pattern in ("worker-????????-*.jsonl","host-????????-*.jsonl","Private/HeyYak-Private-????????-*.jsonl"):
                 for logfile in logroot.glob(pattern):
                     try:logfile.unlink()
                     except OSError:pass
         with extras_db() as c:
             c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
-            c.executescript("DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
+            c.executescript("DELETE FROM saved_memories; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)
