@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.106
+# Hey Yak · Windows companion · 0.1.0-alpha.107
+
+## Alpha 107 · 2026-12-20 · More time for accessible multi-step actions
+
+Goal: address the observed Yandex task ending during planning after the application opened, and prioritize continuity in the user-named application. Base: alpha.106, d69eed0. worker.py increases the total planner inference budget from 60 to 180 seconds and explicitly instructs the planner to continue in the requested application using general window, accessibility or available visual tools rather than substituting another app. Companion.cs raises the per-planning host limit from 33 to 93 seconds; individual provider and task limits still apply. Existing explicit approvals and policies are unchanged. The owner requested no additional tests; operation and accessibility acceptance remain pending. Next: owner evaluates multi-step voice-driven work and reports failures.
 
 ## Alpha 106 · 2026-12-20 · Consistent automatic action preference
 

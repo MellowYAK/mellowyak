@@ -840,7 +840,7 @@ sealed partial class Yak : Window {
                     case "planning":
                         int budget;
                         if(!Int32.TryParse(ev.token,out budget))budget=18;
-                        planningLimit=Math.Max(1,Math.Min(33,budget+3));
+                        planningLimit=Math.Max(1,Math.Min(93,budget+3));
                         planningLabel=ev.text;
                         State(Mood.Think,ev.text);
                         planningWatch.Restart();planningTimer.Start();TimeoutAfter(planningLimit+1);break;

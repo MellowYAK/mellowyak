@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 107 · 2026-12-20 · More time for accessible multi-step actions
+
+Goal: address the observed Yandex task ending during planning after the application opened, and prioritize continuity in the user-named application. Base: alpha.106, d69eed0. worker.py increases the total planner inference budget from 60 to 180 seconds and explicitly instructs the planner to continue in the requested application using general window, accessibility or available visual tools rather than substituting another app. Companion.cs raises the per-planning host limit from 33 to 93 seconds; individual provider and task limits still apply. Existing explicit approvals and policies are unchanged. The owner requested no additional tests; operation and accessibility acceptance remain pending. Next: owner evaluates multi-step voice-driven work and reports failures.
+
 ## Alpha 106 · 2026-12-20 · Consistent automatic action preference
 
 Goal: honor the owner-selected persistent automatic-action preference across additional task flows without repeated prompts. Base: alpha.105, b48fd6b. Plan.cs suppresses the plan-step confirmation when automatic actions are enabled. Interaction.cs honors the same preference for the result-sharing question while the independent result-sharing switch continues to control what is sent. Explicit read-only settings, configured denials, uncertain outcomes and operating system constraints retain their existing behavior. No additional tests were run at owner request. The owner will evaluate the built package and accessibility workflow; this is not a guarantee that all Windows applications or actions are supported.
