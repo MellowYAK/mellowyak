@@ -46,7 +46,7 @@ def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-
                     if obj.get("id")==data.get("id"):
                         return obj,sid
             raise ValueError("MCP response")
-        return json.loads(res.read(8388608 if route=="/mcp" else 4194304)),sid
+        return json.loads(res.read(8388608 if route in ("/mcp","/v1/images/generations") else 4194304)),sid
 
 def db():
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
@@ -227,13 +227,105 @@ def local_models():
     path=workspace().parent/"servers.json"
     if not path.exists():
         return {}
+    if path.resolve()!=path or path.stat().st_size>262144:
+        raise ValueError("Model configuration")
     models=json.loads(path.read_text(encoding="utf-8-sig")).get("models",{})
-    return {alias:m for alias,m in models.items() if m.get("engine") in ("ollama","openai") and
+    engines={"ollama","openai","whisper","openai-image","openai-tts"}
+    return {alias:m for alias,m in models.items() if isinstance(m,dict) and m.get("engine") in engines and
             isinstance(m.get("model"),str) and 1<=int(m.get("port",0))<=65535}
+
+
+def model_profiles():
+    profiles=[]
+    for alias,m in local_models().items():
+        engine=m["engine"]
+        output={"whisper":"text","openai-image":"image","openai-tts":"audio"}.get(engine,"text")
+        profiles.append(dict(alias=alias,model=m["model"],engine=engine,inputs=m.get("inputs",[]),
+                             output=output,trust="local",context_tokens=m.get("context_tokens"),
+                             native_tools=m.get("native_tools",False),json_mode=m.get("json_mode",False),
+                             vision=any(str(x).startswith("image/") for x in m.get("inputs",[]))))
+    return text_result(profiles)
+
+
+def local_media(config,args):
+    import re
+    engine=config["engine"]
+    port=int(config["port"])
+    prompt=args["prompt"]
+    if len(prompt)>8000:
+        raise ValueError("Media prompt length")
+    if engine=="whisper":
+        mime=args.get("mimeType")
+        if mime not in ("audio/wav","audio/mpeg") or mime not in config.get("inputs",[]):
+            raise ValueError("Whisper input")
+        data=base64.b64decode(args["data"],validate=True)
+        if not 1<=len(data)<=4194304:
+            raise ValueError("Audio size")
+        language=args.get("language",config.get("language",""))
+        if language and not re.fullmatch(r"[a-z]{2,3}",language):
+            raise ValueError("Language")
+        boundary="yak-"+uuid.uuid4().hex
+        fields={"model":config["model"]}
+        if language:
+            fields["language"]=language
+        if prompt:
+            fields["prompt"]=prompt
+        body=bytearray()
+        for key,value in fields.items():
+            body.extend(("--"+boundary+"\r\nContent-Disposition: form-data; name=\""+key+"\"\r\n\r\n"+value+"\r\n").encode())
+        filename="audio.wav" if mime=="audio/wav" else "audio.mp3"
+        body.extend(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\""+filename+"\"\r\nContent-Type: "+mime+"\r\n\r\n").encode())
+        body.extend(data)
+        body.extend(("\r\n--"+boundary+"--\r\n").encode())
+        req=urllib.request.Request("http://127.0.0.1:"+str(port)+"/v1/audio/transcriptions",data=bytes(body),
+                headers={"Content-Type":"multipart/form-data; boundary="+boundary,"Accept":"application/json"})
+        with http.open(req,timeout=90) as res:
+            raw=res.read(1048577)
+        if len(raw)>1048576:
+            raise ValueError("Transcription size")
+        answer=json.loads(raw)["text"]
+        if not isinstance(answer,str):
+            raise ValueError("Transcription response")
+        return {"content":[dict(type="text",text=answer)]}
+    if args.get("data"):
+        raise ValueError("Text prompt required")
+    if engine=="openai-image":
+        size=config.get("size","512x512")
+        if size not in ("256x256","512x512","1024x1024","1024x1536","1536x1024"):
+            raise ValueError("Image size")
+        result=request(port,"/v1/images/generations",dict(model=config["model"],prompt=prompt,size=size,n=1,response_format="b64_json"),timeout=90)[0]
+        data=base64.b64decode(result["data"][0]["b64_json"],validate=True)
+        if not 1<=len(data)<=4194304:
+            raise ValueError("Image bytes")
+        from PIL import Image
+        with Image.open(io.BytesIO(data)) as im:
+            if im.width*im.height>24000000 or im.format not in ("PNG","JPEG","WEBP"):
+                raise ValueError("Image format")
+            mime={"PNG":"image/png","JPEG":"image/jpeg","WEBP":"image/webp"}[im.format]
+            im.verify()
+        return {"content":[dict(type="image",mimeType=mime,data=base64.b64encode(data).decode())]}
+    fmt=config.get("format","wav")
+    if fmt not in ("wav","mp3") or not prompt.strip():
+        raise ValueError("Speech format or input")
+    body=dict(model=config["model"],input=prompt,voice=config.get("voice","alloy"),response_format=fmt)
+    req=urllib.request.Request("http://127.0.0.1:"+str(port)+"/v1/audio/speech",data=json.dumps(body).encode(),
+            headers={"Content-Type":"application/json","Accept":"audio/*"})
+    with http.open(req,timeout=90) as res:
+        data=res.read(4194305)
+    if not 1<=len(data)<=4194304:
+        raise ValueError("Speech size")
+    if fmt=="wav" and (data[:4]!=b"RIFF" or data[8:12]!=b"WAVE"):
+        raise ValueError("WAV response")
+    if fmt=="mp3" and not (data.startswith(b"ID3") or len(data)>1 and data[0]==255 and data[1]&224==224):
+        raise ValueError("MP3 response")
+    return {"content":[dict(type="audio",mimeType="audio/wav" if fmt=="wav" else "audio/mpeg",
+                            data=base64.b64encode(data).decode())]}
 
 
 def query_model(args):
     config=local_models()[args["alias"]]
+    if config["engine"] in ("whisper","openai-image","openai-tts"):
+        return local_media(config,args)
     port=int(config["port"])
     prompt=args["prompt"]
     if len(prompt)>65536:
@@ -794,7 +886,8 @@ def builtin_tools(desktop=False):
         spec("yak.zip_extract","Extract one exact ZIP member to a new explicit workspace path.",{"path":"string","member":"string","destination":"string"},["path","member","destination"])])
     models=local_models()
     if models:
-        model=spec("yak.model","Ask a configured local model using a prompt and optional base64 media.",{"alias":"string","prompt":"string","mimeType":"string","data":"string"},["alias","prompt"])
+        items.append(spec("yak.model_profiles","List configured local model adapters and declared input/output capabilities.",{}))
+        model=spec("yak.model","Invoke a configured local chat, vision, transcription, image generation or speech model. Discover capabilities using yak.model_profiles.",{"alias":"string","prompt":"string","mimeType":"string","data":"string","language":"string"},["alias","prompt"])
         model["inputSchema"]["properties"]["alias"]["enum"]=list(models)
         items.append(model)
     if desktop:
@@ -859,6 +952,8 @@ def workspace_call(name,args):
     validate_args(builtin_tools()[name],args)
     if name=="yak.model":
         return query_model(args)
+    if name=="yak.model_profiles":
+        return model_profiles()
     if name=="yak.skill_search":
         return text_result(skill_search(args.get("query","")))
     if name in DOC_TOOLS:
@@ -1682,7 +1777,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.39"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.40"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -1770,7 +1865,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.39"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.40"))
                 initialized=True
                 ready=False
             elif method=="ping":

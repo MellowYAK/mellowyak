@@ -1,10 +1,10 @@
 # A2 — Model coordination and shell
 
-Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.40 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
 
 ## Implemented source
 
-Alpha 33 ranked tool catalog plus search/describe; alpha 34 one managed terminal; alpha 37 SSH; existing provider adapters retained.
+Alpha 33 ranked tool catalog plus search/describe; alpha 34 one managed terminal; alpha 37 SSH; existing provider adapters retained; alpha 40 adds declared local model profiles and Whisper/image/speech adapters.
 
 ## Verification and remaining tasks
 

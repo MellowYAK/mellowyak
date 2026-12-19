@@ -1,6 +1,6 @@
 # Hey Yak source version continuity
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.39. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.40. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 
@@ -9,12 +9,13 @@ Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.39. Base: 0.1.0-
 - [A2 — Model coordination and shell](A2/VERSIONINFO.md): IN_PROGRESS; substantial source implementation published, complete exit criteria not established.
 - [B1 — Browser, documents, OCR and MCP](B1/VERSIONINFO.md): IN_PROGRESS; substantial source implementation published, complete exit criteria not established.
 - [B2 — Learning, skills and scheduling](B2/VERSIONINFO.md): IN_PROGRESS; substantial source implementation published, complete exit criteria not established.
-- A3 (voice and experience): existing WPF preserved; multilingual voice expansion not completed in this delivery.
+- [A3 — voice and experience](A3/VERSIONINFO.md): IN_PROGRESS; local transcription and speech provider integration added, microphone and locale work remain.
 - B3 (recovery, packaging and owner validation): incomplete; build and install are owner-side.
 
 ## Source checkpoints (newest first)
 
-- Alpha 39: local capability policy and learned parameterized skill candidates; this source checkpoint.
+- Alpha 40: configurable local transcription, image and TTS model adapters; this source checkpoint.
+- Alpha 39: local capability policy and learned parameterized skill candidates — 4bb5f8394cfc4294d1598f2158f8975143f95a70.
 - Alpha 38: reviewed scheduled workspace skills — 38201282b2867049a89907129f9e7957c0902813.
 - Alpha 37: reviewed SSH — 4ff72176d6d8dc6f38b4abf4cfb55e06f0728745.
 - Alpha 36: PDF/DOCX/XLSX/ZIP/OCR — 0172fa3aca3a27ea65d34a75ca5860c1d9ced40c.

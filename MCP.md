@@ -120,3 +120,17 @@ A recurring recipe with a fixed create-file destination will not overwrite it: l
 Memory-enabled successful workspace tool calls can leave a parameterized candidate. The candidate index keeps tool shapes and counts, not original path, command, text or result values. `yak.skill_candidates` lists them; `yak.skill_learn` accepts candidate ID, name and description and saves a new reviewed immutable skill. Only supported workspace tools enter the recipe; complex array/object inputs are not learned automatically. A reviewed candidate must still be run with fresh parameters and review.
 
 `yak.policy_list` shows owner-defined capability classes and `yak.policy_set` sets a class to ask, allow or deny through explicit local review. Local state is permissions.json in LocalAppData/HeyYak. Hard-reviewed system, network, remote, shell and destructive/send classes cannot silently auto-run. The public scoped MCP server has no local dialog and retains its existing contract, except explicit denies are enforced. This policy is not a sandbox and does not yet replace every WPF direct action permission.
+
+## Alpha 40: local model profiles and additional media adapters
+
+`yak.model_profiles` reports configured aliases and declared capabilities. Add appropriate entries to the existing local MCP servers.json models object, for example:
+
+```json
+{
+  "speech-in": {"engine":"whisper","port":9002,"model":"installed-whisper-model","inputs":["audio/wav","audio/mpeg"],"language":"he"},
+  "art": {"engine":"openai-image","port":9003,"model":"installed-image-model","size":"512x512","inputs":[]},
+  "speech-out": {"engine":"openai-tts","port":9004,"model":"installed-tts-model","voice":"installed-voice","format":"wav","inputs":[]}
+}
+```
+
+These are examples, not installed services. Whisper uses local /v1/audio/transcriptions and accepts WAV/MP3 media with optional language. Image generation uses local /v1/images/generations and requires b64_json, not remote URLs. Speech synthesis uses local /v1/audio/speech and accepts text, configured voice, and WAV/MP3 output. All adapters use loopback, reject redirects and cap output. Configure actual locally running compatible servers; weights, servers and language models are not bundled. The existing desktop media attachment/Send to model path supports them, as does the workspace MCP server. Live microphone transcription and automatic capability probes are still separate work.

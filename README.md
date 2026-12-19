@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.39
+# Hey Yak · Windows companion · 0.1.0-alpha.40
+
+## Alpha 40 | Configurable multimodal local model adapters
+
+The model registry now includes declared local model profiles and direct loopback adapters for OpenAI-compatible Whisper transcription, image generation and speech synthesis, in addition to the existing Ollama/OpenAI-compatible chat and vision paths. Configurations declare an installed local model alias, engine, port and media inputs. Transcription accepts bounded WAV/MP3 with optional language; generated images must be returned as verified base64 image content, and generated speech as bounded WAV/MP3. The existing MCP content mechanism returns media to clients and the desktop saves output in the scoped workspace. No output URL is downloaded and no new external provider credential is required.
+
+Profile fields are owner-declared, not benchmarked capabilities. This does not implement microphone-to-Whisper push-to-talk wiring, automatic provider probing, a Hebrew WPF locale, all possible third-party model protocols or automatic GPU placement. Installed local model servers, audio/image output and Windows behavior have not been live-tested. The owner continues to build and validate using YakCompiler.
 
 ## Alpha 39 | Parameterized learning candidates and local capability policy
 
