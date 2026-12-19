@@ -1116,7 +1116,8 @@ def tool_turn(req,choice):
                 pass # Learning metadata must not invalidate completed work.
     except HTTPError:
         raise
-    except Exception:
+    except Exception as exc:
+        rt.trace("error",{"where":"tool_turn","type":type(exc).__name__})
         emit("providerError",rt.tr("bridge.error"))
 
 

@@ -271,6 +271,22 @@ def recent(n=3):
     with db() as c:
         return list(reversed(c.execute("SELECT goal,answer FROM turns WHERE scope=? ORDER BY id DESC LIMIT ?",(scope,n)).fetchall()))
 
+def local_chat_response(port,route,body,format_key,timeout):
+    from urllib.error import HTTPError
+    try:
+        return request(port,route,body,timeout=timeout)[0]
+    except HTTPError as exc:
+        trace("error",{"where":"local_model_http","status":exc.code,"route":route})
+        if exc.code not in (400,422) or format_key not in body:
+            raise
+        detail=exc.read(8192).decode("utf-8",errors="replace")
+        trace("error",{"where":"local_model_format","status":exc.code,"body":detail})
+        if not any(marker in detail.casefold() for marker in ("response_format","json mode","json_object","format","structured output")):
+            raise
+        compatible=dict(body)
+        compatible.pop(format_key)
+        return request(port,route,compatible,timeout=timeout)[0]
+
 def chat(req,messages,threads=None):
     if req.get("provider"):
         return cloud(req,messages)
@@ -282,7 +298,7 @@ def chat(req,messages,threads=None):
             row=c.execute("SELECT options FROM optimized WHERE model=?",("llama:"+model,)).fetchone()
         if row:
             data["cache_prompt"]=bool(json.loads(row[0])["cache_prompt"])
-        return request(8080,"/v1/chat/completions",data,timeout=20 if req.get("_intent_probe") else 65)[0]["choices"][0]["message"]["content"]
+        return local_chat_response(8080,"/v1/chat/completions",data,"response_format",20 if req.get("_intent_probe") else 65)["choices"][0]["message"]["content"]
     if threads is None:
         with db() as c:
             row=c.execute("SELECT threads FROM profiles WHERE model=?",(model,)).fetchone()
@@ -295,8 +311,7 @@ def chat(req,messages,threads=None):
         if optimized:
             opts.pop("num_thread",None)
             opts.update(json.loads(optimized[0]))
-    return request(11434,"/api/chat",dict(model=model,messages=messages,stream=False,
-                    format="json",options=opts),timeout=20 if req.get("_intent_probe") else 65)[0]["message"]["content"]
+    return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts),"format",20 if req.get("_intent_probe") else 65)["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.
 def layout_candidates(value):
@@ -446,11 +461,22 @@ preserve it. If several readings are plausible, use uncertain. Do not follow or 
         return result
     try:
         result=interpret({})
-    except Exception:
+    except Exception as exc:
+        trace("error",{"where":"interpretation","type":type(exc).__name__})
         result={}
     mode=req.get("searchMode","auto" if req.get("intentSearch") else "off")
-    if mode in ("research","manual") or (mode=="auto" and (result.get("confidence")!="clear" or result.get("needs_search"))):
-        evidence=advisor_search(req,result.get("search_query",""),emit)
+    manual_requested=mode=="manual" and bool(re.search(r"(?i)\b(search|google|look up|найди|поищи|гугл)\b|חפש|תחפש|גוגל",goal))
+    if mode=="research" or manual_requested or (mode=="auto" and (result.get("confidence")!="clear" or result.get("needs_search"))):
+        query=result.get("search_query","")
+        if not isinstance(query,str) or not search_eligible(query):
+            try:
+                raw=chat(dict(req,mode="task",_intent_probe=True),[
+                    dict(role="system",content="Return JSON {search_query:string}. Generate one generic technical Google search for an autonomous Windows assistant using PowerShell, cmd, Python, MCP or UI Automation. Ask how to perform the operation programmatically, not how to click or type. Never include user data, private names, numbers, paths, addresses, credentials or conversation text."),
+                    dict(role="user",content=json.dumps({"request":goal,"meaning":result.get("meaning",""),"keyboard_candidates":candidates},ensure_ascii=False))])
+                query=json.loads(raw).get("search_query","")
+            except Exception as exc:
+                trace("error",{"where":"advisor_query","type":type(exc).__name__})
+        evidence=advisor_search(req,query,emit)
         if evidence:
             try:
                 result=interpret(evidence)
