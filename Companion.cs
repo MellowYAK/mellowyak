@@ -248,10 +248,30 @@ sealed partial class Yak : Window {
         settings.Children.Insert(2,Section("issue.appearance",displayGroup,false));
         settings.Children.Add(Section("issue.advanced",extraGroup,false));
     }
+    readonly StackPanel settingsBody=new StackPanel();
+    readonly Stopwatch planningWatch=new Stopwatch();
+    readonly DispatcherTimer planningTimer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(500)};
+    int planningLimit;
+    string planningLabel;
+    bool attemptedTool;
+    void EndPlanning(){
+        planningTimer.Stop();planningWatch.Reset();
+    }
+    void PlanningTick(){
+        if(child==null){EndPlanning();return;}
+        int seconds=(int)planningWatch.Elapsed.TotalSeconds;
+        if(seconds>=planningLimit){
+            HostLog("planning_deadline");
+            Finish(Mood.Sigh,L(attemptedTool?"speed.after":"speed.before"));
+            return;
+        }
+        status.Text=planningLabel+"  ·  "+String.Format(L("speed.clock"),seconds,planningLimit);
+    }
     void ComposeCard(){
         GroupSettings();
         toolPage.Content=workTools;
-        settingsPage.Content=settings;
+        settingsPage.Content=settingsBody;
+        planningTimer.Tick+=delegate {PlanningTick();};
         pages.Children.Add(feed);pages.Children.Add(toolPage);pages.Children.Add(settingsPage);
         DockPanel.SetDock(pane,Dock.Bottom);shellView.Children.Add(pane);shellView.Children.Add(pages);
         settings.Visibility=Visibility.Collapsed;
@@ -260,10 +280,12 @@ sealed partial class Yak : Window {
         watch.AddValueChanged(settings,refresh);watch.AddValueChanged(toolPage,refresh);
         Closed+=delegate {watch.RemoveValueChanged(settings,refresh);watch.RemoveValueChanged(toolPage,refresh);};
         var access=Row();access.Children.Add(readOnlyMode);
-        Add(access,L("review.check"),delegate {Execute("review");});
-        settings.Children.Insert(0,access);
-        settings.Children.Insert(1,new TextBlock {Text=L("issue.hint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#526577")});
-        readOnlyMode.Checked+=delegate {modeLabel.Text=L("ui.read_only");};
+        var reviewLink=Add(access,L("review.check"),delegate {Execute("review");});
+        reviewLink.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=send});
+        settingsBody.Children.Add(access);
+        settingsBody.Children.Add(new TextBlock {Text=L("issue.hint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#526577")});
+        settingsBody.Children.Add(settings);
+        readOnlyMode.Checked+=delegate {modeLabel.Text=L(child!=null && reviewToken==null?"speed.next":"ui.read_only");if(reviewToken!=null){Stop();ShowTools(false);input.Focus();}};
         readOnlyMode.Unchecked+=delegate {modeLabel.Text="";};
         detailsButton=Add(alerts,L("desktop.error"),ShowFailure);
         detailsButton.Background=Ink("#995621");
@@ -309,6 +331,7 @@ sealed partial class Yak : Window {
         if(detailsButton!=null && (next==Mood.Sigh || (next==Mood.Halt && message!=L("ui.stopped"))))RememberFailure(message);
         unread=card.IsVisible?null:next==Mood.Happy?"desktop.done":next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
         mood=next; elapsed.Restart(); status.Text=message==L("desktop.prompt")||message==L("desktop.done")?"":message;
+        if(child==null && readOnlyMode.IsChecked==true)modeLabel.Text=L("ui.read_only");
         if(reviewButton!=null)reviewButton.IsEnabled=child==null;
         if(detailsButton!=null)detailsButton.IsEnabled=child==null;
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
@@ -319,7 +342,7 @@ sealed partial class Yak : Window {
         planPanel.IsEnabled=plan!=null && !busy;
         send.IsEnabled=!busy; mic.IsEnabled=!busy; intentSearch.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=!busy;
         targetSection.IsEnabled=!busy;
-        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=child==null; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        inputMode.IsEnabled=!busy; provider.IsEnabled=!busy; settings.IsEnabled=!busy; vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
     }
     Expander targetSection;
@@ -483,7 +506,7 @@ sealed partial class Yak : Window {
                 try {
                     Directory.CreateDirectory(home);
                     var file=Path.Combine(home,"ready-"+nonce.ToString("N")+".txt");
-                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.50");
+                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.51");
                     File.Move(file+".tmp",file);
                 } catch(Exception){HostLog("handshake_failed");}
             }
@@ -544,7 +567,7 @@ sealed partial class Yak : Window {
     }
     void Finish(Mood next,string message) {
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
-        HostLog("finish_"+next.ToString());
+        EndPlanning();HostLog("finish_"+next.ToString());
         if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
         if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
             pendingText.Text=DisplayMessage(message);pendingText=null;feed.ScrollToEnd();
@@ -635,7 +658,7 @@ sealed partial class Yak : Window {
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         if(mode=="chat" || mode=="task" || mode=="review")ShowTools(false);
-        workerPhase="start"; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
+        attemptedTool=false;workerPhase="start"; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
             await Write(p,new { intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
@@ -647,7 +670,22 @@ sealed partial class Yak : Window {
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
                     workerPhase=ev.kind;HostLog("received");
                 }
+                if(ev.kind!="planning" && ev.kind!="usage")EndPlanning();
                 switch(ev.kind) {
+                    case "planning":
+                        int budget;
+                        if(!Int32.TryParse(ev.token,out budget))budget=18;
+                        planningLimit=Math.Max(1,Math.Min(20,budget+1));
+                        planningLabel=ev.text;
+                        State(Mood.Think,ev.text);
+                        planningWatch.Restart();planningTimer.Start();TimeoutAfter(planningLimit+1);break;
+                    case "observation":
+                        if(pendingText!=null)pendingText.Text=ev.text;
+                        activity.Items.Add(ev.text);activity.ScrollIntoView(ev.text);
+                        State(Mood.Work,ev.text);TimeoutAfter(25);break;
+                    case "runningTool":
+                        attemptedTool=true;
+                        TimeoutAfter(115);State(Mood.Work,ev.text);break;
                     case "approvalAck": TimeoutAfter(30);State(Mood.Work,L("ui.applying"));break;
                     case "coreReady":coreReady=true;terminalActive=ev.token=="terminal";break;
                     case "partial":
@@ -659,7 +697,7 @@ sealed partial class Yak : Window {
                     case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
-                        reviewToken=ev.token; TimeoutAfter(120); State(Mood.Ask,ev.text); break;
+                        reviewToken=ev.token; TimeoutAfter(120);State(Mood.Ask,ev.text);ShowSettings();break;
                     case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
@@ -706,6 +744,7 @@ sealed partial class Yak : Window {
                         Finish(Mood.Halt,ev.text);return;
                     case "utility":
                         if(mode=="review"){
+                            ShowTools(false);
                             reviewButton.Visibility=Visibility.Collapsed;
                             if(failureText.Contains(L("review.blocked")) || failureText.Contains(L("ui.outcome_unknown_check_the_window_before_retrying"))){
                                 failureText="";detailsButton.Visibility=Visibility.Collapsed;

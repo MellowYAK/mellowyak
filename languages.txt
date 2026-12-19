@@ -537,3 +537,12 @@ glyph.stop||
 glyph.back||
 glyph.direction||
 compose.shortcut|Ctrl+Enter|Ctrl+Enter
+speed.wait|Waiting for the model · call {0}|Жду ответ модели · запрос {0}
+speed.clock|{0} / {1} s|{0} / {1} с
+speed.next|Read only next|Далее только чтение
+speed.run|Preparing {0}|Подготовка {0}
+speed.received|Result received from {0}|Получен результат от {0}
+speed.failed|Step failed · {0}|Ошибка шага · {0}
+speed.count|{0} · {1} matches|{0} · найдено {1}
+speed.before|Planning timed out before a tool ran. Try a faster model or check the connection.|Время ожидания модели истекло до запуска инструмента. Выберите более быструю модель или проверьте соединение.
+speed.after|Planning timed out after a tool step. Check Activity before repeating any action.|Время ожидания модели истекло после шага. Проверьте действия перед повтором.

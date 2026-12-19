@@ -277,7 +277,7 @@ def export_conversation(req):
         with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
             z.writestr("timeline.jsonl",lines([entry for _,entry in sorted(timeline,key=lambda pair:pair[0])]))
             z.writestr("events.jsonl",lines([{k:e[k] for k in ("turn","stamp","kind")} for e in events]))
-            z.writestr("status.json",dump(dict(version="0.1.0-alpha.50",incomplete_turns=incomplete)))
+            z.writestr("status.json",dump(dict(version="0.1.0-alpha.51",incomplete_turns=incomplete)))
     elif mode=="support":
         with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
             z.writestr("conversation.md",md)
@@ -287,7 +287,7 @@ def export_conversation(req):
             for filename,kinds in groups.items():
                 z.writestr(filename+".jsonl",lines([e for e in events if e["kind"] in kinds]))
             z.writestr("task_state.json",dump(dict(incomplete_turns=incomplete,states=[e for e in events if e["kind"]=="task_state"])))
-            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.50",retention_days=30,redaction="best effort; inspect before sharing")))
+            z.writestr("system_info.json",dump(dict(platform=platform.system(),release=platform.release(),python=platform.python_version(),version="0.1.0-alpha.51",retention_days=30,redaction="best effort; inspect before sharing")))
     else:
         raise ValueError("Export mode")
     return str(path)
@@ -354,6 +354,16 @@ def recent(n=3):
     with db() as c:
         return list(reversed(c.execute("SELECT goal,answer FROM turns WHERE scope=? ORDER BY id DESC LIMIT ?",(scope,n)).fetchall()))
 
+class PlanningExpired(TimeoutError):
+    pass
+
+def model_timeout(req,default=65):
+    budget=req.get("_planner")
+    if budget is None:return default
+    left=budget["remaining"]-(time.monotonic()-budget["start"])
+    if left<.5:raise PlanningExpired()
+    return min(default,18,left)
+
 def local_chat_response(port,route,body,format_key,timeout):
     from urllib.error import HTTPError
     try:
@@ -381,7 +391,7 @@ def chat(req,messages,threads=None):
             row=c.execute("SELECT options FROM optimized WHERE model=?",("llama:"+model,)).fetchone()
         if row:
             data["cache_prompt"]=bool(json.loads(row[0])["cache_prompt"])
-        return local_chat_response(8080,"/v1/chat/completions",data,"response_format",20 if req.get("_intent_probe") else 65)["choices"][0]["message"]["content"]
+        return local_chat_response(8080,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
     if threads is None:
         with db() as c:
             row=c.execute("SELECT threads FROM profiles WHERE model=?",(model,)).fetchone()
@@ -394,7 +404,7 @@ def chat(req,messages,threads=None):
         if optimized:
             opts.pop("num_thread",None)
             opts.update(json.loads(optimized[0]))
-    return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts),"format",20 if req.get("_intent_probe") else 65)["message"]["content"]
+    return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.
 def layout_candidates(value):
@@ -1565,7 +1575,7 @@ NATIVE={
  "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
  "process_list":("read","Look up running process identity by PID or name.","pid:i query limit:i"),
- "port_list":("read","Report local TCP listeners with process identity. Optional port filter.","port:i limit:i"),
+ "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
  "service_control":("system","Start or stop a named service and verify its state.","service* operation*"),
@@ -2604,6 +2614,28 @@ def identity(pid):
     return dict(pid=pid,name=p.name(),started_us=round(p.create_time()*1000000))
 
 
+def process_label(pid):
+    # Return a bounded application label only. Never return raw arguments, paths or environment.
+    import psutil,re
+    try:
+        p=psutil.Process(pid)
+        args=p.cmdline()[:8]
+        exe=Path(p.exe())
+        labels=[]
+        if exe.stem.lower() in ("python","pythonw","python3","node","dotnet","java","javaw"):
+            for i,s in enumerate(args[1:],1):
+                if s in ("-c","-e","--eval","-Command"):break
+                if args[i-1]=="-m" and re.fullmatch(r"[\w.]{1,80}",s):
+                    labels.append(s)
+                    break
+                if Path(s).suffix.casefold() in {".py",".pyw",".js",".mjs",".dll",".jar"}:
+                    labels.extend([Path(s).parent.name,Path(s).stem])
+                    break
+        if exe.parent.name.casefold() not in {"windows","system32","syswow64","bin","users"}:
+            labels.append(exe.parent.name)
+        return " ".join(dict.fromkeys(s for s in labels if re.fullmatch(r"[\w .-]{1,64}",s)))[:120]
+    except (psutil.Error,OSError,ValueError):return ""
+
 def local_listeners(port=None):
     import psutil
     return sorted({(c.laddr.port,c.pid or 0) for c in psutil.net_connections(kind="tcp")
@@ -2622,11 +2654,16 @@ def system_action(key,a):
         return rows
     if key in {"process_list","port_list"}:
         rows=[]
+        prefix=a.get("prefix","")
+        if prefix and (not prefix.isascii() or not prefix.isdigit() or len(prefix)>5 or "port" in a):raise ValueError("Port prefix")
         ids=local_listeners(a.get("port")) if key=="port_list" else [(None,pid) for pid in psutil.pids()]
         for port,pid in ids:
+            if prefix and not str(port).startswith(prefix):continue
+            if pid!=a.get("pid",pid):continue
             try:
                 item=identity(pid)
-                if query in item["name"].casefold() and pid==a.get("pid",pid):
+                if key=="port_list":item["app"]=process_label(pid)
+                if query in (item["name"]+" "+item.get("app","")).casefold():
                     rows.append(dict(item,port=port))
             except psutil.Error:
                 if key=="port_list":rows.append(dict(port=port,pid=pid,identity_unavailable=True))
@@ -3010,7 +3047,7 @@ def native_preview(name,a,req):
         item=identity(a["pid"])
         if item["started_us"]!=a["started_us"]:
             raise ValueError("PID reused")
-        preview["process"]=item
+        preview["process"]=dict(item,app=process_label(a["pid"]))
     elif key=="service_control":
         import psutil
         service=psutil.win_service_get(a["service"])
@@ -4175,7 +4212,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.50"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.51"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4514,7 +4551,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.50"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.51"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -4560,7 +4597,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.50"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.51"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -4615,7 +4652,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.50"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.51"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -4753,7 +4790,10 @@ def mcp(req,method,params,emit,read):
             lines=[]
             size=0
             for name,item in sorted(catalog.items(),key=score,reverse=True):
-                line=name+" "+str(item[0].get("description",""))[:120]
+                fields=item[0]["inputSchema"].get("properties",{})
+                required=item[0]["inputSchema"].get("required",[])
+                args=",".join(k+("*" if k in required else "")+":"+str(v.get("type","any")) for k,v in fields.items())
+                line=name+"("+args[:190]+") "+str(item[0].get("description",""))[:105]
                 if size+len(line)>budget:
                     break
                 lines.append(line)
@@ -5153,7 +5193,7 @@ def cloud(req,messages,emit=None):
     def fetch():
         trace("model_request",{"endpoint":endpoint,"body":body})
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
-        with http.open(post,timeout=20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65) as response:
+        with http.open(post,timeout=model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
             if emit and response.headers.get_content_type()!="application/json":
                 result=stream_reply(response,provider,emit)
                 trace("model_response",{"status":response.status,"stream_text":result})

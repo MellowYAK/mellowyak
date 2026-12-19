@@ -1,5 +1,14 @@
 # B1 — Browser, documents, OCR and MCP
 
+## Alpha 51 · 2026-12-19 · Bounded planning and review recovery
+
+Source 0.1.0-alpha.51 on main. Base 7c8d013195eedb87bfc38b1ba97b4b2da1ef795b. Standard desktop chat combines interpretation, routing and validated arguments where possible. The router and tool planner share 35 seconds of model time, with an 18-second request timeout and a separate host watchdog. Tool time, review and explicit research are separate. This is not an end-to-end duration guarantee. Use yak.port_list with a string prefix for partial ports. Application labels are hints only. Confirm PID, creation time and listener identity before a reviewed stop.
+
+Read only remains accessible during review. Enabling it while waiting for review leaves the old outcome unresolved and returns to chat. During execution the selection applies to the next request. The interface distinguishes model waits, tool preparation and observations.
+
+IN_PROGRESS. Alpha 50 diagnostic metadata showed a completed review, port inventory, invalid model output, a schema lookup and another model request. No termination evidence. Companion.cs, worker.py, runtime_yak.py and languages.txt implement the timing, validation and access changes. Source delivery only. Owner Windows compilation, installation and acceptance pending. Next inspect the new planner timings and a controlled target's postcondition. Never replay an uncertain change.
+
+
 ## Alpha 50 · 2026-12-19 · Chat and action recovery
 
 Source 0.1.0-alpha.50 on main includes Alpha 49 (fac1ddf72c3481d9e143a55f8f1c474435b56bdc). The conversation, settings and window tools share the center of the card. The composer stays below them. Enter adds a line, Ctrl+Enter sends, and Ctrl+Shift+Space switches writing direction until the editor is cleared. Automatic direction uses the first letter. Mixed URL and path formatting is display-only. The composer grows up to eight lines depending on available height. The last error stays available after the animation ends. Settings opens with Read only and Review actions. Review an uncertain effect against the original target before marking its outcome.
@@ -35,7 +44,7 @@ Companion.cs and languages.txt track approval delivery, stage timeouts and failu
 IN_PROGRESS. MellowCodex source 266fa04f809193a3c7c68d4f12d62576fb6612d7. MIGRATION.tsv tracks reviewed registrations and skill families, including partial equivalents and outstanding ports. Earlier focused checks covered selected file, document and port operations. The reported previous trace ended at commandReview with no recorded effect. Cause unconfirmed. Final IPC changes have not been run. Owner builds with YakCompiler. Windows build, installation and acceptance pending. Next correlate run_once, control_received, approvalAck, dispatch, receipt and independent verification in an owner build. Continue the outstanding inventory and contract gaps.
 
 
-Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.50 on main. Original target: attached Hey Yak roadmap stage B1, not a new stage number. Base: alpha.32.
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.51 on main. Original target: attached Hey Yak roadmap stage B1, not a new stage number. Base: alpha.32.
 
 ## Implemented source
 
