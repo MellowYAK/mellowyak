@@ -119,7 +119,32 @@ sealed partial class Yak {
         };
         Closed+=delegate {StopRouterList();};
     }
+    readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
+    readonly CheckBox askCloud=Option("cloud.ask");
     void Interaction(){
+        var flag=System.IO.Path.Combine(home,"confirm-cloud.flag");
+        askCloud.IsChecked=System.IO.File.Exists(flag);
+        askCloud.Click+=delegate {
+            try{
+                System.IO.Directory.CreateDirectory(home);
+                if(askCloud.IsChecked==true)System.IO.File.WriteAllText(flag,"1");
+                else System.IO.File.Delete(flag);
+            }catch(Exception){askCloud.IsChecked=System.IO.File.Exists(flag);status.Text=L("ui.cannot_save_preferences");}
+        };
+        var actionFlag=System.IO.Path.Combine(home,"confirm-actions.flag");
+        askActions.IsChecked=System.IO.File.Exists(actionFlag);
+        askActions.Click+=delegate {
+            try{
+                System.IO.Directory.CreateDirectory(home);
+                if(askActions.IsChecked==true)System.IO.File.WriteAllText(actionFlag,"1");
+                else System.IO.File.Delete(actionFlag);
+            }catch(Exception){askActions.IsChecked=System.IO.File.Exists(actionFlag);status.Text=L("ui.cannot_save_preferences");}
+        };
+        settings.Children.Insert(0,directTools);
+        settings.Children.Insert(0,agentTools);
+        settings.Children.Insert(0,askActions);
+        settings.Children.Insert(0,askCloud);
+        settings.Children.Insert(1,new TextBlock {Text=L("cloud.notice"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
         settings.Children.Insert(0,provider);
         credentials.Children.Add(new TextBlock{Text=L("provider.key")});
         credentials.Children.Add(secret);
@@ -148,10 +173,12 @@ sealed partial class Yak {
         if(mode!="task" && mode!="chat") return true;
         if(WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
+        if(askCloud.IsChecked!=true)return true;
         string fields=L("provider.goal");
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
         if(mode=="task") fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
+        if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");
         if(memory.IsChecked==true) fields+=", "+L("provider.context");
         return MessageBox.Show(this,String.Format(L("provider.confirm"),provider.SelectedItem,fields),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
     }

@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.25
+# Hey Yak · Windows companion · 0.1.0-alpha.26
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -6,7 +6,7 @@ A small animated yak beside the Windows taskbar. Click to type, right-click for 
 
 - Pasting a key in setup requests the selected provider’s catalog. For typed or saved keys, open the model list, press Enter in the key field or use Load models. OpenAI, Claude, OpenRouter, Gemini and DeepSeek support listing. Confirm a compatible chat model or enter an ID manually. Only Test and save sends the setup probe. OpenAI, Claude and OpenRouter support incremental chat replies. Other adapters use complete replies. Token counts and cost appear only when reported. No price estimates or background requests.
 - In Settings, save or remove a provider key for the current Windows account. DPAPI files live in the companion's LocalAppData folder. Deleting a local key does not revoke it at the provider.
-- Drop one TXT, Markdown, CSV or JSON file (UTF-8, 64 KiB) or PNG/JPEG (4 MiB, 24 megapixels) onto the yak. Images are resized to 1440 pixels on the long edge and converted to JPEG up to 1.1 MB. Enter a question and approve the contents for cloud chat. Choose an image-capable model on one of the three streaming providers. Attachment exchanges stay out of saved history. Remove private information first.
+- Drop one TXT, Markdown, CSV or JSON file (UTF-8, 64 KiB) or PNG/JPEG (4 MiB, 24 megapixels) onto the yak. Images are resized to 1440 pixels on the long edge and converted to JPEG up to 1.1 MB. Enter a question and review the contents before sending. Choose an image-capable model on one of the three streaming providers. Attachment exchanges stay out of saved history. Remove private information first.
 - New chat creates a separate recall scope. Enable Remember chat for contextual follow-ups. Manage local history edits or exports up to 100 retained exchanges across profiles. JSON exports are plain files in LocalAppData and remain after clearing history. Saved instructions are independent encrypted templates. Loading a template only fills the editor.
 - Right-click for dictation, tasks, settings or window-image mode. A window image is taken during a window request. Review the selected window before sending. Short reply previews above the folded yak are opt-in and visible to anyone viewing the screen.
 - Settings offers response tone, fullscreen hiding and optional local microphone listening for Hey Yak. Select an installed English Windows recognizer. The wake phrase starts dictation only with an empty draft. Review the transcription before sending. Stop disables wake listening.
@@ -21,6 +21,14 @@ DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account
 Use a regular inference key from https://openrouter.ai/settings/keys. Management keys cannot run chat. Choose OpenAI to filter the OpenRouter catalog to openai/ IDs or All models to restore it. Keep OpenRouter selected for both. Direct OpenAI uses its own key and catalog. A listed model must also support the requested chat features and account access.
 
 Select OpenRouter in Settings, enter your key and choose Save selection and chat. A blank model defaults to `openrouter/auto`. Choose a specific ID from the list or type one to override it. Public catalog retrieval sends no key and does not verify access. Automatic routing can incur different charges per request. Saving a selection does not store the key. Use Save encrypted key separately for persistence.
+
+## Desktop agent
+
+Ask Hey Yak to open File Explorer, Downloads, Documents, Pictures, Desktop, Notepad, Calculator, Paint, Windows Settings or Task Manager. Common English and Russian commands run locally without a provider. Other wording can use the same fixed action IDs through chat. No executable paths or shell commands are accepted from the model. Launch dispatch does not prove that a window appeared.
+
+Cloud prompts and Windows action prompts default off and can be restored independently in Settings. Requests may be billed. Enabled data goes to the selected provider. Read only blocks changes. For other window tasks select the target first. The model can propose selections, checkbox changes and empty-field entry. Stop interrupts ongoing tasks but cannot undo dispatched actions.
+
+Optional MCP discovery shares tool names and schemas with the chat provider for this session. One proposed tool call per chat request is checked against the live catalog. A separate session toggle enables direct MCP calls. Only enable it with a trusted local service. A tool result is not proof of the external outcome.
 
 ## Desktop controls
 
@@ -54,7 +62,7 @@ The default vector character has independent head, eyes, jaw and paws. The optio
 
 The worker can answer, select a tab or list item, toggle a checkbox or fill an empty compatible Edit field. Enable **Read only** to block all UIA changes for the request. This switch resets when the app exits. Reading still sends visible control data to the selected model.
 
-A request can include up to six approved changes in one window. Each step uses fresh control references. The worker reads back the control before asking the model what to do next. A repeated operation on the same runtime ID stops the task. Verified steps appear in a temporary activity list until the next request or exit. Model replies are shown separately. A changed window title can end the task. There is no automatic retry after an uncertain outcome. Readback checks the control state only. The companion stores preferences and the Python environment under %LOCALAPPDATA%\HeyYak. Conversation history is optional. See below.
+A request can include up to six changes in one window. Each step uses fresh control references. The worker reads back the control before asking the model what to do next. A repeated operation on the same runtime ID stops the task. Verified steps appear in a temporary activity list until the next request or exit. Model replies are shown separately. A changed window title can end the task. There is no automatic retry after an uncertain outcome. Readback checks the control state only. The companion stores preferences and the Python environment under %LOCALAPPDATA%\HeyYak. Conversation history is optional. See below.
 
 Source preview only. Windows build, animation smoothness, resource use and desktop execution remain unverified. The historical DISCLAIMER.md is preserved from the previous product.
 
@@ -107,14 +115,14 @@ The three-step setup wizard opens on first launch and when upgrading from prefer
 
 - **Local tuning.** When NVIDIA inventory and Ollama block metadata are available, AutoTune also requests half and full GPU offload outside the low-resource preset. Only candidates passing all three checks qualify. Tuning results shows the requested settings, median generation throughput and median request latency. These short checks do not establish general quality or actual GPU placement. Restore previous swaps the last two configurations for the selected model. Reset returns to defaults.
 - **GGUF.** Enter optional comma-separated positive integer weights in llama.cpp device order before loading, for example 2,1. Enable GPU layers. The launcher requests layer splitting. Leave the field empty for the server default. Use a compatible server. Cache settings follow a stable alias derived from the model path and file metadata.
-- **Browser.** Choose a browser window, enable browser controls, list accessible tabs and choose one. Switch requires approval. Duplicate or stale titles are refused. Switching uses UI Automation without calling a model. Refresh the target after a title change.
+- **Browser.** Choose a browser window, enable browser controls, list accessible tabs and choose one. Switch respects the Windows action setting. Duplicate or stale titles are refused. Switching uses UI Automation without calling a model. Refresh the target after a title change.
 - **Verification.** Optional expected text is checked locally against a bounded sample of accessible controls after the model replies. A match may predate the action. An absent match is inconclusive. The criterion is not added to the model prompt.
 - **Memory.** Automatic recall is scoped by provider, credential fingerprint, engine, model, mode and desktop application. Windows of the same application can share context. History and manual reuse remain global. Earlier unscoped records stay local and are excluded from automatic recall. To forget a request, place its exact text in the input and confirm removal in Settings. This removes matching turns and learned patterns across contexts, leaving the action journal untouched.
 
 ## Alpha 11 · Plans across windows
 
 1. Select a window, type a goal and optionally specify expected text. Open Plan and choose Add step. Repeat with another window to queue up to 40 pending steps.
-2. Select the current window in the intended application. Run next step shows the actual title and request for confirmation. Each action still needs its own approval. An originally read-only step stays read-only.
+2. Select the current window in the intended application. Run next step checks the target application. The Windows action setting controls confirmation. An originally read-only step stays read-only.
 3. Pause stops the current worker. Reopening Hey Yak restores the queue, never an old approval or window handle. Review step activity and inspect the actual application. Resolve unknown actions separately in Settings.
 4. Mark the step complete only after verifying the result. To replace a partial step, select a window and type a new instruction limited to unfinished work. No completed step is automatically replayed.
 

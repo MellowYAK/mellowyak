@@ -184,7 +184,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.25"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.26"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -394,7 +394,9 @@ def stream_reply(response,provider,emit):
         if isinstance(delta,str) and delta:
             parts.append(delta)
             if time.monotonic()-last>.075:
-                emit("partial","".join(parts)[:16000])
+                preview="".join(parts)[:16000]
+                if not preview.lstrip().startswith("YAK_"):
+                    emit("partial",preview)
                 last=time.monotonic()
     if not done:
         raise ValueError()

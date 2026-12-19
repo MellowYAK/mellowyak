@@ -355,3 +355,23 @@ router.hint|Use a regular API key from openrouter.ai/settings/keys. Management k
 router.first|Load the model list first.|Сначала загрузите список моделей.
 router.wrong|This looks like an OpenRouter key. Select OpenRouter, then choose a model.|Похоже на ключ OpenRouter. Выберите OpenRouter, затем модель.
 router.rejected|OpenRouter rejected the key (401). Create a regular API key at openrouter.ai/settings/keys. Management keys cannot run models.|OpenRouter отклонил ключ (401). Создайте обычный API-ключ на openrouter.ai/settings/keys. Ключи управления не подходят для чата.
+cloud.ask|Ask before sending to a cloud provider|Спрашивать перед отправкой в облако
+cloud.notice|Cloud requests can cost money. Enabled context, attachments and window data go to the chosen provider.|Облачные запросы могут быть платными. Выбранному провайдеру отправляются включённый контекст, вложения и данные окна.
+agent.ask|Ask before Windows actions|Спрашивать перед действиями в Windows
+agent.tools|Share MCP tool schemas with chat this session|Передавать схемы MCP в чат до выхода
+agent.direct|Run MCP calls without asking this session|Выполнять вызовы MCP без запроса до выхода
+agent.schemas|local MCP tool definitions|описания локальных инструментов MCP
+yak.ask|Open {0}?|Открыть {0}?
+yak.sent|Sent Windows a request to open {0}.|Запрос на открытие отправлен в Windows. Приложение или папка — {0}.
+yak.failed|Windows could not launch {0}.|Windows не удалось открыть {0}.
+yak.target|Choose the target window and send the request again.|Выберите окно и отправьте запрос ещё раз.
+yak.explorer|File Explorer|Проводник
+yak.downloads|Downloads|Загрузки
+yak.documents|Documents|Документы
+yak.pictures|Pictures|Изображения
+yak.desktop|Desktop|Рабочий стол
+yak.notepad|Notepad|Блокнот
+yak.calculator|Calculator|Калькулятор
+yak.paint|Paint|Paint
+yak.settings|Windows Settings|Параметры Windows
+yak.taskmanager|Task Manager|Диспетчер задач

@@ -81,10 +81,63 @@ sealed partial class Yak {
         while(thread.Children.Count>60)thread.Children.RemoveAt(0);
         feed.ScrollToEnd();return line;
     }
+    static readonly string[] launchIds={"explorer","downloads","documents","pictures","desktop","notepad","calculator","paint","settings","taskmanager"};
+    static bool KnownLaunch(string action){return Array.IndexOf(launchIds,action)>=0;}
+    static string DirectLaunch(string text){
+        string request=System.Text.RegularExpressions.Regex.Replace(text.Trim().ToLowerInvariant(),@"\s+"," ").TrimEnd('.','!','?');
+        var match=System.Text.RegularExpressions.Regex.Match(request,
+            @"^(?:(?:hey yak|yak|please|can you|could you|пожалуйста|як)[, ]+)*(?:open|launch|start|show|открой|открыть|запусти|покажи)\s+(?:(?:the|my|windows|please|мои|папку)\s+)*(?<app>.+?)(?:,? (?:please|for me|пожалуйста))?$");
+        if(!match.Success)return null;
+        switch(match.Groups["app"].Value){
+            case "explorer":case "explorer.exe":case "file explorer":case "file manager":case "проводник":case "проводник windows":return "explorer";
+            case "downloads":case "downloads folder":case "загрузки":return "downloads";
+            case "documents":case "документы":return "documents";
+            case "pictures":case "изображения":return "pictures";
+            case "desktop":case "рабочий стол":return "desktop";
+            case "notepad":case "блокнот":return "notepad";
+            case "calculator":case "calc":case "калькулятор":return "calculator";
+            case "paint":case "mspaint":return "paint";
+            case "settings":case "настройки windows":return "settings";
+            case "task manager":case "диспетчер задач":return "taskmanager";
+            default:return null;
+        }
+    }
+    void Launch(string action,bool proposed){
+        string title=L("yak."+action);
+        string result=L("ui.stopped");
+        Mood outcome=Mood.Halt;
+        if(readOnlyMode.IsChecked==true)result=L("ui.change_blocked_in_read_only_mode");
+        else if(askActions.IsChecked!=true || MessageBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
+            MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
+            try{
+                string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+                string args="";
+                switch(action){
+                    case "explorer":break;
+                    case "downloads":args="shell:Downloads";break;
+                    case "desktop":args="shell:Desktop";break;
+                    case "pictures":args="shell:My Pictures";break;
+                    case "documents":args="shell:Personal";break;
+                    case "calculator":file=Path.Combine(Environment.SystemDirectory,"calc.exe");break;
+                    case "notepad":file=Path.Combine(Environment.SystemDirectory,"notepad.exe");break;
+                    case "paint":file=Path.Combine(Environment.SystemDirectory,"mspaint.exe");break;
+                    case "taskmanager":file=Path.Combine(Environment.SystemDirectory,"Taskmgr.exe");break;
+                    case "settings":file="ms-settings:";break;
+                    default:throw new InvalidOperationException();
+                }
+                if(args.Length>0)args="\""+args+"\"";
+                using(var launched=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,args){UseShellExecute=true})){}
+                outcome=Mood.Happy;result=String.Format(L("yak.sent"),title);
+            }catch(Exception){outcome=Mood.Sigh;result=String.Format(L("yak.failed"),title);}
+        }
+        if(proposed){EndChat(result);Finish(outcome,result);}
+        else{Turn(L("app.name"),result,false);if(outcome==Mood.Happy)input.Clear();State(outcome,result);}
+        if(outcome==Mood.Happy)RefreshTargets();
+    }
     void BeginChat(){
         usage="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);
-        pendingText=Turn(provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
+        pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
     }
     void EndChat(string answer){
         if(pendingText==null)return;

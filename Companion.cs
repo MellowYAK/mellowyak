@@ -165,7 +165,7 @@ sealed partial class Yak : Window {
         DefaultRouter();savedPreferences=false;
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim()});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString()});
             savedPreferences=true;
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
@@ -180,6 +180,8 @@ sealed partial class Yak : Window {
         try { voice.ItemsSource=SpeechRecognitionEngine.InstalledRecognizers(); voice.SelectedIndex=0; } catch(Exception) {}
         try {
             var prefs=File.ReadAllLines(Path.Combine(home,"preferences.txt"));
+            int savedTone;
+            if(prefs.Length>15 && Int32.TryParse(prefs[15],out savedTone) && savedTone>=0 && savedTone<tone.Items.Count)tone.SelectedIndex=savedTone;
             if(prefs.Length>3 && prefs[3].Length>0) voice.SelectedValue=prefs[3];
             if(prefs.Length>=2) { model.Text=prefs[0]; quiet.IsChecked=prefs[1]=="True"; }
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
@@ -336,6 +338,13 @@ sealed partial class Yak : Window {
     async void Execute(string mode) {
         Silence();
         if(showingSetup || !send.IsEnabled || loading) return;
+        if((mode=="chat" || mode=="task") && !requestingStep && fileLabel.Text.Length==0){
+            var action=DirectLaunch(input.Text);
+            if(action!=null){
+                StopWake();Turn(L("chat.you"),input.Text,true);
+                Launch(action,false);return;
+            }
+        }
         DefaultRouter();
         var item=windows.SelectedItem as ComboBoxItem;
         if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
@@ -377,7 +386,7 @@ sealed partial class Yak : Window {
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -394,7 +403,16 @@ sealed partial class Yak : Window {
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
                         reviewToken=ev.token; TimeoutAfter(120); State(Mood.Ask,ev.text); break;
+                    case "routine":
                     case "confirm":
+                        if(readOnlyMode.IsChecked!=true && !String.IsNullOrEmpty(ev.token) &&
+                           (ev.kind=="routine" && askActions.IsChecked!=true || (mode=="call" || mode=="chat") && directTools.IsChecked==true)){
+                            if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
+                            approved=true;TimeoutAfter(30);State(Mood.Work,L("ui.applying"));
+                            await Write(p,new { approve=ev.token });
+                            if(child!=p)return;
+                            break;
+                        }
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)) {
                             Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                         }
@@ -436,6 +454,15 @@ sealed partial class Yak : Window {
                         if(mode=="clear" || mode=="forget") { thread.Children.Clear();bubble.IsOpen=false; routines.ItemsSource=null; activity.Items.Clear(); }
                         if(mode=="models") {choices.ItemsSource=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); choices.IsDropDownOpen=true;} Finish(Mood.Rest,ev.text); return;
                     case "dependency": Finish(Mood.Sigh,L("ui.missing_dependency")+" · "+ev.text); return;
+                    case "launch":
+                        if(mode!="chat" || pendingText==null || fileLabel.Text.Length!=0 || !KnownLaunch(ev.text)){
+                            Finish(Mood.Halt,L("ui.stopped"));return;
+                        }
+                        deadline.Stop();Launch(ev.text,true);return;
+                    case "chooseWindow":
+                        if(mode!="chat"){Stop();return;}
+                        EndChat(L("yak.target"));Finish(Mood.Rest,L("yak.target"));
+                        input.Text=ev.text;targetSection.IsExpanded=true;RefreshTargets();windows.BringIntoView();return;
                     case "answer":
                         if(mode=="chat")EndChat(ev.text);
                         Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
