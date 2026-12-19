@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 109 · Keyboard and input recovery foundation
+
+Goal: extend the native input foundation for the owner's mouse and keyboard request. Base: alpha.108, 6512d94. runtime_yak.py serializes surface_input calls in the worker, adds Windows-key chords, F1-F24 and additional navigation keys with extended-key flags where applicable, and attempts to release agent-held keys and mouse buttons when SendInput reports partial delivery. Chords reject repeated keys. Successful results include an action ID. Partial delivery remains an uncertain application effect; cleanup itself can fail and is reported. The existing text path uses UTF-16 packets; app compatibility is not established.
+
+This is an incremental source change, not completion of the full research handoff. Cross-window and desktop actions, image and element coordinate resolution, model image delivery, key sequences, all cancellation and takeover paths, full input consolidation and configurable user preferences remain open. Locking covers this runtime's surface_input calls, not independent workers or the older UI interaction path. Strict frame matching and existing scope restrictions remain. No functional, visual or synthetic tests were requested. Required compiler build and push, installation and owner acceptance are separate facts; see delivery for build evidence. Next: continue authorized observation and input integration and owner acceptance.
+
+
 ## Alpha 108 · Native pointer foundation
 
 Goal: begin the independently authored Windows mouse and keyboard infrastructure requested by the owner. Base: alpha.107, 29c44e74. runtime_yak.py extends the existing surface observation with actual cursor and capture geometry and adds locally interpolated, bounded pointer movement, cursor readback, hover, middle click and horizontal wheel to surface_input. Existing foreground, target identity, exact frame and hit-test restrictions remain; cursor movement stops when the target or pointer changes. Drag remains within the observed window. Dispatch does not confirm an application effect. No new dependency or provider image transmission was added.

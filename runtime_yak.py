@@ -25,6 +25,7 @@ http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
 import functools
 import contextvars
 import itertools
+import threading
 
 _span=contextvars.ContextVar("span",default=0)
 _sequence=itertools.count(1)
@@ -2544,6 +2545,17 @@ def surface(a,req,save=False):
         info.update(path=p.name,width=frame.width,height=frame.height)
     return info,t[4]
 
+_physical_input_lock=threading.Lock()
+
+def serialized_input(fn):
+    @functools.wraps(fn)
+    def run(*args,**kwargs):
+        if not _physical_input_lock.acquire(blocking=False):raise InterruptedError("Another input action is active")
+        try:return fn(*args,**kwargs)
+        finally:_physical_input_lock.release()
+    return run
+
+@serialized_input
 def physical_input(a,req):
     import __main__ as host,win32gui,win32api,ctypes
     from ctypes import wintypes as w
@@ -2563,11 +2575,34 @@ def physical_input(a,req):
         _fields_=[("kind",w.DWORD),("data",Payload)]
     def send(events):
         buf=(Input*len(events))(*events)
-        if u.SendInput(len(events),buf,ctypes.sizeof(Input))!=len(events):raise OSError("Input rejected")
+        accepted=u.SendInput(len(events),buf,ctypes.sizeof(Input))
+        if accepted!=len(events):
+            held=[]
+            buttons=[]
+            for event in events[:accepted]:
+                if event.kind==1:
+                    k=event.data.keyboard
+                    identity=(k.key,k.scan,k.flags & ~2)
+                    if k.flags & 2:
+                        if identity in held:held.remove(identity)
+                    else:held.append(identity)
+                elif event.kind==0:
+                    flags=event.data.mouse.flags
+                    for down,up in ((2,4),(8,16),(0x20,0x40)):
+                        if flags & down:buttons.append(up)
+                        if flags & up and up in buttons:buttons.remove(up)
+            cleanup=[Input(1,Payload(keyboard=Keyboard(k,s,f|2,0,0x59414B))) for k,s,f in reversed(held)]
+            cleanup.extend(Input(0,Payload(mouse=Mouse(0,0,0,flag,0,0x59414B))) for flag in reversed(buttons))
+            if cleanup:
+                release=(Input*len(cleanup))(*cleanup)
+                released=u.SendInput(len(cleanup),release,ctypes.sizeof(Input))
+                if released!=len(cleanup):raise OSError("Input partially delivered; release incomplete")
+            raise OSError("Input partially delivered; application effect unknown")
     def mouse(flag,data=0):
         return Input(0,Payload(mouse=Mouse(0,0,data,flag,0,0x59414B)))
     def key(v,up=False,unicode=False):
-        return Input(1,Payload(keyboard=Keyboard(0 if unicode else v,v if unicode else 0,(2 if up else 0)|(4 if unicode else 0),0,0x59414B)))
+        extended=not unicode and v in (33,34,35,36,37,38,39,40,45,46,91,92,111,144)
+        return Input(1,Payload(keyboard=Keyboard(0 if unicode else v,v if unicode else 0,(2 if up else 0)|(4 if unicode else 0)|(1 if extended else 0),0,0x59414B)))
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
@@ -2611,10 +2646,11 @@ def physical_input(a,req):
             if not 0<len(raw)<=512 or any(ord(c)<32 for c in a["text"]):raise ValueError("Text length")
             events=[key(int.from_bytes(raw[i:i+2],"little"),up,True) for i in range(0,len(raw),2) for up in (False,True)]
         else:
-            codes=dict(ctrl=17,shift=16,alt=18,enter=13,tab=9,space=32,backspace=8,delete=46,home=36,end=35,left=37,right=39,up=38,down=40,escape=27)
+            codes=dict(ctrl=17,shift=16,alt=18,win=91,enter=13,tab=9,space=32,backspace=8,delete=46,insert=45,home=36,end=35,pageup=33,pagedown=34,left=37,right=39,up=38,down=40,escape=27,printscreen=44,apps=93,numlock=144)
             codes.update({chr(i).lower():i for i in list(range(65,91))+list(range(48,58))})
+            codes.update({"f"+str(i):111+i for i in range(1,25)})
             keys=[codes[k.lower()] for k in a["keys"]]
-            if not 1<=len(keys)<=3 or any(k not in (16,17,18) for k in keys[:-1]) or keys[-1] in (16,17,18):raise ValueError("Chord")
+            if not 1<=len(keys)<=4 or any(k not in (16,17,18,91) for k in keys[:-1]) or keys[-1] in (16,17,18,91) or len(set(keys))!=len(keys):raise ValueError("Chord")
             events=[key(v) for v in keys]+[key(v,True) for v in reversed(keys)]
         guard()
         fresh=IUIA().iuia.GetFocusedElement()
@@ -2640,7 +2676,7 @@ def physical_input(a,req):
             send([mouse(0x1000 if op=="scroll_horizontal" else 0x800,a["ticks"]*120)])
         elif op not in ("move","hover"):
             send([mouse(i) for i in ([8,16] if op=="right" else [0x20,0x40] if op=="middle" else [2,4]*(2 if op=="double" else 1))])
-    return dict(dispatched=True,requires_inspection=op not in ("move","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()))
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()))
 
 
 def portable_manifest(folder):
