@@ -184,7 +184,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.23"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.24"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -314,9 +314,11 @@ def catalog(req):
               4:"https://generativelanguage.googleapis.com/v1beta/models",
               5:"https://api.deepseek.com/models"}[provider]
     key=req["apiKey"].strip()
-    if not key or not key.isascii() or not key.isprintable():
+    if provider!=3 and (not key or not key.isascii() or not key.isprintable()):
         raise ValueError()
-    if provider==2:
+    if provider==3:
+        headers={"Accept":"application/json"}
+    elif provider==2:
         headers={"x-api-key":key,"anthropic-version":"2023-06-01"}
     elif provider==4:
         headers={"x-goog-api-key":key}
@@ -349,7 +351,12 @@ def catalog(req):
         seen.add(token)
         params[field]=token
     preferred={1:("gpt-",),2:("claude-",),3:("openai/","anthropic/","deepseek/"),4:("gemini-",),5:("deepseek-",)}[provider]
-    return json.dumps(sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))[:3000])
+    if provider==3:
+        names.discard("openrouter/auto")
+    ordered=sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))
+    if provider==3:
+        ordered.insert(0,"openrouter/auto")
+    return json.dumps(ordered[:3000])
 
 
 def stream_reply(response,provider,emit):

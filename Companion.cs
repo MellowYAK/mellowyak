@@ -162,7 +162,7 @@ sealed partial class Yak : Window {
     }
     bool savedPreferences;
     void Save() {
-        savedPreferences=false;
+        DefaultRouter();savedPreferences=false;
         try {
             Directory.CreateDirectory(home);
             File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim()});
@@ -336,6 +336,7 @@ sealed partial class Yak : Window {
     async void Execute(string mode) {
         Silence();
         if(showingSetup || !send.IsEnabled || loading) return;
+        DefaultRouter();
         var item=windows.SelectedItem as ComboBoxItem;
         if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
             State(Mood.Sigh,L("ui.select_a_window_enter_a_request_and_check_the_model")); return;

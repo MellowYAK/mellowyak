@@ -342,3 +342,9 @@ account.browser|Cannot open the local page. Check the Windows default browser.|�
 account.stop|Stop Harness|Остановить Harness
 api.balance|DeepSeek reports insufficient API balance for this key (HTTP {0}). Check the account linked to the key.|DeepSeek сообщает о нехватке средств на счёте API для этого ключа (HTTP {0}). Проверьте аккаунт ключа.
 api.http|Provider request failed (HTTP {0}).|Ошибка запроса к провайдеру (HTTP {0}).
+router.auto|Auto · OpenRouter|Авто · OpenRouter
+router.reload|Refresh models|Обновить модели
+router.loading|Loading models. Auto is available now.|Загрузка моделей. Автовыбор уже доступен.
+router.loaded|Auto or {0} other models. Prices vary by model.|Автовыбор и ещё {0} моделей. Цена зависит от модели.
+router.failed|Could not load models. Use Auto or type a model ID.|Не удалось загрузить модели. Выберите Авто или введите ID модели.
+router.continue|Save selection and chat|Сохранить выбор и открыть чат

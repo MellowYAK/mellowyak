@@ -109,7 +109,7 @@ sealed partial class Yak {
                 int engine,rank;
                 if(a.Length>=14 && a[13]=="1" && Int32.TryParse(a[10],out engine) && engine>=0 && engine<provider.Items.Count){
                     provider.SelectedIndex=engine;
-                    model.Text=a[11];
+                    model.Text=a[11];DefaultRouter();
                     if(Int32.TryParse(a[12],out rank) && rank>=0 && rank<profile.Items.Count) profile.SelectedIndex=rank;
                     if(engine==0) return;
                     if(secret.Password.Length==0){Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session"); secret.Focus();}
@@ -191,12 +191,16 @@ sealed partial class Yak {
         var rank=new ComboBox {ItemsSource=profile.ItemsSource,SelectedIndex=profile.SelectedIndex};
         var name=new ComboBox {IsEditable=true,Text=provider.SelectedIndex==0?model.Text:savedLocal??""};
         var cloudName=new ComboBox {IsEditable=true,IsTextSearchEnabled=false,MaxDropDownHeight=240,Text=provider.SelectedIndex>0?model.Text:"",Padding=new Thickness(7)};
+        var autoRow=Row();
+        Add(autoRow,L("router.auto"),delegate {cloudName.SelectedIndex=-1;cloudName.Text=RouterAuto;});
+        Action showAuto=delegate {autoRow.Visibility=engine.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;};
+        showAuto();engine.SelectionChanged+=delegate {showAuto();};
         var ctx=new TextBox {Text=contextSize.Text,Padding=new Thickness(7)};
         var python=PythonPath();
         var path=Copy("setup.python",12,"#605849");
         Action pathText=delegate {path.Text=File.Exists(python)?python:L("setup.python");};
         pathText();
-        engine.SelectionChanged+=delegate {key.Password=ReadKey(engine.SelectedIndex+1);cloudName.ItemsSource=null;cloudName.Text="";};
+        engine.SelectionChanged+=delegate {key.Password=ReadKey(engine.SelectedIndex+1);cloudName.ItemsSource=null;cloudName.Text=engine.SelectedIndex==2?RouterAuto:"";};
         backend.SelectionChanged+=delegate {name.ItemsSource=null;name.Text="";rank.Visibility=ctx.Visibility=backend.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;};
         bool cloud=false;
         Action<bool> busy=delegate(bool on){body.IsEnabled=!on;footer.IsEnabled=!on;};
@@ -230,7 +234,8 @@ sealed partial class Yak {
             if(loaded && win.IsVisible){cloudName.Focus();cloudName.IsDropDownOpen=true;}
         };
         key.PasswordChanged+=delegate {
-            if(!fetching){cloudName.ItemsSource=null;report.Text=L("setup.cloud_help");}
+            if(!fetching){string current=cloudName.Text;cloudName.ItemsSource=null;
+                cloudName.Text=engine.SelectedIndex==2 && String.IsNullOrWhiteSpace(current)?RouterAuto:current;report.Text=L("setup.cloud_help");}
         };
         DataObject.AddPastingHandler(key,delegate(object sender,DataObjectPastingEventArgs e){
             if(!e.CommandCancelled)Dispatcher.BeginInvoke(DispatcherPriority.Background,loadCatalog);
@@ -279,6 +284,7 @@ sealed partial class Yak {
             if(cloud){
                 field("setup.provider",engine);field("provider.key",key);
                 Add(body,L("chat.catalog"),loadCatalog);
+                body.Children.Add(autoRow);
                 field("provider.model",cloudName);
             } else {
                 field("setup.engine",backend);field("provider.model",name);
@@ -305,6 +311,7 @@ sealed partial class Yak {
             Add(footer,L("setup.back"),delegate {draw(0);});
             Action<bool> finishSetup=async delegate(bool skip) {
                 string id=(cloud?cloudName.Text:name.Text).Trim();
+                if(cloud && engine.SelectedIndex==2 && id.Length==0)id=RouterAuto;
                 if(!File.Exists(python)){report.Text=L("setup.python");return;}
                 if(id.Length==0 || id.Contains("\n") || id.Contains("\r") || (cloud && String.IsNullOrWhiteSpace(key.Password))){report.Text=L("setup.required");return;}
                 int size;
