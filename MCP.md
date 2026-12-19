@@ -1,4 +1,8 @@
-# Hey Yak MCP | Alpha 52
+# Hey Yak MCP | Alpha 53
+
+## Alpha 53 · 2026-12-19 · Private live diagnostics
+
+Source 0.1.0-alpha.53 on main, based on f5e71dca6f08d9c9b9704796d180413de3c58285. With detailed capture enabled (alpha default), open Settings → Open execution logs → Private. Each HeyYak-Private JSONL stream combines one worker's timing and event metadata with filtered conversation, model, decision and tool data as it happens. Match host_run and turn across logs. A missing terminal event indicates an incomplete trace, not proof of failure. Files expire after 14 days on a later worker launch. Large records may be truncated. Treat all private files as sensitive. Keep them outside source control. Private export defaults to detailed JSON. Support ZIP remains technical only. No automatic upload. Source only, pending owner build.
 
 ## Alpha 52 · 2026-12-19 · Local execution diagnostics
 

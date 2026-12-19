@@ -43,3 +43,8 @@ HeyYak-Diagnostic*
 HeyYak-Private*
 /Logs/
 *.sqlite3-*
+
+**/HeyYak-Private-*.jsonl
+**/Logs/Private/
+**/worker-????????-*.jsonl
+**/host-????????-*.jsonl

@@ -1,5 +1,9 @@
 # B1 — Browser, documents, OCR and MCP
 
+## Alpha 53 · 2026-12-19 · Private live diagnostics
+
+Source 0.1.0-alpha.53 on main, based on f5e71dca6f08d9c9b9704796d180413de3c58285. With detailed capture enabled (alpha default), open Settings → Open execution logs → Private. Each HeyYak-Private JSONL stream combines one worker's timing and event metadata with filtered conversation, model, decision and tool data as it happens. Match host_run and turn across logs. A missing terminal event indicates an incomplete trace, not proof of failure. Files expire after 14 days on a later worker launch. Large records may be truncated. Treat all private files as sensitive. Keep them outside source control. Private export defaults to detailed JSON. Support ZIP remains technical only. No automatic upload. Source only, pending owner build.
+
 ## Alpha 52 · 2026-12-19 · Local execution diagnostics
 
 Source 0.1.0-alpha.52 on main, based on 22a7f6e576b999d576777f6f537ccc20a70ee9d3. Use **Support ZIP** for the current conversation. It saves summary.json and timeline.jsonl locally. No automatic transmission. **Private export** contains chat or detailed diagnostic content and must stay private. Older support archives can include conversations and model requests. Regenerate a technical report before sharing.

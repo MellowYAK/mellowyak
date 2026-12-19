@@ -170,8 +170,8 @@ def safe_record(value,secret=""):
 _log_day=None
 _log_start=time.monotonic()
 
-def diagnostic(event,**fields):
-    # Only protocol metadata. Never serialize arguments, tokens or response bodies.
+def diagnostic(event,_detail=None,**fields):
+    # Public worker records contain metadata only. Private traces are isolated below.
     global _log_day
     try:
         import datetime,sys,traceback
@@ -181,7 +181,7 @@ def diagnostic(event,**fields):
         root.mkdir(parents=True,exist_ok=True)
         if day!=_log_day:
             _log_day=day
-            for pattern in ("host-????????-*.jsonl","worker-????????-*.jsonl"):
+            for pattern in ("host-????????-*.jsonl","worker-????????-*.jsonl","Private/HeyYak-Private-????????-*.jsonl"):
                 for old in root.glob(pattern):
                     try:
                         if old.stat().st_mtime<time.time()-14*86400:
@@ -191,9 +191,19 @@ def diagnostic(event,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.52",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.53",host_run=_request_tag,**fields)
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
+        ctx=globals().get("trace_context")
+        if ctx and ctx[2]:
+            private=root/"Private"
+            private.mkdir(exist_ok=True)
+            row["conversation"]=ctx[0]
+            row["turn"]=ctx[1]
+            if _detail is not None:
+                row["payload"]=json.loads(_detail)
+            with (private/f"HeyYak-Private-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
+                out.write(json.dumps(row,ensure_ascii=True,separators=(",",":"))+"\n")
     except Exception:
         pass
 
@@ -230,7 +240,8 @@ def trace(kind,payload,essential=False):
                     if isinstance(choices,list) and choices and isinstance(choices[0],dict):
                         meta["finish"]=choices[0].get("finish_reason")
         if kind=="tool_call":meta["remote"]=payload.get("remote") is True
-    diagnostic(kind,**meta)
+    if not trace_context or not trace_context[2]:
+        diagnostic(kind,**meta)
     if not trace_context:
         return
     conv,turn,enabled,secret=trace_context
@@ -240,6 +251,8 @@ def trace(kind,payload,essential=False):
         data=json.dumps(safe_record(payload,secret),ensure_ascii=False,default=str)
         if len(data)>1048576:
             data=json.dumps({"truncated":True,"excerpt":data[:500000]},ensure_ascii=False)
+        if enabled:
+            diagnostic(kind,_detail=data,**meta)
         with db() as c:
             c.execute("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",(conv,turn,time.time(),kind,data))
             # Bound local storage by age and total event count; retain interruption evidence.
@@ -415,7 +428,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.52",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.53",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
     return str(path)
 
@@ -4390,7 +4403,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.52"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.53"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4730,7 +4743,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.52"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.53"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -4776,7 +4789,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.52"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.53"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -4831,7 +4844,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.52"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.53"))
                 initialized=True
                 ready=False
             elif method=="ping":

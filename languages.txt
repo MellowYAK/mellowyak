@@ -493,7 +493,7 @@ intent.off|Disabled|Отключено
 intent.manual|Manual search only|Только ручной поиск
 intent.auto|Automatic advisor|Автоматический помощник
 intent.research|Research first|Сначала поиск
-diag.capture|Record detailed local diagnostics|Записывать подробную локальную диагностику
+diag.capture|Private live logs with chat and tool activity|Личные журналы с перепиской и действиями инструментов
 diag.export|Private export|Личный экспорт
 diag.notice|Private files may include chat, commands, model replies and personal data. Keep them local. Use Support ZIP to share technical events.|Личные файлы могут содержать переписку, команды, ответы модели и личные данные. Храните их локально. Для передачи технических событий используйте архив поддержки.
 diag.filters|Private chat (*.md)¦*.md¦Private diagnostics (*.json)¦*.json|Личная беседа (*.md)¦*.md¦Личная диагностика (*.json)¦*.json

@@ -336,7 +336,7 @@ sealed partial class Yak {
     void ExportConversation(){ExportReport(false);}
     async void ExportReport(bool support){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
-        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L(support?"diag.support":"diag.export"),FileName=support?"HeyYak-Support":"HeyYak-Private",Filter=L(support?"diag.zip":"diag.filters").Replace('¦','|'),FilterIndex=1,AddExtension=true,OverwritePrompt=true};
+        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L(support?"diag.support":"diag.export"),FileName=support?"HeyYak-Support":"HeyYak-Private",Filter=L(support?"diag.zip":"diag.filters").Replace('¦','|'),FilterIndex=support?1:2,AddExtension=true,OverwritePrompt=true};
         if(MessageBox.Show(this,L(support?"diag.safe":"diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
         if(dialog.ShowDialog(this)!=true)return;
         showingSetup=true;
