@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 89 · 2026-12-19 · Local voice catalog and CUDA speech
+
+Goal: offer local Hebrew-first recognition and speech with separate input/output languages and named voices. Base: alpha.88, f4296ac. VoiceOptions.cs adds output language, named catalog, saved voice ID and optional Whisper CUDA. speech_runtime.py reads the selected local model collection, enumerates personal/public voices, runs Whisper locally and invokes the copied Chatterbox engine with Hebrew pronunciation resources. The existing installer remains available for independently provisioned installations; the imported collection needs its own runtime and engine files and is not automatically provisioned on another computer. Local checks: the Hebrew turbo model transcribed a Hebrew recording using CUDA, and Chatterbox generated a Hebrew WAV using GPU and its pronunciation frontend. Subjective voice quality, microphone interaction, Russian/English and clean-machine installation remain unverified. Other synthesis engines still require their own installed runtimes. Next: owner tests settings and microphone, and clean-machine setup must be verified.
+
 ## Alpha 88 · 2026-12-19 · Local Whisper folder
 
 Goal: enable testing copied local Whisper models with Hebrew priority. Base: alpha.87, b0fa4ec. VoiceOptions.cs adds a saved local model folder; speech_runtime.py uses its dedicated runtime and Hebrew turbo model or multilingual small for Russian and English. Hebrew model loaded successfully on CPU. Voice catalog integration, independent speech synthesis, microphone acceptance and customer installation remain pending. Next: test microphone and implement voice selection and synthesis.
