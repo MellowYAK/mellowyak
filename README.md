@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.61
+# Hey Yak · Windows companion · 0.1.0-alpha.62
+
+## Alpha 62 · 2026-12-19 · Illustrated desktop companion
+
+The main desktop yak now uses a soft illustrated pose atlas by default, matching the settings mascots. Idle blinking and short horizontal steps animate along the desktop work-area edge above the taskbar. Work, speech, thinking, success, error and stop select distinct poses; gentle sway and breathing remain. Reduced motion disables the walk. The original sprite artwork remains selectable in General. The stage is larger, with feet aligned near the work-area bottom. Owner visual and runtime acceptance pending.
 
 ## Alpha 61 · 2026-12-19 · Distinct advanced mascot
 

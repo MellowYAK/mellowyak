@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 62 · 2026-12-19 · Illustrated desktop companion
+
+Goal: replace the default vector appearance with illustrated yak poses that match the settings art. Base: alpha.61, e74c900. Eight states cover idle, stepping, delight, thought, anger and sleep; speech and work use the corresponding settings poses. Motion.cs keeps breathing and mood timing, adds bounded movement at the desktop work-area bottom, and respects reduced motion. The taller stage is reflected in Placement.cs. Build evidence appears in chat; owner visual and runtime acceptance remain open.
+
 ## Alpha 61 · 2026-12-19 · Distinct advanced mascot
 
 Goal: complete unique settings mascots and category placement after alpha.60. Base: efdd6ea. Advanced gets a hard-hat yak; reduced motion belongs to General and MCP permission controls to Safety. The compiler build is reported in chat; owner visual and runtime acceptance remain open.

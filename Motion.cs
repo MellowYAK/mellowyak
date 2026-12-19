@@ -4,12 +4,14 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 sealed partial class Yak {
     readonly Stopwatch motionTime=Stopwatch.StartNew();
     readonly RotateTransform lean=new RotateTransform();
     readonly TranslateTransform lift=new TranslateTransform();
+    readonly TranslateTransform stroll=new TranslateTransform();
     readonly Canvas desk=new Canvas {Width=136,Height=40,VerticalAlignment=VerticalAlignment.Bottom,
         IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly Rectangle[] caps=new Rectangle[18];
@@ -29,7 +31,7 @@ sealed partial class Yak {
         Place(shape,x,y);desk.Children.Add(shape);return shape;
     }
     Grid Stage(){
-        var stage=new Grid {Width=136,Height=152};
+        var stage=new Grid {Width=160,Height=176,RenderTransform=stroll};
         var group=new TransformGroup();
         group.Children.Add(breath);group.Children.Add(lean);group.Children.Add(lift);
         pet.RenderTransform=group;
@@ -37,7 +39,7 @@ sealed partial class Yak {
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
         stage.Children.Add(shadow);BuildRig();
         rig.RenderTransformOrigin=new Point(.5,1);rig.RenderTransform=group;
-        stage.Children.Add(rig);stage.Children.Add(pet);
+        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);
         stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
@@ -101,8 +103,8 @@ sealed partial class Yak {
         bool rest=mood==Mood.Rest;
         bool asleep=rest && ms>=60000 && !pet.IsMouseOver;
         bool working=trackPointer && child!=null && !reduced;
-        desk.Visibility=working?Visibility.Visible:Visibility.Collapsed;
-        if(working)PlayDesk(now);
+        desk.Visibility=working && classic.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+        if(working && classic.IsChecked==true)PlayDesk(now);
         int[] seq=poses[(int)mood];
         int interval=mood==Mood.Work?145:mood==Mood.Listen?190:300;
         int index=seq[reduced?0:(int)(ms/interval%seq.Length)];
@@ -130,8 +132,23 @@ sealed partial class Yak {
             else if(mood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
-        Pose(now,ms,reduced,asleep,working);
-        pet.Source=frames[index];lean.Angle=angle;lift.Y=-rise;
+        bool wandering=rest && !asleep && !reduced && !dragging && !pet.IsMouseOver;
+        long wanderPhase=ms%24000;
+        if(wandering && wanderPhase<6000){stroll.X=-42.0*wanderPhase/6000;index=(int)(ms/320)%2==0?2:3;rise=2*Math.Abs(Math.Sin(ms*.013));angle=2*Math.Sin(ms*.013);}
+        else if(wandering && wanderPhase<12000){stroll.X=-42;}
+        else if(wandering && wanderPhase<18000){stroll.X=-42+42.0*(wanderPhase-12000)/6000;index=(int)(ms/320)%2==0?3:2;rise=2*Math.Abs(Math.Sin(ms*.013));angle=2*Math.Sin(ms*.013);}
+        else stroll.X=0;
+        BitmapSource art=desktopYakFrames[0];
+        if(asleep)art=desktopYakFrames[7];
+        else if(rest)art=desktopYakFrames[index==2 || index==3?index:now%4700<160?1:0];
+        else if(speakingNow || mood==Mood.Listen)art=settingsYaks[2];
+        else if(mood==Mood.Work)art=settingsYaks[5];
+        else if(mood==Mood.Think || mood==Mood.Ask)art=desktopYakFrames[5];
+        else if(mood==Mood.Happy)art=desktopYakFrames[4];
+        else if(mood==Mood.Sigh)art=desktopYakFrames[6];
+        else if(mood==Mood.Halt)art=desktopYakFrames[7];
+        pet.Opacity=1;
+        pet.Source=classic.IsChecked==true?frames[index]:art;lean.Angle=angle;lift.Y=-rise;
         breath.ScaleY=1+.018*wave;breath.ScaleX=1-.006*wave;
         shadow.Opacity=working?0:.19-.008*rise;
         for(int i=0;i<beats.Length;i++){

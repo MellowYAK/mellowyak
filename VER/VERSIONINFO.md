@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 62 · 2026-12-19 · Illustrated desktop companion
+
+Goal: make the main mascot visually match the settings art and animate naturally along the taskbar edge. Base: alpha.61, e74c900. desktop_yak_states.png supplies eight illustrated poses; Companion.cs loads them, Motion.cs maps moods and idle walking, Placement.cs sizes the stage, and build.cmd embeds the atlas. Reduced motion stops walking; original sprite mode remains. VERSION, README.md, PROJECT_HANDOFF.md and A2 stage record advance together. Build and Git evidence appear in chat; owner visual and runtime acceptance remain open.
+
 ## Alpha 61 · 2026-12-19 · Distinct advanced mascot
 
 Goal: provide a distinct image in every settings section and complete the category audit. Base: alpha.60, efdd6ea. settings_advanced_yak.png adds a hard-hat Advanced mascot; Companion.cs and build.cmd load and embed it. Reduced motion moves to General, MCP permissions to Safety. VERSION, README.md, PROJECT_HANDOFF.md and A2 record advance together. Build evidence is in chat; owner visual and runtime acceptance remain open.

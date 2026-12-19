@@ -37,11 +37,12 @@ sealed partial class Yak : Window {
     enum Mood { Rest, Listen, Think, Work, Ask, Happy, Sigh, Halt }
     Mood mood;
     readonly BitmapSource[] frames = new BitmapSource[20];
+    readonly BitmapSource[] desktopYakFrames=new BitmapSource[8];
     readonly BitmapSource[] settingsYaks=new BitmapSource[7];
     readonly DispatcherTimer clock = new DispatcherTimer(), deadline = new DispatcherTimer();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
-    readonly Image pet = new Image { Width=136, Height=136, Cursor=System.Windows.Input.Cursors.Hand };
+    readonly Image pet = new Image { Width=160, Height=160, Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8) };
     readonly CheckBox quiet = new CheckBox { Content=L("ui.reduce_motion"), Margin=new Thickness(6) };
     readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
     readonly StackPanel pane = new StackPanel(), settings = new StackPanel(), controls = Row();
@@ -119,6 +120,16 @@ sealed partial class Yak : Window {
         using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("settings_advanced_yak.png")){
             var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
             bmp.Freeze();settingsYaks[6]=bmp;
+        }
+    }
+    void DesktopYakAtlas(){
+        using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("desktop_yak_states.png")){
+            var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            int width=bmp.PixelWidth/4,height=bmp.PixelHeight/2;
+            for(int i=0;i<desktopYakFrames.Length;i++){
+                var tile=new CroppedBitmap(bmp,new Int32Rect((i%4)*width,(i/4)*height,width,height));
+                tile.Freeze();desktopYakFrames[i]=tile;
+            }
         }
     }
     static readonly int[][] poses = {
@@ -429,7 +440,7 @@ sealed partial class Yak : Window {
     Expander targetSection;
     readonly StackPanel targetPanel=new StackPanel();
     readonly TextBlock badgeText=new TextBlock {FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,Margin=new Thickness(8,4,8,4)};
-    readonly Border badge=new Border {Background=Ink("#164845"),CornerRadius=new CornerRadius(15),Padding=new Thickness(5),VerticalAlignment=VerticalAlignment.Center};
+    readonly Border badge=new Border {Background=Ink("#164845"),CornerRadius=new CornerRadius(15),Padding=new Thickness(5),Margin=new Thickness(0,0,42,0),VerticalAlignment=VerticalAlignment.Center};
     Button compactStop;
     bool speakingNow;
     string unread;
@@ -492,7 +503,7 @@ sealed partial class Yak : Window {
         Title=L("app.name"); WindowStyle=WindowStyle.None; AllowsTransparency=true; Background=Brushes.Transparent;
         ShowActivated=false; ShowInTaskbar=false; Topmost=true; ResizeMode=ResizeMode.NoResize;
         SizeToContent=SizeToContent.WidthAndHeight; FontFamily=new FontFamily("Segoe UI"); FontSize=14;
-        Atlas("motion.png",4,0); Atlas("mascot.png",2,16); SettingsAtlas();
+        Atlas("motion.png",4,0); Atlas("mascot.png",2,16); SettingsAtlas(); DesktopYakAtlas();
         voice.SelectedValuePath="Id";
         try { voice.ItemsSource=SpeechRecognitionEngine.InstalledRecognizers(); voice.SelectedIndex=0; } catch(Exception) {}
         try {
