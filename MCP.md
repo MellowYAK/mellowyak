@@ -1,4 +1,17 @@
-# Hey Yak MCP | Alpha 48
+# Hey Yak MCP | Alpha 49
+
+## Alpha 49 · 2026-12-19 · Independent execution and verification
+
+Development source 0.1.0-alpha.49 on executor-alpha-49, based on main ede3af849e9ee92513a8de6041b22d9ec8b6f185. Owner evaluation of Alpha 48 remains separate. This branch maps the 12 donor skill families into discoverable native operations. The runtime adds directory ranking, verified folder copies, ZIP trees, configured service bundles and local visual localization. Direct calls and chat share postcondition checks for supported file, process, service and Git operations. Chat can request a distinct observation if evidence is insufficient.
+
+### Alpha 49 contracts
+
+- Call yak.skill_catalog with no arguments for a family inventory or with family for per-operation schemas. Invoke the returned tools individually. Existing workspace recipes remain isolated.
+- yak.directory_rank takes path, kind (files or directories), smallest, recursive, pattern and limit. Directory rankings count direct files by default. Check complete, omitted and limited before treating results as exhaustive.
+- yak.folder_copy, yak.archive_pack and yak.archive_unpack require absolute path and a new destination. Reviewed local trees are bounded to 10,000 entries and 512 MiB. Linked paths, unsafe names and overwrites are refused. The workspace ZIP tools retain their smaller limits.
+- yak.service_bundle_status and yak.service_bundle_control require an owner-managed %LOCALAPPDATA%/HeyYak/MCP/service-bundles.json object keyed by bundle alias. Each value has adapter set to ember-video, root pointing to a trusted local application folder containing ember_video/manage.py and python pointing to its trusted python.exe. This loads installed application code. Check both hashes and paths in the review dialog. Target may be standard, extended, all or an individual service. Operations are start, stop and restart. Status reports the manager snapshot. No automatic service discovery or activation occurs.
+- Use yak.surface_observe with a unique target. Choose a vision_profiles alias configured for local JPEG input. Pass target, alias, frame and query to yak.surface_locate. A proposal is advisory only. An unchanged frame, matching window, foreground ownership and a reviewed yak.surface_input action are required for input. Chat requires active mode. Inspect the next observation. Do not send physical input on an ambiguous or protected surface.
+
 
 ## Alpha 48 · 2026-12-19 · Independent execution
 

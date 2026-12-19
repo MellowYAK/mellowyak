@@ -283,7 +283,7 @@ sealed partial class Yak : Window {
                 try {
                     Directory.CreateDirectory(home);
                     var file=Path.Combine(home,"ready-"+nonce.ToString("N")+".txt");
-                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.48");
+                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.49");
                     File.Move(file+".tmp",file);
                 } catch(Exception){HostLog("handshake_failed");}
             }

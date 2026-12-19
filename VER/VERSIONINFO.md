@@ -1,5 +1,14 @@
 # Hey Yak source version continuity
 
+## Alpha 49 · 2026-12-19 · Independent execution and verification
+
+Development source 0.1.0-alpha.49 on executor-alpha-49, based on main ede3af849e9ee92513a8de6041b22d9ec8b6f185. Owner evaluation of Alpha 48 remains separate. This branch maps the 12 donor skill families into discoverable native operations. The runtime adds directory ranking, verified folder copies, ZIP trees, configured service bundles and local visual localization. Direct calls and chat share postcondition checks for supported file, process, service and Git operations. Chat can request a distinct observation if evidence is insufficient.
+
+Status IN_PROGRESS. Reviewed all twelve scripts/skills/*/tool.py entries at donor 266fa04f809193a3c7c68d4f12d62576fb6612d7. MIGRATION.tsv records native mappings and remaining contract differences. runtime_yak.py implements the registry, reviewed adapters and shared verification. worker.py adds evidence recovery and follow-up checks. Companion.cs and VERSION advance the portable handshake. No additional compiler resources required.
+
+Source inspection only. No Windows build, deployment, runtime verification or acceptance. The owner builds with YakCompiler. Local visual grounding requires a compatible profile and stable accessible window. Service management requires explicit configuration. Remote OAuth registration, complete source dependency closure and behavioral parity are unverified. Next compare the owner's Alpha 48 observation with the approval and result trace, then verify a controlled Alpha 49 task and its postcondition without replaying any prior effect.
+
+
 ## Alpha 48 · 2026-12-19 · Independent execution
 
 Source 0.1.0-alpha.48 on main builds on 9b9ffb132b1e6d5aabca12e403b03938ad3ca8e5. The goal is independent Windows operation across local and cloud chat, CLI, MCP and HTTP. The desktop registry gains 41 tools. See [MCP.md](/MCP.md) for configuration and [MIGRATION.tsv](/MIGRATION.tsv) for the 24 newly mapped partial adapters. The restricted workspace server retains its separate scope. No donor service is required.
@@ -19,7 +28,7 @@ Companion.cs and languages.txt track approval delivery, stage timeouts and failu
 IN_PROGRESS. MellowCodex source 266fa04f809193a3c7c68d4f12d62576fb6612d7. MIGRATION.tsv tracks reviewed registrations and skill families, including partial equivalents and outstanding ports. Earlier focused checks covered selected file, document and port operations. The reported previous trace ended at commandReview with no recorded effect. Cause unconfirmed. Final IPC changes have not been run. Owner builds with YakCompiler. Windows build, installation and acceptance pending. Next correlate run_once, control_received, approvalAck, dispatch, receipt and independent verification in an owner build. Continue the outstanding inventory and contract gaps.
 
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.48. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: executor-alpha-49. Development source: 0.1.0-alpha.49. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 

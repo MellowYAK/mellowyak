@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.48
+# Hey Yak · Windows companion · 0.1.0-alpha.49
+
+## Alpha 49 · 2026-12-19 · Independent execution and verification
+
+Development source 0.1.0-alpha.49 on executor-alpha-49, based on main ede3af849e9ee92513a8de6041b22d9ec8b6f185. Owner evaluation of Alpha 48 remains separate. This branch maps the 12 donor skill families into discoverable native operations. The runtime adds directory ranking, verified folder copies, ZIP trees, configured service bundles and local visual localization. Direct calls and chat share postcondition checks for supported file, process, service and Git operations. Chat can request a distinct observation if evidence is insufficient.
+
+See [MCP.md](/MCP.md) for the new tool contracts and setup.
+
 
 ## Alpha 48 · 2026-12-19 · Independent execution
 
