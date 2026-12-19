@@ -702,7 +702,9 @@ def builtin_tools(desktop=False):
           spec("yak.browser_click","Click a fresh DOM snapshot reference after review; never replay uncertain actions.",{"ref":"string"},["ref"]),
           spec("yak.browser_fill","Fill an empty non-sensitive DOM input after review.",{"ref":"string","text":"string"},["ref","text"]),
           spec("yak.browser_close","Close the owned browser and end its desktop core.",{}),
-          spec("yak.ocr_image","Run installed local Tesseract OCR on a workspace image; supported languages eng, heb, rus and combinations.",{"path":"string","language":"string"},["path"])])
+          spec("yak.ocr_image","Run installed local Tesseract OCR on a workspace image; supported languages eng, heb, rus and combinations.",{"path":"string","language":"string"},["path"]),
+          spec("yak.ssh_list","List locally configured trusted SSH host aliases without key paths.",{}),
+          spec("yak.ssh_run","Run one reviewed remote command against a configured SSH host alias. No password or host-key prompts.",{"alias":"string","command":"string","timeout":"integer"},["alias","command"])])
     return {i["name"]:i for i in items}
 
 
@@ -805,6 +807,9 @@ def desktop_tool(req,name,args):
         return browser_tool(req,name,args)
     if name=="yak.ocr_image":
         return ocr_image(args)
+    if name=="yak.ssh_list":
+        _,profiles=ssh_profiles()
+        return text_result([dict(alias=alias,description=entry["description"]) for alias,entry in profiles.items()])
     if name=="yak.list_windows":
         import win32gui
         import win32process
@@ -1166,6 +1171,92 @@ def browser_tool(req,name,args):
     raise ValueError("Browser tool")
 
 
+def ssh_profiles():
+    import re
+    root=workspace().parent.parent/"SSH"
+    root.mkdir(exist_ok=True)
+    if root.resolve()!=root:
+        raise ValueError("SSH directory")
+    config=root/"hosts.json"
+    if not config.exists():
+        return root,{}
+    if config.resolve()!=config or config.stat().st_size>65536:
+        raise ValueError("SSH profiles")
+    data=json.loads(config.read_text(encoding="utf-8-sig"))
+    if not isinstance(data,dict) or len(data)>50:
+        raise ValueError("SSH profiles")
+    result={}
+    for alias,entry in data.items():
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,40}",alias) or not isinstance(entry,dict):
+            raise ValueError("SSH alias")
+        if not set(entry)<={"host","user","port","identity","description"}:
+            raise ValueError("SSH profile fields")
+        host=entry.get("host","")
+        user=entry.get("user","")
+        port=entry.get("port",22)
+        if not isinstance(host,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}",host) or not isinstance(user,str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}",user):
+            raise ValueError("SSH destination")
+        if type(port)!=int or not 1<=port<=65535:
+            raise ValueError("SSH port")
+        identity=entry.get("identity")
+        if identity is not None:
+            key=Path(identity)
+            if not key.is_absolute() or not key.is_file() or key.resolve()!=key or key.drive.startswith("\\"):
+                raise ValueError("SSH identity path")
+        else:
+            key=None
+        result[alias]=dict(host=host,user=user,port=port,identity=str(key) if key else None,
+                           description=str(entry.get("description",""))[:160])
+    return root,result
+
+
+def ssh_prepare(args):
+    root,profiles=ssh_profiles()
+    profile=profiles[args["alias"]]
+    known=root/"known_hosts"
+    if not known.is_file() or known.resolve()!=known:
+        raise PermissionError("Provision trusted SSH host keys first")
+    command=args["command"]
+    timeout=args.get("timeout",60)
+    if not command.strip() or len(command)>12000 or "\x00" in command or not 1<=timeout<=90:
+        raise ValueError("SSH command")
+    return dict(alias=args["alias"],host=profile["host"],user=profile["user"],port=profile["port"],
+                identity=profile["identity"],known_hosts=str(known),command=command,timeout=timeout)
+
+
+def ssh_call(plan):
+    import ctypes,subprocess,tempfile
+    if ctypes.windll.shell32.IsUserAnAdmin():
+        raise PermissionError("Use a standard user")
+    exe=Path(os.environ["SystemRoot"])/"System32"/"OpenSSH"/"ssh.exe"
+    if not exe.is_file():
+        raise ModuleNotFoundError("Windows OpenSSH Client")
+    # No automatic host-key acceptance, no password prompts and no forwarding.
+    bind_children()
+    argv=[str(exe),"-F","NUL","-T","-a","-x","-o","BatchMode=yes",
+        "-o","StrictHostKeyChecking=yes","-o","UserKnownHostsFile="+plan["known_hosts"],
+        "-o","GlobalKnownHostsFile=NUL","-o","PasswordAuthentication=no",
+        "-o","KbdInteractiveAuthentication=no","-o","ClearAllForwardings=yes",
+        "-o","PermitLocalCommand=no","-o","ConnectTimeout=10",
+        "-p",str(plan["port"]),"-l",plan["user"]]
+    if plan["identity"]:
+        argv+=["-o","IdentitiesOnly=yes","-i",plan["identity"]]
+    argv += [plan["host"],plan["command"]]
+    with tempfile.TemporaryFile() as output:
+        p=subprocess.Popen(argv,env=shell_environment(),stdin=subprocess.DEVNULL,stdout=output,
+                           stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            status=p.wait(plan["timeout"])
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+            raise
+        output.seek(0)
+        data=output.read(12001)
+    return text_result(dict(alias=plan["alias"],exit_code=status,output=data[:12000].decode("utf-8","replace"),
+                            truncated=len(data)>12000))
+
+
 def run_command(args):
     # Adapted from hub/development/commands.py and hub/shell_commands.py.
     import tempfile
@@ -1281,7 +1372,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.36"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.37"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -1369,7 +1460,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.36"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.37"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -1532,8 +1623,9 @@ def mcp(req,method,params,emit,read):
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
-                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close") or name in DOC_WRITES
+                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run") or name in DOC_WRITES
     browser_preview=None
+    ssh_plan=ssh_prepare(args) if name=="yak.ssh_run" else None
     if name in ("yak.browser_click","yak.browser_fill"):
         if browser_lane is None:
             raise ValueError("Open Yak browser first")
@@ -1542,7 +1634,7 @@ def mcp(req,method,params,emit,read):
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
-            detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else args,ensure_ascii=False,indent=2)
+            detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else ssh_plan if ssh_plan is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
         elif skill_write:
@@ -1565,6 +1657,8 @@ def mcp(req,method,params,emit,read):
     elif call:
         result=call(original,args)
         result=poll_task(result,catalog,name,emit)
+    elif name=="yak.ssh_run":
+        result=ssh_call(ssh_plan)
     elif name in builtin_tools():
         result=workspace_call(name,args)
     else:

@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.36
+# Hey Yak · Windows companion · 0.1.0-alpha.37
+
+## Alpha 37 | Reviewed SSH commands
+
+A desktop-only SSH adapter lists owner-configured aliases and runs one explicitly reviewed command with Windows OpenSSH Client. The reviewed destination includes host, account, port and exact command. Host keys must already be present in a dedicated local known_hosts file; strict host-key checking and batch authentication are mandatory. Password prompts, forwarding and model-supplied key paths are not supported. The owner controls the profile and optional private-key path; only aliases and their descriptions are exposed to model discovery. A timeout terminates the local SSH client but cannot prove that the remote command stopped. The action receipt is not proof of the remote task's result.
+
+This follows the isolated command/terminal approach of MellowCodex rather than copying its full SSH vault and broker stack. It runs in a retiring core, not alongside the managed browser/terminal. Windows OpenSSH installation, trusted host-key provisioning and runtime acceptance belong to the owner; no external SSH connection was attempted during source development.
 
 ## Alpha 36 | Workspace documents, archives and OCR
 

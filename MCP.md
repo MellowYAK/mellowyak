@@ -98,3 +98,13 @@ Separate profile state, including cookies, is local to the Windows user. Disable
 The MCP workspace gains `yak.pdf_read` (one PDF page and optional character offset), `yak.docx_read` (paragraph offset), `yak.docx_create` (paragraph array), `yak.xlsx_read` (sheet name and row/column offsets), `yak.xlsx_create` (literal rows array), `yak.zip_list` (member offset), `yak.zip_create` (explicit files array) and `yak.zip_extract` (exact member and explicit new destination). All paths are relative to the workspace. Mutations through the desktop receive a local review; public stdio retains its existing workspace-only write contract. Word and worksheet RTL support preserves logical Hebrew text. Structured readback does not prove visual layout. PDFs without text require OCR or another reader; PDF creation/editing is not implemented here.
 
 `yak.ocr_image` is a desktop capability. Specify a workspace PNG/JPEG/WebP and language `eng`, `heb`, `rus`, `heb+eng`, `rus+eng` or `heb+rus+eng`. The owner must install Tesseract and the appropriate traineddata and make the trusted executable available on PATH. No binary or model is downloaded automatically.
+
+## Alpha 37: owner-configured SSH
+
+Create LocalAppData/HeyYak/SSH/hosts.json and trusted known_hosts locally. Profile shape (example reserved hostname):
+
+```json
+{"build-host":{"host":"build.example.invalid","user":"builder","port":22,"description":"Build server"}}
+```
+
+The optional identity field must be an absolute path to an existing local private-key file, configured by the owner—not supplied as a model argument. Use the authenticated local OpenSSH client or a separately verified host fingerprint to provision known_hosts; Yak never auto-accepts a host key. `yak.ssh_list` reveals aliases/descriptions only. `yak.ssh_run` accepts alias, command, and an optional timeout (1–90 seconds). The full destination and command are presented in the local review before dispatch. Windows OpenSSH Client and preconfigured non-interactive key authentication are prerequisites. No passwords are collected or injected; no SSH tunnel or interactive SSH session is provided in this version.
