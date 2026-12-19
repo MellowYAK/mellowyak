@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 104 · 2026-12-20 · Per-process PowerShell execution
+
+Goal: avoid requiring a customer to change Windows-wide PowerShell settings for an authorized Yak shell action. Base: alpha.103, 17ea504. runtime_yak.py starts the temporary PowerShell script with a process-scoped execution policy, preserving the existing approval preference and standard-user process. It does not change registry or system execution policy; enterprise Group Policy and OS permissions may still prevent execution. The owner requested no additional tests; runtime behavior and installation remain for owner acceptance. Next: owner evaluates a PowerShell action through the compiled build.
+
 ## Alpha 103 · 2026-12-20 · Editable settings during action review
 
 Goal: fix the owner screenshot showing every settings control disabled when reviewing an uncertain action. Base: alpha.102, 9eb1cb6. Companion.cs keeps the settings panel, provider and model controls enabled while an action review token is active, while chat submission and active task controls remain governed by the busy state. Changes affect subsequent requests; the review remains unresolved until the owner selects an outcome or stops it. No additional tests were run at owner request; installation and acceptance are pending.

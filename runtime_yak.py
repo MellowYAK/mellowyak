@@ -4705,7 +4705,7 @@ def run_command(args,req):
         if shell=="powershell":
             script=Path(directory)/"request.ps1"
             script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new()\n"+command,encoding="utf-8-sig")
-            argv=[str(system/"WindowsPowerShell"/"v1.0"/"powershell.exe"),"-NoProfile","-NonInteractive","-File",str(script)]
+            argv=[str(system/"WindowsPowerShell"/"v1.0"/"powershell.exe"),"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",str(script)]
         elif shell=="python":
             import sys
             script=Path(directory)/"request.py"
