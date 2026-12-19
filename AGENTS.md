@@ -7,3 +7,19 @@
 - Read PROJECT_HANDOFF.md before editing. Keep the compiler settings separate from user preferences.
 
 - Maintain VER/VERSIONINFO.md and the relevant existing stage record in VER/<stage ID>/VERSIONINFO.md using the established roadmap identifiers. Distinguish published source, Windows build, installation, verification and customer acceptance. Update the existing record rather than restarting completed work.
+
+
+## Mandatory model handoff (every coding session)
+
+This is the entry point for **any** model or agent, including one without conversation history. Before work:
+1. Read this file, [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md), [VER/VERSIONINFO.md](VER/VERSIONINFO.md), and the relevant existing stage record(s) linked there. Read [DESKTOP_ROADMAP.md](DESKTOP_ROADMAP.md) when changing scope.
+2. Inspect the actual Git branch, HEAD, VERSION and relevant files. These, not a previous assistant's assertions, establish the source baseline. Treat a source commit, build artifact, installed version, runtime observation and owner acceptance as distinct facts.
+3. For “continue”, resume the first unfinished item in the relevant stage; for a new task, preserve previous progress and update only the affected stage. If work conflicts with an existing requirement or real approval gate, record the reason and ask only for the missing decision.
+
+Before ending or publishing any code change, update the existing stage record, the central version index and the current status at the top of PROJECT_HANDOFF.md **in the same change**. State the original goal, source checkpoint/version, affected files and interfaces, actual work, evidence/checks and limits, known issues, next concrete action, and owner-side build/installation status. Do not report success from a plan, tool submission, or unverified outcome. If blocked, record the exact blocker and resume action. If an unrelated new task is requested, record that as a separate change to the applicable existing stage, not as a reset of the roadmap. Do not overwrite historical records.
+
+All model-facing developer instructions are English documentation; all app-facing display strings in every language use stable translation keys (including installer errors, dialogs and new handoff UI if one is ever added). English is not a hardcoded fallback. Prompts, machine protocol identifiers and verbatim user/provider data are not app translations. Keep user paths, local settings, credentials, models, memory and screenshots outside Git.
+
+## Development versus distribution
+
+AGENTS.md, PROJECT_HANDOFF.md, DESKTOP_ROADMAP.md and VER/ are development-only records. They are intentionally not in the allowlisted YakCompiler folder/ZIP/EXE payload. Never add them to shipped resources. Never embed private settings, local paths or conversations in these files. Git tracks them for development continuity, not for customer use. A public GitHub repository cannot selectively hide a tracked file or its history. For a future public source release with internal development notes kept private, publish from a separately prepared clean public source/export repository while retaining the private development repository, or make a deliberate reviewed visibility/history migration. Do not assume .gitignore hides already tracked documents, and do not rewrite Git history or change visibility without the owner's explicit request.

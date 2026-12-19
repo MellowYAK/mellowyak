@@ -405,8 +405,8 @@ files.result|{0} · {1} bytes · {2} files compared · {3} inaccessible entries|
 files.empty|No matching regular files in {0}. Inaccessible entries {1}.|В {0} нет подходящих обычных файлов. Недоступно объектов {1}.
 files.select|Select {0} in Explorer?|Выделить {0} в Проводнике?
 files.selected|Selection verified in Explorer.|Выделение в Проводнике подтверждено.
-files.unverified|Found the file but could not verify the Explorer selection.|Файл найден, но выделение в Проводнике не подтверждено.
-files.changed|The file changed during the search. Search again.|Во время поиска файл изменился. Повторите поиск.
+files.unverified|Found the item but could not verify the Explorer selection.|Объект найден, но выделение в Проводнике не подтверждено.
+files.changed|The item changed during the search. Search again.|Во время поиска объект изменился. Повторите поиск.
 files.timeout|The search stopped before all folders were scanned. Narrow the search folder.|Поиск остановлен до завершения обхода. Выберите меньшую папку.
 files.path|Could not resolve the file request. Check the drive or folder name.|Не удалось выполнить запрос. Проверьте имя диска или папки.
 agent.targetName|I could not identify a unique target. Specify the app or document name in chat.|Не удалось определить нужное окно. Уточните название приложения или документа в чате.
@@ -472,3 +472,14 @@ speech.install.failed|Some selected speech components failed. Repair is required
 speech.install.runtime_missing|Speech runtime or Hebrew model missing.|Отсутствует среда речи или модель иврита.
 speech.install.done|Speech installation provisioned. Models are local; inference has not been tested.|Установка речи завершена. Модели локальные; обработка речи не проверена.
 speech.install.full_python|Choose a trusted full Python 3.12 interpreter for speech installation.|Выберите доверенный интерпретатор полной версии Python 3.12 для установки речи.
+dirs.smallest|Smallest folder by accessible content size|Наименьшая папка по размеру доступного содержимого
+dirs.largest|Largest folder by accessible content size|Наибольшая папка по размеру доступного содержимого
+dirs.newest|Most recently modified folder|Последняя изменённая папка
+dirs.oldest|Least recently modified folder|Самая давно изменённая папка
+dirs.name|First folder by name|Первая папка по имени
+dirs.result|{0} · {1} logical bytes (including descendant files) · {2} folders compared · {3} skipped entries|{0} · {1} логических байт (включая вложенные файлы) · сравнено папок {2} · пропущено объектов {3}
+dirs.empty|No matching directories in {0}. Skipped entries: {1}.|Нет подходящих папок в {0}. Пропущено объектов: {1}.
+files.partial|Ranking covers accessible entries only. Skipped items can change the result.|Результат учитывает только доступные объекты. Пропущенные элементы могут изменить результат.
+files.scan|Scan and compare contents under {0}?|Просканировать и сравнить содержимое {0}?
+files.progress|Scanning local entries: {0}|Сканирование локальных объектов: {0}
+agent.route_retry|Correcting the action plan before execution…|Исправление плана действий перед выполнением…

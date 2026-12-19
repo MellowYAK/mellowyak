@@ -1,6 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.43
+# Hey Yak · Windows companion · 0.1.0-alpha.44
 
-Alpha 43 fixes the speech-installer localization build gate and embeds its lightweight resources for older YakCompiler packages. Alpha 42: shared local speech assets for development, or an independent optional speech installation in a user-chosen directory. Alpha 41 adds opt-in native EmberVideo Hebrew/Russian/English transcription, speech, translation and short audio dubbing. See [MCP.md](MCP.md#embervideo-speech-and-translation-alpha-41) for configuration.
+Development entry point (all coding models): [AGENTS.md](AGENTS.md) · [Current handoff](PROJECT_HANDOFF.md) · [Version and stage index](VER/VERSIONINFO.md). These documents are not included in the application package.
+
+Alpha 44 introduces model-independent explicit disk file/folder ranking in Hebrew, Russian and English, with structured route validation before desktop dispatch. Alpha 43 fixes the speech-installer localization build gate and embeds its lightweight resources for older YakCompiler packages. Alpha 42: shared local speech assets for development, or an independent optional speech installation in a user-chosen directory. Alpha 41 adds opt-in native EmberVideo Hebrew/Russian/English transcription, speech, translation and short audio dubbing. See [MCP.md](MCP.md#embervideo-speech-and-translation-alpha-41) for configuration.
 
 ## Alpha 40 | Configurable multimodal local model adapters
 
