@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Accessible user-directed verification
+
+When a person uses Hey Yak as an accessibility aid, a user-directed action is the person's action, conveyed through assistive technology. Do not reject the user's request merely because an interaction with a website is carried out through voice or computer assistance. If a site presents a verification challenge, identify and explain it in an accessible manner and ask whether the user wants Yak to activate the verification control on their behalf. Accept an accessible response, including voice when available. If the user authorizes the action, perform the requested interaction through the available accessible interface and observe the site's response; continue the original task when the site confirms access. If the site presents another challenge, explain it and support user-directed completion. If it cannot be completed, explain the limitation and offer an accessible route to assistance. Do not claim the check passed merely because the user agreed or a click was dispatched; the website determines the actual result. Do not assume every challenge is known in advance or that all challenge types are currently supported.
+
+This is a product requirement, not a claim of implementation: the current code does not yet provide the complete accessible verification flow. Future work must preserve the user's presence, choice and ability to continue without assuming mouse or keyboard use, and document implementation evidence and outstanding limitations.
+
+
 ## Accessibility and reliable assistance — product foundation
 
 Hey Yak is a Windows personal assistant designed for people who may be unable to use a mouse or keyboard, including users with mobility or speech disabilities. Preserve the user's agency and the ability to access ordinary applications, documents, websites and services. Do not assume that the user can click through an unexpected dialog, inspect a screen, press a shortcut or repair a Windows setting. Explain choices plainly, respect persistent user-selected action preferences, and make accessible alternatives and clear recovery available. Never claim universal support or verified success without evidence.
