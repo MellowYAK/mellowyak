@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 66 · 2026-12-19 · Cursor attention and personality
+
+Goal: track the actual mouse position and allow the owner to tune attention, curiosity, waking and sleep. Base: alpha.65, a6812f8. Pupils move smoothly toward the pointer, the yak turns by a bounded amount, and the Personality section stores behavior locally. Default sleep begins after one idle minute; a click wakes without opening chat. Build evidence is in chat; owner visual acceptance remains open.
+
 ## Alpha 65 · 2026-12-19 · Localized mascot expressions
 
 Goal: address the owner's report that full-body slides and hover movement look unnatural. Base: alpha.64, 0251e20. A standing raster body stays fixed while eyes and mouth animate in separate overlays; thought and error use a blended face overlay. Hover no longer changes pose or sleep state. Breathing remains; walking is still deferred. Compiler evidence appears in chat and owner acceptance remains open.

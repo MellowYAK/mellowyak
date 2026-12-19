@@ -597,3 +597,15 @@ settings.safety|Safety|Безопасность
 settings.memory|Memory|Память
 settings.skills|Skills & Tools|Навыки и инструменты
 settings.advanced|Advanced & Support|Дополнительно и поддержка
+settings.personality|Personality|Характер
+personality.follow|Follow the mouse with my eyes|Следить глазами за указателем
+personality.turn|Turn toward the mouse|Поворачиваться к указателю
+personality.curious|Show a curious expression near the mouse|Проявлять любопытство рядом с указателем
+personality.wake|Wake when clicked|Просыпаться при нажатии
+personality.sleep|Sleep after inactivity|Засыпать после бездействия
+personality.never|Never|Никогда
+personality.one|1 minute|1 минута
+personality.two|2 minutes|2 минуты
+personality.five|5 minutes|5 минут
+personality.ten|10 minutes|10 минут
+personality.energy|Idle animation energy|Выразительность в покое

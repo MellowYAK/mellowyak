@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 66 · 2026-12-19 · Cursor attention and personality
+
+Goal: align gaze with the actual pointer and add user-controlled personality behavior. Base: alpha.65, a6812f8. Motion.cs drives smoothed pupils, turning, curiosity, sleep timing and idle energy from local preferences; Placement.cs wakes on click; Companion.cs adds the Personality section and saves the settings; languages.txt adds stable labels. VERSION, README.md, PROJECT_HANDOFF.md and A2 record advance together. Build evidence appears in chat; owner visual and runtime acceptance remain open.
+
 ## Alpha 65 · 2026-12-19 · Localized mascot expressions
 
 Goal: replace ordinary full-body pose switching with localized expression animation and stop hover jumps. Base: alpha.64, 0251e20. Companion.cs adds eye, mouth and face image layers; Motion.cs uses one standing body while awake, updates those regions for blinking, speech, thought and error, and removes hover wake changes. Breathing and sleep remain. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. Build evidence appears in chat; owner visual acceptance remains open.

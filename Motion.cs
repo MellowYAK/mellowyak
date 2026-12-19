@@ -1,17 +1,43 @@
 // User-facing text must use translation keys only, including English. Edit language resources first.
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Forms=System.Windows.Forms;
 
 sealed partial class Yak {
     readonly Stopwatch motionTime=Stopwatch.StartNew();
     readonly RotateTransform lean=new RotateTransform();
     readonly TranslateTransform lift=new TranslateTransform();
     readonly TranslateTransform stroll=new TranslateTransform();
+    readonly Canvas gazeEyes=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false};
+    readonly TranslateTransform[] pupilShift={new TranslateTransform(),new TranslateTransform()};
+    readonly CheckBox followCursor=Option("personality.follow"),turnHead=Option("personality.turn"),curiousFace=Option("personality.curious"),wakeOnClick=Option("personality.wake");
+    readonly ComboBox sleepDelay=new ComboBox {Margin=new Thickness(4)};
+    readonly Slider idleEnergy=new Slider {Minimum=0,Maximum=100,Value=50,TickFrequency=10,IsSnapToTickEnabled=true,Margin=new Thickness(4)};
+    string PersonalityPath {get{return System.IO.Path.Combine(home,"personality.txt");}}
+    long SleepThreshold(){
+        switch(sleepDelay.SelectedIndex){case 0:return Int64.MaxValue;case 2:return 120000;case 3:return 300000;case 4:return 600000;default:return 60000;}
+    }
+    void PersonalitySettings(){
+        followCursor.IsChecked=turnHead.IsChecked=curiousFace.IsChecked=wakeOnClick.IsChecked=true;
+        sleepDelay.ItemsSource=new[]{L("personality.never"),L("personality.one"),L("personality.two"),L("personality.five"),L("personality.ten")};sleepDelay.SelectedIndex=1;
+        try {var lines=File.ReadAllLines(PersonalityPath);int n;
+            if(lines.Length>=6){followCursor.IsChecked=lines[0]=="True";turnHead.IsChecked=lines[1]=="True";curiousFace.IsChecked=lines[2]=="True";wakeOnClick.IsChecked=lines[3]=="True";
+                if(Int32.TryParse(lines[4],out n))sleepDelay.SelectedIndex=Math.Max(0,Math.Min(4,n));
+                if(Int32.TryParse(lines[5],out n))idleEnergy.Value=Math.Max(0,Math.Min(100,n));}
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        settings.Children.Add(followCursor);settings.Children.Add(turnHead);settings.Children.Add(curiousFace);settings.Children.Add(wakeOnClick);
+        settings.Children.Add(new TextBlock {Text=L("personality.sleep"),Margin=new Thickness(5)});settings.Children.Add(sleepDelay);
+        settings.Children.Add(new TextBlock {Text=L("personality.energy"),Margin=new Thickness(5)});settings.Children.Add(idleEnergy);
+    }
+    void SavePersonality(){
+        File.WriteAllLines(PersonalityPath,new[]{followCursor.IsChecked.ToString(),turnHead.IsChecked.ToString(),curiousFace.IsChecked.ToString(),wakeOnClick.IsChecked.ToString(),sleepDelay.SelectedIndex.ToString(),((int)idleEnergy.Value).ToString()});
+    }
     readonly Canvas desk=new Canvas {Width=136,Height=40,VerticalAlignment=VerticalAlignment.Bottom,
         IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly Rectangle[] caps=new Rectangle[18];
@@ -48,11 +74,21 @@ sealed partial class Yak {
         faceMask.GradientStops.Add(new GradientStop(Colors.Transparent,1));
         petFace.OpacityMask=faceMask;
         petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
+        gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
+        for(int i=0;i<2;i++){
+            double x=i==0?55:87;
+            var white=new Ellipse {Width=21,Height=23,Fill=new RadialGradientBrush(Colors.White,Color.FromRgb(235,227,210)),Stroke=Ink("#76533E"),StrokeThickness=1};
+            Place(white,x,56);gazeEyes.Children.Add(white);
+            var pupil=new Ellipse {Width=9,Height=12,Fill=Ink("#342823"),RenderTransform=pupilShift[i]};
+            Place(pupil,x+6,62);gazeEyes.Children.Add(pupil);
+            var shine=new Ellipse {Width=3,Height=3,Fill=Brushes.White,RenderTransform=pupilShift[i]};
+            Place(shine,x+8,64);gazeEyes.Children.Add(shine);
+        }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
         stage.Children.Add(shadow);BuildRig();
         rig.RenderTransformOrigin=new Point(.5,1);rig.RenderTransform=group;
-        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(petEyes);stage.Children.Add(petMouth);
+        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(gazeEyes);stage.Children.Add(petEyes);stage.Children.Add(petMouth);
         stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
@@ -112,7 +148,7 @@ sealed partial class Yak {
             mood=Mood.Rest;elapsed.Restart();ms=0;terminal=false;
         }
         bool rest=mood==Mood.Rest;
-        bool asleep=rest && ms>=60000;
+        bool asleep=rest && ms>=SleepThreshold();
         bool working=trackPointer && child!=null && !reduced;
         desk.Visibility=working && classic.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
         if(working && classic.IsChecked==true)PlayDesk(now);
@@ -143,16 +179,30 @@ sealed partial class Yak {
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
         stroll.X=0;
+        bool gazeEnabled=followCursor.IsChecked==true && classic.IsChecked!=true && !asleep && pet.IsLoaded;
+        bool wondering=false;
+        if(gazeEnabled){
+            var cursor=Forms.Cursor.Position;
+            var local=pet.PointFromScreen(new Point(cursor.X,cursor.Y));
+            double targetX=Math.Max(-1,Math.Min(1,(local.X-80)/220));
+            double targetY=Math.Max(-1,Math.Min(1,(local.Y-70)/170));
+            gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
+            wondering=curiousFace.IsChecked==true && rest && Math.Abs(local.X-80)<260 && Math.Abs(local.Y-70)<210;
+        }else{gazeX*=.82;gazeY*=.82;}
+        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=4.5*gazeX;pupilShift[i].Y=3*gazeY;}
+        gazeEyes.Visibility=gazeEnabled && (rest || mood==Mood.Think || mood==Mood.Ask)?Visibility.Visible:Visibility.Collapsed;
+        if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
         pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[asleep?7:0];
         double syllable=speakingNow?Math.Max(0,1-(now-syllableAt)/190.0):0;
         bool blink=rest && !asleep && now%4700<160;
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
         petMouth.Opacity=illustrated && (mood==Mood.Happy || speakingNow && syllable>.2)?1:0;
-        petFace.Opacity=illustrated && (mood==Mood.Sigh || mood==Mood.Think || mood==Mood.Ask || mood==Mood.Work)?1:0;
+        petFace.Opacity=illustrated && (wondering || mood==Mood.Sigh || mood==Mood.Think || mood==Mood.Ask || mood==Mood.Work)?1:0;
         petFace.Source=mood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
         lean.Angle=angle;lift.Y=-rise;
-        breath.ScaleY=1+.018*wave;breath.ScaleX=1-.006*wave;
+        double energy=idleEnergy.Value/50.0;
+        breath.ScaleY=1+.018*energy*wave;breath.ScaleX=1-.006*energy*wave;
         shadow.Opacity=working?0:.19-.008*rise;
         for(int i=0;i<beats.Length;i++){
             bool show=!reduced && (mood==Mood.Think || speakingNow || asleep);

@@ -291,6 +291,7 @@ sealed partial class Yak : Window {
         var providerGroup=new StackPanel();
         var accessGroup=safetySettings;
         var displayGroup=new StackPanel();
+        var personalityGroup=new StackPanel();
         var extraGroup=new StackPanel();
         var voiceGroup=new StackPanel();
         var memoryGroup=new StackPanel();
@@ -302,7 +303,8 @@ sealed partial class Yak : Window {
         foreach(var item in items){
             var label=item as TextBlock;
             var button=item as Button;
-            if(item==profile){localModels=true;providerGroup.Children.Add(item);}
+            if(item==followCursor || item==turnHead || item==curiousFace || item==wakeOnClick || item==sleepDelay || item==idleEnergy || (label!=null && (label.Text==L("personality.sleep") || label.Text==L("personality.energy"))))personalityGroup.Children.Add(item);
+            else if(item==profile){localModels=true;providerGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))providerGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
             else if(item==askCloud || item==askActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
@@ -324,9 +326,9 @@ sealed partial class Yak : Window {
         var nav=new StackPanel {Width=170,Background=Ink("#EAF3F5"),Margin=new Thickness(0,0,14,0)};
         var content=new StackPanel();
         var scroller=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,skillsGroup,extraGroup};
-        var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.skills","settings.advanced"};
-        var moods=new[]{0,1,2,3,4,5,6};
+        var groups=new[]{displayGroup,personalityGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,skillsGroup,extraGroup};
+        var keys=new[]{"settings.general","settings.personality","settings.brain","settings.voice","settings.safety","settings.memory","settings.skills","settings.advanced"};
+        var pageArt=new BitmapSource[]{settingsYaks[0],desktopYakFrames[5],settingsYaks[1],settingsYaks[2],settingsYaks[3],settingsYaks[4],settingsYaks[5],settingsYaks[6]};
         for(int i=0;i<groups.Length;i++){
             var index=i;
             var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(4)};
@@ -352,11 +354,11 @@ sealed partial class Yak : Window {
         scroller.Content=content;
         var right=new Grid();right.RowDefinitions.Add(new RowDefinition());right.RowDefinitions.Add(new RowDefinition {Height=new GridLength(108)});
         right.Children.Add(scroller);
-        var yak=new Image {Source=settingsYaks[0],Width=104,Height=104,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,12,0)};
+        var yak=new Image {Source=pageArt[0],Width=104,Height=104,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,12,0)};
         Grid.SetRow(yak,1);right.Children.Add(yak);
         for(int i=0;i<nav.Children.Count;i++){
             var choice=(Button)nav.Children[i];int index=i;
-            choice.Click+=delegate {yak.Source=settingsYaks[moods[index]];};
+            choice.Click+=delegate {yak.Source=pageArt[index];};
         }
         Grid.SetColumn(nav,0);Grid.SetColumn(right,1);layout.Children.Add(nav);layout.Children.Add(right);
         settings.Children.Insert(0,layout);
@@ -518,6 +520,7 @@ sealed partial class Yak : Window {
         try {
             Directory.CreateDirectory(home);
             File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString()});
+            SavePersonality();
             savedPreferences=true;
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
@@ -603,7 +606,7 @@ sealed partial class Yak : Window {
         pet.ToolTip=L("desktop.tip");
         LayoutControls();
         
-        Desktop(root); Interaction(); Extras(); SetupEntry(); ComposeCard();
+        Desktop(root); Interaction(); Extras(); PersonalitySettings(); SetupEntry(); ComposeCard();
         SizeChanged+=delegate { Anchor(); };
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };

@@ -85,7 +85,12 @@ sealed partial class Yak {
         pet.MouseLeftButtonUp+=delegate {
             if(!held)return;
             held=false;pet.ReleaseMouseCapture();
-            if(!dragging){Open();return;}
+            if(!dragging){
+                if(wakeOnClick.IsChecked==true && mood==Mood.Rest && elapsed.ElapsedMilliseconds>=SleepThreshold()){
+                    elapsed.Restart();Draw();return;
+                }
+                Open();return;
+            }
             dragging=false;
             var s=Forms.Screen.FromPoint(Forms.Cursor.Position);
             var area=Area(s);monitorName=s.DeviceName;

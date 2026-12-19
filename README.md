@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.65
+# Hey Yak · Windows companion · 0.1.0-alpha.66
+
+## Alpha 66 · 2026-12-19 · Cursor attention and personality
+
+The illustrated yak tracks the actual desktop pointer with smoothed pupils and a small turn toward its horizontal position, regardless of language or monitor placement. A curious face appears when the pointer comes near. Personality settings control eye tracking, turning, curiosity, waking on click, idle energy and sleep delay (never, 1, 2, 5 or 10 minutes). These preferences are stored locally in personality.txt. A sleeping yak wakes on its first click without opening chat. Owner visual and runtime acceptance pending.
 
 ## Alpha 65 · 2026-12-19 · Localized mascot expressions
 
