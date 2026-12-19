@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.57.2
+# Hey Yak · Windows companion · 0.1.0-alpha.58
+
+## Alpha 58 · 2026-12-19 · Organized settings
+
+Settings now uses a larger seven-section layout based on the supplied design: General, Brain, Voice, Safety, Memory, Skills & Tools, and Advanced & Support. Each page has a miniature yak pose. Existing controls remain connected to their current behavior. Owner visual and runtime acceptance pending.
 
 ## Alpha 57.2 · 2026-12-19 · Local compiler Git delivery
 

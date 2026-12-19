@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 58 · 2026-12-19 · Organized settings
+
+Goal: organize the actual settings controls in the supplied visual structure. Base: alpha.57.2, 358cdcd11d270fec633a98e448b82a1cbd51e32d. Companion.cs provides seven navigable sections and miniature atlas poses. languages.txt adds navigation labels. VERSION, README.md and PROJECT_HANDOFF.md advance together. Build evidence is in the delivery chat; installation and owner acceptance remain open.
+
 ## Alpha 57.2 · 2026-12-19 · Local compiler Git delivery
 
 Goal: build local edits before updating GitHub. Base: alpha.57.1, 07761fa99f91d082d3569cf30d4937af2da55c09. tools/YakCompiler/Compile.ps1, en.json and README.md implement local checkout selection, main synchronization, tracked-file staging, commit and push after a successful EXE build. VERSION and the current handoff advance to alpha.57.2. Build, push and installed compiler evidence are reported separately in the delivery chat. Application runtime acceptance remains open.

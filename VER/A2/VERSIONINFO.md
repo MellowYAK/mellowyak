@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 58 · 2026-12-19 · Organized settings
+
+Goal: provide a larger, navigable settings screen using the supplied visual concept. Base: alpha.57.2, 358cdcd11d270fec633a98e448b82a1cbd51e32d. Existing controls are organized in seven sections with miniature yak atlas poses; owner visual and runtime acceptance remain open. Build evidence appears in the delivery chat.
+
 ## Alpha 57.2 · 2026-12-19 · Local compiler Git delivery
 
 Goal: use the local src checkout for Windows builds and push only after a successful EXE build. Source base: alpha.57.1, 07761fa99f91d082d3569cf30d4937af2da55c09. The compiler checks origin/main, stages tracked changes and commits with an optional subject before pushing. New files require explicit staging. Source, build, installation and runtime acceptance remain distinct; delivery evidence appears in the chat.
