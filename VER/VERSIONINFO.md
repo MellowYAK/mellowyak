@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 70 · 2026-12-19 · Visible pointer attention
+
+Goal: resolve alpha.69's ineffective eye movement and wrong apparent body direction. Base: alpha.69, 0a23a2e. Motion.cs uses screen-coordinate direction, mirrored illustration with hysteresis and small moving pupils within the eye clip. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 69 · 2026-12-19 · Directional cursor gaze
 
 Goal: aim the yak's eyes and body at the actual pointer on either side of the screen. Base: alpha.68, 73fbe82. Motion.cs maps pupils to the illustrated eye centers, clips the overlay to both eyes, and adds a small pointer-driven shear and turn. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Compiler evidence appears in chat; owner visual acceptance remains pending.

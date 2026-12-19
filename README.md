@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.69
+# Hey Yak · Windows companion · 0.1.0-alpha.70
+
+## Alpha 70 · 2026-12-19 · Visible pointer attention
+
+Pointer direction is measured in screen coordinates so mirroring cannot reverse the target. The illustrated yak faces the cursor's side with hysteresis, and its small eyes show bounded moving pupils inside the original eye regions. Owner visual acceptance pending.
 
 ## Alpha 69 · 2026-12-19 · Directional cursor gaze
 

@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 70 · 2026-12-19 · Screen-coordinate attention
+
+Goal: make the yak visibly face and look toward the actual cursor. Base: alpha.69, 0a23a2e. Motion.cs switches from inverse image coordinates to screen-coordinate deltas, mirrors the body toward the cursor and increases visible pupil motion inside the eye regions. Compiler evidence appears in chat. Owner visual acceptance remains pending.
+
 ## Alpha 69 · 2026-12-19 · Directed attention
 
 Goal: address the owner's alpha.68 screenshot where cursor attention is absent or points the wrong way. Base: alpha.68, 73fbe82. Motion.cs constrains moving pupils to the mapped eye regions and combines the gaze with a bounded turn and shear toward the pointer. Compiler evidence appears in chat. Owner visual acceptance remains pending.

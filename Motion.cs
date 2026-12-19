@@ -12,6 +12,7 @@ using Forms=System.Windows.Forms;
 sealed partial class Yak {
     readonly Stopwatch motionTime=Stopwatch.StartNew();
     readonly RotateTransform lean=new RotateTransform();
+    readonly ScaleTransform facing=new ScaleTransform(1,1);
     readonly SkewTransform gazeTurn=new SkewTransform();
     readonly TranslateTransform lift=new TranslateTransform();
     readonly TranslateTransform stroll=new TranslateTransform();
@@ -50,6 +51,7 @@ sealed partial class Yak {
     long keyAt=-1000,clickAt=-1000,syllableAt=-1000;
     int stroke;
     double gazeX,gazeY;
+    int facingSide=1;
     static void Place(UIElement item,double x,double y){
         Canvas.SetLeft(item,x); Canvas.SetTop(item,y);
     }
@@ -60,7 +62,7 @@ sealed partial class Yak {
     Grid Stage(){
         var stage=new Grid {Width=160,Height=176,RenderTransform=stroll};
         var group=new TransformGroup();
-        group.Children.Add(breath);group.Children.Add(gazeTurn);group.Children.Add(lean);group.Children.Add(lift);
+        group.Children.Add(breath);group.Children.Add(facing);group.Children.Add(gazeTurn);group.Children.Add(lean);group.Children.Add(lift);
         pet.RenderTransform=group;
         petFace.RenderTransform=group;
         petFace.RenderTransformOrigin=pet.RenderTransformOrigin;
@@ -81,11 +83,13 @@ sealed partial class Yak {
         eyeBounds.Children.Add(new EllipseGeometry(new Rect(95,50,12,14)));
         gazeEyes.Clip=eyeBounds;
         for(int i=0;i<2;i++){
-            double x=i==0?72:99;
-            var iris=new Ellipse {Width=4,Height=5,Fill=Ink("#261B17"),Opacity=.78,RenderTransform=pupilShift[i]};
-            Place(iris,x,55);gazeEyes.Children.Add(iris);
+            double x=i==0?70:97;
+            var eye=new Ellipse {Width=8,Height=10,Fill=Ink("#FFF3DE"),Stroke=Ink("#6B4935"),StrokeThickness=.7};
+            Place(eye,x,52);gazeEyes.Children.Add(eye);
+            var iris=new Ellipse {Width=4,Height=6,Fill=Ink("#261B17"),RenderTransform=pupilShift[i]};
+            Place(iris,x+2,54);gazeEyes.Children.Add(iris);
             var gleam=new Ellipse {Width=2,Height=2,Fill=Brushes.White,Opacity=.75,RenderTransform=pupilShift[i]};
-            Place(gleam,x+1,55);gazeEyes.Children.Add(gleam);
+            Place(gleam,x+3,55);gazeEyes.Children.Add(gleam);
         }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
@@ -186,13 +190,17 @@ sealed partial class Yak {
         bool wondering=false;
         if(gazeEnabled){
             var cursor=Forms.Cursor.Position;
-            var local=pet.PointFromScreen(new Point(cursor.X,cursor.Y));
-            double targetX=Math.Max(-1,Math.Min(1,(local.X-80)/220));
-            double targetY=Math.Max(-1,Math.Min(1,(local.Y-70)/170));
+            var center=pet.PointToScreen(new Point(80,70));
+            double dx=cursor.X-center.X,dy=cursor.Y-center.Y;
+            double targetX=Math.Max(-1,Math.Min(1,dx/220));
+            double targetY=Math.Max(-1,Math.Min(1,dy/170));
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
-            wondering=curiousFace.IsChecked==true && rest && Math.Abs(local.X-80)<260 && Math.Abs(local.Y-70)<210;
+            wondering=curiousFace.IsChecked==true && rest && Math.Abs(dx)<260 && Math.Abs(dy)<210;
         }else{gazeX*=.82;gazeY*=.82;}
-        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.4*gazeX;pupilShift[i].Y=1.8*gazeY;}
+        if(gazeX<-.25)facingSide=-1;
+        else if(gazeX>.25)facingSide=1;
+        facing.ScaleX=gazeEnabled && rest && turnHead.IsChecked==true?facingSide:1;
+        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.2*gazeX*facing.ScaleX;pupilShift[i].Y=1.6*gazeY;}
         gazeEyes.Visibility=gazeEnabled && rest?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && rest?-4*gazeX:0;
