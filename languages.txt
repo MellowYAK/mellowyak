@@ -348,3 +348,10 @@ router.loading|Loading models. Auto is available now.|Загрузка моде�
 router.loaded|Auto or {0} other models. Prices vary by model.|Автовыбор и ещё {0} моделей. Цена зависит от модели.
 router.failed|Could not load models. Use Auto or type a model ID.|Не удалось загрузить модели. Выберите Авто или введите ID модели.
 router.continue|Save selection and chat|Сохранить выбор и открыть чат
+router.keys|API keys|API-ключи
+router.openai|OpenAI|OpenAI
+router.all|All models|Все модели
+router.hint|Use a regular API key from openrouter.ai/settings/keys. Management keys cannot run models.|Нужен обычный API-ключ с openrouter.ai/settings/keys. Ключи управления не подходят для чата.
+router.first|Load the model list first.|Сначала загрузите список моделей.
+router.wrong|This looks like an OpenRouter key. Select OpenRouter, then choose a model.|Похоже на ключ OpenRouter. Выберите OpenRouter, затем модель.
+router.rejected|OpenRouter rejected the key (401). Create a regular API key at openrouter.ai/settings/keys. Management keys cannot run models.|OpenRouter отклонил ключ (401). Создайте обычный API-ключ на openrouter.ai/settings/keys. Ключи управления не подходят для чата.

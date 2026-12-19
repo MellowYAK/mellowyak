@@ -184,7 +184,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.24"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.25"}))
     if init.get("protocolVersion")!="2025-06-18":
         raise ValueError("MCP version")
     rpc("notifications/initialized",{},sid)
@@ -356,7 +356,7 @@ def catalog(req):
     ordered=sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))
     if provider==3:
         ordered.insert(0,"openrouter/auto")
-    return json.dumps(ordered[:3000])
+    return json.dumps(ordered)
 
 
 def stream_reply(response,provider,emit):

@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.24
+# Hey Yak · Windows companion · 0.1.0-alpha.25
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -17,6 +17,8 @@ A small animated yak beside the Windows taskbar. Click to type, right-click for 
 DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account launches the installed Harness web profile on a loopback port. Sign in and select models in that browser window. Its session, permissions, history and model picker remain in Harness. Hey Yak waits for the loopback address for up to 60 seconds, opens the browser and owns the hidden host until Stop Harness or exit. This uses a separate profile in LocalAppData, so first use requires sign-in. The optional runtime is detected at D:\MellowYak\runtime or selected manually and is not in the portable Python bundle.
 
 ## OpenRouter
+
+Use a regular inference key from https://openrouter.ai/settings/keys. Management keys cannot run chat. Choose OpenAI to filter the OpenRouter catalog to openai/ IDs or All models to restore it. Keep OpenRouter selected for both. Direct OpenAI uses its own key and catalog. A listed model must also support the requested chat features and account access.
 
 Select OpenRouter in Settings, enter your key and choose Save selection and chat. A blank model defaults to `openrouter/auto`. Choose a specific ID from the list or type one to override it. Public catalog retrieval sends no key and does not verify access. Automatic routing can incur different charges per request. Saving a selection does not store the key. Use Save encrypted key separately for persistence.
 

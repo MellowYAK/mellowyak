@@ -10,6 +10,24 @@ sealed partial class Yak {
     readonly ComboBox inputMode=new ComboBox { ItemsSource=new[]{L("mode.silent"),L("mode.active")},SelectedIndex=0 };
     bool shortcut;
     string savedLocal;
+    static bool WrongRouterKey(int id,string value){
+        return id!=3 && value.Trim().StartsWith("sk-or-",StringComparison.OrdinalIgnoreCase);
+    }
+    static void KeyPage(TextBlock report){
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://openrouter.ai/settings/keys"){UseShellExecute=true});}
+        catch(Exception){report.Text=L("router.hint");}
+    }
+    static void FilterModels(ComboBox list,string[] ids,bool openAI,TextBlock report){
+        if(ids==null || ids.Length<2){report.Text=L("router.first");return;}
+        var choices=openAI?Array.FindAll(ids,delegate(string id){return id.StartsWith("openai/",StringComparison.OrdinalIgnoreCase);}):ids;
+        if(choices.Length==0){report.Text=L("catalog.empty");return;}
+        string previous=list.Text;
+        list.ItemsSource=choices;
+        list.SelectedIndex=Array.IndexOf(choices,previous);
+        if(list.IsEditable && list.SelectedIndex<0)list.Text=previous;
+        list.Focus();list.IsDropDownOpen=true;
+    }
+    string[] routerIds;
     const string RouterAuto="openrouter/auto";
     readonly StackPanel routerBox=new StackPanel {Visibility=Visibility.Collapsed};
     readonly ComboBox routerList=new ComboBox {MaxDropDownHeight=235,IsTextSearchEnabled=true,MinHeight=28};
@@ -23,8 +41,11 @@ sealed partial class Yak {
         if(old!=null)try{if(!old.HasExited)old.Kill();}catch(Exception){}
     }
     async void LoadRouterList(){
-        if(provider.SelectedIndex!=3 || routerJob!=null || !routerBox.IsVisible)return;
-        routerNote.Text=L("router.loading");
+        int selected=provider.SelectedIndex;
+        if(selected<=0 || routerJob!=null || !routerBox.IsVisible)return;
+        if(WrongRouterKey(selected,secret.Password)){routerNote.Text=L("router.wrong");return;}
+        if(selected!=3 && String.IsNullOrWhiteSpace(secret.Password)){routerNote.Text=L("chat.manual");return;}
+        routerNote.Text=L(selected==3?"router.loading":"task.wait");
         using(var job=new System.Diagnostics.Process()){
             routerJob=job;
             try{
@@ -35,42 +56,62 @@ sealed partial class Yak {
                 start.RedirectStandardInput=true;start.RedirectStandardOutput=true;
                 start.StandardOutputEncoding=System.Text.Encoding.UTF8;
                 job.Start();
-                await Write(job,new {strings=labels,mode="catalog",provider=3,apiKey=""});
+                await Write(job,new {strings=labels,mode="catalog",provider=selected,apiKey=selected==3?"":secret.Password.Trim()});
                 var line=job.StandardOutput.ReadLineAsync();
                 if(await System.Threading.Tasks.Task.WhenAny(line,System.Threading.Tasks.Task.Delay(30000))!=line)throw new TimeoutException();
                 if(routerJob!=job)return;
                 var reply=json.Deserialize<Event>(await line);
+                if(reply.kind=="catalogError"){routerNote.Text=reply.text;return;}
                 if(reply.kind!="utility")throw new InvalidOperationException();
                 var ids=json.Deserialize<string[]>(reply.text);
-                if(ids.Length<2)throw new InvalidOperationException();
-                routerList.ItemsSource=ids;
+                if(ids.Length==0){routerNote.Text=L("catalog.empty");return;}
+                routerIds=ids;routerList.ItemsSource=ids;
                 routerList.SelectedIndex=Array.IndexOf(ids,model.Text.Trim());
-                routerNote.Text=String.Format(L("router.loaded"),ids.Length-1);
+                routerNote.Text=selected==3?String.Format(L("router.loaded"),ids.Length-1):String.Format(L("catalog.count"),ids.Length);
             }catch(Exception){
-                if(routerJob==job)routerNote.Text=L("router.failed");
+                if(routerJob==job)routerNote.Text=L(selected==3?"router.failed":"setup.failed");
             }finally{if(routerJob==job)StopRouterList();}
         }
     }
     void RouterSettings(){
         var buttons=Row();
-        Add(buttons,L("router.auto"),delegate {model.Text=RouterAuto;routerList.SelectedItem=RouterAuto;});
+        var autoButton=Add(buttons,L("router.auto"),delegate {model.Text=RouterAuto;routerList.SelectedItem=RouterAuto;});
         Add(buttons,L("router.reload"),LoadRouterList);
+        var links=Row();
+        Add(links,L("router.keys"),delegate {KeyPage(routerNote);});
+        Add(links,L("router.openai"),delegate {FilterModels(routerList,routerIds,true,routerNote);});
+        Add(links,L("router.all"),delegate {FilterModels(routerList,routerIds,false,routerNote);});
+        var hint=new TextBlock {Text=L("router.hint"),TextWrapping=TextWrapping.Wrap};
+        routerBox.Children.Add(hint);
+        provider.SelectionChanged+=delegate {
+            hint.Visibility=links.Visibility=autoButton.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
+        };
+        secret.PasswordChanged+=delegate {
+            if(provider.SelectedIndex!=3){StopRouterList();routerIds=null;routerList.ItemsSource=null;routerNote.Text=L("router.first");}
+        };
+        DataObject.AddPastingHandler(secret,delegate(object sender,DataObjectPastingEventArgs e){
+            if(provider.SelectedIndex>0 && provider.SelectedIndex!=3 && !e.CommandCancelled)
+                Dispatcher.BeginInvoke(new Action(LoadRouterList));
+        });
+        routerBox.Children.Add(links);
         routerBox.Children.Add(buttons);
         routerBox.Children.Add(routerList);
         routerBox.Children.Add(routerNote);
         Add(routerBox,L("router.continue"),delegate {
             DefaultRouter();
             if(String.IsNullOrWhiteSpace(secret.Password)){routerNote.Text=L("chat.manual");secret.Focus();return;}
+            if(WrongRouterKey(provider.SelectedIndex,secret.Password)){routerNote.Text=L("router.wrong");return;}
+            if(String.IsNullOrWhiteSpace(model.Text)){routerNote.Text=L("provider.model");return;}
             Save();
             if(savedPreferences){status.Text=L("desktop.prompt");input.Focus();}
         });
         credentials.Children.Add(routerBox);
         routerList.SelectionChanged+=delegate {
             var value=routerList.SelectedItem as string;
-            if(value!=null && provider.SelectedIndex==3 && child==null && model.Text!=value)model.Text=value;
+            if(value!=null && provider.SelectedIndex>0 && child==null && model.Text!=value)model.Text=value;
         };
         model.TextChanged+=delegate {
-            if(provider.SelectedIndex==3 && (routerList.SelectedItem as string)!=model.Text)
+            if(provider.SelectedIndex>0 && (routerList.SelectedItem as string)!=model.Text)
                 routerList.SelectedIndex=routerList.Items.IndexOf(model.Text);
         };
         routerBox.IsVisibleChanged+=delegate {
@@ -85,7 +126,7 @@ sealed partial class Yak {
         settings.Children.Insert(1,credentials);
         RouterSettings();
         provider.SelectionChanged+=delegate {
-            StopRouterList();routerBox.Visibility=Visibility.Collapsed;routerList.ItemsSource=null;
+            StopRouterList();routerIds=null;routerBox.Visibility=Visibility.Collapsed;routerList.ItemsSource=null;
             secret.Password=ReadKey(provider.SelectedIndex);
             if(provider.SelectedIndex==0){
                 credentials.Visibility=Visibility.Collapsed; model.Text=savedLocal??"";
@@ -95,8 +136,8 @@ sealed partial class Yak {
             }
             if(provider.SelectedIndex==3){
                 DefaultRouter();routerList.ItemsSource=new[]{RouterAuto};routerList.SelectedIndex=0;
-                routerBox.Visibility=Visibility.Visible;
             }
+            if(provider.SelectedIndex>0)routerBox.Visibility=Visibility.Visible;
             llama.IsEnabled=provider.SelectedIndex==0;
         };
         targetPanel.Children.Add(inputMode);
@@ -105,6 +146,7 @@ sealed partial class Yak {
         if(provider.SelectedIndex==0) return true;
         if(mode=="models" || mode=="reset" || mode=="tune" || mode=="results" || mode=="rollback"){status.Text=L("provider.local_only");return false;}
         if(mode!="task" && mode!="chat") return true;
+        if(WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
         string fields=L("provider.goal");
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;

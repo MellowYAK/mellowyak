@@ -259,6 +259,8 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active):
 from urllib.error import HTTPError
 
 def http_message(code,provider):
+    if provider==3 and code==401:
+        return rt.tr("router.rejected")
     label={400:"probe.model",401:"catalog.auth",402:"api.balance" if provider==5 else "probe.balance",
            403:"catalog.denied",404:"probe.model",422:"probe.model",429:"catalog.rate"}.get(code,"api.http")
     return rt.tr(label,code)
