@@ -326,7 +326,7 @@ sealed partial class Yak {
                 busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
                 try {
                     var result=skip?L("probe.skipped"):await SetupJob(python,new {strings=labels,mode=cloud?"probe":"tune",provider=cloud?engine.SelectedIndex+1:0,
-                        apiKey=cloud?key.Password:"",model=id,llama=!cloud && backend.SelectedIndex==1,context=ctx.Text,profile=rank.SelectedIndex},report,cloud);
+                        apiKey=cloud?key.Password.Trim():"",model=id,llama=!cloud && backend.SelectedIndex==1,context=ctx.Text,profile=rank.SelectedIndex},report,cloud);
                     if(!win.IsVisible) return;
                     if(result==L("tune.failed")){report.Text=result;return;}
                     Directory.CreateDirectory(home);
@@ -335,10 +335,14 @@ sealed partial class Yak {
                         selectedPython=python;
                     }
                     provider.SelectedIndex=cloud?engine.SelectedIndex+1:0;
-                    secret.Password=cloud?key.Password:""; model.Text=id;
+                    secret.Password=cloud?key.Password.Trim():""; model.Text=id;
                     if(!cloud){llama.IsChecked=backend.SelectedIndex==1;profile.SelectedIndex=rank.SelectedIndex;if(backend.SelectedIndex==0)contextSize.Text=ctx.Text;}
                     Save();
                     if(!savedPreferences){report.Text=L("ui.cannot_save_preferences");return;}
+                    if(cloud){
+                        try{StoreProviderKey(provider.SelectedIndex,secret.Password);}
+                        catch(Exception){report.Text=L("chat.keyError");return;}
+                    }
                     report.Text=result;draw(2);
                 }catch(CatalogError ex){report.Text=ex.Message;
                 }catch(Exception){report.Text=L("setup.failed");}

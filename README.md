@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.27
+# Hey Yak · Windows companion · 0.1.0-alpha.28
+
+## Alpha 28 | Credentials and follow-up requests
+
+Test and save, Save without test and Save key and selection replace the selected provider's current-user DPAPI key. The two untested paths do not validate access. Re-enter a regular inference key once if an older version retained a management key. Unsaved credentials cannot be recovered after exit.
+
+Main chat keeps the last requested application, active folder and up to four short requests in memory. New chat, key changes and model changes reset this context. Eligible model requests can include those previous requests and target type even with long-term memory off. The resolved directory is local unless included in the request. Launch records reflect dispatch, not confirmed focus.
+
+Try opening File Explorer, then "browse to disk D", then "open Projects". Try opening Calculator, then "multyple 2*2". Arithmetic uses a single visible Windows Calculator in Standard mode, clears its current calculation, invokes buttons and reads its display. Supports two nonnegative integers and one basic operator. No keyboard input is sent to arbitrary foreground windows. These follow-ups use the main chat with no manually selected target. Windows runtime validation remains with the owner.
 
 A small animated yak beside the Windows taskbar. Click to type, right-click for commands, or double-click its notification icon to reopen it. The first source preview supports one request at a time.
 
@@ -26,7 +34,7 @@ DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account
 
 Use a regular inference key from https://openrouter.ai/settings/keys. Management keys cannot run chat. Choose OpenAI to filter the OpenRouter catalog to openai/ IDs or All models to restore it. Keep OpenRouter selected for both. Direct OpenAI uses its own key and catalog. A listed model must also support the requested chat features and account access.
 
-Select OpenRouter in Settings, enter your key and choose Save selection and chat. A blank model defaults to `openrouter/auto`. Choose a specific ID from the list or type one to override it. Public catalog retrieval sends no key and does not verify access. Automatic routing can incur different charges per request. Saving a selection does not store the key. Use Save encrypted key separately for persistence.
+Select OpenRouter in Settings, enter your key and choose Save key and selection. A blank model defaults to `openrouter/auto`. Choose a specific ID from the list or type one to override it. Public catalog retrieval sends no key and does not verify access. Automatic routing can incur different charges per request. Saving the selection also saves the encrypted key.
 
 ## Desktop agent
 
@@ -113,7 +121,7 @@ If a change was interrupted, check the original target and open Settings → Rev
 
 The three-step setup wizard opens on first launch and when upgrading from preferences without a setup marker. Reopen it from Settings. Set up later leaves setup pending. Use a trusted Python 3.12 interpreter. An explicit selection takes precedence over the private environment.
 
-- Cloud API: select a provider, model ID and session key. Test and save sends one short text request that may incur charges. Save without test skips the request. The test waits up to 25 seconds. No conversation, screenshot or window data is included. The provider and model persist. Reenter your key each session or opt into encrypted storage in Settings.
+- Cloud API: select a provider, model ID and session key. Test and save sends one short text request that may incur charges. Save without test skips the request. The test waits up to 25 seconds. No conversation, screenshot or window data is included. The provider and model persist. Both save buttons store the encrypted key.
 - Local: start Ollama or llama.cpp on the indicated loopback port. List models or enter the exact ID. Run AutoTune and save. Ollama benchmarks thread, batch and context combinations. The llama.cpp path compares median latency for two cache_prompt requests, with and without caching. Some servers ignore this parameter. The wizard cannot tune server launch flags or GPU offload. A successful check does not prove vision or desktop readiness.
 - The final screen shows the selected model and result. The wizard never installs packages. Use System check for optional desktop and vision requirements.
 

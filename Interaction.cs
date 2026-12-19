@@ -103,7 +103,10 @@ sealed partial class Yak {
             if(WrongRouterKey(provider.SelectedIndex,secret.Password)){routerNote.Text=L("router.wrong");return;}
             if(String.IsNullOrWhiteSpace(model.Text)){routerNote.Text=L("provider.model");return;}
             Save();
-            if(savedPreferences){status.Text=L("desktop.prompt");input.Focus();}
+            if(savedPreferences){
+                try{StoreProviderKey(provider.SelectedIndex,secret.Password);status.Text=L("chat.stored");input.Focus();}
+                catch(Exception){routerNote.Text=L("chat.keyError");status.Text=routerNote.Text;}
+            }
         });
         credentials.Children.Add(routerBox);
         routerList.SelectionChanged+=delegate {
@@ -178,6 +181,7 @@ sealed partial class Yak {
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
         if(mode=="task") fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
+        if(mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true && (recentGoals.Count>0 || lastTarget.Length>0))fields+=", "+L("desk.recent");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");
         if(memory.IsChecked==true) fields+=", "+L("provider.context");
         return MessageBox.Show(this,String.Format(L("provider.confirm"),provider.SelectedItem,fields),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;

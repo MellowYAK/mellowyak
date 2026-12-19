@@ -173,7 +173,7 @@ setup.cloud|Cloud API|Облачный API
 setup.pc_note|Choose a running local model. Yak compares settings and saves the best valid result.|Выберите запущенную локальную модель. Як сравнит настройки и сохранит лучший подходящий вариант.
 setup.api_note|Use your own key with GPT, Claude, OpenRouter, Gemini or DeepSeek.|Используйте свой ключ для GPT, Claude, OpenRouter, Gemini или DeepSeek.
 setup.local_help|Start Ollama or llama.cpp first. Ollama compares CPU settings. For llama.cpp, Yak compares prompt caching only.|Сначала запустите Ollama или llama.cpp. Для Ollama сравниваются настройки процессора, для llama.cpp только кэширование запросов.
-setup.cloud_help|Pasting a key loads models from the selected provider. When typing, press Enter or open the list. Testing may cost money.|При вставке ключа модели загружаются у выбранного провайдера. При ручном вводе нажмите Enter или откройте список. Проверка может быть платной.
+setup.cloud_help|Paste a key to load models. Saving replaces this provider’s encrypted key for your Windows account. Testing may cost money.|Вставьте ключ для загрузки моделей. Сохранение заменит зашифрованный ключ провайдера для вашей учётной записи Windows. Проверка может быть платной.
 setup.engine|Inference engine|Движок
 setup.provider|Provider|Провайдер
 setup.model|Selected model|Выбранная модель
@@ -347,7 +347,7 @@ router.reload|Refresh models|Обновить модели
 router.loading|Loading models. Auto is available now.|Загрузка моделей. Автовыбор уже доступен.
 router.loaded|Auto or {0} other models. Prices vary by model.|Автовыбор и ещё {0} моделей. Цена зависит от модели.
 router.failed|Could not load models. Use Auto or type a model ID.|Не удалось загрузить модели. Выберите Авто или введите ID модели.
-router.continue|Save selection and chat|Сохранить выбор и открыть чат
+router.continue|Save key and selection|Сохранить ключ и выбор
 router.keys|API keys|API-ключи
 router.openai|OpenAI|OpenAI
 router.all|All models|Все модели
@@ -384,3 +384,6 @@ desk.copy|Copy|Копировать
 desk.rename|Rename|Переименовать
 desk.move|Move|Переместить
 desk.failed|Operation incomplete. Check the exact local path, existing destination or scrollable window. Check for partial copies before retrying.|Операция не завершена. Проверьте локальный путь, наличие файла назначения или окно прокрутки. Перед повтором проверьте частичные копии.
+desk.calcFailed|Could not read the result. Keep one Windows Calculator open in Standard mode and check its display.|Не удалось прочитать результат. Оставьте один калькулятор Windows в обычном режиме и проверьте экран.
+desk.driveFailed|Could not open {0}. Check that it is an accessible fixed local drive.|Не удалось открыть {0}. Проверьте доступность локального диска.
+desk.recent|recent chat requests and last target type|последние запросы и тип последнего приложения

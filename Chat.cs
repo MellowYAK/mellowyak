@@ -29,15 +29,36 @@ sealed partial class Yak {
         }catch(Exception){status.Text=L("chat.keyError");}
         return "";
     }
+    string lastTarget="",lastFolder="",currentGoal="";
+    readonly System.Collections.Generic.Queue<string> recentGoals=new System.Collections.Generic.Queue<string>();
+    void ResetContext(){
+        recentGoals.Clear();lastTarget=lastFolder=currentGoal="";
+    }
+    void RememberGoal(string value){
+        if(String.IsNullOrWhiteSpace(value) || value.Length>512)return;
+        if(recentGoals.Count>=4)recentGoals.Dequeue();
+        recentGoals.Enqueue(value);
+    }
+    void StoreProviderKey(int id,string value){
+        value=value.Trim();
+        if(id<=0 || value.Length==0 || WrongRouterKey(id,value))throw new InvalidDataException();
+        Directory.CreateDirectory(home);
+        string path=KeyPath(id),tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{
+            File.WriteAllBytes(tmp,ProtectedData.Protect(Encoding.UTF8.GetBytes(value),Entropy(id),DataProtectionScope.CurrentUser));
+            if(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(tmp),Entropy(id),DataProtectionScope.CurrentUser))!=value)
+                throw new InvalidDataException();
+            if(File.Exists(path))File.Replace(tmp,path,null);
+            else File.Move(tmp,path);
+        }finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
     void Vault(bool remove){
         int id=provider.SelectedIndex;
         if(id<=0)return;
         try{
             if(remove){File.Delete(KeyPath(id));secret.Clear();status.Text=L("chat.removed");return;}
             if(String.IsNullOrWhiteSpace(secret.Password)){status.Text=L("setup.session");return;}
-            Directory.CreateDirectory(home);
-            var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(secret.Password),Entropy(id),DataProtectionScope.CurrentUser);
-            File.WriteAllBytes(KeyPath(id),bytes);status.Text=L("chat.stored");
+            StoreProviderKey(id,secret.Password);status.Text=L("chat.stored");
         }catch(Exception){status.Text=L("chat.keyError");}
     }
     void Detach(){document=photo=fileLabel.Text="";}
@@ -127,6 +148,12 @@ sealed partial class Yak {
                 }
                 if(args.Length>0)args="\""+args+"\"";
                 using(var launched=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,args){UseShellExecute=true})){}
+                lastTarget=action;lastFolder="";
+                if(action=="documents")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if(action=="pictures")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                if(action=="desktop")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                if(action=="downloads")lastFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+                if(!proposed)RememberGoal(input.Text);
                 outcome=Mood.Happy;result=String.Format(L("yak.sent"),title);
             }catch(Exception){outcome=Mood.Sigh;result=String.Format(L("yak.failed"),title);}
         }
@@ -135,6 +162,7 @@ sealed partial class Yak {
         if(outcome==Mood.Happy)RefreshTargets();
     }
     void BeginChat(){
+        currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);
         pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
@@ -144,6 +172,7 @@ sealed partial class Yak {
         pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):answer+(usage==""?"":Environment.NewLine+usage);
         pendingText=null;feed.ScrollToEnd();
         if(answer==null)return;
+        RememberGoal(currentGoal);currentGoal="";
         input.Clear();Detach();
         if(preview.IsChecked==true && !card.IsVisible && IsVisible){
             var label=new TextBlock {Text=answer,MaxWidth=245,MaxHeight=104,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis};
@@ -155,7 +184,7 @@ sealed partial class Yak {
     void NewChat(){
         if(child!=null || speech!=null || openingMic)return;
         thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;
-        conversation=Guid.NewGuid().ToString("N");Open();status.Text=L("desktop.prompt");
+        ResetContext();conversation=Guid.NewGuid().ToString("N");Open();status.Text=L("desktop.prompt");
     }
     void MenuAction(ContextMenu menu,string key,Action action){
         var entry=new MenuItem {Header=L(key)};
@@ -193,7 +222,7 @@ sealed partial class Yak {
                 var rows=json.Deserialize<ArchivedTurn[]>(raw);
                 pick.ItemsSource=rows;pick.SelectedIndex=rows.Length==0?-1:0;
                 report.Text=String.Format(L("chat.count"),rows.Length);
-                if(mode!="archive"){thread.Children.Clear();bubble.IsOpen=false;}
+                if(mode!="archive"){ResetContext();thread.Children.Clear();bubble.IsOpen=false;}
             }catch(Exception){report.Text=L("chat.failed");}
             finally{panel.IsEnabled=true;}
         };
@@ -229,8 +258,8 @@ sealed partial class Yak {
         Add(vault,L("chat.remove"),delegate {Vault(true);});
         Add(settings,L("chat.archive"),Archive);
         settings.Children.Insert(0,preview);settings.Children.Insert(0,tone);
-        secret.PasswordChanged+=delegate {thread.Children.Clear();bubble.IsOpen=false;};
-        model.TextChanged+=delegate {thread.Children.Clear();bubble.IsOpen=false;};
+        secret.PasswordChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};
+        model.TextChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};
         AllowDrop=true;
         PreviewDragOver+=delegate(object sender,DragEventArgs e){
             e.Effects=child==null && e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;
