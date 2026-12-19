@@ -1,5 +1,12 @@
 # Repository rules
 
+## Accessibility and reliable assistance — product foundation
+
+Hey Yak is a Windows personal assistant designed for people who may be unable to use a mouse or keyboard, including users with mobility or speech disabilities. Preserve the user's agency and the ability to access ordinary applications, documents, websites and services. Do not assume that the user can click through an unexpected dialog, inspect a screen, press a shortcut or repair a Windows setting. Explain choices plainly, respect persistent user-selected action preferences, and make accessible alternatives and clear recovery available. Never claim universal support or verified success without evidence.
+
+For every change, consider the end-to-end experience: starting and stopping listening, speech recognition and correction, independently controlling the requested application using general Windows accessibility and visual mechanisms where available, reporting progress and results, and recovering without unnecessary repeated steps. Respect explicit user choices and preserve them across restarts and updates. Diagnose failures from actual evidence; identify whether a failure arises in Yak, dependencies, the application or Windows, and design a usable path forward. Do not silently replay uncertain actions or claim an action succeeded when its outcome is unknown. Treat every reported accessibility blocker as a product defect to investigate and document the cause, correction, remaining limits and next concrete action in the existing handoff and stage records. The owner performs functional and visual acceptance unless explicitly requesting tests.
+
+
 ## Owner testing preference
 
 Do not run functional, synthetic, visual, or other tests unless the owner explicitly requests them. The owner performs acceptance testing. Continue the required compiler workflow below; distinguish mandatory build steps from additional tests.
