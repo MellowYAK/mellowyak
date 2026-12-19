@@ -191,7 +191,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.53",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.54",host_run=_request_tag,**fields)
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
         ctx=globals().get("trace_context")
@@ -282,6 +282,7 @@ def session_context(req):
     conv=conversation_id(req)
     if not conv:
         return []
+    if "_prior_context" in req:return req["_prior_context"]
     try:
         with db() as c:
             rows=c.execute("SELECT turn,kind,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','task_state','terminal','observation') ORDER BY id DESC LIMIT 55",(conv,task_id)).fetchall()
@@ -289,13 +290,43 @@ def session_context(req):
         # Keep latest complete records under a conservative budget; never cut JSON.
         try: budget=max(650,min(6500,int(req.get("context",8192))//2))
         except (TypeError,ValueError): budget=6000
+        # Reserve room for recent dialogue and evidence before loading older state.
+        shared=not req.get("provider") or req.get("shareResults")
+        recent_tools=[]
+        targets=[]
+        for turn,kind,payload in rows:
+            if kind!="observation" or not shared:continue
+            obs=json.loads(payload)
+            if not isinstance(obs,dict) or obs.get("failed"):continue
+            tool=obs.get("tool","")
+            if tool and tool not in recent_tools:recent_tools.append(tool)
+            if tool not in ("yak.port_list","yak.process_list"):continue
+            try:
+                listing=json.loads(obs.get("result",""))
+                if listing.get("total")==1:
+                    obj=listing["items"][0]
+                    targets.append({k:obj[k] for k in ("pid","started_us","port","name","app") if k in obj})
+            except (ValueError,TypeError,KeyError,IndexError,AttributeError):
+                pass
+            break
+        req["_recent_tools"]=recent_tools[:4]
+        if targets and targets[0]:
+            result.append(dict(kind="last_unique_process",data=targets[0],authorization=False,requires_fresh_lookup=True))
         for turn,kind,payload in rows:
             if kind in ("observation","terminal") and req.get("provider") and not req.get("shareResults"):
                 continue
-            if len(payload)>budget:
-                continue
-            result.append({"turn":turn,"kind":kind,"data":json.loads(payload)})
-            budget-=len(payload)
+            record=json.loads(payload)
+            cap=min(budget, max(220,min(1000,budget//3)))
+            if len(payload)>cap and isinstance(record,dict):
+                field="result" if kind=="observation" else "text" if kind in ("terminal","user") else "goal"
+                value=str(record.get(field,""))
+                record={k:record[k] for k in ("tool","status","failed","step","kind") if k in record}
+                record[field]=value[:cap//2]+" … "+value[-cap//2:] if len(value)>cap else value
+                record["excerpt"]=True
+            cost=len(json.dumps(record,ensure_ascii=False))
+            if cost>budget:continue
+            result.append({"turn":turn,"kind":kind,"data":record})
+            budget-=cost
             if budget<150:
                 break
         context=list(reversed(result))
@@ -308,6 +339,7 @@ def session_context(req):
             entry=json.loads(marker.read_text(encoding="utf-8"))
             if entry.get("conversation")==conv and 0<=time.time()-entry["timestamp"]<=86400 and abs(entry["boot"]-psutil.boot_time())>5:
                 context.append(dict(kind="post_boot_observation",data=dict(note=entry["note"],boot_changed=True,authorization=False)))
+        req["_prior_context"]=context
         return context
     except (OSError,sqlite3.Error,ValueError):
         return []
@@ -428,7 +460,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.53",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.54",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
     return str(path)
 
@@ -529,7 +561,7 @@ def model_timeout(req,default=65):
     if budget is None:return default
     left=budget["remaining"]-(time.monotonic()-budget["start"])
     if left<.5:raise PlanningExpired()
-    return min(default,18,left)
+    return min(default,30,left)
 
 @measured("local_chat_response")
 def local_chat_response(port,route,body,format_key,timeout):
@@ -3592,8 +3624,8 @@ retire_core=False
 
 
 def bind_children(terminal_only=False):
-    import win32job
-    import win32api
+    import ctypes as ct
+    from ctypes import wintypes as wt
     # Bind the disposable worker first so descendants cannot outlive Stop.
     global command_job,retire_core
     if not terminal_only:
@@ -3603,12 +3635,36 @@ def bind_children(terminal_only=False):
         retire_core=True
     if command_job is not None:
         return
-    job=win32job.CreateJobObject(None,None)
-    key=win32job.JobObjectExtendedLimitInformation
-    limits=win32job.QueryInformationJobObject(job,key)
-    limits["BasicLimitInformation"]["LimitFlags"]|=win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    win32job.SetInformationJobObject(job,key,limits)
-    win32job.AssignProcessToJobObject(job,win32api.GetCurrentProcess())
+    # Use pointer-sized handles and an initialized native structure. Keep the
+    # non-inheritable handle alive for the disposable worker's entire lifetime.
+    class Limits(ct.Structure):
+        _fields_=[("user",ct.c_longlong),("job",ct.c_longlong),("flags",wt.DWORD),
+                  ("minimum",ct.c_size_t),("maximum",ct.c_size_t),("count",wt.DWORD),
+                  ("affinity",ct.c_size_t),("priority",wt.DWORD),("scheduling",wt.DWORD)]
+    class Extended(ct.Structure):
+        _fields_=[("basic",Limits),("io",ct.c_ulonglong*6),("memory",ct.c_size_t*4)]
+    kernel=ct.WinDLL("kernel32",use_last_error=True)
+    create=kernel.CreateJobObjectW
+    create.argtypes=[ct.c_void_p,wt.LPCWSTR]
+    create.restype=wt.HANDLE
+    configure=kernel.SetInformationJobObject
+    configure.argtypes=[wt.HANDLE,ct.c_int,ct.c_void_p,wt.DWORD]
+    assign=kernel.AssignProcessToJobObject
+    assign.argtypes=[wt.HANDLE,wt.HANDLE]
+    kernel.GetCurrentProcess.restype=wt.HANDLE
+    kernel.CloseHandle.argtypes=[wt.HANDLE]
+    job=create(None,None)
+    if not job:raise ct.WinError(ct.get_last_error())
+    try:
+        limits=Extended()
+        limits.basic.flags=0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not configure(job,9,ct.byref(limits),ct.sizeof(limits)):
+            raise ct.WinError(ct.get_last_error())
+        if not assign(job,kernel.GetCurrentProcess()):
+            raise ct.WinError(ct.get_last_error())
+    except BaseException:
+        kernel.CloseHandle(job)
+        raise
     command_job=job
 
 
@@ -4290,9 +4346,11 @@ def run_command(args,req):
     import re
     if shell=="powershell" and re.search(r"(?im)^\s*(?:powershell|pwsh)(?:\.exe)?\s+.*?-(?:command|c)\s",command):
         raise ValueError("Nested PowerShell command; use a direct script")
+    req["_shell_stage"]="job"
     bind_children()
+    req["_shell_stage"]="script"
     system=Path(os.environ["SystemRoot"])/"System32"
-    with tempfile.TemporaryDirectory(dir=workspace().parent,ignore_cleanup_errors=True) as directory:
+    with tempfile.TemporaryDirectory(dir=str(workspace().parent),ignore_cleanup_errors=True) as directory:
         if shell=="powershell":
             script=Path(directory)/"request.ps1"
             script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new()\n"+command,encoding="utf-8-sig")
@@ -4306,10 +4364,12 @@ def run_command(args,req):
             script=Path(directory)/"request.cmd"
             script.write_text("@echo off\nchcp 65001 >nul\n"+command+"\n",encoding="utf-8")
             argv=[str(system/"cmd.exe"),"/d","/c",script.name]
-        with tempfile.TemporaryFile() as output:
+        req["_shell_stage"]="output"
+        with (Path(directory)/"output.bin").open("x+b") as output:
             cwd=command_directory(args["cwd"]) if args.get("cwd") else directory
             if shell=="cmd" and args.get("cwd"):
                 argv[-1]=str(script)
+            req["_shell_stage"]="spawn"
             diagnostic("shell_start",shell=shell,timeout=timeout)
             process=subprocess.Popen(argv,cwd=cwd,env=shell_environment(),stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
                                      creationflags=subprocess.CREATE_NO_WINDOW)
@@ -4403,7 +4463,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.53"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.54"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4743,7 +4803,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.53"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.54"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -4789,7 +4849,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.53"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.54"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -4844,7 +4904,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.53"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.54"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -4964,6 +5024,8 @@ def mcp(req,method,params,emit,read):
         req.pop("_native_receipt",None)
         req.pop("_shell_preflight_failed",None)
         req.pop("_shell_started",None)
+        req.pop("_shell_stage",None)
+        req.pop("_shell_location",None)
     catalog=capabilities(req)
     if method=="list":
         if req["mode"]=="chat":
@@ -4974,21 +5036,28 @@ def mcp(req,method,params,emit,read):
             budget=min(18000,max(1200,ctx//2))
             import re
             words=set(re.findall(r"[^\W_]+",(req.get("goal","")+" "+str(intent_hint(req).get("meaning",""))).casefold()))
+            recent=set(req.get("_recent_tools",()))
+            if recent.intersection({"yak.port_list","yak.process_list","yak.process_stop"}) or any(w.isascii() and w.isdigit() and 0<len(w)<=5 for w in words):
+                recent.update(("yak.port_list","yak.process_list","yak.process_stop"))
             def score(pair):
                 name,item=pair
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))
                 if name=="yak.port_list" and any(t.isdigit() and 0<int(t)<=65535 for t in words if len(t)<=5 and t.isascii()):
                     terms.update(words)
-                return (name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows"},len(terms&words),name.startswith("yak."))
+                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows"},len(terms&words),name.startswith("yak."))
             lines=[]
-            size=0
+            # Text-only models can discover upstream capabilities without native tool calls.
+            upstream=[k for k,v in catalog.items() if v[1] is not None]
+            if upstream:
+                lines.append("Connected MCP names (use yak.tool_search or yak.tool_describe for details): "+", ".join(upstream)[:min(900,budget//4)])
+            size=sum(map(len,lines))
             for name,item in sorted(catalog.items(),key=score,reverse=True):
                 fields=item[0]["inputSchema"].get("properties",{})
                 required=item[0]["inputSchema"].get("required",[])
                 args=",".join(k+("*" if k in required else "")+":"+str(v.get("type","any")) for k,v in fields.items())
                 line=name+"("+args[:190]+") "+str(item[0].get("description",""))[:105]
                 if size+len(line)>budget:
-                    break
+                    continue
                 lines.append(line)
                 size+=len(line)+1
         else:
@@ -5014,11 +5083,11 @@ def mcp(req,method,params,emit,read):
         return json.dumps(catalog[args["name"]][0],ensure_ascii=False)
     if name=="yak.tool_search":
         import re
-        words=set(re.findall(r"\w+",args["query"].casefold()))
+        words=set(re.findall(r"[^\W_]+",args["query"].casefold()))
         found=[]
         for key,row in catalog.items():
             desc=str(row[0].get("description",""))[:240]
-            terms=set(re.findall(r"\w+",(key+" "+desc).casefold()))
+            terms=set(re.findall(r"[^\W_]+",(key+" "+desc).casefold()))
             score=len(words&terms)
             if score or not words:
                 found.append((score,key,desc))
@@ -5113,8 +5182,12 @@ def mcp(req,method,params,emit,read):
             req["_approved_plan"]=browser_preview["plan"]
         try:
             result=desktop_tool(req,name,args)
-        except Exception:
+        except Exception as exc:
             if name=="yak.run_shell" and req.get("_shell_started") is False:
+                import traceback
+                frame=traceback.extract_tb(exc.__traceback__)[-1]
+                req["_shell_location"]=f"{req.get('_shell_stage','validation')} · {Path(frame.filename).name}:{frame.lineno}"
+                trace("error",dict(where="shell_preflight",location=req["_shell_location"],type=type(exc).__name__,detail=str(exc)[:400]))
                 log_effect(token,"MCP","cancelled")
                 req["_shell_preflight_failed"]=True
                 diagnostic("shell_not_started")

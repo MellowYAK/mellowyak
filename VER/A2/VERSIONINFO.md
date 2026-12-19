@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 54 · 2026-12-19 · Follow-up actions and shell startup
+
+Source 0.1.0-alpha.54 based on 526b10b54e4d959897259cbb49114644fc0128eb. The composer snapshots submitted chat before clearing it. Recent evidence and tool discovery carry across model switches subject to result sharing. Recheck process identity before acting. Planning allows up to 30 seconds per call and 60 seconds of total inference. Timeout messages retain the latest step and process matches. Shell startup uses explicit Windows job handles and reports the failing stage and source line. No automatic replay. The reported TypeError could not be attributed to a specific line without the local trace. Owner build and runtime verification pending.
+
 ## Alpha 53 · 2026-12-19 · Private live diagnostics
 
 Source 0.1.0-alpha.53 on main, based on f5e71dca6f08d9c9b9704796d180413de3c58285. With detailed capture enabled (alpha default), open Settings → Open execution logs → Private. Each HeyYak-Private JSONL stream combines one worker's timing and event metadata with filtered conversation, model, decision and tool data as it happens. Match host_run and turn across logs. A missing terminal event indicates an incomplete trace, not proof of failure. Files expire after 14 days on a later worker launch. Large records may be truncated. Treat all private files as sensitive. Keep them outside source control. Private export defaults to detailed JSON. Support ZIP remains technical only. No automatic upload. Source only, pending owner build.

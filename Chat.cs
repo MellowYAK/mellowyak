@@ -208,6 +208,8 @@ sealed partial class Yak {
         }
     }
     void Launch(string action,bool proposed){
+        string launchGoal=input.Text;
+        if(!proposed)input.Clear();
         string title=L("yak."+action);
         string result=L("ui.stopped");
         Mood outcome=Mood.Halt;
@@ -216,7 +218,7 @@ sealed partial class Yak {
             if(!FocusLinked()){result=L("yak.target");}
             else{
             outcome=Mood.Happy;result=String.Format(L("agent.focus"),title);
-            if(!proposed)RememberGoal(input.Text);
+            if(!proposed)RememberGoal(launchGoal);
             }
         }
         else if(askActions.IsChecked!=true || MessageBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
@@ -247,12 +249,12 @@ sealed partial class Yak {
                 if(action=="desktop")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if(action=="downloads")lastFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
                 TrackLaunch(before,launchedPid);
-                if(!proposed)RememberGoal(input.Text);
+                if(!proposed)RememberGoal(launchGoal);
                 outcome=Mood.Happy;result=String.Format(L("yak.sent"),title);
             }catch(Exception){outcome=Mood.Sigh;result=String.Format(L("yak.failed"),title);}
         }
         if(proposed){EndChat(result);Finish(outcome,result);}
-        else{Turn(L("app.name"),result,false);if(outcome==Mood.Happy)input.Clear();State(outcome,result);}
+        else{Turn(L("app.name"),result,false);State(outcome,result);}
         if(outcome==Mood.Happy)RefreshTargets();
     }
     void BeginChat(){
@@ -268,7 +270,7 @@ sealed partial class Yak {
         pendingText=null;feed.ScrollToEnd();
         if(answer==null)return;
         RememberGoal(currentGoal);currentGoal="";
-        input.Clear();Detach();
+        Detach();
         if(preview.IsChecked==true && !card.IsVisible && IsVisible){
             var label=new TextBlock {Text=answer,MaxWidth=245,MaxHeight=104,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis};
             bubble.Child=new Border {Background=Brushes.White,Padding=new Thickness(12),CornerRadius=new CornerRadius(15),Child=label};

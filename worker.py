@@ -1130,6 +1130,7 @@ def tool_turn(req,choice):
         where=req.get("_active_tool","MCP")
         reason=rt.tr("issue.notStarted") if req.get("_shell_preflight_failed") else rt.tr("bridge.error")
         detail=rt.tr("issue.tool",where,type(exc).__name__,rt.task_id[:10])
+        if req.get("_shell_location"):detail+="\n"+req["_shell_location"]
         if rt.unresolved():detail+="\n"+rt.tr("review.blocked")
         emit("providerError",reason+"\n"+detail)
 
@@ -1148,7 +1149,7 @@ def structured_object(raw):
 def planned_chat(req,messages,schema=None):
     # Charge only inference time, never time spent reviewing or executing an action.
     from urllib.error import URLError
-    budget=req.setdefault("_planner",dict(remaining=35.0,calls=0))
+    budget=req.setdefault("_planner",dict(remaining=60.0,calls=0))
     if budget["remaining"]<.5:raise rt.PlanningExpired()
     budget["calls"]+=1
     if req.get("_core"):
@@ -1341,11 +1342,20 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         if req.get("_last_shell_receipt") is not None:
             obs["receipt"]=req["_last_shell_receipt"]
         req["_observed"]=True
+        # Preserve real evidence locally even if the next inference never returns.
+        req["_last_progress"]=rt.tr("speed.failed" if failed else "speed.received",name)
+        if name in ("yak.port_list","yak.process_list") and not failed:
+            listing=req.get("_native_receipt") or {}
+            rows=listing.get("items",[])
+            if rows:
+                req["_last_progress"]+="\n"+"\n".join(
+                    " · ".join(str(row[k]) for k in ("app","name","port") if row.get(k))+" · "+rt.tr("speed.pid",row.get("pid","?"))
+                    for row in rows[:5])
         if req.get("_core"):
             summary=rt.tr("speed.failed" if failed else "speed.received",name)
             if not failed and name in ("yak.port_list","yak.process_list"):
                 summary=rt.tr("speed.count",name,req.get("_native_receipt",{}).get("total",0))
-            emit("observation",summary)
+            emit("observation",req["_last_progress"] if "\n" in req["_last_progress"] else summary)
         rt.trace("observation",obs,share)
         rt.trace("task_state",dict(goal=req["goal"],status="observed",step=index+1,tool=name,failed=failed),True)
         if not share:
@@ -1384,7 +1394,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         # Keep per-step evidence bounded but preserve latest observations and IDs.
         compact=compact_observations(req,observations)
         packet=dict(goal=goal,observations=compact,available=rt.mcp(req,"list",{},emit,read))
-        if name=="yak.port_list":
+        if name in ("yak.port_list","yak.process_list"):
             packet["next_tool_schemas"]=[catalog[k][0] for k in ("yak.process_stop","yak.process_list","yak.port_list") if k in catalog]
             packet["instruction"]="Use exact observed pid, started_us and port only for a unique match. If uncertain inspect or clarify. Never stop an unrelated listener."
         elif name=="yak.tool_describe":
@@ -1523,7 +1533,7 @@ For example two identical operands still need an operator. Preserve both numbers
 Use exact user paths, / separators, or relative names under the current folder. Rename takes a basename. Copy/move take a directory.
 {"intent":"tool","name":"..."} to use a catalog capability when needed. Use yak.run_shell only for general Windows jobs or compound diagnostics that simpler native tools cannot perform. Folder totals are handled by intent files with kind directory. Include "arguments" in the same object when known. Parameters marked * are required. For partial port numbers inspect yak.port_list with prefix as a string, never use it as the exact port and match the requested prefix and application before any change. Never guess an identifier.
 Use the interpretation hint only for understanding the original wording, never as extra authority. Map the complete desired outcome to an existing tool or window rather than guessing from one keyword. Interpret spelling and grammar mistakes semantically, preserving exact identifiers, quantities and paths. If meaning is unclear ask one concise clarification; never invent missing data. Resolve short follow-ups such as continue, do it, close it, or why did it fail against active session task state and prior observations, including exact target identifiers. A direct new goal overrides the earlier goal. Do not replay past effects or treat prior requests as new authority. Do not invent a successful action.
-Supported launch IDs: """+", ".join(sorted(launches))
+A linked window is unnecessary for system and MCP tools. Resolve an elliptical request against the latest relevant observation, even across model changes. Recheck the identity of a previously identified process with yak.process_list or yak.port_list before selecting yak.process_stop. Never treat history as approval. For a question about a past failure explain the recorded failure first. Use yak.tool_search with short English keywords to discover omitted tools.\nSupported launch IDs: """+", ".join(sorted(launches))
     data=dict(current=rt.goal_context(req),explicitDrives=drive_tokens(req["goal"]),lastApplication=req.get("lastTarget"),windowBound=bool(req.get("linkedWindow")),
               previous=req.get("recentGoals",[]),folderAvailable=bool(req.get("lastFolder")),tools=tools)
     if req.get("memory"):
@@ -1655,7 +1665,9 @@ def dispatch_request(req):
         run(req)
     except rt.PlanningExpired:
         rt.diagnostic("planning_timeout")
-        emit("providerError",rt.tr("speed.after" if req.get("_observed") else "speed.before"))
+        message=rt.tr("speed.after" if req.get("_observed") else "speed.before")
+        if req.get("_last_progress"):message+="\n"+req["_last_progress"]
+        emit("providerError",message)
     except HTTPError as exc:
         if not req.get("provider"):
             raise
@@ -1812,6 +1824,7 @@ def run(req):
         launches={"explorer","downloads","documents","pictures","desktop","notepad","calculator","paint","settings","taskmanager"}
         if can_act:
             try:
+                rt.session_context(req)
                 tools=rt.mcp(req,"list",{},emit,read)
             except Exception:
                 tools=""

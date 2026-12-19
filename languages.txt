@@ -549,3 +549,4 @@ speed.after|Planning timed out after a tool step. Check Activity before repeatin
 diag.support|Support ZIP|Архив поддержки
 diag.zip|Technical report (*.zip)¦*.zip|Технический отчёт (*.zip)¦*.zip
 diag.safe|Save technical events for this conversation, including tool names, timings, error types and counters. No chat text, commands, files, audio or screenshots. Nothing is sent automatically.|Сохранить технические события беседы, включая названия инструментов, время, типы ошибок и счётчики. Без переписки, команд, файлов, аудио и снимков экрана. Автоматической отправки нет.
+speed.pid|PID {0}|ИД процесса {0}
