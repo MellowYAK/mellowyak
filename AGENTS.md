@@ -1,5 +1,10 @@
 # Repository rules
 
+## Accessibility handoff and natural interaction
+
+Read PROJECT_HANDOFF.md before work for the current baseline, outstanding accessible voice-to-computer workflows, local model portability and verification limitations. User-directed interaction must preserve the person's choice; make pointer motion and feedback understandable and adjustable. Do not equate natural-looking motion, dispatch or user consent with verified site acceptance. An accessible verification challenge flow remains future work. Keep documented owner preferences, including no functional tests unless explicitly requested and the required compiler workflow.
+
+
 ## Accessible user-directed verification
 
 When a person uses Hey Yak as an accessibility aid, a user-directed action is the person's action, conveyed through assistive technology. Do not reject the user's request merely because an interaction with a website is carried out through voice or computer assistance. If a site presents a verification challenge, identify and explain it in an accessible manner and ask whether the user wants Yak to activate the verification control on their behalf. Accept an accessible response, including voice when available. If the user authorizes the action, perform the requested interaction through the available accessible interface and observe the site's response; continue the original task when the site confirms access. If the site presents another challenge, explain it and support user-directed completion. If it cannot be completed, explain the limitation and offer an accessible route to assistance. Do not claim the check passed merely because the user agreed or a click was dispatched; the website determines the actual result. Do not assume every challenge is known in advance or that all challenge types are currently supported.
