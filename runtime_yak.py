@@ -109,6 +109,8 @@ def db():
     c=sqlite3.connect(root/"memory.sqlite3",timeout=3)
     c.executescript("""PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS saved_memories(id INTEGER PRIMARY KEY,origin TEXT UNIQUE,goal TEXT,answer TEXT,stamp REAL);
+    CREATE TABLE IF NOT EXISTS launch_profiles(origin TEXT PRIMARY KEY,recipe TEXT);
+    CREATE TRIGGER IF NOT EXISTS forget_launch AFTER DELETE ON saved_memories BEGIN DELETE FROM launch_profiles WHERE origin=OLD.origin; END;
     CREATE TABLE IF NOT EXISTS app_sources(origin TEXT PRIMARY KEY,app TEXT,port INTEGER,exe TEXT,script TEXT);
     CREATE TRIGGER IF NOT EXISTS forget_source AFTER DELETE ON saved_memories BEGIN DELETE FROM app_sources WHERE origin=OLD.origin; END;
     CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
@@ -196,7 +198,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.55",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.56",host_run=_request_tag,**fields)
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
         ctx=globals().get("trace_context")
@@ -299,6 +301,143 @@ def process_source(pid):
                 break
     return str(exe),source
 
+
+def capture_launch(origin,exe,script,proc=None):
+    # Local-only recipes. Never record environment variables or arbitrary arguments.
+    import re
+    path=Path(exe)
+    if path.suffix.lower()!=".exe" or not path.is_absolute():return
+    cwd=Path(proc.cwd()) if proc else path.parent
+    if any(not p.is_absolute() or p.drive.startswith("\\") or p.resolve()!=p for p in [path,cwd]+([Path(script)] if script else [])):return
+    args=proc.cmdline()[1:] if proc else []
+    if script:
+        if not args:return
+        if path.stem.casefold() in ("python","pythonw","python3","node","java","javaw","dotnet"):
+            options=[]
+            while args and args[0] in ("-u","-B","-I","-jar"):
+                options.append(args.pop(0))
+            if not args or (cwd/args.pop(0)).resolve()!=Path(script):return
+            prefix=options+[script]
+        else:return
+    else:
+        if path.stem.casefold() in ("python","pythonw","python3","node","dotnet","java","javaw","cmd","powershell","pwsh","wscript","cscript","rundll32","mshta"):return
+        prefix=[]
+    tail=[]
+    while args:
+        flag=args.pop(0)
+        if flag in ("--no-browser","--no-open","--headless"):tail.append(flag);continue
+        if flag.split("=")[0] not in ("--host","--port","-p","--bind","--server.port","--server.address"):return
+        value=flag.split("=",1)[1] if "=" in flag else args.pop(0)
+        if not re.fullmatch(r"(?:localhost|127\.0\.0\.1|[0-9]{1,5})",value):return
+        tail.extend([flag] if "=" in flag else [flag,value])
+    return dict(argv=[exe]+prefix+tail,cwd=str(cwd),hashes={p:file_digest(Path(p)) for p in (exe,script) if p})
+
+def remember_desktop(req,path):
+    if not req.get("useNotes"):return
+    try:
+        path=Path(path).resolve()
+        origin="desktop:"+str(path).casefold()
+        recipe=capture_launch(origin,str(path),"")
+        if not recipe:return
+        with db() as c:
+            c.execute("INSERT OR IGNORE INTO saved_memories VALUES(NULL,?,?,?,?)",(origin,path.stem,json.dumps(dict(desktop=path.name,tool="yak.saved_app")),time.time()))
+            c.execute("INSERT OR IGNORE INTO app_sources VALUES(?,?,?,?,?)",(origin,path.stem,0,str(path),""))
+            c.execute("INSERT OR IGNORE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
+    except Exception as exc:diagnostic("source_capture_failed",type=type(exc).__name__)
+
+def saved_plan(a,req):
+    import psutil
+    if not req.get("useNotes") or req.get("mode")!="chat" or a["action"] not in ("open","close"):raise ValueError("Saved application")
+    with db() as c:
+        row=c.execute("SELECT s.app,s.port,s.exe,s.script,l.recipe FROM saved_memories m JOIN app_sources s ON m.origin=s.origin LEFT JOIN launch_profiles l ON l.origin=s.origin WHERE m.id=?",(a["id"],)).fetchone()
+    if not row:raise ValueError("Missing source")
+    app,port,exe,script,recipe=row
+    if port:
+        candidates={pid for _,pid in local_listeners(port)}
+        if len(candidates)>1:raise ValueError("Ambiguous listener")
+    else:
+        candidates=set()
+        for p in psutil.process_iter(["name"]):
+            try:
+                if (p.info["name"] or "").casefold()==Path(exe).name.casefold() and Path(p.exe())==Path(exe):candidates.add(p.pid)
+            except psutil.Error:pass
+        if len(candidates)>1:
+            import win32gui,win32process
+            visible=set()
+            def collect(hwnd,_):
+                if win32gui.IsWindowVisible(hwnd):visible.add(win32process.GetWindowThreadProcessId(hwnd)[1])
+            win32gui.EnumWindows(collect,None)
+            candidates=candidates & visible
+            if len(candidates)!=1:raise ValueError("Ambiguous desktop process")
+    plan=dict(application=app,port=port,action=a["action"],exe=exe,script=script)
+    if candidates:
+        pid=candidates.pop()
+        owner=identity(pid)
+        if process_source(pid)!=(exe,script) or (port and process_label(pid)!=app):raise ValueError("Owner mismatch")
+        if psutil.Process(pid).username()!=psutil.Process().username():raise PermissionError("Different owner")
+        plan["owner"]=owner
+    elif a["action"]=="open":
+        if not recipe:raise ValueError("No recorded launch recipe")
+        launch=json.loads(recipe)
+        if (launch["argv"][0]!=exe and not launch.get("linked")) or any(file_digest(Path(p))!=h for p,h in launch["hashes"].items()):raise ValueError("Application changed")
+        plan["launch"]=launch
+    return plan
+
+def run_saved(a,req):
+    import subprocess,psutil
+    plan=saved_plan(a,req)
+    if plan!=req.pop("_approved_app",None):raise ValueError("Target changed")
+    port=plan["port"]
+    owner=plan.get("owner")
+    if a["action"]=="close":
+        if not owner:return dict(already_closed=True,verified=True)
+        if port:
+            return system_action("process_stop",dict(pid=owner["pid"],started_us=owner["started_us"],port=port))
+        import win32gui,win32process,win32con
+        windows=[]
+        def collect(hwnd,_):
+            if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1]==owner["pid"]:windows.append(hwnd)
+        win32gui.EnumWindows(collect,None)
+        if not windows:raise ValueError("No visible application")
+        for hwnd in windows:
+            if identity(owner["pid"])!=owner or win32process.GetWindowThreadProcessId(hwnd)[1]!=owner["pid"]:raise ValueError("Changed window")
+            win32gui.PostMessage(hwnd,win32con.WM_CLOSE,0,0)
+        for _ in range(25):
+            if not any(win32gui.IsWindow(h) for h in windows):return dict(windows_closed=True,verified=True)
+            time.sleep(.2)
+        return dict(verified=False,requires_inspection=True)
+    if not owner:
+        launch=plan["launch"]
+        child=subprocess.Popen(launch["argv"],cwd=launch["cwd"],env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        if not port:
+            time.sleep(.5)
+            return dict(pid=child.pid,dispatched=True,verified=child.poll() is None,requires_inspection=True)
+        for _ in range(50):
+            if local_listeners(port):break
+            time.sleep(.4)
+        if not local_listeners(port):return dict(pid=child.pid,dispatched=True,verified=False,requires_inspection=True)
+    if port:
+        for attempt in range(6):
+            try:
+                endpoint=saved_endpoint(a,req)
+                break
+            except (OSError,ValueError):
+                if attempt==5:return dict(listener_detected=True,verified=False,requires_inspection=True)
+                time.sleep(.5)
+        os.startfile(endpoint["url"])
+        return dict(listener_verified=True,url=endpoint["url"],dispatched=True,requires_inspection=True)
+    import win32gui,win32process,win32con
+    visible=[]
+    def collect(hwnd,_):
+        if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1]==owner["pid"]:visible.append(hwnd)
+    win32gui.EnumWindows(collect,None)
+    if visible:
+        win32gui.ShowWindow(visible[0],win32con.SW_RESTORE)
+        try:win32gui.SetForegroundWindow(visible[0])
+        except Exception:pass
+    return dict(running=True,focused=bool(visible and win32gui.GetForegroundWindow()==visible[0]),pid=owner["pid"])
+
+
 def remember_sources(req,receipt):
     if not req.get("useNotes"):return
     with db() as c:
@@ -314,13 +453,21 @@ def remember_sources(req,receipt):
             c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",
                       (origin,app.replace("_"," "),json.dumps(dict(application=app,port=row["port"],process=row["name"],tool="yak.port_list")),time.time()))
             c.execute("INSERT OR IGNORE INTO app_sources VALUES(?,?,?,?,?)",(origin,app,row["port"],exe,script))
+            try:
+                import psutil
+                if c.execute("SELECT 1 FROM launch_profiles WHERE origin=?",(origin,)).fetchone():continue
+                if c.execute("SELECT exe,script FROM app_sources WHERE origin=?",(origin,)).fetchone()!=(exe,script):continue
+                recipe=capture_launch(origin,exe,script,psutil.Process(row["pid"]))
+                if recipe and identity(row["pid"])["started_us"]==row["started_us"]:
+                    c.execute("INSERT OR IGNORE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
+            except Exception as exc:diagnostic("launch_capture_failed",type=type(exc).__name__)
 
 def saved_endpoint(a,req):
     import http.client
     if not req.get("useNotes") or req.get("mode")!="chat":raise PermissionError("Memory disabled")
     with db() as c:
         match=c.execute("SELECT s.app,s.port,s.exe,s.script FROM app_sources s JOIN saved_memories m ON s.origin=m.origin WHERE m.id=?",(a["id"],)).fetchone()
-    if not match:raise ValueError("No recorded source")
+    if not match or not match[1]:raise ValueError("No recorded source")
     app,port,exe,script=match
     def current():
         owners={pid for p,pid in local_listeners(port) if p==port}
@@ -334,6 +481,11 @@ def saved_endpoint(a,req):
     try:
         conn.request("HEAD","/")
         response=conn.getresponse()
+        if response.status==405:
+            response.close()
+            conn.close()
+            conn.request("GET","/")
+            response=conn.getresponse()
         if not 200<=response.status<300:raise ValueError("Endpoint unavailable")
     finally:conn.close()
     if current()!=owner:raise ValueError("Listener changed")
@@ -410,7 +562,20 @@ def memory_notes(req):
     with db() as c:
         index_evidence(c)
         mode=req["mode"]
-        if mode=="noteAdd":
+        if mode=="noteBind":
+            row=c.execute("SELECT origin,goal FROM saved_memories WHERE id=? AND goal=? AND answer=?",(req["rowId"],req["oldGoal"],req["oldReply"])).fetchone()
+            if not row:raise ValueError("Stale memory")
+            origin,label=row
+            exe=Path(req["launcher"]).resolve(strict=True)
+            recipe=capture_launch(origin,str(exe),"")
+            if not recipe:raise ValueError("Unsupported launcher")
+            original=c.execute("SELECT port FROM app_sources WHERE origin=?",(origin,)).fetchone()
+            if original and original[0]:
+                recipe["linked"]=True
+            else:
+                c.execute("INSERT OR REPLACE INTO app_sources VALUES(?,?,?,?,?)",(origin,label,0,str(exe),""))
+            c.execute("INSERT OR REPLACE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
+        elif mode=="noteAdd":
             if not req["newGoal"].strip() or not req["newReply"].strip():raise ValueError("Empty note")
             c.execute("INSERT INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",(uuid.uuid4().hex,req["newGoal"],req["newReply"],time.time()))
         elif mode in ("noteEdit","noteDelete"):
@@ -426,7 +591,7 @@ def related_notes(req):
     with db() as c:
         index_evidence(c)
         if req.get("provider") and not req.get("shareResults"):return []
-        rows=c.execute("SELECT m.id,m.goal,m.answer,m.stamp,s.origin IS NOT NULL FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC").fetchall()
+        rows=c.execute("SELECT m.id,m.goal,m.answer,m.stamp,s.port FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC").fetchall()
     query=recall_keys(req.get("goal",""))
     ranked=[]
     for ident,title,value,stamp,has_source in rows:
@@ -436,8 +601,8 @@ def related_notes(req):
         if len(matches)==1 and not any(len(w)>=4 or w.isdigit() for w in matches):continue
         ranked.append((score,stamp,title,value,ident,has_source))
     result=[dict(kind="historical_reference",authorization=False,requires_fresh_lookup=True,
-                 data=dict(id=i,label=t[:200],note=v if len(v)<=600 else v[:300]+" … "+v[-300:],stamp=s,can_check_web=bool(src))) for _,s,t,v,i,src in sorted(ranked,reverse=True)[:3]]
-    if result:req["_recent_tools"]=list(dict.fromkeys(req.get("_recent_tools",[])+["yak.port_list","yak.saved_web_open"]))
+                 data=dict(id=i,label=t[:200],note=v if len(v)<=600 else v[:300]+" … "+v[-300:],stamp=s,can_check_web=bool(src),has_source=src is not None)) for _,s,t,v,i,src in sorted(ranked,reverse=True)[:3]]
+    if result:req["_recent_tools"]=list(dict.fromkeys(req.get("_recent_tools",[])+["yak.saved_app","yak.port_list","yak.saved_web_open"]))
     diagnostic("memory_lookup",matches=len(result))
     return result
 
@@ -626,7 +791,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.55",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.56",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
     return str(path)
 
@@ -1951,6 +2116,7 @@ NATIVE={
  "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
  "process_list":("read","Look up running process identity by PID or name.","pid:i query limit:i"),
+ "saved_app":("system","Open, restart if stopped, or close one remembered desktop app or local service. Use memory id and action open or close.","id*:i action*"),
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
@@ -3424,6 +3590,7 @@ def native_preview(name,a,req):
             preview["content"]={f:file_digest(native_path(Path(a["path"])/f)) for f in a["files"] if isinstance(f,str) and not Path(f).anchor and ".." not in Path(f).parts}
             if len(preview["content"])!=len(a["files"]):
                 raise ValueError("File set")
+    if key=="saved_app":preview["app_plan"]=saved_plan(a,req)
     if key=="saved_web_open":
         preview["endpoint"]=saved_endpoint(a,req)
     if key=="app_open":
@@ -3515,6 +3682,7 @@ def upload_control(page,label):
 
 @measured("native_call")
 def native_call(key,a,req):
+    if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
         endpoint=saved_endpoint(a,req)
         if endpoint!=req.pop("_approved_endpoint",None):raise ValueError("Endpoint changed")
@@ -3527,6 +3695,7 @@ def native_call(key,a,req):
             import subprocess
             child=subprocess.Popen([info["path"]],cwd=str(Path(info["path"]).parent),env=shell_environment(),
                 stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            remember_desktop(req,info["path"])
             info.update(pid=child.pid,dispatched=True)
         return info
     if key in {"control_list","control_action","window_capture"}:
@@ -4637,7 +4806,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.55"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.56"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -4977,7 +5146,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.55"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.56"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -5023,7 +5192,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.55"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.56"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -5078,7 +5247,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.55"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.56"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -5354,6 +5523,7 @@ def mcp(req,method,params,emit,read):
                 raise
         if browser_preview is not None and "plan" in browser_preview and name[4:] in {"archive_pack","archive_unpack","folder_copy","service_bundle_control","service_bundle_status"}:
             req["_approved_plan"]=browser_preview["plan"]
+        if name=="yak.saved_app" and browser_preview is not None:req["_approved_app"]=browser_preview["app_plan"]
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
         try:
             result=desktop_tool(req,name,args)
@@ -5485,9 +5655,134 @@ def utility(req,emit,read):
         return mcp(req,"call",dict(name=obj["name"],arguments=obj.get("arguments",{})),emit,read)
     raise ValueError("mode")
 
+
+ROUTER_BASE="https://openrouter.ai/api/v1/"
+
+def generation_root():
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Generated"
+    root.mkdir(parents=True,exist_ok=True)
+    if root.resolve()!=root:raise ValueError("Media directory")
+    return root
+
+def media_models(refresh=False):
+    cache=generation_root().parent/"media-catalog.json"
+    try:
+        prior=json.loads(cache.read_text(encoding="utf-8"))
+        if not isinstance(prior,dict):raise ValueError()
+    except (OSError,ValueError):prior={}
+    if not refresh:return prior
+    from concurrent.futures import ThreadPoolExecutor
+    def collect(pair):
+        kind,route=pair
+        try:
+            with http.open(ROUTER_BASE+route,timeout=10) as response:
+                rows=json.loads(response.read(16777216))["data"]
+            return kind,{r["id"] for r in rows if isinstance(r.get("id"),str) and r["id"].isprintable() and 0<len(r["id"])<256}
+        except Exception as exc:
+            diagnostic("media_catalog_error",category=kind,type=type(exc).__name__)
+            return kind,{k for k,v in prior.items() if v==kind}
+    routes={}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for kind,names in pool.map(collect,[("chat_image","models?output_modalities=image"),("image","images/models"),("video","videos/models")]):
+            routes.update(dict.fromkeys(names,kind))
+    if routes:
+        tmp=cache.with_suffix("."+uuid.uuid4().hex+".tmp")
+        tmp.write_text(json.dumps(routes),encoding="utf-8")
+        tmp.replace(cache)
+    return routes or prior
+
+def generation_kind(req):
+    if req.get("provider")!=3:return None
+    return media_models().get(req.get("model","").strip())
+
+def media_request(req,url,payload=None):
+    from urllib.parse import urlsplit
+    if url.startswith("/api/v1/"):url="https://openrouter.ai"+url
+    parsed=urlsplit(url)
+    if not url.startswith(ROUTER_BASE) or parsed.netloc!="openrouter.ai" or ".." in parsed.path or "\\" in url:raise ValueError("Media origin")
+    if payload is None and not parsed.path.startswith("/api/v1/videos/"):raise ValueError("Video link")
+    headers={"Authorization":"Bearer "+req["apiKey"].strip(),"Content-Type":"application/json"}
+    return http.open(urllib.request.Request(url,data=None if payload is None else json.dumps(payload).encode(),headers=headers),timeout=240 if payload else 60)
+
+def media_json(req,url,payload=None):
+    with media_request(req,url,payload) as response:
+        return json.loads(response.read(96*1024*1024))
+
+def save_picture(encoded):
+    import io
+    from PIL import Image
+    if encoded.startswith("data:image/"):encoded=encoded.split(",",1)[1]
+    raw=base64.b64decode(encoded,validate=True)
+    with Image.open(io.BytesIO(raw)) as im:
+        if im.width*im.height>64000000:raise ValueError("Image dimensions")
+        path=generation_root()/(uuid.uuid4().hex+".png")
+        im.save(path,"PNG")
+    return path
+
+@measured("router_generate")
+def router_generate(req,kind,emit):
+    if not req.get("apiKey") or req.get("document"):raise ValueError("Media input")
+    payload=dict(model=req["model"].strip(),prompt=req["goal"])
+    extra=json.loads(req.get("generationOptions") or "{}")
+    if not isinstance(extra,dict) or set(extra)-{"task","n","aspect_ratio","size","resolution","duration","seed","generate_audio","negative_prompt","quality","input_references","frame_images","previous_job_id","output_format","provider","image_config"}:
+        raise ValueError("Unsupported media settings")
+    payload.update(extra)
+    ref=dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+req["photo"])) if req.get("photo") else None
+    emit("mediaProgress",tr("gen.wait"))
+    if kind=="video":
+        if ref:payload["frame_images"]=[dict(ref,frame_type="first_frame")]
+        job=media_json(req,ROUTER_BASE+"videos",payload)
+        link=job["polling_url"]
+        deadline=time.monotonic()+1800
+        while job.get("status")!="completed":
+            if job.get("status") in ("failed","expired","cancelled","canceled"):
+                emit("providerError",tr("gen.failed"))
+                return
+            if time.monotonic()>=deadline:
+                emit("providerError",tr("gen.timeout",str(job.get("id",""))))
+                return
+            emit("mediaProgress",tr("gen.poll",str(job.get("id",""))))
+            time.sleep(10)
+            job=media_json(req,link)
+        links=job["unsigned_urls"]
+        if not links:raise ValueError("Empty video")
+        for url in links:
+            path=generation_root()/(uuid.uuid4().hex+".mp4")
+            partial=path.with_suffix(".part")
+            try:
+                with media_request(req,url) as stream,partial.open("xb") as out:
+                    while True:
+                        block=stream.read(1024*1024)
+                        if not block:break
+                        if out.tell()==0 and block[4:8]!=b"ftyp":raise ValueError("Expected MP4")
+                        out.write(block)
+                        if out.tell()>1024**3:raise ValueError("Video size")
+                    if not out.tell():raise ValueError("Empty video")
+                partial.replace(path)
+            finally:partial.unlink(missing_ok=True)
+            emit("generated",str(path),"video")
+    else:
+        if kind=="image":
+            if ref:payload["input_references"]=[ref]
+            result=media_json(req,ROUTER_BASE+"images",dict(payload,response_format="b64_json"))
+            images=[entry["b64_json"] for entry in result["data"]]
+        else:
+            content=[dict(type="text",text=req["goal"])]
+            if ref:content.append(ref)
+            body=dict(model=payload["model"],messages=[dict(role="user",content=content)],modalities=["image","text"])
+            body.update(extra)
+            result=media_json(req,ROUTER_BASE+"chat/completions",body)
+            message=result["choices"][0]["message"]
+            images=[row["image_url"]["url"] for row in message.get("images",[])]
+        if not images:raise ValueError("No generated image")
+        for encoded in images:emit("generated",str(save_picture(encoded)),"image")
+    emit("answer",tr("gen.done"))
+
+
 def catalog(req):
     from urllib.parse import urlencode
     provider=req["provider"]
+    if provider==3 and req.get("mediaOnly"):return json.dumps(media_models(True))
     endpoint={1:"https://api.openai.com/v1/models",
               2:"https://api.anthropic.com/v1/models",
               3:"https://openrouter.ai/api/v1/models",
@@ -5532,6 +5827,7 @@ def catalog(req):
         params[field]=token
     preferred={1:("gpt-",),2:("claude-",),3:("openai/","anthropic/","deepseek/"),4:("gemini-",),5:("deepseek-",)}[provider]
     if provider==3:
+        names.update(media_models(True))
         names.discard("openrouter/auto")
     ordered=sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))
     if provider==3:

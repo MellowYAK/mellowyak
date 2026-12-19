@@ -1,5 +1,11 @@
 # Hey Yak source version continuity
 
+## Alpha 56 · 2026-12-19 · Remembered launches and OpenRouter media
+
+On main, parent a5281389384bf98746cccf9d3bfd0ca4e64abf1f. Choose OpenRouter → Media → Image or Video, select a model, type a prompt and optionally attach an image. Advanced JSON accepts model-specific parameters such as duration, resolution, task and input_references. Chat returns to the configured main model. Results stay under %LOCALAPPDATA%/HeyYak/Generated. Image and video catalogs are merged with general discovery. Dedicated images use inline base64. Video jobs use authenticated polling and MP4 download. Stop only stops local waiting. Check the job before resubmitting. The key probe does not generate billable media.
+
+With saved memories enabled, supported desktop launches and local listeners can retain a local launch profile. Manage memories → Link EXE associates a trusted launcher with an existing entry. For a previously captured service this preserves its listener identity. Reviewed yak.saved_app checks the current target before opening or closing. Executable and script hashes are checked before restarting. Ambiguous owners, changed binaries and unsupported arguments require user intervention. No arbitrary command lines or inherited secrets are stored in launch profiles. Window close requests can still require an application save decision. The owner builds on Windows. No live paid generation or Windows acceptance run performed.
+
 ## Alpha 55 · 2026-12-19 · Durable references and compound comparisons
 
 Source 0.1.0-alpha.55. Manage memories in Settings. Saved notes are local to the Windows profile, independent of model, chat and build. This alpha enables note retrieval by default. Matching notes may reach a cloud provider when result sharing is enabled. Raw history has its own setting. Structured listener observations and reported tool sequences can be indexed from retained events. User quotes require model selection or manual entry. Matching uses words and approximate phonetic keys, not guaranteed translation. Add aliases to a title to resolve ambiguity. Deleting a note removes its linked source, not diagnostic logs. Future observations may create new notes.

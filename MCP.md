@@ -1,4 +1,10 @@
-# Hey Yak MCP | Alpha 55
+# Hey Yak MCP | Alpha 56
+
+## Alpha 56 · 2026-12-19 · Remembered launches and OpenRouter media
+
+On main, parent a5281389384bf98746cccf9d3bfd0ca4e64abf1f. Choose OpenRouter → Media → Image or Video, select a model, type a prompt and optionally attach an image. Advanced JSON accepts model-specific parameters such as duration, resolution, task and input_references. Chat returns to the configured main model. Results stay under %LOCALAPPDATA%/HeyYak/Generated. Image and video catalogs are merged with general discovery. Dedicated images use inline base64. Video jobs use authenticated polling and MP4 download. Stop only stops local waiting. Check the job before resubmitting. The key probe does not generate billable media.
+
+With saved memories enabled, supported desktop launches and local listeners can retain a local launch profile. Manage memories → Link EXE associates a trusted launcher with an existing entry. For a previously captured service this preserves its listener identity. Reviewed yak.saved_app checks the current target before opening or closing. Executable and script hashes are checked before restarting. Ambiguous owners, changed binaries and unsupported arguments require user intervention. No arbitrary command lines or inherited secrets are stored in launch profiles. Window close requests can still require an application save decision. The owner builds on Windows. No live paid generation or Windows acceptance run performed.
 
 ## Alpha 55 · 2026-12-19 · Durable references and compound comparisons
 

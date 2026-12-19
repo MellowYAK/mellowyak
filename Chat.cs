@@ -262,7 +262,7 @@ sealed partial class Yak {
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);
-        pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
+        pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+(generationModel.Length>0?generationModel:model.Text),L("task.wait"),false);
     }
     void EndChat(string answer){
         if(pendingText==null)return;
@@ -316,13 +316,14 @@ sealed partial class Yak {
             goal.Text=t==null?"":t.goal;reply.Text=t==null?"":t.reply;
             sourceInfo.Text=t==null?"":t.source??"";
         };
+        string chosenLauncher="";
         Func<string,System.Threading.Tasks.Task> refresh=async delegate(string mode){
             var t=pick.SelectedItem as ArchivedTurn;
             if(mode!="archive" && mode!="noteAdd" && (t==null || MessageBox.Show(win,L("chat.change"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes))return;
             panel.IsEnabled=false;report.Text=L("task.wait");
             try{
                 string op=notes?(mode=="archive"?"notes":mode=="revise"?"noteEdit":mode=="eraseTurn"?"noteDelete":mode):mode;
-                string raw=await SetupJob(python,new {strings=labels,apiKey="",mode=op,rowId=t==null?0:t.id,oldGoal=t==null?"":t.goal,
+                string raw=await SetupJob(python,new {strings=labels,apiKey="",mode=op,launcher=chosenLauncher,rowId=t==null?0:t.id,oldGoal=t==null?"":t.goal,
                     oldReply=t==null?"":t.reply,newGoal=goal.Text,newReply=reply.Text},report);
                 var rows=json.Deserialize<ArchivedTurn[]>(raw);
                 pick.ItemsSource=rows;pick.SelectedIndex=rows.Length==0?-1:0;
@@ -334,6 +335,11 @@ sealed partial class Yak {
         Add(actions,L("ui.save"),async delegate {await refresh("revise");});
         Add(actions,L("chat.delete"),async delegate {await refresh("eraseTurn");});
         if(notes){
+            Add(actions,L("gen.bind"),async delegate {
+                if(pick.SelectedItem==null)return;
+                var picker=new Microsoft.Win32.OpenFileDialog {Filter=L("gen.exe")+"|*.exe",CheckFileExists=true};
+                if(picker.ShowDialog(win)==true){chosenLauncher=picker.FileName;await refresh("noteBind");chosenLauncher="";}
+            });
             Add(actions,L("notes.new"),delegate {pick.SelectedIndex=-1;goal.Clear();reply.Clear();goal.Focus();});
             Add(actions,L("notes.add"),async delegate {await refresh("noteAdd");});
         }
@@ -362,6 +368,97 @@ sealed partial class Yak {
         }catch(Exception){status.Text=L("diag.failed");}
         finally{showingSetup=false;CancelSetupJob();}
     }
+
+    string generationModel="",generationOptions="";
+    Button generationButton;
+    void PickGeneration(){
+        if(showingSetup || child!=null || openingMic || loading)return;
+        if(provider.SelectedIndex!=3){status.Text=L("gen.router");return;}
+        var win=new Window {Owner=this,Title=L("gen.title"),Width=460,Height=570,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var panel=new DockPanel {Margin=new Thickness(14)};
+        win.Content=panel;
+        var header=new StackPanel();
+        DockPanel.SetDock(header,Dock.Top);panel.Children.Add(header);
+        var actions=Row();header.Children.Add(actions);
+        var search=new TextBox {Margin=new Thickness(0,8,0,8),Padding=new Thickness(6)};
+        var report=new TextBlock {Text=L("task.wait"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6)};
+        var list=new ListBox();
+        var models=new System.Collections.Generic.Dictionary<string,string>();
+        string category="image";
+        Action refresh=delegate {
+            list.Items.Clear();
+            foreach(var id in new System.Collections.Generic.SortedSet<string>(models.Keys)){
+                if((models[id]=="video"?"video":"image")==category && id.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0)list.Items.Add(id);
+            }
+            report.Text=L(category=="video"?"gen.video":"gen.image")+" · "+list.Items.Count+" · "+L("gen.cost");
+        };
+        Add(actions,L("gen.image"),delegate {category="image";refresh();});
+        Add(actions,L("gen.video"),delegate {category="video";refresh();});
+        Add(actions,L("gen.chat"),delegate {generationModel="";generationOptions="";generationButton.Content=L("gen.title");generationButton.ToolTip=null;win.Close();});
+        var options=new TextBox {Text=generationOptions,AcceptsReturn=true,Height=65,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
+        var advanced=new Expander {Header=L("gen.options"),Content=options,ToolTip=L("gen.example")};
+        header.Children.Add(search);header.Children.Add(advanced);header.Children.Add(report);
+        var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
+        Action select=delegate {
+            if(list.SelectedItem==null)return;
+            generationModel=(string)list.SelectedItem;generationOptions=options.Text.Trim();
+            generationButton.Content=L(category=="video"?"gen.video":"gen.image");
+            generationButton.ToolTip=generationModel;
+            win.Close();
+        };
+        Add(buttons,L("gen.pick"),delegate {select();});
+        Add(buttons,L("gen.folder"),delegate {
+            try{var folder=Path.Combine(home,"Generated");Directory.CreateDirectory(folder);System.Diagnostics.Process.Start("explorer.exe","\""+folder+"\"");}
+            catch(Exception){report.Text=L("gen.failed");}
+        });
+        panel.Children.Add(list);
+        search.TextChanged+=delegate {refresh();};
+        list.MouseDoubleClick+=delegate {select();};
+        win.Loaded+=async delegate {
+            try{
+                var raw=await SetupJob(PythonPath(),new {strings=labels,mode="catalog",provider=3,apiKey="",mediaOnly=true},report);
+                models=json.Deserialize<System.Collections.Generic.Dictionary<string,string>>(raw);refresh();search.Focus();
+            }catch(Exception){report.Text=L("catalog.network");}
+        };
+        StopWake();showingSetup=true;
+        try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
+    }
+
+    void GeneratedCard(string path,bool video){
+        try{
+            if(!String.Equals(Path.GetDirectoryName(Path.GetFullPath(path)),Path.Combine(home,"Generated"),StringComparison.OrdinalIgnoreCase)
+                || !File.Exists(path) || Path.GetExtension(path)!=(video?".mp4":".png"))throw new InvalidDataException();
+            var parent=pendingText==null?null:pendingText.Parent as StackPanel;
+            if(parent==null)return;
+            var controls=Row();
+            if(video){
+                var player=new MediaElement {LoadedBehavior=MediaState.Manual,UnloadedBehavior=MediaState.Close,Stretch=Stretch.Uniform,Width=255,Height=180};
+                player.MediaFailed+=delegate {status.Text=L("gen.codec");};
+                player.MediaEnded+=delegate {player.Stop();};
+                player.Unloaded+=delegate {player.Close();};
+                player.Source=new Uri(path);parent.Children.Add(player);
+                Add(controls,L("gen.play"),delegate {player.Play();});
+                Add(controls,L("gen.pause"),delegate {player.Pause();});
+            }else{
+                var source=new BitmapImage();source.BeginInit();source.CacheOption=BitmapCacheOption.OnLoad;
+                source.DecodePixelWidth=640;source.UriSource=new Uri(path);source.EndInit();source.Freeze();
+                var previewImage=new System.Windows.Controls.Image {Source=source,Width=255,MaxHeight=350,Stretch=Stretch.Uniform};
+                parent.Children.Add(previewImage);
+            }
+            Add(controls,L("gen.open"),delegate {
+                try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path){UseShellExecute=true});}
+                catch(Exception){status.Text=L("gen.failed");}
+            });
+            Add(controls,L("ui.save"),delegate {
+                var dialog=new Microsoft.Win32.SaveFileDialog {FileName=Path.GetFileName(path),DefaultExt=Path.GetExtension(path),AddExtension=true};
+                if(dialog.ShowDialog(this)==true){
+                    try{File.Copy(path,dialog.FileName,true);}catch(Exception){status.Text=L("gen.failed");}
+                }
+            });
+            parent.Children.Add(controls);feed.ScrollToEnd();
+        }catch(Exception){status.Text=L("gen.failed");}
+    }
+
     bool oneSnapshot;
     void ChatPanel(){
         bubble.PlacementTarget=pet;
@@ -377,6 +474,14 @@ sealed partial class Yak {
             if(pick.ShowDialog(this)==true)Attach(pick.FileName);
         });
         Icon(attachButton,"glyph.attach","chat.attach");
+        generationButton=Add(bar,L("gen.title"),PickGeneration);
+        Action refreshMedia=delegate {
+            generationModel="";generationOptions="";generationButton.Content=L("gen.title");generationButton.ToolTip=null;
+            generationButton.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
+        };
+        provider.SelectionChanged+=delegate {refreshMedia();};
+        model.TextChanged+=delegate {refreshMedia();};
+        refreshMedia();
         bar.Children.Add(fileLabel);
         var detachButton=Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
         Icon(detachButton,"glyph.close","issue.closeFile");

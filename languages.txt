@@ -556,3 +556,26 @@ notes.help|Local notes, observed apps and past tool sequences. Add aliases to th
 notes.new|New note|Новая заметка
 notes.add|Add note|Добавить
 route.invalid|The model returned an invalid action plan. No action started. Check the requested item type and try again.|Модель вернула некорректный план. Действие не началось. Уточните тип объекта и повторите запрос.
+gen.title|Media|Медиа
+gen.image|Image|Изображение
+gen.video|Video|Видео
+gen.chat|Chat|Чат
+gen.pick|Use model|Выбрать модель
+gen.folder|My creations|Мои файлы
+gen.router|Select OpenRouter in Settings first.|Сначала выберите OpenRouter в настройках.
+gen.cost|Generation may cost money. Stop ends local waiting only.|Генерация может быть платной. Стоп прекращает только ожидание на ПК.
+gen.wait|Generating media…|Создание медиа…
+gen.poll|Generating video · job {0}|Создание видео · задача {0}
+gen.timeout|Still waiting for video job {0}. Check its status before submitting again.|Видео {0} ещё не получено. Проверьте статус перед повторной отправкой.
+gen.done|Saved in My creations|Сохранено в «Мои файлы»
+gen.failed|Could not finish generation or save the file. Check the model inputs and job status before retrying.|Не удалось завершить создание или сохранить файл. Проверьте параметры модели и статус задачи перед повтором.
+gen.input|Choose a media model and use text or a supported image. Turn off read only to save output.|Выберите медиамодель и введите текст или добавьте поддерживаемое изображение. Отключите режим чтения для сохранения.
+gen.open|Open|Открыть
+gen.play|Play|Пуск
+gen.pause|Pause|Пауза
+gen.codec|Windows could not play this video inline. Use Open to try your video player.|Windows не удалось воспроизвести это видео. Нажмите «Открыть» для запуска проигрывателя.
+gen.key|API key accepted. Generation was not tested.|Ключ принят. Генерация не проверялась.
+gen.bind|Link EXE|Связать EXE
+gen.exe|Windows application|Приложение Windows
+gen.options|Optional model parameters (JSON)|Дополнительные параметры модели (JSON)
+gen.example|Use parameters supported by the selected model, e.g. duration, resolution or input_references.|Используйте параметры выбранной модели, например duration, resolution или input_references.
