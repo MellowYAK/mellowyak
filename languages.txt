@@ -589,3 +589,4 @@ scene.ready|Describe what to change|Опишите, что изменить
 scene.choose|Choose an image or video model in Media first.|Сначала выберите модель изображения или видео в разделе «Медиа».
 scene.key|Save a regular OpenRouter API key in Settings for media generation.|Сохраните обычный ключ OpenRouter в настройках для создания медиа.
 scene.which|Which earlier creation do you mean? Describe the subject or choose Continue from here.|Какую работу вы имеете в виду? Опишите её или нажмите «Продолжить отсюда».
+router.auto_id|openrouter/auto|openrouter/auto

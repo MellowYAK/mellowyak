@@ -1,4 +1,8 @@
-# Hey Yak MCP | Alpha 57
+# Hey Yak MCP | Alpha 57.1
+
+## Alpha 57.1 · 2026-12-19 · Language validation hotfix
+
+The media picker now reads the OpenRouter automatic model ID from router.auto_id in both locales. Language checks remain unchanged. Owner build pending.
 
 ## Alpha 57 · 2026-12-19 · Conversational rendering
 

@@ -1,5 +1,9 @@
 # B1 — Browser, documents, OCR and MCP
 
+## Alpha 57.1 · 2026-12-19 · Language validation hotfix
+
+The media picker now reads the OpenRouter automatic model ID from router.auto_id in both locales. Language checks remain unchanged. Owner build pending.
+
 ## Alpha 57 · 2026-12-19 · Conversational rendering
 
 On main, parent 78c1213703bc318e832b40373d503abc1b7539d5. Choose a text model for chat. Settings → Image and video models stores separate OpenRouter IDs in LocalAppData/HeyYak/media-preferences.json. Selecting a renderer while a known media model occupies the OpenRouter chat field switches the field to openrouter/auto. Other chat providers require a previously saved OpenRouter key for rendering. Advanced JSON is session-only. Chat planning and rendering can incur separate charges.

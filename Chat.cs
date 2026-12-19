@@ -446,7 +446,7 @@ sealed partial class Yak {
             if(list.SelectedItem==null)return;
             if(category=="video"){videoChoice=(string)list.SelectedItem;videoOptions=options.Text.Trim();}
             else{imageChoice=(string)list.SelectedItem;imageOptions=options.Text.Trim();}
-            if(provider.SelectedIndex==3 && models.ContainsKey(model.Text.Trim()))model.Text="openrouter/auto";
+            if(provider.SelectedIndex==3 && models.ContainsKey(model.Text.Trim()))model.Text=L("router.auto_id");
             SaveMediaChoice();
             win.Close();
         };
