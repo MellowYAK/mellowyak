@@ -12,7 +12,6 @@ sealed partial class Yak {
     readonly RotateTransform lean=new RotateTransform();
     readonly TranslateTransform lift=new TranslateTransform();
     readonly TranslateTransform stroll=new TranslateTransform();
-    long frameChangedAt;
     readonly Canvas desk=new Canvas {Width=136,Height=40,VerticalAlignment=VerticalAlignment.Bottom,
         IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     readonly Rectangle[] caps=new Rectangle[18];
@@ -36,13 +35,24 @@ sealed partial class Yak {
         var group=new TransformGroup();
         group.Children.Add(breath);group.Children.Add(lean);group.Children.Add(lift);
         pet.RenderTransform=group;
-        petPrevious.RenderTransform=group;
-        petPrevious.RenderTransformOrigin=pet.RenderTransformOrigin;
+        petFace.RenderTransform=group;
+        petFace.RenderTransformOrigin=pet.RenderTransformOrigin;
+        petEyes.RenderTransform=group;petEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
+        petMouth.RenderTransform=group;petMouth.RenderTransformOrigin=pet.RenderTransformOrigin;
+        petFace.Clip=new EllipseGeometry(new Rect(39,35,82,70));
+        petEyes.Source=desktopYakFrames[1];petEyes.Clip=new EllipseGeometry(new Rect(42,43,76,31));
+        petMouth.Source=desktopYakFrames[4];petMouth.Clip=new EllipseGeometry(new Rect(54,69,52,32));
+        var faceMask=new RadialGradientBrush {Center=new Point(.5,.44),RadiusX=.30,RadiusY=.31};
+        faceMask.GradientStops.Add(new GradientStop(Colors.White,0));
+        faceMask.GradientStops.Add(new GradientStop(Colors.White,.54));
+        faceMask.GradientStops.Add(new GradientStop(Colors.Transparent,1));
+        petFace.OpacityMask=faceMask;
+        petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
         stage.Children.Add(shadow);BuildRig();
         rig.RenderTransformOrigin=new Point(.5,1);rig.RenderTransform=group;
-        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(petPrevious);stage.Children.Add(pet);
+        rig.Visibility=Visibility.Collapsed;stage.Children.Add(rig);stage.Children.Add(pet);stage.Children.Add(petFace);stage.Children.Add(petEyes);stage.Children.Add(petMouth);
         stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
@@ -60,8 +70,6 @@ sealed partial class Yak {
         leftPaw.Stroke=rightPaw.Stroke=shell;
         leftPaw.StrokeThickness=rightPaw.StrokeThickness=2;
         stage.Children.Add(desk);
-        pet.MouseEnter+=delegate {Wake();};
-        pet.MouseLeave+=delegate {Wake();};
         input.TextChanged+=delegate {if(input.IsKeyboardFocused){writingAt=motionTime.ElapsedMilliseconds;Wake();}};
         return stage;
     }
@@ -104,7 +112,7 @@ sealed partial class Yak {
             mood=Mood.Rest;elapsed.Restart();ms=0;terminal=false;
         }
         bool rest=mood==Mood.Rest;
-        bool asleep=rest && ms>=60000 && !pet.IsMouseOver;
+        bool asleep=rest && ms>=60000;
         bool working=trackPointer && child!=null && !reduced;
         desk.Visibility=working && classic.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
         if(working && classic.IsChecked==true)PlayDesk(now);
@@ -117,7 +125,6 @@ sealed partial class Yak {
             if(rest){
                 long cycle=ms%27300;
                 if(asleep)index=16;
-                else if(pet.IsMouseOver){index=5;angle=-5;rise=2;}
                 else if(cycle>=21100 && cycle<23000){
                     index=cycle<21400?1:cycle<22600?2:3;
                     angle=4*Math.Sin(Math.PI*(cycle-21100)/1900);
@@ -136,19 +143,14 @@ sealed partial class Yak {
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
         }
         stroll.X=0;
-        BitmapSource art=desktopYakFrames[0];
-        if(asleep)art=desktopYakFrames[7];
-        else if(rest)art=desktopYakFrames[now%4700<500?1:0];
-        else if(speakingNow || mood==Mood.Listen)art=desktopYakFrames[4];
-        else if(mood==Mood.Work)art=desktopYakFrames[5];
-        else if(mood==Mood.Think || mood==Mood.Ask)art=desktopYakFrames[5];
-        else if(mood==Mood.Happy)art=desktopYakFrames[4];
-        else if(mood==Mood.Sigh)art=desktopYakFrames[6];
-        else if(mood==Mood.Halt)art=desktopYakFrames[7];
-        var next=classic.IsChecked==true?frames[index]:art;
-        if(pet.Source!=next){petPrevious.Source=rest?null:pet.Source;pet.Source=next;frameChangedAt=now;}
-        double fade=rest || reduced || petPrevious.Source==null?1:Math.Min(1,(now-frameChangedAt)/260.0);
-        pet.Opacity=fade;petPrevious.Opacity=1-fade;
+        pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[asleep?7:0];
+        double syllable=speakingNow?Math.Max(0,1-(now-syllableAt)/190.0):0;
+        bool blink=rest && !asleep && now%4700<160;
+        bool illustrated=classic.IsChecked!=true && !asleep;
+        petEyes.Opacity=illustrated && blink?1:0;
+        petMouth.Opacity=illustrated && (mood==Mood.Happy || speakingNow && syllable>.2)?1:0;
+        petFace.Opacity=illustrated && (mood==Mood.Sigh || mood==Mood.Think || mood==Mood.Ask || mood==Mood.Work)?1:0;
+        petFace.Source=mood==Mood.Sigh?desktopYakFrames[6]:desktopYakFrames[5];
         lean.Angle=angle;lift.Y=-rise;
         breath.ScaleY=1+.018*wave;breath.ScaleX=1-.006*wave;
         shadow.Opacity=working?0:.19-.008*rise;

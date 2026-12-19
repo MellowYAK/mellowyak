@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 65 · 2026-12-19 · Localized mascot expressions
+
+Goal: replace ordinary full-body pose switching with localized expression animation and stop hover jumps. Base: alpha.64, 0251e20. Companion.cs adds eye, mouth and face image layers; Motion.cs uses one standing body while awake, updates those regions for blinking, speech, thought and error, and removes hover wake changes. Breathing and sleep remain. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. Build evidence appears in chat; owner visual acceptance remains open.
+
 ## Alpha 64 · 2026-12-19 · Stable idle position
 
 Goal: correct the lateral sliding and ghosting reported in alpha.63 while preserving breathing and sleep. Base: alpha.63, f1a2cc8. Motion.cs stops side-step pose cycling and horizontal drift, and skips full-body crossfade for idle changes. Walking is deferred until articulated leg animation exists. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. Build evidence appears in chat; owner acceptance remains open.

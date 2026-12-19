@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.64
+# Hey Yak · Windows companion · 0.1.0-alpha.65
+
+## Alpha 65 · 2026-12-19 · Localized mascot expressions
+
+The desktop companion keeps one illustrated standing body while awake. Blinks and speech animate small eye and mouth overlays; thinking and error affect a blended face area. Breathing, gentle tilt and sleep remain. Hover does not change pose or wake a sleeping yak, and idle walking remains off. This removes full-body frame swaps from ordinary animation. Owner visual and runtime acceptance pending.
 
 ## Alpha 64 · 2026-12-19 · Stable idle position
 

@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 65 · 2026-12-19 · Localized mascot expressions
+
+Goal: address the owner's report that full-body slides and hover movement look unnatural. Base: alpha.64, 0251e20. A standing raster body stays fixed while eyes and mouth animate in separate overlays; thought and error use a blended face overlay. Hover no longer changes pose or sleep state. Breathing remains; walking is still deferred. Compiler evidence appears in chat and owner acceptance remains open.
+
 ## Alpha 64 · 2026-12-19 · Stable idle position
 
 Goal: address the owner's evidence of side-step jitter and ghost silhouettes. Base: alpha.63, f1a2cc8. The mascot remains anchored and retains breathing, blinking and sleep; horizontal idle drift and whole-body idle crossfade are removed. Natural walking is deferred until separate leg motion exists. Compiler evidence appears in chat; owner visual acceptance remains open.
