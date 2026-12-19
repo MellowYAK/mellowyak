@@ -65,17 +65,32 @@ sealed partial class Yak {
         Add(settings,L("speech.setup"),delegate {
             try {
                 var python=PythonPath();
-                var root=AppDomain.CurrentDomain.BaseDirectory;
+                // The embedded application Python is not a full venv-capable installation.
+                if(!File.Exists(python) || File.Exists(Path.Combine(Path.GetDirectoryName(python),"python312._pth"))){
+                    var picker=new Microsoft.Win32.OpenFileDialog {Title=L("speech.install.full_python"),FileName="python.exe"};
+                    if(picker.ShowDialog()!=true)return;
+                    python=picker.FileName;
+                    if(!File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)){
+                        status.Text=L("speech.setup_failed");return;
+                    }
+                }
+                var root=Path.Combine(home,"speech-installer");
                 var script=Path.Combine(root,"setup_speech.py");
-                if(!File.Exists(python) || !File.Exists(script)) {status.Text=L("speech.setup_failed");return;}
                 // Explicit owner click; independent installer console retains progress and
                 // the existing speech-location selection. No automatic background downloads.
                 using(var folder=new System.Windows.Forms.FolderBrowserDialog()){
                     folder.Description=L("speech.folder");
                     folder.ShowNewFolderButton=true;
                     if(folder.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+                    Directory.CreateDirectory(root);
+                    foreach(var name in new[]{"setup_speech.py","speech_source_manifest.json","languages.txt"}){
+                        using(var source=typeof(Yak).Assembly.GetManifestResourceStream(name)){
+                            if(source==null)throw new IOException();
+                            using(var output=File.Create(Path.Combine(root,name)))source.CopyTo(output);
+                        }
+                    }
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                        python,"\""+script+"\" --root \""+folder.SelectedPath.TrimEnd('\\')+"\""){WorkingDirectory=root,UseShellExecute=true});
+                        python,"\""+script+"\" --root \""+folder.SelectedPath.TrimEnd('\\')+"\" --language "+(language==1?"ru":"en")){WorkingDirectory=root,UseShellExecute=true});
                 }
                 status.Text=L("speech.setup_started");
             }catch(Exception){status.Text=L("speech.setup_failed");}

@@ -452,3 +452,23 @@ speech.setup|Install or repair local speech models|Установить или �
 speech.setup_started|Speech setup opened. Follow its progress in the installer window.|Установка речи открыта. Следите за ходом установки в окне.
 speech.setup_failed|Unable to open speech installer. Check the trusted Python path.|Не удалось открыть установщик речи. Проверьте путь к Python.
 speech.folder|Choose a dedicated local speech-model folder|Выберите отдельную локальную папку для моделей речи
+speech.install.description|Optional per-user speech setup. Model caches stay local.|Дополнительная установка речи для пользователя. Модели хранятся локально.
+speech.install.root_help|Dedicated local speech storage (defaults to AppData or existing location).|Отдельное локальное хранилище речи (по умолчанию AppData или прежний путь).
+speech.install.voices_help|Download reconstructible licensed reference voices.|Загрузить доступные лицензионные образцы голосов.
+speech.install.path_absolute|Speech installation requires a local absolute path.|Для установки речи необходим абсолютный локальный путь.
+speech.install.path_dedicated|Select a dedicated speech directory.|Выберите отдельную папку для речи.
+speech.install.path_git|Choose speech storage outside the application and all Git worktrees.|Выберите хранилище речи вне приложения и рабочих каталогов Git.
+speech.install.path_existing|A speech directory is already configured. Move it explicitly before changing roots.|Папка речи уже настроена. Перед сменой пути переместите её вручную.
+speech.install.reuse|Reusing verified speech engine source.|Используется проверенный исходный код речевого движка.
+speech.install.download|Downloading pinned speech engine source (no model weights).|Загружается фиксированная версия исходного кода речевого движка (без весов моделей).
+speech.install.archive_limit|Source archive exceeds limit.|Архив исходного кода превышает допустимый размер.
+speech.install.source_missing|Missing or mismatched source: {0}|Отсутствует или не совпадает исходный файл: {0}
+speech.install.source_hash|Source hash mismatch: {0}|Контрольная сумма исходного файла не совпадает: {0}
+speech.install.python|Speech setup requires Windows and trusted full Python 3.12 with venv and ensurepip.|Для установки речи необходимы Windows и доверенная полная версия Python 3.12 с venv и ensurepip.
+speech.install.space|Insufficient free storage. Select a larger dedicated speech directory.|Недостаточно свободного места. Выберите папку речи на диске с большим объёмом.
+speech.install.provision|Provisioning speech components into {0}|Установка компонентов речи в {0}
+speech.install.incomplete|Speech installation incomplete. Check engine/.tools/setup/online-install.json and retry.|Установка речи не завершена. Проверьте engine/.tools/setup/online-install.json и повторите попытку.
+speech.install.failed|Some selected speech components failed. Repair is required: {0}|Не удалось установить некоторые компоненты речи. Требуется восстановление: {0}
+speech.install.runtime_missing|Speech runtime or Hebrew model missing.|Отсутствует среда речи или модель иврита.
+speech.install.done|Speech installation provisioned. Models are local; inference has not been tested.|Установка речи завершена. Модели локальные; обработка речи не проверена.
+speech.install.full_python|Choose a trusted full Python 3.12 interpreter for speech installation.|Выберите доверенный интерпретатор полной версии Python 3.12 для установки речи.
