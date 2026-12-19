@@ -38,6 +38,7 @@ sealed partial class Yak : Window {
     Mood mood;
     readonly BitmapSource[] frames = new BitmapSource[20];
     readonly BitmapSource[] desktopYakFrames=new BitmapSource[8];
+    BitmapSource desktopYakListening;
     readonly BitmapSource[] settingsYaks=new BitmapSource[7];
     readonly DispatcherTimer clock = new DispatcherTimer(), deadline = new DispatcherTimer();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
@@ -126,6 +127,10 @@ sealed partial class Yak : Window {
         }
     }
     void DesktopYakAtlas(){
+        using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("desktop_yak_listening.png")){
+            var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            bmp.Freeze();desktopYakListening=bmp;
+        }
         using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("desktop_yak_states.png")){
             var bmp=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
             int width=bmp.PixelWidth/4,height=bmp.PixelHeight/2;

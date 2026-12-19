@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 94 · 2026-12-20 · Illustrated listening pose
+
+Goal: replace the clipped sideways lean with a dedicated listening illustration holding an earpiece, and a gentle nod-like motion. Base: alpha.93, 0c18747. desktop_yak_listening.png is a new transparent illustrated pose embedded by build.cmd and loaded by Companion.cs; Motion.cs selects it only while listening and adds a small motion with padding around the horns. The illustration is a whole-body sprite; its nod-like motion is not independently articulated. Owner requested no additional tests. Owner visual acceptance and installation remain pending. Next: owner evaluates the compiler package.
+
 ## Alpha 93 · 2026-12-20 · Clearer listening motion
 
 Goal: address the owner report that the listening pose was difficult to see. Base: alpha.92, 1236620. Motion.cs increases the listening tilt and adds a slow, gentle listening motion while keeping illustrated eyes. Existing reduced-motion handling remains. Owner requested no additional tests; installation and visual acceptance remain pending. Next: owner evaluates the compiler package.

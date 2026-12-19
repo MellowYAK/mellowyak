@@ -244,7 +244,7 @@ sealed partial class Yak {
                 rise=10*Math.Max(0,Math.Sin(ms*.011))*Math.Exp(-ms/550.0);
                 if(ms>1700)index=0;
             }else if(shownMood==Mood.Think)angle=-3+2*Math.Sin(ms*.003);
-            else if(shownMood==Mood.Listen){double settle=Math.Min(1,ms/350.0);angle=settle*(14+2*Math.Sin(ms*.003));rise=settle*(1.5+Math.Sin(ms*.003));}
+            else if(shownMood==Mood.Listen){double settle=Math.Min(1,ms/350.0);angle=settle*(1.5*Math.Sin(ms*.004));rise=settle*(.5+.5*Math.Sin(ms*.004));}
             else if(shownMood==Mood.Ask)rise=2+2*wave;
             else if(shownMood==Mood.Sigh)angle=4*Math.Sin(ms*.014)*Math.Exp(-ms/750.0);
             if(working){angle=6*gazeX;rise=11-3*gazeY;}
@@ -280,12 +280,12 @@ sealed partial class Yak {
         bool attending=rest || manualGaze;
         facing.ScaleX=gazeEnabled && attending && turnHead.IsChecked==true?facingSide:1;
         for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.6*gazeX*facing.ScaleX;pupilShift[i].Y=2.5*gazeY;}
-        gazeEyes.Visibility=(gazeEnabled && rest || classic.IsChecked!=true && shownMood==Mood.Listen && !speakingNow) && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
+        gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && attending)angle+=5*bodyGazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && attending?-4*bodyGazeX:0;
         if(wondering && !reduced)rise+=1.5;
         int illustratedPose=asleep?7:shownMood==Mood.Happy?4:shownMood==Mood.Think || shownMood==Mood.Work || shownMood==Mood.Ask?5:shownMood==Mood.Sigh || shownMood==Mood.Halt?6:0;
-        pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[illustratedPose];
+        pet.Source=classic.IsChecked==true?frames[index]:shownMood==Mood.Listen && !speakingNow?desktopYakListening:desktopYakFrames[illustratedPose];
         double syllable=speakingNow?Math.Max(0,1-(now-syllableAt)/190.0):0;
         long blinkPhase=now%5300;
         double closure=blinkPhase<180?Math.Sin(Math.PI*blinkPhase/180.0):blinkPhase>=270 && blinkPhase<390 && now/5300%3==1?Math.Sin(Math.PI*(blinkPhase-270)/120.0):0;
