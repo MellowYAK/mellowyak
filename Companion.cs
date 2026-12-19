@@ -327,7 +327,7 @@ sealed partial class Yak : Window {
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
-            else if(item==askCloud || item==askActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
+            else if(item==askCloud || item==askActions || item==autoApproveActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
             else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
                 var row=item as StackPanel;
@@ -682,6 +682,7 @@ sealed partial class Yak : Window {
             var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}}));
             shortcutRecording=false;
             if(id!=voiceId)return;
+            State(Mood.Think,L("speech.transcribing"));
             words=await RecognizeWave(wav);
             if(id!=voiceId)return;
             HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
@@ -866,7 +867,7 @@ sealed partial class Yak : Window {
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
-                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)Stop();return;}
+                        if((autoApproveActions.IsChecked!=true && !ReviewCommand(ev.text)) || child!=p){if(child==p)Stop();return;}
                         if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                         approved=true;workerPhase="approval";HostLog("run_once");
                         TimeoutAfter(15);State(Mood.Work,L("trace.await"));
@@ -875,7 +876,7 @@ sealed partial class Yak : Window {
                     case "routine":
                     case "confirm":
                         if(readOnlyMode.IsChecked!=true && !String.IsNullOrEmpty(ev.token) &&
-                           (ev.kind=="routine" && askActions.IsChecked!=true || (mode=="call" || mode=="chat") && directTools.IsChecked==true)){
+                           (autoApproveActions.IsChecked==true || ev.kind=="routine" && askActions.IsChecked!=true || (mode=="call" || mode=="chat") && directTools.IsChecked==true)){
                             if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                             approved=true;TimeoutAfter(30);State(Mood.Work,L("ui.applying"));
                             await Write(p,new { approve=ev.token });

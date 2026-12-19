@@ -144,7 +144,7 @@ sealed partial class Yak {
         Closed+=delegate {StopRouterList();};
     }
     readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
-    readonly CheckBox askCloud=Option("cloud.ask");
+    readonly CheckBox askCloud=Option("cloud.ask"),autoApproveActions=Option("agent.auto_approve");
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly System.Collections.Generic.HashSet<int> resultConsent=new System.Collections.Generic.HashSet<int>();
     readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
@@ -233,6 +233,10 @@ sealed partial class Yak {
                 else System.IO.File.Delete(actionFlag);
             }catch(Exception){askActions.IsChecked=System.IO.File.Exists(actionFlag);status.Text=L("ui.cannot_save_preferences");}
         };
+        var autoFlag=System.IO.Path.Combine(home,"auto-approve-actions.flag");
+        autoApproveActions.IsChecked=System.IO.File.Exists(autoFlag);
+        autoApproveActions.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(autoApproveActions.IsChecked==true)System.IO.File.WriteAllText(autoFlag,"1");else System.IO.File.Delete(autoFlag);}catch(Exception){autoApproveActions.IsChecked=System.IO.File.Exists(autoFlag);status.Text=L("ui.cannot_save_preferences");}};
+        settings.Children.Insert(0,autoApproveActions);
         settings.Children.Insert(0,directTools);
         settings.Children.Insert(0,agentTools);
         settings.Children.Insert(0,askActions);
@@ -271,7 +275,7 @@ sealed partial class Yak {
                 resultConsent.Add(provider.SelectedIndex);
             else shareResults.IsChecked=false;
         }
-        if(askCloud.IsChecked!=true)return true;
+        if(askCloud.IsChecked!=true || autoApproveActions.IsChecked==true)return true;
         string fields=L("provider.goal");
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
         if(mode=="task" || (mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true)) fields+=", "+L("provider.controls");

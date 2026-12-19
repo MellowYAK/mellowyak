@@ -4169,7 +4169,7 @@ class BrowserLane:
                     if extension_bundle(entry["path"])["id"]!=ident:raise ValueError("Changed extension")
                     bundles.append(entry["path"])
             flags=["--disable-extensions-except="+",".join(bundles),"--load-extension="+",".join(bundles)] if bundles else []
-            self.context=self.driver.chromium.launch_persistent_context(str(root),channel="chromium" if bundles else "msedge",args=flags,headless=False,
+            self.context=self.driver.chromium.launch_persistent_context(str(root),channel="msedge",args=flags,headless=False,
                 accept_downloads=True,timeout=20000,env=shell_environment())
         except Exception:
             self.driver.stop()
@@ -4301,12 +4301,18 @@ def browser_tool(req,name,args):
         return text_result(extra_browser(name[4:],args))
     if name=="yak.browser_open":
         web_url(args["url"])
-        if browser_lane is not None or terminal is not None or retire_core:
+        if terminal is not None or retire_core:
             raise ValueError("Browser unavailable")
-        browser_lane=BrowserLane()
-        page=browser_lane.context.pages[0] if browser_lane.context.pages else browser_lane.context.new_page()
+        if browser_lane is None:
+            browser_lane=BrowserLane()
+            page=browser_lane.context.pages[0] if browser_lane.context.pages else browser_lane.context.new_page()
+        else:
+            page=browser_lane.context.new_page()
+            browser_lane.refs={}
         page.goto(args["url"],wait_until="domcontentloaded",timeout=20000)
-        return text_result(dict(tabs=browser_lane.inventory(),url=public_url(page.url)))
+        tabs=browser_lane.inventory()
+        browser_lane.current=next(key for key,value in browser_lane.tabs.items() if value==page)
+        return text_result(dict(tabs=tabs,url=public_url(page.url)))
     if browser_lane is None:
         raise ValueError("Open Yak browser first")
     if name=="yak.browser_tabs":

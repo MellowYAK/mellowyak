@@ -28,7 +28,7 @@ sealed partial class Yak {
         bool modifiers=KeyDown(0x11) && KeyDown(0x12);
         bool pressed=listenShortcut.SelectedIndex==1 && modifiers && KeyDown(0x10) || listenShortcut.SelectedIndex==2 && modifiers && KeyDown(0x20);
         if(pressed && !listenShortcutHeld && !showingSetup){
-            if(shortcutRecording && microphoneCancel!=null)microphoneCancel.Cancel();
+            if(shortcutRecording && microphoneCancel!=null){shortcutRecording=false;microphoneCancel.Cancel();State(Mood.Think,L("speech.transcribing"));}
             else if(mic.IsEnabled && microphoneCancel==null){Open();StartListening();}
         }
         listenShortcutHeld=pressed;
@@ -167,7 +167,7 @@ sealed partial class Yak {
             RefreshSpeechVoices();
             if(data.Length>6)asrEndpoint.Text=data[6];if(data.Length>7)ttsEndpoint.Text=data[7];if(data.Length>8)asrModel.Text=data[8];if(data.Length>9)ttsModel.Text=data[9];
         }catch(IOException){}catch(UnauthorizedAccessException){}
-        listenShortcutTimer.Interval=TimeSpan.FromMilliseconds(50);listenShortcutTimer.Tick+=delegate {PollListenShortcut();};listenShortcutTimer.Start();Closed+=delegate {listenShortcutTimer.Stop();};
+        listenShortcutTimer.Interval=TimeSpan.FromMilliseconds(15);listenShortcutTimer.Tick+=delegate {PollListenShortcut();};listenShortcutTimer.Start();Closed+=delegate {listenShortcutTimer.Stop();};
         try{if(File.Exists(VoiceKeyPath))speechApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(VoiceKeyPath),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));}catch(Exception){}
     }
     async void TestMicrophone(){

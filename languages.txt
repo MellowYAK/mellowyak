@@ -722,3 +722,5 @@ speech.shortcut_off|Disabled|Отключено
 speech.shortcut_modifiers|Ctrl + Alt + Shift|Ctrl + Alt + Shift
 speech.shortcut_space|Ctrl + Alt + Space|Ctrl + Alt + Пробел
 speech.listen_sound|Play a sound when listening starts|Звук при начале прослушивания
+speech.transcribing|Transcribing…|Распознавание речи…
+agent.auto_approve|Automatically approve action prompts|Автоматически подтверждать запросы действий
