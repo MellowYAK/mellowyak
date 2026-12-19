@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.95
+# Hey Yak · Windows companion · 0.1.0-alpha.96
+
+## Alpha 96 · 2026-12-20 · Voice auto-send after microphone release
+
+Goal: fix the owner screenshot showing recognized text left in the composer despite automatic sending being enabled. Base: alpha.95, e1fdf14. Companion.cs now releases microphone busy state and cancellation resources before restoring chat controls and submitting nonempty recognized speech. Empty input, cancellation, and recognition errors do not submit. Automatic submission remains optional. Source diagnosis: the prior State call ran while openingMic was true, leaving Send disabled when Execute was called. Owner requested no additional tests; next: owner installs and checks automatic and manual modes.
 
 ## Alpha 95 · 2026-12-20 · Listening scale and sound waves
 

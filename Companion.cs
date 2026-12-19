@@ -673,21 +673,23 @@ sealed partial class Yak : Window {
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
         if(device==null){openingMic=false;State(Mood.Sigh,L("speech.no_microphone"));return;}
         var token=new System.Threading.CancellationTokenSource();microphoneCancel=token;
+        string words=null;bool failed=false;
         try {
             State(Mood.Listen,L("ui.listening"));
             var gain=microphoneGain.Value;
             var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true));
             if(id!=voiceId)return;
-            var words=await RecognizeWave(wav);
+            words=await RecognizeWave(wav);
             if(id!=voiceId)return;
             HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
-            if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
-            else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
         } catch(Exception) {
             if(id!=voiceId) return;
-            HostLog("audio_setup_failed");
-            State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
+            HostLog("audio_setup_failed");failed=true;
         }finally{openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
+        if(id!=voiceId)return;
+        if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
+        else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
+        else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
     }
     void RetireWarmCore(){
         var idle=warmCore;warmCore=null;warmPython="";terminalActive=false;
