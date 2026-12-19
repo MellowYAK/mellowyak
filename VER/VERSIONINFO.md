@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 86 · 2026-12-19 · Independent multilingual voice
+
+Goal: configurable mic, gain, test, English/Russian/Hebrew ASR and dubbing with portable dependencies. Base: alpha.85, 0d9ac7e. Microphone.cs, VoiceOptions.cs, speech_runtime.py, setup_speech.py, Companion.cs, Studio.cs, build.cmd and languages.txt updated. Build, clean-machine install, runtime behavior and owner acceptance are separate checkpoints; only compilation is targeted in this source change. The pinned source is downloaded to a chosen HeyYak folder rather than using an installed EmberVideo copy. Customer installation and live audio checks remain pending.
+
 ## Alpha 85 · 2026-12-19 · Resume saved chats
 
 Goal: reopen a conversation from history by double-click and continue with its ID and recent context. Base: alpha.84, bf2eea1. Chat.cs, Companion.cs, runtime_yak.py, languages.txt and version records updated. Selected-item design and continuation cue improved. Windows build and owner acceptance pending.

@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 86 · 2026-12-19 · Voice settings and setup
+
+Goal: microphone monitoring and test plus independent local/API recognition and speech. Base: alpha.85, 0d9ac7e. VoiceOptions.cs, Microphone.cs, speech_runtime.py, setup_speech.py, Companion.cs, Studio.cs, build.cmd and languages.txt implement the route. Windows compilation is the local gate; clean-machine dependencies, model download, live ASR/TTS and owner acceptance remain unverified. Next: owner checks the built EXE and installs selected components into a new HeyYak folder.
+
 ## Alpha 85 · 2026-12-19 · History continuation
 
 Goal: double-click a saved chat to restore visible messages and continue with its conversation ID. Base: alpha.84, bf2eea1. Chat.cs, Companion.cs, runtime_yak.py and languages.txt implement the resumed flow and clearer selection. Compiler and owner acceptance pending.

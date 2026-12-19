@@ -115,6 +115,8 @@ def main():
     p.add_argument("--compute", choices=["cpu","cuda"], default="cpu")
     p.add_argument("--extra", action="append", choices=sorted(EXTRA), default=[])
     p.add_argument("--public-voices", action="store_true", help=tr("speech.install.voices_help"))
+    p.add_argument("--speech", action="store_true")
+    p.add_argument("--dubbing", action="store_true")
     args = p.parse_args()
     if os.name != "nt" or sys.version_info[:2] != (3, 12) or not importlib.util.find_spec("venv") or not importlib.util.find_spec("ensurepip"):
         raise SystemExit(tr("speech.install.python"))
@@ -125,33 +127,42 @@ def main():
         raise SystemExit(tr("speech.install.space"))
     app, commit = source(root)
     voice = app / ".tools" / "voice"
-    models = CORE + ("," + ",".join(dict.fromkeys(args.extra)) if args.extra else "")
+    selected = set(CORE.split(",")) if not (args.speech or args.dubbing) else set()
+    if args.speech:selected.update(("chatterbox","he-pronunciation"))
+    if args.dubbing:selected.update(("whisper","hebrew-turbo"))
+    selected.update(args.extra)
+    models = ",".join(sorted(selected))
     env = os.environ.copy()
     # Do not inherit another application's paths or credentials.
     for name in list(env):
         if name.startswith(("EMBER_", "HF_", "PIP_")) or name in ("PYTHONPATH","PYTHONHOME","TORCH_HOME","XDG_CACHE_HOME"):
             env.pop(name, None)
     command = [sys.executable, str(app / "scripts" / "online_setup.py"),
-               "--components", "audio,dubbing", "--models", models, "--compute", args.compute,
+               "--components", "audio,dubbing" if args.dubbing or not args.speech else "audio", "--models", models, "--compute", args.compute,
                "--packs", "voices-he,voices-ru,voices-en" if args.public_voices else "none",
                "--resource-mode", "low"]
     print(tr("speech.install.provision", str(root)), flush=True)
     subprocess.run(command, cwd=app, env=env, check=True)
     report = json.loads((app / ".tools" / "setup" / "online-install.json").read_text(encoding="utf-8"))
-    required = {"shared-audio", "model-chatterbox", "model-he-pronunciation", "model-whisper", "dubbing", "model-hebrew-turbo"}
+    required = {"shared-audio"}
+    if "chatterbox" in selected:required.add("model-chatterbox")
+    if "he-pronunciation" in selected:required.add("model-he-pronunciation")
+    if "whisper" in selected:required.add("model-whisper")
+    if "hebrew-turbo" in selected:required.update(("dubbing","model-hebrew-turbo"))
     if not required <= set(report.get("completed", [])):
         raise SystemExit(tr("speech.install.incomplete"))
     if report.get("failed"):
         raise SystemExit(tr("speech.install.failed", ", ".join(report["failed"])))
     python = voice / "venv" / "Scripts" / "python.exe"
     turbo = voice / "models" / "ivrit-large-v3-turbo"
-    if not python.is_file() or not (turbo / "model.bin").is_file():
+    if not python.is_file() or "hebrew-turbo" in selected and not (turbo / "model.bin").is_file():
         raise SystemExit(tr("speech.install.runtime_missing"))
     # Local activation references this installation, not any original Ember directory.
-    he = voice / "hebrew-asr.json"
-    full = voice / "models" / "ivrit-large-v3"
-    chosen, repo, revision = (full, "ivrit-ai/whisper-large-v3-ct2", "e9ed4a4a98d761b0f617d668303de2c514236c66") if "hebrew-full" in args.extra and (full/"model.bin").is_file() else (turbo, "ivrit-ai/whisper-large-v3-turbo-ct2", "72ad623a37947395efcc3933132353790e5a12f5")
-    atomic_json(he, {"repository": repo, "revision": revision, "path": str(chosen)})
+    if "hebrew-turbo" in selected or "hebrew-full" in selected:
+        he = voice / "hebrew-asr.json"
+        full = voice / "models" / "ivrit-large-v3"
+        chosen, repo, revision = (full, "ivrit-ai/whisper-large-v3-ct2", "e9ed4a4a98d761b0f617d668303de2c514236c66") if "hebrew-full" in args.extra and (full/"model.bin").is_file() else (turbo, "ivrit-ai/whisper-large-v3-turbo-ct2", "72ad623a37947395efcc3933132353790e5a12f5")
+        atomic_json(he, {"repository": repo, "revision": revision, "path": str(chosen)})
     atomic_json(root / "ready.json", {"schema": 1, "source_commit": commit, "models": models.split(","), "runtime_verified": False})
     atomic_json(user_root() / "speech-location.json", {"mode":"owned","root": str(root)})
     print(tr("speech.install.done"), flush=True)

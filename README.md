@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.85
+# Hey Yak · Windows companion · 0.1.0-alpha.86
+
+## Alpha 86 · 2026-12-19 · Independent voice setup
+
+Voice settings now offer microphone selection, gain, input level, a five-second microphone and transcription check, English/Russian/Hebrew selection, Windows or local Whisper recognition, Windows or local dubbing engines, voice selection, and separate OpenAI-compatible ASR/TTS endpoints. The local installer lets each user choose a HeyYak-owned folder, downloads the pinned speech source and selected models there, and records readiness outside Git. EmberVideo is a source of reusable implementation, not a runtime dependency on its installed application. The EXE compiles locally; installation and speech operation on a clean customer machine remain for owner acceptance.
 
 ## Alpha 85 · 2026-12-19 · Resume a saved conversation
 

@@ -472,6 +472,63 @@ speech.install.failed|Some selected speech components failed. Repair is required
 speech.install.runtime_missing|Speech runtime or Hebrew model missing.|Отсутствует среда речи или модель иврита.
 speech.install.done|Speech installation provisioned. Models are local; inference has not been tested.|Установка речи завершена. Модели локальные; обработка речи не проверена.
 speech.install.full_python|Choose a trusted full Python 3.12 interpreter for speech installation.|Выберите доверенный интерпретатор полной версии Python 3.12 для установки речи.
+speech.input_title|Microphone and recognition|Микрофон и распознавание
+speech.output_title|Speech and dubbing|Речь и озвучивание
+speech.microphone|Microphone|Микрофон
+speech.gain|Microphone input gain|Усиление микрофона
+speech.language|Speech language|Язык речи
+speech.english|English|Английский
+speech.russian|Russian|Русский
+speech.hebrew|Hebrew|Иврит
+speech.recognition|Recognition engine|Движок распознавания
+speech.windows|Windows speech|Речь Windows
+speech.whisper|Local Whisper|Локальный Whisper
+speech.test_microphone|Test microphone and recognition|Проверить микрофон и распознавание
+speech.testing|Speak now; recording for five seconds…|Говорите; запись в течение пяти секунд…
+speech.no_microphone|No microphone is available.|Микрофон недоступен.
+speech.no_words|The microphone recorded audio, but no words were recognized.|Звук записан, но слова не распознаны.
+speech.heard|Heard: {0}|Распознано: {0}
+speech.microphone_failed|Microphone or recognition failed. Check the device and installed engine.|Ошибка микрофона или распознавания. Проверьте устройство и установленный движок.
+speech.dubbing_engine|Dubbing engine for Yak's replies|Движок озвучивания ответов Яка
+speech.voice|Voice|Голос
+speech.system_voice|Windows default voice|Голос Windows по умолчанию
+speech.voice_general|General voice|Обычный голос
+speech.voice_male|Male voice|Мужской голос
+speech.voice_female|Female voice|Женский голос
+speech.test_voice|Test voice|Проверить голос
+speech.test_sentence|Hello! I am Hey Yak. Can you hear me?|Привет! Я Хей Як. Меня слышно?
+speech.test_sentence_en|Hello! I am Hey Yak. Can you hear me?|Hello! I am Hey Yak. Can you hear me?
+speech.test_sentence_ru|Привет! Я Хей Як. Меня слышно?|Привет! Я Хей Як. Меня слышно?
+speech.test_sentence_he|שלום! אני היאק שלך. שומעים אותי?|שלום! אני היאק שלך. שומעים אותי?
+speech.install_first|Install the local speech engine before selecting it.|Установите локальный речевой движок перед выбором.
+speech.voice_failed|Speech generation failed. Check the installed engine and voice.|Не удалось создать речь. Проверьте установленный движок и голос.
+speech.install_intro|Install Hey Yak's own speech components and voice models. Files stay in the chosen folder and do not use an Ember Video installation.|Установите собственные речевые компоненты и голоса Хей Яка. Файлы останутся в выбранной папке и не используют установленный Ember Video.
+speech.browse|Browse…|Обзор…
+speech.install_speech|Speech engine and voices|Речевой движок и голоса
+speech.install_dubbing|Whisper recognition and Hebrew dubbing resources|Распознавание Whisper и ресурсы иврита
+speech.install_public_voices|Download available public English, Russian and Hebrew voice references|Загрузить доступные образцы голосов на английском, русском и иврите
+speech.install_russian_engine|Add ESpeech Russian voice engine|Добавить русский движок ESpeech
+speech.install_qwen_engine|Add Qwen voice engine|Добавить голосовой движок Qwen
+speech.install_cosy_engine|Add CosyVoice engine|Добавить движок CosyVoice
+speech.compute|Compute profile|Профиль вычислений
+speech.cpu|CPU|Процессор
+speech.cuda|NVIDIA CUDA|NVIDIA CUDA
+speech.installed|Local speech components are installed in Hey Yak's folder.|Локальные речевые компоненты установлены в папке Хей Яка.
+speech.not_installed|Local speech components are not installed yet.|Локальные речевые компоненты пока не установлены.
+speech.install_now|Install or repair selected components|Установить или восстановить выбранные компоненты
+speech.choose_component|Choose at least one speech component.|Выберите хотя бы один речевой компонент.
+speech.preparing|Preparing the independent speech installer…|Подготовка отдельного установщика речи…
+speech.python_download|Installing Python 3.12 for the speech engine…|Установка Python 3.12 для речевого движка…
+speech.api|Compatible API|Совместимый API
+speech.api_settings|API speech settings|Настройки речевого API
+speech.api_help|Use an OpenAI-compatible speech service. Audio is sent only when the API engine is selected. HTTPS or a local loopback address is required.|Используйте совместимый речевой сервис OpenAI. Аудио отправляется только при выборе API. Требуется HTTPS или локальный адрес.
+speech.api_asr|Transcription endpoint URL|Адрес API распознавания
+speech.api_tts|Speech endpoint URL|Адрес API синтеза речи
+speech.api_asr_model|Transcription model|Модель распознавания
+speech.api_tts_model|Speech model|Модель синтеза речи
+speech.api_key|API key|Ключ API
+speech.default_asr_model|whisper-1|whisper-1
+speech.default_tts_model|tts-1|tts-1
 dirs.smallest|Smallest folder by accessible content size|Наименьшая папка по размеру доступного содержимого
 dirs.largest|Largest folder by accessible content size|Наибольшая папка по размеру доступного содержимого
 dirs.newest|Most recently modified folder|Последняя изменённая папка

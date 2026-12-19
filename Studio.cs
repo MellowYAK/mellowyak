@@ -26,9 +26,11 @@ sealed partial class Yak {
         if(speakingNow){mood=Mood.Rest;elapsed.Restart();stop.IsEnabled=false;}
         speakingNow=false; currentPrompt=null; syllableAt=-1000; Draw();
         if(speaker!=null) try { speaker.SpeakAsyncCancelAll(); } catch(Exception) {}
+        if(localSpeechPlayer!=null)try{localSpeechPlayer.Stop();localSpeechPlayer.Dispose();localSpeechPlayer=null;}catch(Exception){}
     }
-    void Reply(string text){
-        if(speak.IsChecked!=true) return;
+    void Reply(string text,bool force=false){
+        if(!force && speak.IsChecked!=true) return;
+        if(dubbingEngine.SelectedIndex>0){ReplyLocal(text);return;}
         try {
             if(speaker==null){
                 speaker=new SpeechSynthesizer();
@@ -49,6 +51,7 @@ sealed partial class Yak {
                     }));
                 };
             }
+            var selected=SpeechVoiceId();if(selected.Length>0 && selected!=L("speech.system_voice"))speaker.SelectVoice(selected);
             HostLog("tts_start");currentPrompt=speaker.SpeakAsync(text);
             speakingNow=true; mood=Mood.Listen; elapsed.Restart(); stop.IsEnabled=true; Draw();
         } catch(Exception) { HostLog("tts_failure");status.Text+="\n"+L("ui.voice_unavailable"); }
@@ -63,39 +66,7 @@ sealed partial class Yak {
     }
     readonly ComboBox profile=new ComboBox { ItemsSource=new[]{L("tune.balance"),L("tune.speed"),L("tune.quality"),L("tune.context"),L("tune.resources")},SelectedIndex=0 };
     void Studio(){
-        Add(settings,L("speech.setup"),delegate {
-            try {
-                var python=PythonPath();
-                // The embedded application Python is not a full venv-capable installation.
-                if(!File.Exists(python) || File.Exists(Path.Combine(Path.GetDirectoryName(python),"python312._pth"))){
-                    var picker=new Microsoft.Win32.OpenFileDialog {Title=L("speech.install.full_python"),FileName="python.exe"};
-                    if(picker.ShowDialog()!=true)return;
-                    python=picker.FileName;
-                    if(!File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)){
-                        status.Text=L("speech.setup_failed");return;
-                    }
-                }
-                var root=Path.Combine(home,"speech-installer");
-                var script=Path.Combine(root,"setup_speech.py");
-                // Explicit owner click; independent installer console retains progress and
-                // the existing speech-location selection. No automatic background downloads.
-                using(var folder=new System.Windows.Forms.FolderBrowserDialog()){
-                    folder.Description=L("speech.folder");
-                    folder.ShowNewFolderButton=true;
-                    if(folder.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
-                    Directory.CreateDirectory(root);
-                    foreach(var name in new[]{"setup_speech.py","speech_source_manifest.json","languages.txt"}){
-                        using(var source=typeof(Yak).Assembly.GetManifestResourceStream(name)){
-                            if(source==null)throw new IOException();
-                            using(var output=File.Create(Path.Combine(root,name)))source.CopyTo(output);
-                        }
-                    }
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                        python,"\""+script+"\" --root \""+folder.SelectedPath.TrimEnd('\\')+"\" --language "+(language==1?"ru":"en")){WorkingDirectory=root,UseShellExecute=true});
-                }
-                status.Text=L("speech.setup_started");
-            }catch(Exception){status.Text=L("speech.setup_failed");}
-        });
+        Add(settings,L("speech.setup"),SpeechInstallWizard);
         var checks=Row();
         Add(checks,L("ready.check"),delegate { Execute("ready"); });
         settings.Children.Add(checks);
@@ -139,7 +110,7 @@ sealed partial class Yak {
         Add(models,L("studio.tune"),delegate { Execute("tune"); });
         Add(models,L("ui.reset"),delegate { Execute("reset"); });
         settings.Children.Add(profile); settings.Children.Add(models); NativePanel();
-        var features=Row(); features.Children.Add(speak); features.Children.Add(memory);
+        var features=Row(); features.Children.Add(memory);
         Add(features,L("ui.history"),delegate { Execute("history"); });
         Add(features,L("ui.clear"),delegate {
             if(MessageBox.Show(L("ui.erase_local_history"),Title,MessageBoxButton.YesNo)==MessageBoxResult.Yes) Execute("clear");

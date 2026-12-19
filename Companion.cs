@@ -313,7 +313,7 @@ sealed partial class Yak : Window {
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
             else if(item==askCloud || item==askActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
-            else if(item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
+            else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
             else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
                 var row=item as StackPanel;
                 if(row!=null && row.Children.Contains(speak)){row.Children.Remove(speak);voiceGroup.Children.Add(speak);}
@@ -530,6 +530,7 @@ sealed partial class Yak : Window {
             File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString()});
             SaveMediaChoice();
             SavePersonality();
+            SaveVoiceOptions();
             savedPreferences=true;
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
@@ -579,8 +580,7 @@ sealed partial class Yak : Window {
         settings.Children.Add(model);
         settings.Children.Add(new TextBlock { Text=L("locale.label") });
         settings.Children.Add(locale);
-        settings.Children.Add(new TextBlock { Text=L("voice.label") });
-        settings.Children.Add(voice); settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
+        BuildVoiceOptions();settings.Children.Add(voiceOptionsPanel);settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
         Studio();
         Add(settings,L("ui.save"),Save);
         var row=Row(); targetPanel.Children.Add(row);
@@ -652,34 +652,27 @@ sealed partial class Yak : Window {
     async void Listen() {
         StopWake();
         Silence();
-        if(!mic.IsEnabled) return;
+        if(!mic.IsEnabled || microphoneCancel!=null) return;
         audioTag=Guid.NewGuid().ToString("N");HostLog("audio_open");
         int id=++voiceId; openingMic=true; State(Mood.Think,L("ui.starting_microphone"));
-        SpeechRecognitionEngine engine=null;
+        var device=microphone.SelectedItem as MicrophoneCapture.Device;
+        if(device==null){openingMic=false;State(Mood.Sigh,L("speech.no_microphone"));return;}
+        var token=new System.Threading.CancellationTokenSource();microphoneCancel=token;
         try {
-            var recognizer=voice.SelectedItem as RecognizerInfo;
-            engine=await Task.Run(delegate {
-                var rec=recognizer==null?new SpeechRecognitionEngine():new SpeechRecognitionEngine(recognizer);
-                try { rec.LoadGrammar(new DictationGrammar()); rec.SetInputToDefaultAudioDevice(); return rec; }
-                catch { rec.Dispose(); throw; }
-            });
-            if(id!=voiceId) { engine.Dispose(); return; }
-            speech=engine; openingMic=false;
-            engine.RecognizeCompleted+=delegate(object sender,RecognizeCompletedEventArgs e) {
-                Dispatcher.BeginInvoke(new Action(delegate {
-                    if(id!=voiceId) return;
-                    speech=null; engine.Dispose();
-                    HostLog(e.Error!=null?"audio_failure":e.Cancelled?"audio_cancel":e.Result==null?"audio_empty":"audio_success");
-                    if(e.Error!=null || e.Cancelled || e.Result==null) State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
-                    else { input.Text=e.Result.Text; State(Mood.Rest,L("ui.review_and_send")); }
-                }));
-            };
-            engine.RecognizeAsync(RecognizeMode.Single);HostLog("audio_listen"); State(Mood.Listen,L("ui.listening"));
+            State(Mood.Listen,L("ui.listening"));
+            var gain=microphoneGain.Value;
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,6500,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token));
+            if(id!=voiceId)return;
+            var words=await RecognizeWave(wav);
+            if(id!=voiceId)return;
+            HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
+            if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
+            else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));}
         } catch(Exception) {
             if(id!=voiceId) return;
-            HostLog("audio_setup_failed");openingMic=false; speech=null; if(engine!=null) engine.Dispose();
+            HostLog("audio_setup_failed");
             State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
-        }
+        }finally{openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
     }
     void RetireWarmCore(){
         var idle=warmCore;warmCore=null;warmPython="";terminalActive=false;
@@ -694,7 +687,7 @@ sealed partial class Yak : Window {
         wakeWord.IsChecked=false;StopWake();
         CancelSetupJob();
         Silence();
-        if(loading) UnloadNative(); ++voiceId; openingMic=false;
+        if(loading) UnloadNative(); ++voiceId; openingMic=false;if(microphoneCancel!=null)microphoneCancel.Cancel();
         var rec=speech; speech=null;
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
         Finish(Mood.Halt,L("ui.stopped"));
