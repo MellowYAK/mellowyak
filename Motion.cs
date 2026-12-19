@@ -113,17 +113,22 @@ sealed partial class Yak {
         petFace.OpacityMask=faceMask;
         petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
         wowMouth.RenderTransform=group;wowMouth.RenderTransformOrigin=pet.RenderTransformOrigin;
-        var mouthShape=new Ellipse {Width=6,Height=7,Fill=Ink("#4A241D"),Stroke=Ink("#E5A879"),StrokeThickness=.8};
-        Place(mouthShape,84,68);wowMouth.Children.Add(mouthShape);
+        var mouthCover=new Ellipse {Width=20,Height=16,Fill=new RadialGradientBrush((Color)ColorConverter.ConvertFromString("#F7D1A5"),Colors.Transparent){RadiusX=.5,RadiusY=.5}};
+        Place(mouthCover,78,62);wowMouth.Children.Add(mouthCover);
+        var mouthShape=new Ellipse {Width=9,Height=12,Fill=Ink("#49241F"),Stroke=Ink("#9D593F"),StrokeThickness=.8};
+        Place(mouthShape,84,66);wowMouth.Children.Add(mouthShape);
+        var tongue=new Ellipse {Width=5,Height=3,Fill=Ink("#F77E78")};Place(tongue,86,74);wowMouth.Children.Add(tongue);
         gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
-        var eyeBounds=new GeometryGroup();
-        eyeBounds.Children.Add(new EllipseGeometry(new Rect(68,50,12,14)));
-        eyeBounds.Children.Add(new EllipseGeometry(new Rect(95,50,12,14)));
-        gazeEyes.Clip=eyeBounds;
         for(int i=0;i<2;i++){
-            double x=i==0?73:100;
-            var highlight=new Ellipse {Width=2,Height=2,Fill=Brushes.White,Opacity=.76,RenderTransform=pupilShift[i]};
-            Place(highlight,x,54);gazeEyes.Children.Add(highlight);
+            double x=i==0?68:95;
+            var cover=new Ellipse {Width=19,Height=21,Fill=new RadialGradientBrush((Color)ColorConverter.ConvertFromString("#F8D4AA"),Colors.Transparent){RadiusX=.5,RadiusY=.5}};
+            Place(cover,x-3,46);gazeEyes.Children.Add(cover);
+            var eye=new Canvas {Width=13,Height=16,Clip=new EllipseGeometry(new Rect(0,0,13,16))};
+            eye.Children.Add(new Ellipse {Width=13,Height=16,Fill=Ink("#FFFDF6"),Stroke=Ink("#5C3827"),StrokeThickness=1.1});
+            var iris=new Ellipse {Width=7,Height=9,Fill=Ink("#74401F"),Stroke=Ink("#2A1C19"),StrokeThickness=.8,RenderTransform=pupilShift[i]};
+            Place(iris,3,3);eye.Children.Add(iris);
+            var shine=new Ellipse {Width=2.1,Height=2.1,Fill=Brushes.White,RenderTransform=pupilShift[i]};Place(shine,4.5,4.5);eye.Children.Add(shine);
+            Place(eye,x,49);gazeEyes.Children.Add(eye);
         }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
@@ -240,7 +245,7 @@ sealed partial class Yak {
         else if(gazeX>.25)facingSide=1;
         bool attending=rest || manualGaze;
         facing.ScaleX=gazeEnabled && attending && turnHead.IsChecked==true?facingSide:1;
-        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.2*gazeX*facing.ScaleX;pupilShift[i].Y=1.6*gazeY;}
+        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=2.6*gazeX*facing.ScaleX;pupilShift[i].Y=2.5*gazeY;}
         gazeEyes.Visibility=gazeEnabled && rest && (animationLab==null || labEyes.IsChecked==true)?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && attending)angle+=5*gazeX;
         gazeTurn.AngleX=gazeEnabled && turnHead.IsChecked==true && !reduced && attending?-4*gazeX:0;

@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.79
+# Hey Yak · Windows companion · 0.1.0-alpha.80
+
+## Alpha 80 · 2026-12-19 · Illustrated curious face
+
+The awake resting yak now has complete white eyes with two moving brown irises and a larger open mouth with a visible tongue when curious. The Animation lab preview was inspected locally. Owner visual acceptance remains pending.
 
 ## Alpha 79 · 2026-12-19 · Illustrated eye highlights
 

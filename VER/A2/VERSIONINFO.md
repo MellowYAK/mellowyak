@@ -201,4 +201,5 @@ Resume from the missing items above using the existing implementation; consult P
 
 2026-12-19 — Alpha 46.1: Model selector search hotfix for cloud/local catalogs and setup, preserves selected model/manual ID, composes provider filters. Static localization check; owner WPF build and runtime acceptance pending. No executor changes.
 
+- Alpha 80: replaces tiny eye highlights and dot mouth with a complete curious face overlay in Motion.cs. Local build and Animation lab Live preview inspected; owner visual acceptance pending.
 - Alpha 46.2: removed invalid empty translation row; equivalent static localization validation passes (509 keys). Windows build pending.

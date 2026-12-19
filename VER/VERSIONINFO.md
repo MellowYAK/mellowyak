@@ -212,4 +212,5 @@ Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.52. Base: 0.1.0-
 
 See PROJECT_HANDOFF.md and MCP.md for exact usage and restrictions. Continue from the first incomplete roadmap requirement; do not restart or recopy completed work.
 
+- Alpha 80: illustrated curious face with complete moving eyes and an open mouth. Local Animation lab preview inspected; packaged build and owner acceptance pending. See PROJECT_HANDOFF.md.
 - Alpha 46.2: removed invalid empty translation row; equivalent static localization validation passes (509 keys). Windows build pending.
