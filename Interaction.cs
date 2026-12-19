@@ -125,9 +125,10 @@ sealed partial class Yak {
     readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
     readonly CheckBox askCloud=Option("cloud.ask");
     readonly CheckBox shareResults=Option("bridge.share");
+    readonly System.Collections.Generic.HashSet<int> resultConsent=new System.Collections.Generic.HashSet<int>();
     readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
     string mediaData="",mediaMime="";
-    void BridgeConfig(bool copy){
+    void BridgeConfig(bool copy,bool desktop=false){
         try{
             var root=System.IO.Path.Combine(home,"MCP");
             System.IO.Directory.CreateDirectory(System.IO.Path.Combine(root,"Workspace"));
@@ -137,7 +138,7 @@ sealed partial class Yak {
                 var python=PythonPath();
                 if(!System.IO.File.Exists(python)){status.Text=L("ui.choose_trusted_python_3_12");return;}
                 var script=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"worker.py");
-                Clipboard.SetText(json.Serialize(new {mcpServers=new {HeyYak=new {command=python,args=new[]{"-I","-B","-u",script,"--mcp"}}}}));
+                Clipboard.SetText(json.Serialize(new {mcpServers=new {HeyYak=new {command=python,args=new[]{"-I","-B","-u",script,desktop?"--desktop-mcp":"--mcp"}}}}));
                 status.Text=L("bridge.copied");
             }else{
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
@@ -149,8 +150,10 @@ sealed partial class Yak {
         var controls=new StackPanel();
         var row=Row();
         Add(row,L("bridge.copy"),delegate {BridgeConfig(true);});
+        Add(row,L("bridge.copy_desktop"),delegate {BridgeConfig(true,true);});
         Add(row,L("bridge.configure"),delegate {BridgeConfig(false);});
         controls.Children.Add(row);
+        shareResults.IsChecked=true;
         controls.Children.Add(shareResults);
         controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});
         controls.Children.Add(mediaServer);
@@ -237,6 +240,11 @@ sealed partial class Yak {
         if(mode!="task" && mode!="chat") return true;
         if(WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
+        if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && !resultConsent.Contains(provider.SelectedIndex)){
+            if(MessageBox.Show(this,String.Format(L("agent.share_consent"),provider.SelectedItem),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.Yes)==MessageBoxResult.Yes)
+                resultConsent.Add(provider.SelectedIndex);
+            else shareResults.IsChecked=false;
+        }
         if(askCloud.IsChecked!=true)return true;
         string fields=L("provider.goal");
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
@@ -245,7 +253,7 @@ sealed partial class Yak {
         if(mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true && (recentGoals.Count>0 || lastTarget.Length>0))fields+=", "+L("desk.recent");
         if(mode=="chat" && shareResults.IsChecked==true)fields+=", "+L("bridge.results");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");
-        if(memory.IsChecked==true) fields+=", "+L("provider.context");
+        if(memory.IsChecked==true || mode=="chat" || mode=="task") fields+=", "+L("provider.context");
         return MessageBox.Show(this,String.Format(L("provider.confirm"),provider.SelectedItem,fields),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
     }
 }

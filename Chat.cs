@@ -16,11 +16,12 @@ sealed partial class Yak {
     readonly TextBlock fileLabel=new TextBlock {MaxWidth=160,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
     readonly ComboBox tone=new ComboBox {ItemsSource=new[]{L("chat.normal"),L("chat.pro"),L("chat.warm"),L("chat.fun"),L("chat.short")},SelectedIndex=0};
     readonly CheckBox preview=Option("chat.preview");
-    readonly CheckBox intentSearch=Option("intent.search_mode");
+    readonly ComboBox intentSearch=new ComboBox {ItemsSource=new[]{L("intent.off"),L("intent.manual"),L("intent.auto"),L("intent.research")},SelectedIndex=0};
+    readonly CheckBox diagnosticCapture=Option("diag.capture");
     readonly Popup bubble=new Popup {Placement=PlacementMode.Top,AllowsTransparency=true};
     readonly DispatcherTimer dismiss=new DispatcherTimer {Interval=TimeSpan.FromSeconds(9)};
     TextBlock pendingText;
-    string document="",photo="",usage="",conversation="";
+    string document="",photo="",usage="",conversation=Guid.NewGuid().ToString("N");
     string KeyPath(int id){return Path.Combine(home,"provider-"+id+".bin");}
     byte[] Entropy(int id){return Encoding.UTF8.GetBytes("HeyYak/provider/"+id);}
     string ReadKey(int id){
@@ -315,7 +316,7 @@ sealed partial class Yak {
                 var rows=json.Deserialize<ArchivedTurn[]>(raw);
                 pick.ItemsSource=rows;pick.SelectedIndex=rows.Length==0?-1:0;
                 report.Text=String.Format(L("chat.count"),rows.Length);
-                if(mode!="archive"){ResetContext();thread.Children.Clear();bubble.IsOpen=false;}
+                if(mode!="archive"){ResetContext();conversation=Guid.NewGuid().ToString("N");thread.Children.Clear();bubble.IsOpen=false;}
             }catch(Exception){report.Text=L("chat.failed");}
             finally{panel.IsEnabled=true;}
         };
@@ -330,6 +331,20 @@ sealed partial class Yak {
         });
         win.Loaded+=async delegate {await refresh("archive");};
         try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
+    }
+    async void ExportConversation(){
+        if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
+        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L("diag.export"),FileName="HeyYak-Diagnostic",Filter=L("diag.filters").Replace('¦','|'),FilterIndex=3,AddExtension=true,OverwritePrompt=true};
+        if(MessageBox.Show(this,L("diag.notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+        if(dialog.ShowDialog(this)!=true)return;
+        showingSetup=true;
+        try{
+            status.Text=L("task.wait");
+            string[] modes={"conversation","diagnostic","support"};
+            await SetupJob(PythonPath(),new {strings=labels,mode="exportConversation",conversation=conversation,exportPath=dialog.FileName,exportMode=modes[dialog.FilterIndex-1]},status);
+            status.Text=L("diag.saved")+" · "+dialog.FileName;
+        }catch(Exception){status.Text=L("diag.failed");}
+        finally{showingSetup=false;CancelSetupJob();}
     }
     bool oneSnapshot;
     void ChatPanel(){
@@ -347,8 +362,11 @@ sealed partial class Yak {
         });
         bar.Children.Add(fileLabel);Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
         intentSearch.ToolTip=L("intent.search_notice");
-        intentSearch.Checked+=delegate {status.Text=L("intent.search_notice");};
-        pane.Children.Add(intentSearch);
+        var advisorRow=Row();advisorRow.Children.Add(new TextBlock {Text=L("intent.search_mode"),VerticalAlignment=VerticalAlignment.Center});
+        advisorRow.Children.Add(intentSearch);settings.Children.Add(advisorRow);
+        diagnosticCapture.IsChecked=true;diagnosticCapture.ToolTip=L("diag.notice");
+        settings.Children.Add(diagnosticCapture);
+        Add(settings,L("diag.export"),ExportConversation);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});
         Add(vault,L("chat.remove"),delegate {Vault(true);});
@@ -368,6 +386,7 @@ sealed partial class Yak {
         };
         var menu=new ContextMenu();pet.ContextMenu=menu;
         MenuAction(menu,"chat.new",NewChat);
+        MenuAction(menu,"diag.export",ExportConversation);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
         MenuAction(menu,"chat.capture",delegate {Open();targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
         MenuAction(menu,"chat.tasks",delegate {Open();planPanel.IsExpanded=true;planPanel.BringIntoView();});

@@ -1,6 +1,6 @@
 # Hey Yak source version continuity
 
-Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.45. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
+Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.46. Base: 0.1.0-alpha.32 (7bd5539f30521b1e8886fe7c57803d126f35c287). Windows build, installed version and customer acceptance: not verified. Source-only delivery; owner builds with YakCompiler. Original assignment: implement the attached Hey Yak architecture and reuse relevant MellowCodex capabilities. No MellowCodex or Guard source modified.
 
 ## Roadmap stages
 
@@ -13,6 +13,8 @@ Date: 2026-12-19. Branch: main. Development source: 0.1.0-alpha.45. Base: 0.1.0-
 - B3 (recovery, packaging and owner validation): incomplete; build and install are owner-side.
 
 ## Source checkpoints (newest first)
+
+- Alpha 46: provider-neutral iterative tools, local conversation/task continuity, diagnostic export, tool-aware optional Google advisor, reviewed Python scripts, system resources, standalone desktop MCP and authenticated loopback API; source-only, owner build pending.
 
 - Alpha 45: general input interpretation, bounded optional background search consultation, local CLI with optional upstream MCP; this source checkpoint.
 - Alpha 44: provider-independent disk comparisons, structured routing correction and mandatory development handoff — 52115047bf566a9cd52c4871650f070cd61a1fd5.
