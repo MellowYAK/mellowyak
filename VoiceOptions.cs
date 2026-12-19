@@ -21,13 +21,16 @@ sealed partial class Yak {
     readonly ComboBox listenShortcut=new ComboBox {Margin=new Thickness(4)};
     readonly CheckBox listenSound=Option("speech.listen_sound");
     readonly System.Windows.Threading.DispatcherTimer listenShortcutTimer=new System.Windows.Threading.DispatcherTimer();
-    bool listenShortcutHeld;
+    bool listenShortcutHeld,shortcutRecording;
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     static bool KeyDown(int key){return (GetAsyncKeyState(key)&0x8000)!=0;}
     void PollListenShortcut(){
         bool modifiers=KeyDown(0x11) && KeyDown(0x12);
         bool pressed=listenShortcut.SelectedIndex==1 && modifiers && KeyDown(0x10) || listenShortcut.SelectedIndex==2 && modifiers && KeyDown(0x20);
-        if(pressed && !listenShortcutHeld && !showingSetup && mic.IsEnabled && microphoneCancel==null){Open();Listen();}
+        if(pressed && !listenShortcutHeld && !showingSetup){
+            if(shortcutRecording && microphoneCancel!=null)microphoneCancel.Cancel();
+            else if(mic.IsEnabled && microphoneCancel==null){Open();StartListening(true);}
+        }
         listenShortcutHeld=pressed;
     }
     readonly CheckBox autoSendSpeech=Option("speech.auto_send");

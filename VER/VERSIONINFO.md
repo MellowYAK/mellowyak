@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 100 · 2026-12-20 · Toggle shortcut recording
+
+Goal: let the owner press the same listening shortcut again to finish recording and transcribe immediately. Base: alpha.99, f3b3a1a. VoiceOptions.cs toggles a shortcut-started recording; Companion.cs sends its captured audio to the existing recognition path. Shortcut recordings use manual completion instead of silence detection, with a five-minute upper limit. Existing auto-send preference still decides whether recognized text is sent or left for review; Stop remains cancellation. Other microphone entry points retain silence detection. Owner requested no additional tests; installation and behavior await owner acceptance.
+
 ## Alpha 99 · 2026-12-20 · Gentle listening cue
 
 Goal: replace the harsh system notification reported by the owner with a short, gentle listening cue. Base: alpha.98, 17b33ba. Microphone.cs synthesizes a quiet 120 ms rising tone with a smooth envelope; Companion.cs plays it immediately before capture starts when the existing sound option is enabled. No system volume is changed. Owner requested no additional tests; sound preference and installation remain pending owner acceptance.

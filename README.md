@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.99
+# Hey Yak · Windows companion · 0.1.0-alpha.100
+
+## Alpha 100 · 2026-12-20 · Toggle shortcut recording
+
+Goal: let the owner press the same listening shortcut again to finish recording and transcribe immediately. Base: alpha.99, f3b3a1a. VoiceOptions.cs toggles a shortcut-started recording; Companion.cs sends its captured audio to the existing recognition path. Shortcut recordings use manual completion instead of silence detection, with a five-minute upper limit. Existing auto-send preference still decides whether recognized text is sent or left for review; Stop remains cancellation. Other microphone entry points retain silence detection. Owner requested no additional tests; installation and behavior await owner acceptance.
 
 ## Alpha 99 · 2026-12-20 · Gentle listening cue
 

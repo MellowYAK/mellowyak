@@ -664,7 +664,8 @@ sealed partial class Yak : Window {
         };
         State(Mood.Rest,L("desktop.prompt"));
     }
-    async void Listen() {
+    void Listen(){StartListening(false);}
+    async void StartListening(bool manualStop) {
         StopWake();
         Silence();
         if(!mic.IsEnabled || microphoneCancel!=null) return;
@@ -677,7 +678,9 @@ sealed partial class Yak : Window {
         try {
             State(Mood.Listen,L("ui.listening"));
             var gain=microphoneGain.Value;bool playStartSound=listenSound.IsChecked==true;
-            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}}));
+            shortcutRecording=manualStop;
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,manualStop?300000:30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,!manualStop,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}}));
+            shortcutRecording=false;
             if(id!=voiceId)return;
             words=await RecognizeWave(wav);
             if(id!=voiceId)return;
@@ -685,7 +688,7 @@ sealed partial class Yak : Window {
         } catch(Exception) {
             if(id!=voiceId) return;
             HostLog("audio_setup_failed");failed=true;
-        }finally{openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
+        }finally{shortcutRecording=false;openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
