@@ -63,6 +63,7 @@ def db():
     CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, stamp INTEGER, action TEXT, status TEXT);
     CREATE TABLE IF NOT EXISTS patterns(scope TEXT,goal TEXT,steps TEXT,uses INTEGER,PRIMARY KEY(scope,goal));
     CREATE TABLE IF NOT EXISTS routines(goal TEXT PRIMARY KEY, steps TEXT, uses INTEGER);
+    CREATE TABLE IF NOT EXISTS skill_candidates(id TEXT PRIMARY KEY,recipe TEXT,uses INTEGER,stamp INTEGER);
     CREATE TABLE IF NOT EXISTS samples(model TEXT, threads INTEGER, iteration INTEGER, elapsed REAL, PRIMARY KEY(model,threads,iteration));
     CREATE TABLE IF NOT EXISTS profiles(model TEXT PRIMARY KEY, threads INTEGER, elapsed REAL);""")
     with c:
@@ -415,6 +416,8 @@ def execute_skill(steps):
     results=[]
     for step in steps:
         name,args=step["tool"],step["arguments"]
+        if policy_read().get(tool_risk(name))=="deny":
+            raise PermissionError("Capability denied")
         result=workspace_call(name,args)
         if name=="yak.create_file":
             expected=hashlib.sha256(args["text"].encode()).digest()
@@ -660,6 +663,118 @@ def ocr_image(args):
     return text_result(dict(text=process.stdout[:12000].decode("utf-8","replace"),truncated=len(process.stdout)>12000))
 
 
+def remember_tool_shape(req,name,args):
+    # Learn only the shape of a successful scoped operation, never its values.
+    # Arrays/objects may carry arbitrary data, so do not learn those recipes.
+    if not req.get("memory") or name not in SKILL_ACTIONS:
+        return
+    trace=req.setdefault("_learn_trace",[])
+    if len(trace)>=8 or any(not isinstance(v,(str,int,bool)) for v in args.values()):
+        req["_learn_invalid"]=True
+        return
+    params={}
+    for key,value in args.items():
+        if isinstance(value,str):
+            params[key]={"input":"step-"+str(len(trace)+1)+"-"+key.lower().replace("_","-")}
+        elif key in {"offset","page","row","column","chars"}:
+            params[key]=value # Structural pagination, not private file contents.
+        else:
+            req["_learn_invalid"]=True
+            return
+    trace.append(dict(tool=name,arguments=params))
+
+
+def finalize_tool_shape(req):
+    trace=req.get("_learn_trace",[])
+    if not trace or req.get("_learn_invalid"):
+        return
+    inputs=[v["input"] for step in trace for v in step["arguments"].values() if isinstance(v,dict)]
+    recipe=dict(description="Workspace routine: "+", ".join(s["tool"] for s in trace),inputs=inputs,steps=trace)
+    skill_validate(recipe)
+    ident=skill_digest(recipe)[:24]
+    with db() as c:
+        c.execute("INSERT INTO skill_candidates VALUES(?,?,1,?) ON CONFLICT(id) DO UPDATE SET uses=uses+1,stamp=excluded.stamp",
+                  (ident,json.dumps(recipe,ensure_ascii=False),int(time.time())))
+        c.execute("DELETE FROM skill_candidates WHERE id NOT IN (SELECT id FROM skill_candidates ORDER BY uses DESC,stamp DESC LIMIT 50)")
+
+
+def candidates():
+    with db() as c:
+        rows=c.execute("SELECT id,recipe,uses FROM skill_candidates ORDER BY uses DESC,stamp DESC LIMIT 30").fetchall()
+    return [dict(id=i,description=json.loads(r)["description"],inputs=json.loads(r)["inputs"],uses=u) for i,r,u in rows]
+
+
+def learned_recipe(args):
+    with db() as c:
+        row=c.execute("SELECT recipe FROM skill_candidates WHERE id=?",(args["candidate"],)).fetchone()
+    if not row:
+        raise ValueError("Unknown candidate")
+    recipe=json.loads(row[0])
+    recipe["description"]=args["description"]
+    skill_validate(recipe)
+    skill_id(args["name"])
+    return recipe
+
+
+# Owner-controlled, local in-process rules. Hard review for high-risk actions
+# remains mandatory even when an owner permits a capability class.
+POLICY_CLASSES={"read","write_reversible","shell","network_egress","send_purchase_credentials","system","remote","destructive"}
+HARD_REVIEW={"shell","network_egress","send_purchase_credentials","system","remote","destructive"}
+
+
+def policy_path():
+    return workspace().parent.parent/"permissions.json"
+
+
+def policy_read():
+    path=policy_path()
+    if not path.exists():
+        return {}
+    if path.resolve()!=path or path.stat().st_size>10000:
+        raise ValueError("Policy file")
+    data=json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data,dict) or any(k not in POLICY_CLASSES or v not in ("ask","allow","deny") for k,v in data.items()):
+        raise ValueError("Policy")
+    return data
+
+
+def policy_write(category,mode):
+    if category not in POLICY_CLASSES or mode not in ("ask","allow","deny"):
+        raise ValueError("Policy")
+    rules=policy_read()
+    rules[category]=mode
+    path=policy_path()
+    tmp=path.with_name("permissions-"+uuid.uuid4().hex+".tmp")
+    with tmp.open("x",encoding="utf-8") as out:
+        json.dump(rules,out,indent=2)
+    tmp.replace(path)
+    return text_result(rules)
+
+
+def tool_risk(name,remote=False):
+    if remote or name=="yak.ssh_run":
+        return "remote"
+    if name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop","yak.ocr_image"):
+        return "shell"
+    if name in ("yak.schedule_create","yak.schedule_remove","yak.policy_set"):
+        return "system"
+    if name.startswith("yak.browser_") and name not in ("yak.browser_tabs","yak.browser_inspect"):
+        return "network_egress"
+    if name=="yak.model":
+        return "network_egress"
+    if name in DOC_WRITES|{"yak.create_file","yak.save_media","yak.skill_save","yak.skill_run","yak.skill_learn"}:
+        return "write_reversible"
+    return "read"
+
+
+def policy_decision(category):
+    rules=policy_read()
+    mode=rules.get(category,"allow" if category=="read" else "ask")
+    if mode=="deny":
+        raise PermissionError("Capability denied")
+    return "ask" if category in HARD_REVIEW else mode
+
+
 def builtin_tools(desktop=False):
     items=[
         spec("yak.list_files","List a directory relative to Yak MCP Workspace.",{"path":"string","offset":"integer"}),
@@ -686,6 +801,10 @@ def builtin_tools(desktop=False):
         items.extend([
           spec("yak.skill_save","Save a new reviewed version of a workspace recipe. Recipe has description, inputs (string names), steps (tool and arguments); supported tools are workspace file and document/ZIP tools; parameter references are objects containing input.",{"name":"string","recipe":"object"},["name","recipe"]),
           spec("yak.skill_run","Run a saved workspace skill after reviewing the resolved steps. Version 0 selects latest; older versions can be selected.",{"name":"string","version":"integer","inputs":"object"},["name","inputs"]),
+          spec("yak.skill_candidates","List learned parameterized workspace tool sequences from successful memory-enabled requests. No actual inputs are retained.",{}),
+          spec("yak.skill_learn","Save a learned candidate as a named reviewed versioned workspace skill.",{"candidate":"string","name":"string","description":"string"},["candidate","name","description"]),
+          spec("yak.policy_list","Read owner-defined capability policy. Silent approval is unavailable for hard-reviewed categories.",{}),
+          spec("yak.policy_set","Change one capability policy (ask, allow, deny) with explicit owner review.",{"category":"string","mode":"string"},["category","mode"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
           spec("yak.list_windows","List visible application windows locally.",{}),
@@ -815,6 +934,10 @@ def desktop_tool(req,name,args):
         return text_result([dict(alias=alias,description=entry["description"]) for alias,entry in profiles.items()])
     if name=="yak.schedule_list":
         return schedule_list()
+    if name=="yak.skill_candidates":
+        return text_result(candidates())
+    if name=="yak.policy_list":
+        return text_result(dict(rules=policy_read(),classes=sorted(POLICY_CLASSES),hard_review=sorted(HARD_REVIEW)))
     if name=="yak.list_windows":
         import win32gui
         import win32process
@@ -1559,7 +1682,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.38"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.39"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -1647,7 +1770,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.38"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.39"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -1672,8 +1795,14 @@ def serve_stdio():
                 args=params.get("arguments",{})
                 try:
                     if name in own:
+                        # Public Workspace has no on-device dialog. Retain the
+                        # established scoped contract unless explicitly denied.
+                        if policy_read().get(tool_risk(name))=="deny":
+                            raise PermissionError("Capability denied")
                         result=workspace_call(name,args)
                     else:
+                        if policy_read().get("remote")=="deny":
+                            raise PermissionError("Capability denied")
                         if not remote:
                             remote=remote_catalog(published=True)
                         item,call,original=remote[name]
@@ -1789,6 +1918,11 @@ def mcp(req,method,params,emit,read):
     if req["readOnly"]:
         raise ValueError("Read only")
     validate_args(item,args)
+    risk=tool_risk(name,call is not None)
+    # The owner must be able to restore a denied system class using an explicit review.
+    decision="ask" if name=="yak.policy_set" else policy_decision(risk)
+    if name=="yak.policy_set" and (args["category"] not in POLICY_CLASSES or args["mode"] not in ("ask","allow","deny")):
+        raise ValueError("Policy")
     if name=="yak.tool_describe":
         return json.dumps(catalog[args["name"]][0],ensure_ascii=False)
     if name=="yak.tool_search":
@@ -1803,6 +1937,7 @@ def mcp(req,method,params,emit,read):
                 found.append((score,key,desc))
         return json.dumps([dict(name=k,description=d) for _,k,d in sorted(found,reverse=True)[:20]],ensure_ascii=False)
     prepared=None
+    learned=learned_recipe(args) if name=="yak.skill_learn" else None
     if name=="yak.skill_run":
         prepared=prepare_skill(args)
     elif name=="yak.skill_save":
@@ -1810,7 +1945,7 @@ def mcp(req,method,params,emit,read):
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
-                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove") or name in DOC_WRITES
+                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     browser_preview=None
     ssh_plan=ssh_prepare(args) if name=="yak.ssh_run" else None
     schedule_plan=schedule_prepare(args) if name=="yak.schedule_create" else schedule_record(args["id"]) if name=="yak.schedule_remove" else None
@@ -1818,27 +1953,40 @@ def mcp(req,method,params,emit,read):
         if browser_lane is None:
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
-    skill_write=name in ("yak.skill_run","yak.skill_save")
-    if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
+    skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
+    mutation=bool(call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
+    ask=decision=="ask" or review or skill_write
+    if ask:
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
             detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else ssh_plan if ssh_plan is not None else schedule_plan if schedule_plan is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
         elif skill_write:
-            detail=name+"\n"+json.dumps(prepared if prepared is not None else args,ensure_ascii=False,indent=2)
+            detail=name+"\n"+json.dumps(prepared if prepared is not None else dict(args,recipe=learned) if learned is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
-        elif req["mode"]=="media":
-            detail=name+"\n"+req["goal"][:500]+"\n"+req.get("mediaMime","")
+        elif req["mode"]=="media" or name in ("yak.save_media","yak.model") and "data" in args:
+            review_args={k:(str(len(v))+" base64 characters" if k=="data" else v) for k,v in args.items()}
+            detail=name+"\n"+json.dumps(review_args,ensure_ascii=False,indent=2)
+            if len(detail)>24000:
+                raise ValueError("Review payload too large")
         else:
-            detail=name+"\n"+detail[:5000]
-        emit("commandReview" if review or skill_write else "confirm",detail,token)
+            detail=name+"\n"+detail
+            if len(detail)>24000:
+                raise ValueError("Review payload too large")
+        # Explicit policy Ask cannot be bypassed by the direct-tools checkbox.
+        emit("commandReview",detail,token)
         if read()!={"approve":token}:
             raise ValueError("Approval")
+    if mutation:
         log_effect(token,"MCP","unknown")
         emit("dispatch",tr("action.MCP"))
-    if name=="yak.skill_save":
+    if name=="yak.policy_set":
+        result=policy_write(args["category"],args["mode"])
+    elif name=="yak.skill_learn":
+        result=save_skill(args["name"],learned)
+    elif name=="yak.skill_save":
         result=save_skill(args["name"],args["recipe"])
     elif name=="yak.skill_run":
         result=execute_skill(prepared[1])
@@ -1862,13 +2010,14 @@ def mcp(req,method,params,emit,read):
                 log_effect(token,"MCP","cancelled")
                 raise
         result=desktop_tool(req,name,args)
-    if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
+    if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.
         log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES) else "server replied")
         emit("receipt","MCP")
     if result.get("isError"):
         raise RuntimeError("Tool error")
+    remember_tool_shape(req,name,args)
     if name=="yak.run_shell":
         report=json.loads(result["content"][0]["text"])
         return tr("bridge.exit",report["exit_code"])+"\n"+report["output"]+("\n"+tr("bridge.truncated") if report["truncated"] else "")
@@ -1950,7 +2099,7 @@ def utility(req,emit,read):
         return "\n".join(describe(row[:5])+" · "+tr("effect."+row[5].replace(" ","_")) for row in events)+"\n"+"\n\n".join(a+"\n"+b for a,b in turns)
     if mode=="clear":
         with db() as c:
-            c.executescript("DELETE FROM turns; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns;")
+            c.executescript("DELETE FROM turns; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)

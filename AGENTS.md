@@ -5,3 +5,5 @@
 - Put the translation policy comment on line one of every source and script file. Do not add comments to strict JSON, version records or binary assets. Developer tool messages belong in build.en.json or tools/YakCompiler/en.json.
 - Run CheckLanguages.ps1 via build.cmd. Review new display paths manually as well. Never commit private data, API keys, screenshots, build products or local model paths.
 - Read PROJECT_HANDOFF.md before editing. Keep the compiler settings separate from user preferences.
+
+- Maintain VER/VERSIONINFO.md and the relevant existing stage record in VER/<stage ID>/VERSIONINFO.md using the established roadmap identifiers. Distinguish published source, Windows build, installation, verification and customer acceptance. Update the existing record rather than restarting completed work.

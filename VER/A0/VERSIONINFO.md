@@ -1,0 +1,15 @@
+# A0 — Windows accessibility and target fencing
+
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A0, not a new stage number. Base: alpha.32.
+
+## Implemented source
+
+Alpha 33 cached control traversal, FILETIME binding, hosted-child mapping, target integrity/session checks and action receipts.
+
+## Verification and remaining tasks
+
+Python syntax and static translation-key checks passed. No Windows build, installation, live external service or customer acceptance was performed by the agent (owner-side YakCompiler workflow). Owner Windows validation; add stable cross-snapshot selector recipes, more legacy patterns and any required app-specific fallbacks.
+
+## Next action
+
+Resume from the missing items above using the existing implementation; consult PROJECT_HANDOFF.md and VER/VERSIONINFO.md for source checkpoints. Keep runtime files and secrets outside Git. Do not claim stage completion or a deployed version until its actual conditions are met.

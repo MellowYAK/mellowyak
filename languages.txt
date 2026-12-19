@@ -443,3 +443,8 @@ role.RadioButton|Radio button|Переключатель
 role.ComboBox|Combo box|Список
 role.MenuItem|Menu item|Пункт меню
 role.TreeItem|Tree item|Элемент дерева
+policy.denied|This capability is denied by the owner policy.|Эта возможность запрещена политикой владельца.
+action.calculator|Calculator operation|Операция калькулятора
+action.scroll|Scroll|Прокрутка
+action.press|Press|Нажатие
+action.scheduled_skill|Scheduled skill|Запланированный навык

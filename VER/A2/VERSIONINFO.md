@@ -1,0 +1,15 @@
+# A2 — Model coordination and shell
+
+Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A2, not a new stage number. Base: alpha.32.
+
+## Implemented source
+
+Alpha 33 ranked tool catalog plus search/describe; alpha 34 one managed terminal; alpha 37 SSH; existing provider adapters retained.
+
+## Verification and remaining tasks
+
+Python syntax and static translation-key checks passed. No Windows build, installation, live external service or customer acceptance was performed by the agent (owner-side YakCompiler workflow). Multiple isolated terminal sessions, formal measured model profiles, complete independent goal verification and deeper planner/recovery integration.
+
+## Next action
+
+Resume from the missing items above using the existing implementation; consult PROJECT_HANDOFF.md and VER/VERSIONINFO.md for source checkpoints. Keep runtime files and secrets outside Git. Do not claim stage completion or a deployed version until its actual conditions are met.

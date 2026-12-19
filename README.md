@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.38
+# Hey Yak · Windows companion · 0.1.0-alpha.39
+
+## Alpha 39 | Parameterized learning candidates and local capability policy
+
+Memory-enabled desktop tool runs can record the structure of successful scoped workspace calls without storing their original string arguments or result content. The local candidate index counts repeated shapes. The model can list candidates and turn one into an explicitly reviewed, parameterized, immutable skill version. This is a first learning loop: a successful tool-call sequence is not proof that the user's goal was fulfilled, and no autonomous approval or general executable script generation is enabled.
+
+The desktop MCP dispatcher classifies tools by read, reversible write, shell, network, remote and system risk. The owner may set ask/allow/deny per class via a reviewed local policy change. High-risk paths and skill save/run retain explicit reviews even if allow is selected; direct-tool automation cannot bypass an Ask review. Local policy denial also gates public scoped MCP calls and scheduled skill operations. Explicit reversible-write policy is consulted in the Python native desktop path. The existing WPF direct launch path retains its original user settings. This is not yet the complete per-app/skill permission UI or the full policy engine described in the architecture, and it is not a sandbox.
+
+Source checks only. Owner tests of Windows behavior, model routing, policy review dialogs, learned recipe execution and existing modes are pending.
 
 ## Alpha 38 | Scheduled reviewed workspace routines
 

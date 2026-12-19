@@ -429,6 +429,7 @@ sealed partial class Yak : Window {
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         TimeoutAfter(180);
                         if(!ReviewCommand(ev.text) || child!=p){if(child==p)Stop();return;}
+                        if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                         approved=true;
                         await Write(p,new {approve=ev.token});
                         break;
