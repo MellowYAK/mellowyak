@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.58
+# Hey Yak · Windows companion · 0.1.0-alpha.59
+
+## Alpha 59 · 2026-12-19 · Dedicated settings window
+
+Settings opens in a separate Windows window, leaving chat and the composer in the companion card. The section sidebar stays fixed while the selected page scrolls. Existing controls appear in individual cards; local model controls are under Brain, speech controls under Voice, and chat history under Memory. The settings window retains the current Save action. The owner checks the layout and behavior in the packaged Windows build.
 
 ## Alpha 58 · 2026-12-19 · Organized settings
 

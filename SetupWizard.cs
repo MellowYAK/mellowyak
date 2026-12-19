@@ -112,7 +112,7 @@ sealed partial class Yak {
                     model.Text=a[11];DefaultRouter();
                     if(Int32.TryParse(a[12],out rank) && rank>=0 && rank<profile.Items.Count) profile.SelectedIndex=rank;
                     if(engine==0) return;
-                    if(secret.Password.Length==0){Open(); settings.Visibility=Visibility.Visible; status.Text=L("setup.session"); secret.Focus();}
+                    if(secret.Password.Length==0){Open(); ShowSettings(); status.Text=L("setup.session"); secret.Focus();}
                     return;
                 }
             } catch(IOException) {} catch(UnauthorizedAccessException) {}

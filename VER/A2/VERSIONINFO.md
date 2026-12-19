@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 59 · 2026-12-19 · Dedicated settings window
+
+Goal: correct the alpha.58 settings layout shown in owner screenshots. Base: alpha.58, 2d79edf. A dedicated window separates settings from the chat composer, holds a fixed sidebar and scrollable cards, and keeps existing control handlers. SetupWizard uses the same entry point. Build evidence appears in chat; installation and owner acceptance remain open.
+
 ## Alpha 58 · 2026-12-19 · Organized settings
 
 Goal: provide a larger, navigable settings screen using the supplied visual concept. Base: alpha.57.2, 358cdcd11d270fec633a98e448b82a1cbd51e32d. Existing controls are organized in seven sections with miniature yak atlas poses; owner visual and runtime acceptance remain open. Build evidence appears in the delivery chat.

@@ -184,16 +184,19 @@ sealed partial class Yak : Window {
         toolPage.Visibility=show?Visibility.Visible:Visibility.Collapsed;
         if(show)toolPage.ScrollToTop();
     }
+    Window settingsWindow;
     void ShowSettings(){
-        toolPage.Visibility=Visibility.Collapsed;
+        if(settingsWindow!=null){settingsWindow.Activate();return;}
+        settingsPage.Content=null;
+        var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=560,MinWidth=680,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
+        settingsWindow=win;
         settings.Visibility=Visibility.Visible;
-        card.Width=790;
-        shellView.Height=620;
-        settingsPage.ScrollToTop();
+        win.Closed+=delegate {settingsWindow=null;settings.Visibility=Visibility.Collapsed;win.Content=null;settingsPage.Content=settingsBody;};
+        win.Show();
     }
     void RefreshPages(){
-        bool prefs=settings.Visibility==Visibility.Visible;
-        if(!prefs){card.Width=420;}
+        if(settingsWindow!=null && settings.Visibility==Visibility.Collapsed){settingsWindow.Close();return;}
+        bool prefs=settings.Visibility==Visibility.Visible && settingsWindow==null;
         if(prefs)toolPage.Visibility=Visibility.Collapsed;
         settingsPage.Visibility=prefs?Visibility.Visible:Visibility.Collapsed;
         bool tools=toolPage.Visibility==Visibility.Visible;
@@ -242,21 +245,32 @@ sealed partial class Yak : Window {
         var items=new UIElement[settings.Children.Count];
         settings.Children.CopyTo(items,0);
         settings.Children.Clear();
+        bool localModels=false;
         foreach(var item in items){
             var label=item as TextBlock;
             var button=item as Button;
-            if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
-            else if(item==askCloud || item==askActions || item==agentTools || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
+            if(item==profile){localModels=true;providerGroup.Children.Add(item);}
+            else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))providerGroup.Children.Add(item);
+            else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
+            else if(item==askCloud || item==askActions || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voice || item==quiet || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
-            else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export")))))memoryGroup.Children.Add(item);
-            else if(item==agentTools || item==directTools || item is Expander && Object.Equals(((Expander)item).Header,L("chat.skills")) || (button!=null && Object.Equals(button.Content,L("scene.settings"))))skillsGroup.Children.Add(item);
+            else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
+                var row=item as StackPanel;
+                if(row!=null && row.Children.Contains(speak)){row.Children.Remove(speak);voiceGroup.Children.Add(speak);}
+                localModels=false;
+                memoryGroup.Children.Add(item);
+            }
+            else if(item==agentTools || item==directTools || item is Expander && (Object.Equals(((Expander)item).Header,L("chat.skills")) || Object.Equals(((Expander)item).Header,L("bridge.title"))) || item is StackPanel && ((StackPanel)item).Children.Contains(port))skillsGroup.Children.Add(item);
+            else if(button!=null && Object.Equals(button.Content,L("scene.settings")))providerGroup.Children.Add(item);
+            else if(button!=null && Object.Equals(button.Content,L("setup.open")))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("speech.setup")))voiceGroup.Children.Add(item);
             else if(item==tone || item==preview || item==locale || item==classic || item==sizeControl || item==autoRest || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("ui.save")))settings.Children.Add(item);
             else extraGroup.Children.Add(item);
         }
-        var nav=new StackPanel {Width=170,Background=Ink("#EAF3F5"),Margin=new Thickness(0,0,16,0)};
+        var nav=new StackPanel {Width=170,Background=Ink("#EAF3F5"),Margin=new Thickness(0,0,14,0)};
         var content=new StackPanel();
+        var scroller=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,skillsGroup,extraGroup};
         var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.skills","settings.advanced"};
         var moods=new[]{0,2,4,19,11,8,12};
@@ -264,16 +278,27 @@ sealed partial class Yak : Window {
             var index=i;
             var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(4)};
             panel.Children.Add(new TextBlock {Text=L(keys[i]),FontSize=23,FontWeight=FontWeights.Bold,Margin=new Thickness(0,4,0,12),Foreground=Ink("#143952")});
-            var body=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(15),Child=groups[i]};
-            panel.Children.Add(body);
+            var entries=new UIElement[groups[i].Children.Count];groups[i].Children.CopyTo(entries,0);groups[i].Children.Clear();
+            for(int e=0;e<entries.Length;e++){
+                var entry=entries[e];
+                var button=entry as Button;
+                if(button!=null){button.HorizontalAlignment=HorizontalAlignment.Left;button.Background=Ink("#E5F5F1");button.Foreground=Ink("#075B55");button.BorderBrush=Ink("#A5D6CE");button.BorderThickness=new Thickness(1);button.Padding=new Thickness(10,5,10,5);}
+                UIElement cellContent=entry;
+                if(entry is TextBlock && e+1<entries.Length && !(entries[e+1] is TextBlock)){
+                    var pair=new StackPanel();pair.Children.Add(entry);pair.Children.Add(entries[++e]);cellContent=pair;
+                }
+                var cell=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
+                panel.Children.Add(cell);
+            }
             panel.Children.Add(new Image {Source=frames[moods[i]],Width=95,Height=95,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,6,0)});
             content.Children.Add(panel);
             var choice=new Button {Content=L(keys[i]),Margin=new Thickness(5,4,5,4),Padding=new Thickness(12,10,12,10),HorizontalContentAlignment=HorizontalAlignment.Left,BorderThickness=new Thickness(0),Background=i==0?Ink("#008F80"):Brushes.Transparent,Foreground=i==0?Brushes.White:Ink("#143952"),FontWeight=FontWeights.SemiBold};
-            choice.Click+=delegate {for(int n=0;n<content.Children.Count;n++)((StackPanel)content.Children[n]).Visibility=n==index?Visibility.Visible:Visibility.Collapsed;foreach(Button b in nav.Children){b.Background=b==choice?Ink("#008F80"):Brushes.Transparent;b.Foreground=b==choice?Brushes.White:Ink("#143952");}settingsPage.ScrollToTop();};
+            choice.Click+=delegate {for(int n=0;n<content.Children.Count;n++)((StackPanel)content.Children[n]).Visibility=n==index?Visibility.Visible:Visibility.Collapsed;foreach(Button b in nav.Children){b.Background=b==choice?Ink("#008F80"):Brushes.Transparent;b.Foreground=b==choice?Brushes.White:Ink("#143952");}scroller.ScrollToTop();};
             nav.Children.Add(choice);
         }
-        var layout=new Grid();layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(nav,0);Grid.SetColumn(content,1);layout.Children.Add(nav);layout.Children.Add(content);
+        var layout=new Grid {Height=445,Margin=new Thickness(12,12,12,0)};layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
+        scroller.Content=content;
+        Grid.SetColumn(nav,0);Grid.SetColumn(scroller,1);layout.Children.Add(nav);layout.Children.Add(scroller);
         settings.Children.Insert(0,layout);
     }
     readonly StackPanel settingsBody=new StackPanel();
@@ -299,6 +324,11 @@ sealed partial class Yak : Window {
         status.Text=planningLabel+"  ·  "+String.Format(L("speed.clock"),seconds,planningLimit);
     }
     void ComposeCard(){
+        var access=Row();access.Children.Add(readOnlyMode);
+        var reviewLink=Add(access,L("review.check"),delegate {Execute("review");});
+        reviewLink.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=send});
+        safetySettings.Children.Add(access);
+        safetySettings.Children.Add(new TextBlock {Text=L("issue.hint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#526577")});
         GroupSettings();
         toolPage.Content=workTools;
         settingsPage.Content=settingsBody;
@@ -310,11 +340,6 @@ sealed partial class Yak : Window {
         EventHandler refresh=delegate {RefreshPages();};
         watch.AddValueChanged(settings,refresh);watch.AddValueChanged(toolPage,refresh);
         Closed+=delegate {watch.RemoveValueChanged(settings,refresh);watch.RemoveValueChanged(toolPage,refresh);};
-        var access=Row();access.Children.Add(readOnlyMode);
-        var reviewLink=Add(access,L("review.check"),delegate {Execute("review");});
-        reviewLink.SetBinding(UIElement.IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=send});
-        safetySettings.Children.Insert(0,access);
-        safetySettings.Children.Insert(1,new TextBlock {Text=L("issue.hint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#526577")});
         settingsBody.Children.Add(settings);
         readOnlyMode.Checked+=delegate {modeLabel.Text=L(child!=null && reviewToken==null?"speed.next":"ui.read_only");if(reviewToken!=null){Stop();ShowTools(false);input.Focus();}};
         readOnlyMode.Unchecked+=delegate {modeLabel.Text="";};
@@ -460,7 +485,7 @@ sealed partial class Yak : Window {
         head.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49"),Width=166,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)});
         toolsButton=Add(head,L("desktop.tools"),delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});
         Icon(toolsButton,"glyph.tools","issue.activity");
-        gear=Add(head,L("ui.settings"),delegate {if(settings.Visibility==Visibility.Visible)ShowTools(false);else ShowSettings();});
+        gear=Add(head,L("ui.settings"),delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});
         Icon(gear,"glyph.settings","ui.settings");
         Icon(Add(head,L("app.collapse"),delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","app.collapse");
         Icon(Add(head,L("ui.tray"),HideIdle),"glyph.tray","ui.tray");
@@ -657,11 +682,11 @@ sealed partial class Yak : Window {
         if((mode=="tabs" || mode=="selectTab") && item==null){status.Text=L("tab.window");return;}
         if(mode=="selectTab" && (readOnlyMode.IsChecked==true || tabList.SelectedItem==null)){status.Text=L("tab.required");return;}
         var t=item==null?Tuple.Create(0L,0,"",0L):(Tuple<long,int,string,long>)item.Tag;
-        if(mode=="chat" && mediaData.Length>0){status.Text=L("bridge.audio");settings.Visibility=Visibility.Visible;return;}
+        if(mode=="chat" && mediaData.Length>0){status.Text=L("bridge.audio");ShowSettings();return;}
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
         var python=PythonPath();
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
-            settings.Visibility=Visibility.Visible; status.Text=L("ui.choose_trusted_python_3_12"); return;
+            ShowSettings(); status.Text=L("ui.choose_trusted_python_3_12"); return;
         }
         bool active=(mode=="chat" || mode=="task" || mode=="selectTab") && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
         if(active && !shortcut){ status.Text=L("mode.unavailable");return; }

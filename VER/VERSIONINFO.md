@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 59 · 2026-12-19 · Dedicated settings window
+
+Goal: address the owner's alpha.58 screenshot findings against the mockups. Base: alpha.58, 2d79edf. Companion.cs separates settings from chat, fixes sidebar and page scrolling, and groups live controls in cards; SetupWizard.cs opens the same window. VERSION, README.md, PROJECT_HANDOFF.md and the A2 stage record advance together. The compiler build and Git result are reported in chat; installed behavior and owner acceptance are open.
+
 ## Alpha 58 · 2026-12-19 · Organized settings
 
 Goal: organize the actual settings controls in the supplied visual structure. Base: alpha.57.2, 358cdcd11d270fec633a98e448b82a1cbd51e32d. Companion.cs provides seven navigable sections and miniature atlas poses. languages.txt adds navigation labels. VERSION, README.md and PROJECT_HANDOFF.md advance together. Build evidence is in the delivery chat; installation and owner acceptance remain open.
