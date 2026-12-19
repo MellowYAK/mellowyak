@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.37
+# Hey Yak · Windows companion · 0.1.0-alpha.38
+
+## Alpha 38 | Scheduled reviewed workspace routines
+
+Desktop tools can register, list and disable one-time or daily Windows Task Scheduler entries for a selected immutable workspace skill version and explicit inputs. The on-device review displays the resolved recipe, its recurrence and date/time. The schedule record is protected with current-user DPAPI. The scheduled worker has no model credentials or arbitrary script execution, uses the same action mutex and durable unknown-before-dispatch ledger, checks the pinned skill hash and records outcome metadata only. It runs at standard user/interactive token, without elevation, and does not replay an interrupted mutation. Disabling marks the schedule inactive before deleting its OS task.
+
+Scheduling works only for the current logged-on Windows user and workspace recipe tools. It does not keep the model active in the background or schedule general desktop, shell, SSH or browser tasks. Daily create-file routines with fixed destination names will correctly fail rather than overwrite on later runs. Schedule registration and execution require Windows owner validation; no task was created on the development machine.
 
 ## Alpha 37 | Reviewed SSH commands
 

@@ -704,7 +704,10 @@ def builtin_tools(desktop=False):
           spec("yak.browser_close","Close the owned browser and end its desktop core.",{}),
           spec("yak.ocr_image","Run installed local Tesseract OCR on a workspace image; supported languages eng, heb, rus and combinations.",{"path":"string","language":"string"},["path"]),
           spec("yak.ssh_list","List locally configured trusted SSH host aliases without key paths.",{}),
-          spec("yak.ssh_run","Run one reviewed remote command against a configured SSH host alias. No password or host-key prompts.",{"alias":"string","command":"string","timeout":"integer"},["alias","command"])])
+          spec("yak.ssh_run","Run one reviewed remote command against a configured SSH host alias. No password or host-key prompts.",{"alias":"string","command":"string","timeout":"integer"},["alias","command"]),
+          spec("yak.schedule_create","Register one reviewed saved workspace skill with Windows Task Scheduler. Use daily HH:MM or once YYYY-MM-DDTHH:MM local time.",{"name":"string","version":"integer","inputs":"object","recurrence":"string","when":"string"},["name","inputs","recurrence","when"]),
+          spec("yak.schedule_list","List reviewed local skill schedules and last outcome metadata.",{}),
+          spec("yak.schedule_remove","Disable and remove one previously registered Yak schedule by ID, after review.",{"id":"string"},["id"])])
     return {i["name"]:i for i in items}
 
 
@@ -810,6 +813,8 @@ def desktop_tool(req,name,args):
     if name=="yak.ssh_list":
         _,profiles=ssh_profiles()
         return text_result([dict(alias=alias,description=entry["description"]) for alias,entry in profiles.items()])
+    if name=="yak.schedule_list":
+        return schedule_list()
     if name=="yak.list_windows":
         import win32gui
         import win32process
@@ -1257,6 +1262,188 @@ def ssh_call(plan):
                             truncated=len(data)>12000))
 
 
+def schedule_root():
+    root=workspace().parent.parent/"schedules"
+    root.mkdir(exist_ok=True)
+    if root.resolve()!=root:
+        raise ValueError("Schedule directory")
+    return root
+
+
+def schedule_id(value):
+    import re
+    if not isinstance(value,str) or not re.fullmatch(r"[0-9a-f]{32}",value):
+        raise ValueError("Schedule ID")
+    return value
+
+
+def schedule_record(ident):
+    import win32crypt
+    path=schedule_root()/(schedule_id(ident)+".bin")
+    if path.resolve()!=path or path.stat().st_size>100000:
+        raise ValueError("Schedule file")
+    _,payload=win32crypt.CryptUnprotectData(path.read_bytes(),b"HeyYak/schedule/v1",None,None,1)
+    data=json.loads(payload.decode("utf-8"))
+    if data["id"]!=ident or data["digest"]!=skill_digest(data["steps"]):
+        raise ValueError("Schedule integrity")
+    return data
+
+
+def scheduler():
+    from win32com.client import Dispatch
+    service=Dispatch("Schedule.Service")
+    service.Connect()
+    return service,service.GetFolder("\\")
+
+
+def schedule_prepare(args):
+    from datetime import datetime,timedelta
+    meta,steps=prepare_skill({k:args[k] for k in ("name","version","inputs") if k in args})
+    recurrence=args["recurrence"]
+    when=args["when"]
+    now=datetime.now()
+    if recurrence=="daily":
+        start=datetime.strptime(when,"%H:%M").replace(year=now.year,month=now.month,day=now.day)
+        if start<=now:
+            start+=timedelta(days=1)
+    elif recurrence=="once":
+        start=datetime.strptime(when,"%Y-%m-%dT%H:%M")
+        if start<=now:
+            raise ValueError("Future time required")
+    else:
+        raise ValueError("Recurrence")
+    return dict(id=uuid.uuid4().hex,skill=meta,steps=steps,digest=skill_digest(steps),
+                recurrence=recurrence,start=start.isoformat(timespec="seconds"))
+
+
+def schedule_create(plan):
+    import ctypes,sys,subprocess,win32api,win32crypt
+    if ctypes.windll.shell32.IsUserAnAdmin():
+        raise PermissionError("Standard user required")
+    root=schedule_root()
+    ident=plan["id"]
+    path=root/(schedule_id(ident)+".bin")
+    payload=json.dumps(plan,ensure_ascii=False).encode("utf-8")
+    protected=win32crypt.CryptProtectData(payload,"HeyYak reviewed schedule",b"HeyYak/schedule/v1",None,None,1)
+    if len(protected)>100000:
+        raise ValueError("Schedule payload")
+    service,folder=scheduler()
+    user=win32api.GetUserNameEx(2) # NameSamCompatible
+    task=service.NewTask(0)
+    task.RegistrationInfo.Description="Hey Yak reviewed workspace skill"
+    task.Principal.UserId=user
+    task.Principal.LogonType=3 # TASK_LOGON_INTERACTIVE_TOKEN
+    task.Principal.RunLevel=0
+    task.Settings.MultipleInstances=2 # Ignore new overlapping instances
+    task.Settings.ExecutionTimeLimit="PT10M"
+    task.Settings.StartWhenAvailable=False
+    trigger=task.Triggers.Create(2 if plan["recurrence"]=="daily" else 1)
+    trigger.StartBoundary=plan["start"]
+    if plan["recurrence"]=="daily":
+        trigger.DaysInterval=1
+    action=task.Actions.Create(0)
+    action.Path=sys.executable
+    worker=Path(__file__).resolve().with_name("worker.py")
+    action.Arguments=subprocess.list2cmdline(["-I","-B","-u",str(worker),"--scheduled-skill",ident])
+    action.WorkingDirectory=str(worker.parent)
+    with path.open("xb") as out:
+        out.write(protected)
+    try:
+        # CREATE only: never overwrite another scheduled task.
+        registered=folder.RegisterTaskDefinition("HeyYak-"+ident,task,2,user,None,3)
+    except Exception:
+        # A registration failure may be ambiguous. Keep the reviewed record
+        # for reconciliation instead of creating another scheduled task.
+        raise
+    return text_result(dict(id=ident,skill=plan["skill"]["name"],start=plan["start"],
+                            recurrence=plan["recurrence"],registered=bool(registered)))
+
+
+def schedule_list():
+    import itertools
+    result=[]
+    for path in itertools.islice(schedule_root().glob("*.bin"),100):
+        try:
+            record=schedule_record(path.stem)
+            last=schedule_root()/(record["id"]+".status.json")
+            status=json.loads(last.read_text(encoding="utf-8")) if last.exists() and last.resolve()==last and last.stat().st_size<4096 else None
+            result.append(dict(id=record["id"],skill=record["skill"]["name"],
+                recurrence=record["recurrence"],start=record["start"],disabled=record.get("disabled",False),last=status))
+        except Exception:
+            continue
+    return text_result(result)
+
+
+def schedule_remove(ident):
+    import win32crypt
+    record=schedule_record(ident)
+    # Mark disabled first; an already dispatched scheduled invocation cannot
+    # be undone. A later invocation refuses it even if deletion fails.
+    record["disabled"]=True
+    root=schedule_root()
+    tmp=root/(ident+"."+uuid.uuid4().hex+".tmp")
+    blob=win32crypt.CryptProtectData(json.dumps(record,ensure_ascii=False).encode("utf-8"),
+        "HeyYak reviewed schedule",b"HeyYak/schedule/v1",None,None,1)
+    with tmp.open("xb") as out:
+        out.write(blob)
+    tmp.replace(root/(ident+".bin"))
+    _,folder=scheduler()
+    folder.DeleteTask("HeyYak-"+ident,0)
+    return text_result(dict(id=ident,status="disabled_and_removed"))
+
+
+def scheduled_skill(ident):
+    # This private command line has no model/provider or arbitrary script path.
+    import ctypes
+    global task_id
+    ident=schedule_id(ident)
+    root=schedule_root()
+    status=dict(time=int(time.time()),status="not_dispatched")
+    mutex=None
+    kernel=ctypes.WinDLL("kernel32",use_last_error=True)
+    kernel.ReleaseMutex.argtypes=[ctypes.c_void_p]
+    kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+    try:
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            raise PermissionError()
+        record=schedule_record(ident)
+        if record.get("disabled"):
+            return 2
+        recipe,meta=load_skill(record["skill"]["name"],record["skill"]["version"])
+        if meta["sha256"]!=record["skill"]["sha256"]:
+            raise PermissionError()
+        create=kernel.CreateMutexW
+        create.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_wchar_p]
+        create.restype=ctypes.c_void_p
+        h=create(None,True,"Local\\HeyYak_ActionReview")
+        if not h or ctypes.get_last_error()==183:
+            if h:
+                kernel.CloseHandle(h)
+            raise RuntimeError("Busy")
+        mutex=h
+        # Never retain or replay a pending write after interruption.
+        task_id=uuid.uuid4().hex
+        receipt=uuid.uuid4().hex
+        log_effect(receipt,"scheduled_skill","unknown")
+        status["status"]="unknown"
+        execute_skill(record["steps"])
+        log_effect(receipt,"scheduled_skill","verified")
+        status["status"]="verified"
+        return 0
+    except Exception as exc:
+        status["error"]=type(exc).__name__
+        return 1
+    finally:
+        if mutex:
+            kernel.ReleaseMutex(mutex)
+            kernel.CloseHandle(mutex)
+        # Only outcome metadata is retained, not command output or file content.
+        tmp=root/(ident+"."+uuid.uuid4().hex+".tmp")
+        with tmp.open("x",encoding="utf-8") as out:
+            json.dump(status,out)
+        tmp.replace(root/(ident+".status.json"))
+
+
 def run_command(args):
     # Adapted from hub/development/commands.py and hub/shell_commands.py.
     import tempfile
@@ -1372,7 +1559,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.37"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.38"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -1460,7 +1647,7 @@ def serve_stdio():
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.37"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.38"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -1623,9 +1810,10 @@ def mcp(req,method,params,emit,read):
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
-                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run") or name in DOC_WRITES
+                    "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove") or name in DOC_WRITES
     browser_preview=None
     ssh_plan=ssh_prepare(args) if name=="yak.ssh_run" else None
+    schedule_plan=schedule_prepare(args) if name=="yak.schedule_create" else schedule_record(args["id"]) if name=="yak.schedule_remove" else None
     if name in ("yak.browser_click","yak.browser_fill"):
         if browser_lane is None:
             raise ValueError("Open Yak browser first")
@@ -1634,7 +1822,7 @@ def mcp(req,method,params,emit,read):
     if call or review or skill_write or name in ("yak.create_file","yak.save_media","yak.model"):
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
-            detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else ssh_plan if ssh_plan is not None else args,ensure_ascii=False,indent=2)
+            detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else ssh_plan if ssh_plan is not None else schedule_plan if schedule_plan is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
         elif skill_write:
@@ -1659,6 +1847,10 @@ def mcp(req,method,params,emit,read):
         result=poll_task(result,catalog,name,emit)
     elif name=="yak.ssh_run":
         result=ssh_call(ssh_plan)
+    elif name=="yak.schedule_create":
+        result=schedule_create(schedule_plan)
+    elif name=="yak.schedule_remove":
+        result=schedule_remove(args["id"])
     elif name in builtin_tools():
         result=workspace_call(name,args)
     else:

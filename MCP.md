@@ -108,3 +108,9 @@ Create LocalAppData/HeyYak/SSH/hosts.json and trusted known_hosts locally. Profi
 ```
 
 The optional identity field must be an absolute path to an existing local private-key file, configured by the owner—not supplied as a model argument. Use the authenticated local OpenSSH client or a separately verified host fingerprint to provision known_hosts; Yak never auto-accepts a host key. `yak.ssh_list` reveals aliases/descriptions only. `yak.ssh_run` accepts alias, command, and an optional timeout (1–90 seconds). The full destination and command are presented in the local review before dispatch. Windows OpenSSH Client and preconfigured non-interactive key authentication are prerequisites. No passwords are collected or injected; no SSH tunnel or interactive SSH session is provided in this version.
+
+## Alpha 38: reviewed scheduled workspace skills
+
+`yak.schedule_create` takes skill name, optional pinned version, input object, recurrence (`once` or `daily`) and local time `when` (once: YYYY-MM-DDTHH:MM; daily: HH:MM). The local review shows the resolved steps, start time and recurrence. The schedule record is DPAPI-protected and registered with Windows Task Scheduler using the interactive current-user token. The scheduled invocation only executes the pinned workspace recipe; no arbitrary code or model inference runs. It shares the desktop's action mutex and leaves uncertain writes for the existing Review actions flow. `yak.schedule_list` returns IDs and last outcome metadata; `yak.schedule_remove` disables the saved schedule before deleting its OS registration. An execution already dispatched cannot be undone by deleting the schedule.
+
+A recurring recipe with a fixed create-file destination will not overwrite it: later runs fail and need review. No task starts while the desktop action lock is held; missed tasks are not replayed. Scheduled execution is for a logged-in Windows user only.
