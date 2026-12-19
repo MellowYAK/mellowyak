@@ -26,7 +26,7 @@ static class MicrophoneCapture {
         for(uint id=0;id<waveInGetNumDevs();id++){Caps caps;if(waveInGetDevCaps(id,out caps,(uint)Marshal.SizeOf(typeof(Caps)))==0)result.Add(new Device{Id=id,Name=caps.name});}
         return result.ToArray();
     }
-    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false){
+    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false,Action started=null){
         var format=new Format {tag=1,channels=1,rate=16000,bytesPerSecond=32000,blockAlign=2,bits=16,extra=0};
         var size=(uint)Marshal.SizeOf(typeof(Header));
         var buffers=new IntPtr[4];var data=new IntPtr[4];
@@ -40,6 +40,7 @@ static class MicrophoneCapture {
                     if(waveInPrepareHeader(input,buffers[i],size)!=0 || waveInAddBuffer(input,buffers[i],size)!=0)throw new IOException("microphone_buffer");
                 }
                 if(waveInStart(input)!=0)throw new IOException("microphone_start");
+                if(started!=null)started();
                 var end=DateTime.UtcNow.AddMilliseconds(milliseconds);
                 bool heard=false;DateTime lastVoice=DateTime.UtcNow;
                 while(DateTime.UtcNow<end && !cancel.IsCancellationRequested){

@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 98 · 2026-12-20 · Listening shortcut and start sound
+
+Goal: start microphone listening using a configurable global shortcut and signal successful microphone start. Base: alpha.97, fa66502. VoiceOptions.cs adds a persistent choice: disabled, Ctrl+Alt+Shift (default) or Ctrl+Alt+Space, plus an optional start sound enabled by default. A lightweight dispatcher timer detects the key chord once per press even while hidden. Microphone.cs invokes the sound only after capture starts. Modifier-only chords can overlap with other shortcuts and are configurable. No additional tests were run at owner request; owner installation and acceptance remain pending.
+
 ## Alpha 97 · 2026-12-20 · Optional result-sharing prompt
 
 Goal: allow voice auto-send without the repeated provider result-sharing question while retaining user controls. Base: alpha.96, b320073. Interaction.cs adds a persistent optional confirmation checkbox defaulting off and persists the existing independent result-sharing switch. With sharing enabled and confirmation off, results and prior task context may be sent to the selected provider without this prompt; users can disable sharing or enable the question in Skills & Tools. Other cloud confirmations remain separate. Owner requested no additional tests; owner acceptance and installation pending.

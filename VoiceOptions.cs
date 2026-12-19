@@ -18,6 +18,18 @@ using System.Security.Cryptography;
 sealed partial class Yak {
     readonly StackPanel voiceOptionsPanel=new StackPanel();
     readonly ComboBox microphone=new ComboBox {Margin=new Thickness(4)};
+    readonly ComboBox listenShortcut=new ComboBox {Margin=new Thickness(4)};
+    readonly CheckBox listenSound=Option("speech.listen_sound");
+    readonly System.Windows.Threading.DispatcherTimer listenShortcutTimer=new System.Windows.Threading.DispatcherTimer();
+    bool listenShortcutHeld;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    static bool KeyDown(int key){return (GetAsyncKeyState(key)&0x8000)!=0;}
+    void PollListenShortcut(){
+        bool modifiers=KeyDown(0x11) && KeyDown(0x12);
+        bool pressed=listenShortcut.SelectedIndex==1 && modifiers && KeyDown(0x10) || listenShortcut.SelectedIndex==2 && modifiers && KeyDown(0x20);
+        if(pressed && !listenShortcutHeld && !showingSetup && mic.IsEnabled && microphoneCancel==null){Open();Listen();}
+        listenShortcutHeld=pressed;
+    }
     readonly CheckBox autoSendSpeech=Option("speech.auto_send");
     readonly CheckBox whisperCuda=Option("speech.whisper_cuda");
     readonly ComboBox outputLanguage=new ComboBox {Margin=new Thickness(4)};
@@ -92,7 +104,7 @@ sealed partial class Yak {
     void SaveVoiceOptions(){
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
         savedSpeechVoiceId=SpeechVoiceId();
-        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim(),outputLanguage.SelectedIndex.ToString(),SpeechVoiceId(),whisperCuda.IsChecked.ToString(),autoSendSpeech.IsChecked.ToString()});
+        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim(),outputLanguage.SelectedIndex.ToString(),SpeechVoiceId(),whisperCuda.IsChecked.ToString(),autoSendSpeech.IsChecked.ToString(),listenShortcut.SelectedIndex.ToString(),listenSound.IsChecked.ToString()});
         if(speechApiKey.Password.Length>0)File.WriteAllBytes(VoiceKeyPath,ProtectedData.Protect(Encoding.UTF8.GetBytes(speechApiKey.Password),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));
         else if(File.Exists(VoiceKeyPath))File.Delete(VoiceKeyPath);
     }
@@ -114,6 +126,9 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("voice.label"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(voice);
         var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;
         voiceOptionsPanel.Children.Add(microphoneReport);voiceOptionsPanel.Children.Add(autoSendSpeech);
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.listen_shortcut"),Margin=new Thickness(4)});
+        listenShortcut.ItemsSource=new[]{L("speech.shortcut_off"),L("speech.shortcut_modifiers"),L("speech.shortcut_space")};listenShortcut.SelectedIndex=1;voiceOptionsPanel.Children.Add(listenShortcut);
+        listenSound.IsChecked=true;voiceOptionsPanel.Children.Add(listenSound);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),Margin=new Thickness(4,14,0,8)});
         voiceOptionsPanel.Children.Add(speak);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_language"),Margin=new Thickness(4)});
@@ -139,6 +154,8 @@ sealed partial class Yak {
             if(data.Length>3 && Int32.TryParse(data[3],out n))recognitionEngine.SelectedIndex=Math.Max(0,Math.Min(2,n));
             if(data.Length>4 && Int32.TryParse(data[4],out n))dubbingEngine.SelectedIndex=Math.Max(0,Math.Min(5,n));
             if(data.Length>5 && Int32.TryParse(data[5],out n))speechVoice.SelectedIndex=Math.Max(0,Math.Min(speechVoice.Items.Count-1,n));
+            if(data.Length>16)listenSound.IsChecked=data[16]=="True";
+            if(data.Length>15 && Int32.TryParse(data[15],out n))listenShortcut.SelectedIndex=Math.Max(0,Math.Min(2,n));
             if(data.Length>14)autoSendSpeech.IsChecked=data[14]=="True";
             if(data.Length>13)whisperCuda.IsChecked=data[13]=="True";
             if(data.Length>12)savedSpeechVoiceId=data[12];
@@ -147,6 +164,7 @@ sealed partial class Yak {
             RefreshSpeechVoices();
             if(data.Length>6)asrEndpoint.Text=data[6];if(data.Length>7)ttsEndpoint.Text=data[7];if(data.Length>8)asrModel.Text=data[8];if(data.Length>9)ttsModel.Text=data[9];
         }catch(IOException){}catch(UnauthorizedAccessException){}
+        listenShortcutTimer.Interval=TimeSpan.FromMilliseconds(50);listenShortcutTimer.Tick+=delegate {PollListenShortcut();};listenShortcutTimer.Start();Closed+=delegate {listenShortcutTimer.Stop();};
         try{if(File.Exists(VoiceKeyPath))speechApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(VoiceKeyPath),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));}catch(Exception){}
     }
     async void TestMicrophone(){
