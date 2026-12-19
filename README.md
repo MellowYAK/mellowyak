@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.96
+# Hey Yak · Windows companion · 0.1.0-alpha.97
+
+## Alpha 97 · 2026-12-20 · Optional result-sharing prompt
+
+Goal: allow voice auto-send without the repeated provider result-sharing question while retaining user controls. Base: alpha.96, b320073. Interaction.cs adds a persistent optional confirmation checkbox defaulting off and persists the existing independent result-sharing switch. With sharing enabled and confirmation off, results and prior task context may be sent to the selected provider without this prompt; users can disable sharing or enable the question in Skills & Tools. Other cloud confirmations remain separate. Owner requested no additional tests; owner acceptance and installation pending.
 
 ## Alpha 96 · 2026-12-20 · Voice auto-send after microphone release
 

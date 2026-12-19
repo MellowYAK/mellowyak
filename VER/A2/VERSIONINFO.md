@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 97 · 2026-12-20 · Optional result-sharing prompt
+
+Goal: allow voice auto-send without the repeated provider result-sharing question while retaining user controls. Base: alpha.96, b320073. Interaction.cs adds a persistent optional confirmation checkbox defaulting off and persists the existing independent result-sharing switch. With sharing enabled and confirmation off, results and prior task context may be sent to the selected provider without this prompt; users can disable sharing or enable the question in Skills & Tools. Other cloud confirmations remain separate. Owner requested no additional tests; owner acceptance and installation pending.
+
 ## Alpha 96 · 2026-12-20 · Voice auto-send after microphone release
 
 Goal: fix the owner screenshot showing recognized text left in the composer despite automatic sending being enabled. Base: alpha.95, e1fdf14. Companion.cs now releases microphone busy state and cancellation resources before restoring chat controls and submitting nonempty recognized speech. Empty input, cancellation, and recognition errors do not submit. Automatic submission remains optional. Source diagnosis: the prior State call ran while openingMic was true, leaving Send disabled when Execute was called. Owner requested no additional tests; next: owner installs and checks automatic and manual modes.

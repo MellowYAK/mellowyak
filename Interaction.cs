@@ -145,7 +145,7 @@ sealed partial class Yak {
     }
     readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
     readonly CheckBox askCloud=Option("cloud.ask");
-    readonly CheckBox shareResults=Option("bridge.share");
+    readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly System.Collections.Generic.HashSet<int> resultConsent=new System.Collections.Generic.HashSet<int>();
     readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
     string mediaData="",mediaMime="";
@@ -174,8 +174,13 @@ sealed partial class Yak {
         Add(row,L("bridge.copy_desktop"),delegate {BridgeConfig(true,true);});
         Add(row,L("bridge.configure"),delegate {BridgeConfig(false);});
         controls.Children.Add(row);
-        shareResults.IsChecked=true;
-        controls.Children.Add(shareResults);
+        var sharingOff=System.IO.Path.Combine(home,"result-sharing-off.flag");
+        var askSharing=System.IO.Path.Combine(home,"confirm-result-sharing.flag");
+        shareResults.IsChecked=!System.IO.File.Exists(sharingOff);
+        askResultSharing.IsChecked=System.IO.File.Exists(askSharing);
+        shareResults.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(shareResults.IsChecked==true)System.IO.File.Delete(sharingOff);else System.IO.File.WriteAllText(sharingOff,"1");}catch(Exception){shareResults.IsChecked=!System.IO.File.Exists(sharingOff);status.Text=L("ui.cannot_save_preferences");}};
+        askResultSharing.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(askResultSharing.IsChecked==true)System.IO.File.WriteAllText(askSharing,"1");else System.IO.File.Delete(askSharing);}catch(Exception){askResultSharing.IsChecked=System.IO.File.Exists(askSharing);status.Text=L("ui.cannot_save_preferences");}};
+        controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);
         controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});
         controls.Children.Add(mediaServer);
         var sendRow=Row();
@@ -261,7 +266,7 @@ sealed partial class Yak {
         if(mode!="task" && mode!="chat") return true;
         if(WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
-        if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && !resultConsent.Contains(provider.SelectedIndex)){
+        if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && askResultSharing.IsChecked==true && !resultConsent.Contains(provider.SelectedIndex)){
             if(MessageBox.Show(this,String.Format(L("agent.share_consent"),provider.SelectedItem),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.Yes)==MessageBoxResult.Yes)
                 resultConsent.Add(provider.SelectedIndex);
             else shareResults.IsChecked=false;
