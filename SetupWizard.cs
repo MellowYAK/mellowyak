@@ -182,6 +182,14 @@ sealed partial class Yak {
         page.Children.Add(new Border {Background=Brushes.White,CornerRadius=new CornerRadius(18),Padding=new Thickness(18),Child=body});
         var report=Copy("setup.tip",14,"#185B57");page.Children.Add(report);
         var footer=Row();page.Children.Add(footer);
+        var setupAutomatic=Option("setup.automatic_actions");setupAutomatic.IsChecked=autoApproveActions.IsChecked==true;
+        setupAutomatic.Click+=delegate {
+            try{
+                Directory.CreateDirectory(home);var flag=Path.Combine(home,"auto-approve-actions.flag");
+                if(setupAutomatic.IsChecked==true)File.WriteAllText(flag,"1");else File.Delete(flag);
+                autoApproveActions.IsChecked=setupAutomatic.IsChecked;
+            }catch(Exception){setupAutomatic.IsChecked=autoApproveActions.IsChecked;report.Text=L("ui.cannot_save_preferences");}
+        };
         var engine=new ComboBox();
         for(int i=1;i<provider.Items.Count;i++) engine.Items.Add(provider.Items[i]);
         engine.SelectedIndex=Math.Max(0,provider.SelectedIndex-1);
@@ -279,6 +287,8 @@ sealed partial class Yak {
             intro.Text=L(step==0?"setup.intro":step==2?"setup.saved":cloud?"setup.cloud_help":"setup.local_help");
             if(step==0){
                 report.Text=L("setup.tip");
+                body.Children.Add(Copy("setup.automatic_help",13,"#405859"));
+                body.Children.Add(setupAutomatic);
                 body.Children.Add(Copy("setup.api_note",14,"#536563"));
                 for(int i=0;i<3;i++){
                     int pick=i;

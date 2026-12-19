@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.104
+# Hey Yak · Windows companion · 0.1.0-alpha.105
+
+## Alpha 105 · 2026-12-20 · One-time action preference in setup
+
+Goal: make the existing persistent automatic-approval choice visible during first setup and apply it consistently to ordinary app launches and task planning. Base: alpha.104, ffda033. SetupWizard.cs offers an opt-in checkbox with a plain-language explanation, saved in the existing auto-approve preference and changeable in Safety. Chat.cs and Companion.cs honor it for direct app launches and planner agent mode; existing action-review handling already uses this preference. No automatic acceptance is implied and preexisting explicit policy denies, read-only, platform permissions and outcome handling remain. Owner requested no additional tests; installer and accessibility acceptance remain pending. Next: owner installs and evaluates setup and voice workflow.
 
 ## Alpha 104 · 2026-12-20 · Per-process PowerShell execution
 

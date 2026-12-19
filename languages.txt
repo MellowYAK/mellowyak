@@ -724,3 +724,5 @@ speech.shortcut_space|Ctrl + Alt + Space|Ctrl + Alt + Пробел
 speech.listen_sound|Play a sound when listening starts|Звук при начале прослушивания
 speech.transcribing|Transcribing…|Распознавание речи…
 agent.auto_approve|Automatically approve action prompts|Автоматически подтверждать запросы действий
+setup.automatic_actions|Let Yak perform requested actions without repeated prompts|Разрешить Yak выполнять запрошенные действия без повторных подтверждений
+setup.automatic_help|Yak can control apps and files you ask it to use. You can change this choice later in Safety settings.|Yak может управлять приложениями и файлами по вашему запросу. Это можно изменить позже в настройках безопасности.

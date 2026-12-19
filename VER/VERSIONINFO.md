@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 105 · 2026-12-20 · One-time action preference in setup
+
+Goal: make the existing persistent automatic-approval choice visible during first setup and apply it consistently to ordinary app launches and task planning. Base: alpha.104, ffda033. SetupWizard.cs offers an opt-in checkbox with a plain-language explanation, saved in the existing auto-approve preference and changeable in Safety. Chat.cs and Companion.cs honor it for direct app launches and planner agent mode; existing action-review handling already uses this preference. No automatic acceptance is implied and preexisting explicit policy denies, read-only, platform permissions and outcome handling remain. Owner requested no additional tests; installer and accessibility acceptance remain pending. Next: owner installs and evaluates setup and voice workflow.
+
 ## Alpha 104 · 2026-12-20 · Per-process PowerShell execution
 
 Goal: avoid requiring a customer to change Windows-wide PowerShell settings for an authorized Yak shell action. Base: alpha.103, 17ea504. runtime_yak.py starts the temporary PowerShell script with a process-scoped execution policy, preserving the existing approval preference and standard-user process. It does not change registry or system execution policy; enterprise Group Policy and OS permissions may still prevent execution. The owner requested no additional tests; runtime behavior and installation remain for owner acceptance. Next: owner evaluates a PowerShell action through the compiled build.

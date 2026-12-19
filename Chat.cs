@@ -223,7 +223,7 @@ sealed partial class Yak {
             if(!proposed)RememberGoal(launchGoal);
             }
         }
-        else if(askActions.IsChecked!=true || MessageBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
+        else if(autoApproveActions.IsChecked==true || askActions.IsChecked!=true || MessageBox.Show(this,String.Format(L("yak.ask"),title),Title,MessageBoxButton.YesNo,
             MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
             try{
                 string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
