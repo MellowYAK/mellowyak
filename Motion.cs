@@ -112,7 +112,7 @@ sealed partial class Yak {
         petEyes.OpacityMask=faceMask;petMouth.OpacityMask=faceMask;
         wowMouth.RenderTransform=group;wowMouth.RenderTransformOrigin=pet.RenderTransformOrigin;
         var mouthShape=new Ellipse {Width=6,Height=7,Fill=Ink("#4A241D"),Stroke=Ink("#E5A879"),StrokeThickness=.8};
-        Place(mouthShape,86,64);wowMouth.Children.Add(mouthShape);
+        Place(mouthShape,82,59);wowMouth.Children.Add(mouthShape);
         gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
         var eyeBounds=new GeometryGroup();
         eyeBounds.Children.Add(new EllipseGeometry(new Rect(68,50,12,14)));
@@ -246,7 +246,7 @@ sealed partial class Yak {
         bool blink=rest && !asleep && now%4700<160;
         bool illustrated=classic.IsChecked!=true && !asleep;
         petEyes.Opacity=illustrated && blink?1:0;
-        bool surprised=illustrated && rest && curiousFace.IsChecked==true && now-pointerMotionAt<1000 || animationLab!=null && labMouth!=null && labMouth.IsChecked==true && !asleep;
+        bool surprised=illustrated && rest && (curiousFace.IsChecked==true && now-pointerMotionAt<1000 || animationLab!=null && labMouth!=null && labMouth.IsChecked==true);
         petMouth.Opacity=illustrated && (shownMood==Mood.Happy || speakingNow && syllable>.2)?1:0;
         wowMouth.Opacity=surprised?1:0;
         petFace.Opacity=illustrated && (shownMood==Mood.Sigh || shownMood==Mood.Think || shownMood==Mood.Ask || shownMood==Mood.Work)?1:0;

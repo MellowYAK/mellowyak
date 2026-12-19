@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.76
+# Hey Yak · Windows companion · 0.1.0-alpha.77
+
+## Alpha 77 · 2026-12-19 · Lab pose separation
+
+Live lab inspection confirmed the sleep preview and exposed a curious mouth override appearing in other poses. The lab mouth toggle now applies only to Rest, and the small mouth is aligned closer to the illustrated mouth. Owner visual acceptance pending.
 
 ## Alpha 76 · 2026-12-19 · Clean curious mouth
 

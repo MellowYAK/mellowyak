@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 77 · 2026-12-19 · Separated preview poses
+
+Goal: keep the lab's curious mouth from overlaying Happy and move it to the face's mouth position. Base: alpha.76, 9570ecc. Motion.cs applies the curious mouth only in Rest. The sleep preview was visually observed. Compiler evidence appears in chat; owner acceptance remains pending.
+
 ## Alpha 76 · 2026-12-19 · Local mouth expression
 
 Goal: fix the green scarf patch observed in the lab's curious mouth preview. Base: alpha.75, 2364ea3. Motion.cs uses an independent small mouth shape instead of cropping another pose. Compiler evidence appears in chat. Owner visual acceptance remains pending.

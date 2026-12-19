@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 77 · 2026-12-19 · Lab pose separation
+
+Goal: correct the observed overlap of the lab's curious mouth with Happy and align that mouth with the illustration. Base: alpha.76, 9570ecc. Motion.cs confines the curious expression to Rest. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner acceptance remains pending.
+
 ## Alpha 76 · 2026-12-19 · Clean curious mouth
 
 Goal: correct the observed scarf patch in the alpha.75 mouth preview. Base: alpha.75, 2364ea3. Motion.cs draws a localized surprised mouth independent of the alternate artwork frame. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence appears in chat; owner acceptance remains pending.
