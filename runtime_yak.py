@@ -152,7 +152,7 @@ def conversation_id(req):
 
 def safe_record(value,secret=""):
     import re
-    private=re.compile(r"(?i)(?:api.?key|authorization|password|passwd|credential|cookie|access.?token|refresh.?token|secret|reasoning|thinking|image_url|base64|photo|document|images|mediaData)")
+    private=re.compile(r"(?i)(?:api.?key|mediaKey|authorization|password|passwd|credential|cookie|access.?token|refresh.?token|secret|reasoning|thinking|image_url|base64|photo|document|images|mediaData)")
     if isinstance(value,dict):
         return {str(k):("[redacted]" if private.search(str(k)) or (k=="data" and isinstance(v,str) and len(v)>4096) else safe_record(v,secret)) for k,v in value.items()}
     if isinstance(value,(tuple,list)):
@@ -198,7 +198,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.56",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.57",host_run=_request_tag,**fields)
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
         ctx=globals().get("trace_context")
@@ -791,7 +791,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.56",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.57",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
     return str(path)
 
@@ -4806,7 +4806,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.56"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.57"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -5146,7 +5146,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.56"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.57"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -5192,7 +5192,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.56"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.57"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -5247,7 +5247,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.56"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.57"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -5677,6 +5677,11 @@ def media_models(refresh=False):
         try:
             with http.open(ROUTER_BASE+route,timeout=10) as response:
                 rows=json.loads(response.read(16777216))["data"]
+            if kind=="image":
+                try:
+                    supported=[row["id"] for row in rows if isinstance(row.get("supported_parameters"),dict) and row["supported_parameters"].get("input_references")]
+                    cache.with_name("image-reference-models.json").write_text(json.dumps(supported),encoding="utf-8")
+                except (OSError,KeyError):pass
             return kind,{r["id"] for r in rows if isinstance(r.get("id"),str) and r["id"].isprintable() and 0<len(r["id"])<256}
         except Exception as exc:
             diagnostic("media_catalog_error",category=kind,type=type(exc).__name__)
@@ -5719,15 +5724,81 @@ def save_picture(encoded):
         im.save(path,"PNG")
     return path
 
+
+def visual_history(req):
+    history=dict(last_scene=req.get("scenePrompt","")[:4500],saved_creations=[])
+    turns=req.get("sceneTurns") or []
+    history["instructions"]=[line[:600] for line in (turns[:1]+turns[-5:] if len(turns)>6 else turns)]
+    history["discussion"]=[line[:500] for line in (req.get("sceneDiscussion") or [])[-3:]]
+    if not req.get("useNotes") or (req.get("provider") and not req.get("shareResults")):return history
+    try:
+        with db() as c:
+            rows=c.execute("SELECT id,goal,answer FROM saved_memories WHERE origin LIKE 'creation:%' ORDER BY stamp DESC LIMIT 300").fetchall()
+        query=recall_keys(req["goal"])
+        def rank(row):
+            overlap=query & recall_keys(row[1]+" "+row[2])
+            return sum(1 if word.startswith("~") else len(word) for word in overlap)
+        selected=sorted(rows,key=rank,reverse=True)[:3]
+        history["saved_creations"]=[dict(id=i,title=t[:150],description=v[:900]) for i,t,v in selected]
+    except (sqlite3.Error,OSError):diagnostic("visual_lookup_failed")
+    return history
+
+def visual_file(ident):
+    with db() as c:
+        row=c.execute("SELECT origin FROM saved_memories WHERE id=? AND origin LIKE 'creation:%'",(ident,)).fetchone()
+    return row[0].split(":",1)[1] if row else ""
+
+def visual_reference(req):
+    import re
+    name=req.get("sceneImage","")
+    if not re.fullmatch(r"[a-f0-9]{32}\.png",name):return None
+    try:
+        path=generation_root()/name
+        if path.resolve()!=path or not path.is_file():return None
+        import io
+        from PIL import Image
+        with Image.open(path) as im:
+            im.thumbnail((1536,1536))
+            buf=io.BytesIO()
+            im.convert("RGB").save(buf,format="JPEG",quality=90)
+        return dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+base64.b64encode(buf.getvalue()).decode("ascii")))
+    except Exception as exc:
+        diagnostic("visual_reference_failed",type=type(exc).__name__)
+        return None
+
+def remember_creation(req,path,prompt,kind,emit):
+    if req.get("useNotes") and req.get("conversation"):
+        try:
+            title=safe_record(req["goal"],req.get("apiKey",""))[:150]
+            description=safe_record(prompt,req.get("apiKey",""))[:4600]
+            with db() as c:
+                c.execute("INSERT INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",
+                          ("creation:"+path.name,title,description,time.time()))
+        except Exception as exc:diagnostic("visual_store_failed",type=type(exc).__name__)
+    emit("generated",str(path),kind)
+
 @measured("router_generate")
 def router_generate(req,kind,emit):
     if not req.get("apiKey") or req.get("document"):raise ValueError("Media input")
-    payload=dict(model=req["model"].strip(),prompt=req["goal"])
+    prompt=req.get("renderPrompt") or req["goal"]
+    if not req.get("renderPrompt") and req.get("sceneTurns"):
+        lines=req["sceneTurns"]
+        prompt="Create one coherent scene. Keep the original subject, action, setting and details except where explicitly revised. Later changes override earlier details. Do not render these instructions as text.\n"+"\n".join([s[:750] for s in (lines if len(lines)<=4 else lines[:1]+lines[-3:])]+[req["goal"]])
+        req["continuation"]=True
+    payload=dict(model=req["model"].strip(),prompt=prompt)
     extra=json.loads(req.get("generationOptions") or "{}")
     if not isinstance(extra,dict) or set(extra)-{"task","n","aspect_ratio","size","resolution","duration","seed","generate_audio","negative_prompt","quality","input_references","frame_images","previous_job_id","output_format","provider","image_config"}:
         raise ValueError("Unsupported media settings")
     payload.update(extra)
     ref=dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+req["photo"])) if req.get("photo") else None
+    if not ref and kind=="image" and req.get("continuation") and "input_references" not in extra:
+        try:
+            models=json.loads((generation_root().parent/"image-reference-models.json").read_text(encoding="utf-8"))
+            if payload["model"] in models:ref=visual_reference(req)
+        except (OSError,ValueError):pass
+    emit("scenePrompt",prompt,payload["model"])
+    if req.get("branch") or not req.get("continuation"):emit("sceneStart","")
+    diagnostic("render_context",reference=bool(ref),continuation=bool(req.get("continuation")))
     emit("mediaProgress",tr("gen.wait"))
     if kind=="video":
         if ref:payload["frame_images"]=[dict(ref,frame_type="first_frame")]
@@ -5760,14 +5831,14 @@ def router_generate(req,kind,emit):
                     if not out.tell():raise ValueError("Empty video")
                 partial.replace(path)
             finally:partial.unlink(missing_ok=True)
-            emit("generated",str(path),"video")
+            remember_creation(req,path,prompt,"video",emit)
     else:
         if kind=="image":
             if ref:payload["input_references"]=[ref]
             result=media_json(req,ROUTER_BASE+"images",dict(payload,response_format="b64_json"))
             images=[entry["b64_json"] for entry in result["data"]]
         else:
-            content=[dict(type="text",text=req["goal"])]
+            content=[dict(type="text",text=prompt)]
             if ref:content.append(ref)
             body=dict(model=payload["model"],messages=[dict(role="user",content=content)],modalities=["image","text"])
             body.update(extra)
@@ -5775,7 +5846,7 @@ def router_generate(req,kind,emit):
             message=result["choices"][0]["message"]
             images=[row["image_url"]["url"] for row in message.get("images",[])]
         if not images:raise ValueError("No generated image")
-        for encoded in images:emit("generated",str(save_picture(encoded)),"image")
+        for encoded in images:remember_creation(req,save_picture(encoded),prompt,"image",emit)
     emit("answer",tr("gen.done"))
 
 

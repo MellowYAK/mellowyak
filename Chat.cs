@@ -111,6 +111,7 @@ sealed partial class Yak {
         }
     }
     void ResetContext(){
+        ClearScene();
         ForgetWindow();
         recentGoals.Clear();lastTarget=lastFolder=currentGoal="";
     }
@@ -262,13 +263,17 @@ sealed partial class Yak {
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);
-        pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+(generationModel.Length>0?generationModel:model.Text),L("task.wait"),false);
+        pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
     }
     void EndChat(string answer){
         if(pendingText==null)return;
         pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):DisplayMessage(answer)+(usage==""?"":Environment.NewLine+usage);
         pendingText=null;feed.ScrollToEnd();
         if(answer==null)return;
+        if(sceneChat && !sceneProduced && !String.IsNullOrWhiteSpace(currentGoal)){
+            sceneDiscussion.Add(currentGoal);
+            while(sceneDiscussion.Count>3)sceneDiscussion.RemoveAt(0);
+        }
         RememberGoal(currentGoal);currentGoal="";
         Detach();
         if(preview.IsChecked==true && !card.IsVisible && IsVisible){
@@ -369,11 +374,47 @@ sealed partial class Yak {
         finally{showingSetup=false;CancelSetupJob();}
     }
 
-    string generationModel="",generationOptions="";
+    string imageChoice="",videoChoice="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
+    string MediaSettingsFile(){return Path.Combine(home,"media-preferences.json");}
+    void UpdateMediaChoice(){
+        generationButton.Content=L("gen.title");
+        generationButton.ToolTip=L("gen.image")+" · "+imageChoice+Environment.NewLine+L("gen.video")+" · "+videoChoice;
+    }
+    void SaveMediaChoice(){
+        UpdateMediaChoice();
+        try{
+            Directory.CreateDirectory(home);
+            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice}));
+        }catch(Exception){status.Text=L("chat.failed");}
+    }
+    string MediaKey(){
+        if(provider.SelectedIndex==3)return secret.Password;
+        try{return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(KeyPath(3)),Entropy(3),DataProtectionScope.CurrentUser));}
+        catch(Exception){return "";}
+    }
+    readonly System.Collections.Generic.List<string> sceneTurns=new System.Collections.Generic.List<string>();
+    readonly System.Collections.Generic.List<string> sceneDiscussion=new System.Collections.Generic.List<string>();
+    string sceneImage="",sceneRequest="";
+    bool sceneProduced,sceneChat,newScenePending;
+    void ClearScene(){
+        sceneTurns.Clear();sceneDiscussion.Clear();scenePrompt=pendingScene=lastMediaModel="";sceneImage="";sceneRequest="";sceneProduced=false;sceneChat=false;
+    }
+    void SceneResult(string path,bool video){
+        if(!sceneChat)return;
+        if(!sceneProduced){
+            sceneProduced=true;scenePrompt=pendingScene;
+            if(newScenePending){sceneTurns.Clear();sceneDiscussion.Clear();newScenePending=false;}
+            foreach(string line in sceneDiscussion)sceneTurns.Add(line);
+            sceneDiscussion.Clear();
+            sceneTurns.Add(sceneRequest);
+            while(sceneTurns.Count>10)sceneTurns.RemoveAt(1);
+        }
+        sceneImage=video?"":Path.GetFileName(path);
+    }
     Button generationButton;
     void PickGeneration(){
         if(showingSetup || child!=null || openingMic || loading)return;
-        if(provider.SelectedIndex!=3){status.Text=L("gen.router");return;}
+
         var win=new Window {Owner=this,Title=L("gen.title"),Width=460,Height=570,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         var panel=new DockPanel {Margin=new Thickness(14)};
         win.Content=panel;
@@ -390,20 +431,23 @@ sealed partial class Yak {
             foreach(var id in new System.Collections.Generic.SortedSet<string>(models.Keys)){
                 if((models[id]=="video"?"video":"image")==category && id.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0)list.Items.Add(id);
             }
-            report.Text=L(category=="video"?"gen.video":"gen.image")+" · "+list.Items.Count+" · "+L("gen.cost");
+            report.Text=L(category=="video"?"gen.video":"gen.image")+" · "+list.Items.Count+" · "+(category=="video"?videoChoice:imageChoice)+Environment.NewLine+L("scene.info");
         };
-        Add(actions,L("gen.image"),delegate {category="image";refresh();});
-        Add(actions,L("gen.video"),delegate {category="video";refresh();});
-        Add(actions,L("gen.chat"),delegate {generationModel="";generationOptions="";generationButton.Content=L("gen.title");generationButton.ToolTip=null;win.Close();});
-        var options=new TextBox {Text=generationOptions,AcceptsReturn=true,Height=65,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
+        TextBox options=null;
+        Add(actions,L("gen.image"),delegate {category="image";options.Text=imageOptions;refresh();});
+        Add(actions,L("gen.video"),delegate {category="video";options.Text=videoOptions;refresh();});
+        Add(actions,L("scene.disable"),delegate {imageChoice=videoChoice=imageOptions=videoOptions="";SaveMediaChoice();win.Close();});
+        Add(actions,L("scene.new"),delegate {ClearScene();win.Close();status.Text=L("scene.reset");});
+        options=new TextBox {Text=imageOptions,AcceptsReturn=true,Height=65,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
         var advanced=new Expander {Header=L("gen.options"),Content=options,ToolTip=L("gen.example")};
         header.Children.Add(search);header.Children.Add(advanced);header.Children.Add(report);
         var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
         Action select=delegate {
             if(list.SelectedItem==null)return;
-            generationModel=(string)list.SelectedItem;generationOptions=options.Text.Trim();
-            generationButton.Content=L(category=="video"?"gen.video":"gen.image");
-            generationButton.ToolTip=generationModel;
+            if(category=="video"){videoChoice=(string)list.SelectedItem;videoOptions=options.Text.Trim();}
+            else{imageChoice=(string)list.SelectedItem;imageOptions=options.Text.Trim();}
+            if(provider.SelectedIndex==3 && models.ContainsKey(model.Text.Trim()))model.Text="openrouter/auto";
+            SaveMediaChoice();
             win.Close();
         };
         Add(buttons,L("gen.pick"),delegate {select();});
@@ -455,7 +499,17 @@ sealed partial class Yak {
                     try{File.Copy(path,dialog.FileName,true);}catch(Exception){status.Text=L("gen.failed");}
                 }
             });
-            parent.Children.Add(controls);feed.ScrollToEnd();
+            parent.Children.Add(controls);
+            var branch=sceneTurns.ToArray();
+            var branchImage=video?"":Path.GetFileName(path);
+            var branchPrompt=scenePrompt;var branchModel=lastMediaModel;
+            Add(parent,L("scene.continue"),delegate {
+                if(child!=null)return;
+                ClearScene();sceneTurns.AddRange(branch);sceneImage=branchImage;
+                scenePrompt=branchPrompt;lastMediaModel=branchModel;
+                status.Text=L("scene.ready");input.Focus();
+            });
+            feed.ScrollToEnd();
         }catch(Exception){status.Text=L("gen.failed");}
     }
 
@@ -475,13 +529,12 @@ sealed partial class Yak {
         });
         Icon(attachButton,"glyph.attach","chat.attach");
         generationButton=Add(bar,L("gen.title"),PickGeneration);
-        Action refreshMedia=delegate {
-            generationModel="";generationOptions="";generationButton.Content=L("gen.title");generationButton.ToolTip=null;
-            generationButton.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
-        };
-        provider.SelectionChanged+=delegate {refreshMedia();};
-        model.TextChanged+=delegate {refreshMedia();};
-        refreshMedia();
+        try{
+            var choices=json.Deserialize<string[]>(File.ReadAllText(MediaSettingsFile()));
+            if(choices.Length==2){imageChoice=choices[0]??"";videoChoice=choices[1]??"";}
+        }catch(Exception){}
+        UpdateMediaChoice();
+        Add(settings,L("scene.settings"),PickGeneration);
         bar.Children.Add(fileLabel);
         var detachButton=Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
         Icon(detachButton,"glyph.close","issue.closeFile");
@@ -522,7 +575,7 @@ sealed partial class Yak {
         Add(settings,L("notes.title"),delegate {ManageArchive(true);});
         settings.Children.Insert(0,preview);settings.Children.Insert(0,tone);
         secret.PasswordChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};
-        model.TextChanged+=delegate {ResetContext();thread.Children.Clear();bubble.IsOpen=false;};
+        model.TextChanged+=delegate {ForgetWindow();recentGoals.Clear();lastTarget=lastFolder=currentGoal="";bubble.IsOpen=false;};
         AllowDrop=true;
         PreviewDragOver+=delegate(object sender,DragEventArgs e){
             e.Effects=child==null && e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;

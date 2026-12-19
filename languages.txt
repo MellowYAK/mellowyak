@@ -579,3 +579,13 @@ gen.bind|Link EXE|Связать EXE
 gen.exe|Windows application|Приложение Windows
 gen.options|Optional model parameters (JSON)|Дополнительные параметры модели (JSON)
 gen.example|Use parameters supported by the selected model, e.g. duration, resolution or input_references.|Используйте параметры выбранной модели, например duration, resolution или input_references.
+scene.settings|Image and video models · OpenRouter|Модели изображений и видео · OpenRouter
+scene.info|Keep a text model for chat. The selected OpenRouter renderer receives scene descriptions and supported reference images. Both calls may cost money. Stop only ends local waiting.|Для чата выберите текстовую модель. Модель OpenRouter получает описание сцены и поддерживаемые изображения. Оба запроса могут быть платными. Стоп прекращает только ожидание.
+scene.disable|Disable|Отключить
+scene.new|New scene|Новая сцена
+scene.reset|Ready for a new scene|Можно начать новую сцену
+scene.continue|Continue from here|Продолжить отсюда
+scene.ready|Describe what to change|Опишите, что изменить
+scene.choose|Choose an image or video model in Media first.|Сначала выберите модель изображения или видео в разделе «Медиа».
+scene.key|Save a regular OpenRouter API key in Settings for media generation.|Сохраните обычный ключ OpenRouter в настройках для создания медиа.
+scene.which|Which earlier creation do you mean? Describe the subject or choose Continue from here.|Какую работу вы имеете в виду? Опишите её или нажмите «Продолжить отсюда».

@@ -1,5 +1,13 @@
 # Hey Yak source version continuity
 
+## Alpha 57 · 2026-12-19 · Conversational rendering
+
+On main, parent 78c1213703bc318e832b40373d503abc1b7539d5. Choose a text model for chat. Settings → Image and video models stores separate OpenRouter IDs in LocalAppData/HeyYak/media-preferences.json. Selecting a renderer while a known media model occupies the OpenRouter chat field switches the field to openrouter/auto. Other chat providers require a previously saved OpenRouter key for rendering. Advanced JSON is session-only. Chat planning and rendering can incur separate charges.
+
+The conversation model selects answer or generate and writes a standalone scene brief. Successful output cards can branch via Continue from here. Media → New scene clears the active scene. Direct media-only mode combines previous instructions without a separate planner. A renderer advertising image references may receive the last generated image during a revision. An explicit attachment takes precedence. Reference support and likeness vary by model.
+
+With saved memories enabled, successful descriptions and local file associations survive conversation and build changes. Manage memories edits titles and descriptions or deletes associations, leaving output files intact. Cloud history retrieval requires result sharing. Up to three candidates from 300 recent creations are ranked by words and phonetic keys. This is bounded retrieval, not guaranteed identification. Only locally generated PNG files can be loaded as historical references. No paid generation, compilation or runtime test performed.
+
 ## Alpha 56 · 2026-12-19 · Remembered launches and OpenRouter media
 
 On main, parent a5281389384bf98746cccf9d3bfd0ca4e64abf1f. Choose OpenRouter → Media → Image or Video, select a model, type a prompt and optionally attach an image. Advanced JSON accepts model-specific parameters such as duration, resolution, task and input_references. Chat returns to the configured main model. Results stay under %LOCALAPPDATA%/HeyYak/Generated. Image and video catalogs are merged with general discovery. Dedicated images use inline base64. Video jobs use authenticated polling and MP4 download. Stop only stops local waiting. Check the job before resubmitting. The key probe does not generate billable media.

@@ -510,7 +510,7 @@ sealed partial class Yak : Window {
                 try {
                     Directory.CreateDirectory(home);
                     var file=Path.Combine(home,"ready-"+nonce.ToString("N")+".txt");
-                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.56");
+                    File.WriteAllText(file+".tmp",Process.GetCurrentProcess().Id+"|0.1.0-alpha.57");
                     File.Move(file+".tmp",file);
                 } catch(Exception){HostLog("handshake_failed");}
             }
@@ -608,11 +608,11 @@ sealed partial class Yak : Window {
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
     public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} }
-    void Run() { Execute(generationModel.Length>0 || windows.SelectedItem==null?"chat":"task"); }
+    void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
         Silence();
         if(showingSetup || !send.IsEnabled || loading) return;
-        if(generationModel.Length==0 && (mode=="chat" || mode=="task") && !requestingStep && fileLabel.Text.Length==0){
+        if((mode=="chat" || mode=="task") && !requestingStep && fileLabel.Text.Length==0){
             var action=DirectLaunch(input.Text);
             if(action!=null){
                 StopWake();Turn(L("chat.you"),input.Text,true);
@@ -645,6 +645,9 @@ sealed partial class Yak : Window {
         if(!BeginStep())return;
         StopWake();
         string submittedGoal=input.Text;
+        sceneChat=mode=="chat";pendingScene="";newScenePending=false;
+        sceneRequest=sceneChat?submittedGoal:"";
+        sceneProduced=false;
         if(mode=="chat" || mode=="media"){BeginChat();input.Clear();}
         activeTarget=active?t.Item1:0;
         if(warmCore!=null && (!String.Equals(warmPython,python,StringComparison.OrdinalIgnoreCase) || warmCore.HasExited))RetireWarmCore();
@@ -670,7 +673,7 @@ sealed partial class Yak : Window {
             if(!reuseCore)p.Start();
             runTag=Guid.NewGuid().ToString("N");HostLog("start");
             var speechTag=audioTag;audioTag="";
-            await Write(p,new {hostRun=runTag,audioRun=speechTag,intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,useNotes=useNotes.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,generationOptions=mode=="chat"?generationOptions:"",generationSelected=mode=="chat" && generationModel.Length>0,model=mode=="chat" && generationModel.Length>0?generationModel:model.Text.Trim(),goal=submittedGoal,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new {hostRun=runTag,audioRun=speechTag,intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,useNotes=useNotes.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,sceneTurns=sceneChat?sceneTurns.ToArray():null,sceneDiscussion=sceneChat?sceneDiscussion.ToArray():null,sceneImage=sceneChat?sceneImage:"",scenePrompt=sceneChat?scenePrompt:"",imageChoice=sceneChat?imageChoice:"",videoChoice=sceneChat?videoChoice:"",imageOptions=sceneChat?imageOptions:"",videoOptions=sceneChat?videoOptions:"",mediaKey=sceneChat && (imageChoice.Length>0 || videoChoice.Length>0)?MediaKey():"",model=model.Text.Trim(),goal=submittedGoal,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -681,11 +684,16 @@ sealed partial class Yak : Window {
                 }
                 if(ev.kind!="planning" && ev.kind!="usage")EndPlanning();
                 switch(ev.kind) {
+                    case "sceneStart":newScenePending=true;break;
+                    case "scenePrompt":
+                        pendingScene=ev.text;lastMediaModel=ev.token;
+                        if(pendingText!=null)pendingText.Text=L("gen.wait")+" · "+ev.token;
+                        break;
                     case "mediaProgress":
                         TimeoutAfter(300);State(Mood.Work,ev.text);
                         if(pendingText!=null)pendingText.Text=ev.text;break;
                     case "generated":
-                        TimeoutAfter(300);GeneratedCard(ev.text,ev.token=="video");break;
+                        TimeoutAfter(300);SceneResult(ev.text,ev.token=="video");GeneratedCard(ev.text,ev.token=="video");break;
                     case "planning":
                         int budget;
                         if(!Int32.TryParse(ev.token,out budget))budget=18;
@@ -778,7 +786,7 @@ sealed partial class Yak : Window {
                             routines.IsDropDownOpen=goals.Length>0; return;
                         }
                         if(mode=="forget"){ routines.ItemsSource=null;input.Clear(); }
-                        if(mode=="clear" || mode=="forget") { thread.Children.Clear();bubble.IsOpen=false; routines.ItemsSource=null; activity.Items.Clear(); }
+                        if(mode=="clear" || mode=="forget") { ClearScene();thread.Children.Clear();bubble.IsOpen=false; routines.ItemsSource=null; activity.Items.Clear(); }
                         if(mode=="models") {nativeModelIds=ev.text.Split(new[]{(char)10},StringSplitOptions.RemoveEmptyEntries); ApplyNativeModelSearch(); choices.IsDropDownOpen=choices.HasItems;} Finish(Mood.Rest,ev.text); return;
                     case "dependency": Finish(Mood.Sigh,L("ui.missing_dependency")+" · "+ev.text); return;
                     case "fileContext":
