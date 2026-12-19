@@ -5726,7 +5726,7 @@ def save_picture(encoded):
 
 
 def visual_history(req):
-    history=dict(last_scene=req.get("scenePrompt","")[:4500],saved_creations=[])
+    history=dict(original_scene=req.get("sceneAnchor","")[:4500],last_scene=req.get("scenePrompt","")[:4500],saved_creations=[])
     turns=req.get("sceneTurns") or []
     history["instructions"]=[line[:600] for line in (turns[:1]+turns[-5:] if len(turns)>6 else turns)]
     history["discussion"]=[line[:500] for line in (req.get("sceneDiscussion") or [])[-3:]]
@@ -5785,6 +5785,13 @@ def router_generate(req,kind,emit):
         lines=req["sceneTurns"]
         prompt="Create one coherent scene. Keep the original subject, action, setting and details except where explicitly revised. Later changes override earlier details. Do not render these instructions as text.\n"+"\n".join([s[:750] for s in (lines if len(lines)<=4 else lines[:1]+lines[-3:])]+[req["goal"]])
         req["continuation"]=True
+    if req.get("continuation") and req.get("sceneAnchor"):
+        prompt=("Create one coherent visual scene. Preserve the original subjects, their relationship and action unless the latest correction explicitly changes them. "
+                "A correction to one detail must not remove the other subjects. Later corrections override earlier conflicting details. "
+                "Do not render this guidance as text.\nOriginal scene: "+req["sceneAnchor"][:1600]+
+                "\nPrevious result description: "+req.get("scenePrompt","")[:1600]+
+                "\nCurrent user correction: "+req["goal"][:900]+
+                "\nUpdated composition: "+prompt[:2400])
     payload=dict(model=req["model"].strip(),prompt=prompt)
     extra=json.loads(req.get("generationOptions") or "{}")
     if not isinstance(extra,dict) or set(extra)-{"task","n","aspect_ratio","size","resolution","duration","seed","generate_audio","negative_prompt","quality","input_references","frame_images","previous_job_id","output_format","provider","image_config"}:
@@ -5796,7 +5803,7 @@ def router_generate(req,kind,emit):
             models=json.loads((generation_root().parent/"image-reference-models.json").read_text(encoding="utf-8"))
             if payload["model"] in models:ref=visual_reference(req)
         except (OSError,ValueError):pass
-    emit("scenePrompt",prompt,payload["model"])
+    emit("scenePrompt",req.get("renderPrompt") or prompt,payload["model"])
     if req.get("branch") or not req.get("continuation"):emit("sceneStart","")
     diagnostic("render_context",reference=bool(ref),continuation=bool(req.get("continuation")))
     emit("mediaProgress",tr("gen.wait"))
@@ -5878,6 +5885,8 @@ def catalog(req):
         with http.open(urllib.request.Request(url,headers=headers),timeout=25) as response:
             data=json.loads(response.read(16777216))
         for row in data.get("models" if provider==4 else "data",[]):
+            if provider==3 and req.get("role")=="vision" and "image" not in (row.get("architecture") or {}).get("input_modalities",[]):
+                continue
             if provider==4:
                 if "generateContent" not in row.get("supportedGenerationMethods",[]):
                     continue
@@ -5897,11 +5906,13 @@ def catalog(req):
         seen.add(token)
         params[field]=token
     preferred={1:("gpt-",),2:("claude-",),3:("openai/","anthropic/","deepseek/"),4:("gemini-",),5:("deepseek-",)}[provider]
-    if provider==3:
+    if provider==3 and req.get("role")=="story":
+        names.difference_update(media_models())
+    if provider==3 and not req.get("role"):
         names.update(media_models(True))
         names.discard("openrouter/auto")
     ordered=sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))
-    if provider==3:
+    if provider==3 and not req.get("role"):
         ordered.insert(0,"openrouter/auto")
     return json.dumps(ordered)
 

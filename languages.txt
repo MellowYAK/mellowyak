@@ -592,6 +592,20 @@ scene.which|Which earlier creation do you mean? Describe the subject or choose C
 router.auto_id|openrouter/auto|openrouter/auto
 settings.general|General|Общие
 settings.brain|Brain|Модель
+brain.main|Main brain|Главная модель
+brain.vision|Vision|Зрение
+brain.image|Images|Изображения
+brain.video|Video|Видео
+brain.story|Stories|Истории
+brain.local|Local model|Локальная модель
+brain.use_main|Use the main brain when supported|Использовать главную модель, если поддерживается
+brain.model_id|OpenRouter model ID|ID модели OpenRouter
+brain.find_model|Find a model|Найти модель
+brain.selected|Selected model|Выбранная модель
+brain.vision_help|Choose a separate vision model for attached images, or use the main brain.|Выберите отдельную модель зрения для изображений или используйте главную модель.
+brain.image_help|Choose an image renderer. The main brain can create images only if its model supports image output.|Выберите модель изображений. Главная модель создаёт их, только если поддерживает вывод изображений.
+brain.video_help|Choose a video renderer. The main brain can create video only if its model supports video output.|Выберите модель видео. Главная модель создаёт видео, только если поддерживает вывод видео.
+brain.story_help|Choose a separate model for writing stories and scripts, or use the main brain.|Выберите отдельную модель для историй и сценариев или используйте главную модель.
 settings.voice|Voice|Голос
 settings.safety|Safety|Безопасность
 settings.memory|Memory|Память

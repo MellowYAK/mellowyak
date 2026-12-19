@@ -77,12 +77,10 @@ sealed partial class Yak {
         gazeEyes.RenderTransform=group;gazeEyes.RenderTransformOrigin=pet.RenderTransformOrigin;
         for(int i=0;i<2;i++){
             double x=i==0?55:87;
-            var white=new Ellipse {Width=21,Height=23,Fill=new RadialGradientBrush(Colors.White,Color.FromRgb(235,227,210)),Stroke=Ink("#76533E"),StrokeThickness=1};
-            Place(white,x,56);gazeEyes.Children.Add(white);
-            var pupil=new Ellipse {Width=9,Height=12,Fill=Ink("#342823"),RenderTransform=pupilShift[i]};
-            Place(pupil,x+6,62);gazeEyes.Children.Add(pupil);
-            var shine=new Ellipse {Width=3,Height=3,Fill=Brushes.White,RenderTransform=pupilShift[i]};
-            Place(shine,x+8,64);gazeEyes.Children.Add(shine);
+            var pupil=new Ellipse {Width=5,Height=6,Fill=Ink("#342823"),Opacity=.72,RenderTransform=pupilShift[i]};
+            Place(pupil,x+8,65);gazeEyes.Children.Add(pupil);
+            var shine=new Ellipse {Width=2,Height=2,Fill=Brushes.White,Opacity=.65,RenderTransform=pupilShift[i]};
+            Place(shine,x+9,66);gazeEyes.Children.Add(shine);
         }
         shadow=new Ellipse {Width=88,Height=10,Fill=Brushes.Black,Opacity=.19,
             VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,6),IsHitTestVisible=false};
@@ -189,7 +187,7 @@ sealed partial class Yak {
             gazeX+=.18*(targetX-gazeX);gazeY+=.18*(targetY-gazeY);
             wondering=curiousFace.IsChecked==true && rest && Math.Abs(local.X-80)<260 && Math.Abs(local.Y-70)<210;
         }else{gazeX*=.82;gazeY*=.82;}
-        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=4.5*gazeX;pupilShift[i].Y=3*gazeY;}
+        for(int i=0;i<pupilShift.Length;i++){pupilShift[i].X=1.5*gazeX;pupilShift[i].Y=1.2*gazeY;}
         gazeEyes.Visibility=gazeEnabled && (rest || mood==Mood.Think || mood==Mood.Ask)?Visibility.Visible:Visibility.Collapsed;
         if(gazeEnabled && turnHead.IsChecked==true && !reduced && rest)angle+=5*gazeX;
         pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[asleep?7:0];

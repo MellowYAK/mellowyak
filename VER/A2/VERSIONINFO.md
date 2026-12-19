@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 67 · 2026-12-19 · Specialized brain roles
+
+Goal: make Brain settings readable and support separate vision, image, video and story models with the main brain coordinating requests. Base: alpha.66, 37f9cca. Six Brain tabs separate the main connection from the local model and role choices. Vision catalogs filter image-input models; continued media prompts retain an original scene anchor for corrections. Motion.cs removes oversized white eye overlays. Compiler evidence appears in chat. Owner visual, paid generation and runtime acceptance remain open.
+
 ## Alpha 66 · 2026-12-19 · Cursor attention and personality
 
 Goal: track the actual mouse position and allow the owner to tune attention, curiosity, waking and sleep. Base: alpha.65, a6812f8. Pupils move smoothly toward the pointer, the yak turns by a bounded amount, and the Personality section stores behavior locally. Default sleep begins after one idle minute; a click wakes without opening chat. Build evidence is in chat; owner visual acceptance remains open.

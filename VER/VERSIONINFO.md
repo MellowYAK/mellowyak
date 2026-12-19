@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 67 · 2026-12-19 · Brain roles and scene continuity
+
+Goal: organize Brain settings and connect main conversation to specialized vision, image, video and story models while preserving visual composition through corrections. Base: alpha.66, 37f9cca. Chat.cs and Companion.cs add six focused tabs and persisted role choices. worker.py routes vision and story requests; runtime_yak.py filters vision catalogs and anchors continued visual scenes. Motion.cs shrinks pupil overlays. VERSION, README.md, PROJECT_HANDOFF.md and A2 advance together. Build evidence is reported in chat. Owner installation and runtime acceptance remain open.
+
 ## Alpha 66 · 2026-12-19 · Cursor attention and personality
 
 Goal: align gaze with the actual pointer and add user-controlled personality behavior. Base: alpha.65, a6812f8. Motion.cs drives smoothed pupils, turning, curiosity, sleep timing and idle energy from local preferences; Placement.cs wakes on click; Companion.cs adds the Personality section and saves the settings; languages.txt adds stable labels. VERSION, README.md, PROJECT_HANDOFF.md and A2 record advance together. Build evidence appears in chat; owner visual and runtime acceptance remain open.

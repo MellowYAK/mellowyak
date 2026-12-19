@@ -374,7 +374,8 @@ sealed partial class Yak {
         finally{showingSetup=false;CancelSetupJob();}
     }
 
-    string imageChoice="",videoChoice="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
+    string imageChoice="",videoChoice="",visionChoice="",storyChoice="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
+    bool imageUseMain,videoUseMain;
     string MediaSettingsFile(){return Path.Combine(home,"media-preferences.json");}
     void UpdateMediaChoice(){
         generationButton.Content=L("gen.title");
@@ -384,8 +385,75 @@ sealed partial class Yak {
         UpdateMediaChoice();
         try{
             Directory.CreateDirectory(home);
-            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice}));
+            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice,visionChoice,storyChoice,imageUseMain.ToString(),videoUseMain.ToString()}));
         }catch(Exception){status.Text=L("chat.failed");}
+    }
+    Border BrainCard(UIElement content){
+        return new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(13),Margin=new Thickness(0,0,0,9),Child=content};
+    }
+    TextBlock BrainHeading(string key){return new TextBlock {Text=L(key),FontSize=16,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),Margin=new Thickness(0,0,0,7)};}
+    void BuildBrainPages(StackPanel host,StackPanel main,StackPanel local){
+        var tabs=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,10)};
+        var pages=new StackPanel[6];var buttons=new Button[6];
+        var names=new[]{"brain.main","brain.vision","brain.image","brain.video","brain.story","brain.local"};
+        for(int i=0;i<pages.Length;i++){
+            int page=i;pages[i]=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed};
+            buttons[i]=new Button {Content=L(names[i]),Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("#008F80"):Ink("#EAF3F5"),Foreground=i==0?Brushes.White:Ink("#143952"),BorderThickness=new Thickness(0)};
+            buttons[i].Click+=delegate {for(int n=0;n<pages.Length;n++){pages[n].Visibility=n==page?Visibility.Visible:Visibility.Collapsed;buttons[n].Background=n==page?Ink("#008F80"):Ink("#EAF3F5");buttons[n].Foreground=n==page?Brushes.White:Ink("#143952");}};
+            tabs.Children.Add(buttons[i]);
+        }
+        host.Children.Add(tabs);
+        var mainContent=new StackPanel();mainContent.Children.Add(BrainHeading("brain.main"));
+        while(main.Children.Count>0){var item=main.Children[0];main.Children.RemoveAt(0);mainContent.Children.Add(item);}
+        pages[0].Children.Add(BrainCard(mainContent));
+        pages[1].Children.Add(BrainModelRole("brain.vision","brain.vision_help",true));
+        pages[2].Children.Add(BrainMediaRole("brain.image","brain.image_help",false));
+        pages[3].Children.Add(BrainMediaRole("brain.video","brain.video_help",true));
+        pages[4].Children.Add(BrainModelRole("brain.story","brain.story_help",false));
+        var localContent=new StackPanel();localContent.Children.Add(BrainHeading("brain.local"));
+        while(local.Children.Count>0){var item=local.Children[0];local.Children.RemoveAt(0);localContent.Children.Add(item);}
+        pages[5].Children.Add(BrainCard(localContent));
+        foreach(var page in pages)host.Children.Add(page);
+    }
+    Border BrainModelRole(string title,string help,bool visionRole){
+        var body=new StackPanel();body.Children.Add(BrainHeading(title));
+        body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(0,0,0,9)});
+        var field=new TextBox {Text=visionRole?visionChoice:storyChoice,Padding=new Thickness(6),Margin=new Thickness(0,6,0,6)};
+        var mainBox=new CheckBox {Content=L("brain.use_main"),IsChecked=field.Text.Length==0,Margin=new Thickness(0,0,0,5)};
+        field.IsEnabled=mainBox.IsChecked!=true;
+        mainBox.Click+=delegate {field.IsEnabled=mainBox.IsChecked!=true;if(mainBox.IsChecked==true){field.Text="";if(visionRole)visionChoice="";else storyChoice="";SaveMediaChoice();}};
+        body.Children.Add(mainBox);
+        body.Children.Add(new TextBlock {Text=L("brain.model_id"),Foreground=Ink("#526577")});body.Children.Add(field);
+        field.TextChanged+=delegate {if(visionRole)visionChoice=field.Text.Trim();else storyChoice=field.Text.Trim();};
+        field.LostFocus+=delegate {SaveMediaChoice();};
+        Add(body,L("brain.find_model"),delegate {PickBrainRole(visionRole,delegate(string id){field.Text=id;mainBox.IsChecked=false;field.IsEnabled=true;SaveMediaChoice();});});
+        return BrainCard(body);
+    }
+    Border BrainMediaRole(string title,string help,bool video){
+        var body=new StackPanel();body.Children.Add(BrainHeading(title));
+        body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(0,0,0,9)});
+        var selected=new TextBlock {Text=L("brain.selected")+" · "+(video?videoChoice:imageChoice),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,8)};
+        var mainBox=new CheckBox {Content=L("brain.use_main"),IsChecked=video?videoUseMain:imageUseMain,Margin=new Thickness(0,0,0,8)};
+        mainBox.Click+=delegate {if(video)videoUseMain=mainBox.IsChecked==true;else imageUseMain=mainBox.IsChecked==true;SaveMediaChoice();};
+        body.Children.Add(mainBox);body.Children.Add(selected);
+        Add(body,L("brain.find_model"),delegate {PickGeneration(video?"video":"image");mainBox.IsChecked=video?videoUseMain:imageUseMain;selected.Text=L("brain.selected")+" · "+(video?videoChoice:imageChoice);});
+        return BrainCard(body);
+    }
+    void PickBrainRole(bool visionRole,Action<string> selected){
+        if(showingSetup || child!=null || openingMic || loading)return;
+        var win=new Window {Owner=this,Title=L(visionRole?"brain.vision":"brain.story"),Width=470,Height=550,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var panel=new DockPanel {Margin=new Thickness(14)};win.Content=panel;
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
+        var search=new TextBox {Padding=new Thickness(6),Margin=new Thickness(0,0,0,8)};top.Children.Add(search);
+        var report=new TextBlock {Text=L("task.wait"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};top.Children.Add(report);
+        var list=new ListBox();var models=new System.Collections.Generic.List<string>();
+        Action refresh=delegate {list.Items.Clear();foreach(string id in models)if(id.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0)list.Items.Add(id);report.Text=L(visionRole?"brain.vision_help":"brain.story_help")+" · "+list.Items.Count;};
+        search.TextChanged+=delegate {refresh();};
+        var controls=Row();DockPanel.SetDock(controls,Dock.Bottom);panel.Children.Add(controls);
+        Action choose=delegate {if(list.SelectedItem==null)return;selected((string)list.SelectedItem);win.Close();};
+        Add(controls,L("gen.pick"),delegate {choose();});list.MouseDoubleClick+=delegate {choose();};panel.Children.Add(list);
+        win.Loaded+=async delegate {try{var raw=await SetupJob(PythonPath(),new {strings=labels,mode="catalog",provider=3,apiKey="",role=visionRole?"vision":"story"},report);models.AddRange(json.Deserialize<string[]>(raw));refresh();search.Focus();}catch(Exception){report.Text=L("catalog.network");}};
+        StopWake();showingSetup=true;try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
     }
     string MediaKey(){
         if(provider.SelectedIndex==3)return secret.Password;
@@ -394,16 +462,17 @@ sealed partial class Yak {
     }
     readonly System.Collections.Generic.List<string> sceneTurns=new System.Collections.Generic.List<string>();
     readonly System.Collections.Generic.List<string> sceneDiscussion=new System.Collections.Generic.List<string>();
-    string sceneImage="",sceneRequest="";
+    string sceneImage="",sceneRequest="",sceneAnchor="";
     bool sceneProduced,sceneChat,newScenePending;
     void ClearScene(){
-        sceneTurns.Clear();sceneDiscussion.Clear();scenePrompt=pendingScene=lastMediaModel="";sceneImage="";sceneRequest="";sceneProduced=false;sceneChat=false;
+        sceneTurns.Clear();sceneDiscussion.Clear();scenePrompt=pendingScene=lastMediaModel="";sceneImage="";sceneRequest="";sceneAnchor="";sceneProduced=false;sceneChat=false;
     }
     void SceneResult(string path,bool video){
         if(!sceneChat)return;
         if(!sceneProduced){
             sceneProduced=true;scenePrompt=pendingScene;
-            if(newScenePending){sceneTurns.Clear();sceneDiscussion.Clear();newScenePending=false;}
+            if(newScenePending){sceneTurns.Clear();sceneDiscussion.Clear();sceneAnchor="";newScenePending=false;}
+            if(sceneAnchor.Length==0)sceneAnchor=pendingScene;
             foreach(string line in sceneDiscussion)sceneTurns.Add(line);
             sceneDiscussion.Clear();
             sceneTurns.Add(sceneRequest);
@@ -412,7 +481,8 @@ sealed partial class Yak {
         sceneImage=video?"":Path.GetFileName(path);
     }
     Button generationButton;
-    void PickGeneration(){
+    void PickGeneration(){PickGeneration("image");}
+    void PickGeneration(string initialCategory){
         if(showingSetup || child!=null || openingMic || loading)return;
 
         var win=new Window {Owner=this,Title=L("gen.title"),Width=460,Height=570,WindowStartupLocation=WindowStartupLocation.CenterScreen};
@@ -425,7 +495,7 @@ sealed partial class Yak {
         var report=new TextBlock {Text=L("task.wait"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6)};
         var list=new ListBox();
         var models=new System.Collections.Generic.Dictionary<string,string>();
-        string category="image";
+        string category=initialCategory;
         Action refresh=delegate {
             list.Items.Clear();
             foreach(var id in new System.Collections.Generic.SortedSet<string>(models.Keys)){
@@ -436,16 +506,16 @@ sealed partial class Yak {
         TextBox options=null;
         Add(actions,L("gen.image"),delegate {category="image";options.Text=imageOptions;refresh();});
         Add(actions,L("gen.video"),delegate {category="video";options.Text=videoOptions;refresh();});
-        Add(actions,L("scene.disable"),delegate {imageChoice=videoChoice=imageOptions=videoOptions="";SaveMediaChoice();win.Close();});
+        Add(actions,L("scene.disable"),delegate {imageChoice=videoChoice=imageOptions=videoOptions="";imageUseMain=videoUseMain=false;SaveMediaChoice();win.Close();});
         Add(actions,L("scene.new"),delegate {ClearScene();win.Close();status.Text=L("scene.reset");});
-        options=new TextBox {Text=imageOptions,AcceptsReturn=true,Height=65,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
+        options=new TextBox {Text=category=="video"?videoOptions:imageOptions,AcceptsReturn=true,Height=65,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
         var advanced=new Expander {Header=L("gen.options"),Content=options,ToolTip=L("gen.example")};
         header.Children.Add(search);header.Children.Add(advanced);header.Children.Add(report);
         var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
         Action select=delegate {
             if(list.SelectedItem==null)return;
-            if(category=="video"){videoChoice=(string)list.SelectedItem;videoOptions=options.Text.Trim();}
-            else{imageChoice=(string)list.SelectedItem;imageOptions=options.Text.Trim();}
+            if(category=="video"){videoChoice=(string)list.SelectedItem;videoOptions=options.Text.Trim();videoUseMain=false;}
+            else{imageChoice=(string)list.SelectedItem;imageOptions=options.Text.Trim();imageUseMain=false;}
             if(provider.SelectedIndex==3 && models.ContainsKey(model.Text.Trim()))model.Text=L("router.auto_id");
             SaveMediaChoice();
             win.Close();
@@ -506,7 +576,7 @@ sealed partial class Yak {
             Add(parent,L("scene.continue"),delegate {
                 if(child!=null)return;
                 ClearScene();sceneTurns.AddRange(branch);sceneImage=branchImage;
-                scenePrompt=branchPrompt;lastMediaModel=branchModel;
+                scenePrompt=branchPrompt;sceneAnchor=branchPrompt;lastMediaModel=branchModel;
                 status.Text=L("scene.ready");input.Focus();
             });
             feed.ScrollToEnd();
@@ -531,7 +601,8 @@ sealed partial class Yak {
         generationButton=Add(bar,L("gen.title"),PickGeneration);
         try{
             var choices=json.Deserialize<string[]>(File.ReadAllText(MediaSettingsFile()));
-            if(choices.Length==2){imageChoice=choices[0]??"";videoChoice=choices[1]??"";}
+            if(choices.Length>=2){imageChoice=choices[0]??"";videoChoice=choices[1]??"";}
+            if(choices.Length>=6){visionChoice=choices[2]??"";storyChoice=choices[3]??"";Boolean.TryParse(choices[4],out imageUseMain);Boolean.TryParse(choices[5],out videoUseMain);}
         }catch(Exception){}
         UpdateMediaChoice();
         Add(settings,L("scene.settings"),PickGeneration);

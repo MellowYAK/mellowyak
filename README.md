@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.66
+# Hey Yak · Windows companion · 0.1.0-alpha.67
+
+## Alpha 67 · 2026-12-19 · Brain roles and coherent scenes
+
+Brain settings separate the main conversation model, vision, image generation, video generation, story writing and the local model into compact tabs. Vision and story can use a selected OpenRouter model or the main brain. Images and video can use separate OpenRouter renderers or a main OpenRouter model when that model supports the requested output. Model catalog search is available for each role. Media role preferences remain local. The main brain coordinates visual revisions from the original composition, so later corrections retain unrelated subjects and actions. The desktop yak uses small subtle pupil motion over the illustrated eyes. Owner build and runtime acceptance remain pending.
 
 ## Alpha 66 · 2026-12-19 · Cursor attention and personality
 
