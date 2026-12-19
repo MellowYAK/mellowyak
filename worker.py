@@ -401,51 +401,133 @@ def copy_new(src,dst):
 
 
 def calculate_in_window(req,expression):
-    from pywinauto import Desktop
-    import psutil
-    ids={str(i):"num"+str(i)+"Button" for i in range(10)}
-    ids.update({"+":"plusButton","-":"minusButton","*":"multiplyButton","/":"divideButton"})
-    desktop=Desktop(backend="uia")
-    def calculators():
-        results=[]
-        for w in desktop.windows():
-            try:
-                if psutil.Process(w.process_id()).name().lower() not in {"calculatorapp.exe","calculator.exe","applicationframehost.exe","calc.exe"}:
+    # Keep this in the disposable worker. Never send keystrokes to the foreground.
+    stage="runtime"
+    detail=""
+    try:
+        import re
+        import os
+        import psutil
+        from ctypes import wintypes as wt
+        from comtypes.client import CreateObject,GetModule
+        client=GetModule(os.path.join(os.environ["SystemRoot"],"System32","UIAutomationCore.dll"))
+        automation=CreateObject(client.CUIAutomation,interface=client.IUIAutomation)
+        user=ctypes.WinDLL("user32",use_last_error=True)
+        callback=ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
+        user.EnumWindows.argtypes=[callback,wt.LPARAM]
+        user.GetWindowThreadProcessId.argtypes=[wt.HWND,ctypes.POINTER(wt.DWORD)]
+        user.IsWindowVisible.argtypes=user.IsWindow.argtypes=user.IsIconic.argtypes=[wt.HWND]
+        def owner(hwnd):
+            pid=wt.DWORD()
+            user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+            return pid.value
+
+        def find(root,aid):
+            # Descendants, AutomationId. WinUI can expose the display as a custom control.
+            return root.FindFirst(4,automation.CreatePropertyCondition(30011,aid))
+
+        def scan():
+            handles=[]
+            def collect(hwnd,unused):
+                try:
+                    if not user.IsWindowVisible(hwnd):
+                        return True
+                    pid=owner(hwnd)
+                    name=psutil.Process(pid).name().casefold()
+                    if name in {"calculatorapp.exe","calculator.exe","calc.exe","applicationframehost.exe"}:
+                        handles.append((hwnd,pid,name))
+                except Exception:
+                    pass
+                return True
+            user.EnumWindows(callback(collect),0)
+            matches=[]
+            for hwnd,pid,name in handles:
+                try:
+                    if user.IsIconic(hwnd):
+                        continue
+                    root=automation.ElementFromHandle(hwnd)
+                    if find(root,"CalculatorResults") or (find(root,"num2Button") and find(root,"equalButton")):
+                        matches.append((hwnd,pid,root))
+                except Exception:
                     continue
-                if w.element_info.automation_id=="Calculator" or any(c.element_info.automation_id=="CalculatorResults" for c in w.descendants(control_type="Text")):
-                    results.append(w)
-            except (psutil.Error,OSError):
-                continue
-        return results
-    for _ in range(8):
-        matches=calculators()
-        if matches:
-            break
-        time.sleep(.2)
-    if len(matches)!=1:
-        raise ValueError()
-    window=matches[0]
-    original=tuple(window.element_info.element.GetRuntimeId())
-    buttons={b.element_info.automation_id:b for b in window.descendants(control_type="Button") if b.is_visible() and b.is_enabled()}
-    sequence=["clearButton"]+[ids[x] for x in expression]+["equalButton"]
-    if any(k not in buttons for k in sequence):
-        raise ValueError()
-    if not allow_desktop(req,rt.tr("yak.calculator")+" · "+expression):
-        return
-    def check():
-        if tuple(desktop.window(handle=window.handle).wrapper_object().element_info.element.GetRuntimeId())!=original:
-            raise ValueError()
-    for key in sequence:
-        check()
-        buttons[key].iface_invoke.Invoke()
-        time.sleep(.075)
-    time.sleep(.18)
-    check()
-    display=next(c.window_text() for c in window.descendants(control_type="Text") if c.element_info.automation_id=="CalculatorResults")
-    if not display.strip():
-        raise ValueError()
-    emit("desktopContext","calculator")
-    emit("answer",rt.tr("yak.calculator")+" · "+expression+" → "+display)
+            return matches
+
+        stage="window"
+        until=time.monotonic()+4
+        while True:
+            matches=scan()
+            if matches or time.monotonic()>=until:
+                break
+            time.sleep(.18)
+        if not matches:
+            raise LookupError()
+        stage="multiple"
+        if len(matches)!=1:
+            raise LookupError()
+        hwnd,pid,root=matches[0]
+        stage="controls"
+        def current():
+            if not user.IsWindow(hwnd) or owner(hwnd)!=pid:
+                raise LookupError()
+            fresh=automation.ElementFromHandle(hwnd)
+            if not automation.CompareElements(root,fresh):
+                raise LookupError()
+            return fresh
+
+        ids={str(i):"num"+str(i)+"Button" for i in range(10)}
+        ids.update({"+":"plusButton","-":"minusButton","*":"multiplyButton","/":"divideButton"})
+        sequence=["clearButton"]+[ids[x] for x in expression]+["equalButton"]
+        def button(key):
+            control=find(current(),key)
+            if not control or not control.CurrentIsEnabled or control.CurrentIsOffscreen:
+                raise LookupError()
+            return control
+        def display():
+            field=find(current(),"CalculatorResults")
+            if not field:
+                return ""
+            return (field.CurrentName or "").strip()
+
+        for key in dict.fromkeys(sequence):
+            detail=key
+            button(key)
+        detail=""
+        stage="display"
+        if not display():
+            raise LookupError()
+        if not allow_desktop(req,rt.tr("yak.calculator")+" · "+expression):
+            return
+        stage="invoke"
+        for key in sequence:
+            detail=key
+            control=button(key)
+            pattern=control.GetCurrentPattern(10000)
+            if pattern:
+                pattern.QueryInterface(client.IUIAutomationInvokePattern).Invoke()
+            else:
+                legacy=control.GetCurrentPattern(10018)
+                if not legacy:
+                    raise LookupError()
+                legacy.QueryInterface(client.IUIAutomationLegacyIAccessiblePattern).DoDefaultAction()
+            time.sleep(.11)
+        detail=""
+        stage="display"
+        left,op,right=re.fullmatch(r"(\d+)([+*/-])(\d+)",expression).groups()
+        a,b=int(left),int(right)
+        expected={"+":a+b,"-":a-b,"*":a*b,"/":a//b if b and not a%b else None}[op]
+        previous=""
+        for _ in range(15):
+            time.sleep(.12)
+            result=display()
+            normalized=re.sub(r"[\s,\u200e\u200f\u061c'’]","",result.replace("−","-"))
+            if result and previous==result and (expected is None or re.search(r"(?<![\d.-])"+str(expected)+r"$",normalized)):
+                emit("desktopContext","calculator")
+                emit("answer",rt.tr("yak.calculator")+" · "+expression+" → "+result)
+                return
+            previous=result
+        raise LookupError()
+    except Exception as error:
+        emit("providerError",rt.tr("calc."+stage)+" ["+type(error).__name__+(" · "+str(error.name) if isinstance(error,ModuleNotFoundError) else "")+(" · "+detail if detail else "")+"]")
 
 
 def follow_up(req):
@@ -456,10 +538,7 @@ def follow_up(req):
     if expr and (last=="calculator" or re.search(r"calc(?:ulator|ulator app)|claculator|c[lau]+culator|калькулятор",goal)):
         if not re.search(r"\d|[+*/=]|https?:|\\",goal[:expr.start()]):
             expression="".join(expr.groups()).translate(str.maketrans("×÷x","*/*"))
-            try:
-                calculate_in_window(req,expression)
-            except Exception:
-                emit("providerError",rt.tr("desk.calcFailed"))
+            calculate_in_window(req,expression)
             return True
     drive=re.fullmatch(r"(?:(?:please|open|go|to|browse|btowse|show|the|my|disk|drive|открой|диск|перейди|на)\s+)*([a-z])(?::[\\/]*)?(?:\s+(?:drive|disk))?[.!]?",goal)
     if drive and (":" in goal or "disk" in goal or "drive" in goal or "диск" in goal or last in {"explorer","downloads","desktop","documents","pictures"}):

@@ -384,6 +384,11 @@ desk.copy|Copy|Копировать
 desk.rename|Rename|Переименовать
 desk.move|Move|Переместить
 desk.failed|Operation incomplete. Check the exact local path, existing destination or scrollable window. Check for partial copies before retrying.|Операция не завершена. Проверьте локальный путь, наличие файла назначения или окно прокрутки. Перед повтором проверьте частичные копии.
-desk.calcFailed|Could not read the result. Keep one Windows Calculator open in Standard mode and check its display.|Не удалось прочитать результат. Оставьте один калькулятор Windows в обычном режиме и проверьте экран.
+calc.runtime|Windows automation could not start. Check the portable runtime.|Не удалось запустить автоматизацию Windows. Проверьте переносимую среду.
+calc.window|Calculator controls not found. Restore Windows Calculator and choose Standard mode.|Элементы калькулятора не найдены. Разверните калькулятор Windows и выберите обычный режим.
+calc.multiple|Several calculator windows found. Leave one visible.|Обнаружено несколько калькуляторов. Оставьте видимым одно окно.
+calc.controls|A calculator button is unavailable. Check Standard mode.|Кнопка калькулятора недоступна. Проверьте обычный режим.
+calc.invoke|Calculator input stopped. Check the display before retrying.|Ввод остановлен. Проверьте экран калькулятора перед повтором.
+calc.display|Could not verify the calculator display. Check the result before retrying.|Не удалось подтвердить показания калькулятора. Проверьте результат перед повтором.
 desk.driveFailed|Could not open {0}. Check that it is an accessible fixed local drive.|Не удалось открыть {0}. Проверьте доступность локального диска.
 desk.recent|recent chat requests and last target type|последние запросы и тип последнего приложения

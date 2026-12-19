@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.28
+# Hey Yak · Windows companion · 0.1.0-alpha.29
+
+## Alpha 29 | Calculator repair
+
+The worker queries Windows UI Automation directly through comtypes and resolves controls by AutomationId regardless of the display's control type. Keep one visible, restored Standard calculator. Input targets the bound window and stops on failure without replay. The worker waits for a stable display and checks exact integer results. Non-integral division returns the stable display without independent numeric verification. Errors identify startup, discovery, ambiguity, missing buttons, dispatch or display verification. Windows execution remains unverified.
 
 ## Alpha 28 | Credentials and follow-up requests
 
