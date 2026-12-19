@@ -24,5 +24,12 @@
   "backup": "Compiler backup saved in {0}",
   "failure": "Update failed. Check Git, permissions and network access.",
   "checksum": "Invalid package contents.",
-  "cached": "Portable runtime ready: {0}"
+  "cached": "Portable runtime ready: {0}",
+  "gitSource": "Local source must be main from https://github.com/MellowYAK/mellowyak.git.",
+  "gitFetch": "Could not check GitHub main. No build or push started.",
+  "gitDiverged": "Local main differs from GitHub main. Sync it before building.",
+  "gitStage": "Could not stage tracked source changes.",
+  "gitCommit": "Build succeeded, but the Git commit failed. Local output was not published.",
+  "gitPush": "Build and commit succeeded, but Git push failed. Check the local commit before retrying.",
+  "gitPushed": "Built source committed and pushed to GitHub."
 }

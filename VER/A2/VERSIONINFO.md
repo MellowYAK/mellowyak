@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 57.2 · 2026-12-19 · Local compiler Git delivery
+
+Goal: use the local src checkout for Windows builds and push only after a successful EXE build. Source base: alpha.57.1, 07761fa99f91d082d3569cf30d4937af2da55c09. The compiler checks origin/main, stages tracked changes and commits with an optional subject before pushing. New files require explicit staging. Source, build, installation and runtime acceptance remain distinct; delivery evidence appears in the chat.
+
 ## Alpha 57.1 · 2026-12-19 · Language validation hotfix
 
 The media picker now reads the OpenRouter automatic model ID from router.auto_id in both locales. Language checks remain unchanged. Owner build pending.

@@ -13,7 +13,7 @@ Use Windows x64, Windows PowerShell 5.1, .NET Framework 4.8 with System.Speech a
 | B | both | ZIP, folder and launcher |
 | F | folder | Expanded folder only, local builds |
 
-Press Enter at the format prompt to use the JSON default. For unattended local output use `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Compile.ps1 -BuildOnly -Format zip`. Each run clones main into a fresh workspace and reads VERSION from that commit. For example, `Builds\HeyYak-0.1.0-alpha.19\20261219-010101-abcdef12-12345678`. VERSION.txt identifies the full source SHA. Every build gets its own directory even when the same commit is built twice.
+Press Enter at the format prompt to use the JSON default. For unattended local output use `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Compile.ps1 -BuildOnly -Format zip`. When `src` beside the installed compiler is a Git checkout of MellowYAK/mellowyak on main, the compiler checks origin/main, builds that local source, then commits tracked changes and pushes main only after the EXE build succeeds. Use `-CommitMessage "..."` for a specific commit subject. Add new files explicitly with Git before running the compiler; it stages tracked changes with `git add -u`. If no local checkout exists, the compiler builds a fresh GitHub clone and does not push. For example, `Builds\HeyYak-0.1.0-alpha.19\20261219-010101-abcdef12-12345678`. VERSION.txt identifies the built source commit. Every build gets its own directory even when the same commit is built twice.
 
 ## Portable use
 

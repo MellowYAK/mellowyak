@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.57.1
+# Hey Yak · Windows companion · 0.1.0-alpha.57.2
+
+## Alpha 57.2 · 2026-12-19 · Local compiler Git delivery
+
+The Windows compiler builds the local src checkout when available, then commits and pushes tracked changes after the EXE build passes. New files need explicit staging. The previous GitHub clone path remains available when there is no local checkout. See tools/YakCompiler/README.md for the build command and commit message option. Runtime acceptance remains pending.
 
 ## Alpha 57.1 · 2026-12-19 · Language validation hotfix
 

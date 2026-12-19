@@ -1,5 +1,5 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
-param([switch]$BuildOnly,[switch]$PrepareOnly,[ValidateSet('zip','exe','both','folder')][string]$Format)
+param([switch]$BuildOnly,[switch]$PrepareOnly,[ValidateSet('zip','exe','both','folder')][string]$Format,[string]$CommitMessage)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $msg=Get-Content -Raw -Encoding UTF8 .\en.json | ConvertFrom-Json
@@ -29,6 +29,9 @@ if($publish -and $Format -eq 'folder'){throw $msg.folderOnly}
 $id=[guid]::NewGuid().ToString('N')
 $work=Join-Path $PSScriptRoot "work-$id"
 $src="$work\src"
+$localSource=Join-Path $PSScriptRoot 'src'
+if(!(Test-Path -LiteralPath "$localSource\.git")){$localSource=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))}
+$useLocal=Test-Path -LiteralPath "$localSource\.git"
 $stage="$work\out"
 $app="$stage\HeyYak"
 $py="$app\Python"
@@ -38,7 +41,18 @@ New-Item -ItemType Directory -Path $work | Out-Null
 try {
  $ProgressPreference='SilentlyContinue'
  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
- if(Get-Command git.exe -ErrorAction SilentlyContinue){
+ if($useLocal){
+  $src=$localSource
+  $branch=(git -C $src branch --show-current).Trim()
+  $remote=(git -C $src remote get-url origin).Trim()
+  if($LASTEXITCODE -or $branch -ne 'main' -or $remote -notmatch '^https://github\.com/MellowYAK/mellowyak(\.git)?$'){throw $msg.gitSource}
+  git -C $src fetch origin main
+  if($LASTEXITCODE){throw $msg.gitFetch}
+  $head=(git -C $src rev-parse HEAD).Trim()
+  $upstream=(git -C $src rev-parse origin/main).Trim()
+  if($LASTEXITCODE -or $head -ne $upstream){throw $msg.gitDiverged}
+  $sha=$head
+ }elseif(Get-Command git.exe -ErrorAction SilentlyContinue){
  git clone --quiet --depth 1 --single-branch --branch main "https://github.com/$repo.git" $src
  if($LASTEXITCODE){throw $msg.error1}
  $sha=git -C $src rev-parse HEAD
@@ -101,6 +115,21 @@ try {
  Write-Host ($msg.build -f $version,$sha)
  & "$src\build.cmd"
  if($LASTEXITCODE){throw $msg.error4}
+ if(!(Test-Path -LiteralPath "$src\dist\HeyYak.exe" -PathType Leaf) -or !(Get-Item -LiteralPath "$src\dist\HeyYak.exe").Length){throw $msg.error4}
+ if($useLocal){
+  git -C $src add -u
+  if($LASTEXITCODE){throw $msg.gitStage}
+  git -C $src diff --cached --quiet
+  if($LASTEXITCODE -eq 1){
+   if(!$CommitMessage){$CommitMessage="Build Hey Yak $version"}
+   git -C $src commit -m $CommitMessage
+   if($LASTEXITCODE){throw $msg.gitCommit}
+   git -C $src push origin main
+   if($LASTEXITCODE){throw $msg.gitPush}
+   Write-Host $msg.gitPushed
+  }elseif($LASTEXITCODE -ne 0){throw $msg.gitStage}
+  $sha=(git -C $src rev-parse HEAD).Trim()
+ }
  $root=Join-Path $PSScriptRoot "Builds\HeyYak-$version"
  $name="HeyYak-$version-win-x64"
  $dest=Join-Path $root ((Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$sha.Substring(0,8)+'-'+$id.Substring(0,8))

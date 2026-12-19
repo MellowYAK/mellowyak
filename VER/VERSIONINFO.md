@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 57.2 · 2026-12-19 · Local compiler Git delivery
+
+Goal: build local edits before updating GitHub. Base: alpha.57.1, 07761fa99f91d082d3569cf30d4937af2da55c09. tools/YakCompiler/Compile.ps1, en.json and README.md implement local checkout selection, main synchronization, tracked-file staging, commit and push after a successful EXE build. VERSION and the current handoff advance to alpha.57.2. Build, push and installed compiler evidence are reported separately in the delivery chat. Application runtime acceptance remains open.
+
 ## Alpha 57.1 · 2026-12-19 · Language validation hotfix
 
 The media picker now reads the OpenRouter automatic model ID from router.auto_id in both locales. Language checks remain unchanged. Owner build pending.
