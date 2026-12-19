@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.31
+# Hey Yak · Windows companion · 0.1.0-alpha.32
+
+## Alpha 32 | MCP server, client and model adapter
+
+See [MCP.md](MCP.md) for connection instructions, server configuration, media mapping and permissions. The existing portable worker also runs as a stdio server. The desktop discovers multiple providers, uses schema-guided JSON for text models and supports scoped workspace tools, reviewed commands and optional follow-up calls. Provider services, authentication and models are not bundled. The owner builds and verifies Windows behavior with YakCompiler. Earlier notes about a single MCP call and port are superseded.
 
 ## Alpha 31 | File queries and automatic target selection
 

@@ -2,3 +2,4 @@
 pywinauto==0.6.9
 psutil>=6,<8
 Pillow>=12.1,<14
+pywin32>=306; sys_platform == "win32"

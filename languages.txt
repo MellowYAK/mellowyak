@@ -114,7 +114,7 @@ provider.gemini|Google · Gemini|Google · Gemini
 provider.deepseek|DeepSeek API|DeepSeek API
 provider.model|Model ID|Идентификатор модели
 provider.key|API key|Ключ API
-provider.confirm|Send this request to {0}? Data for this task includes {1}. Up to nine model calls may be billed.|Отправить запрос в {0}? Данные задания: {1}. Возможна оплата до девяти запросов.
+provider.confirm|Send this request to {0}? Data may include {1}. Multiple model calls may be billed.|Отправить запрос в {0}? Данные могут включать {1}. Возможна оплата нескольких запросов.
 provider.goal|request text|текст запроса
 provider.controls|visible controls and their values|видимые элементы и их значения
 provider.image|window screenshots|снимки окна
@@ -282,14 +282,14 @@ chat.removed|Key removed.|Ключ удалён.
 chat.store|Save encrypted key|Сохранить ключ
 chat.remove|Remove key|Удалить ключ
 chat.attached|Attachment ready. Enter your question.|Файл добавлен. Введите вопрос.
-chat.badFile|Choose one UTF-8 text file up to 64 KiB or a PNG/JPEG up to 4 MiB. Try a smaller image.|Выберите один текстовый файл UTF-8 до 64 КиБ или PNG/JPEG до 4 МиБ. Попробуйте уменьшить изображение.
+chat.badFile|Choose UTF-8 text up to 64 KiB or a supported image or audio file up to 4 MiB.|Выберите текст UTF-8 до 64 КиБ, изображение или аудиофайл до 4 МиБ.
 chat.chatOnly|Use chat for attachments. Images require OpenAI, Claude or OpenRouter.|Для файлов используйте чат. Изображения требуют OpenAI, Claude или OpenRouter.
 chat.you|You|Вы
 chat.interrupted|Interrupted · incomplete reply|Прервано · неполный ответ
 chat.new|New chat|Новый чат
 chat.attach|Attach|Файл
 chat.detach|×|×
-chat.files|Text and images|Текст и изображения
+chat.files|Text, images and audio|Текст, изображения и аудио
 chat.capture|Include window image in next task|Добавить снимок окна к заданию
 chat.tasks|Task board|Задания
 chat.fileContent|attachment contents|содержимое файла
@@ -410,3 +410,26 @@ files.changed|The file changed during the search. Search again.|Во время 
 files.timeout|The search stopped before all folders were scanned. Narrow the search folder.|Поиск остановлен до завершения обхода. Выберите меньшую папку.
 files.path|Could not resolve the file request. Check the drive or folder name.|Не удалось выполнить запрос. Проверьте имя диска или папки.
 agent.targetName|I could not identify a unique target. Specify the app or document name in chat.|Не удалось определить нужное окно. Уточните название приложения или документа в чате.
+bridge.share|Send tool results to the selected model for follow-up steps|Передавать результаты инструментов выбранной модели для дальнейших шагов
+bridge.copy|Copy MCP config|Копировать настройки MCP
+bridge.configure|Edit servers|Настроить серверы
+bridge.copied|MCP client configuration copied. Update it when moving the app.|Конфигурация клиента MCP скопирована. Обновите её после перемещения приложения.
+bridge.failed|Could not open the MCP configuration. Check the runtime and folder permissions.|Не удалось открыть конфигурацию MCP. Проверьте среду и права на папку.
+bridge.route|Model server alias from servers.json. Send the current prompt or attachment directly.|Имя сервера модели из servers.json. Отправьте текущий запрос или вложение напрямую.
+bridge.send|Send to model|Отправить модели
+bridge.folder|Workspace|Рабочая папка
+bridge.required|Set the server alias, turn off read-only mode and add a prompt, image or audio.|Укажите имя сервера, выключите режим чтения и добавьте запрос, изображение или звук.
+bridge.title|MCP tools and media models|Инструменты MCP и модели мультимедиа
+bridge.review|Review command|Проверка команды
+bridge.notice|This command runs with your Windows account permissions. Review all lines before running. Stopping cannot undo changes.|Команда выполняется с правами вашей учётной записи Windows. Проверьте все строки. Остановка не отменит изменения.
+bridge.cancel|Cancel|Отмена
+bridge.run|Run once|Выполнить один раз
+bridge.results|tool results|результаты инструментов
+bridge.audio|Send audio from Settings → MCP tools and media models.|Отправьте аудио через Настройки → Инструменты MCP и модели мультимедиа.
+bridge.format|Unsupported media format.|Формат мультимедиа не поддерживается.
+bridge.saved|Saved media in {0}|Медиафайл сохранён в {0}
+bridge.offline|Unavailable MCP servers — {0}|Недоступные серверы MCP — {0}
+bridge.unknown|The selected tool is unavailable. Check the MCP catalog and connection.|Выбранный инструмент недоступен. Проверьте каталог и подключение MCP.
+bridge.error|Tool failed or returned no verified result. Check the server, arguments and permissions before retrying.|Нет подтверждённого результата. Проверьте сервер, аргументы и права перед повтором.
+bridge.exit|Exit code {0}|Код завершения {0}
+bridge.truncated|Output truncated.|Вывод сокращён.

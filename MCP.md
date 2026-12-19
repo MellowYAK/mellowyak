@@ -1,0 +1,62 @@
+# Hey Yak MCP | Alpha 32
+
+## Connect a client
+
+In Settings open **MCP tools and media models** and select **Copy MCP config**. Paste the copied mcpServers object into a trusted desktop client. It launches the bundled Python with -I -B -u, the absolute worker.py path and --mcp. Refresh this configuration after moving or upgrading the portable folder. No web listener, Codex window, install service or model key is required. This is a local stdio server, not a hosted HTTP endpoint.
+
+The server supports initialize, notifications/initialized, ping, tools/list pagination and tools/call. It exposes yak.list_files, yak.read_file, yak.create_file, yak.read_media and yak.save_media under %LOCALAPPDATA%\HeyYak\MCP\Workspace. Documents are UTF-8 and writes are create-only. A configured local model also enables yak.model. Clients with access to the server can read this shared workspace and invoke published services. Keep private data elsewhere. Desktop execution and the shell are excluded from the public server.
+
+## Connect upstream tools and models
+
+Use **Edit servers** to edit %LOCALAPPDATA%\HeyYak\MCP\servers.json. Supply only servers you trust. The following is an example, not an installed service inventory. Replace the aliases, ports, programs, model and field names with the actual provider values. Remove unused entries.
+
+```json
+{
+  "servers": {
+    "studio": {
+      "port": 9001,
+      "publish": ["generate"],
+      "media": {
+        "tool": "generate",
+        "prompt": "prompt",
+        "data": "base64",
+        "mime": "mimeType",
+        "defaults": {"format":"png"}
+      }
+    },
+    "office": {
+      "command": "C:\\Tools\\ExampleMcp.exe",
+      "args": ["--stdio"],
+      "publish": []
+    }
+  },
+  "models": {
+    "local": {
+      "engine": "ollama",
+      "port": 11434,
+      "model": "replace-with-installed-id",
+      "inputs": ["image/jpeg"]
+    }
+  }
+}
+```
+
+Use one transport per server. HTTP uses loopback /mcp. Stdio uses a local absolute executable and a fixed argument array. Editing command entries is equivalent to installing trusted executable software. No credentials belong in this file. Interactive OAuth is not implemented here. An authenticated service requires an already authorized compatible endpoint or provider client. The external ChatGPT connector and its account authorization are not transferred to the Windows app.
+
+Enable **Share MCP tool schemas with chat this session** for connected tools. Select the tools list to inspect availability. Configured names are alias.tool. The legacy loopback port remains available without a prefix if not duplicated. Empty publish arrays keep upstream tools desktop-only. Only exact names in publish can be forwarded through stdio. Names identifying Guard, SelfDevelop or Broker are filtered. A name filter does not sandbox untrusted services.
+
+## Models without tool calling
+
+The chat planner reads compact names and descriptions, then requests arguments against the selected schema through ordinary JSON text. Native function calling is not required. The model must follow JSON instructions. **Send tool results to the selected model for follow-up steps** enables up to four calls per request. It can disclose tool results to the selected provider. The default returns the first result locally. Shell results remain local. Duplicate calls stop within a turn. Compatible task submissions use the same server's wait_task when available. Connection loss does not trigger automatic replay. External jobs may require separate cancellation.
+
+Desktop-only tools include yak.list_windows, yak.inspect_accessibility and yak.run_shell. Commands run once after review, under a non-elevated Windows account with a 1–90 second timeout. Review the entire command. A working folder is not a sandbox. PowerShell execution policy remains in force. Stop cannot undo completed changes. The effects journal records uncertain dispatches.
+
+## Media
+
+Attach a JPEG, PNG, WAV, MP3, OGG or FLAC, or enter a prompt alone. Enter a configured alias under **MCP tools and media models** and select **Send to model**. Images become JPEG. For an MCP service the media mapping specifies top-level parameter names. Responses may contain text and MCP image/audio content blocks. Supported binary outputs are saved under unique names in Workspace. File payloads are limited to 4 MiB and desktop images are resized. A model must support the requested input and output.
+
+Models configured with engine ollama use loopback /api/chat. Engine openai uses an unauthenticated local /v1/chat/completions service. Both return text. Optional input MIME types must be explicitly listed. OpenAI-compatible audio input supports WAV and MP3. For synthesized audio or images use a service returning native MCP content blocks.
+
+## Source lineage
+
+Adapted from MellowYAK/MellowCodex a7f3bf1a5e5d16b5421fe07ba282479b8dd2b246. The paged reader comes from hub/text_files.py. Command preparation, bounds and dispatch use hub/shell_commands.py, hub/development/commands.py and hub/tools.py as references. The stdio adapter is independent of the Codex supervision server and UI. No changes to MellowCodex, Guard, SelfDevelop or OwnerBroker. No claim of full native tool parity.

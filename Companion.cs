@@ -52,7 +52,7 @@ sealed partial class Yak : Window {
     readonly Border card = new Border { Background=Ink("#FFF9EF"), CornerRadius=new CornerRadius(20),
         Padding=new Thickness(12), Width=402, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
-    readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    readonly JavaScriptSerializer json = new JavaScriptSerializer {MaxJsonLength=12582912};
     Process child;
     SpeechRecognitionEngine speech;
     bool approved, openingMic;
@@ -356,6 +356,7 @@ sealed partial class Yak : Window {
         if((mode=="tabs" || mode=="selectTab") && item==null){status.Text=L("tab.window");return;}
         if(mode=="selectTab" && (readOnlyMode.IsChecked==true || tabList.SelectedItem==null)){status.Text=L("tab.required");return;}
         var t=item==null?Tuple.Create(0L,0,""):(Tuple<long,int,string>)item.Tag;
+        if(mode=="chat" && mediaData.Length>0){status.Text=L("bridge.audio");settings.Visibility=Visibility.Visible;return;}
         if(mode=="chat" && String.IsNullOrWhiteSpace(input.Text)) return;
         var python=PythonPath();
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
@@ -369,7 +370,7 @@ sealed partial class Yak : Window {
         if(!ConfirmCloud(mode)) return;
         if(!BeginStep())return;
         StopWake();
-        if(mode=="chat")BeginChat();
+        if(mode=="chat" || mode=="media")BeginChat();
         activeTarget=active?t.Item1:0;
         var p=new Process(); child=p;
         if(active){
@@ -386,7 +387,7 @@ sealed partial class Yak : Window {
         activity.Items.Clear(); TimeoutAfter(mode=="tune"?240:110);
         try {
             p.Start();
-            await Write(p,new { linkedWindow=linkedWindow,linkedPid=linkedPid,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new { shareResults=shareResults.IsChecked==true,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=askActions.IsChecked!=true,agentTools=agentTools.IsChecked==true,conversation=conversation,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,title=t.Item3,host=Process.GetCurrentProcess().Id,model=model.Text.Trim(),goal=input.Text,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -403,6 +404,14 @@ sealed partial class Yak : Window {
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
                         reviewToken=ev.token; TimeoutAfter(120); State(Mood.Ask,ev.text); break;
+                    case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
+                    case "commandReview":
+                        if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
+                        TimeoutAfter(180);
+                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)Stop();return;}
+                        approved=true;
+                        await Write(p,new {approve=ev.token});
+                        break;
                     case "routine":
                     case "confirm":
                         if(readOnlyMode.IsChecked!=true && !String.IsNullOrEmpty(ev.token) &&
@@ -417,7 +426,7 @@ sealed partial class Yak : Window {
                             Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                         }
                         pending=ev.token; TimeoutAfter(30); State(Mood.Ask,ev.text); break;
-                    case "dispatch": State(Mood.Work,L("ui.applying_step")+ev.text); break;
+                    case "dispatch": TimeoutAfter(115);State(Mood.Work,L("ui.applying_step")+ev.text); break;
                     case "verified":
                         if(!approved) { Finish(Mood.Sigh,L("ui.target_changed_refresh")); return; }
                         approved=false;
@@ -428,7 +437,7 @@ sealed partial class Yak : Window {
                     case "limit": Finish(Mood.Halt,L("ui.stopped_at_six_changes_check_progress")); return;
                     case "readonly": Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                     case "changed": approved=false; Finish(Mood.Halt,L("ui.target_changed_refresh")); return;
-                    case "receipt": approved=false; break;
+                    case "receipt": TimeoutAfter(110);approved=false; break;
                     case "blocked":
                         if(executingStep!=null){
                             if(!UpdatePlan(delegate(PlanData d){d.Steps[0].Review=false;})){
@@ -481,10 +490,10 @@ sealed partial class Yak : Window {
                         EndChat(L("yak.target"));Finish(Mood.Rest,L("yak.target"));
                         input.Text=ev.text;targetSection.IsExpanded=true;RefreshTargets();windows.BringIntoView();return;
                     case "answer":
-                        if(mode=="chat")EndChat(ev.text);
+                        if(mode=="chat" || mode=="media")EndChat(ev.text);
                         Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
                     case "providerError":
-                        if(mode=="chat" && pendingText!=null){
+                        if((mode=="chat" || mode=="media") && pendingText!=null){
                             pendingText.Text=ev.text;
                             pendingText=null;
                             feed.ScrollToEnd();

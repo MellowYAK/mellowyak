@@ -124,7 +124,68 @@ sealed partial class Yak {
     }
     readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
     readonly CheckBox askCloud=Option("cloud.ask");
+    readonly CheckBox shareResults=Option("bridge.share");
+    readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
+    string mediaData="",mediaMime="";
+    void BridgeConfig(bool copy){
+        try{
+            var root=System.IO.Path.Combine(home,"MCP");
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(root,"Workspace"));
+            var path=System.IO.Path.Combine(root,"servers.json");
+            if(!System.IO.File.Exists(path))System.IO.File.WriteAllText(path,"{\"servers\":{},\"models\":{}}");
+            if(copy){
+                var python=PythonPath();
+                if(!System.IO.File.Exists(python)){status.Text=L("ui.choose_trusted_python_3_12");return;}
+                var script=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"worker.py");
+                Clipboard.SetText(json.Serialize(new {mcpServers=new {HeyYak=new {command=python,args=new[]{"-I","-B","-u",script,"--mcp"}}}}));
+                status.Text=L("bridge.copied");
+            }else{
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    System.IO.Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+path+"\""){UseShellExecute=false});
+            }
+        }catch(Exception){status.Text=L("bridge.failed");}
+    }
+    void BridgeControls(){
+        var controls=new StackPanel();
+        var row=Row();
+        Add(row,L("bridge.copy"),delegate {BridgeConfig(true);});
+        Add(row,L("bridge.configure"),delegate {BridgeConfig(false);});
+        controls.Children.Add(row);
+        controls.Children.Add(shareResults);
+        controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});
+        controls.Children.Add(mediaServer);
+        var sendRow=Row();
+        Add(sendRow,L("bridge.send"),delegate {
+            if(child!=null || readOnlyMode.IsChecked==true || mediaServer.Text.Trim().Length==0 ||
+               (mediaData.Length==0 && photo.Length==0 && String.IsNullOrWhiteSpace(input.Text)) || document.Length>0){
+                status.Text=L("bridge.required");return;
+            }
+            Execute("media");
+        });
+        Add(sendRow,L("bridge.folder"),delegate {
+            try{
+                var folder=System.IO.Path.Combine(home,"MCP","Workspace");
+                System.IO.Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});
+            }catch(Exception){status.Text=L("bridge.failed");}
+        });
+        controls.Children.Add(sendRow);
+        settings.Children.Insert(0,new Expander {Header=L("bridge.title"),Content=controls});
+    }
+    bool ReviewCommand(string detail){
+        var dialog=new Window {Owner=this,Title=L("bridge.review"),Width=650,Height=460,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+        var body=new DockPanel {Margin=new Thickness(12)};
+        var notice=new TextBlock {Text=L("bridge.notice"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)};
+        DockPanel.SetDock(notice,Dock.Top);body.Children.Add(notice);
+        var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);body.Children.Add(buttons);
+        Add(buttons,L("bridge.cancel"),delegate {dialog.DialogResult=false;});
+        Add(buttons,L("bridge.run"),delegate {dialog.DialogResult=true;});
+        body.Children.Add(new TextBox {Text=detail,IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        dialog.Content=body;
+        return dialog.ShowDialog()==true;
+    }
     void Interaction(){
+        BridgeControls();
         var flag=System.IO.Path.Combine(home,"confirm-cloud.flag");
         askCloud.IsChecked=System.IO.File.Exists(flag);
         askCloud.Click+=delegate {
@@ -182,6 +243,7 @@ sealed partial class Yak {
         if(mode=="task" || (mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true)) fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
         if(mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true && (recentGoals.Count>0 || lastTarget.Length>0))fields+=", "+L("desk.recent");
+        if(mode=="chat" && shareResults.IsChecked==true)fields+=", "+L("bridge.results");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");
         if(memory.IsChecked==true) fields+=", "+L("provider.context");
         return MessageBox.Show(this,String.Format(L("provider.confirm"),provider.SelectedItem,fields),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;

@@ -22,22 +22,23 @@ def tr(key,*args):
 
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
 
-def request(port, route, data=None, session=None, timeout=65):
+def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-18"):
     if not 1 <= int(port) <= 65535:
         raise ValueError("port")
     headers = {"Content-Type":"application/json","Accept":"application/json, text/event-stream"}
     if session:
         headers["Mcp-Session-Id"] = session
-        headers["MCP-Protocol-Version"] = "2025-06-18"
+    if route=="/mcp" and data.get("method")!="initialize":
+        headers["MCP-Protocol-Version"]=protocol
     req = urllib.request.Request(f"http://127.0.0.1:{int(port)}{route}",
                                  None if data is None else json.dumps(data).encode(), headers)
     with http.open(req, timeout=timeout) as res:
         sid = res.headers.get("Mcp-Session-Id",session)
-        if res.status == 202:
+        if res.status in (202,204):
             return {}, sid
         if res.headers.get_content_type()=="text/event-stream":
             for _ in range(100):
-                line=res.readline(1048576)
+                line=res.readline(8388608)
                 if not line:
                     break
                 if line.startswith(b"data:"):
@@ -45,7 +46,7 @@ def request(port, route, data=None, session=None, timeout=65):
                     if obj.get("id")==data.get("id"):
                         return obj,sid
             raise ValueError("MCP response")
-        return json.loads(res.read(4194304)),sid
+        return json.loads(res.read(8388608 if route=="/mcp" else 4194304)),sid
 
 def db():
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
@@ -173,53 +174,604 @@ def screenshot(hwnd):
     im.convert("RGB").save(buf,"JPEG",quality=78)
     return base64.b64encode(buf.getvalue()).decode()
 
-def mcp(req,method,params,emit,read):
-    port=int(req['port'])
+
+"""Paged UTF-8 reads with bounded memory, regardless of source file size."""
+import hashlib
+
+
+def read_page(path,offset=0,chars=1500):
+    if offset<0 or not 1<=chars<=6000:raise ValueError('Invalid text page')
+    before=path.stat();total=0;parts=[];digest=hashlib.sha256()
+    with path.open('r',encoding='utf-8') as source:
+        while chunk:=source.read(65536):
+            digest.update(chunk.encode('utf-8'))
+            first=max(0,offset-total);last=min(len(chunk),offset+chars-total)
+            if first<last:parts.append(chunk[first:last])
+            total+=len(chunk)
+    after=path.stat()
+    if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+        raise ValueError('File changed during reading; obtain a fresh page')
+    content=''.join(parts);end=offset+len(content)
+    return {'path':str(path),'content':content,'offset':offset,
+            'next_offset':end if end<total else None,'total_characters':total,'sha256':digest.hexdigest()}
+
+
+
+# In-process tools and stdio share the same resource boundary.
+def workspace():
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"MCP"/"Workspace"
+    root.mkdir(parents=True,exist_ok=True)
+    if not root.is_absolute() or root.resolve()!=root:
+        raise ValueError("Workspace")
+    return root
+
+
+def scoped_file(value):
+    root=workspace()
+    if not isinstance(value,str) or ":" in value or Path(value).anchor or ".." in Path(value).parts or Path(value).is_reserved():
+        raise ValueError("Relative path required")
+    path=root/value
+    if not path.resolve().is_relative_to(root) or path.resolve()!=path:
+        raise ValueError("Outside workspace")
+    return path
+
+
+def spec(name,description,fields,required=()):
+    return dict(name=name,description=description,inputSchema=dict(type="object",properties={
+        k:dict(type=v) for k,v in fields.items()},required=list(required),additionalProperties=False))
+
+
+
+def local_models():
+    path=workspace().parent/"servers.json"
+    if not path.exists():
+        return {}
+    models=json.loads(path.read_text(encoding="utf-8-sig")).get("models",{})
+    return {alias:m for alias,m in models.items() if m.get("engine") in ("ollama","openai") and
+            isinstance(m.get("model"),str) and 1<=int(m.get("port",0))<=65535}
+
+
+def query_model(args):
+    config=local_models()[args["alias"]]
+    port=int(config["port"])
+    prompt=args["prompt"]
+    if len(prompt)>65536:
+        raise ValueError("Prompt length")
+    message=dict(role="user",content=prompt)
+    data=args.get("data")
+    if data:
+        mime=args["mimeType"]
+        if mime not in config.get("inputs",[]) or mime not in MEDIA.values() or len(base64.b64decode(data,validate=True))>4194304:
+            raise ValueError("Unsupported input")
+        if config["engine"]=="ollama":
+            if not mime.startswith("image/"):
+                raise ValueError("Image expected")
+            message["images"]=[data]
+        else:
+            if mime.startswith("image/"):
+                part=dict(type="image_url",image_url={"url":"data:"+mime+";base64,"+data})
+            elif mime in ("audio/wav","audio/mpeg"):
+                part=dict(type="input_audio",input_audio={"data":data,"format":"wav" if mime=="audio/wav" else "mp3"})
+            else:
+                raise ValueError("Audio format")
+            message["content"]=[dict(type="text",text=prompt),part]
+    body=dict(model=config["model"],messages=[message],stream=False)
+    if config["engine"]=="ollama":
+        reply=request(port,"/api/chat",body)[0]["message"]["content"]
+    else:
+        reply=request(port,"/v1/chat/completions",body)[0]["choices"][0]["message"]["content"]
+    if not isinstance(reply,str):
+        raise ValueError("Text reply required")
+    return {"content":[dict(type="text",text=reply)]}
+
+
+def builtin_tools(desktop=False):
+    items=[
+        spec("yak.list_files","List a directory relative to Yak MCP Workspace.",{"path":"string","offset":"integer"}),
+        spec("yak.read_file","Read a UTF-8 page in the workspace. Offset in characters.",{"path":"string","offset":"integer","chars":"integer"},["path"]),
+        spec("yak.read_media","Return an image or audio file from the workspace as an MCP content block.",{"path":"string"},["path"]),
+        spec("yak.create_file","Create a new UTF-8 workspace document without replacement.",{"path":"string","text":"string"},["path","text"]),
+        spec("yak.save_media","Save a new image or audio file from base64 in the workspace.",{"path":"string","data":"string","mimeType":"string"},["path","data","mimeType"])]
+    models=local_models()
+    if models:
+        model=spec("yak.model","Ask a configured local model using a prompt and optional base64 media.",{"alias":"string","prompt":"string","mimeType":"string","data":"string"},["alias","prompt"])
+        model["inputSchema"]["properties"]["alias"]["enum"]=list(models)
+        items.append(model)
+    if desktop:
+        items.extend([
+          spec("yak.list_windows","List visible application windows locally.",{}),
+          spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
+          spec("yak.run_shell","Propose one PowerShell or cmd command for the desktop user's review. No elevation. Use for general Windows tasks and compound queries.",{"shell":"string","command":"string","timeout":"integer"},["shell","command"])])
+    return {i["name"]:i for i in items}
+
+
+def validate_args(item,args):
+    schema=item["inputSchema"]
+    if not isinstance(args,dict) or not set(schema.get("required",[]))<=args.keys():
+        raise ValueError("Missing argument")
+    props=schema.get("properties",{})
+    if schema.get("additionalProperties") is False and not args.keys()<=props.keys():
+        raise ValueError("Unexpected argument")
+    for key,value in args.items():
+        prop=props.get(key,{})
+        typ=prop.get("type")
+        kinds={"string":str,"object":dict,"array":list,"boolean":bool,"integer":int,"number":(int,float)}
+        if isinstance(typ,str) and typ in kinds and (not isinstance(value,kinds[typ]) or typ in ("integer","number") and isinstance(value,bool)):
+            raise ValueError("Invalid type")
+        if "enum" in prop and value not in prop["enum"]:
+            raise ValueError("Invalid option")
+
+
+MEDIA={".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",
+       ".wav":"audio/wav",".mp3":"audio/mpeg",".ogg":"audio/ogg",".flac":"audio/flac"}
+
+
+def text_result(value):
+    return {"content":[{"type":"text","text":json.dumps(value,ensure_ascii=False)}]}
+
+
+def workspace_call(name,args):
+    validate_args(builtin_tools()[name],args)
+    if name=="yak.model":
+        return query_model(args)
+    path=scoped_file(args.get("path","."))
+    offset=args.get("offset",0)
+    if offset<0:
+        raise ValueError("Offset")
+    if name=="yak.list_files":
+        import itertools
+        rows=[p.name+("/" if p.is_dir() else "") for p in itertools.islice(path.iterdir(),offset,offset+101)]
+        return text_result(dict(entries=rows[:100],next_offset=offset+100 if len(rows)>100 else None))
+    if name=="yak.read_file":
+        if path.stat().st_size>16777216:
+            raise ValueError("File too large")
+        page=read_page(path,offset,args.get("chars",1500))
+        page["path"]=args["path"]
+        return text_result(page)
+    mime=MEDIA.get(path.suffix.lower())
+    if name=="yak.read_media":
+        if not mime or path.stat().st_size>4194304:
+            raise ValueError("Media")
+        return {"content":[dict(type=mime.split("/")[0],mimeType=mime,data=base64.b64encode(path.read_bytes()).decode())]}
+    if name=="yak.create_file":
+        if path.suffix.lower() not in {".txt",".json",".csv",".md",".log"}:
+            raise ValueError("Document type")
+        data=args["text"].encode()
+    else:
+        if not mime or mime!=args["mimeType"]:
+            raise ValueError("Media type")
+        data=base64.b64decode(args["data"],validate=True)
+    if len(data)>4194304:
+        raise ValueError("Payload too large")
+    with path.open("xb") as stream:
+        stream.write(data)
+    return text_result(dict(path=args["path"],bytes=len(data)))
+
+
+def bridges():
+    import re
+    path=workspace().parent/"servers.json"
+    if not path.exists():
+        return {}
+    configs=json.loads(path.read_text(encoding="utf-8-sig"))["servers"]
+    if not isinstance(configs,dict) or len(configs)>16:
+        raise ValueError("Servers")
+    for alias,entry in configs.items():
+        if not re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,30}",alias) or alias=="yak" or ("command" not in entry and not 1<=int(entry["port"])<=65535):
+            raise ValueError("Server")
+        if not isinstance(entry.get("publish",[]),list):
+            raise ValueError("Published tools")
+    return configs
+
+
+def allowed_name(name):
+    import re
+    return bool(re.fullmatch(r"[\w.-]{1,128}",name)) and not any(
+        s in name.lower().replace("-","_").replace(".","_") for s in ("guard","selfdevelop","self_develop","broker"))
+
+
+
+def desktop_tool(req,name,args):
+    if name=="yak.run_shell":
+        return run_command(args)
+    if name=="yak.list_windows":
+        import win32gui
+        import win32process
+        items=[]
+        def collect(h,_):
+            if win32gui.IsWindowVisible(h):
+                title=win32gui.GetWindowText(h)
+                pid=win32process.GetWindowThreadProcessId(h)[1]
+                if title and pid!=req["host"]:
+                    items.append(dict(title=title[:160],pid=pid))
+            return True
+        win32gui.EnumWindows(collect,None)
+        return text_result(items[:100])
+    if name=="yak.inspect_accessibility":
+        from pywinauto import Desktop
+        import __main__
+        target=__main__.resolve_target(req,args["target"])
+        if not target:
+            raise ValueError("Target")
+        window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
+        if (window.process_id(),window.window_text())!=target[1:3]:
+            raise ValueError("Changed")
+        return text_result(__main__.observe(window,1)[1])
+    raise ValueError("Tool")
+
+
+command_job=None
+
+
+def bind_children():
+    import win32job
+    import win32api
+    # Bind the disposable worker first so descendants cannot outlive Stop.
+    global command_job
+    if command_job is not None:
+        return
+    job=win32job.CreateJobObject(None,None)
+    key=win32job.JobObjectExtendedLimitInformation
+    limits=win32job.QueryInformationJobObject(job,key)
+    limits["BasicLimitInformation"]["LimitFlags"]|=win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    win32job.SetInformationJobObject(job,key,limits)
+    win32job.AssignProcessToJobObject(job,win32api.GetCurrentProcess())
+    command_job=job
+
+
+def run_command(args):
+    # Adapted from hub/development/commands.py and hub/shell_commands.py.
+    import tempfile
+    import subprocess
+    import ctypes
+    shell=args["shell"]
+    command=args["command"]
+    timeout=args.get("timeout",60)
+    if shell not in ("powershell","cmd") or not command.strip() or len(command)>20000 or "\x00" in command or not 1<=timeout<=90:
+        raise ValueError("Command")
+    if ctypes.windll.shell32.IsUserAnAdmin():
+        raise PermissionError("Run Hey Yak as a standard user")
+    bind_children()
+    system=Path(os.environ["SystemRoot"])/"System32"
+    with tempfile.TemporaryDirectory(dir=workspace().parent,ignore_cleanup_errors=True) as directory:
+        if shell=="powershell":
+            script=Path(directory)/"request.ps1"
+            script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new()\n"+command,encoding="utf-8-sig")
+            argv=[str(system/"WindowsPowerShell"/"v1.0"/"powershell.exe"),"-NoProfile","-NonInteractive","-File",str(script)]
+        else:
+            script=Path(directory)/"request.cmd"
+            script.write_text("@echo off\nchcp 65001 >nul\n"+command+"\n",encoding="utf-8")
+            argv=[str(system/"cmd.exe"),"/d","/c",script.name]
+        with tempfile.TemporaryFile() as output:
+            process=subprocess.Popen(argv,cwd=directory,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.STDOUT,
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+            try:
+                code=process.wait(timeout)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise
+            output.seek(0)
+            data=output.read(12001)
+            return text_result(dict(exit_code=code,output=data[:12000].decode("utf-8","replace"),truncated=len(data)>12000))
+
+
+
+class PipeClient:
+    # Only local owner-authored configuration can start an MCP program.
+    def __init__(self,entry):
+        import subprocess
+        import threading
+        import queue
+        exe=Path(entry["command"])
+        args=entry.get("args",[])
+        if not exe.is_absolute() or exe.drive.startswith("\\") or exe.suffix.lower()!=".exe" or not exe.is_file():
+            raise ValueError("Local executable")
+        if not isinstance(args,list) or not all(isinstance(a,str) for a in args) or "--mcp" in args and any(a.endswith("worker.py") for a in args):
+            raise ValueError("Arguments")
+        self.queue=queue.Queue(maxsize=32)
+        bind_children()
+        self.p=subprocess.Popen([str(exe)]+args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                                cwd=str(exe.parent),creationflags=subprocess.CREATE_NO_WINDOW)
+        def pump():
+            try:
+                while True:
+                    line=self.p.stdout.readline(8388609)
+                    if not line or len(line)>8388608:
+                        break
+                    self.queue.put(json.loads(line),timeout=2)
+            finally:
+                self.queue.put(None,timeout=2)
+        threading.Thread(target=pump,daemon=True).start()
+        import atexit
+        atexit.register(self.close)
+
+    def close(self):
+        if self.p.poll() is None:
+            try:
+                self.p.stdin.close()
+                self.p.wait(.6)
+            except Exception:
+                self.p.kill()
+
+    def send(self,payload):
+        self.p.stdin.write((json.dumps(payload,ensure_ascii=False)+"\n").encode())
+        self.p.stdin.flush()
+        if "id" not in payload:
+            return {}
+        end=time.monotonic()+(65 if payload["method"]=="tools/call" else 10)
+        while time.monotonic()<end:
+            reply=self.queue.get(timeout=max(.01,end-time.monotonic()))
+            if reply is None:
+                raise EOFError()
+            if "method" in reply and "id" in reply:
+                self.send_response(reply["id"])
+            elif reply.get("id")==payload["id"]:
+                return reply
+        raise TimeoutError()
+
+    def send_response(self,ident):
+        self.p.stdin.write((json.dumps(dict(jsonrpc="2.0",id=ident,error=dict(code=-32601,message="Unsupported")))+"\n").encode())
+        self.p.stdin.flush()
+
+
+def connection(entry):
+    pipe=PipeClient(entry) if "command" in entry else None
+    port=entry.get("port")
+    protocol="2025-06-18"
     def rpc(method,params,sid=None):
         payload=dict(jsonrpc="2.0",method=method,params=params)
         if not method.startswith("notifications/"):
             payload["id"]=uuid.uuid4().hex
-        reply,sid=request(port,"/mcp",payload,sid,20)
+        if pipe:
+            reply=pipe.send(payload)
+        else:
+            reply,sid=request(port,"/mcp",payload,sid,65 if method=="tools/call" else 6,protocol)
         if "id" in payload and (reply.get("id")!=payload["id"] or "error" in reply):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.31"}))
-    if init.get("protocolVersion")!="2025-06-18":
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.32"}))
+    if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
+    protocol=init["protocolVersion"]
     rpc("notifications/initialized",{},sid)
     available={}
     cursor=None
     visited=set()
-    for _ in range(8):
+    for _ in range(128):
         tools,_=rpc("tools/list",{"cursor":cursor} if cursor else {},sid)
         for item in tools["tools"]:
             name=item["name"]
             if not isinstance(name,str) or not name.isprintable() or name in available:
                 raise ValueError("Tool name")
-            available[name]=item.get("inputSchema",{})
+            available[name]=dict(name=name,description=str(item.get("description","")),inputSchema=item.get("inputSchema",{}))
         cursor=tools.get("nextCursor")
         if not cursor:
             break
         if cursor in visited:
             raise ValueError("Cursor")
         visited.add(cursor)
-    names=list(available)
+    if cursor:
+        raise ValueError("Catalog pagination limit")
+    def call(name,args):
+        validate_args(available[name],args)
+        result,_=rpc("tools/call",dict(name=name,arguments=args),sid)
+        return result
+    call.pipe=pipe
+    return available,call
+
+
+def remote_catalog(req=None,published=False):
+    entries=bridges()
+    if not published and req and str(req.get("port","")).isdigit() and not any(int(s.get("port",0))==int(req["port"]) for s in entries.values()):
+        entries[""]={"port":int(req["port"])}
+    output={}
+    for alias,entry in entries.items():
+        if published and not entry.get("publish"):
+            continue
+        try:
+            catalog,call=connection(entry)
+        except Exception:
+            if req is not None:
+                req.setdefault("_offline",[]).append(alias or str(entry["port"]))
+            continue
+        for name,item in catalog.items():
+            if not allowed_name(name) or published and name not in entry["publish"]:
+                continue
+            key=alias+"."+name if alias else name
+            if key.startswith("yak.") or key in output:
+                continue
+            output[key]=(dict(item,name=key),call,name)
+    return output
+
+
+def serve_stdio():
+    import sys
+    ready=False
+    initialized=False
+    remote={}
+    own=builtin_tools()
+    def send(obj):
+        sys.stdout.write(json.dumps(obj,ensure_ascii=False,separators=(",",":"))+"\n")
+        sys.stdout.flush()
+    for line in sys.stdin:
+        ident=None
+        error=-32700
+        try:
+            if len(line)>8388608:
+                raise ValueError()
+            msg=json.loads(line)
+            error=-32600
+            if not isinstance(msg,dict) or msg.get("jsonrpc")!="2.0":
+                raise ValueError()
+            method=msg.get("method")
+            if "id" not in msg:
+                if initialized and method=="notifications/initialized":
+                    ready=True
+                continue
+            ident=msg["id"]
+            params=msg.get("params",{})
+            error=-32602
+            if method=="initialize":
+                version=params.get("protocolVersion")
+                if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
+                    version="2025-06-18"
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.32"))
+                initialized=True
+                ready=False
+            elif method=="ping":
+                result={}
+            elif not ready:
+                error=-32002
+                raise ValueError()
+            elif method=="tools/list":
+                start=int(params.get("cursor",0))
+                if start<0:
+                    raise ValueError()
+                if not start:
+                    for closer in {row[1].pipe for row in remote.values() if row[1].pipe}:
+                        closer.close()
+                    remote=remote_catalog(published=True)
+                items=list(own.values())+[v[0] for v in remote.values()]
+                result={"tools":items[start:start+64]}
+                if start+64<len(items):
+                    result["nextCursor"]=str(start+64)
+            elif method=="tools/call":
+                name=params["name"]
+                args=params.get("arguments",{})
+                try:
+                    if name in own:
+                        result=workspace_call(name,args)
+                    else:
+                        if not remote:
+                            remote=remote_catalog(published=True)
+                        item,call,original=remote[name]
+                        if original not in bridges().get(name.split(".",1)[0],{}).get("publish",[]):
+                            raise PermissionError()
+                        result=call(original,args)
+                except Exception as exc:
+                    result=dict(isError=True,content=[dict(type="text",text=type(exc).__name__)])
+            else:
+                error=-32601
+                raise ValueError()
+            send(dict(jsonrpc="2.0",id=ident,result=result))
+        except Exception as exc:
+            send(dict(jsonrpc="2.0",id=ident,error=dict(code=error,message=type(exc).__name__)))
+
+
+def poll_task(result,catalog,name,emit):
+    # Acknowledgement of an asynchronous call is not proof of completion.
+    prefix,sep,method=name.rpartition(".")
+    wait=(prefix+sep)+"wait_task"
+    if method not in {"submit_task","direct_command","direct_action","resume_task"} or wait not in catalog:
+        return result
+    _,call,original=catalog[wait]
+    task=None
+    for attempt in range(16):
+        if result.get("isError"):
+            return result
+        data=result.get("structuredContent")
+        if not isinstance(data,dict):
+            try:
+                data=json.loads(result["content"][0]["text"])
+            except (ValueError,IndexError,TypeError,KeyError):
+                return result
+        if not isinstance(data,dict):
+            return result
+        status=data.get("status",data)
+        if not isinstance(status,dict):
+            status=data
+        task=task or data.get("task_id") or status.get("task_id")
+        execution=status.get("execution") or {}
+        phase=status.get("state") or data.get("state")
+        if not isinstance(task,str) or not task or not isinstance(execution,dict):
+            return result
+        if phase in {"complete","completed","failed","cancelled","blocked","stopped","awaiting_review","paused"}:
+            return result
+        if execution.get("needs_poll") is not True and (attempt or phase not in {"running","queued","pending"}):
+            return result
+        emit("toolStep",wait+" · "+task[:48])
+        result=call(original,{"task_id":task})
+    return text_result(dict(task_id=task,state="unverified"))
+
+
+def media_result(result):
+    parts=[]
+    for block in result.get("content",[]):
+        if block.get("type") in ("image","audio"):
+            mime=block.get("mimeType")
+            ext=next((key for key,value in MEDIA.items() if value==mime),None)
+            if not ext:
+                parts.append(tr("bridge.format"))
+                continue
+            filename=uuid.uuid4().hex+ext
+            workspace_call("yak.save_media",dict(path=filename,data=block["data"],mimeType=mime))
+            parts.append(tr("bridge.saved",str(workspace()/filename)))
+        elif block.get("type")=="text":
+            parts.append(block.get("text","")[:6000])
+    if not parts:
+        parts.append(json.dumps(result.get("structuredContent",{}),ensure_ascii=False)[:6000])
+    return "\n".join(parts)[:16000]
+
+
+def capabilities(req):
+    if "_catalog" not in req:
+        remote=remote_catalog(req) if req.get("agentTools") or req["mode"] in ("tools","call","media") else {}
+        req["_catalog"]={name:(item,None,name) for name,item in builtin_tools(True).items()}
+        req["_catalog"].update(remote)
+    return req["_catalog"]
+
+
+def mcp(req,method,params,emit,read):
+    catalog=capabilities(req)
     if method=="list":
-        return "\n\n".join(name+"\n"+json.dumps(schema,ensure_ascii=False)[:1200] for name,schema in available.items())[:30000] or tr("tools.none")
-    if req["readOnly"] or params["name"] not in names or not isinstance(params["arguments"],dict):
-        raise ValueError("Tool unavailable")
-    detail=json.dumps(params,ensure_ascii=True,sort_keys=True)
+        lines=[name+" "+item[0]["description"][:120] for name,item in catalog.items()]
+        if req["mode"]=="chat" and sum(map(len,lines))>24000:
+            lines=list(catalog)
+        if req.get("_offline"):
+            lines.append(tr("bridge.offline",", ".join(req["_offline"])))
+        return "\n".join(lines)
+    name=params["name"]
+    item,call,original=catalog[name]
+    if method=="describe":
+        return item
+    args=params["arguments"]
+    if req["readOnly"]:
+        raise ValueError("Read only")
+    validate_args(item,args)
     token=uuid.uuid4().hex
-    emit("confirm",f"127.0.0.1:{port}/mcp · "+tr("tools.call")+"\n"+detail,token)
-    if read()!={"approve":token}:
-        raise ValueError("Approval")
-    log_effect(token,"MCP","unknown")
-    emit("dispatch",tr("action.MCP"))
-    result,_=rpc("tools/call",params,sid)
-    log_effect(token,"MCP","server error" if result.get("isError") else "server replied")
-    emit("receipt","MCP")
-    return json.dumps(result,ensure_ascii=False)[:5000]
+    review=name=="yak.run_shell"
+    if call or review or name in ("yak.create_file","yak.save_media","yak.model"):
+        detail=json.dumps(args,ensure_ascii=False,indent=2)
+        if review:
+            detail=name+"\n"+args["shell"]+"\n"+args["command"]
+        elif req["mode"]=="media":
+            detail=name+"\n"+req["goal"][:500]+"\n"+req.get("mediaMime","")
+        else:
+            detail=name+"\n"+detail[:5000]
+        emit("commandReview" if review else "confirm",detail,token)
+        if read()!={"approve":token}:
+            raise ValueError("Approval")
+        log_effect(token,"MCP","unknown")
+        emit("dispatch",tr("action.MCP"))
+    if call:
+        result=call(original,args)
+        result=poll_task(result,catalog,name,emit)
+    elif name in builtin_tools():
+        result=workspace_call(name,args)
+    else:
+        result=desktop_tool(req,name,args)
+    if call or review or name in ("yak.create_file","yak.save_media","yak.model"):
+        log_effect(token,"MCP","server error" if result.get("isError") else "server replied")
+        emit("receipt","MCP")
+    if result.get("isError"):
+        raise RuntimeError("Tool error")
+    if name=="yak.run_shell":
+        report=json.loads(result["content"][0]["text"])
+        return tr("bridge.exit",report["exit_code"])+"\n"+report["output"]+("\n"+tr("bridge.truncated") if report["truncated"] else "")
+    return media_result(result)
+
 
 def utility(req,emit,read):
     mode=req["mode"]

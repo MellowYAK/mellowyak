@@ -135,7 +135,7 @@ sealed partial class Yak {
             StoreProviderKey(id,secret.Password);status.Text=L("chat.stored");
         }catch(Exception){status.Text=L("chat.keyError");}
     }
-    void Detach(){document=photo=fileLabel.Text="";}
+    void Detach(){mediaMime=mediaData=document=photo=fileLabel.Text="";}
     void Attach(string path){
         if(child!=null || showingSetup || speech!=null || openingMic)return;
         Open();Detach();
@@ -161,6 +161,9 @@ sealed partial class Yak {
                         photo=Convert.ToBase64String(mem.ToArray());
                     }
                 }
+            }else if(ext==".wav" || ext==".mp3" || ext==".ogg" || ext==".flac"){
+                mediaMime=ext==".mp3"?"audio/mpeg":"audio/"+ext.Substring(1);
+                mediaData=Convert.ToBase64String(File.ReadAllBytes(path));
             }else throw new InvalidDataException();
             fileLabel.Text=info.Name; windows.SelectedIndex=-1;status.Text=L("chat.attached");
         }catch(Exception){Detach();status.Text=L("chat.badFile");}
@@ -334,7 +337,7 @@ sealed partial class Yak {
         Add(bar,L("chat.new"),NewChat);
         Add(bar,L("chat.attach"),delegate {
             if(child!=null)return;
-            var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("chat.files")+"|*.txt;*.md;*.csv;*.json;*.png;*.jpg;*.jpeg"};
+            var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("chat.files")+"|*.txt;*.md;*.csv;*.json;*.png;*.jpg;*.jpeg;*.wav;*.mp3;*.ogg;*.flac"};
             if(pick.ShowDialog(this)==true)Attach(pick.FileName);
         });
         bar.Children.Add(fileLabel);Add(bar,L("chat.detach"),delegate {if(child==null)Detach();});
