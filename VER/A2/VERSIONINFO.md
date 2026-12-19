@@ -1,5 +1,9 @@
 # A2 — Model coordination and shell
 
+## Alpha 83 · 2026-12-19 · Tracking eye blink
+
+Goal: blink the animated eyes without reverting to the old dark artwork. Base: alpha.82, 432bfc1. Motion.cs uses per-eye vertical transforms for a short single or double blink. Compiler and owner runtime acceptance pending.
+
 ## Alpha 82 · 2026-12-19 · Eye tracking on hover
 
 Goal: preserve pointer gaze over yak, chat, and settings while suppressing the curious mouth. Base: alpha.81, 2ad1f6d. Motion.cs separates these states. Compiler and owner runtime acceptance pending.

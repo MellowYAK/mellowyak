@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha 83 · 2026-12-19 · Blinking tracking eyes
+
+Goal: add eyelid motion to the illustrated gaze layer. Base: alpha.82, 432bfc1. Motion.cs and version records updated. Windows build and owner acceptance pending.
+
 ## Alpha 82 · 2026-12-19 · Persistent gaze during interaction
 
 Goal: keep illustrated eye tracking visible when hovering over the yak; reset only the curious mouth. Base: alpha.81, 2ad1f6d. Motion.cs and version records updated. Windows build and owner acceptance pending.

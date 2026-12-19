@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.82
+# Hey Yak · Windows companion · 0.1.0-alpha.83
+
+## Alpha 83 · 2026-12-19 · Blinking tracking eyes
+
+The illustrated tracking eyes now blink periodically, including a brief occasional second blink. The eyelid motion applies to the same eye layer that follows the pointer. Owner runtime acceptance remains pending.
 
 ## Alpha 82 · 2026-12-19 · Persistent eye tracking
 

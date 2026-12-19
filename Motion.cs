@@ -19,6 +19,7 @@ sealed partial class Yak {
     readonly Canvas gazeEyes=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false};
     readonly Canvas wowMouth=new Canvas {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false,Opacity=0};
     readonly TranslateTransform[] pupilShift={new TranslateTransform(),new TranslateTransform()};
+    readonly ScaleTransform[] eyeBlink={new ScaleTransform(1,1),new ScaleTransform(1,1)};
     Window animationLab;
     Grid animationStage;
     ComboBox labPose;
@@ -141,7 +142,7 @@ sealed partial class Yak {
             double x=i==0?68:95;
             var cover=new Ellipse {Width=19,Height=21,Fill=new RadialGradientBrush((Color)ColorConverter.ConvertFromString("#F8D4AA"),Colors.Transparent){RadiusX=.5,RadiusY=.5}};
             Place(cover,x-3,46);gazeEyes.Children.Add(cover);
-            var eye=new Canvas {Width=13,Height=16,Clip=new EllipseGeometry(new Rect(0,0,13,16))};
+            var eye=new Canvas {Width=13,Height=16,Clip=new EllipseGeometry(new Rect(0,0,13,16)),RenderTransform=eyeBlink[i],RenderTransformOrigin=new Point(.5,.5)};
             eye.Children.Add(new Ellipse {Width=13,Height=16,Fill=Ink("#FFFDF6"),Stroke=Ink("#5C3827"),StrokeThickness=1.1});
             var iris=new Ellipse {Width=7,Height=9,Fill=Ink("#74401F"),Stroke=Ink("#2A1C19"),StrokeThickness=.8,RenderTransform=pupilShift[i]};
             Place(iris,3,3);eye.Children.Add(iris);
@@ -280,9 +281,12 @@ sealed partial class Yak {
         int illustratedPose=asleep?7:shownMood==Mood.Happy?4:shownMood==Mood.Think || shownMood==Mood.Work || shownMood==Mood.Ask?5:shownMood==Mood.Sigh || shownMood==Mood.Halt?6:0;
         pet.Source=classic.IsChecked==true?frames[index]:desktopYakFrames[illustratedPose];
         double syllable=speakingNow?Math.Max(0,1-(now-syllableAt)/190.0):0;
-        bool blink=rest && !asleep && now%4700<160;
+        long blinkPhase=now%5300;
+        double closure=blinkPhase<180?Math.Sin(Math.PI*blinkPhase/180.0):blinkPhase>=270 && blinkPhase<390 && now/5300%3==1?Math.Sin(Math.PI*(blinkPhase-270)/120.0):0;
+        bool blink=rest && !asleep && closure>.5;
         bool illustrated=classic.IsChecked!=true && !asleep;
-        petEyes.Opacity=illustrated && blink?1:0;
+        for(int i=0;i<eyeBlink.Length;i++)eyeBlink[i].ScaleY=1-.94*closure;
+        petEyes.Opacity=illustrated && blink && gazeEyes.Visibility!=Visibility.Visible?1:0;
         bool surprised=illustrated && rest && (!manualGaze && wondering || manualGaze && labMouth!=null && labMouth.IsChecked==true);
         petMouth.Opacity=0;
         wowMouth.Opacity=surprised?1:0;
