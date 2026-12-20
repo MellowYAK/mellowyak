@@ -2169,6 +2169,7 @@ EXTRA={
  "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
  "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
+ "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
  "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
@@ -2554,6 +2555,47 @@ def serialized_input(fn):
         try:return fn(*args,**kwargs)
         finally:_physical_input_lock.release()
     return run
+
+@serialized_input
+def pointer_move(a,req):
+    import __main__ as host,win32api,win32gui,ctypes
+    host.session_gate()
+    relative="dx" in a or "dy" in a
+    absolute="x" in a or "y" in a
+    if relative==absolute:raise ValueError("Choose relative or absolute pointer position")
+    start=win32api.GetCursorPos()
+    if relative:
+        if "dx" not in a or "dy" not in a:raise ValueError("Both offsets required")
+        end=(start[0]+a["dx"],start[1]+a["dy"])
+    else:
+        if "x" not in a or "y" not in a:raise ValueError("Both coordinates required")
+        end=(a["x"],a["y"])
+    monitors=[r for _,_,r in win32api.EnumDisplayMonitors()]
+    if not any(l<=end[0]<r and t<=end[1]<b for l,t,r,b in monitors):raise ValueError("Pointer target outside displays")
+    distance=((end[0]-start[0])**2+(end[1]-start[1])**2)**.5
+    duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
+    if not 0<=duration<=2000:raise ValueError("Movement duration")
+    u=ctypes.windll.user32
+    foreground=win32gui.GetForegroundWindow()
+    last=start
+    began=time.monotonic()
+    while True:
+        host.session_gate()
+        if win32gui.GetForegroundWindow()!=foreground or win32api.GetCursorPos()!=last:
+            raise InterruptedError("User or foreground changed")
+        if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
+            raise InterruptedError("User input")
+        fraction=1.0 if duration==0 else min(1.0,(time.monotonic()-began)/(duration/1000.0))
+        eased=fraction*fraction*(3-2*fraction)
+        pos=tuple(round(p+(q-p)*eased) for p,q in zip(start,end))
+        if pos!=last:
+            if not any(l<=pos[0]<r and t<=pos[1]<b for l,t,r,b in monitors):raise InterruptedError("Pointer path outside displays")
+            win32api.SetCursorPos(pos)
+            last=win32api.GetCursorPos()
+            if last!=pos:raise InterruptedError("Cursor position changed or clipped")
+        if fraction>=1:break
+        time.sleep(.015)
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(last),verified=last==end)
 
 @serialized_input
 def physical_input(a,req):
@@ -3047,6 +3089,7 @@ def verify_native(key,a,row):
         diagnostic("native_verification",tool="yak."+key,failed=row["verified"] is not True)
 
 def extra_call(key,a,req):
+    if key=="pointer_move":return pointer_move(a,req)
     if key=="skill_catalog":return family_tools(a,req)
     if key=="directory_rank":return rank_entries(a)
     if key=="surface_locate":return locate_region(a,req)
@@ -3722,6 +3765,8 @@ def native_preview(name,a,req):
     elif key=="driver_install":
         preview["sha256"]=file_digest(native_path(a["path"]))
         if preview["sha256"]!=a["sha256"]:raise ValueError("Driver digest")
+    elif key=="pointer_move":
+        if req.get("mode")=="chat" and not req.get("active"):raise PermissionError("Active input required")
     elif key in {"surface_input","surface_locate"}:
         if key=="surface_input" and req.get("mode")=="chat" and not req.get("active"):
             raise PermissionError("Active input required")
@@ -5488,7 +5533,7 @@ def mcp(req,method,params,emit,read):
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))
                 if name=="yak.port_list" and any(t.isdigit() and 0<int(t)<=65535 for t in words if len(t)<=5 and t.isascii()):
                     terms.update(words)
-                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows"},len(terms&words),name.startswith("yak."))
+                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.pointer_move"},len(terms&words),name.startswith("yak."))
             lines=[]
             # Text-only models can discover upstream capabilities without native tool calls.
             upstream=[k for k,v in catalog.items() if v[1] is not None]

@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 112 · Direct desktop pointer movement
+
+Goal: allow an initial ordinary user request to move the real mouse without selecting an application window. Base: alpha.111, b489e30f. runtime_yak.py registers the reviewed system tool yak.pointer_move, which moves to explicit physical screen coordinates or by a stated pixel offset across actual monitor geometry. It moves locally with bounded interpolation, checks the interactive desktop, foreground, user input and cursor takeover during movement, and reports actual final position. The chat tool list includes it and worker.py directs the planner to use it for explicit coordinate or distance requests. Existing read-only, action policy and active-input settings remain applicable. This tool only moves the pointer; it does not click or infer visual targets.
+
+The owner requires general accessible desktop operation without preparing a target window: for example, opening Start and navigating it, or opening Paint and drawing a cat. These end-to-end scenarios are not implemented or verified by this change. Desktop observation, identifying changing controls, grounded click/drag plans, continuous feedback, action cancellation and verification remain open. No functional, synthetic or visual tests were requested. Compiler build and Git publication, installation and owner acceptance are separate facts; see delivery for actual evidence. Next: provide observation-scoped desktop targets and grounded mouse actions across changing windows.
+
+
 ## Alpha 111 · Mouse targeting and scrolling foundation
 
 Goal: prioritize natural control of the real Windows pointer. Base: alpha.110, ea5b664e. runtime_yak.py adds window, native capture-image, desktop screen and normalized coordinate forms to surface_input; all still resolve and validate inside the observed target window. Vertical and horizontal wheel ticks are sent in individually guarded steps with a bounded configurable interval. The existing visual locator now hashes only the identity and frame fields originally used by surface(), excluding later cursor and capture metadata, and checks the frame rather than cursor metadata when testing freshness. This corrects a source-level integration defect introduced in alpha.108; no runtime diagnosis is claimed. Dispatch remains distinct from confirmed application effects.
