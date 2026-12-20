@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.134
+# Hey Yak · Windows companion · 0.1.0-alpha.135
+
+## Alpha 135 · Observed verification frame hints
+
+Goal: begin a concrete accessible user-directed verification workflow. Base: alpha.134, a11a49a6. BrowserLane.inspect in runtime_yak.py now returns bounded hints for visible embedded frames whose title, name or URL suggests a verification challenge. Hints are observations, can be wrong, do not include tokens or claim a challenge passed, and explicitly mark detection incomplete. Existing planner instructions request accessible user direction before acting and observation of the service response.
+
+This is only a first detection step in the managed browser. It does not provide comprehensive challenge identification, accessible cross-frame input, reliable voice consent/resume, arbitrary browser support, automatic completion or proof of site acceptance. Those are required to fulfill the product goal. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: implement a persistent accessible pending challenge state bound to an observed target and user instruction, then reobserve the actual response without replaying uncertain actions.
+
 
 ## Alpha 134 · Consistent assistive model context
 

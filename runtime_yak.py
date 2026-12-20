@@ -4767,7 +4767,19 @@ class BrowserLane:
         if page.url!=url:
             self.refs={}
             raise ValueError("Page changed")
-        return dict(tab=self.current,url=public_url(url),controls=rows,text=text,next_offset=stop if stop<total else None)
+        import re
+        indicators=[]
+        for frame in page.frames[1:31]:
+            try:
+                element=frame.frame_element()
+                if not element.is_visible():continue
+                title=(element.get_attribute("title") or "")[:160]
+                hint=" ".join((title,frame.name or "",frame.url or ""))
+                if re.search(r"captcha|recaptcha|hcaptcha|turnstile|verification|verify",hint,re.I):
+                    indicators.append(dict(kind="possible_verification_frame",title=title))
+            except Exception:
+                continue
+        return dict(tab=self.current,url=public_url(url),controls=rows,text=text,next_offset=stop if stop<total else None,verification_indicators=indicators,verification_detection_complete=False)
 
     def checked(self,ref):
         page,url,el,desc,stamp=self.refs[ref]
