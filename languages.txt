@@ -133,6 +133,8 @@ provider.image|window screenshots|снимки окна
 provider.context|recent conversations|последние диалоги
 provider.local_only|This control requires a local engine.|Эта функция доступна для локальных моделей.
 mode.silent|Silent · no pointer input|Тихий режим · без мыши
+desktop.fast_moved|The pointer reached the requested position.|Указатель достиг заданного положения.
+desktop.fast_unverified|I could not confirm the pointer movement. Please check the current position before trying again.|Не удалось подтвердить движение указателя. Проверьте его положение перед повтором.
 mode.active|Active · mouse and keyboard|Активный режим · мышь и клавиатура
 mode.warn|Active input · Ctrl+Alt+Esc stops|Активный ввод · Ctrl+Alt+Esc для остановки
 mode.unavailable|Active mode requires the emergency shortcut.|Активному режиму нужна комбинация остановки.

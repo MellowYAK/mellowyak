@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 150 · Narrow local pointer routing
+
+Goal: begin the desktop-inspired desktop responsiveness work from alpha.149 fbbef4a. worker.py recognizes only a complete, explicit English or Hebrew relative pointer movement expressed as a direction and a bounded pixel count. In active chat mode it dispatches through the existing yak.pointer_move MCP policy and native executor, records elapsed time and verified status without logging content, and reports only the measured receipt. Other requests retain the existing general agent. No uncertain action is replayed. languages.txt adds localized result messages. The recognition is deliberately limited and does not implement keyboard fast routing, the unified observation planner, streamed actions, or the requested provider and capture optimization. These are the next implementation work; no speed improvement is claimed without measurements.
+
+Functional, visual and synthetic tests were not run per owner instruction. Build, publication, installation and owner acceptance are separate. Preserve all existing input settings and the paused accessible-verification handoff.
+
+
 ## Alpha 149 · Application context and actionable input failure
 
 The owner supplied cumulative support archives from one conversation: the Hebrew request reached app_find but failed later at tool argument validation; the English request launched a saved application, while later current-window requests failed to bind a target. One direct mouse request found and observed a control but was stopped before dispatch because active input was off. This evidence does not establish that Hebrew itself or model context was the sole cause.

@@ -2054,6 +2054,28 @@ def core_loop():
 def run(req):
     from urllib.error import HTTPError
     rt.strings=req["strings"]
+    # A deliberately narrow local route: only an entire explicit pixel movement.
+    # All other requests continue through the ordinary agent and its context.
+    if (req.get("mode")=="chat" and req.get("active") and not req.get("readOnly")
+            and not req.get("_planOnly") and not req.get("photo") and not req.get("document")):
+        import re
+        goal=str(req.get("goal","")).strip().casefold()
+        match=re.fullmatch(r"(?:move (?:the )?(?:mouse|cursor)|הזז את העכבר|תזיז את העכבר)\s+(left|right|up|down|שמאלה|ימינה|למעלה|למטה)\s+(\d{1,4})\s*(?:pixels?|פיקסלים?)[.!]?",goal)
+        if match and 0<int(match[2])<=2000:
+            direction=match[1]
+            n=int(match[2])
+            dx=(-n if direction in ("left","שמאלה") else n if direction in ("right","ימינה") else 0)
+            dy=(-n if direction in ("up","למעלה") else n if direction in ("down","למטה") else 0)
+            began=time.monotonic()
+            try:
+                rt.mcp(req,"call",{"name":"yak.pointer_move","arguments":{"dx":dx,"dy":dy}},emit,read)
+                receipt=req.get("_native_receipt") or {}
+                rt.diagnostic("desktop_fast_route",duration_ms=round((time.monotonic()-began)*1000),verified=receipt.get("verified") is True)
+                emit("answer",rt.tr("desktop.fast_moved") if receipt.get("verified") is True else rt.tr("desktop.fast_unverified"))
+            except Exception as exc:
+                rt.diagnostic("desktop_fast_route_failed",type=type(exc).__name__,duration_ms=round((time.monotonic()-began)*1000))
+                emit("providerError",rt.tr("desktop.fast_unverified"))
+            return
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re
         command=re.sub(r"[.!?،,]+$","",str(req.get("goal","")).strip().casefold()).strip()
