@@ -517,9 +517,9 @@ def installed(name,goal):
     if not name.strip() or name.casefold() not in goal.casefold():
         raise ValueError()
     found=set()
-    for view in (winreg.KEY_WOW64_64KEY,winreg.KEY_WOW64_32KEY):
+    for hive,view in ((winreg.HKEY_CURRENT_USER,winreg.KEY_WOW64_64KEY),(winreg.HKEY_CURRENT_USER,winreg.KEY_WOW64_32KEY),(winreg.HKEY_LOCAL_MACHINE,winreg.KEY_WOW64_64KEY),(winreg.HKEY_LOCAL_MACHINE,winreg.KEY_WOW64_32KEY)):
         try:
-            apps=winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths",0,winreg.KEY_READ|view)
+            apps=winreg.OpenKey(hive,r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths",0,winreg.KEY_READ|view)
         except OSError:
             continue
         with apps:
@@ -1482,6 +1482,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
                 check=("yak.path_info",{"path":a.get("destination",a.get("path"))})
             elif name=="yak.surface_input":
                 check=("yak.surface_observe",{"target":a["target"]})
+            elif name=="yak.app_open" or (name=="yak.saved_app" and a.get("action")=="open"):
+                check=("yak.list_windows",{})
             elif name=="yak.service_bundle_control":
                 check=("yak.service_bundle_status",{"target":a.get("target","standard"),"bundle":a["bundle"]})
             elif name in ("yak.control_action","yak.window_new_document"):

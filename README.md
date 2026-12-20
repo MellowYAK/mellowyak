@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.122
+# Hey Yak · Windows companion · 0.1.0-alpha.123
+
+## Alpha 123 · General application discovery continuity
+
+Goal: support the owner's independent acceptance using an arbitrary installed application, including one not previously launched. Base: alpha.122, c2a9d1d1. worker.py extends exact App Paths lookup to both the current-user and machine registry hives, preserving unique executable validation. After app_open or saved_app open, the planner schedules a fresh window-list observation instead of treating discovery or dispatch as task completion. No ports are required for installed applications.
+
+This does not cover all installed-app formats, package identities, shortcuts, inaccessible windows or guarantee the requested process is visible or remains open. The accessible usage analytics UI and complete cost attribution remain open. No functional, synthetic or visual tests were requested. Build and Git publication, installation and owner acceptance remain separate. Next: owner evaluates independently selected applications and provides a support trace if needed.
+
 
 ## Alpha 122 · Conversation usage support summary
 
