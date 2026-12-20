@@ -1,3 +1,7 @@
+## Alpha.173 execution reliability
+
+Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
+
 # Hey Yak desktop roadmap
 
 ## Scope and delivery

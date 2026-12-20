@@ -396,7 +396,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.172",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.173",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -1082,7 +1082,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.172",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.173",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -5679,12 +5679,26 @@ def upload_control(page,label):
 
 def present_user_window(hwnd,binding):
     import __main__ as host,win32gui,win32con,ctypes
+    started=time.monotonic()
+    def confirmed():
+        # Foreground changes can be asynchronous. Wait only while the bound
+        # window remains valid, and stop immediately on cancellation.
+        deadline=time.monotonic()+.35
+        while True:
+            host.session_gate()
+            if win32gui.GetForegroundWindow()==hwnd and not win32gui.IsIconic(hwnd):
+                host.check_identity(binding)
+                return True
+            if time.monotonic()>=deadline:
+                host.check_identity(binding)
+                return False
+            time.sleep(.025)
     host.session_gate()
     host.check_identity(binding)
     if win32gui.IsIconic(hwnd):win32gui.ShowWindow(hwnd,win32con.SW_RESTORE)
     try:win32gui.SetForegroundWindow(hwnd)
     except Exception:pass
-    if win32gui.GetForegroundWindow()!=hwnd:
+    if not confirmed():
         from ctypes import wintypes as w
         u=ctypes.WinDLL("user32",use_last_error=True)
         k=ctypes.WinDLL("kernel32",use_last_error=True)
@@ -5704,8 +5718,9 @@ def present_user_window(hwnd,binding):
             except Exception:pass
         finally:
             if attached:u.AttachThreadInput(current,thread,False)
-    host.check_identity(binding)
-    return win32gui.GetForegroundWindow()==hwnd
+    result=confirmed()
+    diagnostic("foreground_activation",confirmed=result,duration_ms=int((time.monotonic()-started)*1000))
+    return result
 
 @measured("native_call")
 def native_call(key,a,req):
@@ -5722,7 +5737,8 @@ def native_call(key,a,req):
         else:
             if operation=="maximize":win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
             elif operation=="restore":win32gui.ShowWindow(target[0],win32con.SW_RESTORE)
-            present_user_window(target[0],target[4])
+            if not present_user_window(target[0],target[4]):
+                raise NativeExecutionError("focus_unconfirmed","focus_prepare")
         host.check_identity(target[4])
         return dict(dispatched=True,operation=operation,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
                     visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(window_is_maximized(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
@@ -7095,7 +7111,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.172"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.173"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -7435,7 +7451,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.172"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.173"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -7481,7 +7497,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.172"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.173"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -7536,7 +7552,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.172"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.173"))
                 initialized=True
                 ready=False
             elif method=="ping":

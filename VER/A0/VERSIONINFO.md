@@ -1,3 +1,7 @@
+## Alpha.173 execution reliability
+
+Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
+
 # A0 — Windows accessibility and target fencing
 
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A0, not a new stage number. Base: alpha.32.

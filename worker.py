@@ -1383,7 +1383,9 @@ def planned_chat(req,messages,schema=None):
         if isinstance(exc,URLError) and not isinstance(exc.reason,TimeoutError):raise
         raise rt.PlanningExpired() from exc
     finally:
-        budget["remaining"]-=time.monotonic()-budget["start"]
+        elapsed=time.monotonic()-budget["start"]
+        budget["remaining"]-=elapsed
+        rt.diagnostic("model_latency",duration_ms=int(elapsed*1000),attempt=budget["calls"])
         rt.diagnostic("planning_time",remaining_ms=max(0,int(1000*budget["remaining"])),attempt=budget["calls"])
     if budget["remaining"]<=0:raise rt.PlanningExpired()
     return result
@@ -1794,6 +1796,9 @@ def run_tools(req,choice):
         req.pop("_last_shell_receipt",None)
         recovery=None
         dispatch_started=time.monotonic()
+        if not req.get("_first_dispatch_recorded"):
+            req["_first_dispatch_recorded"]=True
+            rt.diagnostic("first_dispatch",duration_ms=int((dispatch_started-started)*1000))
         if name.startswith("yak.") and name[4:] in rt.DESKTOP_AGENT_TOOLS:
             method=("accessibility" if name in ("yak.control_action","yak.control_list") else
                     "visual" if "visual" in name else "frame" if name=="yak.surface_input" else "window")
@@ -2455,6 +2460,8 @@ def dispatch_request(req):
         rt.trace("terminal",{"kind":"error","text":type(exc).__name__},True)
         raise
     finally:
+        rt.diagnostic("task_duration",duration_ms=int((time.monotonic()-task_started)*1000),
+                      model_calls=req.get("_planner",{}).get("calls",0))
         if req.get("_desktop_context_ready"):
             rt.diagnostic("visual_task",duration_ms=int((time.monotonic()-task_started)*1000))
         rt.set_agent_guard(None)
