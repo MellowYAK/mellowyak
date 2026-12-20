@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.130
+# Hey Yak · Windows companion · 0.1.0-alpha.131
+
+## Alpha 131 · Interaction capability awareness foundation
+
+Goal: support the owner's general request to choose efficient methods for the actual application, including browsers not controlled by the managed Playwright session. Base: alpha.130, 9f2bb868. runtime_yak.py registers interaction_capabilities, a read-only observation of the selected mode, managed browser availability, active physical input, local vision profile availability and, when a target resolves, bounded UI Automation availability and foreground state. It explicitly reports that whether the managed browser controls the requested target is unknown. worker.py instructs planning to select available methods for the actual target, use accessible controls or physical input in combined mode where browser automation is unavailable, respect exclusive modes, and use appropriate known shortcuts with postcondition observation rather than inventing them.
+
+This is discovery and planner guidance, not a complete automatic capability router, shortcut knowledge base or guarantee that Yandex or any other browser is connected to Playwright. The managed browser remains separate and Edge-specific. The exclusive automation mode is not comprehensively enforced for all input paths. Accessible challenge detection, user-directed completion and owner acceptance remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: complete mode enforcement and target-aware method routing and evaluate with owner-selected applications.
+
 
 ## Alpha 130 · Browser interaction preference foundation
 

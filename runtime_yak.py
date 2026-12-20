@@ -2245,6 +2245,7 @@ EXTRA={
  "desktop_observe":("system","Observe current desktop geometry and the accessible control at a screen point (x and y), or the pointer if omitted. Returns a short-lived target ref for a visible non-password control. Observe again after the desktop changes.","x:i y:i"),
  "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
  "desktop_snapshot":("system","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
+ "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
  "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
@@ -3321,6 +3322,24 @@ def verify_native(key,a,row):
         diagnostic("native_verification",tool="yak."+key,failed=row["verified"] is not True)
 
 def extra_call(key,a,req):
+    if key=="interaction_capabilities":
+        import __main__ as host,win32gui
+        host.session_gate()
+        mode=req.get("browserMode",0)
+        result=dict(browser_mode={0:"combined",1:"automation_only",2:"physical_only"}.get(mode,"unknown"),managed_browser_available=browser_lane is not None,managed_browser_controls_target="unknown",physical_input_enabled=bool(req.get("active")),visual_localization_available=bool([m for m in local_models().values() if m.get("engine") in ("ollama","openai") and "image/jpeg" in m.get("inputs",[])]))
+        if a.get("target"):
+            target=host.resolve_target(req,a["target"])
+            if not target:return dict(result,target_resolved=False)
+            host.check_identity(target[4])
+            result.update(target_resolved=True,foreground=win32gui.GetForegroundWindow()==target[0],visible=not win32gui.IsIconic(target[0]),uia="unknown")
+            try:
+                from pywinauto import Desktop
+                window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
+                _,rows=host.observe(window,1)
+                host.check_identity(target[4])
+                result.update(uia="available",uia_controls=len(rows))
+            except Exception:result["uia"]="unavailable_or_incomplete"
+        return result
     if key=="desktop_snapshot":return desktop_snapshot(a,req)
     if key=="desktop_find":return desktop_find(a,req)
     if key=="desktop_observe":return desktop_observe(a,req)
@@ -5903,7 +5922,7 @@ def mcp(req,method,params,emit,read):
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))
                 if name=="yak.port_list" and any(t.isdigit() and 0<int(t)<=65535 for t in words if len(t)<=5 and t.isascii()):
                     terms.update(words)
-                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.pointer_move","yak.desktop_find","yak.desktop_observe","yak.desktop_snapshot","yak.desktop_click"},len(terms&words),name.startswith("yak."))
+                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.interaction_capabilities","yak.pointer_move","yak.desktop_find","yak.desktop_observe","yak.desktop_snapshot","yak.desktop_click"},len(terms&words),name.startswith("yak."))
             lines=[]
             # Text-only models can discover upstream capabilities without native tool calls.
             upstream=[k for k,v in catalog.items() if v[1] is not None]
