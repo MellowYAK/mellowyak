@@ -152,19 +152,25 @@ def conversation_id(req):
         return None
     return uuid.UUID(raw).hex
 
-def save_pending_verification(req,description):
+def save_pending_verification(req,description,scope=None):
     conv=conversation_id(req)
     if not conv or not isinstance(description,str) or not description.strip() or len(description)>600:raise ValueError("Pending verification")
     with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS pending_verification_scope(conversation TEXT PRIMARY KEY, scope TEXT NOT NULL)")
         c.execute("INSERT OR REPLACE INTO pending_verification(conversation,goal,description,stamp) VALUES(?,?,?,?)",(conv,req.get("goal","")[:1000],description.strip(),time.time()))
+        c.execute("INSERT OR REPLACE INTO pending_verification_scope VALUES(?,?)",(conv,json.dumps(scope or {},ensure_ascii=False)))
 
 def pending_verification(req):
     conv=conversation_id(req)
     if not conv:return None
     with db() as c:
         row=c.execute("SELECT goal,description,stamp FROM pending_verification WHERE conversation=?",(conv,)).fetchone()
+        c.execute("CREATE TABLE IF NOT EXISTS pending_verification_scope(conversation TEXT PRIMARY KEY, scope TEXT NOT NULL)")
+        scoped=c.execute("SELECT scope FROM pending_verification_scope WHERE conversation=?",(conv,)).fetchone()
     if not row:return None
-    return dict(original_goal=row[0],description=row[1],age_seconds=max(0,int(time.time()-row[2])),requires_fresh_observation=True,authorization=False)
+    try:scope=json.loads(scoped[0]) if scoped else {}
+    except (ValueError,TypeError):scope={}
+    return dict(original_goal=row[0],description=row[1],scope=scope,age_seconds=max(0,int(time.time()-row[2])),requires_fresh_observation=True,authorization=False)
 
 def safe_record(value,secret=""):
     import re
@@ -2694,6 +2700,10 @@ def target_window_observe(a,req):
         hwnd=win32gui.GetForegroundWindow()
         if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1]==req.get("host"):raise ValueError("No external foreground window")
         binding=host.window_identity(hwnd)
+    elif a["target"].startswith("window:"):
+        record=req.get("_observed_windows",{}).get(a["target"])
+        if not record:raise ValueError("Window observation unavailable")
+        binding=record["binding"]
     else:
         target=host.resolve_target(req,a["target"])
         if not target:raise ValueError("Target unavailable or ambiguous")
@@ -3467,7 +3477,7 @@ def visual_region(a,req):
             token=uuid.uuid4().hex
             refs=req.setdefault("_blocking_visual_targets",{})
             refs.clear()
-            refs[token]=dict(binding=blocker_binding,rect=blocker_rect,region=abs_region,region_hash=blocker_hash,point=point,description=str(obj.get("description",""))[:500],expires=time.monotonic()+120)
+            refs[token]=dict(binding=blocker_binding,rect=blocker_rect,region=abs_region,region_hash=blocker_hash,point=point,description=str(obj.get("description",""))[:500],original_target=a["target"],expires=time.monotonic()+120)
             result.update(blocking_visual_ref=token,blocking_window_title=win32gui.GetWindowText(hit)[:200],expires_seconds=120)
         except Exception:
             result["blocking_visual_ref_unavailable"]=True

@@ -1235,6 +1235,21 @@ def compact_observations(req,observations):
         if budget<300:break
     return list(reversed(rows))
 
+def observation_recovery(name,args,req,error):
+    if not isinstance(error,ValueError) or not any(word in str(error).casefold() for word in ("expired","changed","stale","occluded")):return None
+    target=None
+    if name=="yak.surface_visual_target":target=req.get("_visual_targets",{}).get(args.get("ref"),{}).get("target")
+    elif name=="yak.blocking_visual_target":target=req.get("_blocking_visual_targets",{}).get(args.get("ref"),{}).get("original_target")
+    elif name in ("yak.surface_observe","yak.surface_visual_observe"):target=args.get("target")
+    if target:
+        next_tool="yak.target_window_observe" if str(target).startswith("window:") else "yak.surface_observe"
+        return dict(status="observation_changed",next_observation=dict(name=next_tool,arguments={"target":target}),instruction="Reobserve the same target; do not repeat any input. A changed window must be selected again.")
+    if name=="yak.browser_verification_observe":
+        return dict(status="observation_changed",next_observation=dict(name="yak.browser_inspect",arguments={"tab":args["tab"]} if args.get("tab") else {}),instruction="Reinspect the same managed tab; do not reuse an old frame reference.")
+    if name in ("yak.target_window_observe","yak.desktop_observe"):
+        return dict(status="observation_changed",instruction="The target must be freshly selected; do not reuse the stale reference.")
+    return None
+
 def visual_checkpoint(req,step_name):
     import base64,io,win32api,win32gui,win32process
     from PIL import ImageGrab
@@ -1406,7 +1421,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             # Any unknown effect, denied approval or policy is a hard stop; never replay it.
             if req.get("_shell_preflight_failed") or rt.unresolved() or isinstance(exc,PermissionError) or str(exc)=="Approval":
                 raise
-            result=type(exc).__name__+": "+str(exc)[:500]
+            recovery=observation_recovery(name,call["arguments"],req,exc)
+            result=json.dumps(recovery,ensure_ascii=False) if recovery else type(exc).__name__+": "+str(exc)[:500]
             failed=True
         else:
             receipt=req.get("_last_shell_receipt")
@@ -1539,7 +1555,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             packet["next_tool_schemas"]=[catalog[call["arguments"]["name"]][0]]
         emit("toolStep",rt.tr("agent.next"))
         choice=agent_json(req,follow,packet,next_valid)
-        if failed and req.get("searchMode","auto" if req.get("intentSearch") else "off") in ("auto","research") and "search_query" not in choice:
+        if failed and not (result.startswith('{') and '"observation_changed"' in result) and req.get("searchMode","auto" if req.get("intentSearch") else "off") in ("auto","research") and "search_query" not in choice:
             try:
                 query_packet={"tool":name,"failure":obs["result"][:1500],"available":packet["available"]}
                 query=agent_json(req,"Return JSON {search_query:string}. Create a generic technical troubleshooting query suited to the available programmatic tools. No machine names, paths, IDs, secrets or user data; no mouse/keyboard directions.",query_packet,lambda o: o if isinstance(o.get("search_query"),str) else (_ for _ in ()).throw(ValueError("Query")))
@@ -1559,7 +1575,16 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             complete=choice["status"]=="complete"
             valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
             if choice["status"]=="clarification" and valid_evidence and isinstance(choice.get("pending_verification"),str):
-                rt.save_pending_verification(req,choice["pending_verification"])
+                scope={}
+                for observed in reversed(observations):
+                    if observed["id"] not in [str(e) for e in choice["evidence"]] or observed["tool"]!="yak.target_window_observe" or observed["failed"]:continue
+                    try:
+                        window=json.loads(observed["result"])
+                        if type(window.get("pid")) is int and type(window.get("started_us")) is int:
+                            scope={"window_title":str(window.get("title",""))[:200],"pid":window["pid"],"started_us":window["started_us"],"requires_fresh_observation":True}
+                            break
+                    except (ValueError,TypeError,AttributeError):continue
+                rt.save_pending_verification(req,choice["pending_verification"],scope)
             verification=choice.get("verification")
             quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):

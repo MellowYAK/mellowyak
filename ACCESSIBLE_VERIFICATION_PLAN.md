@@ -21,9 +21,9 @@ Alpha.135 adds possible visible verification-frame hints to the managed browser'
 
 ## Stage 1 — Observe and bind
 
-IN PROGRESS at alpha.141: bounded UIA hints can include hit-tested short-lived desktop refs; managed browser frames can be inspected; selected-window vision can propose bounded candidate coordinates and recheck a session-scoped reference after freshness and hit-test checks. Detection, general browser binding, accessible continuation and owner acceptance remain open.
+SOURCE CHECKLIST WRITTEN at alpha.146: the eight bounded observation and binding items are in source. Coverage is limited; this is not a claim of universal challenge detection or owner acceptance. Stage 2 accessible continuation remains open.
 
-### Stage 1 source checklist — alpha.145
+### Stage 1 source checklist — alpha.146
 
 The owner grouped items 5–8 into one combined mission; do not stop at the boundary between them. The following eight items define the bounded source work for this stage. “Written” means present in source, not owner-tested.
 
@@ -34,7 +34,7 @@ The owner grouped items 5–8 into one combined mission; do not stop at the boun
 5. **Written:** inspect visible selected-window pixels and bind candidate regions to identity, geometry and freshness. Detect an overlapping root and bind either an available UIA control or a short-lived visual candidate; recheck its identity, pixels and hit test without input. Owner acceptance remains separate.
 6. **Written:** bind a unique named or foreground application window, or an observed desktop/blocker reference, to a short-lived task-local surface target. Managed-browser refs remain separate. Coverage depends on supported visible windows; owner acceptance remains separate.
 7. **Written:** carry bounded visual descriptions with source, scope and explicit uncertainty through candidate and recheck results into the general task loop. The model output is not a confirmed fact; owner acceptance remains separate.
-8. **Partly written:** integrate and review all observation paths, expiry, settings and recovery. Finish routing the selected observation to the next stage without losing scope or relying on stale refs; document remaining technical limits. Owner acceptance is a separate later step.
+8. **Written:** route stale or changed observation errors to a scoped fresh-observation suggestion without replaying input; permit window rebinding only after checking the original identity; retain evidence-backed window identity as a non-authorizing pending-task hint. Unrecoverable or ambiguous scope requires reselection. Owner acceptance remains separate.
 Identify candidate challenges through bounded UI Automation, browser accessibility, optional visual observation and actual visible frames. Record uncertainty and provenance; do not equate a keyword with a confirmed challenge. Bind a short-lived observation to application, window, process creation identity, frame or element, screen geometry and session. Reobserve after any material change. Support different browsers and ordinary Windows applications without mandatory plugins. Describe controls and visible choices in plain language; preserve the selected scope and disclose unsupported observation.
 
 ## Stage 2 — Accessible conversation and pending task

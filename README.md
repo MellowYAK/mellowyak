@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.145
+# Hey Yak · Windows companion · 0.1.0-alpha.146
+
+## Alpha 146 · Observation recovery and scope continuity
+
+Goal: complete the bounded source implementation of stage 1 checklist item 8. Base: alpha.145, 415dddd5. worker.py converts expired, stale, changed or occluded observation errors into a scoped fresh-observation suggestion for the same window or managed tab, without replaying input. runtime_yak.py permits rebinding a session window reference only after checking its original process/window identity. A pending verification clarification can retain an evidence-backed window title, PID and process creation time as a local hint across turns; it is not authorization and requires fresh observation. Planner guidance retains user-selected settings and original task scope.
+
+The bounded stage 1 source checklist is marked written. It is not universal recognition, and expired references whose underlying identity cannot be recovered require reselection. Stage 2 pending-state lifecycle, accessible user response, challenge action and service outcome continuation remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate; see delivery. Next: complete stage 2 and subsequent workflow before owner acceptance.
+
 
 ## Alpha 145 · Window binding and observation descriptions
 
