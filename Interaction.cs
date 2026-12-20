@@ -318,6 +318,7 @@ sealed partial class Yak {
     }
     void Interaction(){
         VisualContextSettings();
+        StartForegroundWatch();
         settings.Children.Insert(0,browserMode);
         settings.Children.Insert(0,new TextBlock {Text=L("interaction.mode"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3)});
         settings.Children.Insert(0,visualContext);

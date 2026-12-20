@@ -2957,6 +2957,34 @@ def image_point(rect,size,x,y):
     if not (w>0 and h>0 and 0<=x<w and 0<=y<h and r>l and b>t):raise ValueError("Image coordinates")
     return l+min(r-l-1,int((x+.5)*(r-l)/w)),t+min(b-t-1,int((y+.5)*(b-t)/h))
 
+def desktop_focus_hint(req,host,include_controls=False):
+    import win32gui
+    foreground=win32gui.GetForegroundWindow()
+    windows=host.window_inventory(req)
+    current=next((w for w in windows if w[0]==foreground),None)
+    if current is None:
+        current=next((w for w in windows if w[0]==req.get("externalWindow") and
+                      w[1]==req.get("externalPid") and w[4][1][1]==req.get("externalStamp")),None)
+    if current is None:
+        current=next((w for w in windows if w[0]==req.get("linkedWindow") and
+                      w[1]==req.get("linkedPid") and w[4][1][1]==req.get("linkedStamp")),None)
+    if not current:return None
+    hwnd,pid,title,application,binding=current
+    host.check_identity(binding)
+    hint=dict(title=title,application=application,target=bind_observation_window(binding,req))
+    if include_controls:
+        try:
+            from pywinauto import Desktop
+            window=Desktop(backend="uia").window(handle=hwnd).wrapper_object()
+            _,controls=host.observe(window,1)
+            host.check_identity(binding)
+            hint["controls"]=[dict(role=role,label=label) for _,role,label,_,meta in controls
+                if role in ("MenuItem","Button","Hyperlink","TabItem","TreeItem") and label and meta["enabled"]][:40]
+        except Exception as exc:
+            check_cancellation()
+            diagnostic("visual_context",failed=True,type=type(exc).__name__)
+    return hint
+
 def desktop_context(req,host,encode=False):
     import ctypes,hashlib,datetime
     import win32api,win32gui,win32process
@@ -2978,7 +3006,10 @@ def desktop_context(req,host,encode=False):
         windows.append(dict(hwnd=hwnd,pid=pid,started_us=binding[1][1],title=title,application=process,
                             rect=list(rect),active=hwnd==foreground,under_cursor=hwnd==hit,
                             linked=hwnd==req.get("linkedWindow") and pid==req.get("linkedPid") and binding[1][1]==req.get("linkedStamp")))
-    windows.sort(key=lambda w:(w["active"],w["linked"],w["under_cursor"]),reverse=True)
+    for window in windows:
+        window["recent_foreground"]=(window["hwnd"]==req.get("externalWindow") and
+            window["pid"]==req.get("externalPid") and window["started_us"]==req.get("externalStamp"))
+    windows.sort(key=lambda w:(w["active"],w["recent_foreground"],w["linked"],w["under_cursor"]),reverse=True)
     for window in windows[:8]:
         window["target"]=bind_observation_window(bindings[window["hwnd"]],req)
     bounds=(min(r[0] for _,_,r in monitors),min(r[1] for _,_,r in monitors),
@@ -3026,7 +3057,8 @@ def desktop_context(req,host,encode=False):
     import re
     goal=str(req.get("goal",""))
     if re.search(r"history|settings|that|this|there|היסטוריה|הגדרות|הזה|הזאת|כאן|истори|настрой",goal,re.I):
-        current=next((w for w in windows if w["active"]),None) or next((w for w in windows if w["linked"]),None)
+        current=(next((w for w in windows if w["active"]),None) or
+                 next((w for w in windows if w["recent_foreground"]),None) or next((w for w in windows if w["linked"]),None))
         if current:
             context["current_window"]=current["target"]
             try:
@@ -3761,8 +3793,11 @@ def activate_observed_control(item,binding,req,operation="invoke"):
     if not physical_preferred(req):
         try:
             if operation=="invoke":
-                try:action=item.iface_invoke.Invoke
-                except Exception:action=item.iface_expand_collapse.Expand
+                try:
+                    pattern=item.iface_expand_collapse
+                    if pattern.CurrentExpandCollapseState==0:action=pattern.Expand
+                except Exception:pass
+                if action is None:action=item.iface_invoke.Invoke
             elif operation=="select":action=item.iface_selection_item.Select
             elif operation=="toggle":action=item.iface_toggle.Toggle
             elif operation=="expand":action=item.iface_expand_collapse.Expand

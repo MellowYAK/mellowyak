@@ -6,6 +6,8 @@ General Settings offers Automatic, Programmatic only and Physical mouse and keyb
 
 Contextual follow-ups use the current window and visible control labels alongside conversation history when visual awareness is enabled. Browser scrolling checks the scroll container position. Permissions and independent outcome verification still apply.
 
+Automatic mode can complete a literal application, text-entry and Save As request in one turn. The companion remembers the most recently foreground external window for contextual follow-ups while visual awareness is enabled. Unfamiliar controls can be inspected through the existing desktop tools. Technical search remains subject to the configured search and network policies.
+
 ## Global desktop interaction
 
 General Settings and the Interaction panel share persistent Agent Tools, Visual Context Awareness, Mouse and Keyboard Control, and automatic execution preferences. Automatic execution applies to authorized actions and does not override explicit review or denial policies. Disabling desktop input stops active work. Preferences belong to the current Windows profile.

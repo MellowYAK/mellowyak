@@ -4,6 +4,8 @@
 
 The existing preference now applies across desktop operations. Automatic mode prefers authorized programmatic controls with physical fallback before uncertain dispatch. Programmatic and physical modes constrain the corresponding dispatch paths. Contextual follow-ups include scoped current-window controls. Build and live acceptance are recorded separately.
 
+Foreground window tracking supports implicit follow-ups. Literal open, type and save requests retain all three steps through the existing dispatcher.
+
 ## Alpha.162 desktop interaction
 
 Shared persistent controls expose desktop permissions and automatic execution in Settings and Interaction. Literal open-and-type requests verify control text, and active control clicks use the native pointer dispatcher. Managed browser scrolling and label inspection reuse the existing browser lane. Live acceptance remains separate from the build.

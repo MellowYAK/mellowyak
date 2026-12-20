@@ -4,6 +4,8 @@
 
 The existing preference now applies across desktop operations. Automatic mode prefers authorized programmatic controls with physical fallback before uncertain dispatch. Programmatic and physical modes constrain the corresponding dispatch paths. Contextual follow-ups include scoped current-window controls. Build and live acceptance are recorded separately.
 
+Foreground window tracking supports implicit follow-ups. Literal open, type and save requests retain all three steps through the existing dispatcher.
+
 ## Alpha.162 desktop interaction settings and execution
 
 The shared global settings control existing agent, visual and input permissions. Active control actions use the scoped native input dispatcher. Browser scrolling and inspection retain the existing browser lane. Build, installation and owner acceptance are recorded separately.

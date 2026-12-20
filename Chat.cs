@@ -36,6 +36,26 @@ sealed partial class Yak {
     readonly System.Collections.Generic.Queue<string> recentGoals=new System.Collections.Generic.Queue<string>();
     long linkedWindow,linkedStamp;
     int linkedPid,linkRevision;
+    long externalWindow,externalStamp;
+    int externalPid;
+    readonly DispatcherTimer foregroundWatch=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(350)};
+    void WatchForeground(){
+        if(visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return;
+        var h=CurrentFront();
+        int pid;
+        if(h==IntPtr.Zero || !VisibleTarget(h) || WindowOwner(h,out pid)==0 ||
+           pid==System.Diagnostics.Process.GetCurrentProcess().Id)return;
+        var caption=new StringBuilder(1024);
+        if(WindowCaption(h,caption,caption.Capacity)==0)return;
+        if(externalWindow==h.ToInt64() && externalPid==pid)return;
+        long stamp=ProcessStamp(pid);
+        if(stamp==0)return;
+        externalWindow=h.ToInt64();externalPid=pid;externalStamp=stamp;
+    }
+    void StartForegroundWatch(){
+        foregroundWatch.Tick+=delegate {WatchForeground();};
+        foregroundWatch.Start();
+    }
     string linkedTitle="";
     delegate bool WindowVisitor(IntPtr h,IntPtr data);
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="EnumWindows")]
