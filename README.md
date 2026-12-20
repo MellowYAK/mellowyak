@@ -1,4 +1,13 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.113
+# Hey Yak · Windows companion · 0.1.0-alpha.114
+
+## Alpha 114 · General desktop observation and recovery
+
+Goal: address the owner's report that a requested browser opened to an error page behind a default-browser prompt and the task stopped rather than reaching the requested sign-in page. Base: alpha.113, fb9ddbb7. The owner's screenshots show the error page and prompt. The supplied metadata-only support ZIP records two shell calls, one desktop_find call and a repeat_guard on the same tool in turn 4; it does not contain command arguments, tool results or model reasoning, so the erroneous URL and what the model perceived are not established. The owner separately reported successful pointer movement.
+
+runtime_yak.py adds desktop_snapshot: bounded, browser-independent UI Automation labels for visible titled windows, optionally filtered by window title, with explicit incomplete coverage and no image claim. worker.py instructs the planner to observe the actual post-navigation state, distinguish an error page from the requested destination, handle blocking choices without changing persistent preferences without direction, and use fresh evidence instead of guessed URLs. When an already-attempted action or observation is proposed again, it asks the planner once for a different step or an accessible explanation while preserving the no-repeat protection; uncertain actions are not replayed.
+
+This is a source-level improvement, not proof that every page, browser popup or login flow is recognized or recovered. UIA may omit document content or web dialogs; desktop_snapshot is not visual analysis and no screenshot is transmitted through it. General multimodal observation and robust accessible continuation remain open. No functional, visual or synthetic tests were requested. Build/push, installation, runtime outcome and owner acceptance are separate; see delivery for build evidence. Next: owner evaluates the actual login journey and reports the next support trace if it stalls.
+
 
 ## Alpha 113 · Accessible desktop target discovery foundation
 

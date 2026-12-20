@@ -2172,6 +2172,7 @@ EXTRA={
  "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
  "desktop_observe":("system","Observe current desktop geometry and the accessible control at a screen point (x and y), or the pointer if omitted. Returns a short-lived target ref for a visible non-password control. Observe again after the desktop changes.","x:i y:i"),
  "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
+ "desktop_snapshot":("system","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
  "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
@@ -2634,6 +2635,37 @@ def desktop_find(a,req):
         except Exception:
             result["hit_testable"]=False
     return result
+
+def desktop_snapshot(a,req):
+    import __main__ as host,win32gui,win32process
+    from pywinauto import Desktop
+    host.session_gate()
+    query=a.get("query","").strip().casefold()
+    if len(query)>100:raise ValueError("Window query")
+    windows=[]
+    def collect(hwnd,_):
+        if not win32gui.IsWindowVisible(hwnd) or win32process.GetWindowThreadProcessId(hwnd)[1]==req.get("host"):return True
+        title=win32gui.GetWindowText(hwnd)
+        if title and (not query or query in title.casefold()):windows.append((hwnd,title[:200]))
+        return True
+    win32gui.EnumWindows(collect,None)
+    rows=[]
+    deadline=time.monotonic()+12
+    incomplete=False
+    for hwnd,title in windows:
+        if len(rows)>=3 or time.monotonic()>=deadline:
+            incomplete=True
+            break
+        try:
+            binding=host.window_identity(hwnd)
+            window=Desktop(backend="uia").window(handle=hwnd).wrapper_object()
+            _,nodes=host.observe(window,1)
+            host.check_identity(binding)
+            controls=[dict(role=role,name=name,enabled=meta["enabled"]) for _,role,name,value,meta in nodes if name and role not in ("Edit","Document")]
+            rows.append(dict(title=title,foreground=hwnd==win32gui.GetForegroundWindow(),controls=controls[:70],control_limit=90))
+        except Exception:
+            incomplete=True
+    return dict(windows=rows,matching_windows=len(windows),coverage_incomplete=incomplete,method="bounded_uia",visual_image=False)
 
 @serialized_input
 def pointer_move(a,req):
@@ -3217,6 +3249,7 @@ def verify_native(key,a,row):
         diagnostic("native_verification",tool="yak."+key,failed=row["verified"] is not True)
 
 def extra_call(key,a,req):
+    if key=="desktop_snapshot":return desktop_snapshot(a,req)
     if key=="desktop_find":return desktop_find(a,req)
     if key=="desktop_observe":return desktop_observe(a,req)
     if key=="desktop_click":return desktop_click(a,req)
@@ -5664,7 +5697,7 @@ def mcp(req,method,params,emit,read):
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))
                 if name=="yak.port_list" and any(t.isdigit() and 0<int(t)<=65535 for t in words if len(t)<=5 and t.isascii()):
                     terms.update(words)
-                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.pointer_move","yak.desktop_find","yak.desktop_observe","yak.desktop_click"},len(terms&words),name.startswith("yak."))
+                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.pointer_move","yak.desktop_find","yak.desktop_observe","yak.desktop_snapshot","yak.desktop_click"},len(terms&words),name.startswith("yak."))
             lines=[]
             # Text-only models can discover upstream capabilities without native tool calls.
             upstream=[k for k,v in catalog.items() if v[1] is not None]
