@@ -1864,9 +1864,8 @@ def run_tools(req,choice):
                         ok=not failed and bool(data.get("items")) and bool(bound) and bound[0]==params.get("_expected_hwnd")
                     if source=="yak.app_open" and name=="yak.window_present":
                         ok=not failed and data.get("hwnd")==params.get("_expected_hwnd") and data.get("foreground") is True
-                    if source=="yak.window_present" and name=="yak.target_window_observe":
-                        ok=not failed and data.get("hwnd")==params.get("_expected_hwnd") and data.get("minimized") is True
-                        if ok:req["_verify_next"]=False
+                    if source=="yak.window_present" and name=="yak.target_window_observe" and ok:
+                        req["_verify_next"]=False
                 elif source=="yak.window_focus":
                     ok=ok and isinstance(data,dict) and data.get("window_handle")==params.get("_expected_hwnd")
                 elif source=="yak.pointer_move":
