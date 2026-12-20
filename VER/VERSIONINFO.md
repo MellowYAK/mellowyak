@@ -1,5 +1,10 @@
 # Hey Yak source version continuity
 
+## Alpha 152 · Observed-window reference continuity
+
+Beginning the desktop reconciliation from alpha.151: worker.resolve_target resolves task-local window observation references for existing control and presentation paths, rechecking expiration and the full window/process identity. runtime_yak.py retains up to eight unexpired observed windows rather than clearing the original when observing another window, and rejects expired references on rebinding. This is partial stage A, not completion of stages A–E: shared inventory, hosted focus ownership, coherent observation geometry, keyboard correctness, planner streaming and performance integration remain to be implemented. No optional acceptance tests were run. Build, publication, installation and owner acceptance are separate.
+
+
 ## Alpha 151 · Present an existing application window
 
 The owner reported that an existing minimized application could not be restored. The router handled focus only for a fixed launch list, so other linked apps fell through to ValueError. worker.py now routes a focus intent through the existing authorized window_present tool for the linked window and reports observed visibility and foreground separately from dispatch. runtime_yak.py reuses present_user_window's restore and foreground attempt and returns actual visibility. Ambiguous or stale identity is not guessed; Windows can still deny foreground activation. Explicit maximize remains available through window_present. No functional or visual tests were run; build, installation and owner acceptance are separate.

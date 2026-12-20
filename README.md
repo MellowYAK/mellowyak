@@ -1,4 +1,9 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.151
+# Hey Yak · Windows companion · 0.1.0-alpha.152
+
+## Alpha 152 · Observed-window reference continuity
+
+Beginning the desktop reconciliation from alpha.151: worker.resolve_target resolves task-local window observation references for existing control and presentation paths, rechecking expiration and the full window/process identity. runtime_yak.py retains up to eight unexpired observed windows rather than clearing the original when observing another window, and rejects expired references on rebinding. This is partial stage A, not completion of stages A–E: shared inventory, hosted focus ownership, coherent observation geometry, keyboard correctness, planner streaming and performance integration remain to be implemented. No optional acceptance tests were run. Build, publication, installation and owner acceptance are separate.
+
 
 ## Alpha 151 · Present an existing application window
 

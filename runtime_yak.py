@@ -2721,7 +2721,7 @@ def target_window_observe(a,req):
         binding=host.window_identity(hwnd)
     elif a["target"].startswith("window:"):
         record=req.get("_observed_windows",{}).get(a["target"])
-        if not record:raise ValueError("Window observation unavailable")
+        if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
         binding=record["binding"]
     else:
         target=host.resolve_target(req,a["target"])
@@ -2732,7 +2732,9 @@ def target_window_observe(a,req):
     if win32gui.IsIconic(hwnd):raise ValueError("Window minimized")
     token="window:"+uuid.uuid4().hex
     windows=req.setdefault("_observed_windows",{})
-    windows.clear()
+    for old in list(windows):
+        if time.monotonic()>windows[old]["expires"]:del windows[old]
+    while len(windows)>=8:del windows[next(iter(windows))]
     windows[token]=dict(binding=binding,expires=time.monotonic()+120)
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,expires_seconds=120,requires_inspection=True)
@@ -2754,7 +2756,9 @@ def pending_verification_observe(req):
         if win32gui.IsIconic(hwnd):return result
         token="window:"+uuid.uuid4().hex
         windows=req.setdefault("_observed_windows",{})
-        windows.clear()
+        for old in list(windows):
+            if time.monotonic()>windows[old]["expires"]:del windows[old]
+        while len(windows)>=8:del windows[next(iter(windows))]
         windows[token]=dict(binding=binding,expires=time.monotonic()+120)
         result.update(target_available=True,target=token,title=win32gui.GetWindowText(hwnd)[:200],rect=list(win32gui.GetWindowRect(hwnd)),expires_seconds=120)
     except Exception:

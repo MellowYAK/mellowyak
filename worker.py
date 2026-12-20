@@ -1002,6 +1002,16 @@ def resolve_target(req,hint):
     user.GetWindowTextW.argtypes=[wt.HWND,wt.LPWSTR,ctypes.c_int]
     user.GetWindowThreadProcessId.argtypes=[wt.HWND,ctypes.POINTER(wt.DWORD)]
     session_gate()
+    selection=str(hint or "").strip()
+    if selection.startswith("window:"):
+        import win32gui,win32process
+        record=req.get("_observed_windows",{}).get(selection)
+        if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
+        binding=record["binding"]
+        check_identity(binding)
+        hwnd=binding[0]
+        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+        return (hwnd,pid,win32gui.GetWindowText(hwnd),Path((binding[3] or binding[1])[2]).stem.casefold(),binding)
     found=[]
     def collect(hwnd,_):
         try:
