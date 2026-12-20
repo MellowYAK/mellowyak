@@ -863,7 +863,7 @@ sealed partial class Yak : Window {
                     case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
-                        reviewToken=ev.token; TimeoutAfter(120);State(Mood.Ask,ev.text);ShowSettings();break;
+                        reviewToken=ev.token; TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
                     case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}

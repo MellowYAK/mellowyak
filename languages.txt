@@ -156,13 +156,13 @@ ready.match|Selected model listed|Выбранная модель в списк�
 ready.pick|Choose a model in Settings → Models.|Выберите модель в настройках → Модели.
 ready.offline|Check the local server on port {0}.|Проверьте локальный сервер на порту {0}.
 ready.pending|Unresolved actions: {0}|Действий для проверки: {0}
-review.check|Review actions|Проверить действия
+review.check|Check previous result|Проверить предыдущий результат
 review.entry|{0} · task {1} · step {2} · {3}|{0} · задача {1} · шаг {2} · {3}
-review.prompt|Check the original target. Did the change happen? Stop if unsure. No action will be repeated.|Проверьте исходное окно. Изменение произошло? Если не уверены, нажмите Стоп. Действие не повторится.
+review.prompt|A previous action may have run before an error. This is not an approval setting. Check its result, then choose whether it happened or did not happen. If unsure, choose Stop. Yak will not repeat it automatically.|Предыдущее действие могло выполниться до ошибки. Это не настройка подтверждения. Проверьте результат и выберите, произошло действие или нет. Если не уверены, нажмите «Стоп». Як не повторит действие автоматически.
 review.none|No unresolved actions.|Нет действий для проверки.
-review.blocked|Check the target, then open Settings → Review actions. Read-only mode is still available.|Проверьте результат, затем откройте Настройки → Проверить действия. Режим чтения доступен.
-review.yes|I saw the change|Изменение есть
-review.no|I confirmed no change|Изменения нет
+review.blocked|A previous action has an unknown result; this is not an action-approval setting. Select Check previous result below the chat to resolve it. Yak will not repeat that action automatically.|Результат предыдущего действия неизвестен; это не настройка подтверждения действий. Нажмите «Проверить предыдущий результат» под чатом. Як не повторит действие автоматически.
+review.yes|It happened|Действие произошло
+review.no|It did not happen|Действие не произошло
 effect.observed|User confirmed change|Пользователь подтвердил изменение
 effect.absent|User confirmed no change|Пользователь подтвердил отсутствие изменений
 review.busy|Another task is active. Wait or stop it before reviewing.|Другая задача активна. Дождитесь завершения или остановите её.

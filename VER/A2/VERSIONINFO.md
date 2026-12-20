@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 129 · Explain unresolved outcomes in chat
+
+Goal: address the owner's report that Yak incorrectly appeared to require action approval despite automatic approval being enabled, and the outcome controls were unclear. Base: alpha.128, 9331aaca. Local trace shows readOnly=false and a block on an unresolved yak.app_open from the earlier alpha.127 NameError; the user's auto-approval flag is enabled and the confirm-actions flag is absent. This is an unknown previous result, not a new permission request. The record was not cleared or replayed.
+
+Companion.cs now displays the unresolved-action question in the chat with its existing outcome buttons rather than opening Settings and hiding the controls. languages.txt distinguishes previous uncertain results from approval settings and gives direct instructions to use the visible chat button. Existing saved automatic-approval preference remains unchanged. Keyboard and voice accessibility of this path and automatic independent reconciliation are not established. No functional, visual or synthetic tests were requested; build, publication, installation and owner acceptance remain separate. Next: owner checks the previous action outcome using the visible control and evaluates a new request without repetitive approval prompts.
+
+
 ## Alpha 128 · Foreground retry hotfix and memory matching
 
 Goal: fix the owner-reported alpha.127 launch leaving the app in the background and inspect remembered-app use. Base: alpha.127, 4dee3c91. The owner support trace shows app_open dispatched then failed with NameError at present_user_window's ctypes use; this was a source defect introduced in alpha.126. The trace also shows memory_lookup returned zero matches followed by app_find, so this attempt did not benefit from a remembered source. The trace does not prove whether a particular saved entry existed or only failed to match.
