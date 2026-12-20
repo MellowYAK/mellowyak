@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.156
+# Hey Yak · Windows companion · 0.1.0-alpha.157
+
+## Alpha.157 streaming execution
+
+The stream reader separates provider event framing from model JSON records. Complete validated actions return to the existing authorization and dispatch path. Incomplete records and ordinary text cannot trigger input. Planning retains receipts and reuses tool discovery within the request. Focused parser regression checks cover fragmented streams and cancellation. Desktop acceptance remains separate.
 
 ## Alpha.156 native input recovery
 

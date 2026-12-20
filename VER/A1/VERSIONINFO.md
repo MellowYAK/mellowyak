@@ -1,5 +1,9 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.157 streaming execution
+
+The provider stream reader now decodes SSE and UTF-8 incrementally. A separate record scanner recognizes complete leading JSON objects and hands validated actions to the existing dispatcher. Intentional handoffs have distinct diagnostics. Tool discovery is reused and native receipt metadata is retained with observations. Focused parser checks passed. Windows build and publication follow the compiler workflow. Owner desktop acceptance remains pending.
+
 ## Alpha.156 input cleanup recovery
 
 Native input tracks acknowledged downs and checks physical input before releasing owned inputs. Local process markers survive forced termination and require explicit cleanup review before further changes. WPF Stop checks the worker marker after bounded shutdown. Runtime behavior and owner acceptance remain unverified.

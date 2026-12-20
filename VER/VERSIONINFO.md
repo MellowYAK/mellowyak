@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.157 streaming execution
+
+A1 separates SSE framing, incremental model JSON recognition and authorized action handoff. Parser diagnostics record structural metadata. Focused parser regression checks passed. Installation and owner acceptance remain separate from source publication.
+
 ## Alpha.156 cancellation and native input recovery
 
 A1 adds physical input monitoring, durable local cleanup markers and explicit recovery review after uncertain termination. Cooperative cleanup releases only acknowledged Yak-owned inputs when physical state permits. Build and publication are separate from installation and owner acceptance.

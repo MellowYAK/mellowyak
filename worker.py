@@ -1272,12 +1272,21 @@ def tool_turn(req,choice):
                 pass # Learning metadata must not invalidate completed work.
     except (HTTPError,rt.PlanningExpired):
         raise
+    except rt.StreamProtocolError:
+        rt.diagnostic("stream_failure",stage="provider_stream")
+        message=rt.tr("stream.failed")
+        if req.get("_observed"):
+            message+="\n"+rt.tr("stream.progress")
+            if req.get("_last_progress"):message+="\n"+req["_last_progress"]
+        emit("providerError",message)
     except Exception as exc:
+        rt.check_cancellation()
         rt.trace("error",{"where":"tool_turn","type":type(exc).__name__})
         where=req.get("_active_tool","MCP")
         reason=rt.tr("mode.input_required") if isinstance(exc,PermissionError) and str(exc)=="Active input required" else (rt.tr("issue.notStarted") if req.get("_shell_preflight_failed") else rt.tr("bridge.error"))
         detail=rt.tr("issue.tool",where,type(exc).__name__,rt.task_id[:10])
         if req.get("_shell_location"):detail+="\n"+req["_shell_location"]
+        if req.get("_observed"):detail+="\n"+rt.tr("stream.progress")
         if rt.unresolved():detail+="\n"+rt.tr("review.blocked")
         emit("providerError",reason+"\n"+detail)
 
@@ -1315,8 +1324,7 @@ def planned_chat(req,messages,schema=None):
     if budget["remaining"]<=0:raise rt.PlanningExpired()
     return result
 
-class StreamActionReady(Exception):
-    def __init__(self,action):self.action=action
+StreamActionReady=rt.StreamActionReady
 
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
@@ -1447,6 +1455,7 @@ def run_tools(req,choice):
     seen=set()
     observations=[]
     catalog=rt.capabilities(req)
+    available=None
     goal=rt.goal_context(req)
     share=not req.get("provider") or req.get("shareResults") is True
     started=time.monotonic()
@@ -1524,7 +1533,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             return
         req["_active_tool"]=name
         emit("toolStep",name)
-        item=rt.mcp(req,"describe",dict(name=name),emit,read)
+        # The catalog already contains the validated schema for this request.
+        item=catalog[name][0]
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
         if name=="yak.app_open" and found_app and (choice.get("arguments") is None or isinstance(choice.get("arguments"),dict)):
             supplied=choice.get("arguments") or {}
@@ -1554,7 +1564,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             rt.diagnostic("repeat_guard",tool=name)
             if not req.get("_repeat_replanned"):
                 req["_repeat_replanned"]=True
-                packet=dict(goal=goal,observations=compact_observations(req,observations),available=rt.mcp(req,"list",{},emit,read),blocked_tool=name)
+                if available is None:available=rt.mcp(req,"list",{},emit,read)
+                packet=dict(goal=goal,observations=compact_observations(req,observations),available=available,blocked_tool=name)
                 choice=agent_json(req,follow+" The proposed identical action or inspection was already attempted. Do not repeat it. Choose a different observation or report the specific obstacle and ask an accessible question.",packet,next_valid)
                 if choice.get("name") and choice["name"]!=name:continue
                 if choice.get("text") and choice.get("status") in ("incomplete","clarification"):
@@ -1649,6 +1660,9 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")))
         if req.get("_last_shell_receipt") is not None:
             obs["receipt"]=req["_last_shell_receipt"]
+        elif req.get("_native_receipt"):
+            receipt=req["_native_receipt"]
+            obs["receipt"]={k:receipt[k] for k in ("action_id","dispatched","verified","requires_inspection","text_integrity") if k in receipt}
         req["_observed"]=True
         # Preserve real evidence locally even if the next inference never returns.
         req["_last_progress"]=rt.tr("speed.failed" if failed else "speed.received",name)
@@ -1744,7 +1758,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
                 continue
         # Keep per-step evidence bounded but preserve latest observations and IDs.
         compact=compact_observations(req,observations)
-        packet=dict(goal=goal,observations=compact,available=rt.mcp(req,"list",{},emit,read))
+        if available is None:available=rt.mcp(req,"list",{},emit,read)
+        packet=dict(goal=goal,observations=compact,available=available)
         if name in ("yak.port_list","yak.process_list"):
             packet["next_tool_schemas"]=[catalog[k][0] for k in ("yak.saved_app","yak.process_stop","yak.process_list","yak.port_list") if k in catalog]
             packet["instruction"]="Use exact observed pid, started_us and port only for a unique match. If uncertain inspect or clarify. Never stop an unrelated listener."
@@ -2094,6 +2109,7 @@ You are the conversation model. A separate renderer can create media. Only for a
     except DesktopUnavailable as error:
         emit("providerError",rt.tr(str(error)))
     except Exception as error:
+        rt.check_cancellation()
         rt.trace("route_error",{"type":type(error).__name__,"reason":str(error)[:160]})
         invalid="intent" not in locals() and (isinstance(error,json.JSONDecodeError) or str(error).startswith("Router "))
         emit("providerError",rt.tr("route.invalid" if invalid else "files.path" if drive_tokens(req["goal"]) or locals().get("intent")=="files" else "agent.incomplete")+" ["+type(error).__name__+"]")

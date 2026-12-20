@@ -32,6 +32,14 @@ _sequence=itertools.count(1)
 _request_tag=""
 _audio_tag=""
 
+class StreamActionReady(Exception):
+    """Internal handoff of a validated action after closing the response."""
+    def __init__(self,action):
+        self.action=action
+
+class StreamProtocolError(RuntimeError):
+    """The provider stream could not be consumed safely."""
+
 def measured(operation):
     """Time an internal boundary without passing values or exception messages to the log."""
     def wrap(fn):
@@ -60,6 +68,9 @@ def measured(operation):
                     meta["shape"]="tool" if "name" in result else "arguments" if "arguments" in result else "answer" if "text" in result else "question" if "question" in result else "other"
                 diagnostic("end",duration_ms=int(1000*(time.monotonic()-before)),**meta)
                 return result
+            except StreamActionReady:
+                diagnostic("stream_handoff",duration_ms=int(1000*(time.monotonic()-before)),**meta)
+                raise
             except Exception as exc:
                 diagnostic("error",duration_ms=int(1000*(time.monotonic()-before)),type=type(exc).__name__,
                            errno=getattr(exc,"errno",None),winerror=getattr(exc,"winerror",None),**meta)
@@ -296,7 +307,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.156",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.157",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -939,7 +950,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.156",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.157",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -6090,7 +6101,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.156"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.157"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6430,7 +6441,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.156"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.157"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6476,7 +6487,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.156"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.157"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6531,7 +6542,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.156"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.157"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -7227,67 +7238,175 @@ def catalog(req):
     return json.dumps(ordered)
 
 
+def stream_events(response):
+    """Decode SSE independently of HTTP read boundaries and UTF-8 boundaries."""
+    import codecs
+    decoder=codecs.getincrementaldecoder("utf-8")("strict")
+    read=getattr(response,"read1",None)
+    chunks=iter(lambda:read(8192),b"") if callable(read) else iter(response)
+    line_buffer=""
+    data=[]
+    total=0
+    def lines():
+        nonlocal line_buffer,total
+        for chunk in chunks:
+            check_cancellation()
+            total+=len(chunk)
+            if total>4194304:raise StreamProtocolError("Stream size limit")
+            try:line_buffer+=decoder.decode(chunk)
+            except UnicodeDecodeError as exc:
+                diagnostic("stream_parse_failure",stage="utf8",offset=total)
+                raise StreamProtocolError("Invalid stream encoding") from exc
+            while "\n" in line_buffer:
+                line,line_buffer=line_buffer.split("\n",1)
+                yield line.removesuffix("\r")
+        try:line_buffer+=decoder.decode(b"",final=True)
+        except UnicodeDecodeError as exc:
+            diagnostic("stream_parse_failure",stage="utf8",offset=total)
+            raise StreamProtocolError("Incomplete stream encoding") from exc
+        if line_buffer:yield line_buffer.removesuffix("\r")
+    for line in lines():
+        if not line:
+            if data:
+                yield "\n".join(data)
+                data=[]
+        elif line.startswith("data:"):
+            # Some compatible servers omit the blank separator between complete
+            # JSON events. Preserve multi-line SSE data when it is incomplete.
+            if data:
+                previous="\n".join(data)
+                try:json.loads(previous);complete=True
+                except json.JSONDecodeError:complete=previous.strip()=="[DONE]"
+                if complete:
+                    yield previous
+                    data=[]
+            data.append(line[5:].removeprefix(" "))
+        # SSE comments, event names, IDs and retry fields are framing.
+    if data:yield "\n".join(data)
+
+class StreamRecordParser:
+    """Recognize one leading JSON object, optionally in a Markdown fence."""
+    def __init__(self,callback):
+        self.callback=callback
+        self.buffer=""
+        self.finished=False
+        self.rejected=False
+        self.error_offset=0
+        self.scan_pos=0
+        self.depth=0
+        self.quoted=False
+        self.escaped=False
+    def feed(self,delta):
+        if self.finished:return
+        self.buffer+=delta
+        if len(self.buffer)>65536:raise StreamProtocolError("Action record too large")
+        candidate=self.buffer.lstrip()
+        if not candidate:return
+        if candidate.startswith("`"):
+            if "\n" not in candidate:
+                if len(candidate)>12:self.finished=True
+                return
+            fence,candidate=candidate.split("\n",1)
+            if fence.strip().lower() not in ("```","```json"):
+                self.finished=True
+                return
+            candidate=candidate.lstrip()
+        if not candidate:return
+        if candidate[0]!="{":
+            self.finished=True
+            return
+        # Scan only newly received characters. Braces inside strings and
+        # escaped quotes do not terminate the record.
+        for pos in range(self.scan_pos,len(candidate)):
+            char=candidate[pos]
+            if self.quoted:
+                if self.escaped:self.escaped=False
+                elif char=="\\":self.escaped=True
+                elif char=='"':self.quoted=False
+            elif char=='"':self.quoted=True
+            elif char in "{[":self.depth+=1
+            elif char in "}]":
+                self.depth-=1
+                if self.depth==0:
+                    self.scan_pos=pos+1
+                    break
+        else:
+            self.scan_pos=len(candidate)
+            self.error_offset=self.scan_pos
+            return
+        try:record,end=json.JSONDecoder().raw_decode(candidate)
+        except json.JSONDecodeError as exc:
+            self.error_offset=exc.pos
+            self.finished=True
+            diagnostic("stream_parse_failure",stage="model_json",offset=exc.pos,length=len(candidate))
+            return
+        self.finished=True
+        if not isinstance(record,dict):return
+        try:self.callback(record)
+        except (ValueError,TypeError,KeyError) as exc:
+            self.rejected=True
+            diagnostic("stream_record_rejected",stage="validation",type=type(exc).__name__)
+            # Return the full response to the normal contract repair path.
+    def finish(self):
+        if not self.finished and self.buffer.strip():
+            diagnostic("stream_record_incomplete",stage="model_json",length=len(self.buffer),offset=self.error_offset)
+
 @measured("stream_reply")
 def stream_reply(response,provider,emit,req=None,action_record=None):
-    # Never repeat a paid request after receiving a partial response.
+    # Provider envelopes and model content have separate framing and lifetimes.
     parts=[]
     usage={}
     done=False
-    total=0
     last=0
-    record_buffer=""
-    for raw in response:
+    count=0
+    parser=StreamRecordParser(action_record) if action_record is not None else None
+    for data in stream_events(response):
         check_cancellation()
-        total+=len(raw)
-        if total>4194304:
-            raise ValueError()
-        if not raw.startswith(b"data:"):
-            continue
-        data=raw[5:].strip()
-        if data==b"[DONE]":
+        count+=1
+        if data.strip()=="[DONE]":
             done=True
             break
-        if not data:
-            continue
-        event=json.loads(data)
-        if "error" in event:
-            raise ValueError()
-        usage.update(event.get("message",{}).get("usage") or {})
-        usage.update(event.get("usage") or {})
+        if not data.strip():continue
+        try:event=json.loads(data)
+        except json.JSONDecodeError as exc:
+            diagnostic("stream_parse_failure",stage="sse_json",event_count=count,
+                       length=len(data),offset=exc.pos)
+            raise StreamProtocolError("Invalid provider envelope") from exc
+        if not isinstance(event,dict) or "error" in event or event.get("type")=="error":
+            diagnostic("stream_parse_failure",stage="provider_event",event_count=count)
+            raise StreamProtocolError("Provider stream error")
+        message=event.get("message")
+        if isinstance(message,dict) and isinstance(message.get("usage"),dict):usage.update(message["usage"])
+        if isinstance(event.get("usage"),dict):usage.update(event["usage"])
         if provider==2:
             if event.get("type")=="message_stop":
                 done=True
                 break
-            delta=event.get("delta",{}).get("text")
+            change=event.get("delta") or {}
+            delta=change.get("text") if isinstance(change,dict) else None
         else:
             choices=event.get("choices") or []
-            delta=choices[0].get("delta",{}).get("content") if choices else None
+            choice=choices[0] if choices and isinstance(choices[0],dict) else {}
+            change=choice.get("delta") or {}
+            delta=change.get("content") if isinstance(change,dict) else None
+            if choice.get("finish_reason") in ("stop","tool_calls","function_call"):done=True
         if isinstance(delta,str) and delta:
             parts.append(delta)
-            if action_record is not None:
-                record_buffer+=delta
-                if len(record_buffer)>65536:raise ValueError("Action record too large")
-                candidate=record_buffer.lstrip()
-                try:
-                    record,end=json.JSONDecoder().raw_decode(candidate)
-                except json.JSONDecodeError:
-                    record=None
-                if record is not None and "\n" in candidate[end:]:
-                    if not isinstance(record,dict):raise ValueError("Action record")
-                    action_record(record)
-                    record_buffer=candidate[end:].lstrip()
-            elif time.monotonic()-last>.075:
+            if parser is not None:
+                try:parser.feed(delta)
+                except StreamActionReady:
+                    diagnostic("stream_record_ready",event_count=count,length=sum(map(len,parts)))
+                    raise
+            elif emit and time.monotonic()-last>.075:
                 preview="".join(parts)[:16000]
-                if not preview.lstrip().startswith("YAK_"):
-                    emit("partial",preview)
+                if not preview.lstrip().startswith("YAK_"):emit("partial",preview)
                 last=time.monotonic()
     if not done:
-        raise ValueError()
-    if action_record is not None and record_buffer.strip():
-        record=json.loads(record_buffer)
-        if not isinstance(record,dict):raise ValueError("Action record")
-        action_record(record)
+        diagnostic("stream_parse_failure",stage="missing_terminal",event_count=count)
+        raise StreamProtocolError("Provider stream ended early")
+    if parser is not None:parser.finish()
     report_usage(usage,emit,req)
+    diagnostic("stream_complete",event_count=count,length=sum(map(len,parts)))
     return "".join(parts).strip()
 
 

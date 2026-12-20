@@ -10,6 +10,8 @@ ui.mic|Mic|Микр.
 ui.send|Send|Пуск
 ui.approve|Approve|Да
 ui.stop|Stop|Стоп
+stream.failed|The model stream ended or could not be read safely.|Поток модели завершился или не был безопасно прочитан.
+stream.progress|Some steps already returned results. Check Activity and the current window before retrying any action.|Некоторые шаги уже вернули результаты. Проверьте журнал и текущее окно перед повтором действий.
 ui.input_cleanup_unknown|Input cleanup could not be confirmed. Check the target for stuck keys or mouse buttons before continuing. Use Review to record the outcome.|Не удалось подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши в целевом окне. Запишите результат через проверку.
 action.input_cleanup|Input cleanup|Освобождение ввода
 review.input_cleanup|Yak could not confirm input cleanup. Check for stuck keys or mouse buttons and release them using an accessible method. Choose Happened only after confirming cleanup. If unsure, choose Stop.|Як не смог подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши, и отпустите их доступным способом. Выберите «Произошло» только после проверки. Если не уверены, нажмите «Стоп».
