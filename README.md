@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.129
+# Hey Yak · Windows companion · 0.1.0-alpha.130
+
+## Alpha 130 · Browser interaction preference foundation
+
+Goal: begin the owner's requested user-directed browser interaction modes and accessible challenge assistance. Base: alpha.129, 59727dcf. Interaction.cs adds a persistent per-user browser interaction selection: combined (default), browser automation only, or physical mouse and keyboard only. Companion.cs passes the selection to the worker, languages.txt adds localized labels, and worker.py gives the planner the selected preference and instructs it to explain verification challenges, request the user's accessible instruction, act only on an observed target and inspect the site's actual response. runtime_yak.py rejects managed browser automation calls in physical-only mode.
+
+This is not a complete implementation of the three modes or the accessible verification flow. Automation-only relies on planner guidance rather than comprehensive physical-input enforcement; the managed Playwright browser remains Edge-specific and separate from ordinary browser sessions. The challenge detection, voice consent, accessible frames, interruption/resume and actual site acceptance are not established. Existing unresolved action records are not cleared or replayed, and existing saved automatic-action preference is unchanged. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: complete enforceable mode routing and end-to-end accessible challenge flow, then owner evaluates.
+
 
 ## Alpha 129 · Explain unresolved outcomes in chat
 

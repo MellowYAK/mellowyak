@@ -5929,6 +5929,8 @@ def mcp(req,method,params,emit,read):
     if method=="describe":
         return item
     args=params["arguments"]
+    if req.get("browserMode")==2 and name.startswith("yak.browser_") and name!="yak.browser_extensions":
+        raise PermissionError("Browser automation is disabled by the selected interaction mode")
     if method=="call" and name=="yak.browser_open":
         import re
         goal=str(req.get("goal","")).casefold()
