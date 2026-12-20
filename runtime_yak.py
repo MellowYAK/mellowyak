@@ -2422,7 +2422,7 @@ NATIVE={
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
- "control_list":("read","Get live UI Automation references by window target. Limit 1–20, default 10. Page by offset.","target* offset:i limit:i"),
+ "control_list":("read","Get live UI Automation controls for a window. Optionally filter by visible label or automation ID using query. Use next_offset to continue when present; do not repeat a page.","target* query offset:i limit:i"),
  "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text"),
  "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
@@ -5399,13 +5399,18 @@ def ui_action(key,a,req):
         return valid,summary
     valid,rows=inspect()
     if key=="control_list":
-        n=native_limit(a,10,20)
+        n=native_limit(a,20,20)
         start=a.get("offset",0)
         # Put actionable controls and documents before structural UIA nodes.
         priority={"Document":0,"Edit":0,"MenuItem":1,"Button":2,"Hyperlink":2,
                   "TabItem":3,"ComboBox":3,"TreeItem":3,"ListItem":3,"RadioButton":3,"CheckBox":3}
         rows.sort(key=lambda row:(priority.get(row["role"],9),not row["enabled"]))
-        return dict(items=rows[start:start+n],total=len(rows),offset=start)
+        query=a.get("query","").strip().casefold()
+        if query:
+            rows=[row for row in rows if any(query in str(row.get(field,"")).casefold()
+                                             for field in ("label","automationId","role"))]
+        end=min(start+n,len(rows))
+        return dict(items=rows[start:end],total=len(rows),offset=start,next_offset=end if end<len(rows) else None)
     ref=a["ref"]
     if ref not in valid:
         raise ValueError("Control changed")
@@ -5664,6 +5669,17 @@ def process_aumid(pid):
         return buf.value if kernel.GetApplicationUserModelId(handle,ctypes.byref(size),buf)==0 else ""
     finally:kernel.CloseHandle(handle)
 
+def window_aumids(hwnd,pid):
+    identities={process_aumid(pid).casefold()}-{''}
+    # Some hosted applications expose their specific ID on the window store.
+    try:
+        from win32com.propsys import propsys,pscon
+        store=propsys.SHGetPropertyStoreForWindow(hwnd,propsys.IID_IPropertyStore)
+        value=str(store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue() or "")
+        if value:identities.add(value.casefold())
+    except Exception:pass
+    return identities
+
 def activate_packaged(aumid):
     import ctypes,uuid,pythoncom
     guid=lambda value:(ctypes.c_byte*16).from_buffer_copy(uuid.UUID(value).bytes_le)
@@ -5874,7 +5890,7 @@ def native_call(key,a,req):
                         # The hosted content process is used when window_identity
                         # resolves a frame host. Names and titles alone are not proof.
                         if executable and actual!=executable.resolve():return True
-                        if not executable and process_aumid(owner[0]).casefold()!=info["aumid"].casefold():return True
+                        if not executable and info["aumid"].casefold() not in window_aumids(hwnd,owner[0]):return True
                         matches.append((hwnd,pid,binding))
                     except Exception:pass
                     return True
