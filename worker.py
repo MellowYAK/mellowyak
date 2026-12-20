@@ -601,12 +601,13 @@ def installed(name,goal):
     import winreg
     from win32api import GetFileVersionInfo
     import re,os
-    canonical=next((key for key,aliases in LAUNCH_ALIASES.items()
-                    if name.casefold() in aliases or name.casefold()==key),None)
-    requested=canonical and any(re.search(r"(?<!\w)"+re.escape(alias)+r"(?!\w)",goal,re.I)
-                                for alias in LAUNCH_ALIASES[canonical])
     system_apps={"explorer":"explorer.exe","notepad":"notepad.exe","calculator":"calc.exe",
                  "paint":"mspaint.exe","taskmanager":"Taskmgr.exe"}
+    canonical=next((key for key,aliases in LAUNCH_ALIASES.items()
+                    if name.casefold() in aliases or name.casefold()==key or
+                    name.casefold()==system_apps.get(key,"").casefold()),None)
+    requested=canonical and any(re.search(r"(?<!\w)"+re.escape(alias)+r"(?!\w)",goal,re.I)
+                                for alias in (*LAUNCH_ALIASES[canonical],system_apps.get(canonical,"") ) if alias)
     if requested and canonical in system_apps:
         root=Path(os.environ["WINDIR"])
         path=(root if canonical=="explorer" else root/"System32")/system_apps[canonical]
