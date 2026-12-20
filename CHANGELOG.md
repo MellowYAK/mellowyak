@@ -1,3 +1,7 @@
+## Alpha.171 explicit destination naming
+
+The compound request path recognizes a trailing explicit filename and preserves it over a generic request for a new file. Existing destination protection remains active. Live verification is pending.
+
 ## Alpha.170 desktop request routing
 
 Recognize Hebrew action conjunctions and punctuation in explicit open-and-type requests. The existing bound-window dispatcher handles the complete request. The support trace showed repeated unavailable targets and no keyboard dispatch. Live verification remains pending.

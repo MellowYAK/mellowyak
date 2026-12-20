@@ -2328,6 +2328,22 @@ def explicit_save_as(goal):
 def explicit_open_type_save(goal):
     # Only split an unambiguous literal request. Other workflows stay with the planner.
     import re
+    # Separate the requested actions from the destination and any trailing
+    # naming instruction. A later explicit name takes precedence over "new".
+    parts=re.fullmatch(r"\s*(.+?)\s+ותשמור\s+(.+?)\s*",str(goal),re.I)
+    if parts:
+        opening=explicit_open_and_type(parts[1])
+        tail=parts[2]
+        folder_match=re.search(r"בתיקי(?:יה|ה|ית|יית)\s+(Documents|Desktop|מסמכים|שולחן העבודה)(?!\w)",tail,re.I)
+        named=re.search(r"(?:תן\s+לו\s+שם|תקרא\s+לו)\s+[\"'״׳]?([\w-]+(?:\.txt)?)[\"'״׳]?(?![\w.-])",tail,re.I)
+        if not named:
+            named=re.search(r"בשם\s+[\"'״׳]?([\w-]+(?:\.txt)?)[\"'״׳]?(?![\w.-])",tail,re.I)
+        if opening and folder_match and named:
+            filename=named[1]
+            if filename not in ("חדש","רנדומלי","אקראי"):
+                if not filename.lower().endswith(".txt"):filename+=".txt"
+                folder="desktop" if folder_match[1].casefold() in ("desktop","שולחן העבודה") else "documents"
+                return dict(opening,save=dict(folder=folder,filename=filename))
     # Accept punctuation and Hebrew conjunctions between the three requested steps.
     match=re.fullmatch(r"\s*(?:פתח|תפתח|פתחי)\s+([\w .-]{1,80}?)\s*[,،]?\s+(?:ו?(?:תכתוב|תקליד|כתוב|הקלד))\s+(.+?)\s+ותשמור\s+(?:קובץ\s+טקסט\s+)?בשם\s+(.+?)\s+בתיקיית\s+(Documents|Desktop|מסמכים|שולחן העבודה)\s*[.!]?\s*",str(goal),re.I)
     if match:

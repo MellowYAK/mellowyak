@@ -1,4 +1,4 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.170
+# Hey Yak · Windows companion · 0.1.0-alpha.171
 
 ## Desktop interaction modes
 
