@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.161 visual context awareness
+
+The existing agent loop receives task-scoped monitor and window context. Scoped frames support physical coordinate mapping and independent verification. A focused Windows integration check covers observation, mapped input and readback. Publication, installation and owner acceptance remain separate.
+
 ## Alpha.160 native desktop execution
 
 Native launch, window binding, capture geometry and input observation share the existing authorization path. Bounded recovery and structural diagnostics distinguish native failures and uncertain input outcomes. A focused Windows fixture verifies discovery through mouse and Unicode input readback. Publication and installation remain separate from owner acceptance.

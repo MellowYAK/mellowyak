@@ -1,5 +1,9 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.161 visual context awareness
+
+Global visual awareness respects existing capture and sharing permissions. The worker supplies monitor geometry, cursor and bound window evidence to the existing planner and uses scoped observations for verification. Screenshots are held in memory. Alternate vision requires explicit authorization. A focused Windows fixture covers the observation-to-input pipeline. Owner acceptance remains separate.
+
 ## Alpha.160 native desktop execution
 
 Native launch, window binding, capture geometry and input observation share the existing authorization path. Bounded recovery and structural diagnostics distinguish native failures and uncertain input outcomes. A focused Windows fixture verifies discovery through mouse and Unicode input readback. Publication and installation remain separate from owner acceptance.

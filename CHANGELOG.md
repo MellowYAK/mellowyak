@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.161
+
+- Add persistent Visual Context Awareness and scoped multi-monitor observations.
+- Ground desktop planning in conversation, window identity, cursor and accessibility evidence.
+- Map scoped vision coordinates through fresh frames and reuse unchanged observations.
+- Keep screenshots in memory and require explicit authorization for alternate vision providers.
+- Record privacy-safe observation, inference, dispatch and verification timings.
+
 ## 0.1.0-alpha.160
 
 - Bind application launch to discovered executable identity and scoped window targets.

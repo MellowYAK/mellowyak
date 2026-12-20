@@ -176,6 +176,19 @@ sealed partial class Yak {
     readonly CheckBox askCloud=Option("cloud.ask"),autoApproveActions=Option("agent.auto_approve");
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
+    readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
+    void VisualContextSettings(){
+        var root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HeyYak");
+        foreach(var pair in new[]{Tuple.Create(visualContext,"visual-context.txt",true),Tuple.Create(visualExternal,"visual-context-external.txt",false)}){
+            var box=pair.Item1;var path=System.IO.Path.Combine(root,pair.Item2);var fallback=pair.Item3;
+            Action sync=delegate {try{box.IsChecked=System.IO.File.Exists(path)?System.IO.File.ReadAllText(path).Trim()=="1":fallback;}catch(Exception){box.IsChecked=false;}};
+            sync();
+            box.Click+=delegate {
+                try{System.IO.Directory.CreateDirectory(root);System.IO.File.WriteAllText(path,box.IsChecked==true?"1":"0",System.Text.Encoding.ASCII);if(box.IsChecked!=true && child!=null)Stop();}
+                catch(Exception){sync();status.Text=L("ui.cannot_save_preferences");}
+            };
+        }
+    }
     readonly ComboBox browserMode=new ComboBox {ItemsSource=new[]{L("web.hybrid"),L("web.playwright"),L("web.physical")},SelectedIndex=0,Margin=new Thickness(3)};
     readonly System.Collections.Generic.HashSet<int> resultConsent=new System.Collections.Generic.HashSet<int>();
     readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
@@ -252,6 +265,9 @@ sealed partial class Yak {
         return dialog.ShowDialog()==true;
     }
     void Interaction(){
+        VisualContextSettings();
+        settings.Children.Insert(0,visualContext);
+        settings.Children.Insert(0,visualExternal);
         BridgeControls();
         AgentToolsSettings();
         var flag=System.IO.Path.Combine(home,"confirm-cloud.flag");
@@ -322,6 +338,7 @@ sealed partial class Yak {
         if(mode=="task" || (mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true)) fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
         if(mode=="chat" && visualAssist.IsChecked==true && shareResults.IsChecked==true && readOnlyMode.IsChecked!=true) fields+=", "+L("provider.image");
+        if(mode=="chat" && visualExternal.IsChecked==true && visionChoice.Length>0 && shareResults.IsChecked==true && readOnlyMode.IsChecked!=true)fields+=", "+L("visual.external_notice");
         if(mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true && (recentGoals.Count>0 || lastTarget.Length>0))fields+=", "+L("desk.recent");
         if(mode=="chat" && shareResults.IsChecked==true)fields+=", "+L("bridge.results");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");

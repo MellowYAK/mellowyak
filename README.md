@@ -1,4 +1,12 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.160
+# Hey Yak · Windows companion · 0.1.0-alpha.161
+
+## Visual Context Awareness
+
+General Settings enables Visual Context Awareness by default. The global preference is stored in APPDATA and an explicit disabled setting is preserved. Existing screen assistance and result-sharing permissions still apply. Turning awareness off retains the non-visual desktop tools.
+
+For authorized desktop tasks, Yak observes connected monitors, physical coordinates, window identities and cursor position alongside conversation context. It uses fresh scoped window observations and accessibility evidence for subsequent actions. Cursor position is a hint. Ambiguous consequential targets require clarification. Displayed image coordinates are mapped through the bound frame and checked again before input.
+
+Screenshots remain in worker memory during the request. Ordinary conversation does not trigger capture. Image input is used only when model capability is declared. The optional external vision setting explicitly permits the configured vision model to analyze desktop screenshots. Otherwise Yak uses structured desktop evidence when image support is unavailable. Existing permission and sharing controls remain in force. Successful input dispatch alone does not verify the requested outcome.
 
 ## Alpha.160 native desktop execution
 
