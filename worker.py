@@ -1321,6 +1321,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
     follow+=""" Visual observations are model interpretations of a sampled screen, not proof of hidden state. Consider visible errors, blocking dialogs, application identity, and whether the final requested state remains visible. Describe an unexpected choice accessibly and ask the user when their preference is needed. Do not silently change persistent preferences. If visual checking is unavailable, say so rather than claiming visual confirmation."""
     follow+=""" For a requested application launch, finding an executable or memory is only a lookup: continue to the authorized launch with the exact saved_app or app_open tool. Do not request confirmation again when the user's existing action policy authorizes it. Never launch user applications through run_shell or close them as cleanup. After a fresh observation confirms the requested window, finish without unrelated tool searches."""
     follow+=""" Honor the selected browser interaction mode and the user's choice. If a verification challenge appears, explain it, ask for the user's accessible instruction before acting, and report only the site's observed result. Do not silently repeat an uncertain action."""
+    follow+=""" When asking the person about an observed verification challenge, return status clarification and include pending_verification as a short factual description, with the relevant observation IDs in evidence. This stores the original task for later; it is not consent. On a later response, inspect the current target again before acting and preserve the person's actual instruction."""
     follow+=""" If the selected method is unavailable, use interaction_capabilities and choose a permitted alternative for the same application only in combined mode. A known shortcut or accessibility action can be more efficient than pointer navigation, but verify the real result and do not invent app-specific shortcuts."""
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
@@ -1553,6 +1554,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         if "text" in choice:
             complete=choice["status"]=="complete"
             valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
+            if choice["status"]=="clarification" and valid_evidence and isinstance(choice.get("pending_verification"),str):
+                rt.save_pending_verification(req,choice["pending_verification"])
             verification=choice.get("verification")
             quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):

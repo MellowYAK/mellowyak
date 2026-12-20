@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 140 · Pending verification context foundation
+
+Goal: continue the accessible verification workflow without requiring owner acceptance between implementation steps. Base: alpha.139, 7e60ad6c. runtime_yak.py stores a bounded pending verification description and original task locally per conversation. worker.py can save it when the planner asks a clarification supported by observation evidence; later session context can include it under existing result-sharing settings. The state is context, not permission or proof, and requires a fresh observation before action.
+
+This is not the complete workflow: the pending state does not yet retain a validated durable target, provide explicit lifecycle resolution or accessible response controls, guarantee correct detection, or resume and verify service response end to end. Existing observation and user-selected action settings remain. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: complete pending-state lifecycle, accessible interaction and outcome continuation before requesting owner acceptance.
+
+
 ## Alpha 139 · Recheck visual target binding
 
 Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md with session-scoped visual target binding. Base: alpha.138, bdf1c3a7. runtime_yak.py assigns a short-lived reference to a visual candidate and adds surface_visual_target to recheck the window identity, exact frame, geometry, expiration and hit test before returning candidate coordinates. It performs no click and does not turn a model proposal into user authorization. worker.py explains this contract to the planner.

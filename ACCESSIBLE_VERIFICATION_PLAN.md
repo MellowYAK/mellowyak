@@ -27,6 +27,8 @@ Identify candidate challenges through bounded UI Automation, browser accessibili
 
 ## Stage 2 — Accessible conversation and pending task
 
+IN PROGRESS at alpha.140: a bounded local conversation-scoped description and original goal can be retained after an evidence-backed clarification. Target binding, lifecycle resolution, accessible response controls and reliable continuation remain open.
+
 Create a bounded pending-interaction state containing the original goal, observed challenge, target binding, available choices and explicit status. Preserve it across model changes and worker restarts without storing secrets or relying on a provider's conversation memory. Ask a concise question and accept text, voice transcription with correction, and existing accessible switches or assistive interfaces where actually supported. Provide accessible stop, repeat, correction and help. Do not assume speech; incomplete speech must be confirmable or correctable. Do not infer agreement from silence or timeouts. Protect against stale targets and accidental duplicate responses.
 
 ## Stage 3 — User-directed interaction

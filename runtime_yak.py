@@ -122,6 +122,7 @@ def db():
     CREATE TABLE IF NOT EXISTS trials(k TEXT PRIMARY KEY, data TEXT);
     CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, goal TEXT, answer TEXT);
     CREATE TABLE IF NOT EXISTS agent_events(id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, turn TEXT NOT NULL, stamp REAL NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS pending_verification(conversation TEXT PRIMARY KEY, goal TEXT NOT NULL, description TEXT NOT NULL, stamp REAL NOT NULL);
     CREATE INDEX IF NOT EXISTS agent_events_conversation ON agent_events(conversation,id);
     CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, stamp INTEGER, action TEXT, status TEXT);
     CREATE TABLE IF NOT EXISTS patterns(scope TEXT,goal TEXT,steps TEXT,uses INTEGER,PRIMARY KEY(scope,goal));
@@ -150,6 +151,20 @@ def conversation_id(req):
     if not raw:
         return None
     return uuid.UUID(raw).hex
+
+def save_pending_verification(req,description):
+    conv=conversation_id(req)
+    if not conv or not isinstance(description,str) or not description.strip() or len(description)>600:raise ValueError("Pending verification")
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO pending_verification(conversation,goal,description,stamp) VALUES(?,?,?,?)",(conv,req.get("goal","")[:1000],description.strip(),time.time()))
+
+def pending_verification(req):
+    conv=conversation_id(req)
+    if not conv:return None
+    with db() as c:
+        row=c.execute("SELECT goal,description,stamp FROM pending_verification WHERE conversation=?",(conv,)).fetchone()
+    if not row:return None
+    return dict(original_goal=row[0],description=row[1],age_seconds=max(0,int(time.time()-row[2])),requires_fresh_observation=True,authorization=False)
 
 def safe_record(value,secret=""):
     import re
@@ -685,6 +700,9 @@ def session_context(req):
             if budget<150:
                 break
         context=list(reversed(result))
+        pending=pending_verification(req)
+        if pending and (not req.get("provider") or req.get("shareResults")):
+            context.append(dict(kind="pending_verification",data=pending))
         try:context.extend(related_notes(req))
         except (sqlite3.Error,ValueError,TypeError) as exc:diagnostic("memory_lookup_failed",type=type(exc).__name__)
         if req.get("memory") and (not req.get("provider") or req.get("shareResults")):
