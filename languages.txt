@@ -38,6 +38,9 @@ web.playwright|Browser automation only|Только автоматизация �
 web.physical|Physical mouse and keyboard only|Только физические мышь и клавиатура
 visual.observing|Checking the screen after the action.|Проверка экрана после действия.
 visual.unavailable|Visual check unavailable; the action result is not visually confirmed.|Визуальная проверка недоступна; результат действия визуально не подтверждён.
+verification.repeat|The pending verification is: {0}. You can answer, ask for clarification, or say cancel verification.|Ожидающая проверка: {0}. Вы можете ответить, попросить пояснение или сказать «отмени проверку».
+verification.cancelled|The pending verification was cancelled. No verification action was repeated.|Ожидающая проверка отменена. Действие проверки не повторялось.
+verification.help|You can answer or correct your answer in chat or by voice when available. To repeat, say repeat verification; to stop, say cancel verification.|Вы можете ответить или исправить ответ в чате или голосом, если он доступен. Чтобы повторить вопрос, скажите «повтори проверку», чтобы отменить — «отмени проверку».
 agent.window_not_foreground|The application opened, but I could not bring its window to the foreground. The task is not complete.|Приложение открылось, но вывести его окно на передний план не удалось. Задача не завершена.
 agent.window_opened|The application window is open and in the foreground.|Окно приложения открыто и находится на переднем плане.
 ui.worker_disconnected|Worker disconnected.|Нет связи с процессом.

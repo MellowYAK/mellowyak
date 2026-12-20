@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.147
+# Hey Yak · Windows companion · 0.1.0-alpha.148
+
+## Alpha 148 · Pending verification response and cancellation
+
+Goal: continue stage 2 sub-steps 3 and 4: accessible response and pending-state lifecycle. Base: alpha.147, 0ad3adaf. runtime_yak.py adds revision-checked local state transitions, preserves the original task and scope while pending, and does not return cancelled or observed-complete records as active. worker.py handles explicit repeat-verification and cancel-verification phrases locally in English, Hebrew and Russian for chat text or transcribed speech, without replaying input. It adds localized guidance when an evidence-backed verification clarification is saved and instructs the planner to interpret the person's current response or correction in context and reobserve before action. Existing old pending entries gain a waiting state on read.
+
+This is not the complete stage 2 workflow: reliable accessible controls for all input modalities, explicit linking of the person's response to an observed challenge, independent service-result verification, lifecycle completion and automatic continuation remain open. A typed or transcribed answer is not proof the site accepted verification. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: complete evidence-bound response handling and verified service outcome continuation before marking stage 2 complete.
+
 
 ## Alpha 147 · Pending verification state and target restoration
 

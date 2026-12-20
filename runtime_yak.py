@@ -158,9 +158,10 @@ def save_pending_verification(req,description,scope=None):
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS pending_verification_scope(conversation TEXT PRIMARY KEY, scope TEXT NOT NULL)")
         c.execute("CREATE TABLE IF NOT EXISTS pending_verification_state(conversation TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL, updated REAL NOT NULL)")
-        previous=c.execute("SELECT goal FROM pending_verification WHERE conversation=?",(conv,)).fetchone()
-        goal=previous[0] if previous else req.get("goal","")[:1000]
+        previous=c.execute("SELECT p.goal,s.state FROM pending_verification p LEFT JOIN pending_verification_state s ON s.conversation=p.conversation WHERE p.conversation=?",(conv,)).fetchone()
+        goal=previous[0] if previous and previous[1] not in ("cancelled","service_response_observed") else req.get("goal","")[:1000]
         c.execute("INSERT OR REPLACE INTO pending_verification(conversation,goal,description,stamp) VALUES(?,?,?,?)",(conv,goal,description.strip(),time.time()))
+        if previous and previous[1] in ("cancelled","service_response_observed"):c.execute("DELETE FROM pending_verification_scope WHERE conversation=?",(conv,))
         if scope is not None:c.execute("INSERT OR REPLACE INTO pending_verification_scope VALUES(?,?)",(conv,json.dumps(scope,ensure_ascii=False)))
         c.execute("INSERT INTO pending_verification_state VALUES(?,?,?,?) ON CONFLICT(conversation) DO UPDATE SET state=excluded.state,revision=revision+1,updated=excluded.updated",(conv,"waiting_for_user",1,time.time()))
 
@@ -173,10 +174,21 @@ def pending_verification(req):
         c.execute("CREATE TABLE IF NOT EXISTS pending_verification_state(conversation TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL, updated REAL NOT NULL)")
         scoped=c.execute("SELECT scope FROM pending_verification_scope WHERE conversation=?",(conv,)).fetchone()
         state=c.execute("SELECT state,revision FROM pending_verification_state WHERE conversation=?",(conv,)).fetchone()
+        if row and not state:
+            c.execute("INSERT OR IGNORE INTO pending_verification_state VALUES(?,?,?,?)",(conv,"waiting_for_user",1,time.time()))
+            state=c.execute("SELECT state,revision FROM pending_verification_state WHERE conversation=?",(conv,)).fetchone()
     if not row:return None
+    if state and state[0] in ("cancelled","service_response_observed"):return None
     try:scope=json.loads(scoped[0]) if scoped else {}
     except (ValueError,TypeError):scope={}
     return dict(original_goal=row[0],description=row[1],scope=scope,state=state[0] if state else "waiting_for_user",revision=state[1] if state else 1,age_seconds=max(0,int(time.time()-row[2])),requires_fresh_observation=True,authorization=False)
+
+def transition_pending_verification(req,revision,state):
+    conv=conversation_id(req)
+    if not conv or type(revision) is not int or state not in ("cancelled","user_reported_passed","service_response_observed"):raise ValueError("Pending verification transition")
+    with db() as c:
+        changed=c.execute("UPDATE pending_verification_state SET state=?,revision=revision+1,updated=? WHERE conversation=? AND revision=? AND state IN ('waiting_for_user','user_reported_passed')",(state,time.time(),conv,revision))
+        if changed.rowcount!=1:raise ValueError("Pending verification changed")
 
 def safe_record(value,secret=""):
     import re
