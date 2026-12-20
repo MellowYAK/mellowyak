@@ -3174,7 +3174,6 @@ def target_window_observe(a,req):
         binding=target[4]
     host.check_identity(binding)
     hwnd=binding[0]
-    if win32gui.IsIconic(hwnd):raise ValueError("Window minimized")
     token="window:"+uuid.uuid4().hex
     windows=req.setdefault("_observed_windows",{})
     for old in list(windows):
@@ -3184,7 +3183,7 @@ def target_window_observe(a,req):
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
     linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
-    return dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
+    return dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
 
 def pending_verification_observe(req):
     import __main__ as host,win32gui,win32process

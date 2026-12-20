@@ -1854,6 +1854,11 @@ def run_tools(req,choice):
                 ok=not failed
                 if source in ("yak.surface_input","yak.desktop_click","yak.window_present","yak.app_open"):
                     ok=ok and isinstance(data,dict) and data.get("hwnd")==params.get("_expected_hwnd") and bool(data.get("frame"))
+                    if source=="yak.window_present" and name=="yak.target_window_observe":
+                        minimized=params.get("operation")=="minimize"
+                        ok=(not failed and data.get("hwnd")==params.get("_expected_hwnd") and
+                            (data.get("minimized") is True if minimized else
+                             data.get("visible") is True and data.get("foreground") is True))
                     if source=="yak.app_open" and name=="yak.control_list":
                         bound=req.get("_observed_windows",{}).get(call["arguments"].get("target"),{}).get("binding")
                         ok=not failed and bool(data.get("items")) and bool(bound) and bound[0]==params.get("_expected_hwnd")
@@ -2017,9 +2022,11 @@ def run_tools(req,choice):
                 check=("yak.path_info",{"path":a.get("destination",a.get("path"))})
             elif name=="yak.surface_input":
                 check=("yak.surface_observe",{"target":a["target"]})
-            elif name=="yak.window_present" and a.get("operation")=="minimize":
-                check=("yak.target_window_observe",{"target":a["target"]})
-            elif name in ("yak.desktop_click","yak.window_present"):
+            elif name=="yak.window_present":
+                receipt=req.get("_native_receipt") or {}
+                if receipt.get("observation_target"):
+                    check=("yak.target_window_observe",{"target":receipt["observation_target"]})
+            elif name=="yak.desktop_click":
                 receipt=req.get("_native_receipt") or {}
                 if receipt.get("observation_target"):
                     check=("yak.surface_observe",{"target":receipt["observation_target"]})
