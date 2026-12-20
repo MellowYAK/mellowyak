@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 143 · Combined observation and binding mission
+
+Goal: implement stage 1 items 5–8 as one integrated mission: blocking-window observation, actual application selection, contextual descriptions and freshness recovery. Base: alpha.142, 39b4cab8. runtime_yak.py now detects when a vision candidate point belongs to a different root window, obtains a separate bounded desktop observation and target binding when available, and explicitly identifies assistant-owned or unavailable blockers instead of passing those coordinates as if they belonged to the original target. worker.py guides the planner to preserve the original task, distinguish the blocker and reobserve expired evidence without replaying uncertain input.
+
+This is continued source implementation, not completion of the combined mission: some visual-only blockers lack UIA targets, window selection and reference recovery are not universally automatic, and descriptions can be incomplete or wrong. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: continue the integrated mission until the remaining bounded source requirements are implemented, then owner acceptance.
+
+
 ## Alpha 142 · Visible-window observation and stage checklist
 
 Goal: break stage 1 into explicit source implementation items and continue the first unfinished observation path. Base: alpha.141, b21e4232. runtime_yak.py captures the actual visible desktop pixels within the selected window rectangle for surface_visual_observe and surface_visual_target, instead of relying on window-only rendering that may omit overlapping content. It checks interactive desktop, target identity, window geometry, virtual desktop bounds, capture size, target-region freshness and hit testing; an occluding window does not become an authorized target. Images may be shared with the configured vision provider only under existing settings.

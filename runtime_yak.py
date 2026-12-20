@@ -3372,7 +3372,7 @@ def visible_window_capture(info,binding):
     return image
 
 def visual_region(a,req):
-    import __main__ as host,win32gui
+    import __main__ as host,win32gui,win32process
     if not req.get("visualAssist"):raise PermissionError("Visual assistance is disabled")
     if req.get("provider") and not req.get("shareResults"):raise PermissionError("Result sharing is disabled")
     frame,binding=surface(a,req)
@@ -3412,7 +3412,18 @@ def visual_region(a,req):
     y=min(original[1]-1,(y1+y2)*original[1]//2000)
     rect=frame["rect"]
     point=(rect[0]+x,rect[1]+y)
-    if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=frame["hwnd"]:return dict(found=False,occluded=True)
+    hit=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
+    if hit!=frame["hwnd"]:
+        result=dict(found=False,occluded=True,description=str(obj.get("description",""))[:500],source="vision_candidate",target_screen=list(point),requires_inspection=True)
+        if not hit:return dict(result,blocking_window="unknown")
+        if win32process.GetWindowThreadProcessId(hit)[1]==req.get("host"):
+            return dict(result,blocking_window="assistant")
+        try:
+            observed=desktop_observe(dict(x=point[0],y=point[1]),req)
+            result.update(blocking_window="observed",blocking_observation=observed)
+        except Exception:
+            result.update(blocking_window="unavailable",blocking_window_title=win32gui.GetWindowText(hit)[:200])
+        return result
     token=uuid.uuid4().hex
     targets=req.setdefault("_visual_targets",{})
     targets.clear()
