@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.144
+# Hey Yak · Windows companion · 0.1.0-alpha.145
+
+## Alpha 145 · Window binding and observation descriptions
+
+Goal: implement bounded source work for stage 1 checklist items 6 and 7. Base: alpha.144, 48e32cbe. runtime_yak.py adds target_window_observe: it binds a uniquely resolved named window, an external foreground window, or a fresh desktop/blocker observation to a short-lived session window target. surface() accepts that target and rechecks process/window identity before capture. Visual target and blocker observations preserve a bounded description, source, scope and explicit uncertainty during rechecks. worker.py instructs the planner to use the actual bound window and carry uncertainty rather than treating model output as a confirmed fact.
+
+The implementation is limited to windows the existing identity and capture paths can resolve; it does not claim universal application or browser support. References expire and are task-local, and item 8 integration, recovery and accessible continuation remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate; see delivery. Next: implement item 8 reference recovery and integration, then complete the pending user-response and outcome workflow.
+
 
 ## Alpha 144 · Visual-only blocking-window observation
 

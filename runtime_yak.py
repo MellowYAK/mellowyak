@@ -2255,6 +2255,7 @@ EXTRA={
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
+ "target_window_observe":("system","Bind a named window, the current foreground window, or a desktop observation ref to an expiring window target for surface observation. No input is sent.","target ref"),
  "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
  "update_history":("read","Show portable switch checkpoint status and pending task notes without executing them.",""),
@@ -2646,10 +2647,18 @@ def new_document(a,req):
 
 
 def surface(a,req,save=False):
-    import __main__ as host,win32gui,win32api,ctypes
+    import __main__ as host,win32gui,win32api,win32process,ctypes
     from PIL import ImageGrab
     host.session_gate()
-    t=host.resolve_target(req,a["target"])
+    selection=str(a["target"])
+    if selection.startswith("window:"):
+        record=req.get("_observed_windows",{}).get(selection)
+        if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
+        host.check_identity(record["binding"])
+        hwnd=record["binding"][0]
+        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+        t=(hwnd,pid,win32gui.GetWindowText(hwnd),"",record["binding"])
+    else:t=host.resolve_target(req,selection)
     if not t or win32gui.IsIconic(t[0]):raise ValueError("Visible unique target required")
     host.check_identity(t[4])
     hwnd=t[0]
@@ -2670,6 +2679,34 @@ def surface(a,req,save=False):
         with p.open("xb") as f:frame.save(f,"PNG")
         info.update(path=p.name,width=frame.width,height=frame.height)
     return info,t[4]
+
+def target_window_observe(a,req):
+    import __main__ as host,win32gui,win32process
+    host.session_gate()
+    if bool(a.get("ref"))==bool(a.get("target")):raise ValueError("Choose a target or observation ref")
+    if a.get("ref"):
+        record=req.get("_desktop_targets",{}).get(a["ref"]) or req.get("_blocking_visual_targets",{}).get(a["ref"])
+        if not record or time.monotonic()>record["expires"]:raise ValueError("Observation expired")
+        binding=record["binding"]
+        host.check_identity(binding)
+        if win32gui.GetAncestor(win32gui.WindowFromPoint(record["point"]),2)!=binding[0]:raise ValueError("Observation changed")
+    elif a["target"]=="foreground":
+        hwnd=win32gui.GetForegroundWindow()
+        if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1]==req.get("host"):raise ValueError("No external foreground window")
+        binding=host.window_identity(hwnd)
+    else:
+        target=host.resolve_target(req,a["target"])
+        if not target:raise ValueError("Target unavailable or ambiguous")
+        binding=target[4]
+    host.check_identity(binding)
+    hwnd=binding[0]
+    if win32gui.IsIconic(hwnd):raise ValueError("Window minimized")
+    token="window:"+uuid.uuid4().hex
+    windows=req.setdefault("_observed_windows",{})
+    windows.clear()
+    windows[token]=dict(binding=binding,expires=time.monotonic()+120)
+    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+    return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,expires_seconds=120,requires_inspection=True)
 
 _physical_input_lock=threading.Lock()
 
@@ -3398,7 +3435,7 @@ def visual_region(a,req):
     raw=chat(vr,messages)
     obj=json.loads(raw.strip().removeprefix("```json").removesuffix("```").strip())
     host.check_identity(binding)
-    if obj.get("found") is not True:return dict(found=False,description=str(obj.get("description",""))[:500])
+    if obj.get("found") is not True:return dict(found=False,description=str(obj.get("description",""))[:500],source="vision_candidate",scope="selected_window_visible_pixels",target=a["target"],uncertain=True)
     box=obj.get("box")
     if not isinstance(box,list) or len(box)!=4 or any(type(v) is not int or not 0<=v<=1000 for v in box):raise ValueError("Visual region")
     x1,y1,x2,y2=box
@@ -3415,7 +3452,7 @@ def visual_region(a,req):
     point=(rect[0]+x,rect[1]+y)
     hit=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
     if hit!=frame["hwnd"]:
-        result=dict(found=False,occluded=True,description=str(obj.get("description",""))[:500],source="vision_candidate",target_screen=list(point),requires_inspection=True)
+        result=dict(found=False,occluded=True,description=str(obj.get("description",""))[:500],source="vision_candidate",scope="selected_window_visible_pixels",target=a["target"],uncertain=True,target_screen=list(point),requires_inspection=True)
         if not hit:return dict(result,blocking_window="unknown")
         if win32process.GetWindowThreadProcessId(hit)[1]==req.get("host"):
             return dict(result,blocking_window="assistant")
@@ -3430,7 +3467,7 @@ def visual_region(a,req):
             token=uuid.uuid4().hex
             refs=req.setdefault("_blocking_visual_targets",{})
             refs.clear()
-            refs[token]=dict(binding=blocker_binding,rect=blocker_rect,region=abs_region,region_hash=blocker_hash,point=point,expires=time.monotonic()+120)
+            refs[token]=dict(binding=blocker_binding,rect=blocker_rect,region=abs_region,region_hash=blocker_hash,point=point,description=str(obj.get("description",""))[:500],expires=time.monotonic()+120)
             result.update(blocking_visual_ref=token,blocking_window_title=win32gui.GetWindowText(hit)[:200],expires_seconds=120)
         except Exception:
             result["blocking_visual_ref_unavailable"]=True
@@ -3443,8 +3480,8 @@ def visual_region(a,req):
     token=uuid.uuid4().hex
     targets=req.setdefault("_visual_targets",{})
     targets.clear()
-    targets[token]=dict(target=a["target"],binding=binding,rect=rect,x=x,y=y,region=region,region_hash=region_hash,expires=time.monotonic()+120)
-    return dict(found=True,ref=token,frame=fresh["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",requires_inspection=True,expires_seconds=120)
+    targets[token]=dict(target=a["target"],binding=binding,rect=rect,x=x,y=y,region=region,region_hash=region_hash,description=str(obj.get("description",""))[:500],expires=time.monotonic()+120)
+    return dict(found=True,ref=token,frame=fresh["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",scope="selected_window_visible_pixels",target=a["target"],uncertain=True,requires_inspection=True,expires_seconds=120)
 
 def blocking_visual_target(a,req):
     import __main__ as host,win32gui
@@ -3461,7 +3498,7 @@ def blocking_visual_target(a,req):
     if pixels.size!=(target["region"][2]-target["region"][0],target["region"][3]-target["region"][1]) or hashlib.sha256(pixels.tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual blocker changed")
     host.check_identity(target["binding"])
     if list(win32gui.GetWindowRect(hwnd))!=target["rect"] or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=hwnd:raise ValueError("Visual blocker changed")
-    return dict(screen=list(point),window_title=win32gui.GetWindowText(hwnd)[:200],source="vision_candidate",requires_user_instruction=True)
+    return dict(screen=list(point),window_title=win32gui.GetWindowText(hwnd)[:200],description=target["description"],source="vision_candidate",uncertain=True,requires_user_instruction=True)
 
 def visual_target(a,req):
     import __main__ as host,win32gui
@@ -3474,7 +3511,7 @@ def visual_target(a,req):
     if hashlib.sha256(image.crop(target["region"]).tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual target changed")
     point=(info["rect"][0]+target["x"],info["rect"][1]+target["y"])
     if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=info["hwnd"]:raise ValueError("Visual target occluded")
-    return dict(target=target["target"],frame=info["frame"],x=target["x"],y=target["y"],screen=list(point),source="vision_candidate",requires_user_instruction=True)
+    return dict(target=target["target"],frame=info["frame"],x=target["x"],y=target["y"],screen=list(point),description=target["description"],source="vision_candidate",uncertain=True,requires_user_instruction=True)
 
 @measured("verify_native")
 def verify_native(key,a,row):
@@ -3509,6 +3546,7 @@ def verify_native(key,a,row):
         diagnostic("native_verification",tool="yak."+key,failed=row["verified"] is not True)
 
 def extra_call(key,a,req):
+    if key=="target_window_observe":return target_window_observe(a,req)
     if key=="surface_visual_observe":return visual_region(a,req)
     if key=="surface_visual_target":return visual_target(a,req)
     if key=="blocking_visual_target":return blocking_visual_target(a,req)
@@ -6205,7 +6243,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    observe_only={"yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
+    observe_only={"yak.target_window_observe","yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
