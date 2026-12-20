@@ -1,3 +1,7 @@
+## Alpha.166 continuous desktop execution
+
+Launch verification uses bound accessibility controls instead of requiring a screenshot. Literal Hebrew compound requests retain the requested typing and save steps through the existing dispatcher. Live verification is pending.
+
 ## Alpha.165 desktop observation policy
 
 Desktop snapshots are classified as read-only, preserving explicit policy decisions. Replanning after a repeated inspection can select the same tool with different arguments. Live completion remains unverified.

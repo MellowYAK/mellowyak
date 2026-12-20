@@ -1846,7 +1846,7 @@ def run_tools(req,choice):
                 ok=not failed
                 if source in ("yak.surface_input","yak.desktop_click","yak.window_present","yak.app_open"):
                     ok=ok and isinstance(data,dict) and data.get("hwnd")==params.get("_expected_hwnd") and bool(data.get("frame"))
-                    if source=="yak.app_open" and name=="yak.control_list" and direct:
+                    if source=="yak.app_open" and name=="yak.control_list":
                         bound=req.get("_observed_windows",{}).get(call["arguments"].get("target"),{}).get("binding")
                         ok=not failed and bool(data.get("items")) and bool(bound) and bound[0]==params.get("_expected_hwnd")
                     if source=="yak.app_open" and name=="yak.window_present":
@@ -1990,8 +1990,8 @@ def run_tools(req,choice):
                 receipt=req.get("_native_receipt") or {}
                 target=receipt.get("observation_target")
                 if target:
-                    check=("yak.control_list" if direct and receipt.get("foreground") else "yak.surface_observe" if receipt.get("foreground") else "yak.window_present",
-                           dict(target=target,limit=20) if direct and receipt.get("foreground") else {"target":target})
+                    check=("yak.control_list" if receipt.get("foreground") else "yak.window_present",
+                           dict(target=target,limit=20) if receipt.get("foreground") else {"target":target})
                     a=dict(a,_expected_hwnd=receipt.get("hwnd"))
                 else:
                     check=("yak.list_windows",{})
@@ -2311,6 +2311,18 @@ def explicit_save_as(goal):
 def explicit_open_type_save(goal):
     # Only split an unambiguous literal request. Other workflows stay with the planner.
     import re
+    # Accept punctuation and Hebrew conjunctions between the three requested steps.
+    match=re.fullmatch(r"\s*(?:פתח|תפתח|פתחי)\s+([\w .-]{1,80}?)\s*[,،]?\s+(?:ו?(?:תכתוב|תקליד|כתוב|הקלד))\s+(.+?)\s+ותשמור\s+(?:קובץ\s+טקסט\s+)?בשם\s+(.+?)\s+בתיקיית\s+(Documents|Desktop|מסמכים|שולחן העבודה)\s*[.!]?\s*",str(goal),re.I)
+    if match:
+        app,body,filename,folder=match.groups()
+        body=body.rstrip(",،").strip()
+        filename=filename.strip()
+        folder="desktop" if folder.casefold() in ("desktop","שולחן העבודה") else "documents"
+        if filename in ("חדש","רנדומלי","אקראי"):
+            import uuid
+            filename="Yak-"+uuid.uuid4().hex[:12]+".txt"
+        if body and body.isprintable() and len(body)<=2000 and re.fullmatch(r"[\w.-]{1,120}\.txt",filename,re.I):
+            return dict(app=app.strip(),text=body,phase="find",save=dict(folder=folder,filename=filename))
     match=re.fullmatch(r"(.+?)\s+(?:and\s+|then\s+|ואז\s+|וגם\s+)(save\b.+|תשמור.+|שמור.+|сохранить.+)",str(goal),re.I)
     if not match:return None
     opening=explicit_open_and_type(match[1])
