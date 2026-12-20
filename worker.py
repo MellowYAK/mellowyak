@@ -1419,6 +1419,46 @@ def prepare_desktop_context(req):
         rt.diagnostic("visual_context",enabled=True,failed=True,type=type(exc).__name__)
         req["_visual_unavailable"]=True
 
+def observation_excerpt_matches(excerpt, result):
+    """Match a literal excerpt or an exactly observed structured control."""
+    if not isinstance(excerpt, str) or not excerpt.strip() or not isinstance(result, str):
+        return False
+    if excerpt in result:
+        return True
+    candidate = excerpt.strip()
+    parsed = None
+    for _ in range(3):
+        try:
+            parsed = json.loads(candidate)
+        except (ValueError, TypeError):
+            try:
+                candidate = json.loads('"' + candidate + '"')
+                continue
+            except (ValueError, TypeError):
+                return False
+        if isinstance(parsed, str):
+            candidate = parsed
+            continue
+        break
+    if not isinstance(parsed, dict):
+        return False
+    try:
+        observed = json.loads(result)
+    except (ValueError, TypeError):
+        return False
+    if not isinstance(observed, dict):
+        return False
+    # A control reference alone is not evidence of the requested outcome.
+    if not any(isinstance(parsed.get(k), (str, int, float)) and str(parsed[k]).strip()
+               for k in ("label", "value", "text")):
+        return False
+    def subset(expected, actual):
+        if isinstance(expected, dict):
+            return isinstance(actual, dict) and all(k in actual and subset(v, actual[k]) for k, v in expected.items())
+        return type(expected) is type(actual) and expected == actual
+    return any(subset(parsed, item) for item in observed.get("items", []) if isinstance(item, dict))
+
+
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
@@ -2296,7 +2336,7 @@ def run_tools(req,choice):
                 rt.save_pending_verification(req,choice["pending_verification"],scope)
                 pending_saved=True
             verification=choice.get("verification")
-            quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
+            quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and observation_excerpt_matches(verification.get("excerpt"),x["result"]) for x in observations)
             window_proof=req.get("_verified_window_state")
             if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
                 row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
