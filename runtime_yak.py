@@ -2254,7 +2254,7 @@ EXTRA={
  "service_bundle_control":("system","Start, stop or restart a named configured service group and inspect status.","bundle* operation* target"),
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
- "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed frame and hit-test still match; never performs an action.","ref*"),
+ "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
  "update_history":("read","Show portable switch checkpoint status and pending task notes without executing them.",""),
  "driver_packages":("read","Inspect Windows driver store using PnPUtil.",""),
@@ -3366,6 +3366,7 @@ def visual_region(a,req):
     identity_fields={k:frame[k] for k in ("hwnd","pid","started_us","rect","dpi")}
     if hashlib.sha256(json.dumps(identity_fields,sort_keys=True).encode()+image.tobytes()).hexdigest()!=a["frame"]:raise ValueError("Frame changed")
     original=image.size
+    original_image=image.copy()
     image.thumbnail((1440,1000))
     buf=io.BytesIO()
     image.save(buf,"JPEG",quality=78)
@@ -3383,12 +3384,18 @@ def visual_region(a,req):
     raw=chat(vr,messages)
     obj=json.loads(raw.strip().removeprefix("```json").removesuffix("```").strip())
     host.check_identity(binding)
-    if surface(a,req)[0]["frame"]!=frame["frame"]:return dict(found=False,stale=True)
     if obj.get("found") is not True:return dict(found=False,description=str(obj.get("description",""))[:500])
     box=obj.get("box")
     if not isinstance(box,list) or len(box)!=4 or any(type(v) is not int or not 0<=v<=1000 for v in box):raise ValueError("Visual region")
     x1,y1,x2,y2=box
     if not (x1<x2 and y1<y2):raise ValueError("Visual region")
+    region=(x1*original[0]//1000,y1*original[1]//1000,min(original[0],(x2*original[0]+999)//1000),min(original[1],(y2*original[1]+999)//1000))
+    region_hash=hashlib.sha256(original_image.crop(region).tobytes()).hexdigest()
+    fresh,fresh_binding=surface(a,req)
+    if fresh_binding!=binding or fresh["rect"]!=frame["rect"]:return dict(found=False,stale=True)
+    current=ImageGrab.grab(window=frame["hwnd"]).convert("RGB")
+    fresh_fields={k:fresh[k] for k in ("hwnd","pid","started_us","rect","dpi")}
+    if current.size!=original or hashlib.sha256(json.dumps(fresh_fields,sort_keys=True).encode()+current.tobytes()).hexdigest()!=fresh["frame"] or hashlib.sha256(current.crop(region).tobytes()).hexdigest()!=region_hash:return dict(found=False,stale=True)
     x=min(original[0]-1,(x1+x2)*original[0]//2000)
     y=min(original[1]-1,(y1+y2)*original[1]//2000)
     rect=frame["rect"]
@@ -3397,16 +3404,20 @@ def visual_region(a,req):
     token=uuid.uuid4().hex
     targets=req.setdefault("_visual_targets",{})
     targets.clear()
-    targets[token]=dict(target=a["target"],frame=frame["frame"],binding=binding,rect=rect,x=x,y=y,expires=time.monotonic()+120)
-    return dict(found=True,ref=token,frame=frame["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",requires_inspection=True,expires_seconds=120)
+    targets[token]=dict(target=a["target"],binding=binding,rect=rect,x=x,y=y,region=region,region_hash=region_hash,expires=time.monotonic()+120)
+    return dict(found=True,ref=token,frame=fresh["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",requires_inspection=True,expires_seconds=120)
 
 def visual_target(a,req):
     import __main__ as host,win32gui
+    from PIL import ImageGrab
     target=req.get("_visual_targets",{}).get(a["ref"])
     if not target or time.monotonic()>target["expires"]:raise ValueError("Visual target expired")
     host.check_identity(target["binding"])
     info,binding=surface({"target":target["target"]},req)
-    if binding!=target["binding"] or info["frame"]!=target["frame"] or info["rect"]!=target["rect"]:raise ValueError("Visual target changed")
+    if binding!=target["binding"] or info["rect"]!=target["rect"]:raise ValueError("Visual target changed")
+    image=ImageGrab.grab(window=info["hwnd"]).convert("RGB")
+    fields={k:info[k] for k in ("hwnd","pid","started_us","rect","dpi")}
+    if hashlib.sha256(json.dumps(fields,sort_keys=True).encode()+image.tobytes()).hexdigest()!=info["frame"] or hashlib.sha256(image.crop(target["region"]).tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual target changed")
     point=(info["rect"][0]+target["x"],info["rect"][1]+target["y"])
     if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=info["hwnd"]:raise ValueError("Visual target occluded")
     return dict(target=target["target"],frame=info["frame"],x=target["x"],y=target["y"],screen=list(point),source="vision_candidate",requires_user_instruction=True)

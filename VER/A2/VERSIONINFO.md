@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 141 · Target-region freshness for visual observation
+
+Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md without requiring owner acceptance between coding steps. Base: alpha.140, 18702fd3. runtime_yak.py retains an in-memory hash of the proposed visual target region and rechecks that region, window identity, geometry and hit test after model inference and on target lookup. Unrelated changes elsewhere no longer automatically invalidate the visual candidate. The fresh full-frame hash is still required by the existing physical-input path. worker.py describes the evidence and limits to the planner.
+
+Stage 1 is not complete: target-region checks do not guarantee semantic identity, visual coverage, overlay detection or cross-browser accessibility. The owner requested no functional, synthetic or visual tests and will conduct acceptance after the requested workflow is implemented. Build/publication, installation and owner acceptance remain separate. Next: complete the remaining observation and binding paths, then the pending response and verified continuation workflow.
+
+
 ## Alpha 140 · Pending verification context foundation
 
 Goal: continue the accessible verification workflow without requiring owner acceptance between implementation steps. Base: alpha.139, 7e60ad6c. runtime_yak.py stores a bounded pending verification description and original task locally per conversation. worker.py can save it when the planner asks a clarification supported by observation evidence; later session context can include it under existing result-sharing settings. The state is context, not permission or proof, and requires a fresh observation before action.

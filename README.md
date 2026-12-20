@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.140
+# Hey Yak · Windows companion · 0.1.0-alpha.141
+
+## Alpha 141 · Target-region freshness for visual observation
+
+Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md without requiring owner acceptance between coding steps. Base: alpha.140, 18702fd3. runtime_yak.py retains an in-memory hash of the proposed visual target region and rechecks that region, window identity, geometry and hit test after model inference and on target lookup. Unrelated changes elsewhere no longer automatically invalidate the visual candidate. The fresh full-frame hash is still required by the existing physical-input path. worker.py describes the evidence and limits to the planner.
+
+Stage 1 is not complete: target-region checks do not guarantee semantic identity, visual coverage, overlay detection or cross-browser accessibility. The owner requested no functional, synthetic or visual tests and will conduct acceptance after the requested workflow is implemented. Build/publication, installation and owner acceptance remain separate. Next: complete the remaining observation and binding paths, then the pending response and verified continuation workflow.
+
 
 ## Alpha 140 · Pending verification context foundation
 
