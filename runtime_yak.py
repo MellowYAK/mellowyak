@@ -396,7 +396,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.164",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.165",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -1082,7 +1082,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.164",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.165",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -2494,7 +2494,7 @@ EXTRA={
  "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
  "desktop_observe":("system","Observe current desktop geometry and the accessible control at a screen point (x and y), or the pointer if omitted. Returns a short-lived target ref for a visible non-password control. Observe again after the desktop changes.","x:i y:i"),
  "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
- "desktop_snapshot":("system","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
+ "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
  "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text visual_ref"),
@@ -7030,7 +7030,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.164"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.165"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -7370,7 +7370,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.164"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.165"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -7416,7 +7416,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.164"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.165"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -7471,7 +7471,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.164"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.165"))
                 initialized=True
                 ready=False
             elif method=="ping":

@@ -1781,7 +1781,11 @@ def run_tools(req,choice):
                 req["_repeat_replanned"]=True
                 packet=dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,blocked_tool=name)
                 choice=agent_json(req,follow+" The proposed identical action or inspection was already attempted. Do not repeat it. Choose a different observation or report the specific obstacle and ask an accessible question.",packet,next_valid)
-                if choice.get("name") and choice["name"]!=name:continue
+                if choice.get("name"):
+                    proposed=choice.get("arguments")
+                    if choice["name"]!=name or (isinstance(proposed,dict) and proposed!=call["arguments"]):
+                        forced=proposed
+                        continue
                 if choice.get("text") and choice.get("status") in ("incomplete","clarification"):
                     emit("answer",choice["text"][:1800])
                     return
