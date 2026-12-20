@@ -2310,6 +2310,13 @@ def explicit_save_as(goal):
     text=str(goal)
     if not re.match(r"\s*(?:please\s+)?(?:save\b|תשמור|שמור|שמירה בשם|сохранить)",text,re.I):return None
     if compound_request(text):return None
+    # A named save of the current document can omit the destination folder.
+    # Use Documents as the default and never replace an existing file.
+    named=re.fullmatch(r"\s*(?:תשמור|שמור|שמירה)\s+(?:את\s+הקובץ\s+)?בשם\s+([\w-]{1,100})(?:\.txt)?\s*[.!]?\s*",text,re.I)
+    if not named:
+        named=re.fullmatch(r"\s*(?:please\s+)?save\s+(?:the\s+(?:file|document)\s+)?as\s+([\w-]{1,100})(?:\.txt)?\s*[.!]?\s*",text,re.I)
+    if named:
+        return dict(folder="documents",filename=named[1]+".txt")
     names=re.findall(r"(?<![\w.-])[\w.-]{1,120}\.txt(?![\w.-])",text,re.I)
     if len(names)!=1:return None
     folders=[]

@@ -1,3 +1,7 @@
+## Alpha.168 named save requests
+
+Explicit named saves without a folder use the existing authorized Save As path in Documents. The destination must be new. The support trace showed a menu click followed by control inspection, with no Save As dispatch. Live verification remains pending.
+
 ## Alpha.167 document selection recovery
 
 Prefer a unique empty document over other edit controls. When no unique empty target is available, request a new document once without replacing existing content. Live verification is pending.
