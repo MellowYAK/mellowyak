@@ -44,6 +44,14 @@ Edit source only in this src checkout. For every code change, update VERSION, RE
 
 ## Mandatory model handoff (every coding session)
 
+### Collaboration and continuity
+
+ChatGPT is the Engineering Director and owns architecture, technical decisions, development priorities and assignments. DeepSeek is the independent technical advisor for research, alternatives, critical analysis and second opinions. Codex implements and verifies the work and bridges communication between them. The owner retains ultimate authority.
+
+ChatGPT should actively request independent DeepSeek advice through Codex whenever it can improve a decision, including before problems arise. Codex submits the actual questions with relevant sanitized evidence, returns the actual response, and relays further questions when needed. ChatGPT resolves disagreements and makes the final technical decision. End consultation when sufficient evidence exists; avoid repetitive rounds. Continue independent authorized implementation while consultation runs, deferring only work dependent on an unresolved decision.
+
+At a session limit or replacement, use the existing private handoff and the appropriate standing role document. Preserve the objective and version, completed and remaining work, actual consultations and decisions, unresolved disagreements, pending questions and the exact next action. Each replacement ChatGPT session must receive the director instructions and this continuity context, including its responsibility to consult DeepSeek through Codex when beneficial. Each replacement Codex session receives the execution instructions, handoff and latest assignment. Keep private role documents and research outside Git.
+
 This is the entry point for **any** model or agent, including one without conversation history. Before work:
 1. Read this file, [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md), [VER/VERSIONINFO.md](VER/VERSIONINFO.md), and the relevant existing stage record(s) linked there. Read [DESKTOP_ROADMAP.md](DESKTOP_ROADMAP.md) when changing scope.
 2. Inspect the actual Git branch, HEAD, VERSION and relevant files. These, not a previous assistant's assertions, establish the source baseline. Treat a source commit, build artifact, installed version, runtime observation and owner acceptance as distinct facts.
