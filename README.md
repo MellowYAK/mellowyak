@@ -1,5 +1,10 @@
 # Hey Yak · Windows companion · 0.1.0-alpha.172
 
+## Alpha.172 accessibility input correction
+
+Control observations prioritize actionable elements and report focus and text entry capabilities. The existing control dispatcher supports verified multiline Unicode input, explicit replacement and append operations, and guarded native input when accessibility writing is unavailable.
+
+
 ## Alpha.172 discovery and approval correction
 
 Application discovery returns a request-scoped reference for launch, with executable identity revalidated before execution. Routine file operations respect the existing automatic approval setting and explicit policy restrictions.

@@ -2423,7 +2423,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation references by window target. Limit 1–20, default 10. Page by offset.","target* offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, select, toggle, expand, collapse, up, down. Inspect after dispatch.","target* ref* operation* text"),
+ "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text"),
  "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in.","path* pattern recursive:b offset:i limit:i"),
@@ -2871,11 +2871,12 @@ def new_document(a,req):
         host.check_identity(target[4])
         fresh=[e for k,e in edits().items() if k not in old]
         if len(fresh)==1:
-            control=fresh[0].iface_value
-            if control.CurrentValue or control.CurrentIsReadOnly:raise ValueError("Not empty")
-            control.SetValue(a["text"])
+            item=fresh[0]
+            if host.read_control(item,2001) not in ("","\r\n","\n"):raise ValueError("Not empty")
+            fill_observed_control(item,target[4],a["text"],req)
             host.check_identity(target[4])
-            return dict(text_verified=control.CurrentValue==a["text"],verified=control.CurrentValue==a["text"])
+            verified=host.read_control(item,2001) in (a["text"],a["text"]+"\n",a["text"]+"\r\n")
+            return dict(text_verified=verified,verified=verified,requires_inspection=not verified)
     return dict(tab_requested=True,verified=False)
 
 
@@ -3911,6 +3912,12 @@ def type_into_observed_control(item,binding,text,req):
     guard()
     for char in text:
         guard()
+        if char in ("\n","\t"):
+            _,key,send=native_input_executor()
+            vk=13 if char=="\n" else 9
+            send([key(vk),key(vk,True)])
+            continue
+        if char=="\r":continue
         raw=char.encode("utf-16-le")
         send([key(int.from_bytes(raw[i:i+2],"little"),up,True)
               for i in range(0,len(raw),2) for up in (False,True)])
@@ -5364,12 +5371,32 @@ def ui_action(key,a,req):
                 item,_,_,rid=refs[ref]
                 token=hashlib.sha256(repr((scope,rid,role,label,value,meta)).encode()).hexdigest()[:24]
                 valid[token]=(item,scope)
-                summary.append(dict(ref=token,role=role,label=label,value=value,**meta))
+                actions=({"Edit":["fill","replace","append"],"Document":["fill","replace","append"],
+                          "Button":["invoke"],"Hyperlink":["invoke"],"MenuItem":["invoke","expand","collapse"],
+                          "TabItem":["select"],"ListItem":["select"],"RadioButton":["select"],
+                          "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
+                try:focused=bool(item.element_info.element.CurrentHasKeyboardFocus)
+                except Exception:focused=False
+                editable=None
+                if role in ("Edit","Document"):
+                    try:
+                        host.value_writer(item)
+                        editable="accessibility"
+                    except ValueError:
+                        try:editable="native" if item.element_info.element.CurrentIsKeyboardFocusable else "unavailable"
+                        except Exception:editable="unavailable"
+                    if editable=="unavailable":actions=[]
+                summary.append(dict(ref=token,role=role,label=label,value=value,actions=actions,
+                                    focused=focused,editable=editable,**meta))
         return valid,summary
     valid,rows=inspect()
     if key=="control_list":
         n=native_limit(a,10,20)
         start=a.get("offset",0)
+        # Put actionable controls and documents before structural UIA nodes.
+        priority={"Document":0,"Edit":0,"MenuItem":1,"Button":2,"Hyperlink":2,
+                  "TabItem":3,"ComboBox":3,"TreeItem":3,"ListItem":3,"RadioButton":3,"CheckBox":3}
+        rows.sort(key=lambda row:(priority.get(row["role"],9),not row["enabled"]))
         return dict(items=rows[start:start+n],total=len(rows),offset=start)
     ref=a["ref"]
     if ref not in valid:
@@ -5392,8 +5419,35 @@ def ui_action(key,a,req):
         raise ValueError("Target disabled by owned popup; observe the popup")
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         activate_observed_control(item,binding,req)
-    elif op=="fill" and role in ("Edit","Document") and host.read_control(item,2001) in ("","\r\n","\n") and a["text"].isprintable() and len(a["text"])<=2000:
-        fill_observed_control(item,binding,a["text"],req)
+    elif op in ("fill","replace","append") and role in ("Edit","Document"):
+        text=a.get("text","")
+        if not text or len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
+            raise ValueError("Invalid text")
+        current=host.read_control(item,2001)
+        if current is None or len(current)>2000:raise ValueError("Editable content unavailable or too long")
+        if op=="fill" and current not in ("","\r\n","\n"):raise ValueError("Control is not empty; use replace or append if authorized")
+        expected=current+text if op=="append" else text
+        if len(expected)>2000:raise ValueError("Text limit")
+        if op=="append" and current:
+            writer=None
+            if not physical_preferred(req):
+                try:writer=host.value_writer(item)
+                except ValueError:pass
+            if writer:
+                host.check_identity(binding)
+                writer(expected)
+            else:
+                if desktop_mode(req)==1:raise ValueError("Programmatic text entry unavailable")
+                click_observed_control(item,binding,req)
+                from pywinauto.uia_defines import IUIA
+                focused=IUIA().iuia.GetFocusedElement()
+                if focused.CurrentIsPassword or tuple(focused.GetRuntimeId())!=tuple(item.element_info.element.GetRuntimeId()):
+                    raise InterruptedError("Focus changed")
+                _,key,send=native_input_executor()
+                send([key(17),key(35),key(35,True),key(17,True)])
+                type_into_observed_control(item,binding,text,req)
+        else:
+            fill_observed_control(item,binding,text,req,replace=op=="replace")
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
         activate_observed_control(item,binding,req,"select")
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
@@ -5422,9 +5476,10 @@ def ui_action(key,a,req):
         if op=="invoke":
             if inspect()[1]!=rows:
                 return dict(dispatched=True,changed=True,verified=False,requires_inspection=True)
-        elif op=="fill":
-            if host.read_control(item,2001) in (a["text"],a["text"]+"\r\n",a["text"]+"\n"):
-                return dict(verified=True,characters=len(a["text"]))
+        elif op in ("fill","replace","append"):
+            actual=host.read_control(item,2001)
+            if isinstance(actual,str) and actual.replace("\r\n","\n").rstrip("\n")==expected.replace("\r\n","\n").rstrip("\n"):
+                return dict(verified=True,characters=len(expected))
         elif op=="select":
             if item.iface_selection_item.CurrentIsSelected:
                 return dict(verified=True,selected=True)
