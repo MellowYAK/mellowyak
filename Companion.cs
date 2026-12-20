@@ -705,6 +705,13 @@ sealed partial class Yak : Window {
         idle.Dispose();
     }
     void Stop() { StopWithReason(Mood.Halt,L("ui.stopped")); }
+    bool InputCleanupPending(int pid) {
+        try {
+            var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","InputRecovery");
+            return Directory.Exists(dir) && Directory.GetFiles(dir,"input-"+pid+"-*.pending").Length>0;
+        } catch(IOException) { return true; }
+          catch(UnauthorizedAccessException) { return true; }
+    }
     async void StopWithReason(Mood next,string message) {
         if(cooperativeStopping)return;
         HostLog("stop");
@@ -730,14 +737,20 @@ sealed partial class Yak : Window {
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndPlanning();HostLog("finish_"+next.ToString());
         if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
-        if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
-            pendingText.Text=DisplayMessage(message);pendingText=null;feed.ScrollToEnd();
-        }
         EndChat(null); EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null && coreReady && (next==Mood.Happy || next==Mood.Rest)){
             warmCore=p;warmPython=p.StartInfo.FileName;
-        }else if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
+        }else if(p!=null) try {
+            if(!p.HasExited){p.Kill();p.WaitForExit(500);}
+            if(InputCleanupPending(p.Id)){
+                reviewButton.Visibility=Visibility.Visible;
+                message+=Environment.NewLine+L("ui.input_cleanup_unknown");
+            }
+        } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
+        if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
+            pendingText.Text=DisplayMessage(message);pendingText=null;feed.ScrollToEnd();
+        }
         if(warmCore==null && workerCancelEvent!=null){workerCancelEvent.Dispose();workerCancelEvent=null;}
         if(!coreReady || (next!=Mood.Happy && next!=Mood.Rest))terminalActive=false;
         coreReady=false;

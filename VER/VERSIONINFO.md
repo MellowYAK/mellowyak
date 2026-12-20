@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.156 cancellation and native input recovery
+
+A1 adds physical input monitoring, durable local cleanup markers and explicit recovery review after uncertain termination. Cooperative cleanup releases only acknowledged Yak-owned inputs when physical state permits. Build and publication are separate from installation and owner acceptance.
+
 ## Alpha.155 desktop engine source
 
 Source integration includes cooperative cancellation of control-pipe and model waits, owned-input cleanup, scoped focus and visual reference checks, and target-bound desktop feedback. Streaming remains provider dependent. Forced termination can bypass worker cleanup, so uncertain effects require review. Build and publication are verified separately from installation and owner acceptance.

@@ -10,6 +10,9 @@ ui.mic|Mic|Микр.
 ui.send|Send|Пуск
 ui.approve|Approve|Да
 ui.stop|Stop|Стоп
+ui.input_cleanup_unknown|Input cleanup could not be confirmed. Check the target for stuck keys or mouse buttons before continuing. Use Review to record the outcome.|Не удалось подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши в целевом окне. Запишите результат через проверку.
+action.input_cleanup|Input cleanup|Освобождение ввода
+review.input_cleanup|Yak could not confirm input cleanup. Check for stuck keys or mouse buttons and release them using an accessible method. Choose Happened only after confirming cleanup. If unsure, choose Stop.|Як не смог подтвердить освобождение ввода. Проверьте, не зажаты ли клавиши или кнопки мыши, и отпустите их доступным способом. Выберите «Произошло» только после проверки. Если не уверены, нажмите «Стоп».
 ui.click_to_dictate_right_click_to_type|Click to dictate · Right click to type|Клик для диктовки · Правый для ввода
 ui.hide|Hide|Скрыть
 ui.exit|Exit|Выход

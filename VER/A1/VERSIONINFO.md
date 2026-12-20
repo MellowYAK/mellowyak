@@ -1,5 +1,9 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.156 input cleanup recovery
+
+Native input tracks acknowledged downs and checks physical input before releasing owned inputs. Local process markers survive forced termination and require explicit cleanup review before further changes. WPF Stop checks the worker marker after bounded shutdown. Runtime behavior and owner acceptance remain unverified.
+
 ## Alpha.155 cancellation and input lifetime
 
 The WPF Stop and timeout paths signal the per-worker cancellation event before forced termination. The worker polls inherited control pipes during approval waits and interrupts model response reads. The serialized native lane tracks accepted key and button downs and releases them during cooperative cleanup. Forced process termination can bypass cleanup. Unknown effects remain fenced for review. Runtime acceptance is pending.

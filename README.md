@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.155
+# Hey Yak · Windows companion · 0.1.0-alpha.156
+
+## Alpha.156 native input recovery
+
+The native executor tracks accepted input and checks physical input before release. Cooperative shutdown attempts owned-input cleanup. Forced termination can leave the outcome unknown. A local recovery marker fences further changes until the user reviews cleanup. Windows runtime acceptance remains with the owner.
 
 ## Alpha.155 desktop engine
 

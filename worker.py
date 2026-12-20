@@ -2198,6 +2198,10 @@ def core_loop():
             rt.diagnostic("error",where="core",type=type(exc).__name__)
             emit("error",type(exc).__name__)
         finally:
+            try:rt.finish_input_lifetime()
+            except OSError:
+                clean=False
+                rt.diagnostic("input_release_incomplete")
             if isinstance(req,dict):
                 mutex=req.get("_mutex")
                 if mutex:

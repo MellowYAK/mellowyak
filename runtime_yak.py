@@ -296,7 +296,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.155",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.156",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -939,7 +939,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.155",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.156",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -973,6 +973,8 @@ def export_conversation(req):
 @measured("log_effect")
 def log_effect(key,action,status):
     diagnostic("effect",action=action,status=status)
+    if status=="unknown" and pending_input_markers():
+        raise RuntimeError("Input cleanup requires review")
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if status=="unknown":
@@ -2849,13 +2851,167 @@ def pending_verification_observe(req):
 
 _physical_input_lock=threading.Lock()
 _owned_inputs=[]
+_input_monitor=None
+_input_marker=None
+_input_uncertain=False
+
+def input_marker_directory():
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"InputRecovery"
+    root.mkdir(parents=True,exist_ok=True)
+    return root
+
+def arm_input_marker():
+    global _input_marker
+    if _input_marker is None:
+        import psutil
+        path=input_marker_directory()/("input-"+str(os.getpid())+"-"+uuid.uuid4().hex+".pending")
+        with path.open("x",encoding="ascii") as out:
+            json.dump(dict(pid=os.getpid(),started=psutil.Process().create_time()),out)
+            out.flush()
+            os.fsync(out.fileno())
+        _input_marker=path
+
+def finish_input_lifetime():
+    global _input_marker,_input_monitor
+    try:
+        if _owned_inputs:release_owned_input()
+        if _input_uncertain:raise OSError("Input dispatch outcome unknown")
+        if not _owned_inputs and not _input_uncertain and _input_marker is not None:
+            _input_marker.unlink(missing_ok=True)
+            _input_marker=None
+    finally:
+        if _input_monitor is not None:
+            _input_monitor.close()
+            _input_monitor=None
+
+class PhysicalInputMonitor:
+    # Observe physical transitions while this lane owns injected input.
+    # Unknown hook state prevents injection and prevents speculative releases.
+    def __init__(self):
+        self.down=set()
+        self.lock=threading.Lock()
+        self.ready=threading.Event()
+        self.error=None
+        self.thread_id=0
+        self.thread=threading.Thread(target=self.run,daemon=True)
+        self.thread.start()
+        if not self.ready.wait(2) or self.error:
+            self.close()
+            raise OSError("Physical input monitoring unavailable")
+
+    def run(self):
+        import ctypes
+        from ctypes import wintypes as w
+        u=ctypes.WinDLL("user32",use_last_error=True)
+        k=ctypes.WinDLL("kernel32",use_last_error=True)
+        callback=ctypes.WINFUNCTYPE(ctypes.c_ssize_t,ctypes.c_int,w.WPARAM,w.LPARAM)
+        class Keyboard(ctypes.Structure):
+            _fields_=[("vk",w.DWORD),("scan",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("extra",ctypes.c_size_t)]
+        class Mouse(ctypes.Structure):
+            _fields_=[("point",w.POINT),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("extra",ctypes.c_size_t)]
+        u.SetWindowsHookExW.argtypes=[ctypes.c_int,callback,w.HINSTANCE,w.DWORD]
+        u.SetWindowsHookExW.restype=w.HANDLE
+        u.CallNextHookEx.argtypes=[w.HANDLE,ctypes.c_int,w.WPARAM,w.LPARAM]
+        u.CallNextHookEx.restype=ctypes.c_ssize_t
+        u.UnhookWindowsHookEx.argtypes=[w.HANDLE]
+        u.GetMessageW.argtypes=[ctypes.POINTER(w.MSG),w.HWND,w.UINT,w.UINT]
+        k.GetModuleHandleW.argtypes=[w.LPCWSTR]
+        k.GetModuleHandleW.restype=w.HMODULE
+        def change(code,down):
+            with self.lock:
+                if down:self.down.add(code)
+                else:self.down.discard(code)
+        @callback
+        def keyboard(n,msg,ptr):
+            if n>=0:
+                event=ctypes.cast(ptr,ctypes.POINTER(Keyboard)).contents
+                if not event.flags & 0x10 and msg in (0x100,0x101,0x104,0x105):
+                    change(event.vk,msg in (0x100,0x104))
+            return u.CallNextHookEx(None,n,msg,ptr)
+        @callback
+        def mouse(n,msg,ptr):
+            if n>=0:
+                event=ctypes.cast(ptr,ctypes.POINTER(Mouse)).contents
+                pairs={0x201:(1,True),0x202:(1,False),0x204:(2,True),0x205:(2,False),
+                       0x207:(4,True),0x208:(4,False)}
+                if not event.flags & 1 and msg in pairs:change(*pairs[msg])
+            return u.CallNextHookEx(None,n,msg,ptr)
+        hooks=[]
+        try:
+            self.thread_id=k.GetCurrentThreadId()
+            msg=w.MSG()
+            u.PeekMessageW(ctypes.byref(msg),None,0,0,0)
+            module=k.GetModuleHandleW(None)
+            for kind,fn in ((13,keyboard),(14,mouse)):
+                hook=u.SetWindowsHookExW(kind,fn,module,0)
+                if not hook:raise ctypes.WinError(ctypes.get_last_error())
+                hooks.append(hook)
+            with self.lock:
+                self.down.update(i for i in range(1,255) if u.GetAsyncKeyState(i)&0x8000)
+            self.ready.set()
+            while True:
+                result=u.GetMessageW(ctypes.byref(msg),None,0,0)
+                if result<=0:break
+                u.TranslateMessage(ctypes.byref(msg))
+                u.DispatchMessageW(ctypes.byref(msg))
+        except Exception as exc:
+            self.error=exc
+        finally:
+            for hook in reversed(hooks):u.UnhookWindowsHookEx(hook)
+            self.ready.set()
+
+    def held(self,identity):
+        kind,key=identity[:2]
+        if kind=="key":
+            if identity[3]&4:return False  # Unicode packets have no physical key.
+            codes={16:(16,160,161),17:(17,162,163),18:(18,164,165)}.get(key,(key,))
+        else:
+            codes=({2:(1,),8:(2,),0x20:(4,)}[key])
+        with self.lock:return any(code in self.down for code in codes)
+
+    def close(self):
+        import ctypes
+        if self.thread_id:
+            ctypes.windll.user32.PostThreadMessageW(self.thread_id,0x12,0,0)
+        self.thread.join(1)
+
+def ensure_input_monitor():
+    global _input_monitor
+    if _input_monitor is None:_input_monitor=PhysicalInputMonitor()
+    if not _input_monitor.thread.is_alive():raise OSError("Physical input monitoring stopped")
+    return _input_monitor
+
+def pending_input_markers():
+    # Markers contain process identity only, never key values or screen data.
+    return sorted(input_marker_directory().glob("input-*-*.pending"))
+
+def input_marker_active(path):
+    import psutil
+    try:
+        data=json.loads(path.read_text(encoding="ascii"))
+        proc=psutil.Process(int(data["pid"]))
+        return abs(proc.create_time()-float(data["started"]))<.01 and proc.is_running()
+    except psutil.NoSuchProcess:
+        return False
+    except (OSError,ValueError,KeyError,TypeError,psutil.Error):
+        return True
+
+def shutdown_input_lifetime():
+    import atexit
+    def cleanup():
+        try:finish_input_lifetime()
+        except Exception:diagnostic("input_release_incomplete")
+    atexit.register(cleanup)
+
+shutdown_input_lifetime()
 
 def release_owned_input():
     # Release only downs acknowledged by SendInput in this serialized lane.
     failures=0
     for identity,release in reversed(list(_owned_inputs)):
         try:
-            if not release():
+            if (_input_monitor is None or not _input_monitor.thread.is_alive()
+                or _input_monitor.held(identity) or not release()):
                 failures+=1
                 continue
             _owned_inputs.remove((identity,release))
@@ -2945,7 +3101,7 @@ def serialized_input(fn):
             if _owned_inputs:raise InterruptedError("Previous input release unconfirmed")
             return fn(*args,**kwargs)
         finally:
-            try:release_owned_input()
+            try:finish_input_lifetime()
             finally:_physical_input_lock.release()
     return run
 
@@ -3091,11 +3247,39 @@ def native_input_executor():
     class Input(ctypes.Structure):
         _fields_=[("kind",w.DWORD),("data",Payload)]
     def send(events):
+        global _input_uncertain
         check_cancellation()
+        monitor=ensure_input_monitor()
+        def identities(event):
+            if event.kind==1:
+                k=event.data.keyboard
+                identity=("key",k.key,k.scan,k.flags & ~2)
+                yield identity,bool(k.flags & 2),Input(1,Payload(keyboard=Keyboard(k.key,k.scan,k.flags|2,0,0x59414B)))
+            elif event.kind==0:
+                flags=event.data.mouse.flags
+                for down,up in ((2,4),(8,16),(0x20,0x40)):
+                    identity=("mouse",down)
+                    release=Input(0,Payload(mouse=Mouse(0,0,0,up,0,0x59414B)))
+                    if flags & down:yield identity,False,release
+                    if flags & up:yield identity,True,release
+        pending={identity for identity,_ in _owned_inputs}
+        has_down=False
+        for event in events:
+            for identity,up,_ in identities(event):
+                if monitor.held(identity):
+                    raise InterruptedError("Physical input is held")
+                if up:
+                    if identity not in pending:raise InterruptedError("Input ownership unknown")
+                    pending.remove(identity)
+                else:
+                    if identity in pending:raise InterruptedError("Input already held")
+                    pending.add(identity)
+                    has_down=True
+        if has_down:arm_input_marker()
         buf=(Input*len(events))(*events)
         started=time.monotonic()
+        _input_uncertain=True
         accepted=u.SendInput(len(events),buf,ctypes.sizeof(Input))
-        diagnostic("input_dispatch",duration_ms=int((time.monotonic()-started)*1000),count=accepted)
         def update(identity,up,release_event):
             existing=next((row for row in _owned_inputs if row[0]==identity),None)
             if up:
@@ -3106,18 +3290,10 @@ def native_input_executor():
                     return u.SendInput(1,one,ctypes.sizeof(Input))==1
                 _owned_inputs.append((identity,release))
         for event in events[:accepted]:
-            if event.kind==1:
-                k=event.data.keyboard
-                identity=("key",k.key,k.scan,k.flags & ~2)
-                release_event=Input(1,Payload(keyboard=Keyboard(k.key,k.scan,k.flags|2,0,0x59414B)))
-                update(identity,bool(k.flags & 2),release_event)
-            elif event.kind==0:
-                flags=event.data.mouse.flags
-                for down,up in ((2,4),(8,16),(0x20,0x40)):
-                    identity=("mouse",down)
-                    release_event=Input(0,Payload(mouse=Mouse(0,0,0,up,0,0x59414B)))
-                    if flags & down:update(identity,False,release_event)
-                    if flags & up:update(identity,True,release_event)
+            for identity,up,release_event in identities(event):
+                update(identity,up,release_event)
+        _input_uncertain=False
+        diagnostic("input_dispatch",duration_ms=int((time.monotonic()-started)*1000),count=accepted)
         if accepted!=len(events):
             release_owned_input()
             raise OSError("Input partially delivered; application effect unknown")
@@ -5914,7 +6090,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.155"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.156"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6254,7 +6430,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.155"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.156"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6300,7 +6476,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.155"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.156"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6355,7 +6531,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.155"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.156"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -7390,7 +7566,12 @@ def readiness(req):
 
 def unresolved():
     with db() as c:
-        return c.execute("SELECT id,stamp,action,task,step FROM effects WHERE status='unknown' ORDER BY rowid").fetchall()
+        rows=c.execute("SELECT id,stamp,action,task,step FROM effects WHERE status='unknown' ORDER BY rowid").fetchall()
+    for path in pending_input_markers():
+        try:stamp=int(path.stat().st_mtime)
+        except FileNotFoundError:continue
+        rows.append(("input:"+path.name,stamp,"input_cleanup",None,1))
+    return rows
 
 def describe(row):
     key,stamp,op,task,step=row
@@ -7413,10 +7594,18 @@ def review_next(emit,read):
         return tr("review.none")
     row=rows[0]
     nonce=uuid.uuid4().hex
-    emit("review",describe(row)+"\n"+tr("review.prompt"),nonce)
+    marker=None
+    if row[0].startswith("input:"):
+        marker=next((p for p in pending_input_markers() if "input:"+p.name==row[0]),None)
+        if marker is None or input_marker_active(marker):return tr("review.busy")
+    emit("review",describe(row)+"\n"+tr("review.input_cleanup" if marker else "review.prompt"),nonce)
     answer=read()
     if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent"):
         raise ValueError()
+    if marker:
+        if answer["outcome"]!="observed" or input_marker_active(marker):raise ValueError("Input cleanup unconfirmed")
+        marker.unlink()
+        return tr("ready.pending",len(unresolved()))
     with db() as c:
         changed=c.execute("UPDATE effects SET status=? WHERE id=? AND status='unknown'",
                           (answer["outcome"],row[0])).rowcount
