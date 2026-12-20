@@ -486,7 +486,8 @@ sealed partial class Yak : Window {
         if(desktopPresentation) {
             bool review=next==Mood.Ask;
             Topmost=review;
-            card.Visibility=review?Visibility.Visible:Visibility.Collapsed;
+            // Keep the conversation available while the worker operates.
+            card.Visibility=Visibility.Visible;
         }
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
         if(footer!=null && detailsButton!=null)footer.IsEnabled=child==null;

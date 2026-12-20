@@ -1,3 +1,7 @@
+## Alpha.169 visible conversation and launch verification
+
+Keep the chat card visible during desktop work without forcing it above the target. Launch preview checks the existing discovery digest and revalidates the executable instead of repeating a literal goal-name check. Live verification is pending.
+
 ## Alpha.168 named save requests
 
 Explicit named saves without a folder use the existing authorized Save As path in Documents. The destination must be new. The support trace showed a menu click followed by control inspection, with no Save As dispatch. Live verification remains pending.
