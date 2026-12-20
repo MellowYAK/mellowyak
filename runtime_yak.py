@@ -3837,6 +3837,41 @@ def fill_observed_control(item,binding,text,req,replace=False,force_physical=Fal
         send([key(17),key(65),key(65,True),key(17,True)])
     type_into_observed_control(item,binding,text,req)
 
+def set_dialog_filename(item,dialog,text):
+    # Common dialogs may expose a UIA value without updating their filename
+    # state. Use the verified native edit and its change notification.
+    import __main__ as host,ctypes,win32gui
+    from ctypes import wintypes as w
+    host.check_identity(dialog)
+    hwnd=int(item.element_info.element.CurrentNativeWindowHandle or 0)
+    if (not hwnd or not win32gui.IsWindow(hwnd) or win32gui.GetClassName(hwnd).casefold()!="edit" or
+        win32gui.GetAncestor(hwnd,2)!=dialog[0]):
+        raise InterruptedError("Native filename edit unavailable")
+    parent=win32gui.GetParent(hwnd)
+    user=ctypes.WinDLL("user32",use_last_error=True)
+    user.GetDlgCtrlID.argtypes=[w.HWND];user.GetDlgCtrlID.restype=ctypes.c_int
+    control_id=user.GetDlgCtrlID(hwnd)
+    if not parent or control_id<=0:raise InterruptedError("Filename notification unavailable")
+    send=user.SendMessageTimeoutW
+    send.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM,w.UINT,w.UINT,ctypes.POINTER(ctypes.c_size_t)]
+    send.restype=w.LPARAM
+    def message(window,msg,wp,lp):
+        result=ctypes.c_size_t()
+        if not send(window,msg,wp,lp,2,2000,ctypes.byref(result)):
+            raise InterruptedError("Filename edit unavailable")
+        return result.value
+    item.set_focus()
+    host.check_identity(dialog)
+    value=ctypes.create_unicode_buffer(text)
+    if not message(hwnd,0x000C,0,ctypes.cast(value,ctypes.c_void_p).value):raise InterruptedError("Filename edit rejected")
+    message(parent,0x0111,(0x0300<<16)|(control_id&0xffff),hwnd)
+    def readback():
+        buffer=ctypes.create_unicode_buffer(len(text)+2)
+        message(hwnd,0x000D,len(buffer),ctypes.cast(buffer,ctypes.c_void_p).value)
+        return buffer.value
+    if readback()!=text:raise InterruptedError("Filename edit unverified")
+    return readback
+
 @serialized_input
 def scroll_observed_control(item,binding,direction,req):
     import __main__ as host,win32gui,win32api,ctypes
@@ -3975,10 +4010,13 @@ def save_window_as(a,req):
     # Common Save dialogs can display a UIA SetValue without committing the
     # filename to the dialog. The guarded physical edit triggers its change
     # notifications in automatic mode. Programmatic-only mode never sends input.
-    if desktop_mode(req)==1:field[0].set_focus()
-    fill_observed_control(field[0],dialog,str(destination),req,replace=True,
-                          force_physical=desktop_mode(req)==0 and req.get("active") is True)
-    if desktop_mode(req)==1:button[0].set_focus()
+    if desktop_mode(req)==1:
+        readback=set_dialog_filename(field[0],dialog,str(destination))
+        button[0].set_focus()
+        if readback()!=str(destination):raise InterruptedError("Filename changed")
+    else:
+        fill_observed_control(field[0],dialog,str(destination),req,replace=True,
+                              force_physical=desktop_mode(req)==0 and req.get("active") is True)
     if host.read_control(field[0],4096)!=str(destination):raise InterruptedError("Filename unverified")
     if destination.exists():raise FileExistsError()
     activate_observed_control(button[0],button[1],req)

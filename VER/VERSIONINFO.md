@@ -12,6 +12,8 @@ Window placement replaces an unavailable maximized-state API in native observati
 
 Current-application view requests resolve a unique visible control and verify the resulting view. The settings selector presents programmatic, automatic and physical modes in that order.
 
+Programmatic Save As uses the verified native filename edit and its change notification.
+
 ## Alpha.162 desktop interaction settings and execution
 
 The shared global settings control existing agent, visual and input permissions. Active control actions use the scoped native input dispatcher. Browser scrolling and inspection retain the existing browser lane. Build, installation and owner acceptance are recorded separately.
