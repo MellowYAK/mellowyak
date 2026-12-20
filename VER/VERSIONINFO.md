@@ -1,5 +1,11 @@
 # Hey Yak source version continuity
 
+## Alpha 153 · Window inventory and guarded text dispatch
+
+Goal: continue the desktop failure reconciliation from alpha.152 (0647a4e). worker.py shares identity-checked window enumeration across listing, target resolution and launch binding; explicit foreground and linked selection are distinct, and hosted launch ownership can be bound only when unique. runtime_yak.py adds capture origin/backend and input-owner metadata, checks GUI-thread focus and scoped UIA process identity before physical keyboard dispatch, and paces UTF-16 text by Unicode character with focus, interruption and identity checks. A partial dispatch is reported as an unknown effect; successful dispatch does not establish text integrity.
+
+This is partial implementation, not completion of stages A–E. Inventory diagnostics, popup and scope handling, display topology and same-frame UIA geometry, causal focus generations, shared keyboard lane and readback, region freshness, planner/stream integration and performance measurements remain open. The GUI-thread probe may conservatively reject applications whose focused HWND cannot be associated with the target; owner validation is needed. Full-frame freshness remains strict. No optional functional, synthetic or visual tests were run. Build and source publication are subject to the compiler result; installation and owner acceptance remain separate. Next: complete scoped target and observation coherence, then unify keyboard and planner paths without weakening existing authorization.
+
 ## Alpha 152 · Observed-window reference continuity
 
 Beginning the desktop reconciliation from alpha.151: worker.resolve_target resolves task-local window observation references for existing control and presentation paths, rechecking expiration and the full window/process identity. runtime_yak.py retains up to eight unexpired observed windows rather than clearing the original when observing another window, and rejects expired references on rebinding. This is partial stage A, not completion of stages A–E: shared inventory, hosted focus ownership, coherent observation geometry, keyboard correctness, planner streaming and performance integration remain to be implemented. No optional acceptance tests were run. Build, publication, installation and owner acceptance are separate.

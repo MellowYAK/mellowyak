@@ -2699,6 +2699,9 @@ def surface(a,req,save=False):
     within=0<=relative[0]<frame.width and 0<=relative[1]<frame.height
     info["capture"]={"origin":list(rect[:2]),"original_size":list(frame.size),"image_size":list(frame.size),"coordinate_space":"desktop_pixels"}
     info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within}
+    info["capture"].update(mode="window",backend="Pillow ImageGrab",physical_rect=list(rect))
+    info["foreground_hwnd"]=int(win32gui.GetForegroundWindow() or 0)
+    info["input_owner_pid"]=(t[4][3] or t[4][1])[0]
     if save:
         p=workspace()/(uuid.uuid4().hex+".png")
         with p.open("xb") as f:frame.save(f,"PNG")
@@ -3083,13 +3086,46 @@ def physical_input(a,req):
     guard()
     if op in ("keys","text"):
         from pywinauto.uia_defines import IUIA
-        focus=IUIA().iuia.GetFocusedElement()
-        if focus.CurrentIsPassword or focus.CurrentProcessId!=info["pid"]:raise ValueError("Focus")
-        focused_id=tuple(focus.GetRuntimeId())
+        class GUIThreadInfo(ctypes.Structure):
+            _fields_=[("cbSize",w.DWORD),("flags",w.DWORD),("active",w.HWND),("focus",w.HWND),
+                      ("capture",w.HWND),("menu",w.HWND),("move",w.HWND),("caret",w.HWND),("caret_rect",w.RECT)]
+        u.GetWindowThreadProcessId.argtypes=[w.HWND,ctypes.POINTER(w.DWORD)]
+        u.GetWindowThreadProcessId.restype=w.DWORD
+        u.GetGUIThreadInfo.argtypes=[w.DWORD,ctypes.POINTER(GUIThreadInfo)]
+        u.GetGUIThreadInfo.restype=w.BOOL
+        def focus_probe(expected=None):
+            guard()
+            thread=u.GetWindowThreadProcessId(hwnd,None)
+            gui=GUIThreadInfo()
+            gui.cbSize=ctypes.sizeof(gui)
+            if not thread or not u.GetGUIThreadInfo(thread,ctypes.byref(gui)) or not gui.focus:
+                raise InterruptedError("Keyboard focus unavailable")
+            if win32gui.GetAncestor(int(gui.focus),2)!=hwnd:
+                raise InterruptedError("Keyboard focus outside target")
+            focused=IUIA().iuia.GetFocusedElement()
+            allowed={binding[1][0]}
+            if binding[3]:allowed.add(binding[3][0])
+            if focused.CurrentIsPassword or focused.CurrentProcessId not in allowed:raise ValueError("Focus")
+            runtime_id=tuple(focused.GetRuntimeId())
+            if expected is not None and runtime_id!=expected:raise InterruptedError("Focus changed")
+            return runtime_id
+        focused_id=focus_probe()
         if op=="text":
-            raw=a["text"].encode("utf-16-le")
-            if not 0<len(raw)<=512 or any(ord(c)<32 for c in a["text"]):raise ValueError("Text length")
-            events=[key(int.from_bytes(raw[i:i+2],"little"),up,True) for i in range(0,len(raw),2) for up in (False,True)]
+            text=a["text"]
+            raw=text.encode("utf-16-le")
+            if not 0<len(raw)<=512 or any(ord(c)<32 for c in text):raise ValueError("Text length")
+            sent=0
+            try:
+                for char in text:
+                    focus_probe(focused_id)
+                    units=char.encode("utf-16-le")
+                    events=[key(int.from_bytes(units[i:i+2],"little"),up,True) for i in range(0,len(units),2) for up in (False,True)]
+                    send(events)
+                    sent+=1
+                    time.sleep(.015)
+            except Exception as exc:
+                if sent:raise InterruptedError("Text partially dispatched; application effect unknown") from exc
+                raise
         else:
             codes=dict(ctrl=17,shift=16,alt=18,win=91,enter=13,tab=9,space=32,backspace=8,delete=46,insert=45,home=36,end=35,pageup=33,pagedown=34,left=37,right=39,up=38,down=40,escape=27,printscreen=44,apps=93,numlock=144)
             codes.update({chr(i).lower():i for i in list(range(65,91))+list(range(48,58))})
@@ -3097,10 +3133,8 @@ def physical_input(a,req):
             keys=[codes[k.lower()] for k in a["keys"]]
             if not 1<=len(keys)<=4 or any(k not in (16,17,18,91) for k in keys[:-1]) or keys[-1] in (16,17,18,91) or len(set(keys))!=len(keys):raise ValueError("Chord")
             events=[key(v) for v in keys]+[key(v,True) for v in reversed(keys)]
-        guard()
-        fresh=IUIA().iuia.GetFocusedElement()
-        if fresh.CurrentIsPassword or tuple(fresh.GetRuntimeId())!=focused_id:raise InterruptedError("Focus changed")
-        send(events)
+            focus_probe(focused_id)
+            send(events)
     else:
         if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
         swapped=bool(u.GetSystemMetrics(23))
@@ -3148,7 +3182,7 @@ def physical_input(a,req):
                 guard()
                 point(x,y)
                 send([mouse(down),mouse(up)])
-    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()))
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()),text_integrity="unknown" if op=="text" else None)
 
 
 def portable_manifest(folder):
@@ -4745,18 +4779,15 @@ def desktop_tool(req,name,args):
         rows.sort(key=lambda x:x["rss"],reverse=True)
         return text_result(dict(cpu_percent=psutil.cpu_percent(interval=.2),memory=psutil.virtual_memory()._asdict(),processes=rows[:limit]))
     if name=="yak.list_windows":
-        import win32gui
-        import win32process
+        import __main__ as host,win32gui,win32process
         items=[]
-        def collect(h,_):
-            if win32gui.IsWindowVisible(h):
-                title=win32gui.GetWindowText(h)
-                pid=win32process.GetWindowThreadProcessId(h)[1]
-                if title and pid!=req["host"]:
-                    items.append(dict(title=title[:160],pid=pid))
-            return True
-        win32gui.EnumWindows(collect,None)
-        return text_result(items[:100])
+        for hwnd,pid,title,name,binding in host.window_inventory(req)[:100]:
+            thread,_=win32process.GetWindowThreadProcessId(hwnd)
+            items.append(dict(title=title[:160],pid=pid,app=name,window_handle=int(hwnd),
+                window_class=binding[2],input_owner_pid=(binding[3] or binding[1])[0],thread_id=thread,
+                rect=list(win32gui.GetWindowRect(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
+                foreground=win32gui.GetForegroundWindow()==hwnd))
+        return text_result(items)
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop
         import __main__

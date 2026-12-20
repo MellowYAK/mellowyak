@@ -989,18 +989,31 @@ def file_query(req,call):
 
 
 
+def window_inventory(req):
+    """Enumerate windows using the identity checks used by action paths."""
+    import win32gui,win32process
+    session_gate()
+    found=[]
+    def collect(hwnd,_):
+        try:
+            if not win32gui.IsWindowVisible(hwnd):return True
+            title=win32gui.GetWindowText(hwnd)
+            _,pid=win32process.GetWindowThreadProcessId(hwnd)
+            if not title or pid==req.get("host"):return True
+            binding=window_identity(hwnd)
+            name=Path((binding[3] or binding[1])[2]).stem.casefold()
+            found.append((hwnd,pid,title,name,binding))
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    return found
+
+
 @rt.measured("resolve_target")
 def resolve_target(req,hint):
     # Adapted from MellowCodex Desktop.windows. Keep the inventory local.
-    from ctypes import wintypes as wt
-    import psutil
     import re
-    user=ctypes.WinDLL("user32")
-    callback=ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
-    user.EnumWindows.argtypes=[callback,wt.LPARAM]
-    user.IsWindowVisible.argtypes=[wt.HWND]
-    user.GetWindowTextW.argtypes=[wt.HWND,wt.LPWSTR,ctypes.c_int]
-    user.GetWindowThreadProcessId.argtypes=[wt.HWND,ctypes.POINTER(wt.DWORD)]
     session_gate()
     selection=str(hint or "").strip()
     if selection.startswith("window:"):
@@ -1012,29 +1025,16 @@ def resolve_target(req,hint):
         hwnd=binding[0]
         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
         return (hwnd,pid,win32gui.GetWindowText(hwnd),Path((binding[3] or binding[1])[2]).stem.casefold(),binding)
-    found=[]
-    def collect(hwnd,_):
-        try:
-            pid=wt.DWORD()
-            user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
-            if pid.value==req["host"] or not user.IsWindowVisible(hwnd):
-                return True
-            title=ctypes.create_unicode_buffer(1024)
-            if not user.GetWindowTextW(hwnd,title,1024):
-                return True
-            identity=window_identity(hwnd)
-            name=Path((identity[3] or identity[1])[2]).stem.casefold()
-            found.append((hwnd,pid.value,title.value,name,identity))
-        except Exception:
-            pass
-        return True
-    user.EnumWindows(callback(collect),0)
+    found=window_inventory(req)
     previous=next((x for x in found if x[0]==req.get("linkedWindow") and x[1]==req.get("linkedPid") and x[4][1][1]==req.get("linkedStamp")),None)
     hint=str(hint or "").strip().casefold().removesuffix(".exe")
-    if hint in {"","current","previous"}:
+    if hint=="foreground":
+        import win32gui
+        return next((x for x in found if x[0]==win32gui.GetForegroundWindow()),None)
+    if hint in {"","current","previous","linked"}:
         if previous:
             return previous
-        if req.get("linkedWindow"):
+        if hint in {"previous","linked"} or req.get("linkedWindow"):
             return None # Do not silently rebind an expired explicit window.
         hint=req.get("lastTarget","")
     if not hint or hint in {"app","file"}:
@@ -1056,20 +1056,16 @@ def bind_launched_window(req,receipt):
     for attempt in range(8):
         session_gate()
         matches=[]
-        def collect(hwnd,_):
+        for hwnd,outer,title,_,binding in window_inventory(req):
+            if pid not in (outer,(binding[3] or binding[1])[0]):continue
             try:
-                if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd):return True
-                if win32process.GetWindowThreadProcessId(hwnd)[1]!=pid:return True
-                binding=window_identity(hwnd)
-                if receipt.get("started_us") and rt.identity(pid)["started_us"]!=receipt["started_us"]:return True
-                matches.append((hwnd,binding,win32gui.GetWindowText(hwnd)))
+                if receipt.get("started_us") and rt.identity(pid)["started_us"]!=receipt["started_us"]:continue
+                matches.append((hwnd,binding,title))
             except Exception:pass
-            return True
-        win32gui.EnumWindows(collect,None)
         if len(matches)==1:
             hwnd,binding,title=matches[0]
             process=Path((binding[3] or binding[1])[2]).stem
-            req.update(linkedWindow=hwnd,linkedPid=pid,linkedStamp=binding[1][1],linkedTitle=title,lastTarget=process)
+            req.update(linkedWindow=hwnd,linkedPid=binding[1][0],linkedStamp=binding[1][1],linkedTitle=title,lastTarget=process)
             emit("bindTarget",process,str(hwnd))
             return
         if len(matches)>1:return
