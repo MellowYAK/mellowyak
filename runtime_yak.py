@@ -204,6 +204,13 @@ def diagnostic(event,_detail=None,**fields):
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
+        if event in ("usage","model_route","model_served","visual_payload") or (event=="end" and fields.get("operation") in ("chat","cloud","local_chat_response")):
+            with sqlite3.connect(root/"usage-metrics.sqlite3",timeout=3) as metrics:
+                metrics.execute("CREATE TABLE IF NOT EXISTS events (stamp REAL, conversation TEXT, turn TEXT, pid INTEGER, span INTEGER, kind TEXT, metadata TEXT)")
+                allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
+                payload={k:fields[k] for k in allowed if k in fields}
+                metrics.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))))
+                metrics.execute("DELETE FROM events WHERE stamp<?",(time.time()-90*86400,))
         ctx=globals().get("trace_context")
         if ctx and ctx[2]:
             private=root/"Private"
@@ -902,11 +909,12 @@ def model_timeout(req,default=65):
 @measured("local_chat_response")
 def local_chat_response(port,route,body,format_key,timeout):
     from urllib.error import HTTPError
-    try:
-        result=request(port,route,body,timeout=timeout)[0]
+    def measured_result(result):
         usage=result.get("usage") or {}
         diagnostic("usage",provider="local",phase="local",input_tokens=usage.get("prompt_tokens",result.get("prompt_eval_count")),output_tokens=usage.get("completion_tokens",result.get("eval_count")),cost_usd=None)
         return result
+    try:
+        return measured_result(request(port,route,body,timeout=timeout)[0])
     except HTTPError as exc:
         trace("error",{"where":"local_model_http","status":exc.code,"route":route})
         if exc.code not in (400,422) or format_key not in body:
@@ -917,7 +925,7 @@ def local_chat_response(port,route,body,format_key,timeout):
             raise
         compatible=dict(body)
         compatible.pop(format_key)
-        return request(port,route,compatible,timeout=timeout)[0]
+        return measured_result(request(port,route,compatible,timeout=timeout)[0])
 
 @measured("chat")
 def chat(req,messages,threads=None):

@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 120 · Local usage metrics retention
+
+Goal: continue the requested model usage and optimization infrastructure. Base: alpha.119, 73efd496. runtime_yak.py stores allowlisted usage, provider route, image-size and selected duration metadata in a local SQLite database under Logs, with 90-day cleanup on new events and opaque conversation and span identifiers. Local token reporting now also covers the structured-output compatibility retry. Missing provider data remains unknown. No screenshots, prompts or mouse coordinates are included in the new metrics database. Existing JSONL retention remains separate.
+
+Still incomplete: verified per-conversation aggregation and export, complete streaming provider attribution, configurable cost and observation budgets, adaptive image strategy and full runtime/owner acceptance. No functional, synthetic or visual tests were requested. Build, push and installation are separate; see delivery. Next: implement and evaluate aggregation and user-configurable optimization.
+
+
 ## Alpha 119 · Local measurement continuity
 
 Goal: continue the requested usage measurement foundation. Base: alpha.118, 5323ec5c. runtime_yak.py adds the existing opaque conversation identifier to local diagnostic records and records local token counts when the local model reports them. Missing cost remains unknown. The alternate local compatibility retry path is not covered. Existing log retention remains 14 days. Aggregate accounting, configurable budgets, complete provider attribution, durable analytics and full visual optimization remain incomplete. No functional, synthetic or visual tests were requested. Build, push, installation and owner acceptance are distinct; see delivery. Next: complete aggregation and remaining measurement paths.
