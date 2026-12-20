@@ -1,4 +1,13 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.132
+# Hey Yak · Windows companion · 0.1.0-alpha.133
+
+## Alpha 133 · Primary-button double click and deferred learning work
+
+Goal: keep general mouse and keyboard control as the primary milestone while recording the owner's proposed future improvements. Base: alpha.132, aa320f12. runtime_yak.py adds double_primary to the existing window-scoped surface_input tool, respecting Windows swapped mouse buttons and retaining current hit-test, identity and timing checks. No external skill, extension or model is downloaded or installed.
+
+Future work, deferred by owner: investigate reusable MCP servers, skills and extensions where appropriate; inspect licensing, maintenance, trust, integration and actual support rather than assuming parity. Investigate the referenced "Harmes AI" approach after its exact project is identified. Design a compact application-memory index with user-controlled locally saved sources, bounded retrieval and optional small-model disambiguation; avoid sending full history to the main model. Assess Hebrew and hardware support before choosing a model. Preserve user preferences and distinguish remembered data, a verified target and authorization. These are plans, not implemented capabilities. Existing source has configured MCP discovery, bounded recipes and remembered launch sources, but autonomous skill reuse and small-model selection are not established.
+
+General desktop mouse and keyboard control, accessible challenge assistance and full analytics remain incomplete. No functional, synthetic or visual tests were requested; build, publication, installation and owner acceptance are separate. Next: continue general input and observation, retaining these deferred plans.
+
 
 ## Alpha 132 · Extension-optional accessibility direction
 

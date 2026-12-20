@@ -2247,7 +2247,7 @@ EXTRA={
  "desktop_snapshot":("system","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -2941,7 +2941,7 @@ def physical_input(a,req):
         if fresh.CurrentIsPassword or tuple(fresh.GetRuntimeId())!=focused_id:raise InterruptedError("Focus changed")
         send(events)
     else:
-        if op not in ("move","move_relative","hover","click","double","right","middle","primary","secondary","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
+        if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
         swapped=bool(u.GetSystemMetrics(23))
         buttons={"left":(2,4,1),"right":(8,16,2),"middle":(0x20,0x40,4)}
         buttons["primary"]=buttons["right" if swapped else "left"]
@@ -2980,9 +2980,9 @@ def physical_input(a,req):
                 guard()
                 time.sleep(min(.015,max(0,until-time.monotonic())))
         elif op not in ("move","move_relative","hover"):
-            down,up,_=buttons[{"click":"left","double":"left"}.get(op,op)]
+            down,up,_=buttons[{"click":"left","double":"left","double_primary":"primary"}.get(op,op)]
             send([mouse(down),mouse(up)])
-            if op=="double":
+            if op in ("double","double_primary"):
                 time.sleep(min(.05,u.GetDoubleClickTime()/2000.0))
                 guard()
                 point(x,y)
