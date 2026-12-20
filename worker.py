@@ -1792,6 +1792,8 @@ def run_tools(req,choice):
         # An identical inspection is meaningful after an intervening change.
         req["_last_inspection"]=fingerprint if repeatable else None
         req.pop("_verify_next",None)
+        if not repeatable and not observational:
+            req.pop("_verified_window_state",None)
         rt.trace("task_state",dict(goal=req["goal"],status="dispatch_pending",step=index+1,tool=name),True)
         req.pop("_last_shell_receipt",None)
         recovery=None
@@ -1866,6 +1868,7 @@ def run_tools(req,choice):
                         ok=not failed and data.get("hwnd")==params.get("_expected_hwnd") and data.get("foreground") is True
                     if source=="yak.window_present" and name=="yak.target_window_observe" and ok:
                         req["_verify_next"]=False
+                        req["_verified_window_state"]=(str(index+1),params.get("_expected_hwnd"))
                 elif source=="yak.window_focus":
                     ok=ok and isinstance(data,dict) and data.get("window_handle")==params.get("_expected_hwnd")
                 elif source=="yak.pointer_move":
@@ -2149,6 +2152,16 @@ def run_tools(req,choice):
                 pending_saved=True
             verification=choice.get("verification")
             quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
+            window_proof=req.get("_verified_window_state")
+            if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
+                row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
+                if row and row["tool"]=="yak.target_window_observe":
+                    try:
+                        state=json.loads(row["result"])
+                        if state.get("hwnd")==window_proof[1] and (state.get("foreground") is True or state.get("minimized") is True):
+                            verification={"observation":row["id"],"excerpt":'"hwnd": '+str(window_proof[1])}
+                            quote_ok=True
+                    except (ValueError,TypeError):pass
             last_action=req.get("_desktop_last_action")
             if complete and last_action:
                 readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
