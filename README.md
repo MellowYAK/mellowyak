@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.136
+# Hey Yak · Windows companion · 0.1.0-alpha.137
+
+## Alpha 137 · Verification target observation
+
+Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md, binding candidate observations to current controls. Base: alpha.136, 09648fdb. runtime_yak.py adds browser_verification_observe for bounded inspection of controls inside an observed managed-browser frame after checking the page, frame URL, visibility, geometry and expiry. desktop_snapshot attaches short-lived desktop_click references to candidate UIA labels only when their runtime identity and hit-tested window match. worker.py explains these observations and their limits to the planner. Observations and refs are not proof of a challenge, user instruction, successful dispatch or site acceptance.
+
+Stage 1 remains incomplete: detection is heuristic and bounded, many inaccessible or visual-only controls may be missed, and general browser target binding is not established. Persistent accessible pending state, speech and non-speech response, challenge interaction and outcome continuation remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance remain separate; see delivery. Next: continue observation and binding and then implement accessible pending interaction.
+
 
 ## Alpha 136 · Verification observation foundation
 

@@ -2271,6 +2271,7 @@ EXTRA={
  "find_login":("network_egress","Locate a sign-in form or open a unique observed sign-in control. Manual sign-in only.","label tab"),
  "browser_history":("network_egress","Navigate back, forward or reload one managed tab.","action* tab"),
  "browser_frames":("read","List managed page frames and optionally extract a frame by index.","tab index:i"),
+ "browser_verification_observe":("read","Inspect accessible controls in a fresh possible verification frame ref returned by browser_inspect. Does not perform input or establish success.","ref* tab"),
  "model_memory_status":("read","Show system memory, GPU inventory and installed model files.",""),
  "model_install":("network_egress","Download a pinned GGUF from a configured model entry in downloads.json.","model* request_id*"),
  "model_install_huggingface":("network_egress","Download a public GGUF from a pinned repository revision. Verify expected SHA256.","repo* revision* filename* sha256* request_id*"),
@@ -2523,6 +2524,32 @@ def extensions(a):
 def extra_browser(key,a):
     page=browser_lane.page(a.get("tab"))
     browser_lane.refs={}
+    if key=="browser_verification_observe":
+        from urllib.parse import urljoin
+        record=browser_lane.verification_frames.get(a["ref"])
+        if not record:raise ValueError("Verification frame expired")
+        owner,url,frame,frame_url,box,stamp=record
+        if owner!=page or page.is_closed() or page.url!=url or frame.url!=frame_url or time.monotonic()-stamp>120:raise ValueError("Verification frame changed")
+        frame_element=frame.frame_element()
+        if not frame_element.is_visible() or frame_element.bounding_box()!=box:raise ValueError("Verification frame changed")
+        controls=[]
+        locator=frame.locator(BROWSER_SELECTOR)
+        total=min(locator.count(),100)
+        for index in range(min(total,20)):
+            try:
+                el=locator.nth(index).element_handle(timeout=1000)
+                desc=el.evaluate(BROWSER_DESCRIPTOR)
+                if desc is None:continue
+                ref=uuid.uuid4().hex[:16]
+                browser_lane.refs[ref]=(page,url,el,desc,time.monotonic())
+                display=dict(desc)
+                if display["href"]:display["href"]=public_url(urljoin(frame_url,display["href"]))[:180]
+                controls.append(dict(ref=ref,**display))
+            except Exception:continue
+        if page.url!=url or frame.url!=frame_url or not frame_element.is_visible() or frame_element.bounding_box()!=box:
+            browser_lane.refs={}
+            raise ValueError("Verification frame changed")
+        return dict(frame_ref=a["ref"],controls=controls,coverage_incomplete=total>20,requires_user_instruction=True,verification_established=False)
     if key=="browser_frames":
         rows=[dict(index=i,name=f.name,url=public_url(f.url)) for i,f in enumerate(page.frames)]
         return dict(frames=rows[:60],text=page.frames[a["index"]].locator("body").inner_text()[:5000] if "index" in a else None)
@@ -2723,6 +2750,8 @@ def desktop_snapshot(a,req):
         return True
     win32gui.EnumWindows(collect,None)
     rows=[]
+    targets=req.setdefault("_desktop_targets",{})
+    targets.clear()
     deadline=time.monotonic()+12
     incomplete=False
     for hwnd,title in windows:
@@ -2732,10 +2761,26 @@ def desktop_snapshot(a,req):
         try:
             binding=host.window_identity(hwnd)
             window=Desktop(backend="uia").window(handle=hwnd).wrapper_object()
-            _,nodes=host.observe(window,1)
+            refs,nodes=host.observe(window,1)
             host.check_identity(binding)
             controls=[dict(role=role,name=name,enabled=meta["enabled"]) for _,role,name,value,meta in nodes if name and role not in ("Edit","Document")]
-            possible=[dict(name=c["name"],role=c["role"],source="uia_label") for c in controls if re.search(r"captcha|recaptcha|hcaptcha|turnstile|verification|verify|אימות|проверк",c["name"],re.I)][:10]
+            possible=[]
+            for ref,role,name,value,meta in nodes:
+                if not name or not re.search(r"captcha|recaptcha|hcaptcha|turnstile|verification|verify|אימות|проверк",name,re.I):continue
+                hint=dict(name=name,role=role,source="uia_label")
+                try:
+                    item,_,_,rid=refs[ref]
+                    rect=item.rectangle()
+                    point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+                    hit=Desktop(backend="uia").from_point(*point)
+                    el=hit.element_info.element
+                    if (meta["enabled"] and not el.CurrentIsPassword and not el.CurrentIsOffscreen and el.CurrentIsEnabled and tuple(el.GetRuntimeId())==rid and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==hwnd):
+                        token=uuid.uuid4().hex
+                        targets[token]=dict(binding=binding,point=point,rid=rid,bounds=[rect.left,rect.top,rect.right,rect.bottom],expires=time.monotonic()+30)
+                        hint.update(ref=token,point_screen=list(point),expires_seconds=30)
+                except Exception:pass
+                possible.append(hint)
+                if len(possible)>=10:break
             rows.append(dict(title=title,foreground=hwnd==win32gui.GetForegroundWindow(),controls=controls[:70],control_limit=90,verification_indicators=possible,verification_detection_complete=False))
         except Exception:
             incomplete=True

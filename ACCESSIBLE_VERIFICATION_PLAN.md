@@ -21,7 +21,7 @@ Alpha.135 adds possible visible verification-frame hints to the managed browser'
 
 ## Stage 1 — Observe and bind
 
-IN PROGRESS at alpha.136: bounded UIA label and managed-browser visible frame hints with source metadata and short-lived references. These are not actionable references; generalized binding, detection and owner acceptance remain open.
+IN PROGRESS at alpha.137: bounded UIA hints can include a hit-tested short-lived desktop control reference; managed-browser frame hints can be inspected for visible controls after freshness checks. Detection, general browser binding, accessible continuation and owner acceptance remain open.
 
 Identify candidate challenges through bounded UI Automation, browser accessibility, optional visual observation and actual visible frames. Record uncertainty and provenance; do not equate a keyword with a confirmed challenge. Bind a short-lived observation to application, window, process creation identity, frame or element, screen geometry and session. Reobserve after any material change. Support different browsers and ordinary Windows applications without mandatory plugins. Describe controls and visible choices in plain language; preserve the selected scope and disclose unsupported observation.
 
