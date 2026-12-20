@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.124
+# Hey Yak · Windows companion · 0.1.0-alpha.125
+
+## Alpha 125 · Present the opened application window
+
+Goal: address the owner's screenshot showing app_open dispatched a browser launch while its window remained in the background and the task was not confirmed. Base: alpha.124, 535c95fd. runtime_yak.py now searches for a uniquely identified visible window belonging to the exact launched executable, preferring a newly created window, checks process/window identity, restores a minimized window and attempts to bring it to the foreground. It reports whether a window was uniquely identified, visible and actually foreground; dispatch is not claimed as proof. Ambiguous windows are not arbitrarily selected. Existing saved-app presentation no longer restores an already visible maximized window unnecessarily. Existing fresh window observation and action policies remain.
+
+No runtime evidence establishes the cause of the screenshot or whether foreground activation succeeds: Windows can deny foreground activation and single-instance, packaged, launcher or multi-window apps can be ambiguous. General portable EXE discovery and accessible usage analytics remain incomplete. No functional, visual or synthetic tests were requested. Build and publication, installation and owner acceptance remain separate. Next: owner independently evaluates a chosen app and reports a support trace if needed.
+
 
 ## Alpha 124 · Remember newly opened applications
 

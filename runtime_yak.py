@@ -452,7 +452,7 @@ def run_saved(a,req):
         if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1]==owner["pid"]:visible.append(hwnd)
     win32gui.EnumWindows(collect,None)
     if visible:
-        win32gui.ShowWindow(visible[0],win32con.SW_RESTORE)
+        if win32gui.IsIconic(visible[0]):win32gui.ShowWindow(visible[0],win32con.SW_RESTORE)
         try:win32gui.SetForegroundWindow(visible[0])
         except Exception:pass
     return dict(running=True,focused=bool(visible and win32gui.GetForegroundWindow()==visible[0]),pid=owner["pid"])
@@ -4135,12 +4135,44 @@ def native_call(key,a,req):
     if key in ("app_find","app_open"):
         info=app_path(a)
         if key=="app_open":
-            import subprocess
+            import subprocess,psutil,win32gui,win32process,win32con
+            import __main__ as host
             if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
+            executable=Path(info["path"])
+            before=set()
+            def snapshot(hwnd,_):
+                if win32gui.IsWindowVisible(hwnd):before.add(hwnd)
+                return True
+            win32gui.EnumWindows(snapshot,None)
             child=subprocess.Popen([info["path"]],cwd=str(Path(info["path"]).parent),env=shell_environment(),
                 stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             remember_desktop(req,info["path"])
-            info.update(pid=child.pid,dispatched=True)
+            matches=[]
+            for _ in range(30):
+                host.session_gate()
+                matches=[]
+                def collect(hwnd,_):
+                    try:
+                        if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd):return True
+                        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+                        if Path(psutil.Process(pid).exe()).resolve()!=executable.resolve():return True
+                        matches.append((hwnd,pid,host.window_identity(hwnd)))
+                    except Exception:pass
+                    return True
+                win32gui.EnumWindows(collect,None)
+                fresh=[item for item in matches if item[0] not in before]
+                if len(fresh)==1:matches=fresh;break
+                if not fresh and len(matches)==1:break
+                time.sleep(.2)
+            info.update(pid=child.pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
+            if len(matches)==1:
+                hwnd,pid,binding=matches[0]
+                host.check_identity(binding)
+                if win32gui.IsIconic(hwnd):win32gui.ShowWindow(hwnd,win32con.SW_RESTORE)
+                try:win32gui.SetForegroundWindow(hwnd)
+                except Exception:pass
+                host.check_identity(binding)
+                info.update(window_pid=pid,window_title=win32gui.GetWindowText(hwnd)[:200],visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
         return info
     if key in {"control_list","control_action","window_capture"}:
         return ui_action(key,a,req)
