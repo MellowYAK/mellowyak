@@ -16,6 +16,30 @@ class LocalOnly(urllib.request.HTTPRedirectHandler):
 
 strings = {}
 
+def agent_tools_path():
+    return Path(os.environ["APPDATA"])/"HeyYak"/"agent-tools.txt"
+
+def agent_tools_allowed(req):
+    if req.get("_cli"):
+        return req.get("agentTools") is True
+    if req.get("agentTools") is not True:return False
+    try:return agent_tools_path().read_text(encoding="ascii").strip()=="1"
+    except (OSError,UnicodeError):return False
+
+def global_agent_tools_enabled():
+    try:return agent_tools_path().read_text(encoding="ascii").strip()=="1"
+    except (OSError,UnicodeError):return False
+
+def execution_state(req,route,reason,remaining=False,definitions=False):
+    # Values are fixed protocol identifiers, never request text or tool arguments.
+    provider=req.get("provider",0)
+    mode={"launch":"none","blocked":"none"}.get(route)
+    extra={"execution_mode":mode} if mode else {}
+    diagnostic("execution_state",route=route,reason=reason,remaining=bool(remaining),
+               definitions=bool(definitions),provider=provider,**extra,
+               global_tools=global_agent_tools_enabled(),request_tools=agent_tools_allowed(req),
+               local_desktop_count=sum(1 for name in NATIVE if name in DESKTOP_AGENT_TOOLS))
+
 def tr(key,*args):
     value=strings[key]
     return value.format(*args) if args else value
@@ -307,7 +331,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.157",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.158",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -397,6 +421,9 @@ def start_trace(req):
     if conv and req.get("mode") in ("chat","task"):
         trace_context=(conv,task_id,req.get("diagnostics",True),req.get("apiKey",""))
         diagnostic("turn_start",audio_run=_audio_tag,mode=req["mode"],detailed=bool(req.get("diagnostics",True)))
+        diagnostic("agent_configuration",global_tools=global_agent_tools_enabled(),
+                   request_tools=agent_tools_allowed(req),provider=req.get("provider",0),
+                   local_desktop_count=sum(1 for name in NATIVE if name in DESKTOP_AGENT_TOOLS))
         trace("user",{"text":req["goal"],"mode":req["mode"]},True)
         trace("configuration",{k:req.get(k) for k in ("provider","model","llama","context","readOnly","shareResults","agentTools","intentSearch","searchMode","memory")})
     else:
@@ -858,9 +885,12 @@ def support_zip(conv,path):
     ValueError TypeError JSONDecodeError RuntimeError PermissionError OSError FileNotFoundError TimeoutError
     HTTPError URLError ConnectionError ConnectionResetError TimeoutExpired PlanningExpired ModuleNotFoundError
     KeyError IndexError AttributeError InterruptedError EOFError BrokenPipeError UnicodeError OperationalError
-    DesktopUnavailable CalledProcessError""".split())
-    technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout".split())
-    flags=set("approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed".split())
+    DesktopUnavailable CalledProcessError execution_state model_execution execution_terminal agent_step agent_configuration
+    agent blocked selected tools_disabled continue completed compound_or_unconfirmed_launch launch_only
+    answer_reported launch_handoff execution_failed repeat_blocked sharing_disabled structured_stream structured native_tool none
+    launch_dispatched launch_unconfirmed generate story desktop_open""".split())
+    technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout local_desktop_count".split())
+    flags=set("approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -888,7 +918,7 @@ def support_zip(conv,path):
             partial=True
             return
         out=dict(turn=n,origin=origin)
-        for key in ("event","kind","operation","intent","shape","type","where","finish","phase","stage","method","risk","status"):
+        for key in ("event","kind","operation","intent","shape","type","where","finish","phase","stage","method","risk","status","route","reason","execution_mode"):
             v=row.get(key)
             if isinstance(v,str) and v in allowed:out[key]=v
         if type(row.get("status")) is int and 100<=row["status"]<=599:out["status"]=row["status"]
@@ -940,6 +970,13 @@ def support_zip(conv,path):
             if row.get("operation")=="mcp" and row.get("method")=="call":info["tool_ms"]+=row.get("duration_ms",0)
         if ev=="task_state" and row.get("status")=="planned":info["route"]=row.get("intent")
         if ev=="terminal":info["outcome"]=row.get("kind")
+        if ev in ("execution_state","model_execution"):
+            for key in ("route","reason","global_tools","request_tools","local_desktop_count","execution_mode","definitions","remaining","provider"):
+                if key in row:info["execution_route" if key=="route" else key]=row[key]
+        if ev=="execution_terminal":info["terminal_reason"]=row.get("reason")
+        if ev=="agent_step":
+            info["agent_steps"]=info.get("agent_steps",0)+1
+            if row.get("dispatched"):info["native_dispatches"]=info.get("native_dispatches",0)+1
         if ev in ("route_repair","repeat_guard","trace_write_failed","completion_rejected","contract_rejected","planning_timeout","shell_timeout","shell_not_started","verification_repair"):info["signal"]=ev
         if ev in ("native_verification","verification_result") and row.get("failed"):info["signal"]="verification_failed"
         if row.get("stage") in ("timeout","planning_deadline","stop"):info["signal"]=row["stage"]
@@ -950,7 +987,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.157",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.158",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -2403,6 +2440,10 @@ EXTRA={
  "host_health":("read","Inspect boot time, system, CPU, RAM and disk space.",""),
 }
 NATIVE.update(EXTRA)
+DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus
+window_new_document window_capture control_list control_action control_preview target_window_observe
+surface_observe surface_visual_observe surface_visual_target surface_locate surface_input desktop_observe
+desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities""".split())
 
 def extras_db():
     c=db()
@@ -3033,6 +3074,18 @@ def release_owned_input():
         raise OSError("Owned input release incomplete; outcome unknown")
 _cancel_requested=threading.Event()
 _cancel_handle=None
+_agent_guard=None
+_agent_guard_checked=0
+_agent_guard_denied=False
+
+class AgentToolsDisabled(InterruptedError):
+    pass
+
+def set_agent_guard(req):
+    global _agent_guard,_agent_guard_checked,_agent_guard_denied
+    _agent_guard=req
+    _agent_guard_checked=0
+    _agent_guard_denied=False
 
 def configure_cancellation_event():
     global _cancel_handle
@@ -3052,6 +3105,11 @@ def request_cancellation():
     _cancel_requested.set()
 
 def check_cancellation():
+    global _agent_guard_checked,_agent_guard_denied
+    if _agent_guard is not None and time.monotonic()-_agent_guard_checked>.1:
+        _agent_guard_checked=time.monotonic()
+        if not agent_tools_allowed(_agent_guard):_agent_guard_denied=True
+    if _agent_guard_denied:raise AgentToolsDisabled("Agent Tools disabled")
     if _cancel_handle:
         import ctypes
         kernel=ctypes.windll.kernel32
@@ -6101,7 +6159,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.157"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.158"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6441,7 +6499,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.157"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.158"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6487,7 +6545,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.157"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.158"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6542,7 +6600,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.157"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.158"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -6650,7 +6708,8 @@ def media_result(result):
 
 def capabilities(req):
     if "_catalog" not in req:
-        remote=remote_catalog(req) if not req.get("disableRemote") and (req.get("agentTools") or req["mode"] in ("tools","call","media")) else {}
+        # Chat starts with local tools. Remote discovery is requested explicitly.
+        remote=remote_catalog(req) if not req.get("disableRemote") and req["mode"] in ("tools","call","media") else {}
         req["_catalog"]={name:(item,None,name) for name,item in builtin_tools(True).items()}
         req["_catalog"].update(remote)
     return req["_catalog"]
@@ -6659,6 +6718,8 @@ def capabilities(req):
 @measured("mcp")
 def mcp(req,method,params,emit,read):
     if method=="call":
+        if req.get("_agent_execution") and not agent_tools_allowed(req):
+            raise PermissionError("Agent Tools disabled")
         req.pop("_native_receipt",None)
         req.pop("_shell_preflight_failed",None)
         req.pop("_shell_started",None)
@@ -6704,6 +6765,16 @@ def mcp(req,method,params,emit,read):
             lines.append(tr("bridge.offline",", ".join(req["_offline"])))
         return "\n".join(lines)
     name=params["name"]
+    if (method=="call" and name in ("yak.tool_search","yak.tool_describe") and
+            req.get("_agent_execution") and not req.get("disableRemote") and not req.get("_remote_discovered")):
+        import re
+        args=params.get("arguments") or {}
+        words=re.findall(r"\w+",str(args.get("query","")).casefold())
+        needs_remote=(name=="yak.tool_describe" and args.get("name") not in catalog) or (
+            name=="yak.tool_search" and bool(words) and not any(w in k.casefold() for w in words for k in catalog))
+        if needs_remote:
+            catalog.update(remote_catalog(req))
+            req["_remote_discovered"]=True
     item,call,original=catalog[name]
     if method=="describe":
         return item

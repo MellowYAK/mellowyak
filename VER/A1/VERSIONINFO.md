@@ -1,5 +1,9 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.158 global agent routing
+
+Agent Tools persists in the user profile and gates autonomous execution. Disabling it stops active agent work. Compound launch plans retain the original goal and require outcome evidence through the existing dispatcher. Local discovery precedes optional remote discovery. Focused simulated routing checks passed. Build and publication use YakCompiler. Live installation and owner acceptance remain separate.
+
 ## Alpha.157 streaming execution
 
 The provider stream reader now decodes SSE and UTF-8 incrementally. A separate record scanner recognizes complete leading JSON objects and hands validated actions to the existing dispatcher. Intentional handoffs have distinct diagnostics. Tool discovery is reused and native receipt metadata is retained with observations. Focused parser checks passed. Windows build and publication follow the compiler workflow. Owner desktop acceptance remains pending.

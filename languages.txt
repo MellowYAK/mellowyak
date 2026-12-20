@@ -380,7 +380,10 @@ router.rejected|OpenRouter rejected the key (401). Create a regular API key at o
 cloud.ask|Ask before sending to a cloud provider|Спрашивать перед отправкой в облако
 cloud.notice|Cloud requests can cost money. Enabled context, attachments and window data go to the chosen provider.|Облачные запросы могут быть платными. Выбранному провайдеру отправляются включённый контекст, вложения и данные окна.
 agent.ask|Ask before Windows actions|Спрашивать перед действиями в Windows
-agent.tools|Share MCP tool schemas with chat this session|Передавать схемы MCP в чат до выхода
+agent.tools|Enable Agent Tools globally|Включить инструменты агента глобально
+agent.tools_on|Agent Tools are ON. Authorized actions can run in all conversations.|Инструменты агента ВКЛ. Разрешённые действия доступны во всех разговорах.
+agent.tools_off|Agent Tools are OFF. Autonomous tool execution is disabled.|Инструменты агента ВЫКЛ. Автономное выполнение отключено.
+agent.tools_disabled|Agent Tools are disabled. Enable them in Settings under Skills & Tools to run actions.|Инструменты агента отключены. Включите их в настройках в разделе «Навыки и инструменты».
 agent.direct|Run MCP calls without asking this session|Выполнять вызовы MCP без запроса до выхода
 agent.schemas|local MCP tool definitions|описания локальных инструментов MCP
 yak.ask|Open {0}?|Открыть {0}?

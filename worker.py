@@ -19,9 +19,13 @@ sys.stdout.reconfigure(encoding="utf-8")
 terminal_buffer=None
 TERMINAL_KINDS={"answer","utility","providerError","error","dependency","blocked","launch","chooseWindow","unknown","changed","repeat","readonly","limit","catalogError"}
 
-def emit(kind, text, token=""):
+def emit(kind, text, token="",reason=None):
     frame=dict(kind=kind,text=text,token=token)
     if kind in TERMINAL_KINDS:
+        rt.diagnostic("execution_terminal",reason=reason or {
+            "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",
+            "providerError":"execution_failed","error":"execution_failed","limit":"limit",
+            "readonly":"blocked","repeat":"repeat_blocked"}.get(kind,"other"))
         rt.trace("terminal",{"kind":kind,"text":text},True)
     elif kind not in ("partial","mouse","typing","coreReady"):
         rt.trace("event",{"kind":kind,"text":text})
@@ -575,6 +579,17 @@ def local_path(raw, goal):
 def installed(name,goal):
     import winreg
     from win32api import GetFileVersionInfo
+    import re,os
+    canonical=next((key for key,aliases in LAUNCH_ALIASES.items()
+                    if name.casefold() in aliases or name.casefold()==key),None)
+    requested=canonical and any(re.search(r"(?<!\w)"+re.escape(alias)+r"(?!\w)",goal,re.I)
+                                for alias in LAUNCH_ALIASES[canonical])
+    system_apps={"explorer":"explorer.exe","notepad":"notepad.exe","calculator":"calc.exe",
+                 "paint":"mspaint.exe","taskmanager":"Taskmgr.exe"}
+    if requested and canonical in system_apps:
+        root=Path(os.environ["WINDIR"])
+        path=(root if canonical=="explorer" else root/"System32")/system_apps[canonical]
+        if path.is_file():return path
     if not name.strip() or name.casefold() not in goal.casefold():
         raise ValueError()
     found=set()
@@ -1263,6 +1278,13 @@ def desktop_action(req,call):
 
 
 def tool_turn(req,choice):
+    if not rt.agent_tools_allowed(req):
+        rt.execution_state(req,"blocked","tools_disabled")
+        emit("blocked",rt.tr("agent.tools_disabled"))
+        return
+    req["_agent_execution"]=True
+    rt.set_agent_guard(req)
+    rt.execution_state(req,"agent","continue",remaining=True,definitions=True)
     try:
         run_tools(req,choice)
         if terminal_buffer and terminal_buffer[-1]["kind"]=="answer":
@@ -1355,6 +1377,10 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
         rt.diagnostic("model_wait",attempt=attempt+1)
         selected=packet.get("tool")
         native=selected if attempt==0 and isinstance(selected,dict) and "inputSchema" in selected and selected.get("name","").startswith("yak.") else None
+        mode=("structured_stream" if stream_validate is not None and plan_req.get("provider")==3 else
+              "native_tool" if native and plan_req.get("provider") else "structured")
+        rt.diagnostic("model_execution",provider=plan_req.get("provider",0),execution_mode=mode,
+                      definitions=bool(packet.get("tool") or packet.get("available")))
         try:
             raw=planned_chat(plan_req,messages,native)
         except StreamActionReady as ready:
@@ -1517,6 +1543,29 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         if not name or not isinstance(step.get("arguments"),dict):return None
         rt.validate_args(catalog[name][0],step["arguments"])
         return step
+    if choice is None:
+        available=rt.mcp(req,"list",{},emit,read)
+        def initial_valid(obj):
+            step=next_valid(obj)
+            if "search_query" in step or ("text" in step and step.get("status")=="complete"):
+                raise ValueError("Initial task action")
+            outcomes=obj.get("objectives")
+            compound=compound_request(req.get("goal",""))
+            if not isinstance(outcomes,list) or not 1<=len(outcomes)<=8 or any(not isinstance(x,str) or not x.strip() for x in outcomes):
+                raise ValueError("Task objectives")
+            if compound and len(outcomes)<2:raise ValueError("Multiple task objectives")
+            step["_objectives"]=outcomes
+            return step
+        def initial_stream(obj):
+            step=stream_next(obj)
+            return initial_valid(obj) if step else None
+        choice=agent_json(req,follow+""" Return the first tool action with an objectives array containing each requested outcome in order. Separate launching from work inside the application. Preserve the complete original goal. For completion later, return objective_evidence with one entry per objective, containing its zero-based index, observation ID and an exact excerpt proving that outcome.""",
+            dict(goal=goal,available=available,route_hint=req.get("_route_hint")),initial_valid,stream_validate=initial_stream)
+        req["_objectives"]=choice.pop("_objectives")
+        if "text" in choice:
+            rt.execution_state(req,"agent","clarification",remaining=True,definitions=True)
+            emit("answer",choice["text"][:12000])
+            return
     forced=None
     proof=None
     unmet=set()
@@ -1658,6 +1707,9 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")))
+        receipt=req.get("_native_receipt") or {}
+        rt.diagnostic("agent_step",tool=name,returned=not failed,observed=not failed,
+                      dispatched=receipt.get("dispatched") is True,verified=receipt.get("verified") is True,failed=failed)
         if req.get("_last_shell_receipt") is not None:
             obs["receipt"]=req["_last_shell_receipt"]
         elif req.get("_native_receipt"):
@@ -1685,7 +1737,8 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             emit("answer",rt.tr("agent.window_not_foreground"))
             return
         if not share:
-            emit("answer",result+"\n"+rt.tr("agent.share_required"))
+            rt.execution_state(req,"agent","sharing_disabled",remaining=True,definitions=True)
+            emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
         observations.append(obs)
         if not failed and index==11 and name in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
@@ -1704,13 +1757,6 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             else:
                 req["_visual_unavailable"]=True
                 observations.append(dict(id="v"+str(index+1),tool="visual_observation",result=rt.tr("visual.unavailable"),failed=True,requires_inspection=False))
-        if (name=="yak.app_open" and req.get("_launch_only") is True and req.get("_native_receipt",{}).get("foreground") is True
-                and visual is None):
-            answer=rt.tr("agent.window_opened")
-            if req.get("_visual_unavailable"):answer+="\n"+rt.tr("visual.unavailable")
-            rt.trace("task_state",dict(status="reported_complete",tool=name),True)
-            emit("answer",answer)
-            return
         # Independent reads use the same dispatcher, target and policy.
         if not failed and index<11:
             a=call["arguments"]
@@ -1760,6 +1806,9 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         compact=compact_observations(req,observations)
         if available is None:available=rt.mcp(req,"list",{},emit,read)
         packet=dict(goal=goal,observations=compact,available=available)
+        if req.get("_objectives"):
+            packet["objectives"]=req["_objectives"]
+            packet["completion_contract"]="Include objective_evidence with index, observation ID and exact excerpt for each completed outcome."
         if name in ("yak.port_list","yak.process_list"):
             packet["next_tool_schemas"]=[catalog[k][0] for k in ("yak.saved_app","yak.process_stop","yak.process_list","yak.port_list") if k in catalog]
             packet["instruction"]="Use exact observed pid, started_us and port only for a unique match. If uncertain inspect or clarify. Never stop an unrelated listener."
@@ -1816,6 +1865,32 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
                 pending_saved=True
             verification=choice.get("verification")
             quote_ok=isinstance(verification,dict) and isinstance(verification.get("excerpt"),str) and bool(verification["excerpt"].strip()) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and verification["excerpt"] in x["result"] for x in observations)
+            objectives=req.get("_objectives") or []
+            evidence=choice.get("objective_evidence") or []
+            objective_ok=not objectives
+            if objectives and isinstance(evidence,list):
+                matched=set()
+                for entry in evidence:
+                    if not isinstance(entry,dict) or type(entry.get("index")) is not int:continue
+                    ix=entry["index"]
+                    excerpt=entry.get("excerpt")
+                    if 0<=ix<len(objectives) and isinstance(excerpt,str) and excerpt.strip():
+                        for row in observations:
+                            if (row["id"]==str(entry.get("observation")) and not row["failed"] and excerpt in row["result"]
+                                and not (ix>0 and req.get("_route_hint") in ("open","desktop_open")
+                                         and row["tool"] in ("yak.app_find","yak.app_open","yak.saved_app","yak.app_open_url"))):
+                                matched.add(ix)
+                objective_ok=len(matched)==len(objectives)
+            if complete and not objective_ok:
+                rt.diagnostic("completion_rejected",evidence=False)
+                repairs=req.get("_objective_repairs",0)
+                if repairs<3 and index<11:
+                    req["_objective_repairs"]=repairs+1
+                    packet=dict(goal=goal,objectives=objectives,observations=compact_observations(req,observations),available=available)
+                    choice=agent_json(req,follow+" Continue the remaining requested outcomes. Return objective_evidence with index, observation ID and exact excerpt for every outcome before claiming completion.",packet,next_valid,stream_validate=stream_next)
+                    continue
+                emit("providerError",rt.tr("agent.unverified"))
+                return
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):
                 rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
                 if index<11 and not req.get("_repair_verification"):
@@ -1830,9 +1905,11 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
                 return
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
             answer=choice["text"][:12000]
+            rt.execution_state(req,"agent","completed" if complete else "clarification",
+                               remaining=not complete,definitions=True)
             if pending_saved:answer+="\n"+rt.tr("verification.help")
             if req.get("_visual_unavailable"):answer+="\n"+rt.tr("visual.unavailable")
-            emit("answer",answer)
+            emit("answer",answer,reason="completed" if complete else "clarification")
             return
     emit("providerError",rt.tr("agent.no_progress"))
 
@@ -1912,6 +1989,30 @@ def launch_request(req,target,focus=False):
     os.startfile(str(programs[target]))
     emit("answer",rt.tr("yak.sent",rt.tr("yak."+target)))
 
+LAUNCH_ALIASES={
+        "explorer":("explorer","explorer.exe","file explorer","file manager","проводник","סייר הקבצים"),
+        "downloads":("downloads","downloads folder","загрузки","הורדות"),
+        "documents":("documents","документы","מסמכים"),
+        "pictures":("pictures","изображения","תמונות"),
+        "desktop":("desktop","рабочий стол","שולחן העבודה"),
+        "notepad":("notepad","блокнот","פנקס רשימות"),
+        "calculator":("calculator","calc","калькулятор","מחשבון"),
+        "paint":("paint","mspaint","пэйнт","צייר"),
+        "settings":("settings","настройки windows","הגדרות"),
+        "taskmanager":("task manager","диспетчер задач","מנהל המשימות")}
+
+def simple_launch_target(goal):
+    """Recognize only a whole, explicit launch request."""
+    import re
+    text=re.sub(r"\s+"," ",str(goal).strip().casefold()).rstrip(".!?")
+    match=re.fullmatch(r"(?:(?:hey yak|yak|please|can you|could you|пожалуйста|як)[:, ]+)*(?:open|launch|start|show|открой|открыть|запусти|покажи|פתח|פתחי|תפתח)\s+(?:(?:the|my|windows|мои|папку)\s+)*(.*?)(?:,? (?:please|for me|пожалуйста))?",text)
+    if not match:return None
+    return next((key for key,names in LAUNCH_ALIASES.items() if match[1] in names),None)
+
+def compound_request(goal):
+    import re
+    return bool(re.search(r"\b(?:and|then|afterwards|и|затем|потом)\b|(?:ואז|ואחר כך|וגם)",str(goal),re.I))
+
 
 @rt.measured("route_turn")
 def route_turn(req,launches,tools):
@@ -1958,6 +2059,8 @@ You are the conversation model. A separate renderer can create media. Only for a
             emit("providerError",rt.tr("scene.key"))
             return
         planning_req=dict(req,provider=3,model=req["visionChoice"],apiKey=req["mediaKey"])
+    rt.diagnostic("model_execution",provider=planning_req.get("provider",0),
+                  execution_mode="structured",definitions=bool(tools))
     raw=planned_chat(planning_req,messages)
     try:
         try:
@@ -1983,6 +2086,7 @@ You are the conversation model. A separate renderer can create media. Only for a
             correction=messages+[dict(role="assistant",content=raw[:4000]),dict(role="user",content="Rejected because "+str(rejected)[:90]+". For a combined folder and file comparison use kind both. Return one valid JSON intent matching the documented contract. Use the original current request only. Correct misspellings semantically; do not invent paths, targets, operands or actions.")]
             obj=decode_plan(planned_chat(planning_req,correction))
         intent=obj["intent"]
+        rt.execution_state(req,intent,"selected",remaining=intent in ("open","operate","tool","desktop"),definitions=bool(tools))
         req["_launch_only"]=obj.get("launch_only") is True
         if intent=="answer" and re.fullmatch(r"\s*[A-Za-z]:?[/\\]?\s*",req["goal"]):
             recent_questions=[e["data"].get("text","") for e in data["current"]["active_conversation"] if e.get("kind")=="user"]
@@ -2011,6 +2115,13 @@ You are the conversation model. A separate renderer can create media. Only for a
         if req.get("_planOnly"):
             emit("utility",json.dumps({"plan":obj,"interpretation":rt.intent_hint(req)},ensure_ascii=False))
             return
+        if intent in ("open","operate","focus","desktop","tool","files") and not rt.agent_tools_allowed(req):
+            rt.execution_state(req,"blocked","tools_disabled")
+            emit("blocked",rt.tr("agent.tools_disabled"))
+            return
+        if intent in ("open","operate","focus","desktop","tool","files"):
+            req["_agent_execution"]=True
+            rt.set_agent_guard(req)
         if req.get("photo") and intent not in ("answer","generate"):
             emit("providerError",rt.tr("gen.input"))
             return
@@ -2058,24 +2169,24 @@ You are the conversation model. A separate renderer can create media. Only for a
                 rt.remember(req["goal"],obj["text"][:5000],[])
             emit("answer",obj["text"][:16000])
             return
-        if intent=="tool" and tools:
-            req["_launch_only"]=obj.get("launch_only") is True
-            tool_turn(req,obj)
+        if intent=="tool" and rt.agent_tools_allowed(req):
+            req["_launch_only"]=False
+            if compound_request(req["goal"]):
+                req["_route_hint"]="open" if obj.get("name") in ("yak.app_open","yak.app_find","yak.saved_app","yak.app_open_url") else "tool"
+                tool_turn(req,None)
+            else:tool_turn(req,obj)
             return
         if intent=="desktop" and obj["op"]!="app":
+            if obj["op"]=="open":
+                req["_route_hint"]="desktop_open"
+                tool_turn(req,None)
+                return
             desktop_action(req,obj)
             return
         if intent=="desktop" and obj["op"]=="app" and obj.get("source","").casefold() in req["goal"].casefold():
-            desktop_action(req,obj)
+            req["_route_hint"]="open"
+            tool_turn(req,None)
             return
-        if intent=="open" and obj["target"]==req.get("lastTarget") and not drive_tokens(req["goal"]):
-            # A repeated launch can be a misclassified continuation. Resolve before dispatch.
-            correction=messages+[dict(role="assistant",content=raw),dict(role="user",content="The target is already open. Return intent operate for work inside it. Preserve any requested operands and normalize the operator. For a pure request to show the same window, return intent focus.")]
-            obj=parse_route(planned_chat(req,correction))
-            intent=obj["intent"]
-            if intent not in ("operate","focus"):
-                emit("providerError",rt.tr("agent.targetName"))
-                return
         if intent=="focus":
             try:
                 rt.mcp(req,"call",{"name":"yak.window_present","arguments":{"target":"current"}},emit,read)
@@ -2085,8 +2196,16 @@ You are the conversation model. A separate renderer can create media. Only for a
                 rt.diagnostic("window_present_failed",type=type(exc).__name__)
                 emit("providerError",rt.tr("window.not_presented"))
             return
-        if intent=="open" and obj["target"] in launches and obj["target"]!=req.get("lastTarget"):
-            launch_request(req,obj["target"])
+        if intent=="open":
+            target=obj["target"]
+            if target in launches and simple_launch_target(req["goal"])==target:
+                rt.execution_state(req,"launch","launch_only",definitions=bool(tools))
+                launch_request(req,target)
+                return
+            req["_launch_only"]=False
+            req["_route_hint"]="open"
+            rt.execution_state(req,"agent","compound_or_unconfirmed_launch",remaining=True,definitions=bool(tools))
+            tool_turn(req,None)
             return
         if intent!="operate":
             raise ValueError()
@@ -2160,6 +2279,11 @@ def dispatch_request(req):
     rt.start_trace(req)
     try:
         run(req)
+    except rt.AgentToolsDisabled:
+        rt.execution_state(req,"blocked","tools_disabled",remaining=True)
+        message=rt.tr("agent.tools_disabled")
+        if req.get("_observed"):message+="\n"+rt.tr("stream.progress")
+        emit("blocked",message,reason="tools_disabled")
     except rt.PlanningExpired:
         rt.diagnostic("planning_timeout")
         message=rt.tr("speed.after" if req.get("_observed") else "speed.before")
@@ -2175,6 +2299,7 @@ def dispatch_request(req):
         rt.trace("terminal",{"kind":"error","text":type(exc).__name__},True)
         raise
     finally:
+        rt.set_agent_guard(None)
         rt.trace_context=None
 
 
@@ -2247,12 +2372,14 @@ def run(req):
     rt.strings=req["strings"]
     # A deliberately narrow local route: only an entire explicit pixel movement.
     # All other requests continue through the ordinary agent and its context.
-    if (req.get("mode")=="chat" and req.get("active") and not req.get("readOnly")
+    if (req.get("mode")=="chat" and rt.agent_tools_allowed(req) and req.get("active") and not req.get("readOnly")
             and not req.get("_planOnly") and not req.get("photo") and not req.get("document")):
         import re
         goal=str(req.get("goal","")).strip().casefold()
         match=re.fullmatch(r"(?:move (?:the )?(?:mouse|cursor)|הזז את העכבר|תזיז את העכבר)\s+(left|right|up|down|שמאלה|ימינה|למעלה|למטה)\s+(\d{1,4})\s*(?:pixels?|פיקסלים?)[.!]?",goal)
         if match and 0<int(match[2])<=2000:
+            req["_agent_execution"]=True
+            rt.set_agent_guard(req)
             direction=match[1]
             n=int(match[2])
             dx=(-n if direction in ("left","שמאלה") else n if direction in ("right","ימינה") else 0)
@@ -2264,6 +2391,7 @@ def run(req):
                 rt.diagnostic("desktop_fast_route",duration_ms=round((time.monotonic()-began)*1000),verified=receipt.get("verified") is True)
                 emit("answer",rt.tr("desktop.fast_moved") if receipt.get("verified") is True else rt.tr("desktop.fast_unverified"))
             except Exception as exc:
+                rt.check_cancellation()
                 rt.diagnostic("desktop_fast_route_failed",type=type(exc).__name__,duration_ms=round((time.monotonic()-began)*1000))
                 emit("providerError",rt.tr("desktop.fast_unverified"))
             return
@@ -2373,6 +2501,24 @@ def run(req):
         except Exception:
             emit("providerError",rt.tr("bridge.error"))
         return
+    if req["mode"]=="task" and not req.get("readOnly"):
+        if not rt.agent_tools_allowed(req):
+            rt.execution_state(req,"blocked","tools_disabled")
+            emit("blocked",rt.tr("agent.tools_disabled"))
+            return
+        req["_agent_execution"]=True
+        rt.set_agent_guard(req)
+    if (req["mode"]=="chat" and not req.get("readOnly") and not req.get("_planOnly")
+            and not req.get("document") and not req.get("photo")):
+        target=simple_launch_target(req.get("goal",""))
+        if target:
+            if not rt.agent_tools_allowed(req):
+                rt.execution_state(req,"blocked","tools_disabled")
+                emit("blocked",rt.tr("agent.tools_disabled"))
+            else:
+                rt.execution_state(req,"launch","launch_only")
+                launch_request(req,target)
+            return
     if req["mode"]=="task" or req["mode"]=="chat" and req.get("searchMode")=="research":
         req["_interpretation"]=rt.interpret_request(req,emit)
     elif req["mode"]=="chat" and not req.get("readOnly"):
@@ -2388,7 +2534,7 @@ def run(req):
         if can_act:
             try:
                 rt.session_context(req)
-                tools=rt.mcp(req,"list",{},emit,read)
+                tools=rt.mcp(req,"list",{},emit,read) if rt.agent_tools_allowed(req) else ""
             except Exception:
                 tools=""
             route_turn(req,launches,tools if tools!=rt.tr("tools.none") else "")

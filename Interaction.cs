@@ -144,6 +144,35 @@ sealed partial class Yak {
         Closed+=delegate {StopRouterList();};
     }
     readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
+    readonly TextBlock agentToolsStatus=new TextBlock {Margin=new Thickness(5),TextWrapping=TextWrapping.Wrap};
+    readonly StackPanel agentToolsPanel=new StackPanel();
+    static string AgentToolsPath() {
+        return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HeyYak","agent-tools.txt");
+    }
+    static bool AgentToolsEnabled() {
+        try{return System.IO.File.ReadAllText(AgentToolsPath()).Trim()=="1";}
+        catch(System.IO.IOException){return false;}
+        catch(UnauthorizedAccessException){return false;}
+    }
+    void SyncAgentTools() {
+        agentTools.IsChecked=AgentToolsEnabled();
+        agentToolsStatus.Text=L(agentTools.IsChecked==true?"agent.tools_on":"agent.tools_off");
+    }
+    void AgentToolsSettings() {
+        SyncAgentTools();
+        agentTools.Click+=delegate {
+            try {
+                var path=AgentToolsPath();
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+                System.IO.File.WriteAllText(path,agentTools.IsChecked==true?"1":"0",System.Text.Encoding.ASCII);
+                if(agentTools.IsChecked!=true && child!=null)Stop();
+            } catch(Exception) {
+                agentTools.IsChecked=AgentToolsEnabled();
+                status.Text=L("ui.cannot_save_preferences");
+            }
+            SyncAgentTools();
+        };
+    }
     readonly CheckBox askCloud=Option("cloud.ask"),autoApproveActions=Option("agent.auto_approve");
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
@@ -224,6 +253,7 @@ sealed partial class Yak {
     }
     void Interaction(){
         BridgeControls();
+        AgentToolsSettings();
         var flag=System.IO.Path.Combine(home,"confirm-cloud.flag");
         askCloud.IsChecked=System.IO.File.Exists(flag);
         askCloud.Click+=delegate {
@@ -247,7 +277,9 @@ sealed partial class Yak {
         autoApproveActions.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(autoApproveActions.IsChecked==true)System.IO.File.WriteAllText(autoFlag,"1");else System.IO.File.Delete(autoFlag);}catch(Exception){autoApproveActions.IsChecked=System.IO.File.Exists(autoFlag);status.Text=L("ui.cannot_save_preferences");}};
         settings.Children.Insert(0,autoApproveActions);
         settings.Children.Insert(0,directTools);
-        settings.Children.Insert(0,agentTools);
+        agentToolsPanel.Children.Add(agentTools);
+        agentToolsPanel.Children.Add(agentToolsStatus);
+        settings.Children.Insert(0,agentToolsPanel);
         settings.Children.Insert(0,askActions);
         settings.Children.Insert(0,askCloud);
         settings.Children.Insert(1,new TextBlock {Text=L("cloud.notice"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});

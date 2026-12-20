@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.157
+# Hey Yak · Windows companion · 0.1.0-alpha.158
+
+## Alpha.158 global agent execution
+
+Agent Tools is a persistent global setting in Skills & Tools. Compound launch requests continue through the authorized desktop tool loop with fresh observations and outcome evidence. Exact launch-only requests retain a fast path. Local tool discovery no longer waits for remote MCP discovery. Support exports include structural routing and execution metadata. Focused routing checks use a simulated dispatcher. Live desktop acceptance remains with the owner.
 
 ## Alpha.157 streaming execution
 

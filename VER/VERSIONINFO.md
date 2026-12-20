@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.158 global agent routing
+
+A1 integrates persistent Agent Tools settings, compound task continuation and privacy-safe execution diagnostics. Focused simulated routing checks passed. Installation and owner acceptance remain separate from publication.
+
 ## Alpha.157 streaming execution
 
 A1 separates SSE framing, incremental model JSON recognition and authorized action handoff. Parser diagnostics record structural metadata. Focused parser regression checks passed. Installation and owner acceptance remain separate from source publication.

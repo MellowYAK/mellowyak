@@ -245,6 +245,7 @@ sealed partial class Yak {
                 var before=WindowSet();
                 int launchedPid=0;
                 using(var launched=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,args){UseShellExecute=true})){if(launched!=null)try{launchedPid=launched.Id;}catch(InvalidOperationException){}}
+                HostLog("launch_dispatched");
                 lastTarget=action;lastFolder="";
                 if(action=="documents")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 if(action=="pictures")lastFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
@@ -253,7 +254,7 @@ sealed partial class Yak {
                 TrackLaunch(before,launchedPid);
                 if(!proposed)RememberGoal(launchGoal);
                 outcome=Mood.Happy;result=String.Format(L("yak.sent"),title);
-            }catch(Exception){outcome=Mood.Sigh;result=String.Format(L("yak.failed"),title);}
+            }catch(Exception){HostLog("launch_unconfirmed");outcome=Mood.Sigh;result=String.Format(L("yak.failed"),title);}
         }
         if(proposed){EndChat(result);Finish(outcome,result);}
         else{Turn(L("app.name"),result,false);State(outcome,result);}
