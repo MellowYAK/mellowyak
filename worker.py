@@ -1759,6 +1759,7 @@ def run_tools(req,choice):
     pending_visual=None
     recovery_attempts=set()
     read_history=set()
+    read_cache={}
     for index in range(20):
         rt.check_cancellation()
         if time.monotonic()-started>540:
@@ -1830,6 +1831,27 @@ def run_tools(req,choice):
         observational=name in {"yak.surface_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
         repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
         if repeated:
+            cached=read_cache.get(fingerprint) if observational else None
+            if cached:
+                if batch_group is not None:
+                    for c in batch_group:
+                        c["result"]=json.dumps(dict(outcome="cached",observation=cached["id"],result=cached["result"][:4000])
+                            if c is batch_current else dict(outcome="skipped",reason="fresh_selection_required"),ensure_ascii=False)
+                    req.setdefault("_native_tool_history",[]).append(batch_group)
+                    batch_group=batch_current=None
+                    batch_queue=[]
+                    req.pop("_native_pending",None)
+                ledger.append(dict(id=cached["id"],tool=name,outcome="cached"))
+                packet=dict(goal=goal,observations=compact_observations(req,observations),execution_ledger=ledger,
+                            tool_contracts=contracts,instruction="The identical observation is already available and the UI has not been changed by Yak. Use the existing evidence to act, or choose a different observation if needed.")
+                choice=agent_json(req,follow,packet,next_valid,stream_validate=stream_next)
+                if "text" in choice:
+                    emit("answer" if choice.get("status")!="complete" else "blocked",
+                         choice["text"][:1800] if choice.get("status")!="complete" else rt.tr("agent.incomplete"),
+                         reason="execution_incomplete")
+                    return
+                forced=None
+                continue
             if batch_group is not None:
                 for c in batch_group:
                     if "result" not in c:c["result"]=json.dumps(dict(outcome="skipped",reason="duplicate_or_unavailable"))
@@ -2079,8 +2101,12 @@ def run_tools(req,choice):
                 batch_group=None
         observations.append(obs)
         if not failed:
-            if observational:read_history.add(fingerprint)
-            elif not repeatable:read_history.clear()
+            if observational:
+                read_history.add(fingerprint)
+                read_cache[fingerprint]=obs
+            elif not repeatable:
+                read_history.clear()
+                read_cache.clear()
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
             key=(name,alternative["name"],recovery["status"])
