@@ -4036,7 +4036,7 @@ def save_window_as(a,req):
     end=time.monotonic()+8
     while time.monotonic()<end:
         check_cancellation()
-        if destination.is_file():return dict(verified=True,saved=True)
+        if destination.is_file():return dict(verified=True,saved=True,path=str(destination))
         time.sleep(.2)
     return dict(verified=False,requires_inspection=True)
 

@@ -1898,12 +1898,16 @@ def run_tools(req,choice):
                 positions=json.loads(result)
                 if positions.get("before")!=positions.get("after"):seen.discard(fingerprint)
             except (ValueError,TypeError):pass
-        desktop_effects={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_new_document",
+        desktop_effects={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_new_document","yak.window_save_as",
                          "yak.control_action","yak.surface_input","yak.desktop_click","yak.pointer_move"}
         if rt.visual_context_enabled(req) and (name in desktop_effects or
                 (name=="yak.saved_app" and call["arguments"].get("action") in ("open","close"))):
             req["_desktop_last_action"]=index+1
         receipt=req.get("_native_receipt") or {}
+        if name=="yak.window_save_as" and not failed and receipt.get("verified") is True and receipt.get("path"):
+            req["_saved_document_path"]=str(Path(receipt["path"]).resolve())
+        if name in ("yak.file_read","yak.path_info"):
+            obs["_path"]=str(Path(call["arguments"]["path"]).resolve())
         rt.diagnostic("agent_step",tool=name,returned=not failed,observed=not failed,
                       dispatched=receipt.get("dispatched") is True,verified=receipt.get("verified") is True,failed=failed)
         if req.get("_last_shell_receipt") is not None:
@@ -2133,7 +2137,10 @@ def run_tools(req,choice):
                           "yak.window_present","yak.browser_inspect"}
                 verified_row=next((x for x in observations if isinstance(verification,dict) and
                                    x["id"]==str(verification.get("observation")) and not x["failed"] and
-                                   x["tool"] in readback and int(x["id"])>last_action),None)
+                                   (x["tool"] in readback or
+                                    x["tool"] in ("yak.file_read","yak.path_info") and
+                                    x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
+                                   int(x["id"])>last_action),None)
                 quote_ok=quote_ok and verified_row is not None
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):
                 rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))

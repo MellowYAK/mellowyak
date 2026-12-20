@@ -1,3 +1,7 @@
+## Alpha.172 saved-document verification
+
+A verified application Save As receipt binds subsequent file readback to the saved destination. Matching filesystem evidence can establish the requested outcome alongside desktop observations.
+
 ## Alpha.172 accessibility input correction
 
 Control observations prioritize actionable elements and report focus and text entry capabilities. The existing control dispatcher supports verified multiline Unicode input, explicit replacement and append operations, and guarded native input when accessibility writing is unavailable.
