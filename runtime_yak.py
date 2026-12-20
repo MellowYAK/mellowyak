@@ -3156,9 +3156,9 @@ def target_window_observe(a,req):
             popup=popups[0]
         binding=popup[4]
     elif a["target"]=="foreground":
-        hwnd=win32gui.GetForegroundWindow()
-        if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1]==req.get("host"):raise ValueError("No external foreground window")
-        binding=host.window_identity(hwnd)
+        current=host.resolve_target(req,"foreground")
+        if not current:raise ValueError("No external foreground window")
+        binding=current[4]
     elif a["target"].startswith("window:"):
         record=req.get("_observed_windows",{}).get(a["target"])
         if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
@@ -3811,11 +3811,11 @@ def activate_observed_control(item,binding,req,operation="invoke"):
     if mode==1:raise ValueError("Programmatic control unavailable")
     click_observed_control(item,binding,req)
 
-def fill_observed_control(item,binding,text,req,replace=False):
+def fill_observed_control(item,binding,text,req,replace=False,force_physical=False):
     import __main__ as host
     host.check_identity(binding)
     writer=None
-    if not physical_preferred(req):
+    if not force_physical and not physical_preferred(req):
         try:writer=host.value_writer(item)
         except ValueError:pass
     if writer is not None:
@@ -3968,7 +3968,13 @@ def save_window_as(a,req):
     field=unique(rows,("Edit",),{"file name","filename","имя файла","שם הקובץ","שם קובץ"})
     button=unique(rows,("Button",),{"save","сохранить","שמור"})
     if not field or not button:raise InterruptedError("Save dialog controls unavailable")
-    fill_observed_control(field[0],dialog,str(destination),req,replace=True)
+    # Common Save dialogs can display a UIA SetValue without committing the
+    # filename to the dialog. The guarded physical edit triggers its change
+    # notifications in automatic mode. Programmatic-only mode never sends input.
+    if desktop_mode(req)==1:field[0].set_focus()
+    fill_observed_control(field[0],dialog,str(destination),req,replace=True,
+                          force_physical=desktop_mode(req)==0 and req.get("active") is True)
+    if desktop_mode(req)==1:button[0].set_focus()
     if host.read_control(field[0],4096)!=str(destination):raise InterruptedError("Filename unverified")
     if destination.exists():raise FileExistsError()
     activate_observed_control(button[0],button[1],req)
@@ -7688,8 +7694,11 @@ def mcp(req,method,params,emit,read):
         # Explicit policy Ask cannot be bypassed by the direct-tools checkbox.
         routine_desktop=(name in {"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus",
                                   "yak.window_new_document","yak.window_save_as","yak.control_action","yak.surface_input",
-                                  "yak.desktop_click","yak.pointer_move"} and
+                                  "yak.desktop_click","yak.pointer_move","yak.control_list","yak.target_window_observe",
+                                  "yak.surface_observe"} and
                          decision=="ask" and policy_read().get(risk) in (None,"allow"))
+        routine_desktop=routine_desktop or (name=="yak.control_list" and decision=="allow" and
+                                             policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
                                              and decision=="ask" and policy_read().get(risk) in (None,"allow"))
         if name=="yak.browser_click" and isinstance(browser_preview,dict) and decision=="ask" and policy_read().get(risk) in (None,"allow"):

@@ -6,6 +6,8 @@ The existing preference now applies across desktop operations. Automatic mode pr
 
 Foreground window tracking supports implicit follow-ups. Literal open, type and save requests retain all three steps through the existing dispatcher.
 
+Live checks exposed a common Save dialog filename commitment failure and repeated review prompts for scoped observations. Automatic mode uses guarded physical filename entry for that dialog and the existing automatic approval path for scoped observations when policy permits.
+
 ## Alpha.162 desktop interaction settings and execution
 
 The shared global settings control existing agent, visual and input permissions. Active control actions use the scoped native input dispatcher. Browser scrolling and inspection retain the existing browser lane. Build, installation and owner acceptance are recorded separately.
