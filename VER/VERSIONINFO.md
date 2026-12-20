@@ -1,5 +1,30 @@
 # Hey Yak source version continuity
 
+## Alpha.155 desktop engine source
+
+Source integration includes cooperative cancellation of control-pipe and model waits, owned-input cleanup, scoped focus and visual reference checks, and target-bound desktop feedback. Streaming remains provider dependent. Forced termination can bypass worker cleanup, so uncertain effects require review. Build and publication are verified separately from installation and owner acceptance.
+
+
+## Unreleased alpha.155 · Streamed planner action integration
+
+Cancellation is checked at the streamed-action handoff and after approval before dispatch. Cooperative shutdown, blocked network reads and native input cleanup remain incomplete. Source and release remain unverified.
+
+Active streaming reads attempt socket shutdown on cancellation and cancelled requests cannot reenter the warm pool. Required desktop follow-up observations stop on malformed or unavailable data or an exhausted step budget. Runtime behavior and forced-termination cleanup remain unverified; continue before building or publishing.
+
+The stream parser now waits for a complete JSON object and record delimiter, including for multi-line objects. Desktop click, pointer movement and window presentation schedule a fresh desktop observation; a failed required observation stops continuation. Source syntax checked only. Cancellation and end-to-end behavior remain unverified.
+
+The OpenRouter planner can yield one validated newline-terminated action to the existing permission-gated dispatcher before the response ends. Existing follow-up observations and replanning remain in use. Source syntax was checked; runtime behavior, cancellation, comprehensive feedback, build, installation and acceptance remain unverified. Continue integration before publication.
+
+## Unreleased alpha.155 · Multimodal planning integration in progress
+
+Continuation: both physical typing paths now use the same GUI-thread focus check. The shared executor, cancellation and remaining integration are still open; no optional tests or compiler run were performed.
+
+Based on alpha.154 (f742adf), worker.py sends the fresh checkpoint image and metadata to the next planner decision instead of a separate visual-summary inference. Scheduled independent reads precede capture. The legacy physical path shares the native input lock; stale input/control and linked-popup errors offer scoped observation recovery without replay. The unpublished runtime_yak.py observation changes remain in place. No optional tests or build were run. Streaming action dispatch, coherent feedback, unified keyboard/mouse execution, causal focus and scoped recovery remain incomplete. Finish integration before the required compiler workflow, Git publication, installation and owner acceptance.
+
+## Unreleased work in progress · desktop reconciliation
+
+Based on alpha.154 (f742adf): the working tree adds explicit observation of a unique owned popup for a linked window, checks a disabled parent against its validated visible last-active owned popup instead of blocking every owned window, checks display rectangles around capture and during physical input and binds topology to frame identity, adds UIA physical bounds, and reports text readback only for an initially empty non-password control. These changes are unbuilt and unverified; popup scope and recovery are not complete, and disabled windows whose blocker cannot be validated remain blocked. surface_observe now returns bounded UIA controls with physical and image-relative bounds and existing revalidated control refs when the before/after frame and foreground match; unavailable UIA is reported. Planner guidance consumes these observations. Visual target references now retain a bounded set and reject a changed display topology. This is not a fully coherent observation: focus, scoped references, region freshness, causal focus, the shared keyboard lane, multimodal planner and streaming remain open. No optional tests were run. Continue implementation before updating the version and running the required compiler workflow; installation and customer acceptance remain separate.
+
 ## Alpha 154 · Popup ownership observations
 
 Goal: continue desktop reconciliation from alpha.153 (ed6e401). worker.py validates the Windows owner chain of an observed popup; runtime_yak.py exposes that relationship as observation data, explicitly without granting authorization. Window capture now uses the same target resolver as control actions. Desktop observations retain up to eight unexpired references so an original control and popup can coexist. Owner chains that cannot be validated fail closed.
@@ -8,7 +33,7 @@ This is partial stage A, not completion of stages A–E. Popup authorization and
 
 ## Alpha 153 · Window inventory and guarded text dispatch
 
-Goal: continue the desktop failure reconciliation from alpha.152 (0647a4e). worker.py shares identity-checked window enumeration across listing, target resolution and launch binding; explicit foreground and linked selection are distinct, and hosted launch ownership can be bound only when unique. runtime_yak.py adds capture origin/backend and input-owner metadata, checks GUI-thread focus and scoped UIA process identity before physical keyboard dispatch, and paces UTF-16 text by Unicode character with focus, interruption and identity checks. A partial dispatch is reported as an unknown effect; successful dispatch does not establish text integrity.
+Goal: continue the desktop reconciliation from alpha.152 (0647a4e). worker.py shares identity-checked window enumeration across listing, target resolution and launch binding; explicit foreground and linked selection are distinct, and hosted launch ownership can be bound only when unique. runtime_yak.py adds capture origin/backend and input-owner metadata, checks GUI-thread focus and scoped UIA process identity before physical keyboard dispatch, and paces UTF-16 text by Unicode character with focus, interruption and identity checks. A partial dispatch is reported as an unknown effect; successful dispatch does not establish text integrity.
 
 This is partial implementation, not completion of stages A–E. Inventory diagnostics, popup and scope handling, display topology and same-frame UIA geometry, causal focus generations, shared keyboard lane and readback, region freshness, planner/stream integration and performance measurements remain open. The GUI-thread probe may conservatively reject applications whose focused HWND cannot be associated with the target; owner validation is needed. Full-frame freshness remains strict. No optional functional, synthetic or visual tests were run. Build and source publication are subject to the compiler result; installation and owner acceptance remain separate. Next: complete scoped target and observation coherence, then unify keyboard and planner paths without weakening existing authorization.
 
@@ -24,7 +49,7 @@ The owner reported that an existing minimized application could not be restored.
 
 ## Alpha 150 · Narrow local pointer routing
 
-Goal: begin the desktop-inspired desktop responsiveness work from alpha.149 fbbef4a. worker.py recognizes only a complete, explicit English or Hebrew relative pointer movement expressed as a direction and a bounded pixel count. In active chat mode it dispatches through the existing yak.pointer_move MCP policy and native executor, records elapsed time and verified status without logging content, and reports only the measured receipt. Other requests retain the existing general agent. No uncertain action is replayed. languages.txt adds localized result messages. The recognition is deliberately limited and does not implement keyboard fast routing, the unified observation planner, streamed actions, or the requested provider and capture optimization. These are the next implementation work; no speed improvement is claimed without measurements.
+Goal: begin the desktop responsiveness desktop responsiveness work from alpha.149 fbbef4a. worker.py recognizes only a complete, explicit English or Hebrew relative pointer movement expressed as a direction and a bounded pixel count. In active chat mode it dispatches through the existing yak.pointer_move MCP policy and native executor, records elapsed time and verified status without logging content, and reports only the measured receipt. Other requests retain the existing general agent. No uncertain action is replayed. languages.txt adds localized result messages. The recognition is deliberately limited and does not implement keyboard fast routing, the unified observation planner, streamed actions, or the requested provider and capture optimization. These are the next implementation work; no speed improvement is claimed without measurements.
 
 Functional, visual and synthetic tests were not run per owner instruction. Build, publication, installation and owner acceptance are separate. Preserve all existing input settings and the paused accessible-verification handoff.
 

@@ -1,8 +1,17 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.155 cancellation and input lifetime
+
+The WPF Stop and timeout paths signal the per-worker cancellation event before forced termination. The worker polls inherited control pipes during approval waits and interrupts model response reads. The serialized native lane tracks accepted key and button downs and releases them during cooperative cleanup. Forced process termination can bypass cleanup. Unknown effects remain fenced for review. Runtime acceptance is pending.
+
+
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A1, not a new stage number. Base: alpha.32.
 
 ## Implemented source
+
+Unreleased alpha.155 adds cancellation checks at the streamed-action handoff and after approval before dispatch. Cooperative shutdown, blocked network reads and native input cleanup are incomplete. The source is not built or published; installation and acceptance are unverified. Continue cancellation and cleanup before release.
+
+An active streaming read attempts socket shutdown on cancellation; cancelled requests are not returned to the warm pool. Forced-termination cleanup and cancellation during connection setup remain open. Source syntax was checked; runtime behavior is unverified.
 
 Alpha 34 private inherited-pipe core, per-request mutex release, clean-completion handshake, job lifetime and global Stop; alpha 39 class policy.
 

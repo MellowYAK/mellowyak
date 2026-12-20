@@ -70,6 +70,64 @@ def measured(operation):
     return wrap
 
 @measured("request")
+def cancellable_model_open(request,timeout):
+    # Keep the response owned by the caller. A watcher interrupts blocked reads.
+    from contextlib import contextmanager
+    import queue,socket
+    @contextmanager
+    def opened():
+        check_cancellation()
+        result=queue.Queue(maxsize=1)
+        abandoned=threading.Event()
+        lock=threading.Lock()
+        def connect():
+            try:
+                check_cancellation()
+                value=http.open(request,timeout=timeout)
+                with lock:
+                    if abandoned.is_set():value.close()
+                    else:result.put((True,value))
+            except Exception as exc:
+                with lock:
+                    if not abandoned.is_set():result.put((False,exc))
+        threading.Thread(target=connect,daemon=True).start()
+        try:
+            while True:
+                check_cancellation()
+                try:
+                    ok,value=result.get(timeout=.05)
+                    break
+                except queue.Empty:pass
+        except BaseException:
+            with lock:
+                abandoned.set()
+                try:
+                    ok,value=result.get_nowait()
+                    if ok:value.close()
+                except queue.Empty:pass
+            raise
+        if not ok:raise value
+        done=threading.Event()
+        sock=getattr(getattr(getattr(value,"fp",None),"raw",None),"_sock",None)
+        def interrupt():
+            while not done.wait(.05):
+                try:check_cancellation()
+                except InterruptedError:
+                    if sock is not None:
+                        try:sock.shutdown(socket.SHUT_RDWR)
+                        except OSError:pass
+                    return
+        watcher=threading.Thread(target=interrupt,daemon=True)
+        watcher.start()
+        try:
+            check_cancellation()
+            with value:yield value
+            check_cancellation()
+        finally:
+            done.set()
+            watcher.join()
+    return opened()
+
 def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-18"):
     if not 1 <= int(port) <= 65535:
         raise ValueError("port")
@@ -83,7 +141,7 @@ def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-
     model_call=route in ("/api/chat","/v1/chat/completions")
     if model_call:
         trace("model_request",{"endpoint":route,"body":data})
-    with http.open(req, timeout=timeout) as res:
+    with (cancellable_model_open(req,timeout) if model_call else http.open(req,timeout=timeout)) as res:
         sid = res.headers.get("Mcp-Session-Id",session)
         if res.status in (202,204):
             return {}, sid
@@ -238,7 +296,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.57.1",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.155",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -881,7 +939,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.57.1",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.155",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -2279,7 +2337,7 @@ EXTRA={
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
- "target_window_observe":("system","Bind a named window, the current foreground window, or a desktop observation ref to an expiring window target for surface observation. No input is sent.","target ref"),
+ "target_window_observe":("system","Bind a named window, foreground, linked_popup, or desktop observation ref to an expiring window target. linked_popup requires exactly one visible owned window of the linked target. Observation does not authorize input.","target ref"),
  "pending_verification_observe":("system","Read the pending verification and, if its original window identity still matches, create a fresh window observation. Does not authorize input.",""),
  "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
@@ -2294,7 +2352,7 @@ EXTRA={
  "desktop_snapshot":("system","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text visual_ref"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -2671,6 +2729,7 @@ def new_document(a,req):
     return dict(tab_requested=True,verified=False)
 
 
+@measured("surface")
 def surface(a,req,save=False):
     import __main__ as host,win32gui,win32api,win32process,ctypes
     from PIL import ImageGrab
@@ -2679,12 +2738,13 @@ def surface(a,req,save=False):
     if not t or win32gui.IsIconic(t[0]):raise ValueError("Visible unique target required")
     host.check_identity(t[4])
     hwnd=t[0]
+    topology=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])
     rect=win32gui.GetWindowRect(hwnd)
     frame=ImageGrab.grab(window=hwnd).convert("RGB")
     if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or not frame.getbbox():raise ValueError("Unsupported capture")
     host.check_identity(t[4])
-    if rect!=win32gui.GetWindowRect(hwnd):raise ValueError("Geometry")
-    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)))
+    if rect!=win32gui.GetWindowRect(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise ValueError("Geometry")
+    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology)
     info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
     cursor=win32api.GetCursorPos()
     relative=[cursor[0]-rect[0],cursor[1]-rect[1]]
@@ -2692,13 +2752,29 @@ def surface(a,req,save=False):
     info["capture"]={"origin":list(rect[:2]),"original_size":list(frame.size),"image_size":list(frame.size),"coordinate_space":"desktop_pixels"}
     info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within}
     info["capture"].update(mode="window",backend="Pillow ImageGrab",physical_rect=list(rect))
+    info["capture"]["displays"]=topology
     info["foreground_hwnd"]=int(win32gui.GetForegroundWindow() or 0)
     info["input_owner_pid"]=(t[4][3] or t[4][1])[0]
+    info["focus"]=observe_focus(t[4],req)
     if save:
+        observations=req.setdefault("_surface_observations",{})
+        if len(observations)>=8:del observations[next(iter(observations))]
+        observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"])
         p=workspace()/(uuid.uuid4().hex+".png")
         with p.open("xb") as f:frame.save(f,"PNG")
         info.update(path=p.name,width=frame.width,height=frame.height)
     return info,t[4]
+
+def bind_observation_window(binding,req):
+    import __main__ as host
+    host.check_identity(binding)
+    windows=req.setdefault("_observed_windows",{})
+    for old in list(windows):
+        if time.monotonic()>windows[old]["expires"]:del windows[old]
+    while len(windows)>=8:del windows[next(iter(windows))]
+    token="window:"+uuid.uuid4().hex
+    windows[token]=dict(binding=binding,expires=time.monotonic()+120)
+    return token
 
 def target_window_observe(a,req):
     import __main__ as host,win32gui,win32process
@@ -2710,6 +2786,15 @@ def target_window_observe(a,req):
         binding=record["binding"]
         host.check_identity(binding)
         if win32gui.GetAncestor(win32gui.WindowFromPoint(record["point"]),2)!=binding[0]:raise ValueError("Observation changed")
+    elif a["target"]=="linked_popup":
+        linked=host.resolve_target(req,"linked")
+        if not linked:raise ValueError("Linked window unavailable")
+        popup=host.modal_blocker(req,linked[4])
+        if popup is None:
+            popups=host.owned_visible_windows(req,linked[4])
+            if len(popups)!=1:raise ValueError("Owned popup unavailable or ambiguous")
+            popup=popups[0]
+        binding=popup[4]
     elif a["target"]=="foreground":
         hwnd=win32gui.GetForegroundWindow()
         if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1]==req.get("host"):raise ValueError("No external foreground window")
@@ -2763,13 +2848,105 @@ def pending_verification_observe(req):
     return result
 
 _physical_input_lock=threading.Lock()
+_owned_inputs=[]
+
+def release_owned_input():
+    # Release only downs acknowledged by SendInput in this serialized lane.
+    failures=0
+    for identity,release in reversed(list(_owned_inputs)):
+        try:
+            if not release():
+                failures+=1
+                continue
+            _owned_inputs.remove((identity,release))
+        except OSError:
+            failures+=1
+    if failures:
+        diagnostic("input_release_incomplete",count=failures)
+        raise OSError("Owned input release incomplete; outcome unknown")
+_cancel_requested=threading.Event()
+_cancel_handle=None
+
+def configure_cancellation_event():
+    global _cancel_handle
+    name=os.environ.get("HEYYAK_CANCEL_EVENT")
+    if not name:return
+    import ctypes,atexit
+    kernel=ctypes.WinDLL("kernel32",use_last_error=True)
+    kernel.OpenEventW.argtypes=[ctypes.c_uint32,ctypes.c_int,ctypes.c_wchar_p]
+    kernel.OpenEventW.restype=ctypes.c_void_p
+    handle=kernel.OpenEventW(0x00100000,False,name)
+    if not handle:raise ctypes.WinError(ctypes.get_last_error())
+    _cancel_handle=handle
+    kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+    atexit.register(lambda:kernel.CloseHandle(handle))
+
+def request_cancellation():
+    _cancel_requested.set()
+
+def check_cancellation():
+    if _cancel_handle:
+        import ctypes
+        kernel=ctypes.windll.kernel32
+        kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32]
+        if kernel.WaitForSingleObject(_cancel_handle,0)==0:_cancel_requested.set()
+    if _cancel_requested.is_set():raise InterruptedError("Cancellation requested")
+
+def validate_keyboard_focus(hwnd):
+    """Require the foreground window's GUI thread to own the focused child."""
+    import ctypes,win32gui
+    from ctypes import wintypes as w
+    class GUIThreadInfo(ctypes.Structure):
+        _fields_=[("cbSize",w.DWORD),("flags",w.DWORD),("active",w.HWND),("focus",w.HWND),
+                  ("capture",w.HWND),("menu",w.HWND),("move",w.HWND),("caret",w.HWND),("caret_rect",w.RECT)]
+    u=ctypes.windll.user32
+    u.GetWindowThreadProcessId.argtypes=[w.HWND,ctypes.POINTER(w.DWORD)]
+    u.GetWindowThreadProcessId.restype=w.DWORD
+    u.GetGUIThreadInfo.argtypes=[w.DWORD,ctypes.POINTER(GUIThreadInfo)]
+    u.GetGUIThreadInfo.restype=w.BOOL
+    info=GUIThreadInfo()
+    info.cbSize=ctypes.sizeof(info)
+    thread=u.GetWindowThreadProcessId(hwnd,None)
+    if (win32gui.GetForegroundWindow()!=hwnd or not thread or
+            not u.GetGUIThreadInfo(thread,ctypes.byref(info)) or not info.focus or
+            win32gui.GetAncestor(int(info.focus),2)!=hwnd):
+        raise InterruptedError("Keyboard focus outside target")
+    return int(info.focus)
+
+@measured("observe_focus")
+def observe_focus(binding,req):
+    # A focus generation changes whenever a different scoped focus is observed.
+    import win32gui
+    from pywinauto.uia_defines import IUIA
+    state=None
+    try:
+        hwnd=binding[0]
+        if win32gui.GetForegroundWindow()==hwnd:
+            child=validate_keyboard_focus(hwnd)
+            item=IUIA().iuia.GetFocusedElement()
+            allowed={binding[1][0]}
+            if binding[3]:allowed.add(binding[3][0])
+            if item.CurrentProcessId in allowed and not item.CurrentIsPassword:
+                state=(binding,child,tuple(item.GetRuntimeId()))
+    except Exception:
+        state=None
+    if state!=req.get("_focus_state"):
+        req["_focus_generation"]=req.get("_focus_generation",0)+1
+        req["_focus_state"]=state
+    if state is None:return None
+    return dict(hwnd=state[1],runtime_id=list(state[2]),generation=req.get("_focus_generation",0))
 
 def serialized_input(fn):
     @functools.wraps(fn)
     def run(*args,**kwargs):
+        check_cancellation()
         if not _physical_input_lock.acquire(blocking=False):raise InterruptedError("Another input action is active")
-        try:return fn(*args,**kwargs)
-        finally:_physical_input_lock.release()
+        try:
+            if _owned_inputs:raise InterruptedError("Previous input release unconfirmed")
+            return fn(*args,**kwargs)
+        finally:
+            try:release_owned_input()
+            finally:_physical_input_lock.release()
     return run
 
 def desktop_observe(a,req):
@@ -2851,7 +3028,7 @@ def desktop_find(a,req):
     return result
 
 def desktop_snapshot(a,req):
-    import __main__ as host,win32gui,win32process,re
+    import __main__ as host,win32gui,win32process,win32api,re
     from pywinauto import Desktop
     host.session_gate()
     query=a.get("query","").strip().casefold()
@@ -2898,7 +3075,58 @@ def desktop_snapshot(a,req):
             rows.append(dict(title=title,foreground=hwnd==win32gui.GetForegroundWindow(),controls=controls[:70],control_limit=90,verification_indicators=possible,verification_detection_complete=False))
         except Exception:
             incomplete=True
-    return dict(windows=rows,matching_windows=len(windows),coverage_incomplete=incomplete,method="bounded_uia",visual_image=False)
+    return dict(windows=rows,matching_windows=len(windows),coverage_incomplete=incomplete,method="bounded_uia",visual_image=False,
+                cursor_screen=list(win32api.GetCursorPos()))
+
+def native_input_executor():
+    import ctypes
+    from ctypes import wintypes as w
+    u=ctypes.windll.user32
+    class Mouse(ctypes.Structure):
+        _fields_=[("x",w.LONG),("y",w.LONG),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
+    class Keyboard(ctypes.Structure):
+        _fields_=[("key",w.WORD),("scan",w.WORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
+    class Payload(ctypes.Union):
+        _fields_=[("mouse",Mouse),("keyboard",Keyboard)]
+    class Input(ctypes.Structure):
+        _fields_=[("kind",w.DWORD),("data",Payload)]
+    def send(events):
+        check_cancellation()
+        buf=(Input*len(events))(*events)
+        started=time.monotonic()
+        accepted=u.SendInput(len(events),buf,ctypes.sizeof(Input))
+        diagnostic("input_dispatch",duration_ms=int((time.monotonic()-started)*1000),count=accepted)
+        def update(identity,up,release_event):
+            existing=next((row for row in _owned_inputs if row[0]==identity),None)
+            if up:
+                if existing:_owned_inputs.remove(existing)
+            elif not existing:
+                def release():
+                    one=(Input*1)(release_event)
+                    return u.SendInput(1,one,ctypes.sizeof(Input))==1
+                _owned_inputs.append((identity,release))
+        for event in events[:accepted]:
+            if event.kind==1:
+                k=event.data.keyboard
+                identity=("key",k.key,k.scan,k.flags & ~2)
+                release_event=Input(1,Payload(keyboard=Keyboard(k.key,k.scan,k.flags|2,0,0x59414B)))
+                update(identity,bool(k.flags & 2),release_event)
+            elif event.kind==0:
+                flags=event.data.mouse.flags
+                for down,up in ((2,4),(8,16),(0x20,0x40)):
+                    identity=("mouse",down)
+                    release_event=Input(0,Payload(mouse=Mouse(0,0,0,up,0,0x59414B)))
+                    if flags & down:update(identity,False,release_event)
+                    if flags & up:update(identity,True,release_event)
+        if accepted!=len(events):
+            release_owned_input()
+            raise OSError("Input partially delivered; application effect unknown")
+    def mouse(flag,data=0):
+        return Input(0,Payload(mouse=Mouse(0,0,data,flag,0,0x59414B)))
+    def key(v,up=False,unicode=False):
+        extended=not unicode and v in (33,34,35,36,37,38,39,40,45,46,91,92,111,144)
+        return Input(1,Payload(keyboard=Keyboard(0 if unicode else v,v if unicode else 0,(2 if up else 0)|(4 if unicode else 0)|(1 if extended else 0),0,0x59414B)))
+    return mouse,key,send
 
 @serialized_input
 def pointer_move(a,req):
@@ -2924,6 +3152,7 @@ def pointer_move(a,req):
     last=start
     began=time.monotonic()
     while True:
+        check_cancellation()
         host.session_gate()
         if win32gui.GetForegroundWindow()!=foreground or win32api.GetCursorPos()!=last:
             raise InterruptedError("User or foreground changed")
@@ -2967,81 +3196,48 @@ def desktop_click(a,req):
     if tuple(el.GetRuntimeId())!=target["rid"] or [rect.left,rect.top,rect.right,rect.bottom]!=target["bounds"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise InterruptedError("Desktop control changed")
     if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):raise InterruptedError("User input")
-    class Mouse(ctypes.Structure):
-        _fields_=[("x",w.LONG),("y",w.LONG),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
-    class Keyboard(ctypes.Structure):
-        _fields_=[("key",w.WORD),("scan",w.WORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
-    class Payload(ctypes.Union):
-        _fields_=[("mouse",Mouse),("keyboard",Keyboard)]
-    class Input(ctypes.Structure):
-        _fields_=[("kind",w.DWORD),("data",Payload)]
+    mouse,_,send=native_input_executor()
     down,up=buttons[button]
-    def event(flag):return Input(0,Payload(mouse=Mouse(0,0,0,flag,0,0x59414B)))
-    events=(Input*2)(event(down),event(up))
     host.session_gate()
     host.check_identity(target["binding"])
     if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0] or any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
         raise InterruptedError("User or desktop target changed")
-    accepted=u.SendInput(2,events,ctypes.sizeof(Input))
-    if accepted!=2:
-        if accepted==1:
-            release=(Input*1)(event(up))
-            if u.SendInput(1,release,ctypes.sizeof(Input))!=1:raise OSError("Click partial; release incomplete")
-        raise OSError("Click partial; application effect unknown")
-    return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),requires_inspection=True)
+    send([mouse(down),mouse(up)])
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
+                hwnd=target["binding"][0],observation_target=bind_observation_window(target["binding"],req),requires_inspection=True)
+
+def input_surface(a,req):
+    ref=a.get("visual_ref")
+    if not ref:
+        info,binding=surface(a,req)
+        if info["frame"]!=a["frame"]:raise ValueError("Stale frame")
+        return info,binding
+    target=req.get("_visual_targets",{}).get(ref)
+    if (not target or a["target"]!=target["target"] or a["frame"]!=target.get("frame") or
+        a.get("coordinate_space","window") not in ("window","image") or
+        a.get("operation") not in ("move","hover","click","double","double_primary","right","middle","primary","secondary") or
+        (a.get("x"),a.get("y"))!=(target["x"],target["y"])):
+        raise ValueError("Visual target changed")
+    fresh=visual_target({"ref":ref},req)
+    info,binding=surface(a,req)
+    if fresh["frame"]!=info["frame"] or binding!=target["binding"]:
+        raise ValueError("Visual target changed")
+    return info,binding
 
 @serialized_input
 def physical_input(a,req):
     import __main__ as host,win32gui,win32api,ctypes
     from ctypes import wintypes as w
-    info,binding=surface(a,req)
-    if info["frame"]!=a["frame"]:raise ValueError("Stale frame")
+    info,binding=input_surface(a,req)
     hwnd=info["hwnd"]
     rect=info["rect"]
     op=a["operation"]
     u=ctypes.windll.user32
-    class Mouse(ctypes.Structure):
-        _fields_=[("x",w.LONG),("y",w.LONG),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
-    class Keyboard(ctypes.Structure):
-        _fields_=[("key",w.WORD),("scan",w.WORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
-    class Payload(ctypes.Union):
-        _fields_=[("mouse",Mouse),("keyboard",Keyboard)]
-    class Input(ctypes.Structure):
-        _fields_=[("kind",w.DWORD),("data",Payload)]
-    def send(events):
-        buf=(Input*len(events))(*events)
-        accepted=u.SendInput(len(events),buf,ctypes.sizeof(Input))
-        if accepted!=len(events):
-            held=[]
-            buttons=[]
-            for event in events[:accepted]:
-                if event.kind==1:
-                    k=event.data.keyboard
-                    identity=(k.key,k.scan,k.flags & ~2)
-                    if k.flags & 2:
-                        if identity in held:held.remove(identity)
-                    else:held.append(identity)
-                elif event.kind==0:
-                    flags=event.data.mouse.flags
-                    for down,up in ((2,4),(8,16),(0x20,0x40)):
-                        if flags & down:buttons.append(up)
-                        if flags & up and up in buttons:buttons.remove(up)
-            cleanup=[Input(1,Payload(keyboard=Keyboard(k,s,f|2,0,0x59414B))) for k,s,f in reversed(held)]
-            cleanup.extend(Input(0,Payload(mouse=Mouse(0,0,0,flag,0,0x59414B))) for flag in reversed(buttons))
-            if cleanup:
-                release=(Input*len(cleanup))(*cleanup)
-                released=u.SendInput(len(cleanup),release,ctypes.sizeof(Input))
-                if released!=len(cleanup):raise OSError("Input partially delivered; release incomplete")
-            raise OSError("Input partially delivered; application effect unknown")
-    def mouse(flag,data=0):
-        return Input(0,Payload(mouse=Mouse(0,0,data,flag,0,0x59414B)))
-    def key(v,up=False,unicode=False):
-        extended=not unicode and v in (33,34,35,36,37,38,39,40,45,46,91,92,111,144)
-        return Input(1,Payload(keyboard=Keyboard(0 if unicode else v,v if unicode else 0,(2 if up else 0)|(4 if unicode else 0)|(1 if extended else 0),0,0x59414B)))
+    mouse,key,send=native_input_executor()
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
-        if u.GetAncestor(ctypes.c_void_p(win32gui.WindowFromPoint(pos)),2)!=hwnd:raise ValueError("Occluded point")
+        if win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)!=hwnd:raise ValueError("Occluded point")
         return pos
     def coordinates(x,y):
         space=a.get("coordinate_space","window")
@@ -3054,9 +3250,11 @@ def physical_input(a,req):
         return x,y
     cursor=win32api.GetCursorPos()
     def guard(drag_button=None):
+        check_cancellation()
         host.session_gate()
         host.check_identity(binding)
-        if win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=rect or win32api.GetCursorPos()!=cursor:
+        if (win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=rect or win32api.GetCursorPos()!=cursor or
+            sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])!=info["capture"]["displays"]):
             raise InterruptedError("Target changed")
         if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if i!=drag_button):
             raise InterruptedError("User input")
@@ -3079,25 +3277,18 @@ def physical_input(a,req):
                 cursor=actual
             if fraction>=1:break
             time.sleep(min(.015,max(0,duration-(time.monotonic()-started))))
+    text_integrity="unknown"
     guard()
     if op in ("keys","text"):
         from pywinauto.uia_defines import IUIA
-        class GUIThreadInfo(ctypes.Structure):
-            _fields_=[("cbSize",w.DWORD),("flags",w.DWORD),("active",w.HWND),("focus",w.HWND),
-                      ("capture",w.HWND),("menu",w.HWND),("move",w.HWND),("caret",w.HWND),("caret_rect",w.RECT)]
-        u.GetWindowThreadProcessId.argtypes=[w.HWND,ctypes.POINTER(w.DWORD)]
-        u.GetWindowThreadProcessId.restype=w.DWORD
-        u.GetGUIThreadInfo.argtypes=[w.DWORD,ctypes.POINTER(GUIThreadInfo)]
-        u.GetGUIThreadInfo.restype=w.BOOL
+        observed=req.get("_surface_observations",{}).get(a["frame"])
+        if not observed or observed["binding"]!=binding or not observed["focus"] or info["focus"]!=observed["focus"]:
+            raise InterruptedError("Keyboard focus observation changed")
         def focus_probe(expected=None):
             guard()
-            thread=u.GetWindowThreadProcessId(hwnd,None)
-            gui=GUIThreadInfo()
-            gui.cbSize=ctypes.sizeof(gui)
-            if not thread or not u.GetGUIThreadInfo(thread,ctypes.byref(gui)) or not gui.focus:
-                raise InterruptedError("Keyboard focus unavailable")
-            if win32gui.GetAncestor(int(gui.focus),2)!=hwnd:
-                raise InterruptedError("Keyboard focus outside target")
+            if observe_focus(binding,req)!=observed["focus"]:
+                raise InterruptedError("Keyboard focus observation changed")
+            validate_keyboard_focus(hwnd)
             focused=IUIA().iuia.GetFocusedElement()
             allowed={binding[1][0]}
             if binding[3]:allowed.add(binding[3][0])
@@ -3110,6 +3301,13 @@ def physical_input(a,req):
             text=a["text"]
             raw=text.encode("utf-16-le")
             if not 0<len(raw)<=512 or any(ord(c)<32 for c in text):raise ValueError("Text length")
+            before=None
+            try:
+                from pywinauto.uia_element_info import UIAElementInfo
+                from pywinauto.controls.uiawrapper import UIAWrapper
+                item=UIAWrapper(UIAElementInfo(IUIA().iuia.GetFocusedElement()))
+                before=host.read_control(item,513)
+            except Exception:pass
             sent=0
             try:
                 for char in text:
@@ -3122,6 +3320,12 @@ def physical_input(a,req):
             except Exception as exc:
                 if sent:raise InterruptedError("Text partially dispatched; application effect unknown") from exc
                 raise
+            try:
+                focus_probe(focused_id)
+                if before=="":
+                    actual=host.read_control(item,513)
+                    if actual is not None:text_integrity="verified" if actual==text else "mismatch"
+            except Exception:pass
         else:
             codes=dict(ctrl=17,shift=16,alt=18,win=91,enter=13,tab=9,space=32,backspace=8,delete=46,insert=45,home=36,end=35,pageup=33,pagedown=34,left=37,right=39,up=38,down=40,escape=27,printscreen=44,apps=93,numlock=144)
             codes.update({chr(i).lower():i for i in list(range(65,91))+list(range(48,58))})
@@ -3153,6 +3357,7 @@ def physical_input(a,req):
         move_to(start,duration)
         guard()
         point(x,y)
+        if a.get("visual_ref"):input_surface(a,req)
         if op=="drag":
             down,up,vk=buttons[drag_button]
             send([mouse(down)])
@@ -3178,7 +3383,9 @@ def physical_input(a,req):
                 guard()
                 point(x,y)
                 send([mouse(down),mouse(up)])
-    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),hwnd=hwnd,cursor_screen=list(win32api.GetCursorPos()),text_integrity="unknown" if op=="text" else None)
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),
+                hwnd=hwnd,observation_target=bind_observation_window(binding,req),
+                cursor_screen=list(win32api.GetCursorPos()),text_integrity=text_integrity if op=="text" else None)
 
 
 def portable_manifest(folder):
@@ -3459,7 +3666,7 @@ def locate_region(a,req):
         raise ValueError("Local vision profile required")
     host.check_identity(binding)
     im=ImageGrab.grab(window=frame["hwnd"]).convert("RGB")
-    identity_fields={k:frame[k] for k in ("hwnd","pid","started_us","rect","dpi")}
+    identity_fields={k:frame[k] for k in ("hwnd","pid","started_us","rect","dpi","display_topology")}
     if hashlib.sha256(json.dumps(identity_fields,sort_keys=True).encode()+im.tobytes()).hexdigest()!=a["frame"]:
         raise ValueError("Frame changed")
     im.thumbnail((1600,1200))
@@ -3530,7 +3737,7 @@ def visual_region(a,req):
     region=(x1*original[0]//1000,y1*original[1]//1000,min(original[0],(x2*original[0]+999)//1000),min(original[1],(y2*original[1]+999)//1000))
     region_hash=hashlib.sha256(original_image.crop(region).tobytes()).hexdigest()
     fresh,fresh_binding=surface(a,req)
-    if fresh_binding!=binding or fresh["rect"]!=frame["rect"]:return dict(found=False,stale=True)
+    if fresh_binding!=binding or fresh["rect"]!=frame["rect"] or fresh["display_topology"]!=frame["display_topology"]:return dict(found=False,stale=True)
     current=visible_window_capture(fresh,fresh_binding)
     if current.size!=original or hashlib.sha256(current.crop(region).tobytes()).hexdigest()!=region_hash:return dict(found=False,stale=True)
     x=min(original[0]-1,(x1+x2)*original[0]//2000)
@@ -3566,8 +3773,10 @@ def visual_region(a,req):
         return result
     token=uuid.uuid4().hex
     targets=req.setdefault("_visual_targets",{})
-    targets.clear()
-    targets[token]=dict(target=a["target"],binding=binding,rect=rect,x=x,y=y,region=region,region_hash=region_hash,description=str(obj.get("description",""))[:500],expires=time.monotonic()+120)
+    for old in list(targets):
+        if time.monotonic()>targets[old]["expires"]:del targets[old]
+    while len(targets)>=8:del targets[next(iter(targets))]
+    targets[token]=dict(target=a["target"],binding=binding,rect=rect,display_topology=frame["display_topology"],frame=fresh["frame"],x=x,y=y,region=region,region_hash=region_hash,description=str(obj.get("description",""))[:500],expires=time.monotonic()+120)
     return dict(found=True,ref=token,frame=fresh["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",scope="selected_window_visible_pixels",target=a["target"],uncertain=True,requires_inspection=True,expires_seconds=120)
 
 def blocking_visual_target(a,req):
@@ -3593,11 +3802,12 @@ def visual_target(a,req):
     if not target or time.monotonic()>target["expires"]:raise ValueError("Visual target expired")
     host.check_identity(target["binding"])
     info,binding=surface({"target":target["target"]},req)
-    if binding!=target["binding"] or info["rect"]!=target["rect"]:raise ValueError("Visual target changed")
+    if binding!=target["binding"] or info["rect"]!=target["rect"] or info["display_topology"]!=target.get("display_topology"):raise ValueError("Visual target changed")
     image=visible_window_capture(info,binding)
     if hashlib.sha256(image.crop(target["region"]).tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual target changed")
     point=(info["rect"][0]+target["x"],info["rect"][1]+target["y"])
     if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=info["hwnd"]:raise ValueError("Visual target occluded")
+    target["frame"]=info["frame"]
     return dict(target=target["target"],frame=info["frame"],x=target["x"],y=target["y"],screen=list(point),description=target["description"],source="vision_candidate",uncertain=True,requires_user_instruction=True)
 
 @measured("verify_native")
@@ -3671,7 +3881,30 @@ def extra_call(key,a,req):
         with extras_db() as c:return [json.loads(x[0]) for x in c.execute("SELECT v FROM yak_records WHERE bucket='updates' ORDER BY rowid DESC LIMIT 4")]
     if key.startswith("driver_"):return driver_tool(key,a)
     if key=="surface_observe":
-        result=surface(a,req,True)[0]
+        from pywinauto import Desktop
+        import __main__ as host
+        result,binding=surface(a,req,True)
+        try:
+            window=Desktop(backend="uia").window(handle=result["hwnd"]).wrapper_object()
+            refs,rows=host.observe(window,1)
+            fresh,fresh_binding=surface(a,req)
+            if fresh_binding!=binding or fresh["frame"]!=result["frame"] or fresh["foreground_hwnd"]!=result["foreground_hwnd"] or fresh["focus"]!=result["focus"]:
+                raise ValueError("Observation changed")
+            controls=[]
+            for ref,role,label,value,meta in rows:
+                _,_,_,rid=refs[ref]
+                token=hashlib.sha256(repr((binding,rid,role,label,value,meta)).encode()).hexdigest()[:24]
+                bounds=meta["bounds_screen"]
+                origin=result["capture"]["origin"]
+                controls.append(dict(ref=token,role=role,label=label,bounds_screen=bounds,
+                    bounds_image=[bounds[0]-origin[0],bounds[1]-origin[1],bounds[2]-origin[0],bounds[3]-origin[1]],enabled=meta["enabled"]))
+            result.update(controls=controls,controls_scope="window_uia",controls_complete=False)
+        except ValueError:
+            raise
+        except Exception:
+            result.update(controls=[],controls_scope="unavailable",controls_complete=False)
+        try:result["owner_handles"]=[int(owner[0]) for owner in host.window_owner_chain(binding)]
+        except Exception:result["owner_handles"]=None
         result["vision_profiles"]=[alias for alias,m in local_models().items() if m["engine"] in ("ollama","openai") and "image/jpeg" in m.get("inputs",[])]
         return result
     if key=="surface_input":return physical_input(a,req)
@@ -4237,6 +4470,8 @@ def ui_action(key,a,req):
     row=next(r for r in rows if r["ref"]==ref)
     if key=="control_preview":
         return dict(window=target[:3],role=row["role"],label=row["label"])
+    if host.modal_blocker(req,binding):
+        raise ValueError("Target disabled by owned popup; observe the popup")
     item=valid[ref]
     el=item.element_info.element
     if not row["enabled"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
@@ -4244,6 +4479,8 @@ def ui_action(key,a,req):
     op=a["operation"]
     role=row["role"]
     host.check_identity(binding)
+    if host.modal_blocker(req,binding):
+        raise ValueError("Target disabled by owned popup; observe the popup")
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         item.iface_invoke.Invoke()
     elif op=="fill" and role in ("Edit","Document") and item.iface_value.CurrentValue=="" and a["text"].isprintable() and len(a["text"])<=2000:
@@ -4354,8 +4591,13 @@ def native_preview(name,a,req):
         if key=="surface_locate":
             model=local_models()[a["alias"]]
             preview["profile"]={k:model.get(k) for k in ("model","port","engine","inputs")}
-        preview["binding"]=surface(a,req)[0]
-        if preview["binding"]["frame"]!=a["frame"]:raise ValueError("Stale frame")
+        if key=="surface_input" and a.get("visual_ref"):
+            info,binding=input_surface(a,req)
+            preview["binding"]=dict(identity=repr(binding),rect=info["rect"],displays=info["display_topology"],
+                                    region_hash=req["_visual_targets"][a["visual_ref"]]["region_hash"])
+        else:
+            preview["binding"]=surface(a,req)[0]
+            if preview["binding"]["frame"]!=a["frame"]:raise ValueError("Stale frame")
     elif key=="window_new_document":
         import __main__
         target=__main__.resolve_target(req,a["target"])
@@ -4492,7 +4734,8 @@ def native_call(key,a,req):
         if a.get("maximize"):win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
         present_user_window(target[0],target[4])
         host.check_identity(target[4])
-        return dict(dispatched=True,visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
+        return dict(dispatched=True,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
+                    visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
     if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
         endpoint=saved_endpoint(a,req)
@@ -5671,7 +5914,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.57.1"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.155"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6011,7 +6254,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.57.1"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.155"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6057,7 +6300,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.57.1"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.155"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6112,7 +6355,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.57.1"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.155"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -6360,6 +6603,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Approval")
         emit("approvalAck","")
         trace("event",{"kind":"approval_granted","tool":name},True)
+    check_cancellation()
     if mutation:
         log_effect(token,"MCP","unknown")
         emit("dispatch",tr("action.MCP"))
@@ -6808,14 +7052,16 @@ def catalog(req):
 
 
 @measured("stream_reply")
-def stream_reply(response,provider,emit,req=None):
+def stream_reply(response,provider,emit,req=None,action_record=None):
     # Never repeat a paid request after receiving a partial response.
     parts=[]
     usage={}
     done=False
     total=0
     last=0
+    record_buffer=""
     for raw in response:
+        check_cancellation()
         total+=len(raw)
         if total>4194304:
             raise ValueError()
@@ -6842,15 +7088,58 @@ def stream_reply(response,provider,emit,req=None):
             delta=choices[0].get("delta",{}).get("content") if choices else None
         if isinstance(delta,str) and delta:
             parts.append(delta)
-            if time.monotonic()-last>.075:
+            if action_record is not None:
+                record_buffer+=delta
+                if len(record_buffer)>65536:raise ValueError("Action record too large")
+                candidate=record_buffer.lstrip()
+                try:
+                    record,end=json.JSONDecoder().raw_decode(candidate)
+                except json.JSONDecodeError:
+                    record=None
+                if record is not None and "\n" in candidate[end:]:
+                    if not isinstance(record,dict):raise ValueError("Action record")
+                    action_record(record)
+                    record_buffer=candidate[end:].lstrip()
+            elif time.monotonic()-last>.075:
                 preview="".join(parts)[:16000]
                 if not preview.lstrip().startswith("YAK_"):
                     emit("partial",preview)
                 last=time.monotonic()
     if not done:
         raise ValueError()
+    if action_record is not None and record_buffer.strip():
+        record=json.loads(record_buffer)
+        if not isinstance(record,dict):raise ValueError("Action record")
+        action_record(record)
     report_usage(usage,emit,req)
     return "".join(parts).strip()
+
+
+def interruptible_stream_reply(response,provider,emit,req=None,action_record=None):
+    # A socket shutdown wakes a blocked stream read; close remains owned by fetch.
+    finished=threading.Event()
+    sock=getattr(getattr(getattr(response,"fp",None),"raw",None),"_sock",None)
+    def watch():
+        while not finished.wait(.05):
+            try:
+                check_cancellation()
+            except InterruptedError:
+                if sock is not None:
+                    try:
+                        import socket
+                        sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:pass
+                return
+    watcher=threading.Thread(target=watch,daemon=True)
+    watcher.start()
+    try:
+        return stream_reply(response,provider,emit,req,action_record)
+    except Exception:
+        check_cancellation()
+        raise
+    finally:
+        finished.set()
+        watcher.join()
 
 
 def report_usage(u,emit,req=None):
@@ -6866,6 +7155,7 @@ def report_usage(u,emit,req=None):
 def cloud(req,messages,emit=None):
     import re
     provider=req["provider"]
+    action_record=req.get("_action_record")
     model=req.get("model","")
     safe_model=model if isinstance(model,str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}",model) and not model.startswith(("/",".")) else None
     diagnostic("model_route",provider=provider,model=safe_model,phase=req.get("_usage_phase","chat"))
@@ -6891,7 +7181,7 @@ def cloud(req,messages,emit=None):
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
     schema=req.get("_selected_schema")
-    if schema and not emit:
+    if schema and not emit and action_record is None:
         # One already-selected tool. The provider has no direct execution channel.
         body.pop("response_format",None)
         label="selected_action"
@@ -6910,7 +7200,7 @@ def cloud(req,messages,emit=None):
         body["max_completion_tokens" if provider==1 else "max_tokens"]=128
         if provider==5:
             body["thinking"]={"type":"disabled"}
-    if emit:
+    if emit or action_record is not None:
         body.pop("response_format",None)
         body["stream"]=True
         if provider in (1,3):
@@ -6918,9 +7208,9 @@ def cloud(req,messages,emit=None):
     def fetch():
         trace("model_request",{"endpoint":endpoint,"body":body})
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
-        with http.open(post,timeout=model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
-            if emit and response.headers.get_content_type()!="application/json":
-                result=stream_reply(response,provider,emit,req)
+        with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
+            if (emit or action_record is not None) and response.headers.get_content_type()!="application/json":
+                result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
                 trace("model_response",{"status":response.status,"stream_text":result})
                 return result,True
             obj=json.loads(response.read(4194304))
@@ -6934,7 +7224,7 @@ def cloud(req,messages,emit=None):
         if schema and exc.code in (400,404,422) and "tools" in body:
             diagnostic("native_format_unavailable",status=exc.code)
             return cloud({k:v for k,v in req.items() if k!="_selected_schema"},messages)
-        if emit or exc.code not in (400,422) or "response_format" not in body:
+        if emit or action_record is not None or exc.code not in (400,422) or "response_format" not in body:
             raise
         detail=exc.read(8192).decode("utf-8",errors="replace")
         trace("error",{"where":"model_format","status":exc.code,"body":detail})

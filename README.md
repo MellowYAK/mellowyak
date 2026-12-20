@@ -1,4 +1,23 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.154
+# Hey Yak · Windows companion · 0.1.0-alpha.155
+
+## Alpha.155 desktop engine
+
+The desktop planner accepts validated OpenRouter action records through the existing policy gate. Window observations carry scoped focus generations and visual target references can be revalidated by region. Native input tracks accepted downs and releases owned inputs on cooperative exit. Stop interrupts approval waits and model response reads. Required desktop follow-up observations are bound to the dispatched target. Forced termination and Windows application behavior still require owner acceptance.
+
+
+## Unreleased alpha.155
+
+Cancellation is checked when a streamed action is accepted and again after approval before dispatch. The worker lifecycle, blocked network reads, and native input cleanup remain incomplete; this is not a release-ready cancellation guarantee.
+
+An active streaming response now attempts socket shutdown on cancellation and cancelled requests cannot return to the warm pool. Required desktop follow-up observations fail closed if unavailable or malformed, including at the step limit. These changes are unverified at runtime; connection setup and forced termination during held input remain unresolved.
+
+Desktop actions schedule fresh observations before continuation. Streamed action parsing accepts complete multi-line JSON records. These changes remain unverified at runtime.
+
+The OpenRouter planner can return one newline-terminated action record early; the existing dispatcher validates and executes it, then follows its usual observation and continuation path. This integration is unverified and incomplete, including cancellation and comprehensive post-action feedback. No build or acceptance has been performed.
+
+Both physical typing paths now share a GUI-thread focus check. The common executor and cancellation remain in progress.
+
+Desktop planning now receives the current checkpoint image together with observations in one model request. This work is incomplete and unbuilt: streaming actions and the remaining input and observation reconciliation are still in progress. No functional or visual acceptance has been performed.
 
 ## Alpha 154 · Popup ownership observations
 
@@ -8,7 +27,7 @@ This is partial stage A, not completion of stages A–E. Popup authorization and
 
 ## Alpha 153 · Window inventory and guarded text dispatch
 
-Goal: continue the desktop failure reconciliation from alpha.152 (0647a4e). worker.py shares identity-checked window enumeration across listing, target resolution and launch binding; explicit foreground and linked selection are distinct, and hosted launch ownership can be bound only when unique. runtime_yak.py adds capture origin/backend and input-owner metadata, checks GUI-thread focus and scoped UIA process identity before physical keyboard dispatch, and paces UTF-16 text by Unicode character with focus, interruption and identity checks. A partial dispatch is reported as an unknown effect; successful dispatch does not establish text integrity.
+Goal: continue the desktop reconciliation from alpha.152 (0647a4e). worker.py shares identity-checked window enumeration across listing, target resolution and launch binding; explicit foreground and linked selection are distinct, and hosted launch ownership can be bound only when unique. runtime_yak.py adds capture origin/backend and input-owner metadata, checks GUI-thread focus and scoped UIA process identity before physical keyboard dispatch, and paces UTF-16 text by Unicode character with focus, interruption and identity checks. A partial dispatch is reported as an unknown effect; successful dispatch does not establish text integrity.
 
 This is partial implementation, not completion of stages A–E. Inventory diagnostics, popup and scope handling, display topology and same-frame UIA geometry, causal focus generations, shared keyboard lane and readback, region freshness, planner/stream integration and performance measurements remain open. The GUI-thread probe may conservatively reject applications whose focused HWND cannot be associated with the target; owner validation is needed. Full-frame freshness remains strict. No optional functional, synthetic or visual tests were run. Build and source publication are subject to the compiler result; installation and owner acceptance remain separate. Next: complete scoped target and observation coherence, then unify keyboard and planner paths without weakening existing authorization.
 
@@ -24,7 +43,7 @@ The owner reported that an existing minimized application could not be restored.
 
 ## Alpha 150 · Narrow local pointer routing
 
-Goal: begin the desktop-inspired desktop responsiveness work from alpha.149 fbbef4a. worker.py recognizes only a complete, explicit English or Hebrew relative pointer movement expressed as a direction and a bounded pixel count. In active chat mode it dispatches through the existing yak.pointer_move MCP policy and native executor, records elapsed time and verified status without logging content, and reports only the measured receipt. Other requests retain the existing general agent. No uncertain action is replayed. languages.txt adds localized result messages. The recognition is deliberately limited and does not implement keyboard fast routing, the unified observation planner, streamed actions, or the requested provider and capture optimization. These are the next implementation work; no speed improvement is claimed without measurements.
+Goal: begin the desktop responsiveness desktop responsiveness work from alpha.149 fbbef4a. worker.py recognizes only a complete, explicit English or Hebrew relative pointer movement expressed as a direction and a bounded pixel count. In active chat mode it dispatches through the existing yak.pointer_move MCP policy and native executor, records elapsed time and verified status without logging content, and reports only the measured receipt. Other requests retain the existing general agent. No uncertain action is replayed. languages.txt adds localized result messages. The recognition is deliberately limited and does not implement keyboard fast routing, the unified observation planner, streamed actions, or the requested provider and capture optimization. These are the next implementation work; no speed improvement is claimed without measurements.
 
 Functional, visual and synthetic tests were not run per owner instruction. Build, publication, installation and owner acceptance are separate. Preserve all existing input settings and the paused accessible-verification handoff.
 

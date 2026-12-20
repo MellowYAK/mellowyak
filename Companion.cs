@@ -60,6 +60,8 @@ sealed partial class Yak : Window {
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     readonly JavaScriptSerializer json = new JavaScriptSerializer {MaxJsonLength=12582912};
     Process child,warmCore;
+    System.Threading.EventWaitHandle workerCancelEvent;
+    bool cooperativeStopping;
     string warmPython="";
     bool coreReady,terminalActive;
     SpeechRecognitionEngine speech;
@@ -638,7 +640,7 @@ sealed partial class Yak : Window {
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
         SystemParameters.StaticPropertyChanged+=MotionChanged;
-        deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); Finish(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
+        deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); StopWithReason(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
         tray.Text=Title; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
         tray.DoubleClick+=delegate { Open(); };
         tray.ContextMenu=new Forms.ContextMenu(new[]{
@@ -702,7 +704,9 @@ sealed partial class Yak : Window {
         try{if(!idle.HasExited)idle.Kill();}catch(Exception){}
         idle.Dispose();
     }
-    void Stop() {
+    void Stop() { StopWithReason(Mood.Halt,L("ui.stopped")); }
+    async void StopWithReason(Mood next,string message) {
+        if(cooperativeStopping)return;
         HostLog("stop");
         coreReady=false;
         RetireWarmCore();
@@ -712,9 +716,17 @@ sealed partial class Yak : Window {
         if(loading) UnloadNative(); ++voiceId; openingMic=false;if(microphoneCancel!=null)microphoneCancel.Cancel();
         var rec=speech; speech=null;
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
-        Finish(Mood.Halt,L("ui.stopped"));
+        var stopping=child;
+        if(stopping!=null && workerCancelEvent!=null){
+            cooperativeStopping=true;
+            workerCancelEvent.Set();
+            try { await Task.Run(delegate { try { stopping.WaitForExit(2000); } catch(InvalidOperationException) {} }); }
+            finally { cooperativeStopping=false; }
+        }
+        Finish(next,message);
     }
     void Finish(Mood next,string message) {
+        if(cooperativeStopping)return;
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndPlanning();HostLog("finish_"+next.ToString());
         if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
@@ -726,6 +738,7 @@ sealed partial class Yak : Window {
             warmCore=p;warmPython=p.StartInfo.FileName;
         }else if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
+        if(warmCore==null && workerCancelEvent!=null){workerCancelEvent.Dispose();workerCancelEvent=null;}
         if(!coreReady || (next!=Mood.Happy && next!=Mood.Rest))terminalActive=false;
         coreReady=false;
 
@@ -803,6 +816,10 @@ sealed partial class Yak : Window {
         }
         if(!reuseCore){
             var start=p.StartInfo;
+            if(workerCancelEvent!=null)workerCancelEvent.Dispose();
+            string cancelName="Local\\HeyYakCancel-"+Guid.NewGuid().ToString("N");
+            workerCancelEvent=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,cancelName);
+            start.EnvironmentVariables["HEYYAK_CANCEL_EVENT"]=cancelName;
             start.FileName=python;
             start.Arguments="-I -B -u worker.py --core"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
             start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
@@ -820,6 +837,7 @@ sealed partial class Yak : Window {
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
+                if(cooperativeStopping){if(line==null)return;continue;}
                 if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
