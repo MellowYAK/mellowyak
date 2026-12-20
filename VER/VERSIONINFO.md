@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 121 · Remembered application launch continuity
+
+Goal: address the owner's report of slow Yandex launch, premature browser closure and stopping after finding an app. Base: alpha.120, 8225ad65. The support metadata records a 102-second turn, approximately 79 seconds of model inference, two shell calls and subsequent discovery; it does not contain command arguments or prove why the browser closed. Shell children can be tied to a kill-on-close worker job, a plausible source of the observed behavior. runtime_yak.py corrects remembered application source detection when no listener port exists and refuses independent saved_app/app_open launches from a job-bound worker. worker.py instructs the planner to use remembered app sources or app_find/app_open, proceed from a lookup to the authorized launch, avoid shell for user apps, retain the window and stop unrelated discovery after confirming the requested window. Preferences and policy remain authoritative.
+
+This does not prove the planner will select the correct source, that all app launches are independent, or that the reported symptom is fixed. No functional, visual or synthetic tests were requested. Owner runtime and installation acceptance remain open. The separate usage accounting and optimization system remains incomplete; retained metrics alone do not complete aggregation or controls. See delivery for build and push evidence. Next: owner evaluates a remembered Yandex launch and supplies a new trace if it fails.
+
+
 ## Alpha 120 · Local usage metrics retention
 
 Goal: continue the requested model usage and optimization infrastructure. Base: alpha.119, 73efd496. runtime_yak.py stores allowlisted usage, provider route, image-size and selected duration metadata in a local SQLite database under Logs, with 90-day cleanup on new events and opaque conversation and span identifiers. Local token reporting now also covers the structured-output compatibility retry. Missing provider data remains unknown. No screenshots, prompts or mouse coordinates are included in the new metrics database. Existing JSONL retention remains separate.
