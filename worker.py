@@ -1149,6 +1149,15 @@ def resolve_target(req,hint):
 def bind_launched_window(req,receipt):
     # Bind only an unambiguous visible window owned by the launched process.
     import win32gui,win32process
+    token=receipt.get("observation_target")
+    if token:
+        target=resolve_target(req,token)
+        if target:
+            binding=target[4]
+            req.update(linkedWindow=target[0],linkedPid=binding[1][0],linkedStamp=binding[1][1],
+                       linkedTitle=target[2],lastTarget=target[3])
+            emit("bindTarget",target[3],str(target[0]))
+            return
     pid=receipt.get("window_pid") or receipt.get("pid")
     if type(pid) is not int or pid<=0 or pid==req.get("host"):return
     for attempt in range(8):
@@ -1315,7 +1324,7 @@ def tool_turn(req,choice):
         if req.get("_shell_location"):detail+="\n"+req["_shell_location"]
         if req.get("_observed"):detail+="\n"+rt.tr("stream.progress")
         if rt.unresolved():detail+="\n"+rt.tr("review.blocked")
-        emit("providerError",reason+"\n"+detail)
+        emit("blocked",reason+"\n"+detail,reason="execution_failed")
 
 
 @rt.measured("structured_object")
@@ -1420,17 +1429,41 @@ def compact_observations(req,observations):
     except (TypeError,ValueError): budget=3000
     rows=[]
     for obs in reversed(observations[-8:]):
-        size=min(2200,max(200,budget-150))
+        size=min(4200 if obs["tool"] in ("yak.surface_observe","yak.control_list") else 2200,max(200,budget-150))
         text=obs["result"]
+        if obs["tool"] in ("yak.surface_observe","yak.control_list") and len(text)>size:
+            try:
+                data=json.loads(text)
+                field="controls" if obs["tool"]=="yak.surface_observe" else "items"
+                entries=data.get(field,[])
+                while entries and len(json.dumps(data,ensure_ascii=False))>size:entries.pop()
+                if field=="items":data["next_offset"]=data.get("offset",0)+len(entries)
+                text=json.dumps(data,ensure_ascii=False)
+            except (ValueError,TypeError,AttributeError):pass
         if len(text)>size:
             text=text[:size//2]+" [excerpt; full result retained locally] "+text[-size//2:]
-        rows.append(dict(id=obs["id"],tool=obs["tool"],failed=obs["failed"],result=text))
+        row=dict(id=obs["id"],tool=obs["tool"],failed=obs["failed"],result=text)
+        if obs.get("receipt"):row["receipt"]=obs["receipt"]
+        if obs.get("requires_inspection"):row["requires_inspection"]=True
+        rows.append(row)
         budget-=len(text)+150
         if budget<300:break
     return list(reversed(rows))
 
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
+    category=getattr(error,"category","")
+    if name=="yak.app_open" and category in ("application_changed","application_discovery_required"):
+        req.get("_app_discoveries",{}).pop(str(args.get("name","")).casefold(),None)
+        return dict(status="refresh_application",next_observation=dict(name="yak.app_find",arguments={"name":args["name"]}),
+                    instruction="Refresh the executable identity before a new authorized launch.")
+    if name in ("yak.surface_observe","yak.control_list") and category in (
+            "capture_unavailable","geometry_changed","observation_changed","target_unavailable","invalid_page","native_error"):
+        target=args.get("target")
+        if target:
+            alternative="yak.control_list" if name=="yak.surface_observe" else "yak.surface_observe"
+            return dict(status="observation_unavailable",next_observation=dict(name=alternative,arguments={"target":target}),
+                        instruction="Use the alternative observation of the same window. Do not repeat an uncertain input.")
     reason=str(error).casefold()
     if "disabled" in reason and "popup" in reason and args.get("target")=="linked":
         return dict(status="observation_changed",next_observation=dict(name="yak.target_window_observe",arguments={"target":"linked_popup"}),instruction="Observe the owned popup separately. Its ownership is not authorization. Preserve the original target and do not repeat input.")
@@ -1486,6 +1519,24 @@ def visual_checkpoint(req,step_name):
     rt.diagnostic("visual_payload",scope=scope,original_width=original[0],original_height=original[1],sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
     return dict(capture=metadata,data=data,after_tool=step_name)
 
+def observed_visual(req,result):
+    # Reuse the exact scoped frame already returned by surface_observe.
+    import base64,io
+    from PIL import Image
+    row=json.loads(result)
+    record=req.get("_surface_observations",{}).get(row.get("frame"))
+    if not record or record["path"].name!=row.get("path"):raise ValueError("Observation unavailable")
+    with Image.open(record["path"]) as source:
+        image=source.convert("RGB")
+    original=list(image.size)
+    image.thumbnail((1440,1000))
+    buf=io.BytesIO()
+    image.save(buf,"JPEG",quality=78)
+    metadata=dict(scope="window",origin_screen=record["rect"][:2],original_size=original,image_size=list(image.size))
+    rt.diagnostic("visual_payload",scope="window",original_width=original[0],original_height=original[1],
+                  sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
+    return dict(capture=metadata,data=base64.b64encode(buf.getvalue()).decode("ascii"),after_tool="yak.surface_observe")
+
 
 @rt.measured("run_tools")
 def run_tools(req,choice):
@@ -1500,7 +1551,8 @@ def run_tools(req,choice):
         preferred={"yak.tool_search","yak.tool_describe"}
         if req.get("_route_hint") in ("open","desktop_open","desktop"):
             preferred.update(("yak.app_find","yak.app_open","yak.list_windows","yak.control_list",
-                              "yak.control_action","yak.surface_observe","yak.surface_input","yak.desktop_snapshot"))
+                              "yak.control_action","yak.surface_observe","yak.surface_input","yak.desktop_snapshot",
+                              "yak.window_present","yak.target_window_observe","yak.window_new_document"))
         preferred.update(extra)
         def rank(pair):
             name,row=pair
@@ -1556,7 +1608,9 @@ def run_tools(req,choice):
     pending_checks={}
     found_app=None
     pending_visual=None
-    for index in range(12):
+    recovery_attempts=set()
+    read_history=set()
+    for index in range(20):
         rt.check_cancellation()
         if time.monotonic()-started>540:
             break
@@ -1596,7 +1650,8 @@ def run_tools(req,choice):
         call=dict(name=name,arguments=detail["arguments"])
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
         repeatable=catalog[name][1] is None and (rt.tool_risk(name)=="read" or name in {"yak.desktop_find","yak.desktop_observe","yak.desktop_snapshot"})
-        repeated=fingerprint in seen or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
+        observational=name in {"yak.surface_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe"}
+        repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
         if repeated:
             rt.diagnostic("repeat_guard",tool=name)
             if not req.get("_repeat_replanned"):
@@ -1607,15 +1662,16 @@ def run_tools(req,choice):
                 if choice.get("text") and choice.get("status") in ("incomplete","clarification"):
                     emit("answer",choice["text"][:1800])
                     return
-            emit("providerError",rt.tr("agent.no_progress"))
+            emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
             return
-        if not repeatable:
+        if not repeatable and not observational:
             seen.add(fingerprint)
         # An identical inspection is meaningful after an intervening change.
         req["_last_inspection"]=fingerprint if repeatable else None
         req.pop("_verify_next",None)
         rt.trace("task_state",dict(goal=req["goal"],status="dispatch_pending",step=index+1,tool=name),True)
         req.pop("_last_shell_receipt",None)
+        recovery=None
         try:
             rt.check_cancellation()
             if req.get("_core"):emit("runningTool",rt.tr("speed.run",name))
@@ -1626,6 +1682,8 @@ def run_tools(req,choice):
             # Any unknown effect, denied approval or policy is a hard stop; never replay it.
             if req.get("_shell_preflight_failed") or rt.unresolved() or isinstance(exc,PermissionError) or str(exc)=="Approval":
                 raise
+            if isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
+                exc=rt.NativeExecutionError("native_error","native_dispatch")
             recovery=observation_recovery(name,call["arguments"],req,exc)
             result=json.dumps(recovery,ensure_ascii=False) if recovery else type(exc).__name__+": "+str(exc)[:500]
             failed=True
@@ -1637,7 +1695,7 @@ def run_tools(req,choice):
                 integrity=(req.get("_native_receipt") or {}).get("text_integrity")
                 if integrity!="verified":
                     rt.diagnostic("text_integrity_unconfirmed",status=integrity or "unknown")
-                    emit("providerError",rt.tr("agent.incomplete"))
+                    emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                     return
         proof=proof or pending_checks.get(fingerprint)
         automatic_check=proof is not None
@@ -1646,14 +1704,19 @@ def run_tools(req,choice):
             proof=None
             if failed and source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
                 rt.diagnostic("post_action_observation_failed",tool=name)
-                emit("providerError",rt.tr("agent.incomplete"))
+                emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                 return
             objective=(source,json.dumps(params,sort_keys=True))
             try:
                 data=json.loads(result)
                 ok=not failed
-                if source in ("yak.surface_input","yak.desktop_click","yak.window_present"):
+                if source in ("yak.surface_input","yak.desktop_click","yak.window_present","yak.app_open"):
                     ok=ok and isinstance(data,dict) and data.get("hwnd")==params.get("_expected_hwnd") and bool(data.get("frame"))
+                    if source=="yak.app_open" and name=="yak.window_present":
+                        ok=not failed and data.get("hwnd")==params.get("_expected_hwnd") and data.get("foreground") is True
+                    if source=="yak.window_present" and name=="yak.target_window_observe":
+                        ok=not failed and data.get("hwnd")==params.get("_expected_hwnd") and data.get("minimized") is True
+                        if ok:req["_verify_next"]=False
                 elif source=="yak.pointer_move":
                     ok=ok and isinstance(data,dict) and data.get("cursor_screen")==params.get("_expected_cursor")
                 if source=="yak.process_stop":
@@ -1671,9 +1734,9 @@ def run_tools(req,choice):
                     ok=ok and params["version"] in data["output"] and params["id"].lower() in data["output"].lower()
             except (ValueError,TypeError,KeyError):
                 ok=False
-            if source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present") and not ok:
+            if source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present","yak.app_open") and not ok:
                 rt.diagnostic("post_action_observation_failed",tool=name)
-                emit("providerError",rt.tr("agent.incomplete"))
+                emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                 return
             if source in ("yak.process_stop","yak.service_bundle_control","yak.service_control","yak.git_commit","yak.git_push","yak.package_install"):
                 if ok:
@@ -1721,16 +1784,28 @@ def run_tools(req,choice):
             emit("observation",req["_last_progress"] if "\n" in req["_last_progress"] else summary)
         rt.trace("observation",obs,share)
         rt.trace("task_state",dict(goal=req["goal"],status="observed",step=index+1,tool=name,failed=failed),True)
-        if not failed and name=="yak.app_open" and req.get("_native_receipt",{}).get("foreground") is False:
-            emit("answer",rt.tr("agent.window_not_foreground"))
-            return
         if not share:
             rt.execution_state(req,"agent","sharing_disabled",remaining=True,definitions=True)
             emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
         observations.append(obs)
-        if not failed and index==11 and name in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
-            emit("providerError",rt.tr("agent.incomplete"))
+        if not failed:
+            if observational:read_history.add(fingerprint)
+            elif not repeatable:read_history.clear()
+        if recovery and recovery.get("next_observation"):
+            alternative=recovery["next_observation"]
+            key=(name,alternative["name"],recovery["status"])
+            if key not in recovery_attempts and alternative["name"] in catalog:
+                recovery_attempts.add(key)
+                if name=="yak.app_open":
+                    seen.discard(fingerprint)
+                    read_history.discard(hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest())
+                rt.diagnostic("native_recovery",tool=name,attempt=1,stage="alternative",failed=False)
+                choice={"name":alternative["name"]}
+                forced=alternative["arguments"]
+                continue
+        if not failed and index==19 and name in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
+            emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
             return
         visual=None
         visual_tools={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.control_action","yak.window_new_document","yak.desktop_click","yak.surface_input","yak.run_shell","yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_select_option","yak.browser_scroll","yak.browser_history"}
@@ -1745,8 +1820,10 @@ def run_tools(req,choice):
             else:
                 req["_visual_unavailable"]=True
                 observations.append(dict(id="v"+str(index+1),tool="visual_observation",result=rt.tr("visual.unavailable"),failed=True,requires_inspection=False))
+        if not failed and name=="yak.surface_observe" and req.get("visualAssist") is True and share:
+            pending_visual=name
         # Independent reads use the same dispatcher, target and policy.
-        if not failed and index<11:
+        if not failed and index<19:
             a=call["arguments"]
             check=None
             if name=="yak.process_stop":
@@ -1761,6 +1838,8 @@ def run_tools(req,choice):
                 check=("yak.path_info",{"path":a.get("destination",a.get("path"))})
             elif name=="yak.surface_input":
                 check=("yak.surface_observe",{"target":a["target"]})
+            elif name=="yak.window_present" and a.get("operation")=="minimize":
+                check=("yak.target_window_observe",{"target":a["target"]})
             elif name in ("yak.desktop_click","yak.window_present"):
                 receipt=req.get("_native_receipt") or {}
                 if receipt.get("observation_target"):
@@ -1768,7 +1847,13 @@ def run_tools(req,choice):
             elif name=="yak.pointer_move":
                 check=("yak.desktop_snapshot",{})
             elif name=="yak.app_open" or (name=="yak.saved_app" and a.get("action")=="open"):
-                check=("yak.list_windows",{})
+                receipt=req.get("_native_receipt") or {}
+                target=receipt.get("observation_target")
+                if target:
+                    check=("yak.surface_observe" if receipt.get("foreground") else "yak.window_present",{"target":target})
+                    a=dict(a,_expected_hwnd=receipt.get("hwnd"))
+                else:
+                    check=("yak.list_windows",{})
             elif name=="yak.service_bundle_control":
                 check=("yak.service_bundle_status",{"target":a.get("target","standard"),"bundle":a["bundle"]})
             elif name in ("yak.control_action","yak.window_new_document"):
@@ -1781,12 +1866,12 @@ def run_tools(req,choice):
                 if name=="yak.surface_input" and receipt.get("observation_target"):
                     check=("yak.surface_observe",{"target":receipt["observation_target"]})
                 if not check or (name!="yak.pointer_move" and not a["_expected_hwnd"]):
-                    emit("providerError",rt.tr("agent.incomplete"))
+                    emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                     return
             if check and check[0] in catalog and all(v is not None for v in check[1].values()):
                 choice={"name":check[0]}
                 forced=check[1]
-                proof=(name,a)
+                proof=(name,a) if not (name=="yak.app_open" and not a.get("_expected_hwnd")) else None
                 obs["requires_inspection"]=True
                 rt.diagnostic("verification_scheduled",tool=check[0])
                 continue
@@ -1802,7 +1887,7 @@ def run_tools(req,choice):
         emit("toolStep",rt.tr("agent.next"))
         if pending_visual:
             try:
-                visual=visual_checkpoint(req,pending_visual)
+                visual=observed_visual(req,result) if pending_visual=="yak.surface_observe" else visual_checkpoint(req,pending_visual)
                 rt.diagnostic("visual_checkpoint",scope=visual["capture"]["scope"],failed=False)
             except Exception as exc:
                 visual=None
@@ -1830,7 +1915,7 @@ def run_tools(req,choice):
             packet["search_available"]=bool(evidence)
             choice=agent_json(req,follow+" Do not request another search now; select a tool or report the limitation.",packet,next_valid)
             if "search_query" in choice:
-                emit("providerError",rt.tr("agent.no_progress"))
+                emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
                 return
         if "text" in choice:
             complete=choice["status"]=="complete"
@@ -1859,12 +1944,12 @@ def run_tools(req,choice):
             if complete and launch_only:
                 rt.diagnostic("completion_rejected",evidence=False)
                 repairs=req.get("_objective_repairs",0)
-                if repairs<3 and index<11:
+                if repairs<3 and index<19:
                     req["_objective_repairs"]=repairs+1
                     packet=dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts)
                     choice=agent_json(req,follow+" Launching the application only completed one part of the goal. Continue the remaining requested work and verify its actual result.",packet,next_valid,stream_validate=stream_next)
                     continue
-                emit("providerError",rt.tr("agent.unverified"))
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):
                 rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
@@ -1876,7 +1961,7 @@ def run_tools(req,choice):
                     if candidate in catalog and catalog[candidate][1] is None and rt.tool_risk(candidate)=="read" and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
                         choice=retry
                         continue
-                emit("providerError",rt.tr("agent.unverified"))
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
             answer=choice["text"][:12000]
@@ -1886,7 +1971,7 @@ def run_tools(req,choice):
             if req.get("_visual_unavailable"):answer+="\n"+rt.tr("visual.unavailable")
             emit("answer",answer,reason="completed" if complete else "clarification")
             return
-    emit("providerError",rt.tr("agent.no_progress"))
+    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
 
 
 @rt.measured("media_turn")

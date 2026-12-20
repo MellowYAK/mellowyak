@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.159
+# Hey Yak · Windows companion · 0.1.0-alpha.160
+
+## Alpha.160 native desktop execution
+
+Application launch uses the discovered executable digest and rechecks its identity. Window observations carry scoped targets into subsequent actions. Capture geometry accounts for Windows frame bounds, and unavailable UI Automation can fall back to scoped visual observation when enabled. Native input retains focus, identity, ownership and permission checks. Recovery is bounded and avoids replaying uncertain effects. Support exports distinguish native failures, input outcomes and missing streaming usage.
+
+A focused Windows integration check uses a temporary test window to verify discovery, launch, observation, mouse input and Unicode readback. Live owner acceptance remains separate.
 
 ## Alpha.159 tool contract integration
 

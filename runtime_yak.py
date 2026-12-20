@@ -76,6 +76,29 @@ class ActionContractError(ValueError):
         self.field=field
         self.envelope="arguments" if stage=="arguments" else "other"
 
+class NativeExecutionError(ValueError):
+    """A safe, fixed category for a native precondition or observation failure."""
+    def __init__(self,category,stage):
+        super().__init__(category)
+        self.category=category
+        self.stage=stage
+
+def native_failure(exc,name,stage,args):
+    # Only fixed categories are exported. Exception messages can contain paths
+    # or user text and must never enter the support timeline.
+    known={"App changed":"application_changed","Target":"target_unavailable",
+           "Ambiguous target":"target_unavailable","Page":"invalid_page",
+           "Unsupported capture":"capture_unavailable","Stale frame":"frame_changed",
+           "Observation changed":"observation_changed","Geometry":"geometry_changed"}
+    category=exc.category if isinstance(exc,NativeExecutionError) else known.get(str(exc),"native_error")
+    target=args.get("target","")
+    kind=("window_ref" if isinstance(target,str) and target.startswith("window:") else
+          "named_target" if target else "none")
+    diagnostic("native_failure",tool=name if name.startswith("yak.") and name[4:] in NATIVE else "external",
+               stage=exc.stage if isinstance(exc,NativeExecutionError) else stage,category=category,
+               type=type(exc).__name__,identifier_type=kind)
+    return category
+
 def measured(operation):
     """Time an internal boundary without passing values or exception messages to the log."""
     def wrap(fn):
@@ -346,7 +369,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.159",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.160",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -906,6 +929,7 @@ def support_zip(conv,path):
     launch_dispatched launch_unconfirmed generate story desktop_open""".split())
     technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout local_desktop_count".split())
     flags=set("dispatch_attempted native_executed approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
+    allowed.update("native_failure native_recovery uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -941,9 +965,12 @@ def support_zip(conv,path):
         for k in technical|flags|{"span","parent","seq"}:
             value=row.get(k)
             if (k in flags and type(value) is bool) or (k not in flags and type(value) is int and abs(value)<2**33):out[k]=value
-        if row.get("event") in ("action_contract_rejected","action_dispatch","action_result"):
+        if row.get("event") in ("action_contract_rejected","action_dispatch","action_result","native_failure"):
             safe=contract_field_names()
+            if row.get("input_kind") in ("keyboard","mouse","none"):out["input_kind"]=row["input_kind"]
+            if row.get("input_outcome") in ("dispatched","unknown","none"):out["input_outcome"]=row["input_outcome"]
             if row.get("category") in allowed:out["category"]=row["category"]
+            if row.get("identifier_type") in ("window_ref","named_target","none"):out["identifier_type"]=row["identifier_type"]
             if row.get("envelope") in ("tool","arguments","other"):out["envelope"]=row["envelope"]
             if row.get("field") in safe:out["field"]=row["field"]
             for key in ("missing","unexpected"):
@@ -989,7 +1016,7 @@ def support_zip(conv,path):
         if ev=="end":info["last_returned"]=row.get("operation")
         if ev=="tool_call":info["tools"]+=1
         if ev=="error":info["errors"]+=1
-        if ev in ("error","end"):
+        if ev in ("error","end","stream_handoff"):
             if row.get("operation")=="chat" or (row.get("operation")=="cloud" and operations.get((n,row.get("parent"))) not in ("chat","cloud")):info["model_ms"]+=row.get("duration_ms",0)
             if row.get("operation")=="mcp" and row.get("method")=="call":info["tool_ms"]+=row.get("duration_ms",0)
         if ev=="task_state" and row.get("status")=="planned":info["route"]=row.get("intent")
@@ -1002,8 +1029,16 @@ def support_zip(conv,path):
             info["action_contract_rejections"]=info.get("action_contract_rejections",0)+1
             info["validation_category"]=row.get("category")
         if ev=="action_dispatch":info["dispatch_attempts"]=info.get("dispatch_attempts",0)+1
+        if ev=="native_failure":
+            info["native_failures"]=info.get("native_failures",0)+1
+            info["last_native_category"]=row.get("category")
+        if ev=="native_recovery":info["native_recoveries"]=info.get("native_recoveries",0)+1
         if ev=="action_result" and row.get("native_executed"):
             info["native_inputs"]=info.get("native_inputs",0)+1
+            key=row.get("input_kind","unknown")+"_inputs"
+            info[key]=info.get(key,0)+1
+        if ev=="action_result" and row.get("input_outcome")=="unknown":
+            info["unknown_input_outcomes"]=info.get("unknown_input_outcomes",0)+1
         if ev=="agent_step":
             info["agent_steps"]=info.get("agent_steps",0)+1
             if row.get("dispatched"):info["native_dispatches"]=info.get("native_dispatches",0)+1
@@ -1017,7 +1052,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.159",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.160",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -2350,14 +2385,14 @@ def policy_write(category,mode):
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
  "app_find":("read","Resolve one installed application by exact registry name or product name.","name*"),
- "app_open":("system","Launch the reviewed App Paths executable by name with its expected SHA-256.","name* sha256*"),
+ "app_open":("system","Launch an application found with app_find. The worker supplies the discovered SHA-256.","name* sha256"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
- "control_list":("read","Get live UI Automation references by app or window name. Page by offset.","target* offset:i limit:i"),
+ "control_list":("read","Get live UI Automation references by window target. Limit 1–20, default 10. Page by offset.","target* offset:i limit:i"),
  "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, select, toggle, expand, collapse, up, down. Inspect after dispatch.","target* ref* operation* text"),
  "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
@@ -2380,7 +2415,7 @@ NATIVE={
  "app_inventory":("read","Search installed software by display name in Windows uninstall registries.","query limit:i"),
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
  "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
- "window_present":("system","Show and optionally maximize a uniquely identified window for the user, verifying the observed window state.","target* maximize:b"),
+ "window_present":("system","Show, maximize, minimize or restore a uniquely identified window. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
  "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -2813,22 +2848,63 @@ def new_document(a,req):
     return dict(tab_requested=True,verified=False)
 
 
+def window_capture_bounds(hwnd):
+    import ctypes,win32gui
+    rect=tuple(win32gui.GetWindowRect(hwnd))
+    class Rect(ctypes.Structure):
+        _fields_=[("left",ctypes.c_long),("top",ctypes.c_long),("right",ctypes.c_long),("bottom",ctypes.c_long)]
+    visible=Rect()
+    try:
+        status=ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),9,ctypes.byref(visible),ctypes.sizeof(visible))
+        frame=(visible.left,visible.top,visible.right,visible.bottom)
+        if status==0 and frame[2]>frame[0] and frame[3]>frame[1]:return rect,frame
+    except (AttributeError,OSError):pass
+    return rect,rect
+
+def unobstructed_capture(hwnd,rect):
+    import win32gui
+    # Screen fallback is limited to a visible foreground window with no overlapping
+    # higher Z-order windows. Fail closed if the window cannot be located.
+    if win32gui.GetForegroundWindow()!=hwnd:return False
+    current=win32gui.GetTopWindow(0)
+    for _ in range(1024):
+        if current==hwnd:return True
+        if not current:return False
+        if win32gui.IsWindowVisible(current) and not win32gui.IsIconic(current):
+            try:
+                l,t,r,b=win32gui.GetWindowRect(current)
+                if l<rect[2] and r>rect[0] and t<rect[3] and b>rect[1]:return False
+            except Exception:return False
+        current=win32gui.GetWindow(current,2)
+    return False
+
 @measured("surface")
-def surface(a,req,save=False):
+def surface(a,req,save=False,pixels=False):
     import __main__ as host,win32gui,win32api,win32process,ctypes
     from PIL import ImageGrab
     host.session_gate()
     t=host.resolve_target(req,str(a["target"]))
-    if not t or win32gui.IsIconic(t[0]):raise ValueError("Visible unique target required")
+    if not t or win32gui.IsIconic(t[0]):raise NativeExecutionError("target_unavailable","surface")
     host.check_identity(t[4])
     hwnd=t[0]
     topology=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])
-    rect=win32gui.GetWindowRect(hwnd)
-    frame=ImageGrab.grab(window=hwnd).convert("RGB")
-    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or not frame.getbbox():raise ValueError("Unsupported capture")
+    window_rect,visible_rect=window_capture_bounds(hwnd)
+    try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
+    except (OSError,ValueError):frame=None
+    if frame is None:
+        if not unobstructed_capture(hwnd,visible_rect):raise NativeExecutionError("capture_unavailable","surface")
+        frame=ImageGrab.grab(bbox=visible_rect,all_screens=True).convert("RGB")
+        if not unobstructed_capture(hwnd,visible_rect):raise NativeExecutionError("capture_unavailable","surface")
+    rect=next((r for r in (window_rect,visible_rect) if frame.size==(r[2]-r[0],r[3]-r[1])),None)
+    if rect is None or not frame.getbbox():
+        rect=visible_rect
+        if not unobstructed_capture(hwnd,rect):raise NativeExecutionError("capture_unavailable","surface")
+        frame=ImageGrab.grab(bbox=rect,all_screens=True).convert("RGB")
+        if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or not frame.getbbox() or not unobstructed_capture(hwnd,rect):
+            raise NativeExecutionError("capture_unavailable","surface")
     host.check_identity(t[4])
-    if rect!=win32gui.GetWindowRect(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise ValueError("Geometry")
-    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology)
+    if (window_rect,visible_rect)!=window_capture_bounds(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise NativeExecutionError("geometry_changed","surface")
+    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology)
     info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
     cursor=win32api.GetCursorPos()
     relative=[cursor[0]-rect[0],cursor[1]-rect[1]]
@@ -2843,11 +2919,13 @@ def surface(a,req,save=False):
     if save:
         observations=req.setdefault("_surface_observations",{})
         if len(observations)>=8:del observations[next(iter(observations))]
-        observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"])
         p=workspace()/(uuid.uuid4().hex+".png")
         with p.open("xb") as f:frame.save(f,"PNG")
-        info.update(path=p.name,width=frame.width,height=frame.height)
-    return info,t[4]
+        observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
+                                         window_rect=info["window_rect"],displays=topology,path=p)
+        info.update(path=p.name,width=frame.width,height=frame.height,
+                    target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
+    return (info,t[4],frame) if pixels else (info,t[4])
 
 def bind_observation_window(binding,req):
     import __main__ as host
@@ -2903,7 +2981,7 @@ def target_window_observe(a,req):
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
     linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
-    return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
+    return dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(win32gui.IsZoomed(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
 
 def pending_verification_observe(req):
     import __main__ as host,win32gui,win32process
@@ -3484,8 +3562,36 @@ def desktop_click(a,req):
 def input_surface(a,req):
     ref=a.get("visual_ref")
     if not ref:
-        info,binding=surface(a,req)
-        if info["frame"]!=a["frame"]:raise ValueError("Stale frame")
+        info,binding,frame=surface(a,req,pixels=True)
+        if info["frame"]!=a["frame"]:
+            observed=req.get("_surface_observations",{}).get(a["frame"])
+            if (not observed or observed["binding"]!=binding or observed["rect"]!=info["rect"] or
+                observed["window_rect"]!=info["window_rect"] or observed["displays"]!=info["display_topology"] or
+                not observed["focus"] or observed["focus"]!=info["focus"]):
+                raise NativeExecutionError("frame_changed","input_prepare")
+            if a["operation"] not in ("keys","text"):
+                if a["operation"] not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag"):
+                    raise NativeExecutionError("frame_changed","input_prepare")
+                from PIL import Image
+                x,y=a.get("x"),a.get("y")
+                if type(x) is not int or type(y) is not int:raise NativeExecutionError("frame_changed","input_prepare")
+                space=a.get("coordinate_space","window")
+                if space=="screen":x,y=x-info["rect"][0],y-info["rect"][1]
+                elif space=="normalized_10000":x,y=x*frame.width//10000,y*frame.height//10000
+                elif space not in ("window","image"):raise NativeExecutionError("frame_changed","input_prepare")
+                points=[(x,y)]
+                if a["operation"]=="drag":
+                    ex,ey=a.get("end_x"),a.get("end_y")
+                    if type(ex) is not int or type(ey) is not int:raise NativeExecutionError("frame_changed","input_prepare")
+                    if space=="screen":ex,ey=ex-info["rect"][0],ey-info["rect"][1]
+                    elif space=="normalized_10000":ex,ey=ex*frame.width//10000,ey*frame.height//10000
+                    points.append((ex,ey))
+                with Image.open(observed["path"]) as previous:
+                    for px,py in points:
+                        if not (0<=px<frame.width and 0<=py<frame.height):raise NativeExecutionError("frame_changed","input_prepare")
+                        box=(max(0,px-12),max(0,py-12),min(frame.width,px+13),min(frame.height,py+13))
+                        if previous.crop(box).tobytes()!=frame.crop(box).tobytes():
+                            raise NativeExecutionError("frame_changed","input_prepare")
         return info,binding
     target=req.get("_visual_targets",{}).get(ref)
     if (not target or a["target"]!=target["target"] or a["frame"]!=target.get("frame") or
@@ -3528,7 +3634,7 @@ def physical_input(a,req):
         check_cancellation()
         host.session_gate()
         host.check_identity(binding)
-        if (win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=rect or win32api.GetCursorPos()!=cursor or
+        if (win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=info["window_rect"] or win32api.GetCursorPos()!=cursor or
             sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])!=info["capture"]["displays"]):
             raise InterruptedError("Target changed")
         if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if i!=drag_button):
@@ -3597,9 +3703,12 @@ def physical_input(a,req):
                 raise
             try:
                 focus_probe(focused_id)
-                if before=="":
+                if isinstance(before,str) and len(before)<513:
                     actual=host.read_control(item,513)
-                    if actual is not None:text_integrity="verified" if actual==text else "mismatch"
+                    if isinstance(actual,str) and len(actual)<513:
+                        inserted=(len(actual)==len(before)+len(text) and any(
+                            actual==before[:i]+text+before[i:] for i in range(len(before)+1)))
+                        text_integrity="verified" if inserted else "mismatch"
             except Exception:pass
         else:
             codes=dict(ctrl=17,shift=16,alt=18,win=91,enter=13,tab=9,space=32,backspace=8,delete=46,insert=45,home=36,end=35,pageup=33,pagedown=34,left=37,right=39,up=38,down=40,escape=27,printscreen=44,apps=93,numlock=144)
@@ -4162,9 +4271,15 @@ def extra_call(key,a,req):
         try:
             window=Desktop(backend="uia").window(handle=result["hwnd"]).wrapper_object()
             refs,rows=host.observe(window,1)
+        except Exception as exc:
+            refs,rows={},[]
+            diagnostic("uia_unavailable",tool="yak.surface_observe",type=type(exc).__name__)
+        if rows:
             fresh,fresh_binding=surface(a,req)
             if fresh_binding!=binding or fresh["frame"]!=result["frame"] or fresh["foreground_hwnd"]!=result["foreground_hwnd"] or fresh["focus"]!=result["focus"]:
-                raise ValueError("Observation changed")
+                rows=[]
+                diagnostic("uia_unavailable",tool="yak.surface_observe",stage="observation_changed")
+        if rows:
             controls=[]
             for ref,role,label,value,meta in rows:
                 _,_,_,rid=refs[ref]
@@ -4174,9 +4289,7 @@ def extra_call(key,a,req):
                 controls.append(dict(ref=token,role=role,label=label,bounds_screen=bounds,
                     bounds_image=[bounds[0]-origin[0],bounds[1]-origin[1],bounds[2]-origin[0],bounds[3]-origin[1]],enabled=meta["enabled"]))
             result.update(controls=controls,controls_scope="window_uia",controls_complete=False)
-        except ValueError:
-            raise
-        except Exception:
+        else:
             result.update(controls=[],controls_scope="unavailable",controls_complete=False)
         try:result["owner_handles"]=[int(owner[0]) for owner in host.window_owner_chain(binding)]
         except Exception:result["owner_handles"]=None
@@ -4231,7 +4344,11 @@ def native_specs():
             if field.endswith("*"):
                 required.append(label)
             types[label]={"":"string","i":"integer","b":"boolean","a":"array","o":"object"}[code]
-        yield spec("yak."+key,description,types,required)
+        item=spec("yak."+key,description,types,required)
+        props=item["inputSchema"]["properties"]
+        if key=="control_list":props["limit"].update(minimum=1,maximum=20)
+        if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore"]
+        yield item
 
 
 def native_path(raw):
@@ -4266,7 +4383,7 @@ def native_encoding(a):
 def native_limit(a,default=40,cap=200):
     n=a.get("limit",default)
     if not 1<=n<=cap or not 0<=a.get("offset",0)<=1000000:
-        raise ValueError("Page")
+        raise NativeExecutionError("invalid_page","pagination")
     return n
 
 
@@ -4825,6 +4942,8 @@ def native_preview(name,a,req):
     if key=="saved_web_open":
         preview["endpoint"]=saved_endpoint(a,req)
     if key=="app_open":
+        import __main__ as host
+        host.installed(a["name"],str(req.get("goal","")).casefold())
         preview["executable"]=app_path(a)
     elif key=="process_stop":
         item=identity(a["pid"])
@@ -4866,10 +4985,10 @@ def native_preview(name,a,req):
         if key=="surface_locate":
             model=local_models()[a["alias"]]
             preview["profile"]={k:model.get(k) for k in ("model","port","engine","inputs")}
-        if key=="surface_input" and a.get("visual_ref"):
+        if key=="surface_input":
             info,binding=input_surface(a,req)
             preview["binding"]=dict(identity=repr(binding),rect=info["rect"],displays=info["display_topology"],
-                                    region_hash=req["_visual_targets"][a["visual_ref"]]["region_hash"])
+                                    frame=a["frame"])
         else:
             preview["binding"]=surface(a,req)[0]
             if preview["binding"]["frame"]!=a["frame"]:raise ValueError("Stale frame")
@@ -4903,7 +5022,7 @@ def app_path(a):
     p=native_path(host.installed(a["name"],a["name"]))
     digest=file_digest(p)
     if a.get("sha256",digest)!=digest:
-        raise ValueError("App changed")
+        raise NativeExecutionError("application_changed","launch_prepare")
     return dict(path=str(p),sha256=digest)
 
 def authorize_app_name(name,req):
@@ -5004,12 +5123,17 @@ def native_call(key,a,req):
     if key=="window_present":
         import __main__ as host,win32gui,win32con
         target=host.resolve_target(req,a["target"])
-        if not target:raise ValueError("Target")
+        if not target:raise NativeExecutionError("target_unavailable","window_present")
         host.check_identity(target[4])
-        if a.get("maximize"):win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
-        present_user_window(target[0],target[4])
+        operation=a.get("operation","maximize" if a.get("maximize") else "show")
+        if operation=="minimize":
+            win32gui.ShowWindow(target[0],win32con.SW_MINIMIZE)
+        else:
+            if operation=="maximize":win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
+            elif operation=="restore":win32gui.ShowWindow(target[0],win32con.SW_RESTORE)
+            present_user_window(target[0],target[4])
         host.check_identity(target[4])
-        return dict(dispatched=True,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
+        return dict(dispatched=True,operation=operation,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
                     visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
     if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
@@ -5041,14 +5165,19 @@ def native_call(key,a,req):
                     try:
                         if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd):return True
                         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-                        if Path(psutil.Process(pid).exe()).resolve()!=executable.resolve():return True
-                        matches.append((hwnd,pid,host.window_identity(hwnd)))
+                        binding=host.window_identity(hwnd)
+                        owner=binding[3] or binding[1]
+                        actual=Path(owner[2]).resolve()
+                        if actual!=executable.resolve():
+                            aliases={"calc":{"calculatorapp"},"notepad":{"notepad"},"mspaint":{"mspaint"}}
+                            if actual.stem.casefold() not in aliases.get(executable.stem.casefold(),set()):return True
+                        matches.append((hwnd,pid,binding))
                     except Exception:pass
                     return True
                 win32gui.EnumWindows(collect,None)
                 fresh=[item for item in matches if item[0] not in before]
                 if len(fresh)==1:matches=fresh;break
-                if not fresh and len(matches)==1:break
+                if not fresh and len(matches)==1 and matches[0][1]==child.pid:break
                 time.sleep(.2)
             info.update(pid=child.pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
             if len(matches)==1:
@@ -5058,7 +5187,9 @@ def native_call(key,a,req):
                     diagnostic("window_presentation_failed",type=type(exc).__name__)
                     foreground=False
                 process=identity(pid)
-                info.update(window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
+                info.update(hwnd=hwnd,window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],
+                            observation_target=bind_observation_window(binding,req),
+                            visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info
     if key in {"control_list","control_action","window_capture"}:
         return ui_action(key,a,req)
@@ -5187,7 +5318,7 @@ def contract_diagnostic(exc):
 def contract_feedback(exc):
     item=exc.item or {}
     schema=item.get("inputSchema",{})
-    fields={k:{p:v[p] for p in ("type","enum","items") if p in v}
+    fields={k:{p:v[p] for p in ("type","enum","items","minimum","maximum") if p in v}
             for k,v in schema.get("properties",{}).items() if isinstance(v,dict)}
     return json.dumps(dict(category=exc.category,stage=exc.stage,tool=item.get("name"),
         missing=list(exc.missing),unexpected=[k for k in exc.unexpected if k in contract_field_names()],
@@ -5215,6 +5346,8 @@ def validate_args(item,args):
             raise ActionContractError("argument_type",item=item,field=key)
         if "enum" in prop and value not in prop["enum"]:
             raise ActionContractError("argument_option",item=item,field=key)
+        if typ in ("integer","number") and (value<prop.get("minimum",float("-inf")) or value>prop.get("maximum",float("inf"))):
+            raise ActionContractError("argument_range",item=item,field=key)
         if key=="keys" and typ=="array" and any(not isinstance(v,str) for v in value):
             raise ActionContractError("array_item_type",item=item,field=key)
 
@@ -6253,7 +6386,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.159"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.160"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6593,7 +6726,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.159"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.160"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6639,7 +6772,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.159"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.160"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6694,7 +6827,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.159"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.160"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -6872,7 +7005,14 @@ def mcp(req,method,params,emit,read):
     item,call,original=catalog[name]
     if method=="describe":
         return item
-    args=params["arguments"]
+    args=dict(params["arguments"])
+    if name=="yak.app_open":
+        found=req.get("_app_discoveries",{}).get(str(args.get("name","")).casefold())
+        if found:
+            # The digest is a discovery receipt, never a model-generated value.
+            args["sha256"]=found["sha256"]
+        elif not args.get("sha256"):
+            raise NativeExecutionError("application_discovery_required","launch_prepare")
     if req.get("browserMode")==2 and name.startswith("yak.browser_") and name!="yak.browser_extensions":
         raise PermissionError("Browser automation is disabled by the selected interaction mode")
     if method=="call" and name=="yak.browser_open":
@@ -6914,7 +7054,14 @@ def mcp(req,method,params,emit,read):
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     if not call and name[4:] in NATIVE:
         review=risk!="read" or name in {"yak.update_history","yak.portable_manifest","yak.directory_rank"} or name[4:].startswith(("context_","conversation_","project_")) or name in ("yak.browser_frames","yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
-    browser_preview=native_preview(name,args,req) if review and not call and name[4:] in NATIVE else None
+    browser_preview=None
+    if review and not call and name[4:] in NATIVE:
+        try:browser_preview=native_preview(name,args,req)
+        except Exception as exc:
+            category=native_failure(exc,name,"native_preview",args)
+            if category!="native_error" and not isinstance(exc,NativeExecutionError):
+                raise NativeExecutionError(category,"native_preview") from exc
+            raise
     ssh_plan=ssh_prepare(args) if name=="yak.ssh_run" else None
     schedule_plan=schedule_prepare(args) if name=="yak.schedule_create" else schedule_record(args["id"]) if name=="yak.schedule_remove" else None
     if name in ("yak.browser_click","yak.browser_fill"):
@@ -6922,7 +7069,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    observe_only={"yak.pending_verification_observe","yak.target_window_observe","yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
+    observe_only={"yak.pending_verification_observe","yak.target_window_observe","yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
@@ -6979,7 +7126,7 @@ def mcp(req,method,params,emit,read):
     elif name in builtin_tools():
         result=workspace_call(name,args)
     else:
-        if browser_preview is not None:
+        if browser_preview is not None and name not in ("yak.app_open","yak.surface_input"):
             try:
                 current=native_preview(name,args,req) if name[4:] in NATIVE else browser_lane.preview(name,args)
                 if current!=browser_preview:
@@ -6997,6 +7144,10 @@ def mcp(req,method,params,emit,read):
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
+            if name[4:] in NATIVE:
+                native_failure(exc,name,"native_dispatch",args)
+                if name in ("yak.surface_input","yak.desktop_click","yak.pointer_move"):
+                    diagnostic("action_result",tool=name,dispatch_attempted=True,input_outcome="unknown")
             if name=="yak.run_shell" and req.get("_shell_started") is False:
                 import traceback
                 frame=traceback.extract_tb(exc.__traceback__)[-1]
@@ -7010,9 +7161,14 @@ def mcp(req,method,params,emit,read):
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
-            input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move","yak.control_action","yak.ui_action"}
+            if name=="yak.app_find" and isinstance(receipt.get("sha256"),str):
+                req.setdefault("_app_discoveries",{})[args["name"].casefold()]=dict(sha256=receipt["sha256"])
+            input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move"}
+            input_kind=("keyboard" if name=="yak.surface_input" and args.get("operation") in ("text","keys")
+                        else "mouse" if name in input_tools else "none")
             diagnostic("action_result",tool=name,dispatch_attempted=True,
-                       native_executed=name in input_tools and receipt.get("dispatched") is True)
+                       native_executed=name in input_tools and receipt.get("dispatched") is True,
+                       input_kind=input_kind,input_outcome="dispatched" if name in input_tools and receipt.get("dispatched") is True else "none")
             req["_native_receipt"]=receipt
             if name=="yak.port_list":
                 try:remember_sources(req,receipt)
@@ -7028,6 +7184,17 @@ def mcp(req,method,params,emit,read):
         raise RuntimeError("Tool error")
     remember_tool_shape(req,name,args)
     if not call and name[4:] in NATIVE:
+        if name in ("yak.surface_observe","yak.control_list") and isinstance(req.get("_native_receipt"),dict):
+            # Keep the response parseable when a window exposes many controls.
+            row=dict(req["_native_receipt"])
+            field="controls" if name=="yak.surface_observe" else "items"
+            entries=list(row.get(field,[]))
+            row[field]=entries
+            while entries and len(json.dumps(row,ensure_ascii=False))>11500:
+                entries.pop()
+            if name=="yak.control_list" and len(entries)<len(req["_native_receipt"].get(field,[])):
+                row["next_offset"]=row.get("offset",0)+len(entries)
+            return json.dumps(row,ensure_ascii=False)
         return result["content"][0]["text"][:12000]
     if name=="yak.run_shell":
         report=json.loads(result["content"][0]["text"])
@@ -7565,6 +7732,9 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                 try:parser.feed(delta)
                 except StreamActionReady:
                     diagnostic("stream_record_ready",event_count=count,length=sum(map(len,parts)))
+                    # A handoff can precede the provider's final usage event.
+                    # Count the call and retain missing token values as unknown.
+                    report_usage(usage,None,req)
                     raise
             elif emit and time.monotonic()-last>.075:
                 preview="".join(parts)[:16000]
@@ -7674,7 +7844,10 @@ def cloud(req,messages,emit=None):
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
         with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
             if (emit or action_record is not None) and response.headers.get_content_type()!="application/json":
-                result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
+                try:result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
+                except StreamActionReady:
+                    trace("model_response",{"status":response.status,"body":{"choices":[{"finish_reason":"tool_calls"}]}})
+                    raise
                 trace("model_response",{"status":response.status,"stream_text":result})
                 return result,True
             obj=json.loads(response.read(4194304))

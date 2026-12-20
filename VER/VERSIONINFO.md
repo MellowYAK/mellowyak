@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.160 native desktop execution
+
+Native launch, window binding, capture geometry and input observation share the existing authorization path. Bounded recovery and structural diagnostics distinguish native failures and uncertain input outcomes. A focused Windows fixture verifies discovery through mouse and Unicode input readback. Publication and installation remain separate from owner acceptance.
+
 ## Alpha.159 tool contract integration
 
 Registered tool schemas now drive streamed and final action validation. Schema corrections retain the task and prior observations, and internal contract failures remain distinct from provider failures. Support exports include structural rejection and dispatch metadata. Focused integration checks use the real policy dispatcher with simulated native input.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.160
+
+- Bind application launch to discovered executable identity and scoped window targets.
+- Correct capture geometry, control pagination and native observation recovery.
+- Reuse scoped observations and preserve action receipts during planning.
+- Record native failure categories, input outcomes and streaming usage gaps.
+- Add a focused Windows native execution integration check.
+
 ## 0.1.0-alpha.159
 
 - Unify streamed and final tool action validation with registered schemas.
