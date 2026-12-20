@@ -242,7 +242,8 @@ sealed partial class Yak {
             };
         }
     }
-    readonly ComboBox browserMode=new ComboBox {ItemsSource=new[]{L("interaction.hybrid"),L("interaction.programmatic"),L("interaction.physical")},SelectedIndex=0,Margin=new Thickness(3)};
+    readonly ComboBox browserMode=new ComboBox {ItemsSource=new[]{L("interaction.programmatic"),L("interaction.hybrid"),L("interaction.physical")},SelectedIndex=1,Margin=new Thickness(3)};
+    int DesktopMode {get {return browserMode.SelectedIndex==0?1:browserMode.SelectedIndex==2?2:0;}}
     readonly System.Collections.Generic.HashSet<int> resultConsent=new System.Collections.Generic.HashSet<int>();
     readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
     string mediaData="",mediaMime="";
@@ -275,8 +276,8 @@ sealed partial class Yak {
         var askSharing=System.IO.Path.Combine(home,"confirm-result-sharing.flag");
         var visualOff=System.IO.Path.Combine(home,"visual-assist-off.flag");
         var browserModeFile=System.IO.Path.Combine(home,"browser-interaction-mode.txt");
-        try {if(System.IO.File.Exists(browserModeFile)){int selected;if(Int32.TryParse(System.IO.File.ReadAllText(browserModeFile),out selected) && selected>=0 && selected<=2)browserMode.SelectedIndex=selected;}}catch(Exception){status.Text=L("ui.cannot_save_preferences");}
-        browserMode.SelectionChanged+=delegate {try{System.IO.Directory.CreateDirectory(home);System.IO.File.WriteAllText(browserModeFile,browserMode.SelectedIndex.ToString());if(child!=null)Stop();}catch(Exception){status.Text=L("ui.cannot_save_preferences");}};
+        try {if(System.IO.File.Exists(browserModeFile)){int selected;if(Int32.TryParse(System.IO.File.ReadAllText(browserModeFile),out selected) && selected>=0 && selected<=2)browserMode.SelectedIndex=selected==0?1:selected==1?0:2;}}catch(Exception){status.Text=L("ui.cannot_save_preferences");}
+        browserMode.SelectionChanged+=delegate {try{System.IO.Directory.CreateDirectory(home);System.IO.File.WriteAllText(browserModeFile,DesktopMode.ToString());if(child!=null)Stop();}catch(Exception){status.Text=L("ui.cannot_save_preferences");}};
         visualAssist.IsChecked=!System.IO.File.Exists(visualOff);
         visualAssist.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(visualAssist.IsChecked==true)System.IO.File.Delete(visualOff);else System.IO.File.WriteAllText(visualOff,"1");}catch(Exception){visualAssist.IsChecked=!System.IO.File.Exists(visualOff);status.Text=L("ui.cannot_save_preferences");}};
         shareResults.IsChecked=!System.IO.File.Exists(sharingOff);

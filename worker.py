@@ -1621,6 +1621,8 @@ def run_tools(req,choice):
     seen=set()
     observations=[]
     catalog=rt.capabilities(req)
+    if req.get("_direct_current_control") and open_current_control(req,req["_direct_current_control"]):
+        return
     if req.get("_direct_save_as"):
         args=dict(target="linked",**req["_direct_save_as"])
         if req.get("_core"):emit("runningTool",rt.tr("speed.run","yak.window_save_as"))
@@ -2308,6 +2310,54 @@ def explicit_open_type_save(goal):
     if not opening or not save:return None
     return dict(opening,save=save)
 
+def explicit_current_control(goal):
+    import re
+    match=re.fullmatch(r"\s*(?:please\s+)?(?:open|show)\s+(?:the\s+)?([\w -]{2,60}?)\s+(?:for|in)\s+this\s+(?:app|application|window)\s*[.!]?\s*",str(goal),re.I)
+    if not match:
+        match=re.fullmatch(r"\s*(?:פתח|תפתח|הצג)\s+([\w -]{2,60}?)\s+(?:של|ב)ה?(?:אפליקציה|חלון|תוכנה)\s+הזה\s*[.!]?\s*",str(goal),re.I)
+    return match[1].strip() if match else None
+
+def open_current_control(req,label):
+    # Resolve a unique visible control through the existing authorized dispatcher.
+    if not rt.visual_context_enabled(req):return False
+    hint=rt.desktop_focus_hint(req,sys.modules[__name__])
+    if not hint:return False
+    def call(name,args):
+        return json.loads(rt.mcp(req,"call",dict(name=name,arguments=args),emit,read))
+    def rows(target):
+        result=[]
+        for offset in range(0,100,20):
+            page=call("yak.control_list",dict(target=target,offset=offset,limit=20))
+            result.extend(page.get("items",[]))
+            if len(result)>=page.get("total",0) or not page.get("items"):break
+        return result
+    def norm(value):
+        return str(value or "").replace("&","").strip().rstrip(".…:").casefold()
+    before=rows(hint["target"])
+    matches=[r for r in before if r.get("enabled") and norm(r.get("label"))==norm(label)
+             and r.get("role") in ("Button","MenuItem","Hyperlink","TabItem")]
+    if len(matches)!=1:return False
+    item=matches[0]
+    op="select" if item["role"]=="TabItem" else "invoke"
+    result=call("yak.control_action",dict(target=hint["target"],ref=item["ref"],operation=op))
+    if not result.get("dispatched") and not result.get("verified"):
+        emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+        return True
+    current=rt.desktop_focus_hint(req,sys.modules[__name__])
+    same_app=bool(current and current["application"]==hint["application"])
+    after=rows(current["target"]) if same_app else []
+    title_ok=bool(same_app and norm(label) in norm(current["title"]) and norm(current["title"])!=norm(hint["title"]))
+    visible_before={(r.get("role"),norm(r.get("label"))) for r in before}
+    view_ok=any(norm(r.get("label"))==norm(label) and (
+        r.get("role") in ("Text","Heading","Pane","Window") and (r.get("role"),norm(label)) not in visible_before or
+        r.get("role")=="TabItem" and r.get("value") is True) for r in after)
+    if title_ok or view_ok or result.get("verified") is True:
+        rt.execution_state(req,"agent","completed",definitions=True)
+        emit("answer",rt.tr("goal.control_opened"),reason="completed")
+    else:
+        emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+    return True
+
 @rt.measured("route_turn")
 def route_turn(req,launches,tools):
     import re
@@ -2834,6 +2884,12 @@ def run(req):
         rt.set_agent_guard(req)
     if (req["mode"]=="chat" and not req.get("readOnly") and not req.get("_planOnly")
             and not req.get("document") and not req.get("photo")):
+        current_control=explicit_current_control(req.get("goal",""))
+        if current_control and rt.agent_tools_allowed(req) and rt.visual_context_enabled(req):
+            req["_direct_current_control"]=current_control
+            req["_route_hint"]="desktop"
+            tool_turn(req,None)
+            return
         compound=explicit_open_type_save(req.get("goal",""))
         if compound and rt.agent_tools_allowed(req):
             req["_direct_desktop_text"]=compound
