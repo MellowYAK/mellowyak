@@ -146,6 +146,7 @@ sealed partial class Yak {
     readonly CheckBox askActions=Option("agent.ask"),agentTools=Option("agent.tools"),directTools=Option("agent.direct");
     readonly CheckBox askCloud=Option("cloud.ask"),autoApproveActions=Option("agent.auto_approve");
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
+    readonly CheckBox visualAssist=Option("visual.assist");
     readonly System.Collections.Generic.HashSet<int> resultConsent=new System.Collections.Generic.HashSet<int>();
     readonly TextBox mediaServer=new TextBox {MaxLength=31,MinWidth=100,Margin=new Thickness(3)};
     string mediaData="",mediaMime="";
@@ -176,11 +177,14 @@ sealed partial class Yak {
         controls.Children.Add(row);
         var sharingOff=System.IO.Path.Combine(home,"result-sharing-off.flag");
         var askSharing=System.IO.Path.Combine(home,"confirm-result-sharing.flag");
+        var visualOff=System.IO.Path.Combine(home,"visual-assist-off.flag");
+        visualAssist.IsChecked=!System.IO.File.Exists(visualOff);
+        visualAssist.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(visualAssist.IsChecked==true)System.IO.File.Delete(visualOff);else System.IO.File.WriteAllText(visualOff,"1");}catch(Exception){visualAssist.IsChecked=!System.IO.File.Exists(visualOff);status.Text=L("ui.cannot_save_preferences");}};
         shareResults.IsChecked=!System.IO.File.Exists(sharingOff);
         askResultSharing.IsChecked=System.IO.File.Exists(askSharing);
         shareResults.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(shareResults.IsChecked==true)System.IO.File.Delete(sharingOff);else System.IO.File.WriteAllText(sharingOff,"1");}catch(Exception){shareResults.IsChecked=!System.IO.File.Exists(sharingOff);status.Text=L("ui.cannot_save_preferences");}};
         askResultSharing.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(askResultSharing.IsChecked==true)System.IO.File.WriteAllText(askSharing,"1");else System.IO.File.Delete(askSharing);}catch(Exception){askResultSharing.IsChecked=System.IO.File.Exists(askSharing);status.Text=L("ui.cannot_save_preferences");}};
-        controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);
+        controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);controls.Children.Add(visualAssist);
         controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});
         controls.Children.Add(mediaServer);
         var sendRow=Row();
@@ -280,6 +284,7 @@ sealed partial class Yak {
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
         if(mode=="task" || (mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true)) fields+=", "+L("provider.controls");
         if(mode=="task" && vision.IsChecked==true) fields+=", "+L("provider.image");
+        if(mode=="chat" && visualAssist.IsChecked==true && shareResults.IsChecked==true && readOnlyMode.IsChecked!=true) fields+=", "+L("provider.image");
         if(mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true && (recentGoals.Count>0 || lastTarget.Length>0))fields+=", "+L("desk.recent");
         if(mode=="chat" && shareResults.IsChecked==true)fields+=", "+L("bridge.results");
         if(mode=="chat" && agentTools.IsChecked==true)fields+=", "+L("agent.schemas");

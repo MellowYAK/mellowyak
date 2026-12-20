@@ -1,5 +1,14 @@
 # Hey Yak source version continuity
 
+## Alpha 117 · Optional repeated visual checkpoints
+
+Goal: begin general, user-controlled visual reinforcement throughout desktop tasks, including visible obstacles and ambiguous choices. Base: alpha.116, 2719a7ca. Interaction.cs adds a per-user saved visual-assistance switch, enabled by default unless the user turns it off, in bridge settings; cloud confirmation describes image sharing. Companion.cs passes the setting. languages.txt provides localized labels and unavailable feedback.
+
+In the general run_tools loop, worker.py captures an actual visible window region when the identified target is foreground, otherwise the virtual desktop. It includes physical screen geometry, resized image dimensions and a sampled actual cursor position. After supported desktop, browser, window and shell actions, up to six fresh images per task are sent to the selected vision model, or to the current provider if no separate vision model is configured. For cloud providers this requires existing result-sharing permission; the existing model/provider settings and keys apply. Screen images stay in memory for this path, may include sensitive visible material and are sent to that provider. The model is instructed to describe evidence, errors and blocking choices rather than claim success from dispatch. Missing, unsupported or failed vision and the checkpoint limit are reported as visually unconfirmed; observation remains fallible. It does not automatically resolve dialogs or change persistent preferences.
+
+This change does not cover every execution route, guarantee image capability in the selected provider, provide continuous video, or establish successful application/page state. Manually attached images remain answer/generation-only in their original turn; they are not a live observation or authorization for input. Full multi-step accessible recovery, attached-image continuation, verification of target outcomes and robust cross-window visual localization remain open. No functional, visual or synthetic tests were requested. Build/push, installation and owner acceptance are separate facts; see delivery. Next: owner evaluates the switch and multi-step browsing with a vision-capable model and reports a fresh support trace.
+
+
 ## Alpha 116 · Cursor context for selected-window vision
 
 Goal: support the owner's question about window versus full-desktop screenshots and knowing the pointer position. Base: alpha.115, 8905bfdf. The supplied metadata-only support ZIP records the latest turn as an answer without tools; it cannot establish the attached image contents, provider image handling or visual interpretation. Source inspection shows manually attached chat images are currently restricted to answer or generation in that turn; they are not a live desktop observation and do not authorize or carry through an action.

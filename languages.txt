@@ -31,6 +31,9 @@ ui.select_a_window_enter_a_request_and_check_the_model|Select a window, enter a 
 ui.check_the_window_and_local_model|Check your connection, model or selected window · |Проверьте окно и модель · 
 ui.check_setup|Check setup · |Проверьте установку · 
 ui.cannot_save_preferences|Cannot save preferences.|Не удалось сохранить.
+visual.assist|Visual assistance during actions (may share screen images with the selected vision provider)|Визуальная помощь во время действий (изображения экрана могут отправляться выбранному поставщику)
+visual.observing|Checking the screen after the action.|Проверка экрана после действия.
+visual.unavailable|Visual check unavailable; the action result is not visually confirmed.|Визуальная проверка недоступна; результат действия визуально не подтверждён.
 ui.worker_disconnected|Worker disconnected.|Нет связи с процессом.
 ui.could_not_stop_worker_check_the_target|Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
 ui.read_only|Read only|Только чтение
