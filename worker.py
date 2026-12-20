@@ -597,7 +597,7 @@ def local_path(raw, goal):
     return path
 
 
-def installed(name,goal):
+def installed(name,goal,*,candidates=False):
     import winreg
     from win32api import GetFileVersionInfo
     import re,os
@@ -611,7 +611,7 @@ def installed(name,goal):
     if requested and canonical in system_apps:
         root=Path(os.environ["WINDIR"])
         path=(root if canonical=="explorer" else root/"System32")/system_apps[canonical]
-        if path.is_file():return path
+        if path.is_file():return [path] if candidates else path
     if not name.strip() or name.casefold() not in goal.casefold():
         raise ValueError()
     found=set()
@@ -637,6 +637,8 @@ def installed(name,goal):
                         found.add(exe)
                 except OSError:
                     continue
+    if candidates:
+        return sorted(found,key=lambda p:str(p).casefold())
     if len(found)!=1:
         raise ValueError()
     return found.pop()
@@ -1528,13 +1530,12 @@ def compact_observations(req,observations):
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category","")
+    if name=="yak.app_open" and category in ("application_identity_conflict","application_changed","application_discovery_required"):
+        return dict(status=category,dispatch_attempted=False,
+                    instruction="Refresh application discovery and select the intended candidate's returned discovery_ref. The previous identity cannot be used.")
     if name in ("yak.window_focus","yak.target_window_observe") and category=="target_unavailable":
         return dict(status="window_changed",next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended exact window from the fresh inventory. Use its returned target reference before requesting focus or observation.")
-    if name=="yak.app_open" and category in ("application_changed","application_discovery_required"):
-        req.get("_app_discoveries",{}).pop(str(args.get("name","")).casefold(),None)
-        return dict(status="refresh_application",next_observation=dict(name="yak.app_find",arguments={"name":args["name"]}),
-                    instruction="Refresh the executable identity before a new authorized launch.")
     if name in ("yak.surface_observe","yak.control_list") and category in (
             "capture_unavailable","geometry_changed","observation_changed","target_unavailable","invalid_page","native_error"):
         target=args.get("target")
@@ -1691,7 +1692,6 @@ def run_tools(req,choice):
     proof=None
     unmet=set()
     pending_checks={}
-    pending_launch=None
     pending_visual=None
     recovery_attempts=set()
     read_history=set()
@@ -1746,26 +1746,6 @@ def run_tools(req,choice):
             import re
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
                 call["arguments"].setdefault("query","log in|login|sign in|sign-in|התחברות|כניסה|войти|вход")
-        if name=="yak.app_open":
-            supplied=call["arguments"]
-            ref=supplied.get("discovery_ref")
-            discovery=(req.get("_app_discovery_refs",{}).get(ref) if ref else
-                       req.get("_app_discoveries",{}).get(str(supplied.get("name","")).casefold()))
-            if discovery and supplied.get("name") and supplied["name"].casefold()!=discovery["name"].casefold():
-                discovery=req.get("_app_discoveries",{}).get(supplied["name"].casefold())
-            if not discovery or time.monotonic()-discovery["stamp"]>600:
-                app_name=supplied.get("name") or (discovery or {}).get("name")
-                if not app_name:
-                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
-                    return
-                pending_launch=app_name
-                choice={"name":"yak.app_find"}
-                forced={"name":app_name}
-                read_history.discard(hashlib.sha256(json.dumps(dict(name="yak.app_find",arguments=forced),sort_keys=True).encode()).digest())
-                continue
-            # Use the server-resolved identity, never a model-supplied reference
-            # combined with a potentially different application name.
-            call["arguments"]={"name":discovery["name"]}
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
         if name=="yak.browser_open" and req.get("_browser_open_url")==call["arguments"].get("url"):
             choice=dict(name="yak.browser_inspect",arguments={})
@@ -1826,7 +1806,7 @@ def run_tools(req,choice):
             if req.get("_shell_preflight_failed") or rt.unresolved():
                 raise
             if not repeatable and not observational and not (
-                isinstance(exc,rt.NativeExecutionError) and exc.stage=="focus_prepare"):
+                isinstance(exc,rt.NativeExecutionError) and exc.stage in ("focus_prepare","launch_prepare")):
                 # Dispatch may have reached the target. Inspect before allowing any
                 # further mutation, and retain the original fingerprint in seen.
                 uncertain=dict(tool=name,arguments=call["arguments"])
@@ -1984,15 +1964,6 @@ def run_tools(req,choice):
             emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
         observations.append(obs)
-        if pending_launch and name=="yak.app_find":
-            if not failed:
-                discovery=req.get("_app_discoveries",{}).get(pending_launch.casefold())
-                if discovery:
-                    choice={"name":"yak.app_open"}
-                    forced={"name":discovery["name"]}
-                    pending_launch=None
-                    continue
-            pending_launch=None
         if not failed:
             if observational:read_history.add(fingerprint)
             elif not repeatable:read_history.clear()

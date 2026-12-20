@@ -1,5 +1,7 @@
 ## Alpha.173 execution reliability
 
+Application launch uses a selected discovery reference. The worker validates the stored launch identity and reports when the resulting window cannot be verified.
+
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
 # Hey Yak · Windows companion · 0.1.0-alpha.173

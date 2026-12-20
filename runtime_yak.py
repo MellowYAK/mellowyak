@@ -2414,8 +2414,8 @@ def policy_write(category,mode):
 # Native desktop adapters migrated from the MellowCodex skill families.
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
- "app_find":("read","Resolve one installed application by exact registry name or product name.","name*"),
- "app_open":("system","Launch an application using the discovery_ref returned by app_find, or its exact requested name. The worker validates the discovered identity.","name sha256 discovery_ref"),
+ "app_find":("read","Discover installed application candidates by exact name. Select a candidate using its identity and launch_arguments. Do not search for the executable path or product publisher again.","name*"),
+ "app_open":("system","Launch the selected application using only the discovery_ref returned for that candidate by app_find. Choose the candidate matching the task. A reference cannot be substituted with a name or path.","discovery_ref*"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
@@ -5535,11 +5535,7 @@ def native_preview(name,a,req):
     if key=="saved_web_open":
         preview["endpoint"]=saved_endpoint(a,req)
     if key=="app_open":
-        import __main__ as host
-        discovery=req.get("_app_discoveries",{}).get(a["name"].casefold())
-        if not discovery or discovery.get("sha256")!=a.get("sha256"):
-            raise NativeExecutionError("application_discovery_required","launch_prepare")
-        preview["executable"]=app_path(a)
+        preview["executable"]=bound_app_path(a,req)
     elif key=="process_stop":
         item=identity(a["pid"])
         if item["started_us"]!=a["started_us"]:
@@ -5619,6 +5615,75 @@ def app_path(a):
     if a.get("sha256",digest)!=digest:
         raise NativeExecutionError("application_changed","launch_prepare")
     return dict(path=str(p),sha256=digest)
+
+def app_record(a,req):
+    ref=a.get("discovery_ref")
+    discovery=req.get("_app_discovery_refs",{}).get(ref) if isinstance(ref,str) else None
+    if not discovery or time.monotonic()-discovery["stamp"]>600:
+        raise NativeExecutionError("application_discovery_required","launch_prepare")
+    return discovery
+
+def bound_app_path(a,req):
+    discovery=app_record(a,req)
+    if discovery["kind"]=="packaged":
+        if not discovery.get("aumid"):raise NativeExecutionError("application_identity_conflict","launch_prepare")
+        return dict(kind="packaged",aumid=discovery["aumid"])
+    path=native_path(Path(discovery["path"]))
+    if not discovery.get("sha256") or file_digest(path)!=discovery["sha256"]:
+        raise NativeExecutionError("application_identity_conflict","launch_prepare")
+    return dict(kind="win32",path=str(path),sha256=discovery["sha256"])
+
+def packaged_apps(name):
+    # AppsFolder supplies registered application IDs independently of process names.
+    import win32com.client
+    folder=win32com.client.Dispatch("Shell.Application").NameSpace("shell:AppsFolder")
+    if folder is None:return []
+    matches={}
+    for item in folder.Items():
+        if str(item.Name).casefold()!=name.casefold():continue
+        aumid=str(item.ExtendedProperty("System.AppUserModel.ID") or "")
+        if "!" in aumid:
+            matches[aumid]=dict(kind="packaged",aumid=aumid,display_name=str(item.Name),
+                                match_evidence="registered_display_name")
+    return list(matches.values())
+
+def process_aumid(pid):
+    import ctypes
+    from ctypes import wintypes
+    kernel=ctypes.WinDLL("kernel32",use_last_error=True)
+    kernel.OpenProcess.restype=wintypes.HANDLE
+    kernel.OpenProcess.argtypes=(wintypes.DWORD,wintypes.BOOL,wintypes.DWORD)
+    kernel.CloseHandle.argtypes=(wintypes.HANDLE,)
+    kernel.GetApplicationUserModelId.argtypes=(wintypes.HANDLE,ctypes.POINTER(wintypes.UINT),wintypes.LPWSTR)
+    handle=kernel.OpenProcess(0x1000,False,pid)
+    if not handle:return ""
+    try:
+        size=wintypes.UINT(0)
+        if kernel.GetApplicationUserModelId(handle,ctypes.byref(size),None)!=122 or not size.value:return ""
+        buf=ctypes.create_unicode_buffer(size.value)
+        return buf.value if kernel.GetApplicationUserModelId(handle,ctypes.byref(size),buf)==0 else ""
+    finally:kernel.CloseHandle(handle)
+
+def activate_packaged(aumid):
+    import ctypes,uuid,pythoncom
+    guid=lambda value:(ctypes.c_byte*16).from_buffer_copy(uuid.UUID(value).bytes_le)
+    clsid=guid("45ba127d-10a8-46ea-8ab7-56ea9078943c")
+    iid=guid("2e941141-7f97-4756-ba1d-9decde894a3d")
+    ptr=ctypes.c_void_p()
+    pythoncom.CoInitialize()
+    try:
+        hr=ctypes.windll.ole32.CoCreateInstance(ctypes.byref(clsid),None,1,ctypes.byref(iid),ctypes.byref(ptr))
+        if hr<0 or not ptr.value:raise NativeExecutionError("application_changed","launch_prepare")
+        table=ctypes.cast(ptr,ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        try:
+            activate=ctypes.WINFUNCTYPE(ctypes.c_long,ctypes.c_void_p,ctypes.c_wchar_p,ctypes.c_wchar_p,ctypes.c_uint,ctypes.POINTER(ctypes.c_ulong))(table[3])
+            pid=ctypes.c_ulong()
+            hr=activate(ptr,aumid,None,0,ctypes.byref(pid))
+            if hr<0:raise NativeExecutionError("application_activation_failed","native_dispatch")
+            return pid.value
+        finally:
+            ctypes.WINFUNCTYPE(ctypes.c_ulong,ctypes.c_void_p)(table[2])(ptr)
+    finally:pythoncom.CoUninitialize()
 
 def authorize_app_name(name,req):
     import re
@@ -5755,21 +5820,39 @@ def native_call(key,a,req):
         os.startfile(endpoint["url"])
         return dict(dispatched=True,url=endpoint["url"])
     if key in EXTRA:return extra_call(key,a,req)
-    if key in ("app_find","app_open"):
-        info=app_path(a)
+    if key=="app_find":
+        import __main__ as host
+        try:candidates=packaged_apps(a["name"])
+        except Exception as exc:
+            diagnostic("native_failure",tool="yak.app_find",stage="packaged_discovery",category="native_error",type=type(exc).__name__)
+            candidates=[]
+        paths=host.installed(a["name"],a["name"],candidates=True)
+        if len(paths)>20:return dict(status="refine_search",candidate_count=len(paths),candidates=[])
+        for path in paths:
+            path=native_path(path)
+            candidates.append(dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=path.stem,
+                                   match_evidence="registered_exact_name"))
+        return dict(status="ambiguous" if len(candidates)>1 else "found" if candidates else "not_found",
+                    requested_name=a["name"],candidates=candidates)
+    if key=="app_open":
+        info=bound_app_path(a,req)
         if key=="app_open":
             import subprocess,psutil,win32gui,win32process,win32con
             import __main__ as host
             if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
-            executable=Path(info["path"])
+            executable=Path(info["path"]) if info["kind"]=="win32" else None
             before=set()
             def snapshot(hwnd,_):
                 if win32gui.IsWindowVisible(hwnd):before.add(hwnd)
                 return True
             win32gui.EnumWindows(snapshot,None)
-            child=subprocess.Popen([info["path"]],cwd=str(Path(info["path"]).parent),env=shell_environment(),
-                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            remember_desktop(req,info["path"])
+            if executable:
+                child=subprocess.Popen([info["path"]],cwd=str(executable.parent),env=shell_environment(),
+                    stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                child_pid=child.pid
+                remember_desktop(req,info["path"])
+            else:
+                child_pid=activate_packaged(info["aumid"])
             matches=[]
             for _ in range(30):
                 host.session_gate()
@@ -5781,18 +5864,21 @@ def native_call(key,a,req):
                         binding=host.window_identity(hwnd)
                         owner=binding[3] or binding[1]
                         actual=Path(owner[2]).resolve()
-                        if actual!=executable.resolve():
-                            aliases={"calc":{"calculatorapp"},"notepad":{"notepad"},"mspaint":{"mspaint"}}
-                            if actual.stem.casefold() not in aliases.get(executable.stem.casefold(),set()):return True
+                        # The hosted content process is used when window_identity
+                        # resolves a frame host. Names and titles alone are not proof.
+                        if executable and actual!=executable.resolve():return True
+                        if not executable and process_aumid(owner[0]).casefold()!=info["aumid"].casefold():return True
                         matches.append((hwnd,pid,binding))
                     except Exception:pass
                     return True
                 win32gui.EnumWindows(collect,None)
                 fresh=[item for item in matches if item[0] not in before]
                 if len(fresh)==1:matches=fresh;break
-                if not fresh and len(matches)==1 and matches[0][1]==child.pid:break
+                if not fresh and len(matches)==1 and (matches[0][1]==child_pid or not executable):break
                 time.sleep(.2)
-            info.update(pid=child.pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
+            info.update(pid=child_pid,dispatched=True,window_identified=len(matches)==1,
+                        identity_status="verified" if len(matches)==1 else "launched_unverified",
+                        requires_inspection=True)
             if len(matches)==1:
                 hwnd,pid,binding=matches[0]
                 try:foreground=present_user_window(hwnd,binding)
@@ -7738,17 +7824,7 @@ def mcp(req,method,params,emit,read):
         return item
     args=dict(params["arguments"])
     if name=="yak.app_open":
-        ref=args.get("discovery_ref")
-        if ref:
-            found=req.get("_app_discovery_refs",{}).get(ref)
-            if not found or time.monotonic()-found["stamp"]>600:
-                raise NativeExecutionError("application_discovery_required","launch_prepare")
-            if args.get("name") and args["name"].casefold()!=found["name"].casefold():
-                raise NativeExecutionError("application_changed","launch_prepare")
-            args={"name":found["name"],"sha256":found["sha256"]}
-        found=req.get("_app_discoveries",{}).get(str(args.get("name","")).casefold())
-        if not found:raise NativeExecutionError("application_discovery_required","launch_prepare")
-        args["sha256"]=found["sha256"]
+        app_record(args,req)
     if desktop_mode(req)==2 and name.startswith("yak.browser_") and name!="yak.browser_extensions":
         raise PermissionError("Browser automation is disabled by the selected interaction mode")
     if desktop_mode(req)==1 and name in {"yak.surface_input","yak.desktop_click","yak.pointer_move"}:
@@ -7934,13 +8010,14 @@ def mcp(req,method,params,emit,read):
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
-            if name=="yak.app_find" and isinstance(receipt.get("sha256"),str):
-                ref=uuid.uuid4().hex
-                discovery=dict(name=args["name"],sha256=receipt["sha256"],stamp=time.monotonic())
-                req.setdefault("_app_discoveries",{})[args["name"].casefold()]=discovery
-                req.setdefault("_app_discovery_refs",{})[ref]=discovery
-                receipt["discovery_ref"]=ref
-                receipt["launch_arguments"]={"discovery_ref":ref}
+            if name=="yak.app_find":
+                from types import MappingProxyType
+                for candidate in receipt.get("candidates",[]):
+                    ref=uuid.uuid4().hex
+                    record=MappingProxyType(dict(candidate,requested_name=args["name"],stamp=time.monotonic()))
+                    req.setdefault("_app_discovery_refs",{})[ref]=record
+                    candidate["discovery_ref"]=ref
+                    candidate["launch_arguments"]={"discovery_ref":ref}
                 result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
             input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move"}
             input_kind=("keyboard" if name=="yak.surface_input" and args.get("operation") in ("text","keys")

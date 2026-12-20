@@ -1,5 +1,7 @@
 ## Alpha.173 execution reliability
 
+Application discovery now returns candidate references bound to immutable launch descriptors. Launch accepts the selected reference, validates executable integrity or the registered application identity, and checks the observed window's application identity. Ambiguous discovery returns candidates for model selection. Unverified launches remain unverified.
+
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
 ## Alpha.172 window activation

@@ -51,15 +51,15 @@ class Fixture {
             if name not in {"yak.app_open","yak.surface_observe","yak.control_list","yak.surface_input"}:
                 raise RuntimeError("Unexpected review")
             return {"approve":token}
-        def installed(name,goal):
+        def installed(name,goal,*,candidates=False):
             if name!="YakChainFixture" or "yakchainfixture" not in goal.casefold():raise ValueError("Fixture only")
-            return fixture
+            return [fixture] if candidates else fixture
         def call(name,args):
             return json.loads(rt.mcp(req,"call",dict(name=name,arguments=args),emit,approve))
         try:
             with patch.dict(sys.modules,{"__main__":worker}),patch.object(worker,"installed",side_effect=installed):
                 found=call("yak.app_find",dict(name="YakChainFixture"))
-                opened=call("yak.app_open",dict(name="YakChainFixture"))
+                opened=call("yak.app_open",found["candidates"][0]["launch_arguments"])
                 assert opened["dispatched"] and opened.get("observation_target") and opened.get("foreground")
                 context=rt.desktop_context(req,worker,encode=False)
                 assert context["monitors"] and context["cursor_screen"] and context["windows"]

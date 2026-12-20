@@ -1,5 +1,7 @@
 ## Alpha.173 execution reliability
 
+Application selection uses discovery references bound to launch descriptors. Window verification checks the executable or specific registered application identity, including hosted content where available. Live verification remains necessary for each supported activation path.
+
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
 # Hey Yak desktop roadmap
