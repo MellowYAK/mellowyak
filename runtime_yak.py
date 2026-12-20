@@ -5767,8 +5767,16 @@ def native_call(key,a,req):
                 if win32gui.IsWindowVisible(hwnd):before.add(hwnd)
                 return True
             win32gui.EnumWindows(snapshot,None)
-            child=subprocess.Popen([info["path"]],cwd=str(Path(info["path"]).parent),env=shell_environment(),
-                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            # Windows app launchers can delegate to a packaged application.
+            # ShellExecuteEx supports that activation path and may return no PID.
+            from win32com.shell import shell, shellcon
+            import win32api
+            activation=shell.ShellExecuteEx(fMask=shellcon.SEE_MASK_NOCLOSEPROCESS | shellcon.SEE_MASK_FLAG_DDEWAIT,
+                lpVerb="open",lpFile=info["path"],lpDirectory=str(executable.parent),nShow=win32con.SW_SHOWNORMAL)
+            handle=activation.get("hProcess")
+            try:child_pid=win32process.GetProcessId(handle) if handle else None
+            finally:
+                if handle:win32api.CloseHandle(handle)
             remember_desktop(req,info["path"])
             matches=[]
             for _ in range(30):
@@ -5790,9 +5798,9 @@ def native_call(key,a,req):
                 win32gui.EnumWindows(collect,None)
                 fresh=[item for item in matches if item[0] not in before]
                 if len(fresh)==1:matches=fresh;break
-                if not fresh and len(matches)==1 and matches[0][1]==child.pid:break
+                if not fresh and len(matches)==1 and child_pid and matches[0][1]==child_pid:break
                 time.sleep(.2)
-            info.update(pid=child.pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
+            info.update(pid=child_pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
             if len(matches)==1:
                 hwnd,pid,binding=matches[0]
                 try:foreground=present_user_window(hwnd,binding)
