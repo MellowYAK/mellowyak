@@ -1340,6 +1340,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
     follow+=""" For a requested application launch, finding an executable or memory is only a lookup: continue to the authorized launch with the exact saved_app or app_open tool. Do not request confirmation again when the user's existing action policy authorizes it. Never launch user applications through run_shell or close them as cleanup. After a fresh observation confirms the requested window, finish without unrelated tool searches."""
     follow+=""" Honor the selected browser interaction mode and the user's choice. If a verification challenge appears, explain it, ask for the user's accessible instruction before acting, and report only the site's observed result. Do not silently repeat an uncertain action."""
     follow+=""" When asking the person about an observed verification challenge, return status clarification and include pending_verification as a short factual description, with the relevant observation IDs in evidence. This stores the original task for later; it is not consent. On a later response, inspect the current target again before acting and preserve the person's actual instruction."""
+    follow+=""" If context contains pending_verification, pending_verification_observe can recheck its recorded window identity and provide a fresh observation target. The saved state is never consent; if the window cannot be verified, explain the limitation and select a fresh target rather than assuming identity."""
     follow+=""" If the selected method is unavailable, use interaction_capabilities and choose a permitted alternative for the same application only in combined mode. A known shortcut or accessibility action can be more efficient than pointer navigation, but verify the real result and do not invent app-specific shortcuts."""
     follow+=""" Treat returned descriptions and blocking-window evidence as observations with uncertainty, not verified claims. If an observation expired or changed, reobserve the relevant target before proceeding; do not repeat an uncertain input. Preserve the user's original application and task when handling an overlapping window."""
     def args_valid(obj,item):
@@ -1575,13 +1576,13 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             complete=choice["status"]=="complete"
             valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
             if choice["status"]=="clarification" and valid_evidence and isinstance(choice.get("pending_verification"),str):
-                scope={}
+                scope=None
                 for observed in reversed(observations):
                     if observed["id"] not in [str(e) for e in choice["evidence"]] or observed["tool"]!="yak.target_window_observe" or observed["failed"]:continue
                     try:
                         window=json.loads(observed["result"])
-                        if type(window.get("pid")) is int and type(window.get("started_us")) is int:
-                            scope={"window_title":str(window.get("title",""))[:200],"pid":window["pid"],"started_us":window["started_us"],"requires_fresh_observation":True}
+                        if all(type(window.get(k)) is int for k in ("pid","started_us","window_handle")) and isinstance(window.get("window_class"),str):
+                            scope={"window_title":str(window.get("title",""))[:200],"window_handle":window["window_handle"],"window_class":window["window_class"],"pid":window["pid"],"started_us":window["started_us"],"requires_fresh_observation":True}
                             break
                     except (ValueError,TypeError,AttributeError):continue
                 rt.save_pending_verification(req,choice["pending_verification"],scope)

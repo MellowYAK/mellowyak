@@ -39,7 +39,14 @@ Identify candidate challenges through bounded UI Automation, browser accessibili
 
 ## Stage 2 — Accessible conversation and pending task
 
-IN PROGRESS at alpha.140: a bounded local conversation-scoped description and original goal can be retained after an evidence-backed clarification. Target binding, lifecycle resolution, accessible response controls and reliable continuation remain open.
+### Stage 2 source checklist — alpha.147
+
+The owner requested a small set of sub-steps and implementation of the first two. “Written” is source status; owner acceptance is separate.
+
+1. **Written:** persist a bounded conversation-scoped pending description, original goal, waiting state and revision. Restoring the state is not consent.
+2. **Written:** store an evidence-backed window identity when available and provide a fresh observation target only after rechecking handle, class, PID, creation time and visibility. A missing or changed target remains unavailable; old references are never revived as proof.
+3. **Open:** provide accessible response, repeat, correction and stop paths without assuming speech or physical input; explicitly bind a person's instruction to the pending interaction.
+4. **Open:** resolve or cancel pending state, verify the service's actual response and resume the original goal without replaying uncertain actions.
 
 Create a bounded pending-interaction state containing the original goal, observed challenge, target binding, available choices and explicit status. Preserve it across model changes and worker restarts without storing secrets or relying on a provider's conversation memory. Ask a concise question and accept text, voice transcription with correction, and existing accessible switches or assistive interfaces where actually supported. Provide accessible stop, repeat, correction and help. Do not assume speech; incomplete speech must be confirmable or correctable. Do not infer agreement from silence or timeouts. Protect against stale targets and accidental duplicate responses.
 

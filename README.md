@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.146
+# Hey Yak · Windows companion · 0.1.0-alpha.147
+
+## Alpha 147 · Pending verification state and target restoration
+
+Goal: divide stage 2 into four bounded sub-steps and implement the first two. Base: alpha.146, 78d7b8b3. runtime_yak.py records a conversation-scoped waiting state and revision, preserves the original goal when the question is clarified again, and retains an evidence-backed window identity when available. pending_verification_observe checks the original window handle, class, PID, process creation time and visibility before returning a fresh task-local observation target. worker.py supplies only identity fields from a referenced successful observation and distinguishes saved context from authorization. The target must be reobserved before input.
+
+This implements the bounded source scope of stage 2 sub-steps 1 and 2; it does not implement accessible response controls, cancellation/completion lifecycle or end-to-end verified continuation. A changed or closed target cannot be restored automatically. Existing earlier pending entries without complete identity remain unbound. No functional, synthetic or visual tests were requested; build/publication, installation and owner acceptance are separate. Next: implement accessible response and correction, then lifecycle resolution and continuation.
+
 
 ## Alpha 146 · Observation recovery and scope continuity
 

@@ -157,8 +157,12 @@ def save_pending_verification(req,description,scope=None):
     if not conv or not isinstance(description,str) or not description.strip() or len(description)>600:raise ValueError("Pending verification")
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS pending_verification_scope(conversation TEXT PRIMARY KEY, scope TEXT NOT NULL)")
-        c.execute("INSERT OR REPLACE INTO pending_verification(conversation,goal,description,stamp) VALUES(?,?,?,?)",(conv,req.get("goal","")[:1000],description.strip(),time.time()))
-        c.execute("INSERT OR REPLACE INTO pending_verification_scope VALUES(?,?)",(conv,json.dumps(scope or {},ensure_ascii=False)))
+        c.execute("CREATE TABLE IF NOT EXISTS pending_verification_state(conversation TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL, updated REAL NOT NULL)")
+        previous=c.execute("SELECT goal FROM pending_verification WHERE conversation=?",(conv,)).fetchone()
+        goal=previous[0] if previous else req.get("goal","")[:1000]
+        c.execute("INSERT OR REPLACE INTO pending_verification(conversation,goal,description,stamp) VALUES(?,?,?,?)",(conv,goal,description.strip(),time.time()))
+        if scope is not None:c.execute("INSERT OR REPLACE INTO pending_verification_scope VALUES(?,?)",(conv,json.dumps(scope,ensure_ascii=False)))
+        c.execute("INSERT INTO pending_verification_state VALUES(?,?,?,?) ON CONFLICT(conversation) DO UPDATE SET state=excluded.state,revision=revision+1,updated=excluded.updated",(conv,"waiting_for_user",1,time.time()))
 
 def pending_verification(req):
     conv=conversation_id(req)
@@ -166,11 +170,13 @@ def pending_verification(req):
     with db() as c:
         row=c.execute("SELECT goal,description,stamp FROM pending_verification WHERE conversation=?",(conv,)).fetchone()
         c.execute("CREATE TABLE IF NOT EXISTS pending_verification_scope(conversation TEXT PRIMARY KEY, scope TEXT NOT NULL)")
+        c.execute("CREATE TABLE IF NOT EXISTS pending_verification_state(conversation TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL, updated REAL NOT NULL)")
         scoped=c.execute("SELECT scope FROM pending_verification_scope WHERE conversation=?",(conv,)).fetchone()
+        state=c.execute("SELECT state,revision FROM pending_verification_state WHERE conversation=?",(conv,)).fetchone()
     if not row:return None
     try:scope=json.loads(scoped[0]) if scoped else {}
     except (ValueError,TypeError):scope={}
-    return dict(original_goal=row[0],description=row[1],scope=scope,age_seconds=max(0,int(time.time()-row[2])),requires_fresh_observation=True,authorization=False)
+    return dict(original_goal=row[0],description=row[1],scope=scope,state=state[0] if state else "waiting_for_user",revision=state[1] if state else 1,age_seconds=max(0,int(time.time()-row[2])),requires_fresh_observation=True,authorization=False)
 
 def safe_record(value,secret=""):
     import re
@@ -2262,6 +2268,7 @@ EXTRA={
  "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
  "target_window_observe":("system","Bind a named window, the current foreground window, or a desktop observation ref to an expiring window target for surface observation. No input is sent.","target ref"),
+ "pending_verification_observe":("system","Read the pending verification and, if its original window identity still matches, create a fresh window observation. Does not authorize input.",""),
  "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
  "update_history":("read","Show portable switch checkpoint status and pending task notes without executing them.",""),
@@ -2716,7 +2723,31 @@ def target_window_observe(a,req):
     windows.clear()
     windows[token]=dict(binding=binding,expires=time.monotonic()+120)
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-    return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,expires_seconds=120,requires_inspection=True)
+    return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,expires_seconds=120,requires_inspection=True)
+
+def pending_verification_observe(req):
+    import __main__ as host,win32gui,win32process
+    pending=pending_verification(req)
+    if not pending:return dict(pending=False)
+    scope=pending.get("scope") or {}
+    result=dict(pending=True,state=pending["state"],revision=pending["revision"],description=pending["description"],target_available=False,authorization=False,requires_fresh_observation=True)
+    hwnd=scope.get("window_handle")
+    if type(hwnd) is not int or type(scope.get("pid")) is not int or type(scope.get("started_us")) is not int:return result
+    try:
+        host.session_gate()
+        binding=host.window_identity(hwnd)
+        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+        if pid!=scope["pid"] or identity(pid)["started_us"]!=scope["started_us"] or win32gui.GetClassName(hwnd)!=scope.get("window_class"):return result
+        host.check_identity(binding)
+        if win32gui.IsIconic(hwnd):return result
+        token="window:"+uuid.uuid4().hex
+        windows=req.setdefault("_observed_windows",{})
+        windows.clear()
+        windows[token]=dict(binding=binding,expires=time.monotonic()+120)
+        result.update(target_available=True,target=token,title=win32gui.GetWindowText(hwnd)[:200],rect=list(win32gui.GetWindowRect(hwnd)),expires_seconds=120)
+    except Exception:
+        pass
+    return result
 
 _physical_input_lock=threading.Lock()
 
@@ -3556,6 +3587,7 @@ def verify_native(key,a,row):
         diagnostic("native_verification",tool="yak."+key,failed=row["verified"] is not True)
 
 def extra_call(key,a,req):
+    if key=="pending_verification_observe":return pending_verification_observe(req)
     if key=="target_window_observe":return target_window_observe(a,req)
     if key=="surface_visual_observe":return visual_region(a,req)
     if key=="surface_visual_target":return visual_target(a,req)
@@ -6253,7 +6285,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    observe_only={"yak.target_window_observe","yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
+    observe_only={"yak.pending_verification_observe","yak.target_window_observe","yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
