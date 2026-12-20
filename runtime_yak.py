@@ -2255,6 +2255,7 @@ EXTRA={
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
+ "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
  "update_history":("read","Show portable switch checkpoint status and pending task notes without executing them.",""),
  "driver_packages":("read","Inspect Windows driver store using PnPUtil.",""),
@@ -3419,6 +3420,21 @@ def visual_region(a,req):
         if win32process.GetWindowThreadProcessId(hit)[1]==req.get("host"):
             return dict(result,blocking_window="assistant")
         try:
+            blocker_binding=host.window_identity(hit)
+            blocker_rect=list(win32gui.GetWindowRect(hit))
+            host.check_identity(blocker_binding)
+            abs_region=(max(rect[0]+region[0],blocker_rect[0]),max(rect[1]+region[1],blocker_rect[1]),min(rect[0]+region[2],blocker_rect[2]),min(rect[1]+region[3],blocker_rect[3]))
+            if not (abs_region[0]<=point[0]<abs_region[2] and abs_region[1]<=point[1]<abs_region[3]):raise ValueError("Blocked region")
+            local_region=(abs_region[0]-rect[0],abs_region[1]-rect[1],abs_region[2]-rect[0],abs_region[3]-rect[1])
+            blocker_hash=hashlib.sha256(current.crop(local_region).tobytes()).hexdigest()
+            token=uuid.uuid4().hex
+            refs=req.setdefault("_blocking_visual_targets",{})
+            refs.clear()
+            refs[token]=dict(binding=blocker_binding,rect=blocker_rect,region=abs_region,region_hash=blocker_hash,point=point,expires=time.monotonic()+120)
+            result.update(blocking_visual_ref=token,blocking_window_title=win32gui.GetWindowText(hit)[:200],expires_seconds=120)
+        except Exception:
+            result["blocking_visual_ref_unavailable"]=True
+        try:
             observed=desktop_observe(dict(x=point[0],y=point[1]),req)
             result.update(blocking_window="observed",blocking_observation=observed)
         except Exception:
@@ -3429,6 +3445,23 @@ def visual_region(a,req):
     targets.clear()
     targets[token]=dict(target=a["target"],binding=binding,rect=rect,x=x,y=y,region=region,region_hash=region_hash,expires=time.monotonic()+120)
     return dict(found=True,ref=token,frame=fresh["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",requires_inspection=True,expires_seconds=120)
+
+def blocking_visual_target(a,req):
+    import __main__ as host,win32gui
+    from PIL import ImageGrab
+    target=req.get("_blocking_visual_targets",{}).get(a["ref"])
+    if not target or time.monotonic()>target["expires"]:raise ValueError("Visual blocker expired")
+    host.session_gate()
+    host.check_identity(target["binding"])
+    hwnd=target["binding"][0]
+    if list(win32gui.GetWindowRect(hwnd))!=target["rect"]:raise ValueError("Visual blocker changed")
+    point=target["point"]
+    if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=hwnd:raise ValueError("Visual blocker occluded")
+    pixels=ImageGrab.grab(bbox=target["region"],all_screens=True).convert("RGB")
+    if pixels.size!=(target["region"][2]-target["region"][0],target["region"][3]-target["region"][1]) or hashlib.sha256(pixels.tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual blocker changed")
+    host.check_identity(target["binding"])
+    if list(win32gui.GetWindowRect(hwnd))!=target["rect"] or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=hwnd:raise ValueError("Visual blocker changed")
+    return dict(screen=list(point),window_title=win32gui.GetWindowText(hwnd)[:200],source="vision_candidate",requires_user_instruction=True)
 
 def visual_target(a,req):
     import __main__ as host,win32gui
@@ -3478,6 +3511,7 @@ def verify_native(key,a,row):
 def extra_call(key,a,req):
     if key=="surface_visual_observe":return visual_region(a,req)
     if key=="surface_visual_target":return visual_target(a,req)
+    if key=="blocking_visual_target":return blocking_visual_target(a,req)
     if key=="interaction_capabilities":
         import __main__ as host,win32gui
         host.session_gate()
@@ -6171,7 +6205,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    observe_only={"yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
+    observe_only={"yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)

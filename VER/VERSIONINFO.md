@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 144 · Visual-only blocking-window observation
+
+Goal: complete the bounded source implementation of stage 1 checklist item 5, including a visual candidate in an overlapping window without a usable UIA element. Base: alpha.143, e570bdff. runtime_yak.py binds a short-lived visual blocker reference to the observed root window identity, geometry, screen point and visible candidate-region hash. blocking_visual_target rechecks session, identity, geometry, visible pixels and hit-test without sending input. worker.py describes the observation-only contract. A reference is not evidence of user instruction or successful verification.
+
+Source implementation is bounded: unavailable windows, changing pixels, visual misidentification and unsupported capture remain possible. User acceptance is separate and no functional, synthetic or visual tests were requested. Stage 1 checklist items 6–8 remain open, as do later accessible response and verification stages. Build/publication, installation and owner acceptance are distinct; see delivery. Next: complete item 6 target selection across changing applications and browsers.
+
+
 ## Alpha 143 · Combined observation and binding mission
 
 Goal: implement stage 1 items 5–8 as one integrated mission: blocking-window observation, actual application selection, contextual descriptions and freshness recovery. Base: alpha.142, 39b4cab8. runtime_yak.py now detects when a vision candidate point belongs to a different root window, obtains a separate bounded desktop observation and target binding when available, and explicitly identifies assistant-owned or unavailable blockers instead of passing those coordinates as if they belonged to the original target. worker.py guides the planner to preserve the original task, distinguish the blocker and reobserve expired evidence without replaying uncertain input.
