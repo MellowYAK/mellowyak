@@ -1454,7 +1454,26 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     if visual and not req.get("provider") and not req.get("llama"):
         messages[1]["content"]=json.dumps(packet,ensure_ascii=False)
         messages[1]["images"]=visual.get("images") or [visual["data"]]
+    req.pop("_native_pending",None)
     plan_req=req
+    native_tools={}
+    native_meta={}
+    base_messages=list(messages)
+    if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
+        native_tools=rt.native_planning_tools(packet["tool_contracts"])
+        # Function schemas are supplied by the provider interface once.
+        messages[1]=dict(role="user",content=json.dumps({k:v for k,v in packet.items() if k!="tool_contracts"},ensure_ascii=False))
+        if visual:
+            messages[1]=dict(role="user",content=[dict(type="text",text=messages[1]["content"])]+
+                             [dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}) for data in (visual.get("images") or [visual["data"]])])
+        for exchange in req.get("_native_tool_history",[]):
+            messages.append(dict(role="assistant",content=None,tool_calls=[
+                dict(id=c["id"],type="function",function=dict(name=c["wire"],
+                    arguments=json.dumps(c["arguments"],ensure_ascii=False))) for c in exchange]))
+            messages.extend(dict(role="tool",tool_call_id=c["id"],content=c["result"]) for c in exchange)
+        messages[0]=dict(role="system",content=messages[0]["content"]+
+            " Use the provided functions for tool actions. For a final answer or clarification return the specified JSON response.")
+        plan_req=dict(req,_native_planning_tools=native_tools,_native_call_meta=native_meta)
     stream_rejection=[None]
     if stream_validate is not None and plan_req.get("provider")==3:
         stream_started=time.monotonic()
@@ -1474,7 +1493,7 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
         rt.diagnostic("model_wait",attempt=attempt+1)
         selected=packet.get("tool")
         native=selected if attempt==0 and isinstance(selected,dict) and "inputSchema" in selected and selected.get("name","").startswith("yak.") else None
-        mode=("structured_stream" if stream_validate is not None and plan_req.get("provider")==3 else
+        mode=("native_stream" if native_tools else "structured_stream" if stream_validate is not None and plan_req.get("provider")==3 else
               "native_tool" if native and plan_req.get("provider") else "structured")
         rt.diagnostic("model_execution",provider=plan_req.get("provider",0),execution_mode=mode,
                       definitions=bool(packet.get("tool") or packet.get("tool_contracts")))
@@ -1485,7 +1504,24 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
             rt.check_cancellation()
             if req["_planner"]["remaining"]<=0:raise rt.PlanningExpired()
             rt.diagnostic("stream_action_ready")
+            if native_meta:req["_native_pending"]=dict(native_meta,name=ready.action.get("name"))
             return ready.action
+        except rt.NativeToolProtocolError:
+            if not native_tools or attempt:raise
+            rt.diagnostic("native_format_unavailable",stage="planning")
+            req["_native_tools_unavailable"]=True
+            native_tools={}
+            native_meta.clear()
+            plan_req=dict(req)
+            messages=base_messages+[dict(role="user",content="Use the structured JSON action format for this response.")]
+            continue
+        except rt.ActionContractError as exc:
+            if attempt:raise
+            rt.contract_diagnostic(exc)
+            native_meta.clear()
+            messages.append(dict(role="user",content="Correct the rejected action using this schema feedback. "+rt.contract_feedback(exc)))
+            emit("toolStep",rt.tr("agent.route_retry"))
+            continue
         finally:
             if visual:rt.diagnostic("visual_inference",duration_ms=int((time.monotonic()-inference_started)*1000))
         rt.diagnostic("model_return",attempt=attempt+1)
@@ -1639,6 +1675,7 @@ def run_tools(req,choice):
     observations=[]
     # Per-request execution evidence survives compacting the observation window.
     ledger=[]
+    native_call_ids=set()
     uncertain=None
     catalog=rt.capabilities(req)
     def tool_contracts(extra=()):
@@ -1753,6 +1790,14 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=detail["arguments"])
+        pending=req.get("_native_pending")
+        if pending:
+            ids=[c["id"] for c in pending.get("calls",[])]
+            if pending.get("name")!=name or not ids or any(i in native_call_ids for i in ids):
+                rt.diagnostic("native_duplicate_rejected",stage="dispatch")
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                return
+            native_call_ids.update(ids)
         if name=="yak.browser_inspect":
             import re
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
@@ -1995,6 +2040,15 @@ def run_tools(req,choice):
             rt.execution_state(req,"agent","sharing_disabled",remaining=True,definitions=True)
             emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
+        pending=req.pop("_native_pending",None)
+        if pending and pending.get("name")==name:
+            exchange=[]
+            for index,c in enumerate(pending["calls"]):
+                response=(dict(observation=obs["id"],outcome=outcome,result=result[:4000]) if index==0 else
+                          dict(outcome="skipped",reason="state_requires_fresh_observation" if c["valid"] else "invalid_call"))
+                exchange.append(dict(id=c["id"],wire=c["wire"],arguments=c["arguments"],
+                                     result=json.dumps(response,ensure_ascii=False)))
+            req.setdefault("_native_tool_history",[]).append(exchange)
         observations.append(obs)
         if not failed:
             if observational:read_history.add(fingerprint)
@@ -2095,14 +2149,8 @@ def run_tools(req,choice):
             req["_discovered_tools"]=tuple(sorted(discovered))
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts)
-        if name=="yak.control_list" and not failed:
-            try:
-                available=json.loads(result).get("available_call")
-                if available:
-                    packet["available_call"]=available
-                    packet["instruction"]="This is a ready-to-use action for the uniquely observed control. Select it only if it advances the user's goal; otherwise choose another tool."
-                elif obs.get("feedback"):packet["instruction"]=obs["feedback"]
-            except (ValueError,TypeError):pass
+        if name=="yak.control_list" and not failed and obs.get("feedback"):
+            packet["instruction"]=obs["feedback"]
         if req.get("linkedWindow"):
             packet["linked_window"]=dict(target="linked",title=req.get("linkedTitle",""),
                                          process=req.get("lastTarget",""))

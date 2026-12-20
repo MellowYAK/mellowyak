@@ -91,6 +91,57 @@ class StreamActionReady(Exception):
 class StreamProtocolError(RuntimeError):
     """The provider stream could not be consumed safely."""
 
+class NativeToolProtocolError(StreamProtocolError):
+    """Native planning failed before any action was dispatched."""
+
+_native_support={}
+
+def native_planning_supported(req):
+    if req.get("provider")!=3:return False
+    model=req.get("model","")
+    if model not in _native_support:
+        supported=False
+        cache=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"native-tool-capabilities.json"
+        try:
+            saved=json.loads(cache.read_text(encoding="utf-8"))
+            entry=saved.get(model,{})
+            if 0<=time.time()-entry.get("time",0)<86400 and type(entry.get("supported")) is bool:
+                _native_support[model]=entry["supported"]
+                return entry["supported"]
+        except (OSError,ValueError,TypeError,AttributeError):pass
+        try:
+            check_cancellation()
+            with cancellable_model_open(urllib.request.Request("https://openrouter.ai/api/v1/models"),5) as response:
+                data=json.load(response)
+            entry=next((m for m in data.get("data",[]) if m.get("id")==model),{})
+            supported={"tools","tool_choice"}.issubset(set(entry.get("supported_parameters",[])))
+            if entry:
+                try:
+                    saved[model]=dict(time=time.time(),supported=supported)
+                except (NameError,TypeError):saved={model:dict(time=time.time(),supported=supported)}
+                try:
+                    cache.parent.mkdir(parents=True,exist_ok=True)
+                    temporary=cache.with_name(cache.name+"."+uuid.uuid4().hex+".tmp")
+                    temporary.write_text(json.dumps(saved),encoding="utf-8")
+                    os.replace(temporary,cache)
+                except OSError:pass
+        except InterruptedError:raise
+        except Exception:pass
+        _native_support[model]=supported
+    return _native_support[model]
+
+def native_planning_tools(contracts):
+    mapping={}
+    for contract in contracts:
+        name=contract["name"]
+        wire=name.replace(".","_")
+        if wire in mapping or len(wire)>64:raise NativeToolProtocolError("Tool name conflict")
+        schema=json.loads(json.dumps(contract["arguments_schema"]))
+        for field in schema.get("properties",{}).values():
+            if field.get("type")=="array":field.setdefault("items",{})
+        mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
+    return mapping
+
 class ActionContractError(ValueError):
     """A rejected action. Details contain schema metadata, never argument values."""
     def __init__(self,category,stage="arguments",item=None,missing=(),unexpected=(),field=None):
@@ -5463,12 +5514,6 @@ def ui_action(key,a,req):
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
-        if query and len(rows)==1:
-            row=rows[0]
-            operation=next((op for op in ("invoke","select","toggle","expand","collapse") if op in row["actions"]),None)
-            if operation and row.get("enabled"):
-                result["available_call"]=dict(name="yak.control_action",arguments=dict(
-                    target=window_target,ref=row["ref"],operation=operation))
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
                    length=len(json.dumps(result,ensure_ascii=False)))
@@ -8676,6 +8721,9 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
     done=False
     last=0
     count=0
+    native=(req or {}).get("_native_planning_tools") or {}
+    calls={}
+    finish=None
     parser=StreamRecordParser(action_record) if action_record is not None else None
     for data in stream_events(response):
         check_cancellation()
@@ -8706,10 +8754,24 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
             choice=choices[0] if choices and isinstance(choices[0],dict) else {}
             change=choice.get("delta") or {}
             delta=change.get("content") if isinstance(change,dict) else None
-            if choice.get("finish_reason") in ("stop","tool_calls","function_call"):done=True
+            if native and isinstance(change,dict):
+                for part in change.get("tool_calls") or []:
+                    index=part.get("index")
+                    if type(index) is not int or not 0<=index<8:raise NativeToolProtocolError("Invalid call index")
+                    row=calls.setdefault(index,dict(id="",name="",arguments=""))
+                    fn=part.get("function") or {}
+                    for field,value in (("id",part.get("id")),("name",fn.get("name")),("arguments",fn.get("arguments"))):
+                        if value is not None:
+                            if not isinstance(value,str):raise NativeToolProtocolError("Invalid call fragment")
+                            row[field]+=value
+                    if len(row["id"])>256 or len(row["name"])>64 or len(row["arguments"])>32768:
+                        raise NativeToolProtocolError("Call exceeds limits")
+            if choice.get("finish_reason") in ("stop","tool_calls","function_call"):
+                finish=choice["finish_reason"]
+                done=True
         if isinstance(delta,str) and delta:
             parts.append(delta)
-            if parser is not None:
+            if parser is not None and not native:
                 try:parser.feed(delta)
                 except StreamActionReady:
                     diagnostic("stream_record_ready",event_count=count,length=sum(map(len,parts)))
@@ -8724,7 +8786,42 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
     if not done:
         diagnostic("stream_parse_failure",stage="missing_terminal",event_count=count)
         raise StreamProtocolError("Provider stream ended early")
-    if parser is not None:parser.finish()
+    if native and calls:
+        import re
+        if finish!="tool_calls" or sorted(calls)!=list(range(len(calls))):
+            raise NativeToolProtocolError("Incomplete calls")
+        ordered=[]
+        for index in sorted(calls):
+            call=calls[index]
+            if not call["id"] or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",call["name"]) or any(x["id"]==call["id"] for x in ordered):
+                raise NativeToolProtocolError("Invalid call identity")
+            try:arguments=json.loads(call["arguments"])
+            except (ValueError,TypeError) as exc:raise NativeToolProtocolError("Invalid call arguments") from exc
+            if not isinstance(arguments,dict):raise NativeToolProtocolError("Invalid argument object")
+            entry=native.get(call["name"])
+            valid=bool(entry)
+            if valid:
+                try:validate_args(dict(name=entry["name"],inputSchema=entry["schema"]),arguments)
+                except (ValueError,TypeError,KeyError):valid=False
+            ordered.append(dict(id=call["id"],wire=call["name"],arguments=arguments,valid=valid))
+        if not ordered[0]["valid"]:raise NativeToolProtocolError("Invalid first call")
+        call=ordered[0]
+        arguments=call["arguments"]
+        meta=(req or {}).get("_native_call_meta")
+        if meta is not None:meta.update(id=call["id"],wire=call["wire"],arguments=arguments,calls=ordered)
+        if action_record is not None:
+            try:action_record(dict(name=native[call["wire"]]["name"],arguments=arguments))
+            except StreamActionReady:
+                report_usage(usage,None,req)
+                diagnostic("native_call_ready",event_count=count)
+                raise
+    if parser is not None:
+        if native and not calls:
+            try:parser.feed("".join(parts))
+            except StreamActionReady:
+                report_usage(usage,None,req)
+                raise
+        parser.finish()
     report_usage(usage,emit,req)
     diagnostic("stream_complete",event_count=count,length=sum(map(len,parts)))
     return "".join(parts).strip()
@@ -8795,6 +8892,13 @@ def cloud(req,messages,emit=None):
     else:
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
+    planning_tools=req.get("_native_planning_tools") or {}
+    if planning_tools and provider==3:
+        body.pop("response_format",None)
+        body["tools"]=[dict(type="function",function=dict(name=wire,description=entry["description"],
+                                                          parameters=entry["schema"]))
+                       for wire,entry in planning_tools.items()]
+        body.update(tool_choice="auto",parallel_tool_calls=False)
     schema=req.get("_selected_schema")
     if schema and not emit and action_record is None:
         # One already-selected tool. The provider has no direct execution channel.
@@ -8839,6 +8943,9 @@ def cloud(req,messages,emit=None):
         obj,streamed=fetch()
     except HTTPError as exc:
         trace("error",{"where":"model_http","status":exc.code})
+        if planning_tools and exc.code in (400,422):
+            diagnostic("native_format_unavailable",status=exc.code)
+            raise NativeToolProtocolError("Native tool format unavailable") from exc
         if schema and exc.code in (400,404,422) and "tools" in body:
             diagnostic("native_format_unavailable",status=exc.code)
             return cloud({k:v for k,v in req.items() if k!="_selected_schema"},messages)
