@@ -3170,7 +3170,7 @@ def target_window_observe(a,req):
         binding=record["binding"]
     else:
         target=host.resolve_target(req,a["target"])
-        if not target:raise ValueError("Target unavailable or ambiguous")
+        if not target:raise NativeExecutionError("target_unavailable","window_observe")
         binding=target[4]
     host.check_identity(binding)
     hwnd=binding[0]

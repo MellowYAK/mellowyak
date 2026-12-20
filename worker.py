@@ -1527,9 +1527,9 @@ def compact_observations(req,observations):
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category","")
-    if name=="yak.window_focus" and category=="target_unavailable":
+    if name in ("yak.window_focus","yak.target_window_observe") and category=="target_unavailable":
         return dict(status="window_changed",next_observation=dict(name="yak.list_windows",arguments={}),
-                    instruction="Refresh the window identity before requesting focus.")
+                    instruction="Select the intended exact window from the fresh inventory. Use its returned target reference before requesting focus or observation.")
     if name=="yak.app_open" and category in ("application_changed","application_discovery_required"):
         req.get("_app_discoveries",{}).pop(str(args.get("name","")).casefold(),None)
         return dict(status="refresh_application",next_observation=dict(name="yak.app_find",arguments={"name":args["name"]}),
