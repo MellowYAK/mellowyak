@@ -688,6 +688,28 @@ def session_context(req):
     except (OSError,sqlite3.Error,ValueError):
         return []
 
+def usage_summary(conv):
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"usage-metrics.sqlite3"
+    if not path.is_file():return dict(available=False)
+    try:
+        with sqlite3.connect(path,timeout=3) as c:
+            rows=c.execute("SELECT kind,metadata FROM events WHERE conversation=? ORDER BY stamp",(conv,)).fetchall()
+    except sqlite3.Error:
+        return dict(available=False)
+    groups={}
+    for kind,raw in rows:
+        if kind!="usage":continue
+        try:item=json.loads(raw)
+        except (TypeError,ValueError):continue
+        key=(str(item.get("provider","unknown")),str(item.get("phase","unknown")))
+        group=groups.setdefault(key,dict(provider=key[0],phase=key[1],calls=0,input_tokens=0,output_tokens=0,cost_usd=0.0,input_missing=0,output_missing=0,cost_missing=0))
+        group["calls"]+=1
+        for source,missing in (("input_tokens","input_missing"),("output_tokens","output_missing"),("cost_usd","cost_missing")):
+            value=item.get(source)
+            if type(value) in (int,float) and value>=0:group[source]+=value
+            else:group[missing]+=1
+    return dict(available=True,groups=list(groups.values()),note="Totals include only reported values; missing counts are not zero-cost calls.")
+
 def support_zip(conv,path):
     """Construct a technical report without reading conversation payloads."""
     import datetime,zipfile,collections,platform
@@ -806,6 +828,7 @@ def support_zip(conv,path):
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
         z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.57.1",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
+        z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
 
 def export_conversation(req):
