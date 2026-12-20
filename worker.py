@@ -2003,7 +2003,7 @@ def run_tools(req,choice):
                 rows.extend(data.get("items",[]))
                 if len(rows)<data.get("total",0) and data.get("items"):
                     choice=dict(name="yak.control_list",arguments=dict(target=call["arguments"]["target"],limit=20,offset=len(rows)))
-                    forced={}
+                    forced=None
                     continue
                 candidates=[(i,r) for i,r in enumerate(rows) if r.get("role") in ("Edit","Document") and
                             r.get("enabled") is True and r.get("value") in ("","\r\n","\n")]

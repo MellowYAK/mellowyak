@@ -3696,14 +3696,25 @@ def desktop_click(a,req):
 def click_observed_control(item,binding,req):
     # Bind the UIA control to the existing physical pointer dispatcher.
     import __main__ as host,win32gui
+    from pywinauto.uia_defines import IUIA
+    from pywinauto import Desktop
     host.check_identity(binding)
     if win32gui.GetForegroundWindow()!=binding[0]:raise InterruptedError("Foreground changed")
     rect=item.rectangle()
     point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])
-    if not record or record["binding"]!=binding or record["rid"]!=tuple(item.element_info.element.GetRuntimeId()):
+    if not record or record["binding"]!=binding:
         raise InterruptedError("Control is obscured")
+    hit=Desktop(backend="uia").from_point(*point).element_info.element
+    expected=tuple(item.element_info.element.GetRuntimeId())
+    walker=IUIA().iuia.ControlViewWalker
+    for _ in range(8):
+        if not hit:break
+        if tuple(hit.GetRuntimeId())==expected:break
+        hit=walker.GetParentElement(hit)
+    else:hit=None
+    if not hit:raise InterruptedError("Control is obscured")
     return desktop_click(dict(ref=observed["ref"]),req)
 
 @serialized_input
@@ -5072,11 +5083,11 @@ def ui_action(key,a,req):
         if req.get("active"):
             click_observed_control(item,binding,req)
         else:item.iface_invoke.Invoke()
-    elif op=="fill" and role in ("Edit","Document") and item.iface_value.CurrentValue=="" and a["text"].isprintable() and len(a["text"])<=2000:
+    elif op=="fill" and role in ("Edit","Document") and host.read_control(item,2001) in ("","\r\n","\n") and a["text"].isprintable() and len(a["text"])<=2000:
         if req.get("active"):
             click_observed_control(item,binding,req)
             type_into_observed_control(item,binding,a["text"],req)
-        else:item.iface_value.SetValue(a["text"])
+        else:host.value_writer(item)(a["text"])
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
         item.iface_selection_item.Select()
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
@@ -5097,7 +5108,7 @@ def ui_action(key,a,req):
             if inspect()[1]!=rows:
                 return dict(dispatched=True,changed=True,verified=False,requires_inspection=True)
         elif op=="fill":
-            if item.iface_value.CurrentValue==a["text"]:
+            if host.read_control(item,2001) in (a["text"],a["text"]+"\r\n",a["text"]+"\n"):
                 return dict(verified=True,characters=len(a["text"]))
         elif op=="select":
             if item.iface_selection_item.CurrentIsSelected:
