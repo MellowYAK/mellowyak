@@ -569,7 +569,7 @@ sealed partial class Yak : Window {
     }
     Yak() {
         Title=L("app.name"); WindowStyle=WindowStyle.None; AllowsTransparency=true; Background=Brushes.Transparent;
-        ShowActivated=false; ShowInTaskbar=false; Topmost=true; ResizeMode=ResizeMode.NoResize;
+        ShowActivated=false; ShowInTaskbar=true; Topmost=true; ResizeMode=ResizeMode.NoResize;
         SizeToContent=SizeToContent.WidthAndHeight; FontFamily=new FontFamily("Segoe UI"); FontSize=14;
         Atlas("motion.png",4,0); Atlas("mascot.png",2,16); SettingsAtlas(); DesktopYakAtlas();
         voice.SelectedValuePath="Id";

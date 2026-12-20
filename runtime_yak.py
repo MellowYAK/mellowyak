@@ -7328,6 +7328,9 @@ def mcp(req,method,params,emit,read):
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     if not call and name[4:] in NATIVE:
         review=risk!="read" or name in {"yak.update_history","yak.portable_manifest","yak.directory_rank"} or name[4:].startswith(("context_","conversation_","project_")) or name in ("yak.browser_frames","yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
+        if name=="yak.control_list" and req.get("_direct_desktop_text") and decision=="allow":
+            # This bounded read stays local to the literal request.
+            review=False
     browser_preview=None
     if review and not call and name[4:] in NATIVE:
         try:browser_preview=native_preview(name,args,req)
@@ -7371,10 +7374,10 @@ def mcp(req,method,params,emit,read):
         routine_desktop=(name in {"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus",
                                   "yak.window_new_document","yak.control_action","yak.surface_input",
                                   "yak.desktop_click","yak.pointer_move"} and
-                         decision=="ask" and risk not in policy_read())
+                         decision=="ask" and policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
-                                             and decision=="ask" and risk not in policy_read())
-        if name=="yak.browser_click" and isinstance(browser_preview,dict) and decision=="ask" and risk not in policy_read():
+                                             and decision=="ask" and policy_read().get(risk) in (None,"allow"))
+        if name=="yak.browser_click" and isinstance(browser_preview,dict) and decision=="ask" and policy_read().get(risk) in (None,"allow"):
             control=browser_preview.get("control") or {}
             from urllib.parse import urlsplit,urljoin
             href=urljoin(browser_preview.get("url",""),control.get("href") or "")

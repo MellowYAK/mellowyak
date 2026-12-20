@@ -1910,7 +1910,7 @@ def run_tools(req,choice):
             emit("observation",req["_last_progress"] if "\n" in req["_last_progress"] else summary)
         rt.trace("observation",obs,share)
         rt.trace("task_state",dict(goal=req["goal"],status="observed",step=index+1,tool=name,failed=failed),True)
-        if not share:
+        if not share and not direct:
             rt.execution_state(req,"agent","sharing_disabled",remaining=True,definitions=True)
             emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
@@ -1963,7 +1963,8 @@ def run_tools(req,choice):
                 receipt=req.get("_native_receipt") or {}
                 target=receipt.get("observation_target")
                 if target:
-                    check=("yak.control_list" if direct and receipt.get("foreground") else "yak.surface_observe" if receipt.get("foreground") else "yak.window_present",{"target":target})
+                    check=("yak.control_list" if direct and receipt.get("foreground") else "yak.surface_observe" if receipt.get("foreground") else "yak.window_present",
+                           dict(target=target,limit=20) if direct and receipt.get("foreground") else {"target":target})
                     a=dict(a,_expected_hwnd=receipt.get("hwnd"))
                 else:
                     check=("yak.list_windows",{})
@@ -1973,7 +1974,7 @@ def run_tools(req,choice):
                 check=("yak.target_window_observe",{"target":"foreground"})
                 a=dict(a,_expected_hwnd=a["handle"])
             elif name in ("yak.control_action","yak.window_new_document"):
-                check=("yak.control_list",{"target":a["target"],"limit":20})
+                check=("yak.control_list",dict(target=a["target"],limit=20,offset=direct.get("offset",0) if direct else 0))
             elif name in ("yak.browser_click","yak.browser_fill","yak.browser_select_option","yak.browser_navigate","yak.browser_scroll","yak.browser_history"):
                 check=("yak.browser_inspect",{})
             if name in ("yak.surface_input","yak.desktop_click","yak.window_present","yak.pointer_move"):
@@ -1998,14 +1999,23 @@ def run_tools(req,choice):
                 choice=dict(name="yak.app_open",arguments=found_app)
                 continue
             if name=="yak.control_list" and direct["phase"]=="open":
-                candidates=[r for r in data.get("items",[]) if r.get("role") in ("Edit","Document") and
-                            r.get("enabled") is True and r.get("value")==""]
-                if len(candidates)==1 and data.get("total",0)<=len(data.get("items",[])):
+                rows=direct.setdefault("rows",[])
+                rows.extend(data.get("items",[]))
+                if len(rows)<data.get("total",0) and data.get("items"):
+                    choice=dict(name="yak.control_list",arguments=dict(target=call["arguments"]["target"],limit=20,offset=len(rows)))
+                    forced={}
+                    continue
+                candidates=[(i,r) for i,r in enumerate(rows) if r.get("role") in ("Edit","Document") and
+                            r.get("enabled") is True and r.get("value") in ("","\r\n","\n")]
+                if len(candidates)==1:
+                    i,candidate=candidates[0]
+                    direct["offset"]=(i//20)*20
                     direct["phase"]="fill"
                     choice=dict(name="yak.control_action",arguments=dict(target=call["arguments"]["target"],
-                                ref=candidates[0]["ref"],operation="fill",text=direct["text"]))
+                                ref=candidate["ref"],operation="fill",text=direct["text"]))
                     continue
-                direct=None
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                return
             elif name=="yak.control_list" and direct["phase"]=="fill":
                 if any(r.get("role") in ("Edit","Document") and r.get("value")==direct["text"] for r in data.get("items",[])):
                     rt.diagnostic("visual_verification",verified=True)
