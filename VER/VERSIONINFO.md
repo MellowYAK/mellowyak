@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 118 · Model usage instrumentation foundation
+
+Goal: begin measuring visual and model usage for future cost and latency improvements, independent of a particular provider. Base: alpha.117, 626a6468. runtime_yak.py records provider-reported input/output tokens and cost when supplied for non-streaming as well as streaming cloud calls, marks visual versus other requests, and records sanitized cloud model and reported upstream provider when available. Existing operation spans provide durations. worker.py records visual capture scope, input and sent image dimensions and encoded byte count without storing pixels, prompts or coordinates in these metadata events. Existing visual requests send a current reduced JPEG, and subsequent planning receives textual observations rather than prior images.
+
+This is instrumentation foundation, not the complete requested configurable optimization and accounting system: per-conversation totals, reliable streaming upstream attribution, complete local token/model accounting, retained originals, configurable budgets and automatic cost comparisons remain open. Provider costs and token counts can be absent; do not treat missing data as zero or estimate it as fact. Existing local logs expire after 14 days. Functional, visual and synthetic tests were not requested. Build/push, installation and owner acceptance are separate; see delivery. Next: implement durable private usage aggregation and configurable observation strategy without retaining sensitive screenshots by default.
+
+
 ## Alpha 117 · Optional repeated visual checkpoints
 
 Goal: begin general, user-controlled visual reinforcement throughout desktop tasks, including visible obstacles and ambiguous choices. Base: alpha.116, 2719a7ca. Interaction.cs adds a per-user saved visual-assistance switch, enabled by default unless the user turns it off, in bridge settings; cloud confirmation describes image sharing. Companion.cs passes the setting. languages.txt provides localized labels and unavailable feedback.

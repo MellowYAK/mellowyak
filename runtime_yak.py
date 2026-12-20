@@ -6343,7 +6343,7 @@ def catalog(req):
 
 
 @measured("stream_reply")
-def stream_reply(response,provider,emit):
+def stream_reply(response,provider,emit,req=None):
     # Never repeat a paid request after receiving a partial response.
     parts=[]
     usage={}
@@ -6384,21 +6384,26 @@ def stream_reply(response,provider,emit):
                 last=time.monotonic()
     if not done:
         raise ValueError()
-    report_usage(usage,emit)
+    report_usage(usage,emit,req)
     return "".join(parts).strip()
 
 
-def report_usage(u,emit):
+def report_usage(u,emit,req=None):
     if isinstance(u,dict):
-        diagnostic("usage",input_tokens=u.get("prompt_tokens",u.get("input_tokens")),output_tokens=u.get("completion_tokens",u.get("output_tokens")))
-    if u:
+        cost=u.get("cost")
+        diagnostic("usage",input_tokens=u.get("prompt_tokens",u.get("input_tokens")),output_tokens=u.get("completion_tokens",u.get("output_tokens")),cost_usd=cost if type(cost) in (int,float) else None,provider=(req or {}).get("provider"),phase=(req or {}).get("_usage_phase","chat"))
+    if u and emit:
         emit("usage",tr("chat.usage",u.get("prompt_tokens",u.get("input_tokens","?")),
             u.get("completion_tokens",u.get("output_tokens","?")),u.get("cost",tr("chat.unknown"))))
 
 
 @measured("cloud")
 def cloud(req,messages,emit=None):
+    import re
     provider=req["provider"]
+    model=req.get("model","")
+    safe_model=model if isinstance(model,str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}",model) and not model.startswith(("/",".")) else None
+    diagnostic("model_route",provider=provider,model=safe_model,phase=req.get("_usage_phase","chat"))
     endpoint={1:"https://api.openai.com/v1/chat/completions",
               2:"https://api.anthropic.com/v1/messages",
               3:"https://openrouter.ai/api/v1/chat/completions",
@@ -6450,7 +6455,7 @@ def cloud(req,messages,emit=None):
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
         with http.open(post,timeout=model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
             if emit and response.headers.get_content_type()!="application/json":
-                result=stream_reply(response,provider,emit)
+                result=stream_reply(response,provider,emit,req)
                 trace("model_response",{"status":response.status,"stream_text":result})
                 return result,True
             obj=json.loads(response.read(4194304))
@@ -6475,8 +6480,10 @@ def cloud(req,messages,emit=None):
         obj,streamed=fetch()
     if streamed:
         return obj
-    if emit:
-        report_usage(obj.get("usage"),emit)
+    route=obj.get("provider")
+    if isinstance(route,str) and re.fullmatch(r"[A-Za-z0-9_. /-]{1,100}",route):
+        diagnostic("model_served",provider=provider,model=safe_model,upstream_provider=route,phase=req.get("_usage_phase","chat"))
+    report_usage(obj.get("usage"),emit,req)
     if schema:
         calls=([p for p in obj["content"] if p["type"]=="tool_use"] if provider==2 else
                [v["function"] for v in obj["choices"][0]["message"].get("tool_calls") or []])
