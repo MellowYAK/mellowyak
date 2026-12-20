@@ -2130,7 +2130,8 @@ def run_tools(req,choice):
             return
         req.pop("_native_pending",None)
         if batch_current is not None:
-            batch_current["result"]=json.dumps(dict(observation=obs["id"],outcome=outcome,result=result[:4000]),ensure_ascii=False)
+            limit=12000 if name=="yak.control_list" else 4000
+            batch_current["result"]=json.dumps(dict(observation=obs["id"],outcome=outcome,result=result[:limit]),ensure_ascii=False)
             if failed or rt.tool_risk(name)!="read":
                 for c in batch_queue:
                     c["result"]=json.dumps(dict(outcome="skipped",reason="state_requires_fresh_observation" if c["valid"] else "invalid_call"))

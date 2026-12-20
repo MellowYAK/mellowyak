@@ -5498,15 +5498,11 @@ def ui_action(key,a,req):
             if row.get("focused"):out["focused"]=True
             if not row.get("enabled"):out["enabled"]=False
             if row.get("editable"):out["editable"]=row["editable"]
-            if row.get("parent"):out["parent"]=row["parent"]
-            out["depth"]=row.get("depth",0)
-            operation=next((op for op in ("invoke","select","toggle","expand","collapse") if op in row["actions"]),None)
-            if operation and row.get("enabled"):
-                out["call"]=dict(name="yak.control_action",arguments=dict(
-                    target=window_target,ref=row["ref"],operation=operation))
+            if row.get("parent") and row["role"] in ("ListItem","TabItem","TreeItem","MenuItem"):
+                out["parent"]=row["parent"]
             return out
         window_target=a["target"] if a["target"].startswith("window:") else bind_observation_window(binding,req)
-        while end>start+1 and len(json.dumps([compact(r) for r in rows[start:end]],ensure_ascii=False))>3400:
+        while end>start+1 and len(json.dumps([compact(r) for r in rows[start:end]],ensure_ascii=False))>10000:
             end-=1
         for row in rows[start:end]:
             item,scope_binding=valid[row["ref"]]
