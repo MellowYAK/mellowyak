@@ -2236,6 +2236,7 @@ EXTRA={
  "service_bundle_control":("system","Start, stop or restart a named configured service group and inspect status.","bundle* operation* target"),
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
+ "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed frame and hit-test still match; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
  "update_history":("read","Show portable switch checkpoint status and pending task notes without executing them.",""),
  "driver_packages":("read","Inspect Windows driver store using PnPUtil.",""),
@@ -3375,7 +3376,22 @@ def visual_region(a,req):
     rect=frame["rect"]
     point=(rect[0]+x,rect[1]+y)
     if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=frame["hwnd"]:return dict(found=False,occluded=True)
-    return dict(found=True,frame=frame["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",requires_inspection=True)
+    token=uuid.uuid4().hex
+    targets=req.setdefault("_visual_targets",{})
+    targets.clear()
+    targets[token]=dict(target=a["target"],frame=frame["frame"],binding=binding,rect=rect,x=x,y=y,expires=time.monotonic()+120)
+    return dict(found=True,ref=token,frame=frame["frame"],x=x,y=y,description=str(obj.get("description",""))[:500],source="vision_candidate",requires_inspection=True,expires_seconds=120)
+
+def visual_target(a,req):
+    import __main__ as host,win32gui
+    target=req.get("_visual_targets",{}).get(a["ref"])
+    if not target or time.monotonic()>target["expires"]:raise ValueError("Visual target expired")
+    host.check_identity(target["binding"])
+    info,binding=surface({"target":target["target"]},req)
+    if binding!=target["binding"] or info["frame"]!=target["frame"] or info["rect"]!=target["rect"]:raise ValueError("Visual target changed")
+    point=(info["rect"][0]+target["x"],info["rect"][1]+target["y"])
+    if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=info["hwnd"]:raise ValueError("Visual target occluded")
+    return dict(target=target["target"],frame=info["frame"],x=target["x"],y=target["y"],screen=list(point),source="vision_candidate",requires_user_instruction=True)
 
 @measured("verify_native")
 def verify_native(key,a,row):
@@ -3411,6 +3427,7 @@ def verify_native(key,a,row):
 
 def extra_call(key,a,req):
     if key=="surface_visual_observe":return visual_region(a,req)
+    if key=="surface_visual_target":return visual_target(a,req)
     if key=="interaction_capabilities":
         import __main__ as host,win32gui
         host.session_gate()
@@ -6104,7 +6121,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    observe_only={"yak.surface_locate","yak.surface_visual_observe","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
+    observe_only={"yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.surface_observe","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)

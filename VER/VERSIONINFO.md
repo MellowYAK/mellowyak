@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 139 · Recheck visual target binding
+
+Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md with session-scoped visual target binding. Base: alpha.138, bdf1c3a7. runtime_yak.py assigns a short-lived reference to a visual candidate and adds surface_visual_target to recheck the window identity, exact frame, geometry, expiration and hit test before returning candidate coordinates. It performs no click and does not turn a model proposal into user authorization. worker.py explains this contract to the planner.
+
+Stage 1 remains incomplete: exact-frame freshness may fail on dynamic screens, modal and visual-only observation is not universally available, managed and ordinary browser coverage differ, and recognition can be incorrect. The owner has requested no functional, synthetic or visual tests. Build/publication, installation and owner acceptance are separate. Next: finish general observation and binding before beginning pending user-response state.
+
+
 ## Alpha 138 · Visual target observation foundation
 
 Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md for ordinary applications and browsers where UI Automation cannot describe a visible target. Base: alpha.137, 0ece42b2. runtime_yak.py adds surface_visual_observe: under the saved visual-assistance and sharing settings it supplies a fresh selected-window image to the configured vision provider, receives a bounded candidate box and description, converts its coordinates locally, checks window identity, exact frame freshness and hit testing, and returns a candidate without performing an action. worker.py exposes the route to the planner. The source image is processed in memory for this call.
