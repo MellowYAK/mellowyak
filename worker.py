@@ -1138,6 +1138,10 @@ def resolve_target(req,hint):
     import re
     session_gate()
     selection=str(hint or "").strip()
+    if selection in {"linked","previous","current"} and req.get("_linked_observation_target"):
+        # Reuse the verified binding directly. Inventory can omit a hosted
+        # window transiently even while its exact identity remains valid.
+        return resolve_target(req,req["_linked_observation_target"])
     if selection.startswith("window:"):
         import win32gui,win32process
         record=req.get("_observed_windows",{}).get(selection)
@@ -1182,7 +1186,7 @@ def bind_launched_window(req,receipt):
         if target:
             binding=target[4]
             req.update(linkedWindow=target[0],linkedPid=binding[1][0],linkedStamp=binding[1][1],
-                       linkedTitle=target[2],lastTarget=target[3])
+                       linkedTitle=target[2],lastTarget=target[3],_linked_observation_target=token)
             emit("bindTarget",target[3],str(target[0]))
             return
     pid=receipt.get("window_pid") or receipt.get("pid")
@@ -1199,7 +1203,8 @@ def bind_launched_window(req,receipt):
         if len(matches)==1:
             hwnd,binding,title=matches[0]
             process=Path((binding[3] or binding[1])[2]).stem
-            req.update(linkedWindow=hwnd,linkedPid=binding[1][0],linkedStamp=binding[1][1],linkedTitle=title,lastTarget=process)
+            req.update(linkedWindow=hwnd,linkedPid=binding[1][0],linkedStamp=binding[1][1],linkedTitle=title,lastTarget=process,
+                       _linked_observation_target=rt.bind_observation_window(binding,req))
             emit("bindTarget",process,str(hwnd))
             return
         if len(matches)>1:return
