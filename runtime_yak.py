@@ -2422,7 +2422,7 @@ NATIVE={
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
- "control_list":("read","Get live UI Automation controls for a window. Optionally filter by visible label or automation ID using query. Use next_offset to continue when present; do not repeat a page.","target* query offset:i limit:i"),
+ "control_list":("read","Get live UI Automation controls in tree order. Filter by label, role or automation ID with query. Optionally scope to a returned container ref. Use next_offset to continue.","target* query scope offset:i limit:i"),
  "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text"),
  "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
@@ -5352,10 +5352,10 @@ def ui_action(key,a,req):
         with path.open("xb") as out:
             out.write(data)
         return dict(path=path.name,sha256=file_digest(path),bytes=len(data))
-    def inspect():
+    def inspect(subtree=None):
         host.check_identity(binding)
         window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
-        scopes=[(binding,window)]
+        scopes=[subtree] if subtree else [(binding,window)]
         # Menus often live in separate native windows and obscure the parent.
         # Include only visible menus owned by this verified window.
         import win32gui
@@ -5368,7 +5368,7 @@ def ui_action(key,a,req):
             except Exception:
                 pass
             return True
-        win32gui.EnumWindows(collect_menu,None)
+        if not subtree:win32gui.EnumWindows(collect_menu,None)
         host.check_identity(binding)
         valid={}
         summary=[]
@@ -5377,7 +5377,7 @@ def ui_action(key,a,req):
             refs,rows=host.observe(root,1)
             for ref,role,label,value,meta in rows:
                 item,_,_,rid=refs[ref]
-                token=hashlib.sha256(repr((scope,rid,role,label,value,meta)).encode()).hexdigest()[:24]
+                token=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
                 valid[token]=(item,scope)
                 actions=({"Edit":["fill","replace","append"],"Document":["fill","replace","append"],
                           "Button":["invoke"],"Hyperlink":["invoke"],"MenuItem":["invoke","expand","collapse"],
@@ -5397,21 +5397,27 @@ def ui_action(key,a,req):
                 summary.append(dict(ref=token,role=role,label=label,value=value,actions=actions,
                                     focused=focused,editable=editable,**meta))
         return valid,summary
+    def state_digest(items):
+        state=[(r["ref"],r["role"],r["label"],r["value"],r["focused"],r["enabled"]) for r in items]
+        return hashlib.sha256(json.dumps(state,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:16]
     inspection_started=time.monotonic()
     valid,rows=inspect()
+    refs=req.setdefault("_uia_control_refs",{})
+    if key=="control_list" and a.get("scope"):
+        ref=a["scope"]
+        if ref not in valid:raise ValueError("Container reference is stale; refresh the control list")
+        item,scope_binding=valid[ref]
+        valid,rows=inspect((scope_binding,item))
     if key=="control_list":
         n=native_limit(a,20,20)
         start=a.get("offset",0)
         # Put actionable controls and documents before structural UIA nodes.
-        priority={"Document":0,"Edit":0,"MenuItem":1,"TabItem":2,"ListItem":2,"RadioButton":2,
-                  "CheckBox":2,"Button":3,"Hyperlink":3,"ComboBox":3,"TreeItem":4}
         query=a.get("query","").strip().casefold()
         if query:
             rows=[row for row in rows if any(query in str(row.get(field,"")).casefold()
                                              for field in ("label","automationId","role"))]
-        rows.sort(key=lambda row:(not row["enabled"],
-                                  0 if not query or row["label"].casefold()==query or row.get("automationId","").casefold()==query else 1,
-                                  priority.get(row["role"],9)))
+        else:
+            rows=[row for row in rows if row["actions"] or row["role"]=="Text" or row.get("focused")]
         end=min(start+n,len(rows))
         # Keep the full internal descriptors for validation. The model needs
         # concise, actionable references, with optional properties only when useful.
@@ -5422,16 +5428,48 @@ def ui_action(key,a,req):
             if row.get("focused"):out["focused"]=True
             if not row.get("enabled"):out["enabled"]=False
             if row.get("editable"):out["editable"]=row["editable"]
+            if row.get("parent"):out["parent"]=row["parent"]
+            out["depth"]=row.get("depth",0)
             return out
-        result=dict(items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None)
+        for row in rows[start:end]:
+            item,scope_binding=valid[row["ref"]]
+            refs[row["ref"]]=(item,scope_binding,binding,row)
+        while len(refs)>600:refs.pop(next(iter(refs)))
+        result=dict(items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
+                    focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
                    length=len(json.dumps(result,ensure_ascii=False)))
         return result
     ref=a["ref"]
+    row=next((r for r in rows if r["ref"]==ref),None)
     if ref not in valid:
-        raise ValueError("Control reference is stale; refresh the target's control list before acting")
-    row=next(r for r in rows if r["ref"]==ref)
+        saved=refs.get(ref)
+        if not saved or saved[2]!=binding:
+            raise ValueError("Control reference is stale; refresh the control list")
+        item,scope_binding,_,row=saved
+        host.check_identity(scope_binding)
+        try:
+            el=item.element_info.element
+            rid=tuple(el.GetRuntimeId())
+            token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
+            if token!=ref or el.CurrentName!=row["label"]:raise ValueError("Control changed")
+            valid[ref]=(item,scope_binding)
+        except Exception as exc:
+            parent=row.get("parent")
+            candidates=[r for r in rows if parent and r.get("parent")==parent
+                        and r["role"]==row["role"] and r["label"]==row["label"]
+                        and valid[r["ref"]][1]==scope_binding]
+            aid=row.get("automationId")
+            exact=[r for r in candidates if aid and r.get("automationId")==aid]
+            matches=exact if exact else candidates
+            if len(matches)!=1:
+                category="ambiguous" if len(matches)>1 else "stale"
+                raise ValueError("Control reference is "+category+"; refresh the control list") from exc
+            row=matches[0]
+            item,scope_binding=valid[row["ref"]]
+            valid[ref]=(item,scope_binding)
+    if row is None:raise ValueError("Control reference is stale; refresh the control list")
     if key=="control_preview":
         return dict(window=target[:3],role=row["role"],label=row["label"])
     item,control_binding=valid[ref]
@@ -5504,8 +5542,15 @@ def ui_action(key,a,req):
         time.sleep(.15)
         host.check_identity(binding)
         if op=="invoke":
-            if inspect()[1]!=rows:
-                return dict(dispatched=True,changed=True,verified=False,requires_inspection=True)
+            after=inspect()[1]
+            before_state,after_state=state_digest(rows),state_digest(after)
+            if before_state!=after_state:
+                old={r["ref"]:(r["value"],r["focused"]) for r in rows}
+                changes=[{k:r[k] for k in ("ref","role","label","value","focused")}
+                         for r in after if r["ref"] not in old or old[r["ref"]]!=(r["value"],r["focused"])]
+                return dict(dispatched=True,changed=True,verified=False,requires_inspection=True,
+                            status="dispatched_unverified",state_before=before_state,state_after=after_state,
+                            changes=changes[:8],more_changes=max(0,len(changes)-8))
         elif op in ("fill","replace","append"):
             actual=host.read_control(item,2001)
             if isinstance(actual,str) and actual.replace("\r\n","\n").rstrip("\n")==expected.replace("\r\n","\n").rstrip("\n"):
@@ -5521,7 +5566,10 @@ def ui_action(key,a,req):
                 return dict(verified=True,expanded=op=="expand")
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
             return dict(verified=True,position=scroll.CurrentVerticalScrollPercent)
-    return dict(dispatched=True,verified=False,requires_inspection=True)
+    result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
+    if op=="invoke":
+        result.update(state_before=state_digest(rows),state_after=state_digest(after),changed=False)
+    return result
 
 
 @measured("native_preview")

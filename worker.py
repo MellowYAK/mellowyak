@@ -231,13 +231,13 @@ def observe(window, revision):
     walker=automation.ControlViewWalker
     root=window.element_info.element.BuildUpdatedCache(req)
     refs,nodes={},[]
-    queue=deque([(root,0)])
+    queue=deque([(root,0,None)])
     # Cache all descriptor properties in each child retrieval; prune protected
     # subtrees and bound traversal before the next cross-process call.
     visited=0
     deadline=time.monotonic()+8
     while queue and visited<180 and len(nodes)<90 and time.monotonic()<deadline:
-        el,depth=queue.popleft()
+        el,depth,parent=queue.popleft()
         visited+=1
         try:
             if el.CachedIsPassword or el.CachedIsOffscreen:
@@ -261,14 +261,14 @@ def observe(window, revision):
             refs[ref]=(item,name,role,tuple(el.GetRuntimeId()))
             rect=item.rectangle()
             bounds=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
-            nodes.append([ref,role,name,value,{"automationId":(el.CachedAutomationId or "")[:160],
+            nodes.append([ref,role,name,value,{"parent":parent,"depth":depth,"automationId":(el.CachedAutomationId or "")[:160],
                 "className":(el.CachedClassName or "")[:100],
                 "framework":(el.CachedFrameworkId or "")[:60],"enabled":bool(el.CachedIsEnabled),"bounds_screen":bounds}])
             if depth<9:
                 child=walker.GetFirstChildElementBuildCache(el,req)
                 count=0
                 while child and len(queue)<180 and count<60 and time.monotonic()<deadline:
-                    queue.append((child,depth+1))
+                    queue.append((child,depth+1,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}))
                     count+=1
                     child=walker.GetNextSiblingElementBuildCache(child,req)
         except Exception:
@@ -1527,6 +1527,7 @@ def compact_observations(req,observations):
         if obs.get("outcome"):row["outcome"]=obs["outcome"]
         if obs.get("receipt"):row["receipt"]=obs["receipt"]
         if obs.get("requires_inspection"):row["requires_inspection"]=True
+        if obs.get("feedback"):row["feedback"]=obs["feedback"]
         rows.append(row)
         budget-=len(text)+150
         if budget<300:break
@@ -1932,8 +1933,19 @@ def run_tools(req,choice):
                  "verified" if receipt.get("verified") is True or automatic_check and not failed and ok else
                  "executed_unverified" if not repeatable else "observed")
         obs["outcome"]=outcome
+        if name=="yak.control_action" and not failed:
+            attempt=dict(ref=call["arguments"].get("ref"),operation=call["arguments"].get("operation"),
+                         before=receipt.get("state_before"),after=receipt.get("state_after"))
+            prior=[entry["uia_attempt"] for entry in ledger if entry.get("uia_attempt")]
+            if attempt["before"] and attempt["before"]==attempt["after"]:
+                obs["feedback"]="No observable UIA change after dispatch. Inspect another relevant state or use a different approach if progress was expected."
+                if any(p==attempt for p in prior):
+                    obs["feedback"]="repeated_ineffective_action: same control, operation and observed state. Repetition may be intentional; verify progress before continuing."
+            if len(prior)>=2 and attempt["after"] and attempt["after"]==prior[-2].get("before") and attempt["before"]==prior[-1].get("before"):
+                obs["feedback"]="no_progress: observed UI state returned to an earlier state. Check whether the navigation was intentional."
+            obs["uia_attempt"]=attempt
         ledger.append(dict(id=obs["id"],tool=name,outcome=outcome,
-                           receipt=obs.get("receipt",{})))
+                           receipt=obs.get("receipt",{}),**({"uia_attempt":obs["uia_attempt"]} if "uia_attempt" in obs else {})))
         if uncertain and repeatable and not failed and name in (
                 "yak.path_info","yak.file_read","yak.target_window_observe",
                 "yak.surface_observe","yak.control_list","yak.list_windows"):
@@ -2030,6 +2042,9 @@ def run_tools(req,choice):
             elif name=="yak.window_focus":
                 check=("yak.target_window_observe",{"target":"foreground"})
                 a=dict(a,_expected_hwnd=a["handle"])
+            elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after"):
+                # The dispatcher already returned a fresh, scoped state delta.
+                check=None
             elif name in ("yak.control_action","yak.window_new_document"):
                 check=("yak.control_list",dict(target=a["target"],limit=20,offset=0))
             elif name in ("yak.browser_click","yak.browser_fill","yak.browser_select_option","yak.browser_navigate","yak.browser_scroll","yak.browser_history"):
