@@ -396,7 +396,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.163",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.164",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -1082,7 +1082,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.163",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.164",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -5334,15 +5334,31 @@ def ui_action(key,a,req):
     def inspect():
         host.check_identity(binding)
         window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
-        refs,rows=host.observe(window,1)
+        scopes=[(binding,window)]
+        # Menus often live in separate native windows and obscure the parent.
+        # Include only visible menus owned by this verified window.
+        import win32gui
+        def collect_menu(hwnd,_):
+            try:
+                if hwnd!=binding[0] and win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd)=="#32768":
+                    candidate=host.window_identity(hwnd)
+                    if binding in host.window_owner_chain(candidate):
+                        scopes.append((candidate,Desktop(backend="uia").window(handle=hwnd).wrapper_object()))
+            except Exception:
+                pass
+            return True
+        win32gui.EnumWindows(collect_menu,None)
         host.check_identity(binding)
         valid={}
         summary=[]
-        for ref,role,label,value,meta in rows:
-            item,_,_,rid=refs[ref]
-            token=hashlib.sha256(repr((binding,rid,role,label,value,meta)).encode()).hexdigest()[:24]
-            valid[token]=item
-            summary.append(dict(ref=token,role=role,label=label,value=value,**meta))
+        for scope,root in scopes:
+            host.check_identity(scope)
+            refs,rows=host.observe(root,1)
+            for ref,role,label,value,meta in rows:
+                item,_,_,rid=refs[ref]
+                token=hashlib.sha256(repr((scope,rid,role,label,value,meta)).encode()).hexdigest()[:24]
+                valid[token]=(item,scope)
+                summary.append(dict(ref=token,role=role,label=label,value=value,**meta))
         return valid,summary
     valid,rows=inspect()
     if key=="control_list":
@@ -5355,9 +5371,11 @@ def ui_action(key,a,req):
     row=next(r for r in rows if r["ref"]==ref)
     if key=="control_preview":
         return dict(window=target[:3],role=row["role"],label=row["label"])
-    if host.modal_blocker(req,binding):
+    item,control_binding=valid[ref]
+    host.check_identity(control_binding)
+    if host.modal_blocker(req,control_binding):
         raise ValueError("Target disabled by owned popup; observe the popup")
-    item=valid[ref]
+    binding=control_binding
     el=item.element_info.element
     if not row["enabled"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise PermissionError("Unavailable control")
@@ -7012,7 +7030,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.163"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.164"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -7352,7 +7370,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.163"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.164"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -7398,7 +7416,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.163"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.164"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -7453,7 +7471,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.163"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.164"))
                 initialized=True
                 ready=False
             elif method=="ping":

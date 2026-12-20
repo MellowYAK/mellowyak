@@ -2004,7 +2004,11 @@ def run_tools(req,choice):
                 receipt=req.get("_native_receipt") or {}
                 a=dict(a,_expected_hwnd=receipt.get("hwnd"),_expected_cursor=receipt.get("cursor_screen"))
                 if name=="yak.surface_input" and receipt.get("observation_target"):
-                    check=("yak.surface_observe",{"target":receipt["observation_target"]})
+                    target=receipt["observation_target"]
+                    # In hybrid mode a menu can obscure the parent screenshot.
+                    # Read the same window's live accessibility tree first.
+                    check=(("yak.control_list",dict(target=target,limit=20))
+                           if rt.desktop_mode(req)!=2 else ("yak.surface_observe",{"target":target}))
                 if not check or (name!="yak.pointer_move" and not a["_expected_hwnd"]):
                     emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                     return

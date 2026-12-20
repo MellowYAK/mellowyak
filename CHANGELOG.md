@@ -1,3 +1,7 @@
+## Alpha.164 owned menu observation
+
+The shared accessibility inspector includes visible native menus owned by the verified target. Hybrid input readback uses the same window's accessibility controls when screenshots may be obstructed. Input is not replayed. Applications without accessible menus or usable captures can still require another observation method. Windows acceptance remains pending.
+
 # Changelog
 
 ## 0.1.0-alpha.163
