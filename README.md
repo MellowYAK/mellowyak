@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.131
+# Hey Yak · Windows companion · 0.1.0-alpha.132
+
+## Alpha 132 · Extension-optional accessibility direction
+
+Goal: reflect the owner's requirement that disabled users receive assistance without having to install or operate a browser extension themselves. Base: alpha.131, 522847fd. interaction_capabilities now distinguishes existing managed-browser bundle management from unestablished installation in the person's ordinary browser. worker.py instructs the planner that extensions are optional, the person may be unable to use physical controls, and requested installation assistance must use observed controls and report actual outcomes. The existing combined-mode and user-directed verification guidance remains.
+
+This is capability reporting and planning guidance, not a completed extension installer, universal physical control, or proof of accessibility without assistance. The managed Playwright profile remains separate; existing user browsers and extension stores may have different capabilities. Full user-directed setup, physical interaction, challenge assistance and independent owner acceptance remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: implement and owner-evaluate general no-extension operation and accessible optional extension setup.
+
 
 ## Alpha 131 · Interaction capability awareness foundation
 

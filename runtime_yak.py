@@ -3326,7 +3326,7 @@ def extra_call(key,a,req):
         import __main__ as host,win32gui
         host.session_gate()
         mode=req.get("browserMode",0)
-        result=dict(browser_mode={0:"combined",1:"automation_only",2:"physical_only"}.get(mode,"unknown"),managed_browser_available=browser_lane is not None,managed_browser_controls_target="unknown",physical_input_enabled=bool(req.get("active")),visual_localization_available=bool([m for m in local_models().values() if m.get("engine") in ("ollama","openai") and "image/jpeg" in m.get("inputs",[])]))
+        result=dict(browser_mode={0:"combined",1:"automation_only",2:"physical_only"}.get(mode,"unknown"),managed_browser_available=browser_lane is not None,managed_browser_controls_target="unknown",extension_management_scope="managed_browser_bundles_only",ordinary_browser_extension_installation="not_established",physical_input_enabled=bool(req.get("active")),visual_localization_available=bool([m for m in local_models().values() if m.get("engine") in ("ollama","openai") and "image/jpeg" in m.get("inputs",[])]))
         if a.get("target"):
             target=host.resolve_target(req,a["target"])
             if not target:return dict(result,target_resolved=False)

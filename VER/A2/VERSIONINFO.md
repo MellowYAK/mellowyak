@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 132 · Extension-optional accessibility direction
+
+Goal: reflect the owner's requirement that disabled users receive assistance without having to install or operate a browser extension themselves. Base: alpha.131, 522847fd. interaction_capabilities now distinguishes existing managed-browser bundle management from unestablished installation in the person's ordinary browser. worker.py instructs the planner that extensions are optional, the person may be unable to use physical controls, and requested installation assistance must use observed controls and report actual outcomes. The existing combined-mode and user-directed verification guidance remains.
+
+This is capability reporting and planning guidance, not a completed extension installer, universal physical control, or proof of accessibility without assistance. The managed Playwright profile remains separate; existing user browsers and extension stores may have different capabilities. Full user-directed setup, physical interaction, challenge assistance and independent owner acceptance remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: implement and owner-evaluate general no-extension operation and accessible optional extension setup.
+
+
 ## Alpha 131 · Interaction capability awareness foundation
 
 Goal: support the owner's general request to choose efficient methods for the actual application, including browsers not controlled by the managed Playwright session. Base: alpha.130, 9f2bb868. runtime_yak.py registers interaction_capabilities, a read-only observation of the selected mode, managed browser availability, active physical input, local vision profile availability and, when a target resolves, bounded UI Automation availability and foreground state. It explicitly reports that whether the managed browser controls the requested target is unknown. worker.py instructs planning to select available methods for the actual target, use accessible controls or physical input in combined mode where browser automation is unavailable, respect exclusive modes, and use appropriate known shortcuts with postcondition observation rather than inventing them.
