@@ -5401,8 +5401,23 @@ def ui_action(key,a,req):
         state=[(r["ref"],r["role"],r["label"],r["value"],r["focused"],r["enabled"]) for r in items]
         return hashlib.sha256(json.dumps(state,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:16]
     inspection_started=time.monotonic()
-    valid,rows=inspect()
     refs=req.setdefault("_uia_control_refs",{})
+    saved=refs.get(a.get("ref")) if key in ("control_action","control_preview") else None
+    valid,rows=None,None
+    fast_ref=False
+    if saved and saved[2]==binding:
+        item,scope_binding,_,row,snapshot,observed_at=saved
+        try:
+            host.check_identity(scope_binding)
+            el=item.element_info.element
+            rid=tuple(el.GetRuntimeId())
+            token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
+            if token!=a["ref"] or el.CurrentName!=row["label"]:raise ValueError("Control changed")
+            valid,rows={a["ref"]:(item,scope_binding)},snapshot
+            fast_ref=True
+        except Exception:
+            pass
+    if valid is None:valid,rows=inspect()
     if key=="control_list" and a.get("scope"):
         ref=a["scope"]
         if ref not in valid:raise ValueError("Container reference is stale; refresh the control list")
@@ -5411,6 +5426,8 @@ def ui_action(key,a,req):
     if key=="control_list":
         n=native_limit(a,20,20)
         start=a.get("offset",0)
+        state=state_digest(rows)
+        snapshot=rows
         # Put actionable controls and documents before structural UIA nodes.
         query=a.get("query","").strip().casefold()
         if query:
@@ -5432,14 +5449,26 @@ def ui_action(key,a,req):
             if row.get("editable"):out["editable"]=row["editable"]
             if row.get("parent"):out["parent"]=row["parent"]
             out["depth"]=row.get("depth",0)
+            operation=next((op for op in ("invoke","select","toggle","expand","collapse") if op in row["actions"]),None)
+            if operation and row.get("enabled"):
+                out["call"]=dict(name="yak.control_action",arguments=dict(
+                    target=window_target,ref=row["ref"],operation=operation))
             return out
+        window_target=a["target"] if a["target"].startswith("window:") else bind_observation_window(binding,req)
+        while end>start+1 and len(json.dumps([compact(r) for r in rows[start:end]],ensure_ascii=False))>3400:
+            end-=1
         for row in rows[start:end]:
             item,scope_binding=valid[row["ref"]]
-            refs[row["ref"]]=(item,scope_binding,binding,row)
+            refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
         while len(refs)>600:refs.pop(next(iter(refs)))
-        window_target=a["target"] if a["target"].startswith("window:") else bind_observation_window(binding,req)
-        result=dict(window_target=window_target,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
+        result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
+        if query and len(rows)==1:
+            row=rows[0]
+            operation=next((op for op in ("invoke","select","toggle","expand","collapse") if op in row["actions"]),None)
+            if operation and row.get("enabled"):
+                result["available_call"]=dict(name="yak.control_action",arguments=dict(
+                    target=window_target,ref=row["ref"],operation=operation))
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
                    length=len(json.dumps(result,ensure_ascii=False)))
@@ -5450,7 +5479,7 @@ def ui_action(key,a,req):
         saved=refs.get(ref)
         if not saved or saved[2]!=binding:
             raise ValueError("Control reference is stale; refresh the control list")
-        item,scope_binding,_,row=saved
+        item,scope_binding,_,row,_,_=saved
         host.check_identity(scope_binding)
         try:
             el=item.element_info.element
@@ -5541,6 +5570,8 @@ def ui_action(key,a,req):
         else:raise ValueError("Programmatic scrolling unavailable")
     else:
         raise ValueError("Action not supported for control")
+    if fast_ref:
+        diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
     for _ in range(8):
         time.sleep(.15)
         host.check_identity(binding)

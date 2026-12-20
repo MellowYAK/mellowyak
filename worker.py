@@ -1937,6 +1937,15 @@ def run_tools(req,choice):
                  "verified" if receipt.get("verified") is True or automatic_check and not failed and ok else
                  "executed_unverified" if not repeatable else "observed")
         obs["outcome"]=outcome
+        if name=="yak.control_list" and not failed:
+            try:
+                page=json.loads(result)
+                ui=dict(target=page.get("window_target"),state=page.get("state"))
+                recent=[e["uia_observation"] for e in ledger[-3:] if e.get("uia_observation")]
+                obs["uia_observation"]=ui
+                if ui["state"] and sum(p==ui for p in recent)>=2:
+                    obs["feedback"]="The window's observed UI state is unchanged across several control queries. If the intended control is already identified, use its exact ref and supported action. Otherwise inspect a different container or method."
+            except (ValueError,TypeError):pass
         if name=="yak.control_action" and not failed:
             attempt=dict(ref=call["arguments"].get("ref"),operation=call["arguments"].get("operation"),
                          before=receipt.get("state_before"),after=receipt.get("state_after"))
@@ -1949,7 +1958,8 @@ def run_tools(req,choice):
                 obs["feedback"]="no_progress: observed UI state returned to an earlier state. Check whether the navigation was intentional."
             obs["uia_attempt"]=attempt
         ledger.append(dict(id=obs["id"],tool=name,outcome=outcome,
-                           receipt=obs.get("receipt",{}),**({"uia_attempt":obs["uia_attempt"]} if "uia_attempt" in obs else {})))
+                           receipt=obs.get("receipt",{}),**({"uia_attempt":obs["uia_attempt"]} if "uia_attempt" in obs else {}),
+                           **({"uia_observation":obs["uia_observation"]} if "uia_observation" in obs else {})))
         if uncertain and repeatable and not failed and name in (
                 "yak.path_info","yak.file_read","yak.target_window_observe",
                 "yak.surface_observe","yak.control_list","yak.list_windows"):
@@ -2085,6 +2095,14 @@ def run_tools(req,choice):
             req["_discovered_tools"]=tuple(sorted(discovered))
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts)
+        if name=="yak.control_list" and not failed:
+            try:
+                available=json.loads(result).get("available_call")
+                if available:
+                    packet["available_call"]=available
+                    packet["instruction"]="This is a ready-to-use action for the uniquely observed control. Select it only if it advances the user's goal; otherwise choose another tool."
+                elif obs.get("feedback"):packet["instruction"]=obs["feedback"]
+            except (ValueError,TypeError):pass
         if req.get("linkedWindow"):
             packet["linked_window"]=dict(target="linked",title=req.get("linkedTitle",""),
                                          process=req.get("lastTarget",""))
