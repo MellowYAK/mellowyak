@@ -531,6 +531,7 @@ def save_quote(req,obj):
 
 def recall_keys(text):
     import re,unicodedata
+    text=re.sub(r"(?<=[a-z])(?=[A-Z])"," ",text)
     text=unicodedata.normalize("NFKD",text.casefold())
     text="".join(c for c in text if not unicodedata.combining(c))
     # Match aliases by consonant skeleton as well as exact Unicode words.
@@ -541,7 +542,7 @@ def recall_keys(text):
     for word in re.findall(r"[^\W_]+",text):
         if len(word)<2:continue
         keys.add(word)
-        latin="".join(table.get(ch,ch) for ch in word)
+        latin="".join(table.get(ch,ch) for ch in word).replace("x","ks")
         skeleton=re.sub("[aeiouy]","",latin)
         skeleton=re.sub(r"(.)\1+",r"\1",skeleton)
         if len(skeleton)>=2 and skeleton.isascii() and skeleton.isalpha():
@@ -4116,7 +4117,7 @@ def upload_control(page,label):
 
 
 def present_user_window(hwnd,binding):
-    import __main__ as host,win32gui,win32con
+    import __main__ as host,win32gui,win32con,ctypes
     host.session_gate()
     host.check_identity(binding)
     if win32gui.IsIconic(hwnd):win32gui.ShowWindow(hwnd,win32con.SW_RESTORE)
@@ -4200,7 +4201,10 @@ def native_call(key,a,req):
             info.update(pid=child.pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
             if len(matches)==1:
                 hwnd,pid,binding=matches[0]
-                foreground=present_user_window(hwnd,binding)
+                try:foreground=present_user_window(hwnd,binding)
+                except Exception as exc:
+                    diagnostic("window_presentation_failed",type=type(exc).__name__)
+                    foreground=False
                 process=identity(pid)
                 info.update(window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info

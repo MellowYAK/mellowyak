@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.127
+# Hey Yak · Windows companion · 0.1.0-alpha.128
+
+## Alpha 128 · Foreground retry hotfix and memory matching
+
+Goal: fix the owner-reported alpha.127 launch leaving the app in the background and inspect remembered-app use. Base: alpha.127, 4dee3c91. The owner support trace shows app_open dispatched then failed with NameError at present_user_window's ctypes use; this was a source defect introduced in alpha.126. The trace also shows memory_lookup returned zero matches followed by app_find, so this attempt did not benefit from a remembered source. The trace does not prove whether a particular saved entry existed or only failed to match.
+
+runtime_yak.py imports ctypes in present_user_window, reports foreground false instead of losing the dispatch receipt if presentation raises, and improves general recall matching by splitting camel-case words and normalizing Latin x to ks in phonetic keys. Existing policy, identity and no-repeat handling remain. This is not proof Windows will grant foreground activation or that every multilingual alias matches. No functional, synthetic or visual tests were requested. Build, publication, installation and owner acceptance remain separate; see delivery. Next: owner evaluates the app already opened without automatically replaying uncertain dispatch, and separately checks a fresh explicitly requested launch and memory lookup.
+
 
 ## Alpha 127 · Local launch progress and completion
 

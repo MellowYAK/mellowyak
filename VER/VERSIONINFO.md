@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 128 · Foreground retry hotfix and memory matching
+
+Goal: fix the owner-reported alpha.127 launch leaving the app in the background and inspect remembered-app use. Base: alpha.127, 4dee3c91. The owner support trace shows app_open dispatched then failed with NameError at present_user_window's ctypes use; this was a source defect introduced in alpha.126. The trace also shows memory_lookup returned zero matches followed by app_find, so this attempt did not benefit from a remembered source. The trace does not prove whether a particular saved entry existed or only failed to match.
+
+runtime_yak.py imports ctypes in present_user_window, reports foreground false instead of losing the dispatch receipt if presentation raises, and improves general recall matching by splitting camel-case words and normalizing Latin x to ks in phonetic keys. Existing policy, identity and no-repeat handling remain. This is not proof Windows will grant foreground activation or that every multilingual alias matches. No functional, synthetic or visual tests were requested. Build, publication, installation and owner acceptance remain separate; see delivery. Next: owner evaluates the app already opened without automatically replaying uncertain dispatch, and separately checks a fresh explicitly requested launch and memory lookup.
+
+
 ## Alpha 127 · Local launch progress and completion
 
 Goal: reduce unnecessary model calls and delays after an application window is already confirmed in the foreground, while preserving multi-step tasks and optional visual checks. Base: alpha.126, f28ceb0a. worker.py asks the router to mark requests whose entire goal is opening one application. For app_open with an identified foreground window it emits localized local progress immediately. For a launch-only request it can finish locally after the optional visual check when no obstacle is reported and the requested state is visually visible, or when no visual check is available, in which case unavailable vision is explicitly reported. If a visual obstacle or uncertainty is returned, the planner continues. Other multi-step requests retain their normal execution path. languages.txt adds localized progress.
