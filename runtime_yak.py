@@ -5124,7 +5124,14 @@ def system_action(key,a):
         return [dict(handle=int(c.handle),title=c.window_text()[:160],pid=c.process_id(),window_class=c.class_name()) for c in items[:limit]
                 if not c.class_name().lower().startswith("edit")]
     h=a["handle"]
-    if not win32gui.IsWindowVisible(h) or win32gui.GetWindowText(h)!=a["title"] or win32process.GetWindowThreadProcessId(h)[1]!=a["pid"]:
+    try:
+        matches=(win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h)==a["title"] and
+                 win32process.GetWindowThreadProcessId(h)[1]==a["pid"])
+    except Exception as exc:
+        if key=="window_focus":
+            raise NativeExecutionError("target_unavailable","focus_prepare") from exc
+        raise
+    if not matches:
         raise NativeExecutionError("target_unavailable","focus_prepare") if key=="window_focus" else ValueError("Changed window")
     if key=="window_focus":
         import __main__ as host
@@ -7907,6 +7914,10 @@ def mcp(req,method,params,emit,read):
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
+            if mutation and isinstance(exc,NativeExecutionError) and exc.stage=="focus_prepare":
+                # Identity validation failed before activation was attempted.
+                log_effect(token,"MCP","cancelled")
+                emit("receipt","MCP")
             if name[4:] in NATIVE:
                 native_failure(exc,name,"native_dispatch",args)
                 if name in ("yak.surface_input","yak.desktop_click","yak.pointer_move"):
