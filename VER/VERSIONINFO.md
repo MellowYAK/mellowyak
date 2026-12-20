@@ -1,5 +1,14 @@
 # Hey Yak source version continuity
 
+## Alpha 115 · Respect named applications and visible windows
+
+Goal: address the owner's report that requesting Chrome and a maximized site instead opened a background Edge window which later closed. Base: alpha.114, 82187b3e. The metadata-only support ZIP records browser_tabs failing, then browser_open, window inspection and repeated planning; it does not expose arguments or prove the reason for closure. Source inspection shows the managed browser_open launches an Edge Playwright context tied to a disposable worker job. The owner reported the visible result; the exact tested installed version is not established by the support export.
+
+runtime_yak.py adds app_open_url for explicitly requested installed applications using an HTTP(S) URL and their ordinary profile, with checked application identity and optional maximization of a uniquely identified new window. It refuses to launch through an already job-bound worker rather than create a window that may be terminated with that job. It returns actual observed foreground/maximized state when it can uniquely identify a new window, and otherwise reports that inspection is needed. window_present supports bringing a uniquely named existing target forward and optionally maximizing it with identity checks. The managed Edge browser_open rejects named-browser requests instead of silently substituting Edge. worker.py instructs the planner to honor the named app, keep user windows open and verify visibility and page content separately. Browser reuse and Windows foreground rules may prevent identifying or activating a new window; these cases are reported, not asserted successful.
+
+No functional, visual or synthetic tests were requested. The tool does not guarantee page load, browser retention under every external process/job configuration or correct semantic routing. Installation and owner acceptance remain open; see delivery for compiler and push evidence. Next: owner evaluates the named-browser request, maximizing, visibility and retention and provides a fresh support trace if needed.
+
+
 ## Alpha 114 · General desktop observation and recovery
 
 Goal: address the owner's report that a requested browser opened to an error page behind a default-browser prompt and the task stopped rather than reaching the requested sign-in page. Base: alpha.113, fb9ddbb7. The owner's screenshots show the error page and prompt. The supplied metadata-only support ZIP records two shell calls, one desktop_find call and a repeat_guard on the same tool in turn 4; it does not contain command arguments, tool results or model reasoning, so the erroneous URL and what the model perceived are not established. The owner separately reported successful pointer movement.

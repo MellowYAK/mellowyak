@@ -2101,6 +2101,7 @@ def policy_write(category,mode):
 NATIVE={
  "app_find":("read","Resolve one installed application by exact registry name or product name.","name*"),
  "app_open":("system","Launch the reviewed App Paths executable by name with its expected SHA-256.","name* sha256*"),
+ "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
@@ -2129,6 +2130,7 @@ NATIVE={
  "app_inventory":("read","Search installed software by display name in Windows uninstall registries.","query limit:i"),
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
  "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
+ "window_present":("system","Show and optionally maximize a uniquely identified window for the user, verifying the observed window state.","target* maximize:b"),
  "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -3881,6 +3883,16 @@ def ui_action(key,a,req):
 def native_preview(name,a,req):
     key=name[4:]
     preview={"arguments":a}
+    if key=="app_open_url":
+        authorize_app_name(a["name"],req)
+        web_url(a["url"])
+        preview["application"]=app_path(a)
+    if key=="window_present":
+        import __main__ as host
+        target=host.resolve_target(req,a["target"])
+        if not target:raise ValueError("Target")
+        host.check_identity(target[4])
+        preview["window"]=target[:3]
     if key in {"archive_pack","archive_unpack","folder_copy"}:
         preview["plan"]=tree_plan(key,a)
     if key.startswith("service_bundle_"):
@@ -3972,6 +3984,55 @@ def app_path(a):
         raise ValueError("App changed")
     return dict(path=str(p),sha256=digest)
 
+def authorize_app_name(name,req):
+    import re
+    goal=str(req.get("goal","")).casefold()
+    name=name.casefold().strip()
+    aliases={"chrome":("chrome","כרום","хром"),"msedge":("edge","אדג'","אדג׳","эдж"),"firefox":("firefox","פיירפוקס","файрфокс"),"brave":("brave","ברייב","брейв"),"browser":("yandex","יאנדקס","ינדקס","яндекс")}
+    words=aliases.get(name,(name,))
+    if not name or not any(re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
+
+def open_app_url(a,req):
+    import __main__ as host,subprocess,psutil,win32gui,win32process,win32con
+    host.session_gate()
+    authorize_app_name(a["name"],req)
+    web_url(a["url"])
+    if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
+    info=app_path(a)
+    executable=Path(info["path"])
+    before=set()
+    def existing(h,_):
+        if win32gui.IsWindowVisible(h):before.add(h)
+        return True
+    win32gui.EnumWindows(existing,None)
+    child=subprocess.Popen([str(executable),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    matches=[]
+    for _ in range(40):
+        host.session_gate()
+        matches=[]
+        def collect(h,_):
+            try:
+                if h in before or not win32gui.IsWindowVisible(h):return True
+                pid=win32process.GetWindowThreadProcessId(h)[1]
+                if Path(psutil.Process(pid).exe()).resolve()!=executable.resolve():return True
+                binding=host.window_identity(h)
+                matches.append((h,pid,binding))
+            except Exception:pass
+            return True
+        win32gui.EnumWindows(collect,None)
+        if len(matches)==1:break
+        time.sleep(.2)
+    result=dict(dispatched=True,pid=child.pid,application=a["name"],window_identified=len(matches)==1,requires_inspection=True)
+    if len(matches)==1:
+        hwnd,pid,binding=matches[0]
+        host.check_identity(binding)
+        win32gui.ShowWindow(hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
+        try:win32gui.SetForegroundWindow(hwnd)
+        except Exception:pass
+        host.check_identity(binding)
+        result.update(window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,maximized=bool(win32gui.IsZoomed(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
+    return result
+
 
 def upload_control(page,label):
     control=page.get_by_label(label,exact=True)
@@ -3986,6 +4047,17 @@ def upload_control(page,label):
 
 @measured("native_call")
 def native_call(key,a,req):
+    if key=="app_open_url":return open_app_url(a,req)
+    if key=="window_present":
+        import __main__ as host,win32gui,win32con
+        target=host.resolve_target(req,a["target"])
+        if not target:raise ValueError("Target")
+        host.check_identity(target[4])
+        win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
+        try:win32gui.SetForegroundWindow(target[0])
+        except Exception:pass
+        host.check_identity(target[4])
+        return dict(dispatched=True,maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
     if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
         endpoint=saved_endpoint(a,req)
@@ -5723,6 +5795,11 @@ def mcp(req,method,params,emit,read):
     if method=="describe":
         return item
     args=params["arguments"]
+    if method=="call" and name=="yak.browser_open":
+        import re
+        goal=str(req.get("goal","")).casefold()
+        if re.search(r"(?<!\w)(?:chrome|כרום|хром|edge|אדג['׳]?|эдж|firefox|פיירפוקס|файрфокс|brave|ברייב|брейв|yandex|יאנדקס|ינדקס|яндекс)(?!\w)",goal):
+            raise ValueError("Named application requested; use app_open_url rather than the managed Edge browser")
     if req["readOnly"]:
         raise ValueError("Read only")
     validate_args(item,args)
