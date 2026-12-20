@@ -2038,12 +2038,22 @@ def run_tools(req,choice):
                     continue
                 candidates=[(i,r) for i,r in enumerate(rows) if r.get("role") in ("Edit","Document") and
                             r.get("enabled") is True and r.get("value") in ("","\r\n","\n")]
+                documents=[pair for pair in candidates if pair[1].get("role")=="Document"]
+                if len(documents)==1:
+                    candidates=documents
                 if len(candidates)==1:
                     i,candidate=candidates[0]
                     direct["offset"]=(i//20)*20
                     direct["phase"]="fill"
                     choice=dict(name="yak.control_action",arguments=dict(target=call["arguments"]["target"],
                                 ref=candidate["ref"],operation="fill",text=direct["text"]))
+                    continue
+                if not direct.get("new_document_requested"):
+                    # Launching an application can restore an existing document.
+                    # Request a new document without replacing any existing content.
+                    direct["new_document_requested"]=True
+                    direct.pop("rows",None)
+                    choice=dict(name="yak.window_new_document",arguments=dict(target=call["arguments"]["target"]))
                     continue
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return

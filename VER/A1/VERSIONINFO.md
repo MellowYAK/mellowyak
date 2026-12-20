@@ -1,3 +1,7 @@
+## Alpha.167 document selection recovery
+
+Prefer a unique empty document over other edit controls. When no unique empty target is available, request a new document once without replacing existing content. Live verification is pending.
+
 ## Alpha.166 continuous desktop execution
 
 Launch verification uses bound accessibility controls instead of requiring a screenshot. Literal Hebrew compound requests retain the requested typing and save steps through the existing dispatcher. Live verification is pending.
