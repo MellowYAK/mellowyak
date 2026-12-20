@@ -2170,6 +2170,9 @@ EXTRA={
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
  "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
  "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
+ "desktop_observe":("system","Observe current desktop geometry and the accessible control at a screen point (x and y), or the pointer if omitted. Returns a short-lived target ref for a visible non-password control. Observe again after the desktop changes.","x:i y:i"),
+ "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
+ "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
  "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen or normalized_10000; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
@@ -2556,6 +2559,82 @@ def serialized_input(fn):
         finally:_physical_input_lock.release()
     return run
 
+def desktop_observe(a,req):
+    import __main__ as host,win32api,win32gui
+    from pywinauto import Desktop
+    host.session_gate()
+    if ("x" in a)!=("y" in a):raise ValueError("Both coordinates required")
+    cursor=win32api.GetCursorPos()
+    point=(a["x"],a["y"]) if "x" in a else cursor
+    monitors=[list(r) for _,_,r in win32api.EnumDisplayMonitors()]
+    if not any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in monitors):raise ValueError("Point outside displays")
+    hwnd=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
+    binding=host.window_identity(hwnd)
+    item=Desktop(backend="uia").from_point(*point)
+    element=item.element_info.element
+    if element.CurrentIsPassword or element.CurrentIsOffscreen or not element.CurrentIsEnabled:raise ValueError("Control unavailable")
+    rid=tuple(element.GetRuntimeId())
+    rect=item.rectangle()
+    bounds=[rect.left,rect.top,rect.right,rect.bottom]
+    if not (bounds[0]<=point[0]<bounds[2] and bounds[1]<=point[1]<bounds[3]):raise ValueError("Control bounds")
+    host.check_identity(binding)
+    token=uuid.uuid4().hex
+    targets=req.setdefault("_desktop_targets",{})
+    targets.clear()
+    targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,expires=time.monotonic()+30)
+    return dict(ref=token,cursor_screen=list(cursor),point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
+
+def desktop_find(a,req):
+    import __main__ as host,win32gui,win32process
+    from pywinauto import Desktop
+    host.session_gate()
+    query=a["query"].strip().casefold()
+    if not 2<=len(query)<=80:raise ValueError("Search query")
+    windows=[]
+    def collect(hwnd,_):
+        if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1]!=req.get("host"):
+            windows.append(hwnd)
+        return True
+    win32gui.EnumWindows(collect,None)
+    matches=[]
+    scanned=0
+    incomplete=False
+    deadline=time.monotonic()+12
+    for hwnd in windows:
+        if scanned>=8 or time.monotonic()>=deadline:
+            incomplete=True
+            break
+        try:
+            binding=host.window_identity(hwnd)
+            window=Desktop(backend="uia").window(handle=hwnd).wrapper_object()
+            refs,rows=host.observe(window,1)
+            host.check_identity(binding)
+            scanned+=1
+            for ref,role,name,value,meta in rows:
+                if role in ("Window","Pane","Edit","Document") or not name or query not in name.casefold() or not meta["enabled"]:continue
+                item,_,_,rid=refs[ref]
+                rect=item.rectangle()
+                if rect.width()<=0 or rect.height()<=0:continue
+                point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+                matches.append(dict(name=name,role=role,window_title=win32gui.GetWindowText(hwnd)[:200],point_screen=list(point),rid=rid))
+                if len(matches)>=20:
+                    incomplete=True
+                    break
+            if len(matches)>=20:break
+        except Exception:
+            incomplete=True
+    result=dict(matches=[{k:v for k,v in row.items() if k!="rid"} for row in matches],windows_scanned=scanned,coverage_incomplete=incomplete)
+    if len(matches)==1 and not incomplete:
+        candidate=matches[0]
+        try:
+            observation=desktop_observe(dict(x=candidate["point_screen"][0],y=candidate["point_screen"][1]),req)
+            token=observation["ref"]
+            if req["_desktop_targets"][token]["rid"]==candidate["rid"]:result["ref"]=token
+            else:req["_desktop_targets"].pop(token,None)
+        except Exception:
+            result["hit_testable"]=False
+    return result
+
 @serialized_input
 def pointer_move(a,req):
     import __main__ as host,win32api,win32gui,ctypes
@@ -2596,6 +2675,55 @@ def pointer_move(a,req):
         if fraction>=1:break
         time.sleep(.015)
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(last),verified=last==end)
+
+@serialized_input
+def desktop_click(a,req):
+    import __main__ as host,win32api,win32gui,ctypes
+    from ctypes import wintypes as w
+    from pywinauto import Desktop
+    target=req.get("_desktop_targets",{}).pop(a["ref"],None)
+    if not target or time.monotonic()>target["expires"]:raise ValueError("Desktop target expired")
+    host.session_gate()
+    host.check_identity(target["binding"])
+    point=target["point"]
+    button=a.get("button","primary")
+    u=ctypes.windll.user32
+    buttons={"left":(2,4),"right":(8,16),"middle":(0x20,0x40)}
+    buttons["primary"]=buttons["right" if u.GetSystemMetrics(23) else "left"]
+    buttons["secondary"]=buttons["left" if u.GetSystemMetrics(23) else "right"]
+    if button not in buttons:raise ValueError("Button")
+    pointer_move.__wrapped__({"x":point[0],"y":point[1],"duration_ms":a.get("duration_ms",200)},req)
+    host.session_gate()
+    host.check_identity(target["binding"])
+    if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0]:raise InterruptedError("Desktop target changed")
+    item=Desktop(backend="uia").from_point(*point)
+    el=item.element_info.element
+    rect=item.rectangle()
+    if tuple(el.GetRuntimeId())!=target["rid"] or [rect.left,rect.top,rect.right,rect.bottom]!=target["bounds"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+        raise InterruptedError("Desktop control changed")
+    if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):raise InterruptedError("User input")
+    class Mouse(ctypes.Structure):
+        _fields_=[("x",w.LONG),("y",w.LONG),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
+    class Keyboard(ctypes.Structure):
+        _fields_=[("key",w.WORD),("scan",w.WORD),("flags",w.DWORD),("time",w.DWORD),("tag",ctypes.c_size_t)]
+    class Payload(ctypes.Union):
+        _fields_=[("mouse",Mouse),("keyboard",Keyboard)]
+    class Input(ctypes.Structure):
+        _fields_=[("kind",w.DWORD),("data",Payload)]
+    down,up=buttons[button]
+    def event(flag):return Input(0,Payload(mouse=Mouse(0,0,0,flag,0,0x59414B)))
+    events=(Input*2)(event(down),event(up))
+    host.session_gate()
+    host.check_identity(target["binding"])
+    if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0] or any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
+        raise InterruptedError("User or desktop target changed")
+    accepted=u.SendInput(2,events,ctypes.sizeof(Input))
+    if accepted!=2:
+        if accepted==1:
+            release=(Input*1)(event(up))
+            if u.SendInput(1,release,ctypes.sizeof(Input))!=1:raise OSError("Click partial; release incomplete")
+        raise OSError("Click partial; application effect unknown")
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),requires_inspection=True)
 
 @serialized_input
 def physical_input(a,req):
@@ -3089,6 +3217,9 @@ def verify_native(key,a,row):
         diagnostic("native_verification",tool="yak."+key,failed=row["verified"] is not True)
 
 def extra_call(key,a,req):
+    if key=="desktop_find":return desktop_find(a,req)
+    if key=="desktop_observe":return desktop_observe(a,req)
+    if key=="desktop_click":return desktop_click(a,req)
     if key=="pointer_move":return pointer_move(a,req)
     if key=="skill_catalog":return family_tools(a,req)
     if key=="directory_rank":return rank_entries(a)
@@ -3765,7 +3896,7 @@ def native_preview(name,a,req):
     elif key=="driver_install":
         preview["sha256"]=file_digest(native_path(a["path"]))
         if preview["sha256"]!=a["sha256"]:raise ValueError("Driver digest")
-    elif key=="pointer_move":
+    elif key in ("pointer_move","desktop_click"):
         if req.get("mode")=="chat" and not req.get("active"):raise PermissionError("Active input required")
     elif key in {"surface_input","surface_locate"}:
         if key=="surface_input" and req.get("mode")=="chat" and not req.get("active"):
@@ -5533,7 +5664,7 @@ def mcp(req,method,params,emit,read):
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))
                 if name=="yak.port_list" and any(t.isdigit() and 0<int(t)<=65535 for t in words if len(t)<=5 and t.isascii()):
                     terms.update(words)
-                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.pointer_move"},len(terms&words),name.startswith("yak."))
+                return (name in recent,name in req.get("_priority",()),name in {"yak.tool_search","yak.tool_describe","yak.skill_catalog","yak.list_windows","yak.pointer_move","yak.desktop_find","yak.desktop_observe","yak.desktop_click"},len(terms&words),name.startswith("yak."))
             lines=[]
             # Text-only models can discover upstream capabilities without native tool calls.
             upstream=[k for k,v in catalog.items() if v[1] is not None]

@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.112
+# Hey Yak · Windows companion · 0.1.0-alpha.113
+
+## Alpha 113 · Accessible desktop target discovery foundation
+
+Goal: advance general desktop interaction for users who cannot operate a mouse or keyboard, without a per-application adapter. Base: alpha.112, 66476aba. runtime_yak.py adds desktop_find for bounded discovery of named UI Automation controls across visible windows, desktop_observe for a control at an observed screen point, and desktop_click for an ephemeral target ref. The click rechecks desktop session, process/window identity, accessible runtime ID, bounds, hit testing and user input; partial injection triggers a release attempt, and dispatch requires independent inspection. worker.py and tool discovery expose these capabilities to the existing planner. Search can be incomplete or ambiguous and cannot discover visual-only targets. No screenshot is transmitted by these tools.
+
+This is a foundation, not complete accessible computer control: discovery does not reliably cover every application, localized or unnamed control; GUI search is bounded, and vision grounding, arbitrary desktop dragging, complete cancellation, accessible recovery and end-to-end verification are open. Start-menu shutdown and drawing in Paint are examples of intended general behavior, not verified features. No functional, visual or synthetic tests were requested. Compiler build and push, installation, runtime verification and owner acceptance remain separate; see delivery for actual evidence. Next: owner evaluates basic interaction and development continues with cross-window observation and visual targeting.
+
 
 ## Alpha 112 · Direct desktop pointer movement
 
