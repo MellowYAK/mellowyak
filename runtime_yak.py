@@ -5551,8 +5551,10 @@ def ui_action(key,a,req):
         raise ValueError("Target disabled by owned popup; observe the popup")
     binding=control_binding
     el=item.element_info.element
-    if not row["enabled"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
-        raise PermissionError("Unavailable control")
+    if el.CurrentIsPassword:
+        raise PermissionError("Protected control")
+    if not row["enabled"] or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+        raise NativeExecutionError("target_unavailable","focus_prepare")
     op=a["operation"]
     role=row["role"]
     host.check_identity(binding)

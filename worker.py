@@ -1628,6 +1628,10 @@ def observation_recovery(name,args,req,error):
         return dict(status="ambiguous",dispatch_attempted=False,next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended window using its returned window target. Control refs are not window targets.")
     category=getattr(error,"category","")
+    if name=="yak.control_action" and category=="target_unavailable" and args.get("target"):
+        return dict(status="control_unavailable",dispatch_attempted=False,
+                    next_observation=dict(name="yak.control_list",arguments={"target":args["target"]}),
+                    instruction="The control is no longer available. Inspect the current controls and select a fresh reference. Do not repeat the stale input.")
     if name=="yak.app_open" and category in ("application_identity_conflict","application_changed","application_discovery_required"):
         return dict(status=category,dispatch_attempted=False,
                     instruction="Refresh application discovery and select the intended candidate's returned discovery_ref. The previous identity cannot be used.")
