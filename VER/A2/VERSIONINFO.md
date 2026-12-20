@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 134 · Consistent assistive model context
+
+Goal: preserve the product's accessibility context when a user starts a new chat or changes provider or model. Base: alpha.133, 6eade8d0. worker.py expands the shared persona used by chat routing, action planning and selected-window planning to describe user-directed accessibility, respect for user choices and stored action preferences, and accessible challenge assistance with observation of the actual service response. It also supplies that context to visual checkpoints. User-directed posts and submissions remain the person's requests; the assistant must not infer that a service has accepted or prohibited an action without evidence. The prompt does not assume a specific disability.
+
+These instructions are supplied per request in the affected paths, not a guarantee that every provider follows them or that every auxiliary model path has the same context. The complete accessible challenge flow, voice consent, multi-frame observation and outcome verification remain unimplemented. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: complete and evaluate accessible workflows across model and provider changes.
+
+
 ## Alpha 133 · Primary-button double click and deferred learning work
 
 Goal: keep general mouse and keyboard control as the primary milestone while recording the owner's proposed future improvements. Base: alpha.132, aa320f12. runtime_yak.py adds double_primary to the existing window-scoped surface_input tool, respecting Windows swapped mouse buttons and retaining current hit-test, identity and timing checks. No external skill, extension or model is downloaded or installed.
