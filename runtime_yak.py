@@ -649,10 +649,13 @@ def session_context(req):
             if not isinstance(obs,dict) or obs.get("failed"):continue
             tool=obs.get("tool","")
             if tool and tool not in recent_tools:recent_tools.append(tool)
-            if tool not in ("yak.port_list","yak.process_list"):continue
+            if tool not in ("yak.port_list","yak.process_list","yak.app_open"):continue
             try:
                 listing=json.loads(obs.get("result",""))
-                if listing.get("total")==1:
+                if tool=="yak.app_open" and listing.get("window_pid") and listing.get("started_us"):
+                    targets.append({k:listing[k] for k in ("window_pid","started_us","window_title") if k in listing})
+                    targets[-1]["pid"]=targets[-1].pop("window_pid")
+                elif listing.get("total")==1:
                     obj=listing["items"][0]
                     targets.append({k:obj[k] for k in ("pid","started_us","port","name","app") if k in obj})
             except (ValueError,TypeError,KeyError,IndexError,AttributeError):
@@ -4112,6 +4115,36 @@ def upload_control(page,label):
     return control,info
 
 
+def present_user_window(hwnd,binding):
+    import __main__ as host,win32gui,win32con
+    host.session_gate()
+    host.check_identity(binding)
+    if win32gui.IsIconic(hwnd):win32gui.ShowWindow(hwnd,win32con.SW_RESTORE)
+    try:win32gui.SetForegroundWindow(hwnd)
+    except Exception:pass
+    if win32gui.GetForegroundWindow()!=hwnd:
+        from ctypes import wintypes as w
+        u=ctypes.WinDLL("user32",use_last_error=True)
+        k=ctypes.WinDLL("kernel32",use_last_error=True)
+        u.GetWindowThreadProcessId.argtypes=[w.HWND,ctypes.POINTER(w.DWORD)]
+        u.GetWindowThreadProcessId.restype=w.DWORD
+        u.AttachThreadInput.argtypes=[w.DWORD,w.DWORD,w.BOOL]
+        u.AttachThreadInput.restype=w.BOOL
+        k.GetCurrentThreadId.restype=w.DWORD
+        current=k.GetCurrentThreadId()
+        foreground=win32gui.GetForegroundWindow()
+        thread=u.GetWindowThreadProcessId(foreground,None) if foreground else 0
+        attached=bool(thread and thread!=current and u.AttachThreadInput(current,thread,True))
+        try:
+            host.session_gate()
+            host.check_identity(binding)
+            try:win32gui.BringWindowToTop(hwnd);win32gui.SetForegroundWindow(hwnd)
+            except Exception:pass
+        finally:
+            if attached:u.AttachThreadInput(current,thread,False)
+    host.check_identity(binding)
+    return win32gui.GetForegroundWindow()==hwnd
+
 @measured("native_call")
 def native_call(key,a,req):
     if key=="app_open_url":return open_app_url(a,req)
@@ -4167,12 +4200,9 @@ def native_call(key,a,req):
             info.update(pid=child.pid,dispatched=True,window_identified=len(matches)==1,requires_inspection=True)
             if len(matches)==1:
                 hwnd,pid,binding=matches[0]
-                host.check_identity(binding)
-                if win32gui.IsIconic(hwnd):win32gui.ShowWindow(hwnd,win32con.SW_RESTORE)
-                try:win32gui.SetForegroundWindow(hwnd)
-                except Exception:pass
-                host.check_identity(binding)
-                info.update(window_pid=pid,window_title=win32gui.GetWindowText(hwnd)[:200],visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
+                foreground=present_user_window(hwnd,binding)
+                process=identity(pid)
+                info.update(window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info
     if key in {"control_list","control_action","window_capture"}:
         return ui_action(key,a,req)

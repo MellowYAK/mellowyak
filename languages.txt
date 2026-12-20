@@ -34,6 +34,7 @@ ui.cannot_save_preferences|Cannot save preferences.|Не удалось сохр
 visual.assist|Visual assistance during actions (may share screen images with the selected vision provider)|Визуальная помощь во время действий (изображения экрана могут отправляться выбранному поставщику)
 visual.observing|Checking the screen after the action.|Проверка экрана после действия.
 visual.unavailable|Visual check unavailable; the action result is not visually confirmed.|Визуальная проверка недоступна; результат действия визуально не подтверждён.
+agent.window_not_foreground|The application opened, but I could not bring its window to the foreground. The task is not complete.|Приложение открылось, но вывести его окно на передний план не удалось. Задача не завершена.
 ui.worker_disconnected|Worker disconnected.|Нет связи с процессом.
 ui.could_not_stop_worker_check_the_target|Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
 ui.read_only|Read only|Только чтение

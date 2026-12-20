@@ -1,4 +1,13 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.125
+# Hey Yak · Windows companion · 0.1.0-alpha.126
+
+## Alpha 126 · Foreground recovery and recent process identity
+
+Goal: address owner evidence that an opened application stayed behind and the follow-up close searched again. Base: alpha.125, 56119871. The owner's local trace showed app_open identified the window but returned foreground=false; its visual checkpoint took approximately 18.7 seconds, followed by further model calls and rejected completion. The later close first used process_list and then process_stop, followed by process_list verification. The recorded PID matched the opened window; the trace does not establish why Windows denied foreground activation.
+
+runtime_yak.py adds a bounded foreground retry using Windows thread input attachment with guaranteed detachment, checks session and identity, and reports actual foreground state. app_open records the identified window process creation timestamp in its receipt. session_context can carry that recent PID and timestamp as a non-authorizing hint; existing process identity checks remain necessary because Windows can reuse PIDs. worker.py skips the expensive visual checkpoint when app_open already reports foreground=false. This is general application behavior and does not assume a browser or network port.
+
+Foreground activation can still fail or be ambiguous, and vision may be needed for other obstacles. The code does not guarantee a shorter task or direct close without a planner call. No functional, synthetic or visual tests were requested; build, publication, installation and owner acceptance are separate. Accessible analytics and generalized portable app discovery remain open. Next: owner evaluates a chosen application and reports the latest support trace if needed.
+
 
 ## Alpha 125 · Present the opened application window
 

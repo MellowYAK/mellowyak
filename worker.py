@@ -1445,12 +1445,16 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
             emit("observation",req["_last_progress"] if "\n" in req["_last_progress"] else summary)
         rt.trace("observation",obs,share)
         rt.trace("task_state",dict(goal=req["goal"],status="observed",step=index+1,tool=name,failed=failed),True)
+        if not failed and name=="yak.app_open" and req.get("_native_receipt",{}).get("foreground") is False:
+            emit("answer",rt.tr("agent.window_not_foreground"))
+            return
         if not share:
             emit("answer",result+"\n"+rt.tr("agent.share_required"))
             return
         observations.append(obs)
         visual_tools={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.control_action","yak.window_new_document","yak.desktop_click","yak.surface_input","yak.run_shell","yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_select_option","yak.browser_scroll","yak.browser_history"}
-        if not failed and req.get("visualAssist") is True and name in visual_tools:
+        foreground_failed=name=="yak.app_open" and req.get("_native_receipt",{}).get("foreground") is False
+        if not failed and req.get("visualAssist") is True and name in visual_tools and not foreground_failed:
             count=req.get("_visual_checks",0)
             if count<6 and share and not req.get("_visual_unavailable"):
                 req["_visual_checks"]=count+1
