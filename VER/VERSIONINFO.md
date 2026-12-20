@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.159 tool contract integration
+
+Registered tool schemas now drive streamed and final action validation. Schema corrections retain the task and prior observations, and internal contract failures remain distinct from provider failures. Support exports include structural rejection and dispatch metadata. Focused integration checks use the real policy dispatcher with simulated native input.
+
 ## Alpha.158 global agent routing
 
 A1 integrates persistent Agent Tools settings, compound task continuation and privacy-safe execution diagnostics. Focused simulated routing checks passed. Installation and owner acceptance remain separate from publication.

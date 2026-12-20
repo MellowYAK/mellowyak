@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.159
+
+- Unify streamed and final tool action validation with registered schemas.
+- Correct planning-only field rejection and preserve task context on schema repair.
+- Reduce duplicated planning context and export privacy-safe validation and dispatch diagnostics.
+- Add focused registry-to-dispatch integration checks.
+
 ## 0.1.0-alpha.158
 
 - Persist the global Agent Tools setting and stop active agent work when disabled.

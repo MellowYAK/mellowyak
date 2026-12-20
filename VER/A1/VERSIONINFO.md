@@ -1,5 +1,9 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.159 tool contract integration
+
+Registered tool schemas now drive streamed and final action validation. Schema corrections retain the task and prior observations, and internal contract failures remain distinct from provider failures. Support exports include structural rejection and dispatch metadata. Focused integration checks use the real policy dispatcher with simulated native input.
+
 ## Alpha.158 global agent routing
 
 Agent Tools persists in the user profile and gates autonomous execution. Disabling it stops active agent work. Compound launch plans retain the original goal and require outcome evidence through the existing dispatcher. Local discovery precedes optional remote discovery. Focused simulated routing checks passed. Build and publication use YakCompiler. Live installation and owner acceptance remain separate.

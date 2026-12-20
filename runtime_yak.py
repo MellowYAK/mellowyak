@@ -64,6 +64,18 @@ class StreamActionReady(Exception):
 class StreamProtocolError(RuntimeError):
     """The provider stream could not be consumed safely."""
 
+class ActionContractError(ValueError):
+    """A rejected action. Details contain schema metadata, never argument values."""
+    def __init__(self,category,stage="arguments",item=None,missing=(),unexpected=(),field=None):
+        super().__init__(category)
+        self.category=category
+        self.stage=stage
+        self.item=item
+        self.missing=tuple(missing)
+        self.unexpected=tuple(unexpected)
+        self.field=field
+        self.envelope="arguments" if stage=="arguments" else "other"
+
 def measured(operation):
     """Time an internal boundary without passing values or exception messages to the log."""
     def wrap(fn):
@@ -94,6 +106,9 @@ def measured(operation):
                 return result
             except StreamActionReady:
                 diagnostic("stream_handoff",duration_ms=int(1000*(time.monotonic()-before)),**meta)
+                raise
+            except ActionContractError as exc:
+                contract_diagnostic(exc)
                 raise
             except Exception as exc:
                 diagnostic("error",duration_ms=int(1000*(time.monotonic()-before)),type=type(exc).__name__,
@@ -331,7 +346,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.158",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.159",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -870,7 +885,7 @@ def support_zip(conv,path):
     known_tools=set("yak.list_files yak.read_file yak.read_media yak.create_file yak.save_media yak.skill_search yak.docx_read yak.docx_create yak.pdf_read yak.xlsx_read yak.xlsx_create yak.zip_list yak.zip_create yak.zip_extract yak.model_profiles yak.model yak.skill_save yak.skill_run yak.skill_candidates yak.skill_learn yak.policy_list yak.policy_set yak.tool_search yak.tool_describe yak.list_windows yak.system_resources yak.inspect_accessibility yak.run_shell yak.terminal_start yak.terminal_read yak.terminal_write yak.terminal_stop yak.browser_open yak.browser_tabs yak.browser_inspect yak.browser_navigate yak.browser_click yak.browser_fill yak.browser_close yak.ocr_image yak.ssh_list yak.ssh_run yak.schedule_create yak.schedule_list yak.schedule_remove".split())|{"yak."+name for name in NATIVE}
     allowed=set("""request chat cloud local_chat_response interpret_request advisor_search remote_catalog validate_args mcp desktop_tool native_call native_preview verify_native system_action ui_action git_action run_command native_exec terminal_tool browser_tool workspace_call query_model local_media ember_asr ember_tts yak_tts ocr_image docs_call review_next log_effect session_context stream_reply dispatch_request agent_json structured_object parse_route route_turn run_tools run_window resolve_target apply desktop_action file_query media_turn physical launch_request arguments decision
     begin end error usage turn_start model_request model_response model_wait model_return planning_time planning_timeout
-    native_format_unavailable contract_rejected approval_wait policy event effect shell_start shell_spawn shell_exit
+    native_format_unavailable contract_rejected action_contract_rejected action_dispatch action_result contract_failed missing_arguments unexpected_arguments argument_type argument_option array_item_type argument_object_required object_required unexpected_envelope_fields conflicting_fields unknown_tool selected_tool_mismatch invalid_decision initial_action_required invalid_json envelope arguments tool approval_wait policy event effect shell_start shell_spawn shell_exit
     shell_timeout shell_not_started tool_call tool_result native_verification observation verification_scheduled
     verification_result verification_repair completion_rejected task_state terminal configuration interpretation
     context user google_query google_result control_received tool_turn dispatch core model_http model_format
@@ -890,7 +905,7 @@ def support_zip(conv,path):
     answer_reported launch_handoff execution_failed repeat_blocked sharing_disabled structured_stream structured native_tool none
     launch_dispatched launch_unconfirmed generate story desktop_open""".split())
     technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout local_desktop_count".split())
-    flags=set("approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
+    flags=set("dispatch_attempted native_executed approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -926,6 +941,15 @@ def support_zip(conv,path):
         for k in technical|flags|{"span","parent","seq"}:
             value=row.get(k)
             if (k in flags and type(value) is bool) or (k not in flags and type(value) is int and abs(value)<2**33):out[k]=value
+        if row.get("event") in ("action_contract_rejected","action_dispatch","action_result"):
+            safe=contract_field_names()
+            if row.get("category") in allowed:out["category"]=row["category"]
+            if row.get("envelope") in ("tool","arguments","other"):out["envelope"]=row["envelope"]
+            if row.get("field") in safe:out["field"]=row["field"]
+            for key in ("missing","unexpected"):
+                if isinstance(row.get(key),list):out[key]=[v for v in row[key] if isinstance(v,str) and v in safe]
+            if isinstance(row.get("expected"),dict):
+                out["expected"]={k:v for k,v in row["expected"].items() if k in safe and v in ("string","object","array","boolean","integer","number")}
         if isinstance(row.get("frames"),list):
             out["frames"]=[f for f in row["frames"] if isinstance(f,list) and len(f)==2 and f[0] in ("runtime_yak.py","worker.py") and type(f[1]) is int and 0<f[1]<100000]
         timeline.append((stamp,out))
@@ -974,6 +998,12 @@ def support_zip(conv,path):
             for key in ("route","reason","global_tools","request_tools","local_desktop_count","execution_mode","definitions","remaining","provider"):
                 if key in row:info["execution_route" if key=="route" else key]=row[key]
         if ev=="execution_terminal":info["terminal_reason"]=row.get("reason")
+        if ev=="action_contract_rejected":
+            info["action_contract_rejections"]=info.get("action_contract_rejections",0)+1
+            info["validation_category"]=row.get("category")
+        if ev=="action_dispatch":info["dispatch_attempts"]=info.get("dispatch_attempts",0)+1
+        if ev=="action_result" and row.get("native_executed"):
+            info["native_inputs"]=info.get("native_inputs",0)+1
         if ev=="agent_step":
             info["agent_steps"]=info.get("agent_steps",0)+1
             if row.get("dispatched"):info["native_dispatches"]=info.get("native_dispatches",0)+1
@@ -987,7 +1017,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.158",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.159",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -5130,22 +5160,86 @@ def builtin_tools(desktop=False):
     return {i["name"]:i for i in items}
 
 
+def contract_field_names():
+    names=set("name arguments args tool path query text data mimeType offset chars page sheet row column paragraphs files member destination alias prompt language targetLanguage recipe candidate description version inputs category mode shell command timeout cwd session url ref host port".split())
+    for _,_,fields in NATIVE.values():
+        names.update(field.partition(":")[0].rstrip("*") for field in fields.split())
+    return names
+
+def contract_diagnostic(exc):
+    if getattr(exc,"reported",False):return
+    exc.reported=True
+    name=(exc.item or {}).get("name","")
+    local=name.startswith("yak.") and name[4:] in NATIVE
+    safe=contract_field_names()
+    schema=(exc.item or {}).get("inputSchema",{})
+    expected={k:v["type"] for k,v in schema.get("properties",{}).items()
+              if local and k in safe and isinstance(v,dict) and v.get("type") in
+              ("string","object","array","boolean","integer","number")}
+    diagnostic("action_contract_rejected",tool=name if local else "external",
+               category=exc.category,stage=exc.stage,envelope=exc.envelope if hasattr(exc,"envelope") else "other",
+               missing=[k for k in exc.missing if k in safe],
+               unexpected=[k for k in exc.unexpected if k in safe],
+               unknown_fields=sum(k not in safe for k in exc.unexpected),
+               expected=expected,field=exc.field if exc.field in safe else None,
+               dispatch_attempted=False,native_executed=False)
+
+def contract_feedback(exc):
+    item=exc.item or {}
+    schema=item.get("inputSchema",{})
+    fields={k:{p:v[p] for p in ("type","enum","items") if p in v}
+            for k,v in schema.get("properties",{}).items() if isinstance(v,dict)}
+    return json.dumps(dict(category=exc.category,stage=exc.stage,tool=item.get("name"),
+        missing=list(exc.missing),unexpected=[k for k in exc.unexpected if k in contract_field_names()],
+        unexpected_count=len(exc.unexpected),field=exc.field,
+        required=schema.get("required",[]),properties=fields,
+        contract='Return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types. Use the original goal and prior observations.'),
+        ensure_ascii=True)
+
 @measured("validate_args")
 def validate_args(item,args):
     schema=item["inputSchema"]
-    if not isinstance(args,dict) or not set(schema.get("required",[]))<=args.keys():
-        raise ValueError("Missing argument")
     props=schema.get("properties",{})
-    if schema.get("additionalProperties") is False and not args.keys()<=props.keys():
-        raise ValueError("Unexpected argument")
+    if not isinstance(args,dict):
+        raise ActionContractError("argument_object_required",item=item)
+    missing=set(schema.get("required",[]))-args.keys()
+    if missing:raise ActionContractError("missing_arguments",item=item,missing=sorted(missing))
+    extra=args.keys()-props.keys()
+    if schema.get("additionalProperties") is False and extra:
+        raise ActionContractError("unexpected_arguments",item=item,unexpected=sorted(extra))
+    kinds={"string":str,"object":dict,"array":list,"boolean":bool,"integer":int,"number":(int,float)}
     for key,value in args.items():
         prop=props.get(key,{})
         typ=prop.get("type")
-        kinds={"string":str,"object":dict,"array":list,"boolean":bool,"integer":int,"number":(int,float)}
         if isinstance(typ,str) and typ in kinds and (not isinstance(value,kinds[typ]) or typ in ("integer","number") and isinstance(value,bool)):
-            raise ValueError("Invalid type")
+            raise ActionContractError("argument_type",item=item,field=key)
         if "enum" in prop and value not in prop["enum"]:
-            raise ValueError("Invalid option")
+            raise ActionContractError("argument_option",item=item,field=key)
+        if key=="keys" and typ=="array" and any(not isinstance(v,str) for v in value):
+            raise ActionContractError("array_item_type",item=item,field=key)
+
+def action_contract(obj,catalog,selected=None):
+    """Normalize one registered action, then validate against its dispatch schema."""
+    if not isinstance(obj,dict):raise ActionContractError("object_required","envelope")
+    if set(obj)-{"name","tool","arguments","args"}:
+        raise ActionContractError("unexpected_envelope_fields","envelope",selected)
+    if "name" in obj and "tool" in obj or "arguments" in obj and "args" in obj:
+        raise ActionContractError("conflicting_fields","envelope",selected)
+    name=obj.get("name",obj.get("tool"))
+    if name is None and selected:name=selected["name"]
+    if isinstance(name,str) and name not in catalog and "yak."+name in catalog:name="yak."+name
+    if not isinstance(name,str) or name not in catalog:
+        raise ActionContractError("unknown_tool","envelope")
+    item=catalog[name][0]
+    if selected and name!=selected["name"]:
+        raise ActionContractError("selected_tool_mismatch","envelope",selected)
+    args=obj.get("arguments",obj.get("args"))
+    if args is None and not item["inputSchema"].get("required"):args={}
+    try:validate_args(item,args)
+    except ActionContractError as exc:
+        exc.envelope="tool" if "name" in obj or "tool" in obj else "arguments"
+        raise
+    return dict(name=name,arguments=args)
 
 
 MEDIA={".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",
@@ -6159,7 +6253,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.158"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.159"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6499,7 +6593,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.158"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.159"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6545,7 +6639,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.158"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.159"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6600,7 +6694,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.158"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.159"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -6899,6 +6993,7 @@ def mcp(req,method,params,emit,read):
             req["_approved_plan"]=browser_preview["plan"]
         if name=="yak.saved_app" and browser_preview is not None:req["_approved_app"]=browser_preview["app_plan"]
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
+        diagnostic("action_dispatch",tool=name,dispatch_attempted=True,native_executed=False)
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
@@ -6915,6 +7010,9 @@ def mcp(req,method,params,emit,read):
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
+            input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move","yak.control_action","yak.ui_action"}
+            diagnostic("action_result",tool=name,dispatch_attempted=True,
+                       native_executed=name in input_tools and receipt.get("dispatched") is True)
             req["_native_receipt"]=receipt
             if name=="yak.port_list":
                 try:remember_sources(req,receipt)

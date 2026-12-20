@@ -35,8 +35,7 @@ class CompoundRoutingTests(unittest.TestCase):
             return '{"hwnd":42,"frame":"fresh","text":"hello"}'
 
         plans=iter([
-            dict(name="yak.app_open",arguments=dict(name="Notepad",sha256="a"*64),
-                 objectives=["Open Notepad","Enter hello"]),
+            dict(name="yak.app_open",arguments=dict(name="Notepad",sha256="a"*64)),
             dict(name="yak.surface_input",arguments=dict(target="ref",frame="fresh",operation="text",text="hello")),
             dict(text="Done",status="complete",evidence=["4"],
                  verification=dict(observation="4",excerpt="hello"),

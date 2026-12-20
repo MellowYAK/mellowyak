@@ -1,4 +1,8 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.158
+# Hey Yak · Windows companion · 0.1.0-alpha.159
+
+## Alpha.159 tool contract integration
+
+Tool selection, streamed actions and dispatcher validation share the registered argument schema. Planning metadata is no longer required for execution. Rejected actions receive schema correction feedback while the original goal and completed observations remain available. Support exports include structural validation and dispatch metadata without argument values. Focused integration checks exercise the policy dispatcher with simulated native input. Live desktop behavior requires a configured provider and an unlocked Windows session.
 
 ## Alpha.158 global agent execution
 
