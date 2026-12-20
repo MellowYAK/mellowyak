@@ -1,3 +1,7 @@
+## Alpha.172 general model-led execution
+
+Desktop and filesystem requests share the primary model's tool loop. The model receives the original goal, relevant conversation, registered tool contracts and bounded observations. It selects and composes authorized operations and verifies their outcomes. The execution ledger retains receipts and prevents further mutations after an uncertain outcome until a matching observation is available. Tool permissions, cancellation and input ownership remain enforced by the existing dispatcher. Program Memory remains deferred.
+
 ## Alpha.171 explicit destination naming
 
 The compound request path recognizes a trailing explicit filename and preserves it over a generic request for a new file. Existing destination protection remains active. Live verification is pending.

@@ -396,7 +396,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.171",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.172",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -1082,7 +1082,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.171",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.172",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -2515,7 +2515,7 @@ EXTRA={
  "tools_enable":("read","Prioritize matching tool groups for this task without changing access.","groups*:a"),
  "session_status":("read","Report interactive input availability and monitor geometry.",""),
  "window_new_document":("system","Create one tab using an observed button and verify text in a new empty edit.","target* button* text*"),
- "window_save_as":("system","Save the linked document through its File and Save As menus to a new text file. Never overwrite.","target* folder* filename*"),
+ "window_save_as":("system","Save the linked document through its menus to a new text file. Supply an absolute path or legacy folder and filename. Never overwrite.","target* path folder filename"),
  "desktop_shortcut":("system","Create or inspect a named user Desktop shortcut. Never overwrite.","action* name* target arguments working_directory"),
  "browser_extensions":("system","Inspect managed browser extension workers or manage local reviewed MV3 bundles for next startup.","action* path id"),
  "browser_script":("shell","Run one reviewed JavaScript function on the exact observed managed page.","url* function* tab"),
@@ -3922,13 +3922,19 @@ def save_as_plan(a,req):
     require_desktop_input(req)
     target=host.resolve_target(req,a["target"])
     if not target:raise ValueError("Linked document unavailable")
-    folders={"documents":shellcon.CSIDL_PERSONAL,"desktop":shellcon.CSIDL_DESKTOPDIRECTORY}
-    folder=a["folder"].casefold()
-    name=a["filename"]
-    if folder not in folders or not re.fullmatch(r"[\w .-]{1,120}\.txt",name,re.I) or name.startswith("."):
-        raise ValueError("Destination")
-    root=Path(shell.SHGetFolderPath(0,folders[folder],None,0)).resolve()
-    destination=root/name
+    if "path" in a:
+        if "folder" in a or "filename" in a:raise ValueError("Ambiguous destination")
+        destination=native_path(a["path"])
+        if destination.suffix.casefold()!=".txt":raise ValueError("Text destination required")
+        root=destination.parent
+    else:
+        folders={"documents":shellcon.CSIDL_PERSONAL,"desktop":shellcon.CSIDL_DESKTOPDIRECTORY}
+        folder=a.get("folder","").casefold()
+        name=a.get("filename","")
+        if folder not in folders or not re.fullmatch(r"[\w .-]{1,120}\.txt",name,re.I) or name.startswith("."):
+            raise ValueError("Destination")
+        root=Path(shell.SHGetFolderPath(0,folders[folder],None,0)).resolve()
+        destination=root/name
     if not root.is_dir() or destination.exists() or destination.is_symlink():
         raise ValueError("Destination unavailable")
     return target[4],destination
@@ -7032,7 +7038,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.171"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.172"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -7372,7 +7378,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.171"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.172"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -7418,7 +7424,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.171"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.172"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -7473,7 +7479,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.171"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.172"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -7711,9 +7717,6 @@ def mcp(req,method,params,emit,read):
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     if not call and name[4:] in NATIVE:
         review=risk!="read" or name in {"yak.update_history","yak.portable_manifest","yak.directory_rank"} or name[4:].startswith(("context_","conversation_","project_")) or name in ("yak.browser_frames","yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
-        if name=="yak.control_list" and req.get("_direct_desktop_text") and decision=="allow":
-            # This bounded read stays local to the literal request.
-            review=False
     browser_preview=None
     if review and not call and name[4:] in NATIVE:
         try:browser_preview=native_preview(name,args,req)

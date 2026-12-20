@@ -60,3 +60,19 @@ Extend the encrypted plan checkpoint and receipt journal. Bound retries and runt
 ## 21 · Personal memory
 
 Add opt-in local semantic retrieval scoped by provider and account. Let users inspect, correct, export and delete memories and derived indexes. Store editable skills separately. A remembered action cannot authorize future execution.
+
+## Current priority · General model-led execution
+
+Repair the primary model's ability to interpret free-form goals and compose existing tools. Provide clear tool contracts, concise operating instructions, current task context and actionable results. Continue planning from observed outcomes until the requested goal is verified or a concrete blocker remains. Keep permissions and cancellation intact. Avoid per-phrase routes and application-specific scripts as a substitute for planning.
+
+## Future · Program Memory and procedural learning
+
+Deferred until the primary model can plan and execute arbitrary user goals reliably through the existing tools. The current priority is repairing general planning, tool contracts, execution feedback and verification. Avoid adding request phrasing templates or a second model to translate every request.
+
+- Identify applications by stable product identity, publisher and installation location. Record version and executable identity where available. Treat PIDs and window handles as temporary session references.
+- Maintain a compact, opt-in per-application summary of verified interactions, useful controls, shortcuts, observed interface structure and relevant limitations. Retrieve detailed history only when needed.
+- Keep general memory, conversation context, program knowledge and reusable skills distinct. Scope records to the application and current task, with version and freshness checks.
+- Let the primary model reuse relevant steps from prior successful work, inspect the current interface and plan the remaining steps. A previous save can inform menu discovery during a font-settings request without causing a save.
+- Allow reusable skills or scripts to be proposed from verified work. Keep them inspectable, editable and subject to existing permissions. Invalidate stale procedures and never replay uncertain actions automatically.
+- When knowledge is missing, inspect the interface or use permitted web research, then verify the result. Retain evidence of successful procedures and limitations.
+- Keep stored knowledge local and privacy-scoped, with user controls for inspection and deletion. Historical actions never authorize new actions.

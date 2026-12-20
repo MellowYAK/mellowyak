@@ -1,4 +1,9 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.171
+# Hey Yak · Windows companion · 0.1.0-alpha.172
+
+## Alpha.172 general model-led execution
+
+Desktop and filesystem requests share the primary model's tool loop. The model receives the original goal, relevant conversation, registered tool contracts and bounded observations. It selects and composes authorized operations and verifies their outcomes. The execution ledger retains receipts and prevents further mutations after an uncertain outcome until a matching observation is available. Tool permissions, cancellation and input ownership remain enforced by the existing dispatcher. Program Memory remains deferred.
+
 
 ## Desktop interaction modes
 
