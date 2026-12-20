@@ -1,4 +1,9 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.118
+# Hey Yak · Windows companion · 0.1.0-alpha.119
+
+## Alpha 119 · Local measurement continuity
+
+Goal: continue the requested usage measurement foundation. Base: alpha.118, 5323ec5c. runtime_yak.py adds the existing opaque conversation identifier to local diagnostic records and records local token counts when the local model reports them. Missing cost remains unknown. The alternate local compatibility retry path is not covered. Existing log retention remains 14 days. Aggregate accounting, configurable budgets, complete provider attribution, durable analytics and full visual optimization remain incomplete. No functional, synthetic or visual tests were requested. Build, push, installation and owner acceptance are distinct; see delivery. Next: complete aggregation and remaining measurement paths.
+
 
 ## Alpha 118 · Model usage instrumentation foundation
 

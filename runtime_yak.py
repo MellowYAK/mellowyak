@@ -200,6 +200,8 @@ def diagnostic(event,_detail=None,**fields):
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
                  pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.57.1",host_run=_request_tag,**fields)
+        ctx=globals().get("trace_context")
+        if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
             out.write(json.dumps(row,separators=(",",":"))+"\n")
         ctx=globals().get("trace_context")
@@ -901,7 +903,10 @@ def model_timeout(req,default=65):
 def local_chat_response(port,route,body,format_key,timeout):
     from urllib.error import HTTPError
     try:
-        return request(port,route,body,timeout=timeout)[0]
+        result=request(port,route,body,timeout=timeout)[0]
+        usage=result.get("usage") or {}
+        diagnostic("usage",provider="local",phase="local",input_tokens=usage.get("prompt_tokens",result.get("prompt_eval_count")),output_tokens=usage.get("completion_tokens",result.get("eval_count")),cost_usd=None)
+        return result
     except HTTPError as exc:
         trace("error",{"where":"local_model_http","status":exc.code,"route":route})
         if exc.code not in (400,422) or format_key not in body:

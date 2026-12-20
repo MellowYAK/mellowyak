@@ -1,5 +1,10 @@
 # A2 — Model coordination and shell
 
+## Alpha 119 · Local measurement continuity
+
+Goal: continue the requested usage measurement foundation. Base: alpha.118, 5323ec5c. runtime_yak.py adds the existing opaque conversation identifier to local diagnostic records and records local token counts when the local model reports them. Missing cost remains unknown. The alternate local compatibility retry path is not covered. Existing log retention remains 14 days. Aggregate accounting, configurable budgets, complete provider attribution, durable analytics and full visual optimization remain incomplete. No functional, synthetic or visual tests were requested. Build, push, installation and owner acceptance are distinct; see delivery. Next: complete aggregation and remaining measurement paths.
+
+
 ## Alpha 118 · Model usage instrumentation foundation
 
 Goal: begin measuring visual and model usage for future cost and latency improvements, independent of a particular provider. Base: alpha.117, 626a6468. runtime_yak.py records provider-reported input/output tokens and cost when supplied for non-streaming as well as streaming cloud calls, marks visual versus other requests, and records sanitized cloud model and reported upstream provider when available. Existing operation spans provide durations. worker.py records visual capture scope, input and sent image dimensions and encoded byte count without storing pixels, prompts or coordinates in these metadata events. Existing visual requests send a current reduced JPEG, and subsequent planning receives textual observations rather than prior images.
