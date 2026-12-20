@@ -3739,6 +3739,7 @@ def type_into_observed_control(item,binding,text,req):
         raw=char.encode("utf-16-le")
         send([key(int.from_bytes(raw[i:i+2],"little"),up,True)
               for i in range(0,len(raw),2) for up in (False,True)])
+        time.sleep(.025)
 
 def normalize_visual_coordinates(a,req):
     if a.get("coordinate_space")=="vision_image":

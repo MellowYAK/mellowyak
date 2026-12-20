@@ -2017,7 +2017,8 @@ def run_tools(req,choice):
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             elif name=="yak.control_list" and direct["phase"]=="fill":
-                if any(r.get("role") in ("Edit","Document") and r.get("value")==direct["text"] for r in data.get("items",[])):
+                if any(r.get("role") in ("Edit","Document") and r.get("value") in
+                       (direct["text"],direct["text"]+"\r\n",direct["text"]+"\n") for r in data.get("items",[])):
                     rt.diagnostic("visual_verification",verified=True)
                     rt.execution_state(req,"agent","completed",definitions=True)
                     emit("answer",rt.tr("goal.open_typed"),reason="completed")
@@ -2246,6 +2247,7 @@ def explicit_open_and_type(goal):
     if not match:return None
     app,text=match.groups()
     if not all(c.isalnum() or c in " ._-" for c in app) or not text.isprintable():return None
+    text=re.sub(r"^(?:בו|בה)\s+", "",text,count=1)
     if text[0:1] in ('"',"'") and text[-1:]==text[0]:text=text[1:-1]
     if not text or not text.strip() or compound_request(text):return None
     return dict(app=app.strip(),text=text,phase="find")
