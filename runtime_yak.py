@@ -1140,6 +1140,26 @@ def screenshot(hwnd):
     im.convert("RGB").save(buf,"JPEG",quality=78)
     return base64.b64encode(buf.getvalue()).decode()
 
+def screenshot_context(hwnd):
+    import win32api,win32gui
+    from PIL import ImageGrab
+    before=win32gui.GetWindowRect(hwnd)
+    im=ImageGrab.grab(window=hwnd).convert("RGB")
+    original=im.size
+    cursor=win32api.GetCursorPos()
+    after=win32gui.GetWindowRect(hwnd)
+    if before!=after:raise ValueError("Window geometry changed during capture")
+    im.thumbnail((1280,900))
+    size=im.size
+    matches=original==(before[2]-before[0],before[3]-before[1])
+    relative=(cursor[0]-before[0],cursor[1]-before[1])
+    within=matches and 0<=relative[0]<original[0] and 0<=relative[1]<original[1]
+    image_point=[relative[0]*size[0]//original[0],relative[1]*size[1]//original[1]] if within else None
+    metadata=dict(scope="window",origin_screen=list(before[:2]) if matches else None,original_size=list(original),image_size=list(size),cursor_screen=list(cursor),cursor_in_capture=bool(within),cursor_image=image_point,transform_available=matches)
+    buf=io.BytesIO()
+    im.save(buf,"JPEG",quality=78)
+    return base64.b64encode(buf.getvalue()).decode(),metadata
+
 
 """Paged UTF-8 reads with bounded memory, regardless of source file size."""
 import hashlib

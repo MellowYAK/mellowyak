@@ -1,5 +1,14 @@
 # Hey Yak source version continuity
 
+## Alpha 116 · Cursor context for selected-window vision
+
+Goal: support the owner's question about window versus full-desktop screenshots and knowing the pointer position. Base: alpha.115, 8905bfdf. The supplied metadata-only support ZIP records the latest turn as an answer without tools; it cannot establish the attached image contents, provider image handling or visual interpretation. Source inspection shows manually attached chat images are currently restricted to answer or generation in that turn; they are not a live desktop observation and do not authorize or carry through an action.
+
+runtime_yak.py adds screenshot_context for the existing selected-window visual planning path. It returns the resized JPEG and separately reports capture scope, original and image dimensions, sampled screen cursor and, only when native capture size matches stable window geometry, image-relative cursor coordinates and origin. A changing window aborts capture; absent a reliable transform the fields say so. worker.py attaches this metadata to the same model message as the selected-window screenshot under the existing vision setting and verifies window identity around capture. Cursor sampling is near capture, not synchronized video, and the cursor need not appear in pixels. This is not a full-desktop screenshot or a new provider route.
+
+Outstanding: general agent loop screenshot delivery, full-desktop capture with multi-monitor transforms and user-selected scope, multimodal capability detection, screenshot-attachment-to-action flow with fresh live target verification, and accessible feedback remain open. An attached historical screenshot must never be assumed to describe the current screen or current cursor. No functional, visual or synthetic tests were requested. Build/push, installation and owner acceptance are separate facts; see delivery for evidence. Next: owner evaluates selected-window vision and continuation, then develop authorized general observation with explicit scope.
+
+
 ## Alpha 115 · Respect named applications and visible windows
 
 Goal: address the owner's report that requesting Chrome and a maximized site instead opened a background Edge window which later closed. Base: alpha.114, 82187b3e. The metadata-only support ZIP records browser_tabs failing, then browser_open, window inspection and repeated planning; it does not expose arguments or prove the reason for closure. Source inspection shows the managed browser_open launches an Edge Playwright context tied to a disposable worker job. The owner reported the visible result; the exact tested installed version is not established by the support export.
