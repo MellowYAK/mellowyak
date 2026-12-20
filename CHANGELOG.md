@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.163
+
+- Extend interaction modes to desktop operations and expose them in General Settings.
+- Prefer authorized programmatic actions with guarded physical fallback and include current-window controls for contextual follow-ups.
+- Observe nested browser scroll containers and verify movement.
+
 ## 0.1.0-alpha.162
 
 - Synchronize persistent global desktop interaction settings with the Interaction panel.

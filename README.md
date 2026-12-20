@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.162
+# Hey Yak · Windows companion · 0.1.0-alpha.163
+
+## Desktop interaction modes
+
+General Settings offers Automatic, Programmatic only and Physical mouse and keyboard. Automatic prefers authorized accessibility actions and uses physical controls when a programmatic operation is unavailable before dispatch. Programmatic only excludes physical input. Physical mode uses observed mouse and keyboard controls for interaction and permits application launch and window binding. Changing the mode stops active work. Preferences remain in the current Windows profile.
+
+Contextual follow-ups use the current window and visible control labels alongside conversation history when visual awareness is enabled. Browser scrolling checks the scroll container position. Permissions and independent outcome verification still apply.
 
 ## Global desktop interaction
 

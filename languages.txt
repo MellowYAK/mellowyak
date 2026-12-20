@@ -758,3 +758,7 @@ agent.contract_failed|The tool action did not match its schema after correction.
 visual.context|Visual Context Awareness|Визуальный контекст рабочего стола
 visual.external|Allow the configured external vision model to analyze desktop screenshots|Разрешить настроенной внешней модели анализировать снимки рабочего стола
 visual.external_notice|desktop screenshots sent to the configured external vision model|снимки рабочего стола для настроенной внешней модели
+interaction.mode|Desktop interaction mode|Режим управления компьютером
+interaction.hybrid|Automatic · fastest available, with physical fallback|Автоматически · быстрые инструменты с физическим резервом
+interaction.programmatic|Programmatic only|Только программные действия
+interaction.physical|Physical mouse and keyboard|Физические мышь и клавиатура
