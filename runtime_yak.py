@@ -5125,10 +5125,12 @@ def system_action(key,a):
                 if not c.class_name().lower().startswith("edit")]
     h=a["handle"]
     if not win32gui.IsWindowVisible(h) or win32gui.GetWindowText(h)!=a["title"] or win32process.GetWindowThreadProcessId(h)[1]!=a["pid"]:
-        raise ValueError("Changed window")
+        raise NativeExecutionError("target_unavailable","focus_prepare") if key=="window_focus" else ValueError("Changed window")
     if key=="window_focus":
-        win32gui.SetForegroundWindow(h)
-        return dict(focused=win32gui.GetForegroundWindow()==h)
+        import __main__ as host
+        binding=host.window_identity(h)
+        focused=present_user_window(h,binding)
+        return dict(focused=focused,hwnd=h,requires_inspection=not focused)
     if key=="window_close":
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):

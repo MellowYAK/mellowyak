@@ -1,3 +1,7 @@
+## Alpha.172 window activation
+
+Window focus uses the existing identity-checked activation helper and reports whether the foreground change was confirmed. Stale window identities can be refreshed through window discovery.
+
 ## Alpha.172 saved-document verification
 
 A verified application Save As receipt binds subsequent file readback to the saved destination. Matching filesystem evidence can establish the requested outcome alongside desktop observations.

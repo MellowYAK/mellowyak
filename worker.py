@@ -1525,6 +1525,9 @@ def compact_observations(req,observations):
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category","")
+    if name=="yak.window_focus" and category=="target_unavailable":
+        return dict(status="window_changed",next_observation=dict(name="yak.list_windows",arguments={}),
+                    instruction="Refresh the window identity before requesting focus.")
     if name=="yak.app_open" and category in ("application_changed","application_discovery_required"):
         req.get("_app_discoveries",{}).pop(str(args.get("name","")).casefold(),None)
         return dict(status="refresh_application",next_observation=dict(name="yak.app_find",arguments={"name":args["name"]}),
@@ -1809,7 +1812,8 @@ def run_tools(req,choice):
                 return
             if req.get("_shell_preflight_failed") or rt.unresolved():
                 raise
-            if not repeatable and not observational:
+            if not repeatable and not observational and not (
+                isinstance(exc,rt.NativeExecutionError) and exc.stage=="focus_prepare"):
                 # Dispatch may have reached the target. Inspect before allowing any
                 # further mutation, and retain the original fingerprint in seen.
                 uncertain=dict(tool=name,arguments=call["arguments"])
@@ -1872,7 +1876,10 @@ def run_tools(req,choice):
                     ok=ok and params["version"] in data["output"] and params["id"].lower() in data["output"].lower()
             except (ValueError,TypeError,KeyError):
                 ok=False
-            if source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present","yak.window_focus","yak.app_open") and not ok:
+            if source=="yak.window_focus" and not ok:
+                failed=True
+                rt.diagnostic("focus_unconfirmed",tool=name)
+            if source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present","yak.app_open") and not ok:
                 rt.diagnostic("post_action_observation_failed",tool=name)
                 emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                 return
