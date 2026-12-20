@@ -5361,7 +5361,7 @@ def ui_action(key,a,req):
         import win32gui
         def collect_menu(hwnd,_):
             try:
-                if hwnd!=binding[0] and win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd)=="#32768":
+                if hwnd!=binding[0] and win32gui.IsWindowVisible(hwnd):
                     candidate=host.window_identity(hwnd)
                     if binding in host.window_owner_chain(candidate):
                         scopes.append((candidate,Desktop(backend="uia").window(handle=hwnd).wrapper_object()))
@@ -5397,23 +5397,40 @@ def ui_action(key,a,req):
                 summary.append(dict(ref=token,role=role,label=label,value=value,actions=actions,
                                     focused=focused,editable=editable,**meta))
         return valid,summary
+    inspection_started=time.monotonic()
     valid,rows=inspect()
     if key=="control_list":
         n=native_limit(a,20,20)
         start=a.get("offset",0)
         # Put actionable controls and documents before structural UIA nodes.
-        priority={"Document":0,"Edit":0,"MenuItem":1,"Button":2,"Hyperlink":2,
-                  "TabItem":3,"ComboBox":3,"TreeItem":3,"ListItem":3,"RadioButton":3,"CheckBox":3}
-        rows.sort(key=lambda row:(priority.get(row["role"],9),not row["enabled"]))
+        priority={"Document":0,"Edit":0,"MenuItem":1,"TabItem":2,"ListItem":2,"RadioButton":2,
+                  "CheckBox":2,"Button":3,"Hyperlink":3,"ComboBox":3,"TreeItem":4}
         query=a.get("query","").strip().casefold()
         if query:
             rows=[row for row in rows if any(query in str(row.get(field,"")).casefold()
                                              for field in ("label","automationId","role"))]
+        rows.sort(key=lambda row:(not row["enabled"],
+                                  0 if not query or row["label"].casefold()==query or row.get("automationId","").casefold()==query else 1,
+                                  priority.get(row["role"],9)))
         end=min(start+n,len(rows))
-        return dict(items=rows[start:end],total=len(rows),offset=start,next_offset=end if end<len(rows) else None)
+        # Keep the full internal descriptors for validation. The model needs
+        # concise, actionable references, with optional properties only when useful.
+        def compact(row):
+            out={k:row[k] for k in ("ref","role","label","actions")}
+            if row.get("automationId"):out["automationId"]=row["automationId"]
+            if row.get("value") not in ("",None):out["value"]=row["value"]
+            if row.get("focused"):out["focused"]=True
+            if not row.get("enabled"):out["enabled"]=False
+            if row.get("editable"):out["editable"]=row["editable"]
+            return out
+        result=dict(items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None)
+        diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
+                   duration_ms=round((time.monotonic()-inspection_started)*1000),
+                   length=len(json.dumps(result,ensure_ascii=False)))
+        return result
     ref=a["ref"]
     if ref not in valid:
-        raise ValueError("Control changed")
+        raise ValueError("Control reference is stale; refresh the target's control list before acting")
     row=next(r for r in rows if r["ref"]==ref)
     if key=="control_preview":
         return dict(window=target[:3],role=row["role"],label=row["label"])
