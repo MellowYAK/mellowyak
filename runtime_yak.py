@@ -2422,7 +2422,7 @@ NATIVE={
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
- "control_list":("read","Get live UI Automation controls in tree order. Filter by label, role or automation ID with query. Optionally scope to a returned container ref. Use next_offset to continue.","target* query scope offset:i limit:i"),
+ "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Use next_offset to continue.","target* query scope offset:i limit:i"),
  "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text"),
  "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
@@ -5417,7 +5417,9 @@ def ui_action(key,a,req):
             rows=[row for row in rows if any(query in str(row.get(field,"")).casefold()
                                              for field in ("label","automationId","role"))]
         else:
-            rows=[row for row in rows if row["actions"] or row["role"]=="Text" or row.get("focused")]
+            rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or
+                  row.get("focused") and row["role"] in ("Edit","Document"))
+                  and (row.get("parent") or {}).get("automationId")!="TitleBar"]
         end=min(start+n,len(rows))
         # Keep the full internal descriptors for validation. The model needs
         # concise, actionable references, with optional properties only when useful.
@@ -5435,7 +5437,8 @@ def ui_action(key,a,req):
             item,scope_binding=valid[row["ref"]]
             refs[row["ref"]]=(item,scope_binding,binding,row)
         while len(refs)>600:refs.pop(next(iter(refs)))
-        result=dict(items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
+        window_target=a["target"] if a["target"].startswith("window:") else bind_observation_window(binding,req)
+        result=dict(window_target=window_target,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
