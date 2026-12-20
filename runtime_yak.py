@@ -3125,6 +3125,10 @@ def surface(a,req,save=False,pixels=False):
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
 
+def window_is_maximized(hwnd):
+    import win32gui
+    return win32gui.GetWindowPlacement(hwnd)[1]==3
+
 def bind_observation_window(binding,req):
     import __main__ as host
     host.check_identity(binding)
@@ -3179,7 +3183,7 @@ def target_window_observe(a,req):
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
     linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
-    return dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(win32gui.IsZoomed(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
+    return dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
 
 def pending_verification_observe(req):
     import __main__ as host,win32gui,win32process
@@ -5536,7 +5540,7 @@ def open_app_url(a,req):
         except Exception:pass
         host.check_identity(binding)
         result.update(hwnd=hwnd,observation_target=bind_observation_window(binding,req),
-                      window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,maximized=bool(win32gui.IsZoomed(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
+                      window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
         remember_desktop(req,executable)
     return result
 
@@ -5600,7 +5604,7 @@ def native_call(key,a,req):
             present_user_window(target[0],target[4])
         host.check_identity(target[4])
         return dict(dispatched=True,operation=operation,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
-                    visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
+                    visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(window_is_maximized(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
     if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
         endpoint=saved_endpoint(a,req)

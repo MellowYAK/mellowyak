@@ -8,6 +8,8 @@ Foreground window tracking supports implicit follow-ups. Literal open, type and 
 
 Live checks exposed a common Save dialog filename commitment failure and repeated review prompts for scoped observations. Automatic mode now uses guarded physical filename entry for that dialog. Scoped observations use the existing automatic approval path when no explicit policy requires review.
 
+A contextual follow-up exposed an invalid Windows maximized-state API call in window observation. Window placement now supplies that state consistently for observation, launch and presentation.
+
 ## Alpha.162 desktop interaction
 
 Shared persistent controls expose desktop permissions and automatic execution in Settings and Interaction. Literal open-and-type requests verify control text, and active control clicks use the native pointer dispatcher. Managed browser scrolling and label inspection reuse the existing browser lane. Live acceptance remains separate from the build.
