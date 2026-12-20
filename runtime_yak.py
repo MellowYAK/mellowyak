@@ -16,6 +16,18 @@ class LocalOnly(urllib.request.HTTPRedirectHandler):
 
 strings = {}
 
+class DesktopInputDisabled(PermissionError):
+    pass
+
+def require_desktop_input(req):
+    # WPF requests carry the global preference and the emergency-stop state.
+    if "desktopInput" not in req:return
+    try:
+        enabled=(Path(os.environ["APPDATA"])/"HeyYak"/"desktop-input.txt").read_text(encoding="ascii").strip()=="1"
+    except (OSError,UnicodeError):enabled=False
+    if not (enabled and req.get("desktopInput") is True and req.get("active") is True and req.get("shortcut") is True):
+        raise DesktopInputDisabled()
+
 def agent_tools_path():
     return Path(os.environ["APPDATA"])/"HeyYak"/"agent-tools.txt"
 
@@ -369,7 +381,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.161",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.162",host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -1055,7 +1067,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.161",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.162",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -3603,6 +3615,7 @@ def native_input_executor():
 
 @serialized_input
 def pointer_move(a,req):
+    require_desktop_input(req)
     import __main__ as host,win32api,win32gui,ctypes
     host.session_gate()
     relative="dx" in a or "dy" in a
@@ -3645,6 +3658,7 @@ def pointer_move(a,req):
 
 @serialized_input
 def desktop_click(a,req):
+    require_desktop_input(req)
     import __main__ as host,win32api,win32gui,ctypes
     from ctypes import wintypes as w
     from pywinauto import Desktop
@@ -3678,6 +3692,42 @@ def desktop_click(a,req):
     send([mouse(down),mouse(up)])
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=bind_observation_window(target["binding"],req),requires_inspection=True)
+
+def click_observed_control(item,binding,req):
+    # Bind the UIA control to the existing physical pointer dispatcher.
+    import __main__ as host,win32gui
+    host.check_identity(binding)
+    if win32gui.GetForegroundWindow()!=binding[0]:raise InterruptedError("Foreground changed")
+    rect=item.rectangle()
+    point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+    observed=desktop_observe(dict(x=point[0],y=point[1]),req)
+    record=req["_desktop_targets"].get(observed["ref"])
+    if not record or record["binding"]!=binding or record["rid"]!=tuple(item.element_info.element.GetRuntimeId()):
+        raise InterruptedError("Control is obscured")
+    return desktop_click(dict(ref=observed["ref"]),req)
+
+@serialized_input
+def type_into_observed_control(item,binding,text,req):
+    import __main__ as host,win32gui
+    from pywinauto.uia_defines import IUIA
+    require_desktop_input(req)
+    expected=tuple(item.element_info.element.GetRuntimeId())
+    _,key,send=native_input_executor()
+    def guard():
+        check_cancellation()
+        host.session_gate()
+        host.check_identity(binding)
+        if win32gui.GetForegroundWindow()!=binding[0]:raise InterruptedError("Foreground changed")
+        validate_keyboard_focus(binding[0])
+        focused=IUIA().iuia.GetFocusedElement()
+        if focused.CurrentIsPassword or tuple(focused.GetRuntimeId())!=expected:
+            raise InterruptedError("Focus changed")
+    guard()
+    for char in text:
+        guard()
+        raw=char.encode("utf-16-le")
+        send([key(int.from_bytes(raw[i:i+2],"little"),up,True)
+              for i in range(0,len(raw),2) for up in (False,True)])
 
 def normalize_visual_coordinates(a,req):
     if a.get("coordinate_space")=="vision_image":
@@ -3746,6 +3796,7 @@ def input_surface(a,req):
 
 @serialized_input
 def physical_input(a,req):
+    require_desktop_input(req)
     import __main__ as host,win32gui,win32api,ctypes
     from ctypes import wintypes as w
     a=normalize_visual_coordinates(a,req)
@@ -3774,9 +3825,11 @@ def physical_input(a,req):
         check_cancellation()
         host.session_gate()
         host.check_identity(binding)
-        if (win32gui.GetForegroundWindow()!=hwnd or list(win32gui.GetWindowRect(hwnd))!=info["window_rect"] or win32api.GetCursorPos()!=cursor or
-            sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])!=info["capture"]["displays"]):
-            raise InterruptedError("Target changed")
+        if win32gui.GetForegroundWindow()!=hwnd:raise InterruptedError("Foreground changed")
+        if list(win32gui.GetWindowRect(hwnd))!=info["window_rect"]:raise InterruptedError("Window geometry changed")
+        if win32api.GetCursorPos()!=cursor:raise InterruptedError("Cursor changed")
+        if sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])!=info["capture"]["displays"]:
+            raise InterruptedError("Display topology changed")
         if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255) if i!=drag_button):
             raise InterruptedError("User input")
     def move_to(destination,duration_ms,drag_button=None):
@@ -5016,9 +5069,14 @@ def ui_action(key,a,req):
     if host.modal_blocker(req,binding):
         raise ValueError("Target disabled by owned popup; observe the popup")
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
-        item.iface_invoke.Invoke()
+        if req.get("active"):
+            click_observed_control(item,binding,req)
+        else:item.iface_invoke.Invoke()
     elif op=="fill" and role in ("Edit","Document") and item.iface_value.CurrentValue=="" and a["text"].isprintable() and len(a["text"])<=2000:
-        item.iface_value.SetValue(a["text"])
+        if req.get("active"):
+            click_observed_control(item,binding,req)
+            type_into_observed_control(item,binding,a["text"],req)
+        else:item.iface_value.SetValue(a["text"])
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
         item.iface_selection_item.Select()
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
@@ -5058,6 +5116,7 @@ def ui_action(key,a,req):
 @measured("native_preview")
 def native_preview(name,a,req):
     key=name[4:]
+    if key in ("pointer_move","desktop_click","surface_input","control_action"):require_desktop_input(req)
     preview={"arguments":a}
     if key=="app_open_url":
         authorize_app_name(a["name"],req)
@@ -5418,7 +5477,7 @@ def builtin_tools(desktop=False):
           spec("yak.terminal_stop","Stop the owned terminal and its child process tree; omit session for current.",{"session":"string"}),
           spec("yak.browser_open","Open a dedicated visible Edge browser profile controlled by Yak, with a reviewed HTTP(S) URL.",{"url":"string"},["url"]),
           spec("yak.browser_tabs","List tabs in the owned browser.",{}),
-          spec("yak.browser_inspect","Read a bounded snapshot of visible DOM controls and text in an owned browser tab.",{"tab":"string","offset":"integer"}),
+          spec("yak.browser_inspect","Read DOM controls and text in an owned tab. Optional query matches labels across the page; separate alternatives with |.",{"tab":"string","offset":"integer","query":"string"}),
           spec("yak.browser_navigate","Navigate an owned browser tab to the reviewed HTTP(S) URL.",{"tab":"string","url":"string"},["url"]),
           spec("yak.browser_click","Click a fresh DOM snapshot reference after review; never replay uncertain actions.",{"ref":"string"},["ref"]),
           spec("yak.browser_fill","Fill an empty non-sensitive DOM input after review.",{"ref":"string","text":"string"},["ref","text"]),
@@ -5897,7 +5956,7 @@ class BrowserLane:
             self.current=next(iter(self.tabs))
         return self.tabs[self.current]
 
-    def inspect(self,tab=None,offset=0):
+    def inspect(self,tab=None,offset=0,query=None):
         from urllib.parse import urljoin
         if not 0<=offset<=2000:
             raise ValueError("DOM offset")
@@ -5908,10 +5967,18 @@ class BrowserLane:
         locator=page.locator(BROWSER_SELECTOR)
         rows=[]
         total=min(locator.count(),2000)
+        indices=list(range(total))
+        if query:
+            terms=[t.strip().casefold()[:80] for t in query.split("|")[:12] if t.strip()]
+            indices=locator.evaluate_all("""(els,terms)=>els.slice(0,2000).map((e,i)=>[e,i]).filter(([e])=>{
+              const s=[e.innerText,e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('href')].join(' ').toLowerCase();
+              return terms.some(t=>s.includes(t));
+            }).map(([,i])=>i)""",terms)
+            total=len(indices)
         stop=min(total,offset+10)
         for index in range(offset,stop):
             try:
-                el=locator.nth(index).element_handle(timeout=1000)
+                el=locator.nth(indices[index]).element_handle(timeout=1000)
                 desc=el.evaluate(BROWSER_DESCRIPTOR)
                 if desc is None:
                     continue
@@ -5987,7 +6054,7 @@ class BrowserLane:
             desc=dict(desc,form=form)
         return dict(url=public_url(page.url),control=desc,arguments=args)
 
-    def action(self,name,args):
+    def action(self,name,args,req=None):
         page,el,desc=self.checked(args["ref"])
         before=page.url
         self.refs={}
@@ -5998,10 +6065,66 @@ class BrowserLane:
             if el.input_value()!=args["text"]:
                 raise RuntimeError("DOM value not verified")
             return dict(status="verified_value",url=public_url(page.url))
-        el.click()
+        if req and req.get("browserMode",0)==0 and req.get("active"):
+            managed_browser_pointer(page,req,element=el)
+        else:el.click()
         # The dispatch itself is not proof of a purchase, submission or goal.
         return dict(status="dispatched",navigation_changed=page.url!=before,url=public_url(page.url))
 
+
+@serialized_input
+def managed_browser_event(binding,point,req,wheel=None):
+    import __main__ as host,win32api,win32gui,ctypes
+    require_desktop_input(req)
+    host.session_gate()
+    host.check_identity(binding)
+    if (win32gui.GetForegroundWindow()!=binding[0] or win32api.GetCursorPos()!=point or
+        win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=binding[0] or
+        any(ctypes.windll.user32.GetAsyncKeyState(i)&0x8000 for i in range(1,255))):
+        raise InterruptedError("Browser input target changed")
+    mouse,_,send=native_input_executor()
+    if wheel is None:send([mouse(2),mouse(4)])
+    else:send([mouse(0x800,wheel)])
+
+def managed_browser_pointer(page,req,element=None,pixels=None):
+    import __main__ as host,win32gui,win32api,win32process,psutil
+    require_desktop_input(req)
+    page.bring_to_front()
+    hwnd=win32gui.GetForegroundWindow()
+    if not hwnd:raise ValueError("Browser foreground unavailable")
+    binding=host.window_identity(hwnd)
+    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+    profile=str((workspace().parent.parent/"browser-profile").resolve()).casefold()
+    command=psutil.Process(pid).cmdline()
+    if not any(x.casefold().startswith("--user-data-dir=") and
+               x.split("=",1)[1].strip('"').casefold()==profile for x in command):
+        raise ValueError("Managed browser identity unavailable")
+    if not win32gui.GetWindowText(hwnd).startswith(page.title()):
+        raise ValueError("Managed browser tab changed")
+    left,top,right,bottom=win32gui.GetClientRect(hwnd)
+    ox,oy=win32gui.ClientToScreen(hwnd,(0,0))
+    viewport=page.evaluate("()=>[window.innerWidth,window.innerHeight]")
+    scale=(right-left)/viewport[0]
+    chrome=(bottom-top)-viewport[1]*scale
+    if not .5<=scale<=4 or chrome<0:raise ValueError("Browser geometry")
+    if element is not None:
+        box=element.bounding_box()
+        if not box:raise ValueError("Browser control unavailable")
+        x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+    else:x,y=viewport[0]/2,viewport[1]/2
+    if not (0<=x<viewport[0] and 0<=y<viewport[1]):raise ValueError("Scroll to the browser control first")
+    point=(round(ox+x*scale),round(oy+chrome+y*scale))
+    pointer_move(dict(x=point[0],y=point[1]),req)
+    host.check_identity(binding)
+    if element is not None:
+        if not element.evaluate("(el,p)=>{const hit=document.elementFromPoint(p[0],p[1]);return !!hit&&(hit===el||el.contains(hit))}",[x,y]):
+            raise ValueError("Browser control obscured")
+        managed_browser_event(binding,point,req)
+    else:
+        ticks=max(1,min(67,round(abs(pixels)/120)))
+        for _ in range(ticks):
+            managed_browser_event(binding,point,req,120 if pixels<0 else -120)
+            time.sleep(.025)
 
 @measured("browser_tool")
 def browser_tool(req,name,args):
@@ -6033,7 +6156,7 @@ def browser_tool(req,name,args):
     if name=="yak.browser_tabs":
         return text_result(browser_lane.inventory())
     if name=="yak.browser_inspect":
-        return text_result(browser_lane.inspect(args.get("tab"),args.get("offset",0)))
+        return text_result(browser_lane.inspect(args.get("tab"),args.get("offset",0),args.get("query")))
     if name[4:] in NATIVE:
         if "ref" in args:
             page,el,desc=browser_lane.checked(args["ref"])
@@ -6099,8 +6222,16 @@ def browser_tool(req,name,args):
             if not 0<abs(pixels)<=8000:
                 raise ValueError("Distance")
             before=page.evaluate("window.scrollY")
-            page.evaluate("n => window.scrollBy({top:n,behavior:'instant'})",pixels)
-            return text_result(dict(before=before,after=page.evaluate("window.scrollY")))
+            physical=req.get("browserMode",0)==0 and req.get("active") is True
+            if physical:
+                managed_browser_pointer(page,req,pixels=pixels)
+                time.sleep(.15)
+            else:
+                page.mouse.wheel(0,pixels)
+                time.sleep(.15)
+            after=page.evaluate("window.scrollY")
+            return text_result(dict(before=before,after=after,physical=physical,
+                                    at_top=after<=0,at_bottom=page.evaluate("window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2")))
         if name=="yak.browser_save_pdf":
             dst=native_path(args["destination"])
             if dst.suffix.lower()!=".pdf":
@@ -6117,7 +6248,7 @@ def browser_tool(req,name,args):
         page.goto(web_url(args["url"]),wait_until="domcontentloaded",timeout=20000)
         return text_result(dict(url=public_url(page.url)))
     if name in ("yak.browser_click","yak.browser_fill"):
-        return text_result(browser_lane.action(name,args))
+        return text_result(browser_lane.action(name,args,req))
     if name=="yak.browser_close":
         browser_lane.context.close()
         browser_lane.driver.stop()
@@ -6529,7 +6660,7 @@ def connection(entry):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.161"}))
+                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.162"}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -6869,7 +7000,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.161"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.162"}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -6915,7 +7046,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.161"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.162"})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -6970,7 +7101,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.161"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.162"))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -7201,6 +7332,7 @@ def mcp(req,method,params,emit,read):
     if review and not call and name[4:] in NATIVE:
         try:browser_preview=native_preview(name,args,req)
         except Exception as exc:
+            if isinstance(exc,DesktopInputDisabled):raise
             category=native_failure(exc,name,"native_preview",args)
             if category!="native_error" and not isinstance(exc,NativeExecutionError):
                 raise NativeExecutionError(category,"native_preview") from exc
@@ -7236,7 +7368,18 @@ def mcp(req,method,params,emit,read):
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
         # Explicit policy Ask cannot be bypassed by the direct-tools checkbox.
-        emit("commandReview",detail,token)
+        routine_desktop=(name in {"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus",
+                                  "yak.window_new_document","yak.control_action","yak.surface_input",
+                                  "yak.desktop_click","yak.pointer_move"} and
+                         decision=="ask" and risk not in policy_read())
+        routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
+                                             and decision=="ask" and risk not in policy_read())
+        if name=="yak.browser_click" and isinstance(browser_preview,dict) and decision=="ask" and risk not in policy_read():
+            control=browser_preview.get("control") or {}
+            from urllib.parse import urlsplit,urljoin
+            href=urljoin(browser_preview.get("url",""),control.get("href") or "")
+            routine_desktop=control.get("tag")=="a" and bool(control.get("href")) and not browser_preview.get("form") and urlsplit(href).scheme in ("http","https")
+        emit("confirm" if routine_desktop else "commandReview",detail,token)
         waiting=time.monotonic()
         approved_frame=read()
         diagnostic("approval_wait",duration_ms=int((time.monotonic()-waiting)*1000),approved=approved_frame=={"approve":token})

@@ -1,5 +1,9 @@
 # A1 — Persistent core and execution fence
 
+## Alpha.162 desktop interaction
+
+Shared persistent controls expose desktop permissions and automatic execution in Settings and Interaction. Literal open-and-type requests verify control text, and active control clicks use the native pointer dispatcher. Managed browser scrolling and label inspection reuse the existing browser lane. Live acceptance remains separate from the build.
+
 ## Alpha.161 visual context awareness
 
 Global visual awareness respects existing capture and sharing permissions. The worker supplies monitor geometry, cursor and bound window evidence to the existing planner and uses scoped observations for verification. Screenshots are held in memory. Alternate vision requires explicit authorization. A focused Windows fixture covers the observation-to-input pipeline. Owner acceptance remains separate.

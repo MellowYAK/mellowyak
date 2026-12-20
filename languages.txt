@@ -145,7 +145,8 @@ desktop.fast_unverified|I could not confirm the pointer movement. Please check t
 mode.active|Active · mouse and keyboard|Активный режим · мышь и клавиатура
 mode.warn|Active input · Ctrl+Alt+Esc stops|Активный ввод · Ctrl+Alt+Esc для остановки
 mode.unavailable|Active mode requires the emergency shortcut.|Активному режиму нужна комбинация остановки.
-mode.input_required|Mouse or keyboard input is off. Select Active · mouse and keyboard in the interaction panel, then repeat the action. No click was sent.|Ввод мышью и клавиатурой выключен. Выберите активный режим в панели взаимодействия и повторите действие. Нажатие не выполнялось.
+mode.control|Mouse and Keyboard Control|Управление мышью и клавиатурой
+mode.input_required|Mouse and Keyboard Control is off. Enable it in General Settings or the Interaction panel, then repeat the request. No input was sent by this action.|Управление мышью и клавиатурой выключено. Включите его в общих настройках или панели взаимодействия и повторите запрос. Это действие не отправило ввод.
 mode.silent_prompt|Background control|Фоновое действие
 mode.pointer|Mouse|Мышь
 mode.keyboard|Keyboard|Клавиатура
@@ -234,6 +235,7 @@ memory.enter|Enter the exact request in the input box first.|Сначала вв
 memory.question|Delete all turns and patterns matching this exact request across all models?|Удалить все диалоги и шаблоны с этим точным запросом во всех моделях?
 memory.removed|Matching records removed: {0}|Удалено записей: {0}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
+goal.open_typed|Opened the requested application and verified the text.|Приложение открыто, введённый текст проверен.
 goal.help|Checked locally after the final reply. Only visible, accessible controls are inspected.|Локальная проверка после ответа. Учитываются только видимые доступные элементы.
 goal.found|Expected text found in the selected window.|Ожидаемый текст найден в выбранном окне.
 goal.missing|Expected text not found in the accessible sample. Check the result.|Ожидаемый текст не найден среди доступных элементов. Проверьте результат.
@@ -748,7 +750,7 @@ speech.shortcut_modifiers|Ctrl + Alt + Shift|Ctrl + Alt + Shift
 speech.shortcut_space|Ctrl + Alt + Space|Ctrl + Alt + Пробел
 speech.listen_sound|Play a sound when listening starts|Звук при начале прослушивания
 speech.transcribing|Transcribing…|Распознавание речи…
-agent.auto_approve|Automatically approve action prompts|Автоматически подтверждать запросы действий
+agent.auto_approve|Automatically execute authorized actions|Автоматически выполнять разрешённые действия
 setup.automatic_actions|Let Yak perform requested actions without repeated prompts|Разрешить Yak выполнять запрошенные действия без повторных подтверждений
 setup.automatic_help|Yak can control apps and files you ask it to use. You can change this choice later in Safety settings.|Yak может управлять приложениями и файлами по вашему запросу. Это можно изменить позже в настройках безопасности.
 agent.contract_failed|The tool action did not match its schema after correction. No rejected action was dispatched.|Действие не соответствует схеме после исправления. Отклонённое действие не выполнено.

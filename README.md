@@ -1,4 +1,10 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.161
+# Hey Yak · Windows companion · 0.1.0-alpha.162
+
+## Global desktop interaction
+
+General Settings and the Interaction panel share persistent Agent Tools, Visual Context Awareness, Mouse and Keyboard Control, and automatic execution preferences. Automatic execution applies to authorized actions and does not override explicit review or denial policies. Disabling desktop input stops active work. Preferences belong to the current Windows profile.
+
+Literal application-open and text-entry requests use the existing authorized desktop dispatcher and verify the resulting text. Active control actions use scoped physical pointer and keyboard input where the observed control can be hit safely. The companion moves out of the way during desktop work. Managed browser scrolling uses the physical wheel in combined mode and reports the observed position. Browser inspection can search visible labels for a requested sign-in location. A dispatched action alone does not prove success.
 
 ## Visual Context Awareness
 

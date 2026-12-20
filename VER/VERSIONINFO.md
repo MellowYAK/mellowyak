@@ -1,5 +1,9 @@
 # Hey Yak source version continuity
 
+## Alpha.162 desktop interaction settings and execution
+
+The shared global settings control existing agent, visual and input permissions. Active control actions use the scoped native input dispatcher. Browser scrolling and inspection retain the existing browser lane. Build, installation and owner acceptance are recorded separately.
+
 ## Alpha.161 visual context awareness
 
 The existing agent loop receives task-scoped monitor and window context. Scoped frames support physical coordinate mapping and independent verification. A focused Windows integration check covers observation, mapped input and readback. Publication, installation and owner acceptance remain separate.

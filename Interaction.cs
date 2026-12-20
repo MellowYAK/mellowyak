@@ -177,6 +177,59 @@ sealed partial class Yak {
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
+    readonly CheckBox desktopInput=Option("mode.control");
+    bool syncingDesktopSettings;
+    static string DesktopPreferencePath(string name){
+        return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HeyYak",name+".txt");
+    }
+    static bool ReadDesktopPreference(string name,bool fallback){
+        try{var p=DesktopPreferencePath(name);return System.IO.File.Exists(p)?System.IO.File.ReadAllText(p).Trim()=="1":fallback;}
+        catch(Exception){return false;}
+    }
+    void SaveDesktopPreference(string name,bool value){
+        var p=DesktopPreferencePath(name);
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+        System.IO.File.WriteAllText(p,value?"1":"0",System.Text.Encoding.ASCII);
+    }
+    void SyncDesktopSettings(){
+        if(syncingDesktopSettings)return;
+        syncingDesktopSettings=true;
+        try{
+            desktopInput.IsChecked=ReadDesktopPreference("desktop-input",false);
+            inputMode.SelectedIndex=desktopInput.IsChecked==true?1:0;
+            autoApproveActions.IsChecked=ReadDesktopPreference("automatic-actions",System.IO.File.Exists(System.IO.Path.Combine(home,"auto-approve-actions.flag")));
+            askActions.IsChecked=autoApproveActions.IsChecked!=true;
+            visualContext.IsChecked=ReadDesktopPreference("visual-context",true);
+            agentTools.IsChecked=AgentToolsEnabled();
+            agentToolsStatus.Text=L(agentTools.IsChecked==true?"agent.tools_on":"agent.tools_off");
+        }finally{syncingDesktopSettings=false;}
+    }
+    void DesktopSettings(){
+        SyncDesktopSettings();
+        desktopInput.Click+=delegate {
+            try{SaveDesktopPreference("desktop-input",desktopInput.IsChecked==true);}
+            catch(Exception){status.Text=L("ui.cannot_save_preferences");}
+            SyncDesktopSettings();
+            if(desktopInput.IsChecked!=true && child!=null)Stop();
+        };
+        inputMode.SelectionChanged+=delegate {
+            if(syncingDesktopSettings || inputMode.SelectedIndex<0)return;
+            desktopInput.IsChecked=inputMode.SelectedIndex==1;
+            desktopInput.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        };
+        Activated+=delegate {SyncDesktopSettings();};
+        foreach(var source in new[]{agentTools,visualContext,autoApproveActions}){
+            var mirror=new CheckBox {Content=source.Content,IsChecked=source.IsChecked,Margin=new Thickness(3)};
+            source.Checked+=delegate {mirror.IsChecked=true;};
+            source.Unchecked+=delegate {mirror.IsChecked=false;};
+            mirror.Click+=delegate {
+                source.IsChecked=mirror.IsChecked;
+                source.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                mirror.IsChecked=source.IsChecked;
+            };
+            targetPanel.Children.Add(mirror);
+        }
+    }
     void VisualContextSettings(){
         var root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HeyYak");
         foreach(var pair in new[]{Tuple.Create(visualContext,"visual-context.txt",true),Tuple.Create(visualExternal,"visual-context-external.txt",false)}){
@@ -289,14 +342,19 @@ sealed partial class Yak {
             }catch(Exception){askActions.IsChecked=System.IO.File.Exists(actionFlag);status.Text=L("ui.cannot_save_preferences");}
         };
         var autoFlag=System.IO.Path.Combine(home,"auto-approve-actions.flag");
-        autoApproveActions.IsChecked=System.IO.File.Exists(autoFlag);
-        autoApproveActions.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(autoApproveActions.IsChecked==true)System.IO.File.WriteAllText(autoFlag,"1");else System.IO.File.Delete(autoFlag);}catch(Exception){autoApproveActions.IsChecked=System.IO.File.Exists(autoFlag);status.Text=L("ui.cannot_save_preferences");}};
+        autoApproveActions.IsChecked=ReadDesktopPreference("automatic-actions",System.IO.File.Exists(autoFlag));
+        autoApproveActions.Click+=delegate {
+            try{SaveDesktopPreference("automatic-actions",autoApproveActions.IsChecked==true);}
+            catch(Exception){status.Text=L("ui.cannot_save_preferences");}
+            SyncDesktopSettings();
+            if(child!=null)Stop();
+        };
         settings.Children.Insert(0,autoApproveActions);
+        settings.Children.Insert(0,desktopInput);
         settings.Children.Insert(0,directTools);
         agentToolsPanel.Children.Add(agentTools);
         agentToolsPanel.Children.Add(agentToolsStatus);
         settings.Children.Insert(0,agentToolsPanel);
-        settings.Children.Insert(0,askActions);
         settings.Children.Insert(0,askCloud);
         settings.Children.Insert(1,new TextBlock {Text=L("cloud.notice"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
         settings.Children.Insert(0,provider);
@@ -320,6 +378,7 @@ sealed partial class Yak {
             llama.IsEnabled=provider.SelectedIndex==0;
         };
         targetPanel.Children.Add(inputMode);
+        DesktopSettings();
     }
     bool ConfirmCloud(string mode){
         if(provider.SelectedIndex==0) return true;
@@ -327,12 +386,12 @@ sealed partial class Yak {
         if(mode!="task" && mode!="chat") return true;
         if(WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
         if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
-        if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && askResultSharing.IsChecked==true && autoApproveActions.IsChecked!=true && !resultConsent.Contains(provider.SelectedIndex)){
+        if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && askResultSharing.IsChecked==true && !resultConsent.Contains(provider.SelectedIndex)){
             if(MessageBox.Show(this,String.Format(L("agent.share_consent"),provider.SelectedItem),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.Yes)==MessageBoxResult.Yes)
                 resultConsent.Add(provider.SelectedIndex);
             else shareResults.IsChecked=false;
         }
-        if(askCloud.IsChecked!=true || autoApproveActions.IsChecked==true)return true;
+        if(askCloud.IsChecked!=true)return true;
         string fields=L("provider.goal");
         if(mode=="chat" && fileLabel.Text.Length>0)fields+=", "+L("chat.fileContent")+" "+fileLabel.Text;
         if(mode=="task" || (mode=="chat" && fileLabel.Text.Length==0 && readOnlyMode.IsChecked!=true)) fields+=", "+L("provider.controls");

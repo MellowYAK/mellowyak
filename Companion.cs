@@ -331,8 +331,8 @@ sealed partial class Yak : Window {
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
-            else if(item==agentToolsPanel)skillsGroup.Children.Add(item);
-            else if(item==askCloud || item==askActions || item==autoApproveActions || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
+            else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions)displayGroup.Children.Add(item);
+            else if(item==askCloud || item==askActions || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
             else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
                 var row=item as StackPanel;
@@ -371,7 +371,7 @@ sealed partial class Yak : Window {
                     var pair=new StackPanel();pair.Children.Add(entry);pair.Children.Add(entries[++e]);cellContent=pair;
                 }
                 var cell=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
-                if(entry!=agentToolsPanel)busyLockedSettings.Add(cell);
+                if(entry!=agentToolsPanel && entry!=desktopInput && entry!=visualContext && entry!=autoApproveActions)busyLockedSettings.Add(cell);
                 panel.Children.Add(cell);
             }
             content.Children.Add(panel);
@@ -475,6 +475,7 @@ sealed partial class Yak : Window {
         AutoDirection(status);
         RefreshPages();FitCard(SystemParameters.WorkArea.Height-200);
     }
+    bool desktopPresentation;
     void State(Mood next,string message) {
         if(detailsButton!=null && (next==Mood.Sigh || (next==Mood.Halt && message!=L("ui.stopped"))))RememberFailure(message);
         unread=card.IsVisible?null:next==Mood.Happy?"desktop.done":next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
@@ -482,6 +483,11 @@ sealed partial class Yak : Window {
         if(child==null && readOnlyMode.IsChecked==true)modeLabel.Text=L("ui.read_only");
         if(reviewButton!=null)reviewButton.IsEnabled=child==null;
         if(detailsButton!=null)detailsButton.IsEnabled=child==null;
+        if(desktopPresentation) {
+            bool review=next==Mood.Ask;
+            Topmost=review;
+            card.Visibility=review?Visibility.Visible:Visibility.Collapsed;
+        }
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
         if(footer!=null && detailsButton!=null)footer.IsEnabled=child==null;
         Draw();
@@ -741,6 +747,9 @@ sealed partial class Yak : Window {
     }
     void Finish(Mood next,string message) {
         if(cooperativeStopping)return;
+        if(desktopPresentation){
+            desktopPresentation=false;Topmost=true;card.Visibility=Visibility.Visible;
+        }
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndPlanning();HostLog("finish_"+next.ToString());
         if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
@@ -788,6 +797,7 @@ sealed partial class Yak : Window {
     async void Execute(string mode) {
         Silence();
         if(showingSetup || !send.IsEnabled || loading) return;
+        SyncDesktopSettings();
         DefaultRouter();
         var item=windows.SelectedItem as ComboBoxItem;
         if(mode=="task" && (item==null || String.IsNullOrWhiteSpace(input.Text) || String.IsNullOrWhiteSpace(model.Text))) {
@@ -805,7 +815,7 @@ sealed partial class Yak : Window {
         if(!Path.IsPathRooted(python) || !File.Exists(python) || !String.Equals(Path.GetFileName(python),"python.exe",StringComparison.OrdinalIgnoreCase)) {
             ShowSettings(); status.Text=L("ui.choose_trusted_python_3_12"); return;
         }
-        bool active=(mode=="chat" || mode=="task" || mode=="selectTab") && inputMode.SelectedIndex==1 && readOnlyMode.IsChecked!=true;
+        bool active=(mode=="chat" || mode=="task" || mode=="selectTab" || mode=="call") && desktopInput.IsChecked==true && readOnlyMode.IsChecked!=true;
         if(active && !shortcut){ status.Text=L("mode.unavailable");return; }
         if((mode=="task" && fileLabel.Text.Length>0) || (mode=="chat" && photo.Length>0 && visionChoice.Length==0 && (provider.SelectedIndex<1 || provider.SelectedIndex>3))){
             status.Text=L("chat.chatOnly");return;
@@ -846,7 +856,7 @@ sealed partial class Yak : Window {
             if(!reuseCore)p.Start();
             runTag=Guid.NewGuid().ToString("N");HostLog("start");
             var speechTag=audioTag;audioTag="";
-            await Write(p,new {hostRun=runTag,audioRun=speechTag,intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,visualAssist=visualAssist.IsChecked==true,visualContext=visualContext.IsChecked==true,visualExternal=visualExternal.IsChecked==true,browserMode=browserMode.SelectedIndex,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=autoApproveActions.IsChecked==true || askActions.IsChecked!=true,agentTools=AgentToolsEnabled(),conversation=conversation,resumeContext=resumedChat,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,useNotes=useNotes.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,sceneTurns=sceneChat?sceneTurns.ToArray():null,sceneDiscussion=sceneChat?sceneDiscussion.ToArray():null,sceneImage=sceneChat?sceneImage:"",scenePrompt=sceneChat?scenePrompt:"",sceneAnchor=sceneChat?sceneAnchor:"",visionChoice=sceneChat?visionChoice:"",storyChoice=sceneChat?storyChoice:"",imageChoice=sceneChat?(imageUseMain?model.Text.Trim():imageChoice):"",videoChoice=sceneChat?(videoUseMain?model.Text.Trim():videoChoice):"",imageOptions=sceneChat?imageOptions:"",videoOptions=sceneChat?videoOptions:"",mediaKey=sceneChat && (imageChoice.Length>0 || videoChoice.Length>0 || visionChoice.Length>0 || storyChoice.Length>0 || imageUseMain || videoUseMain)?MediaKey():"",model=model.Text.Trim(),goal=submittedGoal,readOnly=readOnlyMode.IsChecked==true });
+            await Write(p,new {hostRun=runTag,audioRun=speechTag,intentSearch=intentSearch.SelectedIndex>=2,searchMode=new[]{"off","manual","auto","research"}[Math.Max(0,intentSearch.SelectedIndex)],diagnostics=diagnosticCapture.IsChecked==true,shareResults=shareResults.IsChecked==true,visualAssist=visualAssist.IsChecked==true,visualContext=visualContext.IsChecked==true,desktopInput=desktopInput.IsChecked==true,visualExternal=visualExternal.IsChecked==true,browserMode=browserMode.SelectedIndex,mediaServer=mediaServer.Text.Trim(),mediaData=mode=="media"?(photo.Length>0?photo:mediaData):"",mediaMime=mode=="media"?(photo.Length>0?"image/jpeg":mediaMime):"",linkedWindow=linkedWindow,linkedPid=linkedPid,linkedStamp=linkedStamp,linkedTitle=linkedTitle,lastTarget=lastTarget,lastFolder=lastFolder,recentGoals=recentGoals.ToArray(),agent=autoApproveActions.IsChecked==true || askActions.IsChecked!=true,agentTools=AgentToolsEnabled(),conversation=conversation,resumeContext=resumedChat,tone=tone.SelectedIndex,document=mode=="chat"?document:"",photo=mode=="chat"?photo:"",checkpoint=mode=="stepHistory"?plan.Steps[0].Id:executingStep,tabName=mode=="selectTab"?tabList.SelectedItem as string:null,criterion=mode=="task"?criterion.Text:"",profile=profile.SelectedIndex,context=contextSize.Text,active=active,shortcut=shortcut,hasKey=secret.Password.Length>0,provider=(mode=="task" || mode=="chat" || mode=="ready")?provider.SelectedIndex:0,apiKey=(mode=="task" || mode=="chat")?secret.Password:"",strings=labels,mode=mode,hostHwnd=hookWindow.ToInt64(),llama=llama.IsChecked==true,useNotes=useNotes.IsChecked==true,memory=memory.IsChecked==true,vision=vision.IsChecked==true,browser=browser.IsChecked==true,port=port.Text,hwnd=t.Item1,pid=t.Item2,targetStamp=t.Item4,title=t.Item3,host=Process.GetCurrentProcess().Id,sceneTurns=sceneChat?sceneTurns.ToArray():null,sceneDiscussion=sceneChat?sceneDiscussion.ToArray():null,sceneImage=sceneChat?sceneImage:"",scenePrompt=sceneChat?scenePrompt:"",sceneAnchor=sceneChat?sceneAnchor:"",visionChoice=sceneChat?visionChoice:"",storyChoice=sceneChat?storyChoice:"",imageChoice=sceneChat?(imageUseMain?model.Text.Trim():imageChoice):"",videoChoice=sceneChat?(videoUseMain?model.Text.Trim():videoChoice):"",imageOptions=sceneChat?imageOptions:"",videoOptions=sceneChat?videoOptions:"",mediaKey=sceneChat && (imageChoice.Length>0 || videoChoice.Length>0 || visionChoice.Length>0 || storyChoice.Length>0 || imageUseMain || videoUseMain)?MediaKey():"",model=model.Text.Trim(),goal=submittedGoal,readOnly=readOnlyMode.IsChecked==true });
             while(child==p) {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
@@ -876,11 +886,13 @@ sealed partial class Yak : Window {
                         State(Mood.Think,ev.text);
                         planningWatch.Restart();planningTimer.Start();TimeoutAfter(planningLimit+1);break;
                     case "observation":
+                        if(active)desktopPresentation=true;
                         lastObservation=ev.text;
                         if(pendingText!=null)pendingText.Text=ev.text;
                         activity.Items.Add(ev.text);activity.ScrollIntoView(ev.text);
                         State(Mood.Work,ev.text);TimeoutAfter(25);break;
                     case "runningTool":
+                        if(active)desktopPresentation=true;
                         attemptedTool=true;
                         TimeoutAfter(115);State(Mood.Work,ev.text);break;
                     case "approvalAck": TimeoutAfter(30);State(Mood.Work,L("ui.applying"));break;
@@ -899,7 +911,7 @@ sealed partial class Yak : Window {
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
-                        if((autoApproveActions.IsChecked!=true && !ReviewCommand(ev.text)) || child!=p){if(child==p)Stop();return;}
+                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)Stop();return;}
                         if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                         approved=true;workerPhase="approval";HostLog("run_once");
                         TimeoutAfter(15);State(Mood.Work,L("trace.await"));
@@ -908,7 +920,7 @@ sealed partial class Yak : Window {
                     case "routine":
                     case "confirm":
                         if(readOnlyMode.IsChecked!=true && !String.IsNullOrEmpty(ev.token) &&
-                           (autoApproveActions.IsChecked==true || ev.kind=="routine" && askActions.IsChecked!=true || (mode=="call" || mode=="chat") && directTools.IsChecked==true)){
+                           autoApproveActions.IsChecked==true){
                             if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                             approved=true;TimeoutAfter(30);State(Mood.Work,L("ui.applying"));
                             await Write(p,new { approve=ev.token });

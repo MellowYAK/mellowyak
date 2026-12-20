@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.162
+
+- Synchronize persistent global desktop interaction settings with the Interaction panel.
+- Use scoped physical input for active control clicks and text entry.
+- Reduce redundant planning for literal open-and-type requests and verify text readback.
+- Improve browser scrolling, label inspection and repeat handling.
+- Keep the companion clear of the target during desktop execution.
+
 ## 0.1.0-alpha.161
 
 - Add persistent Visual Context Awareness and scoped multi-monitor observations.
