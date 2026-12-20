@@ -7,6 +7,7 @@
 - Reduce redundant planning for literal open-and-type requests and verify text readback.
 - Improve browser scrolling, label inspection and repeat handling.
 - Keep the companion clear of the target during desktop execution.
+- Support explicit Save As requests for new text documents through the linked window's menu.
 
 ## 0.1.0-alpha.161
 

@@ -1611,6 +1611,15 @@ def run_tools(req,choice):
     seen=set()
     observations=[]
     catalog=rt.capabilities(req)
+    if req.get("_direct_save_as"):
+        args=dict(target="linked",**req["_direct_save_as"])
+        result=json.loads(rt.mcp(req,"call",dict(name="yak.window_save_as",arguments=args),emit,read))
+        if result.get("verified") is True and result.get("saved") is True:
+            rt.execution_state(req,"agent","completed",definitions=True)
+            emit("answer",rt.tr("goal.document_saved"),reason="completed")
+        else:
+            emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+        return
     def tool_contracts(extra=()):
         import re
         words=set(re.findall(r"\w+",str(req.get("goal","")).casefold()))
@@ -2252,6 +2261,18 @@ def explicit_open_and_type(goal):
     if not text or not text.strip() or compound_request(text):return None
     return dict(app=app.strip(),text=text,phase="find")
 
+def explicit_save_as(goal):
+    import re
+    text=str(goal)
+    if not re.search(r"\b(?:save|save as)\b|(?:תשמור|שמור|שמירה בשם|сохранить)",text,re.I):return None
+    names=re.findall(r"(?<![\w.-])[\w.-]{1,120}\.txt(?![\w.-])",text,re.I)
+    if len(names)!=1:return None
+    folders=[]
+    if re.search(r"\bDocuments\b|מסמכים|Документы",text,re.I):folders.append("documents")
+    if re.search(r"\bDesktop\b|שולחן העבודה|Рабочий стол",text,re.I):folders.append("desktop")
+    if len(folders)!=1:return None
+    return dict(folder=folders[0],filename=names[0])
+
 
 @rt.measured("route_turn")
 def route_turn(req,launches,tools):
@@ -2768,6 +2789,12 @@ def run(req):
         rt.set_agent_guard(req)
     if (req["mode"]=="chat" and not req.get("readOnly") and not req.get("_planOnly")
             and not req.get("document") and not req.get("photo")):
+        save=explicit_save_as(req.get("goal",""))
+        if save and rt.agent_tools_allowed(req):
+            req["_direct_save_as"]=save
+            req["_route_hint"]="desktop"
+            tool_turn(req,None)
+            return
         direct=explicit_open_and_type(req.get("goal",""))
         if direct and rt.agent_tools_allowed(req):
             req["_direct_desktop_text"]=direct

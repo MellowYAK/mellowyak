@@ -6,6 +6,8 @@ General Settings and the Interaction panel share persistent Agent Tools, Visual 
 
 Literal application-open and text-entry requests use the existing authorized desktop dispatcher and verify the resulting text. Active control actions use scoped physical pointer and keyboard input where the observed control can be hit safely. The companion moves out of the way during desktop work. Managed browser scrolling uses the physical wheel in combined mode and reports the observed position. Browser inspection can search visible labels for a requested sign-in location. A dispatched action alone does not prove success.
 
+An explicit Save As request for a new text file in Documents or Desktop can use the linked document's File menu and owned Save As dialog. The destination is checked before saving and existing files are never intentionally overwritten. The result is verified from the resulting file.
+
 ## Visual Context Awareness
 
 General Settings enables Visual Context Awareness by default. The global preference is stored in APPDATA and an explicit disabled setting is preserved. Existing screen assistance and result-sharing permissions still apply. Turning awareness off retains the non-visual desktop tools.

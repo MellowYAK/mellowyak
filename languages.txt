@@ -236,6 +236,7 @@ memory.question|Delete all turns and patterns matching this exact request across
 memory.removed|Matching records removed: {0}|Удалено записей: {0}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
 goal.open_typed|Opened the requested application and verified the text.|Приложение открыто, введённый текст проверен.
+goal.document_saved|The document was saved to the requested location.|Документ сохранён в указанном месте.
 goal.help|Checked locally after the final reply. Only visible, accessible controls are inspected.|Локальная проверка после ответа. Учитываются только видимые доступные элементы.
 goal.found|Expected text found in the selected window.|Ожидаемый текст найден в выбранном окне.
 goal.missing|Expected text not found in the accessible sample. Check the result.|Ожидаемый текст не найден среди доступных элементов. Проверьте результат.

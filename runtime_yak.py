@@ -2500,6 +2500,7 @@ EXTRA={
  "tools_enable":("read","Prioritize matching tool groups for this task without changing access.","groups*:a"),
  "session_status":("read","Report interactive input availability and monitor geometry.",""),
  "window_new_document":("system","Create one tab using an observed button and verify text in a new empty edit.","target* button* text*"),
+ "window_save_as":("system","Save the linked document through its File and Save As menus to a new text file. Never overwrite.","target* folder* filename*"),
  "desktop_shortcut":("system","Create or inspect a named user Desktop shortcut. Never overwrite.","action* name* target arguments working_directory"),
  "browser_extensions":("system","Inspect managed browser extension workers or manage local reviewed MV3 bundles for next startup.","action* path id"),
  "browser_script":("shell","Run one reviewed JavaScript function on the exact observed managed page.","url* function* tab"),
@@ -2521,7 +2522,7 @@ EXTRA={
 }
 NATIVE.update(EXTRA)
 DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus
-window_new_document window_capture control_list control_action control_preview target_window_observe
+window_new_document window_save_as window_capture control_list control_action control_preview target_window_observe
 surface_observe surface_visual_observe surface_visual_target surface_locate surface_input desktop_observe
 desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities""".split())
 
@@ -3699,12 +3700,14 @@ def click_observed_control(item,binding,req):
     from pywinauto.uia_defines import IUIA
     from pywinauto import Desktop
     host.check_identity(binding)
-    if win32gui.GetForegroundWindow()!=binding[0]:raise InterruptedError("Foreground changed")
+    foreground=win32gui.GetForegroundWindow()
+    if foreground!=binding[0] and not any(owner[0]==foreground for owner in host.window_owner_chain(binding)):
+        raise InterruptedError("Foreground changed")
     rect=item.rectangle()
     point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])
-    if not record or record["binding"]!=binding:
+    if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
         raise InterruptedError("Control is obscured")
     hit=Desktop(backend="uia").from_point(*point).element_info.element
     expected=tuple(item.element_info.element.GetRuntimeId())
@@ -3740,6 +3743,107 @@ def type_into_observed_control(item,binding,text,req):
         send([key(int.from_bytes(raw[i:i+2],"little"),up,True)
               for i in range(0,len(raw),2) for up in (False,True)])
         time.sleep(.025)
+
+def save_as_plan(a,req):
+    import __main__ as host,re
+    from win32com.shell import shell,shellcon
+    require_desktop_input(req)
+    target=host.resolve_target(req,a["target"])
+    if not target:raise ValueError("Linked document unavailable")
+    folders={"documents":shellcon.CSIDL_PERSONAL,"desktop":shellcon.CSIDL_DESKTOPDIRECTORY}
+    folder=a["folder"].casefold()
+    name=a["filename"]
+    if folder not in folders or not re.fullmatch(r"[\w .-]{1,120}\.txt",name,re.I) or name.startswith("."):
+        raise ValueError("Destination")
+    root=Path(shell.SHGetFolderPath(0,folders[folder],None,0)).resolve()
+    destination=root/name
+    if not root.is_dir() or destination.exists() or destination.is_symlink():
+        raise ValueError("Destination unavailable")
+    return target[4],destination
+
+def save_window_as(a,req):
+    # Use the existing physical dispatcher for the menu and the owned Save As dialog.
+    import __main__ as host,win32gui,win32con
+    from pywinauto import Desktop
+    binding,destination=save_as_plan(a,req)
+    approved=req.pop("_approved_save_as",None)
+    if approved!=(binding,str(destination)):raise InterruptedError("Save target changed")
+    host.session_gate()
+    if not present_user_window(binding[0],binding):raise InterruptedError("Foreground changed")
+    def normalized(label):
+        return (label or "").replace("&","").strip().rstrip(".…:").strip().casefold()
+    def controls(root,include_owned=False):
+        host.check_identity(root)
+        bindings=[root]
+        if include_owned:
+            def collect(hwnd,_):
+                if hwnd==root[0] or not win32gui.IsWindowVisible(hwnd):return True
+                try:
+                    candidate=host.window_identity(hwnd)
+                    if root in host.window_owner_chain(candidate):bindings.append(candidate)
+                except Exception:pass
+                return True
+            win32gui.EnumWindows(collect,None)
+        rows=[]
+        seen=set()
+        for bound in bindings:
+            try:
+                window=Desktop(backend="uia").window(handle=bound[0]).wrapper_object()
+                refs,nodes=host.observe(window,1)
+                for ref,role,label,value,meta in nodes:
+                    item,_,_,rid=refs[ref]
+                    if rid in seen or not meta["enabled"]:continue
+                    seen.add(rid)
+                    rows.append((item,bound,role,normalized(label),value))
+            except Exception:continue
+        return rows
+    def unique(rows,roles,labels):
+        found=[r for r in rows if r[2] in roles and r[3] in labels]
+        return found[0] if len(found)==1 else None
+    def wait_control(roles,labels,owned=False):
+        end=time.monotonic()+6
+        while time.monotonic()<end:
+            check_cancellation()
+            row=unique(controls(binding,owned),roles,labels)
+            if row:return row
+            time.sleep(.15)
+        raise InterruptedError("Menu control unavailable")
+    file=wait_control(("MenuItem","Button"),{"file","файл","קובץ"})
+    click_observed_control(file[0],file[1],req)
+    save_as=wait_control(("MenuItem","Button"),{"save as","сохранить как","שמירה בשם","שמור בשם"},True)
+    click_observed_control(save_as[0],save_as[1],req)
+    dialog=None
+    end=time.monotonic()+8
+    while time.monotonic()<end:
+        check_cancellation()
+        matches=host.owned_visible_windows(req,binding)
+        candidates=[m[4] for m in matches if normalized(m[2]) in
+                    {"save as","сохранить как","שמירה בשם","שמור בשם"}]
+        if len(candidates)==1:dialog=candidates[0];break
+        time.sleep(.2)
+    if not dialog:raise InterruptedError("Save dialog unavailable")
+    if not present_user_window(dialog[0],dialog):raise InterruptedError("Dialog foreground changed")
+    rows=controls(dialog)
+    field=unique(rows,("Edit",),{"file name","filename","имя файла","שם הקובץ","שם קובץ"})
+    button=unique(rows,("Button",),{"save","сохранить","שמור"})
+    if not field or not button:raise InterruptedError("Save dialog controls unavailable")
+    click_observed_control(field[0],field[1],req)
+    from pywinauto.uia_defines import IUIA
+    focused=IUIA().iuia.GetFocusedElement()
+    if tuple(focused.GetRuntimeId())!=tuple(field[0].element_info.element.GetRuntimeId()) or focused.CurrentIsPassword:
+        raise InterruptedError("Filename focus changed")
+    _,key,send=native_input_executor()
+    send([key(17),key(65),key(65,True),key(17,True)])
+    type_into_observed_control(field[0],dialog,str(destination),req)
+    if host.read_control(field[0],4096)!=str(destination):raise InterruptedError("Filename unverified")
+    if destination.exists():raise FileExistsError()
+    click_observed_control(button[0],button[1],req)
+    end=time.monotonic()+8
+    while time.monotonic()<end:
+        check_cancellation()
+        if destination.is_file():return dict(verified=True,saved=True)
+        time.sleep(.2)
+    return dict(verified=False,requires_inspection=True)
 
 def normalize_visual_coordinates(a,req):
     if a.get("coordinate_space")=="vision_image":
@@ -5128,6 +5232,9 @@ def ui_action(key,a,req):
 @measured("native_preview")
 def native_preview(name,a,req):
     key=name[4:]
+    if key=="window_save_as":
+        binding,destination=save_as_plan(a,req)
+        return dict(binding=binding,destination=str(destination))
     if key in ("pointer_move","desktop_click","surface_input","control_action"):require_desktop_input(req)
     preview={"arguments":a}
     if key=="app_open_url":
@@ -5333,6 +5440,7 @@ def present_user_window(hwnd,binding):
 
 @measured("native_call")
 def native_call(key,a,req):
+    if key=="window_save_as":return save_window_as(a,req)
     if key=="app_open_url":return open_app_url(a,req)
     if key=="window_present":
         import __main__ as host,win32gui,win32con
@@ -7384,7 +7492,7 @@ def mcp(req,method,params,emit,read):
                 raise ValueError("Review payload too large")
         # Explicit policy Ask cannot be bypassed by the direct-tools checkbox.
         routine_desktop=(name in {"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus",
-                                  "yak.window_new_document","yak.control_action","yak.surface_input",
+                                  "yak.window_new_document","yak.window_save_as","yak.control_action","yak.surface_input",
                                   "yak.desktop_click","yak.pointer_move"} and
                          decision=="ask" and policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
@@ -7440,6 +7548,8 @@ def mcp(req,method,params,emit,read):
         if browser_preview is not None and "plan" in browser_preview and name[4:] in {"archive_pack","archive_unpack","folder_copy","service_bundle_control","service_bundle_status"}:
             req["_approved_plan"]=browser_preview["plan"]
         if name=="yak.saved_app" and browser_preview is not None:req["_approved_app"]=browser_preview["app_plan"]
+        if name=="yak.window_save_as" and browser_preview is not None:
+            req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
         diagnostic("action_dispatch",tool=name,dispatch_attempted=True,native_executed=False)
         try:
