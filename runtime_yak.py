@@ -4455,11 +4455,10 @@ def native_call(key,a,req):
         target=host.resolve_target(req,a["target"])
         if not target:raise ValueError("Target")
         host.check_identity(target[4])
-        win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
-        try:win32gui.SetForegroundWindow(target[0])
-        except Exception:pass
+        if a.get("maximize"):win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
+        present_user_window(target[0],target[4])
         host.check_identity(target[4])
-        return dict(dispatched=True,maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
+        return dict(dispatched=True,visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(win32gui.IsZoomed(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
     if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
         endpoint=saved_endpoint(a,req)

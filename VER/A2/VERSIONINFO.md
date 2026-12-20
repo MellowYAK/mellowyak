@@ -1,5 +1,10 @@
 # A2 — Model coordination and shell
 
+## Alpha 151 · Present an existing application window
+
+The owner reported that an existing minimized application could not be restored. The router handled focus only for a fixed launch list, so other linked apps fell through to ValueError. worker.py now routes a focus intent through the existing authorized window_present tool for the linked window and reports observed visibility and foreground separately from dispatch. runtime_yak.py reuses present_user_window's restore and foreground attempt and returns actual visibility. Ambiguous or stale identity is not guessed; Windows can still deny foreground activation. Explicit maximize remains available through window_present. No functional or visual tests were run; build, installation and owner acceptance are separate.
+
+
 ## Alpha 150 · Narrow local pointer routing
 
 Goal: begin the desktop-inspired desktop responsiveness work from alpha.149 fbbef4a. worker.py recognizes only a complete, explicit English or Hebrew relative pointer movement expressed as a direction and a bounded pixel count. In active chat mode it dispatches through the existing yak.pointer_move MCP policy and native executor, records elapsed time and verified status without logging content, and reports only the measured receipt. Other requests retain the existing general agent. No uncertain action is replayed. languages.txt adds localized result messages. The recognition is deliberately limited and does not implement keyboard fast routing, the unified observation planner, streamed actions, or the requested provider and capture optimization. These are the next implementation work; no speed improvement is claimed without measurements.

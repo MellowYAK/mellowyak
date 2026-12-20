@@ -1892,14 +1892,17 @@ You are the conversation model. A separate renderer can create media. Only for a
             correction=messages+[dict(role="assistant",content=raw),dict(role="user",content="The target is already open. Return intent operate for work inside it. Preserve any requested operands and normalize the operator. For a pure request to show the same window, return intent focus.")]
             obj=parse_route(planned_chat(req,correction))
             intent=obj["intent"]
-            if intent=="focus" and req.get("linkedWindow") and req.get("lastTarget") in launches:
-                launch_request(req,req["lastTarget"],focus=True)
-                return
-            if intent!="operate":
+            if intent not in ("operate","focus"):
                 emit("providerError",rt.tr("agent.targetName"))
                 return
-        if intent=="focus" and req.get("linkedWindow") and req.get("lastTarget") in launches:
-            launch_request(req,req["lastTarget"],focus=True)
+        if intent=="focus":
+            try:
+                rt.mcp(req,"call",{"name":"yak.window_present","arguments":{"target":"current"}},emit,read)
+                receipt=req.get("_native_receipt") or {}
+                emit("answer",rt.tr("window.presented") if receipt.get("foreground") is True and receipt.get("visible") is True else rt.tr("window.not_presented"))
+            except Exception as exc:
+                rt.diagnostic("window_present_failed",type=type(exc).__name__)
+                emit("providerError",rt.tr("window.not_presented"))
             return
         if intent=="open" and obj["target"] in launches and obj["target"]!=req.get("lastTarget"):
             launch_request(req,obj["target"])

@@ -1,4 +1,9 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.150
+# Hey Yak · Windows companion · 0.1.0-alpha.151
+
+## Alpha 151 · Present an existing application window
+
+The owner reported that an existing minimized application could not be restored. The router handled focus only for a fixed launch list, so other linked apps fell through to ValueError. worker.py now routes a focus intent through the existing authorized window_present tool for the linked window and reports observed visibility and foreground separately from dispatch. runtime_yak.py reuses present_user_window's restore and foreground attempt and returns actual visibility. Ambiguous or stale identity is not guessed; Windows can still deny foreground activation. Explicit maximize remains available through window_present. No functional or visual tests were run; build, installation and owner acceptance are separate.
+
 
 ## Alpha 150 · Narrow local pointer routing
 
