@@ -2291,12 +2291,12 @@ def simple_launch_target(goal):
 
 def compound_request(goal):
     import re
-    return bool(re.search(r"\b(?:and|then|afterwards|и|затем|потом)\b|(?:ואז|ואחר כך|וגם)",str(goal),re.I))
+    return bool(re.search(r"\b(?:and|then|afterwards|и|затем|потом)\b|(?:ואז|ואחר כך|וגם|ותשמור|ותכתוב|ותקליד)",str(goal),re.I))
 
 def explicit_open_and_type(goal):
     # Match a complete, literal two-part request. Other requests use the planner.
     import re
-    match=re.fullmatch(r"\s*(?:please\s+)?(?:open|launch|פתח|תפתח|פתחי)\s+([^\n]{1,80}?)\s+(?:and\s+(?:type|write|enter)|ו(?:תכתוב|תקליד|כתוב|הקלד))\s+([^\n]{1,2000}?)\s*",str(goal),re.I)
+    match=re.fullmatch(r"\s*(?:please\s+)?(?:open|launch|פתח|תפתח|פתחי)\s+([^\n,]{1,80}?)\s*[,]?\s+(?:and\s+(?:type|write|enter)|ו?(?:תכתוב|תקליד|כתוב|הקלד))\s+([^\n]{1,2000}?)\s*",str(goal),re.I)
     if not match:return None
     app,text=match.groups()
     if not all(c.isalnum() or c in " ._-" for c in app) or not text.isprintable():return None

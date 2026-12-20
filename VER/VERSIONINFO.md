@@ -1,3 +1,7 @@
+## Alpha.170 desktop request routing
+
+Recognize Hebrew action conjunctions and punctuation in explicit open-and-type requests. The existing bound-window dispatcher handles the complete request. The support trace showed repeated unavailable targets and no keyboard dispatch. Live verification remains pending.
+
 ## Alpha.169 visible conversation and launch verification
 
 Keep the chat card visible during desktop work without forcing it above the target. Launch preview checks the existing discovery digest and revalidates the executable instead of repeating a literal goal-name check. Live verification is pending.
