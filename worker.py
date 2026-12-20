@@ -150,6 +150,24 @@ def check_identity(binding):
         raise DesktopUnavailable("desktop.identity")
 
 
+def window_owner_chain(binding):
+    """Return validated top-level owners; this relationship grants no authority."""
+    import win32gui,win32con
+    check_identity(binding)
+    result=[]
+    seen={binding[0]}
+    hwnd=binding[0]
+    for _ in range(16):
+        hwnd=win32gui.GetWindow(hwnd,win32con.GW_OWNER)
+        if not hwnd:break
+        if hwnd in seen:raise DesktopUnavailable("desktop.identity")
+        seen.add(hwnd)
+        owner=window_identity(hwnd)
+        result.append(owner)
+    check_identity(binding)
+    return result
+
+
 # UIA control IDs are stable across display languages.
 CONTROL_TYPES=dict(enumerate(("Button","Calendar","CheckBox","ComboBox","Edit","Hyperlink","Image",
     "ListItem","List","Menu","MenuBar","MenuItem","ProgressBar","RadioButton","ScrollBar","Slider",

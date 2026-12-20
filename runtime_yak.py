@@ -2675,15 +2675,7 @@ def surface(a,req,save=False):
     import __main__ as host,win32gui,win32api,win32process,ctypes
     from PIL import ImageGrab
     host.session_gate()
-    selection=str(a["target"])
-    if selection.startswith("window:"):
-        record=req.get("_observed_windows",{}).get(selection)
-        if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
-        host.check_identity(record["binding"])
-        hwnd=record["binding"][0]
-        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-        t=(hwnd,pid,win32gui.GetWindowText(hwnd),"",record["binding"])
-    else:t=host.resolve_target(req,selection)
+    t=host.resolve_target(req,str(a["target"]))
     if not t or win32gui.IsIconic(t[0]):raise ValueError("Visible unique target required")
     host.check_identity(t[4])
     hwnd=t[0]
@@ -2740,7 +2732,9 @@ def target_window_observe(a,req):
     while len(windows)>=8:del windows[next(iter(windows))]
     windows[token]=dict(binding=binding,expires=time.monotonic()+120)
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-    return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,expires_seconds=120,requires_inspection=True)
+    owners=host.window_owner_chain(binding)
+    linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
+    return dict(target=token,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
 
 def pending_verification_observe(req):
     import __main__ as host,win32gui,win32process
@@ -2799,7 +2793,9 @@ def desktop_observe(a,req):
     host.check_identity(binding)
     token=uuid.uuid4().hex
     targets=req.setdefault("_desktop_targets",{})
-    targets.clear()
+    for old in list(targets):
+        if time.monotonic()>targets[old]["expires"]:del targets[old]
+    while len(targets)>=8:del targets[next(iter(targets))]
     targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,expires=time.monotonic()+30)
     return dict(ref=token,cursor_screen=list(cursor),point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
 

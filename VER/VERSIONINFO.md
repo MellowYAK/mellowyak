@@ -1,5 +1,11 @@
 # Hey Yak source version continuity
 
+## Alpha 154 · Popup ownership observations
+
+Goal: continue desktop reconciliation from alpha.153 (ed6e401). worker.py validates the Windows owner chain of an observed popup; runtime_yak.py exposes that relationship as observation data, explicitly without granting authorization. Window capture now uses the same target resolver as control actions. Desktop observations retain up to eight unexpired references so an original control and popup can coexist. Owner chains that cannot be validated fail closed.
+
+This is partial stage A, not completion of stages A–E. Popup authorization and recovery, comprehensive inventory, coherent display/UIA observation, shared keyboard execution, planner streaming and performance work remain open. No functional, synthetic or visual tests were run. Build and publication depend on the compiler result; installation and customer acceptance remain separate. Next: integrate scoped popup recovery without widening authorization, then continue the remaining stages.
+
 ## Alpha 153 · Window inventory and guarded text dispatch
 
 Goal: continue the desktop failure reconciliation from alpha.152 (0647a4e). worker.py shares identity-checked window enumeration across listing, target resolution and launch binding; explicit foreground and linked selection are distinct, and hosted launch ownership can be bound only when unique. runtime_yak.py adds capture origin/backend and input-owner metadata, checks GUI-thread focus and scoped UIA process identity before physical keyboard dispatch, and paces UTF-16 text by Unicode character with focus, interruption and identity checks. A partial dispatch is reported as an unknown effect; successful dispatch does not establish text integrity.
