@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 138 · Visual target observation foundation
+
+Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md for ordinary applications and browsers where UI Automation cannot describe a visible target. Base: alpha.137, 0ece42b2. runtime_yak.py adds surface_visual_observe: under the saved visual-assistance and sharing settings it supplies a fresh selected-window image to the configured vision provider, receives a bounded candidate box and description, converts its coordinates locally, checks window identity, exact frame freshness and hit testing, and returns a candidate without performing an action. worker.py exposes the route to the planner. The source image is processed in memory for this call.
+
+This is not completion of stage 1: animated windows may fail exact-frame matching, visual recognition can be wrong, browser overlays and inaccessible controls may not be captured, and user-directed pending state, action and verified service response remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance are separate. Next: complete target binding and accessible flow without inferring success from model output.
+
+
 ## Alpha 137 · Verification target observation
 
 Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md, binding candidate observations to current controls. Base: alpha.136, 09648fdb. runtime_yak.py adds browser_verification_observe for bounded inspection of controls inside an observed managed-browser frame after checking the page, frame URL, visibility, geometry and expiry. desktop_snapshot attaches short-lived desktop_click references to candidate UIA labels only when their runtime identity and hit-tested window match. worker.py explains these observations and their limits to the planner. Observations and refs are not proof of a challenge, user instruction, successful dispatch or site acceptance.
