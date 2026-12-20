@@ -1750,6 +1750,8 @@ def run_tools(req,choice):
             ref=supplied.get("discovery_ref")
             discovery=(req.get("_app_discovery_refs",{}).get(ref) if ref else
                        req.get("_app_discoveries",{}).get(str(supplied.get("name","")).casefold()))
+            if discovery and supplied.get("name") and supplied["name"].casefold()!=discovery["name"].casefold():
+                discovery=req.get("_app_discoveries",{}).get(supplied["name"].casefold())
             if not discovery or time.monotonic()-discovery["stamp"]>600:
                 app_name=supplied.get("name") or (discovery or {}).get("name")
                 if not app_name:
@@ -1760,6 +1762,9 @@ def run_tools(req,choice):
                 forced={"name":app_name}
                 read_history.discard(hashlib.sha256(json.dumps(dict(name="yak.app_find",arguments=forced),sort_keys=True).encode()).digest())
                 continue
+            # Use the server-resolved identity, never a model-supplied reference
+            # combined with a potentially different application name.
+            call["arguments"]={"name":discovery["name"]}
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
         if name=="yak.browser_open" and req.get("_browser_open_url")==call["arguments"].get("url"):
             choice=dict(name="yak.browser_inspect",arguments={})
@@ -1982,9 +1987,8 @@ def run_tools(req,choice):
             if not failed:
                 discovery=req.get("_app_discoveries",{}).get(pending_launch.casefold())
                 if discovery:
-                    ref=next((r for r,d in req.get("_app_discovery_refs",{}).items() if d is discovery),None)
                     choice={"name":"yak.app_open"}
-                    forced={"discovery_ref":ref} if ref else {"name":pending_launch}
+                    forced={"name":discovery["name"]}
                     pending_launch=None
                     continue
             pending_launch=None
