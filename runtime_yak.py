@@ -2710,7 +2710,7 @@ def desktop_find(a,req):
     return result
 
 def desktop_snapshot(a,req):
-    import __main__ as host,win32gui,win32process
+    import __main__ as host,win32gui,win32process,re
     from pywinauto import Desktop
     host.session_gate()
     query=a.get("query","").strip().casefold()
@@ -2735,7 +2735,8 @@ def desktop_snapshot(a,req):
             _,nodes=host.observe(window,1)
             host.check_identity(binding)
             controls=[dict(role=role,name=name,enabled=meta["enabled"]) for _,role,name,value,meta in nodes if name and role not in ("Edit","Document")]
-            rows.append(dict(title=title,foreground=hwnd==win32gui.GetForegroundWindow(),controls=controls[:70],control_limit=90))
+            possible=[dict(name=c["name"],role=c["role"],source="uia_label") for c in controls if re.search(r"captcha|recaptcha|hcaptcha|turnstile|verification|verify|אימות|проверк",c["name"],re.I)][:10]
+            rows.append(dict(title=title,foreground=hwnd==win32gui.GetForegroundWindow(),controls=controls[:70],control_limit=90,verification_indicators=possible,verification_detection_complete=False))
         except Exception:
             incomplete=True
     return dict(windows=rows,matching_windows=len(windows),coverage_incomplete=incomplete,method="bounded_uia",visual_image=False)
@@ -4703,6 +4704,7 @@ class BrowserLane:
             raise
         self.context.set_default_timeout(5000)
         self.refs={}
+        self.verification_frames={}
         self.tabs={}
         self.current=None
 
@@ -4769,6 +4771,7 @@ class BrowserLane:
             raise ValueError("Page changed")
         import re
         indicators=[]
+        self.verification_frames={}
         for frame in page.frames[1:31]:
             try:
                 element=frame.frame_element()
@@ -4776,7 +4779,11 @@ class BrowserLane:
                 title=(element.get_attribute("title") or "")[:160]
                 hint=" ".join((title,frame.name or "",frame.url or ""))
                 if re.search(r"captcha|recaptcha|hcaptcha|turnstile|verification|verify",hint,re.I):
-                    indicators.append(dict(kind="possible_verification_frame",title=title))
+                    box=element.bounding_box()
+                    if not box:continue
+                    ref=uuid.uuid4().hex
+                    self.verification_frames[ref]=(page,url,frame,frame.url,box,time.monotonic())
+                    indicators.append(dict(kind="possible_verification_frame",title=title,source="visible_frame_metadata",ref=ref,viewport_box=box,expires_seconds=120))
             except Exception:
                 continue
         return dict(tab=self.current,url=public_url(url),controls=rows,text=text,next_offset=stop if stop<total else None,verification_indicators=indicators,verification_detection_complete=False)

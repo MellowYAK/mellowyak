@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.135
+# Hey Yak · Windows companion · 0.1.0-alpha.136
+
+## Alpha 136 · Verification observation foundation
+
+Goal: begin stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md for user-directed accessible verification. Base: alpha.135, 08f00f77. runtime_yak.py adds bounded possible verification indicators from visible UI Automation labels in desktop_snapshot and adds short-lived opaque frame references, viewport bounds and source metadata for candidate visible verification frames in the managed browser. Indicators can be false positives and detection remains incomplete. Frame references are observation metadata only; no challenge interaction or successful verification is implied.
+
+This is only part of stage 1. General cross-browser detection, actionable target binding, speech and non-speech response, pending-state continuity, user-directed challenge interaction and site outcome verification remain open. No functional, synthetic or visual tests were requested. Build/publication, installation and owner acceptance remain separate. Next: complete stage 1 observation and binding, followed by the accessible pending task flow.
+
 
 ## Alpha 135 · Observed verification frame hints
 
