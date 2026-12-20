@@ -1613,6 +1613,7 @@ def run_tools(req,choice):
     catalog=rt.capabilities(req)
     if req.get("_direct_save_as"):
         args=dict(target="linked",**req["_direct_save_as"])
+        if req.get("_core"):emit("runningTool",rt.tr("speed.run","yak.window_save_as"))
         result=json.loads(rt.mcp(req,"call",dict(name="yak.window_save_as",arguments=args),emit,read))
         if result.get("verified") is True and result.get("saved") is True:
             rt.execution_state(req,"agent","completed",definitions=True)

@@ -3789,6 +3789,14 @@ def save_window_as(a,req):
         for bound in bindings:
             try:
                 window=Desktop(backend="uia").window(handle=bound[0]).wrapper_object()
+                if include_owned:
+                    for item in window.descendants(control_type="MenuItem"):
+                        el=item.element_info.element
+                        rid=tuple(el.GetRuntimeId())
+                        if rid in seen or el.CurrentIsOffscreen or not el.CurrentIsEnabled:continue
+                        seen.add(rid)
+                        rows.append((item,bound,"MenuItem",normalized(el.CurrentName),None))
+                    continue
                 refs,nodes=host.observe(window,1)
                 for ref,role,label,value,meta in nodes:
                     item,_,_,rid=refs[ref]
