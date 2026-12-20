@@ -1019,7 +1019,7 @@ def resolve_target(req,hint):
             pass
         return True
     user.EnumWindows(callback(collect),0)
-    previous=next((x for x in found if x[:3]==(req.get("linkedWindow"),req.get("linkedPid"),req.get("linkedTitle")) and x[4][1][1]==req.get("linkedStamp")),None)
+    previous=next((x for x in found if x[0]==req.get("linkedWindow") and x[1]==req.get("linkedPid") and x[4][1][1]==req.get("linkedStamp")),None)
     hint=str(hint or "").strip().casefold().removesuffix(".exe")
     if hint in {"","current","previous"}:
         if previous:
@@ -1036,6 +1036,34 @@ def resolve_target(req,hint):
     if previous and previous in candidates:
         return previous
     return candidates[0] if len(candidates)==1 else None
+
+
+def bind_launched_window(req,receipt):
+    # Bind only an unambiguous visible window owned by the launched process.
+    import win32gui,win32process
+    pid=receipt.get("window_pid") or receipt.get("pid")
+    if type(pid) is not int or pid<=0 or pid==req.get("host"):return
+    for attempt in range(8):
+        session_gate()
+        matches=[]
+        def collect(hwnd,_):
+            try:
+                if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd):return True
+                if win32process.GetWindowThreadProcessId(hwnd)[1]!=pid:return True
+                binding=window_identity(hwnd)
+                if receipt.get("started_us") and rt.identity(pid)["started_us"]!=receipt["started_us"]:return True
+                matches.append((hwnd,binding,win32gui.GetWindowText(hwnd)))
+            except Exception:pass
+            return True
+        win32gui.EnumWindows(collect,None)
+        if len(matches)==1:
+            hwnd,binding,title=matches[0]
+            process=Path((binding[3] or binding[1])[2]).stem
+            req.update(linkedWindow=hwnd,linkedPid=pid,linkedStamp=binding[1][1],linkedTitle=title,lastTarget=process)
+            emit("bindTarget",process,str(hwnd))
+            return
+        if len(matches)>1:return
+        time.sleep(.2)
 
 
 def contextual_path(req,raw):
@@ -1158,7 +1186,7 @@ def tool_turn(req,choice):
     except Exception as exc:
         rt.trace("error",{"where":"tool_turn","type":type(exc).__name__})
         where=req.get("_active_tool","MCP")
-        reason=rt.tr("issue.notStarted") if req.get("_shell_preflight_failed") else rt.tr("bridge.error")
+        reason=rt.tr("mode.input_required") if isinstance(exc,PermissionError) and str(exc)=="Active input required" else (rt.tr("issue.notStarted") if req.get("_shell_preflight_failed") else rt.tr("bridge.error"))
         detail=rt.tr("issue.tool",where,type(exc).__name__,rt.task_id[:10])
         if req.get("_shell_location"):detail+="\n"+req["_shell_location"]
         if rt.unresolved():detail+="\n"+rt.tr("review.blocked")
@@ -1366,6 +1394,7 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
     proof=None
     unmet=set()
     pending_checks={}
+    found_app=None
     for index in range(12):
         if time.monotonic()-started>540:
             break
@@ -1377,6 +1406,11 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
         emit("toolStep",name)
         item=rt.mcp(req,"describe",dict(name=name),emit,read)
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
+        if name=="yak.app_open" and found_app and (choice.get("arguments") is None or isinstance(choice.get("arguments"),dict)):
+            supplied=choice.get("arguments") or {}
+            candidate=supplied.get("name",found_app["name"])
+            if isinstance(candidate,str) and candidate.casefold()==found_app["name"].casefold():
+                choice["arguments"]={**supplied,"name":found_app["name"],"sha256":found_app["sha256"]}
         if forced is None and isinstance(choice.get("arguments"),dict):
             try:
                 rt.validate_args(item,choice["arguments"])
@@ -1462,6 +1496,16 @@ Do not stop merely because the shell returned stdout, a tool acknowledged a requ
                     pending_checks[fingerprint]=(source,params)
                 failed=not ok
             rt.diagnostic("verification_result",tool=name,failed=failed)
+        if not failed and name=="yak.app_find":
+            try:
+                found=json.loads(result)
+                digest=found["sha256"]
+                if isinstance(digest,str) and len(digest)==64 and all(c in "0123456789abcdefABCDEF" for c in digest):
+                    found_app={"name":call["arguments"]["name"],"sha256":digest}
+            except (ValueError,TypeError,KeyError):pass
+        if not failed and (name=="yak.app_open" or (name=="yak.saved_app" and call["arguments"].get("action")=="open")):
+            try:bind_launched_window(req,req.get("_native_receipt") or {})
+            except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")))
         if req.get("_last_shell_receipt") is not None:
             obs["receipt"]=req["_last_shell_receipt"]

@@ -66,7 +66,7 @@ sealed partial class Yak {
         int pid;
         var title=new StringBuilder(1024);
         return WindowOwner(h,out pid)!=0 && pid==linkedPid && linkedStamp!=0 && ProcessStamp(pid)==linkedStamp && WindowCaption(h,title,title.Capacity)>0 &&
-               title.ToString()==linkedTitle && SetForegroundWindow(h);
+               SetForegroundWindow(h);
     }
     void BindObserved(string value){
         ForgetWindow();

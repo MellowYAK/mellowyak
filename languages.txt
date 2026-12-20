@@ -136,6 +136,7 @@ mode.silent|Silent · no pointer input|Тихий режим · без мыши
 mode.active|Active · mouse and keyboard|Активный режим · мышь и клавиатура
 mode.warn|Active input · Ctrl+Alt+Esc stops|Активный ввод · Ctrl+Alt+Esc для остановки
 mode.unavailable|Active mode requires the emergency shortcut.|Активному режиму нужна комбинация остановки.
+mode.input_required|Mouse or keyboard input is off. Select Active · mouse and keyboard in the interaction panel, then repeat the action. No click was sent.|Ввод мышью и клавиатурой выключен. Выберите активный режим в панели взаимодействия и повторите действие. Нажатие не выполнялось.
 mode.silent_prompt|Background control|Фоновое действие
 mode.pointer|Mouse|Мышь
 mode.keyboard|Keyboard|Клавиатура

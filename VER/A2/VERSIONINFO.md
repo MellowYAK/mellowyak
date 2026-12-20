@@ -1,5 +1,14 @@
 # A2 — Model coordination and shell
 
+## Alpha 149 · Application context and actionable input failure
+
+The owner supplied cumulative support archives from one conversation: the Hebrew request reached app_find but failed later at tool argument validation; the English request launched a saved application, while later current-window requests failed to bind a target. One direct mouse request found and observed a control but was stopped before dispatch because active input was off. This evidence does not establish that Hebrew itself or model context was the sole cause.
+
+worker.py now binds a unique visible window belonging to the PID returned by app_open or saved_app to the current and subsequent conversation; ambiguous or reused-process windows remain unbound. It accepts a changed title only when the original window handle, PID and process creation identity remain valid. An observed app_find digest can fill matching app_open arguments after the planner selects that tool; the launch still rechecks the executable and action policy. Active-input denial now explains the interaction-panel setting and that input was not sent. Chat.cs no longer rejects a linked window solely because its title changed. Input mode and existing user preferences are not changed. The saved-app result does not always identify an eventual window process; cases with multiple windows or a launcher that hands off to another process need further evidence and may still need clarification. No automatic replay of uncertain actions was added.
+
+Source implementation only: functional, visual and synthetic tests were not run at the owner's request. Build and push must be checked from the compiler output; installation and owner acceptance remain unverified. The accessible-verification subject remains paused; see CAPTCHA exam.md.
+
+
 ## Alpha 148 · Pending verification response and cancellation
 
 Goal: continue stage 2 sub-steps 3 and 4: accessible response and pending-state lifecycle. Base: alpha.147, 0ad3adaf. runtime_yak.py adds revision-checked local state transitions, preserves the original task and scope while pending, and does not return cancelled or observed-complete records as active. worker.py handles explicit repeat-verification and cancel-verification phrases locally in English, Hebrew and Russian for chat text or transcribed speech, without replaying input. It adds localized guidance when an evidence-backed verification clarification is saved and instructs the planner to interpret the person's current response or correction in context and reobserve before action. Existing old pending entries gain a waiting state on read.
