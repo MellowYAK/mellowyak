@@ -1,4 +1,11 @@
-# Hey Yak · Windows companion · 0.1.0-alpha.141
+# Hey Yak · Windows companion · 0.1.0-alpha.142
+
+## Alpha 142 · Visible-window observation and stage checklist
+
+Goal: break stage 1 into explicit source implementation items and continue the first unfinished observation path. Base: alpha.141, b21e4232. runtime_yak.py captures the actual visible desktop pixels within the selected window rectangle for surface_visual_observe and surface_visual_target, instead of relying on window-only rendering that may omit overlapping content. It checks interactive desktop, target identity, window geometry, virtual desktop bounds, capture size, target-region freshness and hit testing; an occluding window does not become an authorized target. Images may be shared with the configured vision provider only under existing settings.
+
+The checklist in ACCESSIBLE_VERIFICATION_PLAN.md records eight bounded implementation items and their source status. It is not a universal recognition claim. No functional, synthetic or visual tests were requested; build/publication, installation and owner acceptance are separate. Next: complete target discovery and binding for blocking windows, multimodal descriptions and current-session selection, then integrate and inspect all stage 1 paths.
+
 
 ## Alpha 141 · Target-region freshness for visual observation
 

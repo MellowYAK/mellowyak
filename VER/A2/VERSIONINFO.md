@@ -1,5 +1,12 @@
 # A2 — Model coordination and shell
 
+## Alpha 142 · Visible-window observation and stage checklist
+
+Goal: break stage 1 into explicit source implementation items and continue the first unfinished observation path. Base: alpha.141, b21e4232. runtime_yak.py captures the actual visible desktop pixels within the selected window rectangle for surface_visual_observe and surface_visual_target, instead of relying on window-only rendering that may omit overlapping content. It checks interactive desktop, target identity, window geometry, virtual desktop bounds, capture size, target-region freshness and hit testing; an occluding window does not become an authorized target. Images may be shared with the configured vision provider only under existing settings.
+
+The checklist in ACCESSIBLE_VERIFICATION_PLAN.md records eight bounded implementation items and their source status. It is not a universal recognition claim. No functional, synthetic or visual tests were requested; build/publication, installation and owner acceptance are separate. Next: complete target discovery and binding for blocking windows, multimodal descriptions and current-session selection, then integrate and inspect all stage 1 paths.
+
+
 ## Alpha 141 · Target-region freshness for visual observation
 
 Goal: continue stage 1 of ACCESSIBLE_VERIFICATION_PLAN.md without requiring owner acceptance between coding steps. Base: alpha.140, 18702fd3. runtime_yak.py retains an in-memory hash of the proposed visual target region and rechecks that region, window identity, geometry and hit test after model inference and on target lookup. Unrelated changes elsewhere no longer automatically invalidate the visual candidate. The fresh full-frame hash is still required by the existing physical-input path. worker.py describes the evidence and limits to the planner.

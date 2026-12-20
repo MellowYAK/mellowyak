@@ -3355,16 +3355,29 @@ def locate_region(a,req):
     return dict(found=True,frame=frame["frame"],x=int((x+r)*(right-left)/2000),y=int((y+b)*(bottom-top)/2000),
                 confidence=obj["confidence"],box=box,requires_inspection=True)
 
+def visible_window_capture(info,binding):
+    import __main__ as host,win32gui,ctypes
+    from PIL import ImageGrab
+    host.session_gate()
+    host.check_identity(binding)
+    rect=info["rect"]
+    u=ctypes.windll.user32
+    x,y,w,h=(u.GetSystemMetrics(i) for i in (76,77,78,79))
+    if not (w>0 and h>0 and x<=rect[0]<rect[2]<=x+w and y<=rect[1]<rect[3]<=y+h):raise ValueError("Window outside desktop capture")
+    if list(win32gui.GetWindowRect(info["hwnd"]))!=rect:raise ValueError("Window geometry changed")
+    image=ImageGrab.grab(bbox=tuple(rect),all_screens=True).convert("RGB")
+    if image.size!=(rect[2]-rect[0],rect[3]-rect[1]):raise ValueError("Capture geometry")
+    host.check_identity(binding)
+    if list(win32gui.GetWindowRect(info["hwnd"]))!=rect:raise ValueError("Window geometry changed")
+    return image
+
 def visual_region(a,req):
     import __main__ as host,win32gui
-    from PIL import ImageGrab
     if not req.get("visualAssist"):raise PermissionError("Visual assistance is disabled")
     if req.get("provider") and not req.get("shareResults"):raise PermissionError("Result sharing is disabled")
     frame,binding=surface(a,req)
     if frame["frame"]!=a["frame"]:raise ValueError("Stale frame")
-    image=ImageGrab.grab(window=frame["hwnd"]).convert("RGB")
-    identity_fields={k:frame[k] for k in ("hwnd","pid","started_us","rect","dpi")}
-    if hashlib.sha256(json.dumps(identity_fields,sort_keys=True).encode()+image.tobytes()).hexdigest()!=a["frame"]:raise ValueError("Frame changed")
+    image=visible_window_capture(frame,binding)
     original=image.size
     original_image=image.copy()
     image.thumbnail((1440,1000))
@@ -3393,9 +3406,8 @@ def visual_region(a,req):
     region_hash=hashlib.sha256(original_image.crop(region).tobytes()).hexdigest()
     fresh,fresh_binding=surface(a,req)
     if fresh_binding!=binding or fresh["rect"]!=frame["rect"]:return dict(found=False,stale=True)
-    current=ImageGrab.grab(window=frame["hwnd"]).convert("RGB")
-    fresh_fields={k:fresh[k] for k in ("hwnd","pid","started_us","rect","dpi")}
-    if current.size!=original or hashlib.sha256(json.dumps(fresh_fields,sort_keys=True).encode()+current.tobytes()).hexdigest()!=fresh["frame"] or hashlib.sha256(current.crop(region).tobytes()).hexdigest()!=region_hash:return dict(found=False,stale=True)
+    current=visible_window_capture(fresh,fresh_binding)
+    if current.size!=original or hashlib.sha256(current.crop(region).tobytes()).hexdigest()!=region_hash:return dict(found=False,stale=True)
     x=min(original[0]-1,(x1+x2)*original[0]//2000)
     y=min(original[1]-1,(y1+y2)*original[1]//2000)
     rect=frame["rect"]
@@ -3409,15 +3421,13 @@ def visual_region(a,req):
 
 def visual_target(a,req):
     import __main__ as host,win32gui
-    from PIL import ImageGrab
     target=req.get("_visual_targets",{}).get(a["ref"])
     if not target or time.monotonic()>target["expires"]:raise ValueError("Visual target expired")
     host.check_identity(target["binding"])
     info,binding=surface({"target":target["target"]},req)
     if binding!=target["binding"] or info["rect"]!=target["rect"]:raise ValueError("Visual target changed")
-    image=ImageGrab.grab(window=info["hwnd"]).convert("RGB")
-    fields={k:info[k] for k in ("hwnd","pid","started_us","rect","dpi")}
-    if hashlib.sha256(json.dumps(fields,sort_keys=True).encode()+image.tobytes()).hexdigest()!=info["frame"] or hashlib.sha256(image.crop(target["region"]).tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual target changed")
+    image=visible_window_capture(info,binding)
+    if hashlib.sha256(image.crop(target["region"]).tobytes()).hexdigest()!=target["region_hash"]:raise ValueError("Visual target changed")
     point=(info["rect"][0]+target["x"],info["rect"][1]+target["y"])
     if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=info["hwnd"]:raise ValueError("Visual target occluded")
     return dict(target=target["target"],frame=info["frame"],x=target["x"],y=target["y"],screen=list(point),source="vision_candidate",requires_user_instruction=True)

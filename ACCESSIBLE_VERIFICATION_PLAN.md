@@ -23,6 +23,18 @@ Alpha.135 adds possible visible verification-frame hints to the managed browser'
 
 IN PROGRESS at alpha.141: bounded UIA hints can include hit-tested short-lived desktop refs; managed browser frames can be inspected; selected-window vision can propose bounded candidate coordinates and recheck a session-scoped reference after freshness and hit-test checks. Detection, general browser binding, accessible continuation and owner acceptance remain open.
 
+### Stage 1 source checklist — alpha.142
+
+The following eight items define the bounded source work for this stage. “Written” means present in source, not owner-tested.
+
+1. **Written:** capture selected-window geometry, physical cursor coordinates and image scale metadata.
+2. **Written:** inspect bounded Windows UI Automation labels and report possible verification indicators with provenance and incomplete-coverage status.
+3. **Written:** inspect visible candidate frames and their exposed controls in the managed browser, with short-lived references.
+4. **Written:** bind eligible Windows UIA candidates to a short-lived window/process/control identity and hit-tested point.
+5. **Partly written:** inspect visible selected-window pixels using the configured vision provider and bind proposed regions to identity, geometry and freshness. Finish independent detection of blocking windows and safe target selection when the visible control belongs to a different window.
+6. **Partly written:** select the actual user's application or browser without requiring an extension. Finish consistent target selection across chat, ordinary browsers and changing windows; managed-browser refs cannot stand in for an unrelated browser.
+7. **Partly written:** describe what was observed and what is uncertain. Finish conveying the relevant image/control description and observation limitations through the general task loop without presenting model guesses as facts.
+8. **Partly written:** integrate and review all observation paths, expiry, settings and recovery. Finish routing the selected observation to the next stage without losing scope or relying on stale refs; document remaining technical limits. Owner acceptance is a separate later step.
 Identify candidate challenges through bounded UI Automation, browser accessibility, optional visual observation and actual visible frames. Record uncertainty and provenance; do not equate a keyword with a confirmed challenge. Bind a short-lived observation to application, window, process creation identity, frame or element, screen geometry and session. Reobserve after any material change. Support different browsers and ordinary Windows applications without mandatory plugins. Describe controls and visible choices in plain language; preserve the selected scope and disclose unsupported observation.
 
 ## Stage 2 — Accessible conversation and pending task
