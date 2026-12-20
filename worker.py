@@ -1461,8 +1461,19 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     base_messages=list(messages)
     if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
         native_tools=rt.native_planning_tools(packet["tool_contracts"])
+        def native_projection(value):
+            if isinstance(value,list):return [native_projection(v) for v in value]
+            if not isinstance(value,dict):return value
+            out={k:native_projection(v) for k,v in value.items()}
+            if "arguments" in out and isinstance(out.get("name"),str):
+                wire=out["name"].replace(".","_")
+                if wire in native_tools:out["name"]=wire
+            if isinstance(out.get("result"),str):
+                try:out["result"]=json.dumps(native_projection(json.loads(out["result"])),ensure_ascii=False)
+                except (ValueError,TypeError):pass
+            return out
         # Function schemas are supplied by the provider interface once.
-        messages[1]=dict(role="user",content=json.dumps({k:v for k,v in packet.items() if k!="tool_contracts"},ensure_ascii=False))
+        messages[1]=dict(role="user",content=json.dumps(native_projection({k:v for k,v in packet.items() if k!="tool_contracts"}),ensure_ascii=False))
         if visual:
             messages[1]=dict(role="user",content=[dict(type="text",text=messages[1]["content"])]+
                              [dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}) for data in (visual.get("images") or [visual["data"]])])
@@ -1470,7 +1481,8 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
             messages.append(dict(role="assistant",content=None,tool_calls=[
                 dict(id=c["id"],type="function",function=dict(name=c["wire"],
                     arguments=json.dumps(c["arguments"],ensure_ascii=False))) for c in exchange]))
-            messages.extend(dict(role="tool",tool_call_id=c["id"],content=c["result"]) for c in exchange)
+            messages.extend(dict(role="tool",tool_call_id=c["id"],
+                content=json.dumps(native_projection(json.loads(c["result"])),ensure_ascii=False)) for c in exchange)
         messages[0]=dict(role="system",content=messages[0]["content"]+
             " Use the provided functions for tool actions. For a final answer or clarification return the specified JSON response.")
         plan_req=dict(req,_native_planning_tools=native_tools,_native_call_meta=native_meta)
@@ -1486,7 +1498,8 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
                 rt.diagnostic("stream_action_latency",duration_ms=int((time.monotonic()-stream_started)*1000))
                 raise StreamActionReady(action)
         plan_req=dict(plan_req,_action_record=action_record)
-        messages[0]["content"]+=" Return one complete JSON object followed by a newline. Do not output multiple actions."
+        if not native_tools:
+            messages[0]["content"]+=" Return one complete JSON object followed by a newline. Do not output multiple actions."
     rt.trace("context",packet)
     for attempt in range(2):
         stream_rejection[0]=None
@@ -1676,6 +1689,9 @@ def run_tools(req,choice):
     # Per-request execution evidence survives compacting the observation window.
     ledger=[]
     native_call_ids=set()
+    batch_queue=[]
+    batch_group=None
+    batch_current=None
     uncertain=None
     catalog=rt.capabilities(req)
     def tool_contracts(extra=()):
@@ -1798,6 +1814,9 @@ def run_tools(req,choice):
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             native_call_ids.update(ids)
+            batch_group=[dict(c) for c in pending["calls"]]
+            batch_current=batch_group[0]
+            batch_queue=list(batch_group[1:])
         if name=="yak.browser_inspect":
             import re
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
@@ -1811,6 +1830,13 @@ def run_tools(req,choice):
         observational=name in {"yak.surface_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
         repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
         if repeated:
+            if batch_group is not None:
+                for c in batch_group:
+                    if "result" not in c:c["result"]=json.dumps(dict(outcome="skipped",reason="duplicate_or_unavailable"))
+                req.setdefault("_native_tool_history",[]).append(batch_group)
+                req.pop("_native_pending",None)
+                batch_group=batch_current=None
+                batch_queue=[]
             rt.diagnostic("repeat_guard",tool=name)
             if not req.get("_repeat_replanned"):
                 req["_repeat_replanned"]=True
@@ -2040,15 +2066,17 @@ def run_tools(req,choice):
             rt.execution_state(req,"agent","sharing_disabled",remaining=True,definitions=True)
             emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
-        pending=req.pop("_native_pending",None)
-        if pending and pending.get("name")==name:
-            exchange=[]
-            for index,c in enumerate(pending["calls"]):
-                response=(dict(observation=obs["id"],outcome=outcome,result=result[:4000]) if index==0 else
-                          dict(outcome="skipped",reason="state_requires_fresh_observation" if c["valid"] else "invalid_call"))
-                exchange.append(dict(id=c["id"],wire=c["wire"],arguments=c["arguments"],
-                                     result=json.dumps(response,ensure_ascii=False)))
-            req.setdefault("_native_tool_history",[]).append(exchange)
+        req.pop("_native_pending",None)
+        if batch_current is not None:
+            batch_current["result"]=json.dumps(dict(observation=obs["id"],outcome=outcome,result=result[:4000]),ensure_ascii=False)
+            if failed or rt.tool_risk(name)!="read":
+                for c in batch_queue:
+                    c["result"]=json.dumps(dict(outcome="skipped",reason="state_requires_fresh_observation" if c["valid"] else "invalid_call"))
+                batch_queue=[]
+            batch_current=None
+            if not batch_queue:
+                req.setdefault("_native_tool_history",[]).append(batch_group)
+                batch_group=None
         observations.append(obs)
         if not failed:
             if observational:read_history.add(fingerprint)
@@ -2163,6 +2191,30 @@ def run_tools(req,choice):
         elif name=="yak.tool_describe":
             packet["next_tool_schemas"]=[catalog[call["arguments"]["name"]][0]]
         emit("toolStep",rt.tr("agent.next"))
+        # Provider batches may contain additional read-only calls or one
+        # subsequent action grounded in an earlier observation. Revalidate each
+        # through the normal dispatcher; stop the batch after any mutation.
+        while batch_queue and not batch_queue[0]["valid"]:
+            skipped=batch_queue.pop(0)
+            skipped["result"]=json.dumps(dict(outcome="skipped",reason="invalid_call"))
+        if not batch_queue and batch_group is not None and batch_current is None:
+            req.setdefault("_native_tool_history",[]).append(batch_group)
+            batch_group=None
+        if batch_queue:
+            candidate=batch_queue.pop(0)
+            candidate_name=next((n for n in catalog if n.replace(".","_")==candidate["wire"]),None)
+            candidate_args=candidate["arguments"]
+            signature=hashlib.sha256(json.dumps(dict(name=candidate_name,arguments=candidate_args),sort_keys=True).encode()).digest()
+            if candidate_name and signature not in seen and signature not in read_history:
+                batch_current=candidate
+                choice=dict(name=candidate_name,arguments=candidate_args)
+                forced=candidate_args
+                continue
+            candidate["result"]=json.dumps(dict(outcome="skipped",reason="duplicate_or_unavailable"))
+            for c in batch_queue:c["result"]=json.dumps(dict(outcome="skipped",reason="state_requires_fresh_observation"))
+            batch_queue=[]
+            req.setdefault("_native_tool_history",[]).append(batch_group)
+            batch_group=None
         if pending_visual:
             try:
                 frame_id=json.loads(result).get("frame") if pending_visual=="yak.surface_observe" else None
