@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 127 · Local launch progress and completion
+
+Goal: reduce unnecessary model calls and delays after an application window is already confirmed in the foreground, while preserving multi-step tasks and optional visual checks. Base: alpha.126, f28ceb0a. worker.py asks the router to mark requests whose entire goal is opening one application. For app_open with an identified foreground window it emits localized local progress immediately. For a launch-only request it can finish locally after the optional visual check when no obstacle is reported and the requested state is visually visible, or when no visual check is available, in which case unavailable vision is explicitly reported. If a visual obstacle or uncertainty is returned, the planner continues. Other multi-step requests retain their normal execution path. languages.txt adds localized progress.
+
+The model's launch-only classification and visual interpretation can be mistaken; this change is not proof of semantic correctness or support for every launch route. Screenshot checks can still take time. No functional, synthetic or visual tests were requested. Build and publication, installation and owner acceptance are separate. Accessible analytics and general application discovery remain open. Next: owner evaluates standalone and multi-step launch requests without repeated model calls or premature completion.
+
+
 ## Alpha 126 · Foreground recovery and recent process identity
 
 Goal: address owner evidence that an opened application stayed behind and the follow-up close searched again. Base: alpha.125, 56119871. The owner's local trace showed app_open identified the window but returned foreground=false; its visual checkpoint took approximately 18.7 seconds, followed by further model calls and rejected completion. The later close first used process_list and then process_stop, followed by process_list verification. The recorded PID matched the opened window; the trace does not establish why Windows denied foreground activation.
