@@ -2415,7 +2415,7 @@ def policy_write(category,mode):
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
  "app_find":("read","Resolve one installed application by exact registry name or product name.","name*"),
- "app_open":("system","Launch an application found with app_find. The worker supplies the discovered SHA-256.","name* sha256"),
+ "app_open":("system","Launch an application using the discovery_ref returned by app_find, or its exact requested name. The worker validates the discovered identity.","name sha256 discovery_ref"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
@@ -7659,12 +7659,17 @@ def mcp(req,method,params,emit,read):
         return item
     args=dict(params["arguments"])
     if name=="yak.app_open":
+        ref=args.get("discovery_ref")
+        if ref:
+            found=req.get("_app_discovery_refs",{}).get(ref)
+            if not found or time.monotonic()-found["stamp"]>600:
+                raise NativeExecutionError("application_discovery_required","launch_prepare")
+            if args.get("name") and args["name"].casefold()!=found["name"].casefold():
+                raise NativeExecutionError("application_changed","launch_prepare")
+            args={"name":found["name"],"sha256":found["sha256"]}
         found=req.get("_app_discoveries",{}).get(str(args.get("name","")).casefold())
-        if found:
-            # The digest is a discovery receipt, never a model-generated value.
-            args["sha256"]=found["sha256"]
-        elif not args.get("sha256"):
-            raise NativeExecutionError("application_discovery_required","launch_prepare")
+        if not found:raise NativeExecutionError("application_discovery_required","launch_prepare")
+        args["sha256"]=found["sha256"]
     if desktop_mode(req)==2 and name.startswith("yak.browser_") and name!="yak.browser_extensions":
         raise PermissionError("Browser automation is disabled by the selected interaction mode")
     if desktop_mode(req)==1 and name in {"yak.surface_input","yak.desktop_click","yak.pointer_move"}:
@@ -7762,6 +7767,11 @@ def mcp(req,method,params,emit,read):
                                   "yak.desktop_click","yak.pointer_move","yak.control_list","yak.target_window_observe",
                                   "yak.surface_observe"} and
                          decision=="ask" and policy_read().get(risk) in (None,"allow"))
+        # WPF's automatic authorized-action setting handles routine confirmations.
+        # Explicit policy restrictions and hard-review categories remain enforced.
+        routine_desktop=routine_desktop or (req.get("_agent_execution") is True and
+            name in {"yak.directory_scan","yak.file_read","yak.path_info","yak.file_create","yak.folder_create"} and
+            risk not in HARD_REVIEW and policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name=="yak.control_list" and decision=="allow" and
                                              policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
@@ -7842,7 +7852,12 @@ def mcp(req,method,params,emit,read):
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
             if name=="yak.app_find" and isinstance(receipt.get("sha256"),str):
-                req.setdefault("_app_discoveries",{})[args["name"].casefold()]=dict(sha256=receipt["sha256"])
+                ref=uuid.uuid4().hex
+                discovery=dict(name=args["name"],sha256=receipt["sha256"],stamp=time.monotonic())
+                req.setdefault("_app_discoveries",{})[args["name"].casefold()]=discovery
+                req.setdefault("_app_discovery_refs",{})[ref]=discovery
+                receipt["discovery_ref"]=ref
+                result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
             input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move"}
             input_kind=("keyboard" if name=="yak.surface_input" and args.get("operation") in ("text","keys")
                         else "mouse" if name in input_tools else "none")

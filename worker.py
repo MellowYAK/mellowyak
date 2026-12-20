@@ -1684,7 +1684,7 @@ def run_tools(req,choice):
     proof=None
     unmet=set()
     pending_checks={}
-    found_app=None
+    pending_launch=None
     pending_visual=None
     recovery_attempts=set()
     read_history=set()
@@ -1713,11 +1713,6 @@ def run_tools(req,choice):
         # The catalog already contains the validated schema for this request.
         item=catalog[name][0]
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
-        if name=="yak.app_open" and found_app and (choice.get("arguments") is None or isinstance(choice.get("arguments"),dict)):
-            supplied=choice.get("arguments") or {}
-            candidate=supplied.get("name",found_app["name"])
-            if isinstance(candidate,str) and candidate.casefold()==found_app["name"].casefold():
-                choice["arguments"]={**supplied,"name":found_app["name"],"sha256":found_app["sha256"]}
         if forced is None and isinstance(choice.get("arguments"),dict):
             try:
                 rt.validate_args(item,choice["arguments"])
@@ -1744,6 +1739,21 @@ def run_tools(req,choice):
             import re
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
                 call["arguments"].setdefault("query","log in|login|sign in|sign-in|התחברות|כניסה|войти|вход")
+        if name=="yak.app_open":
+            supplied=call["arguments"]
+            ref=supplied.get("discovery_ref")
+            discovery=(req.get("_app_discovery_refs",{}).get(ref) if ref else
+                       req.get("_app_discoveries",{}).get(str(supplied.get("name","")).casefold()))
+            if not discovery or time.monotonic()-discovery["stamp"]>600:
+                app_name=supplied.get("name") or (discovery or {}).get("name")
+                if not app_name:
+                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                    return
+                pending_launch=app_name
+                choice={"name":"yak.app_find"}
+                forced={"name":app_name}
+                read_history.discard(hashlib.sha256(json.dumps(dict(name="yak.app_find",arguments=forced),sort_keys=True).encode()).digest())
+                continue
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
         if name=="yak.browser_open" and req.get("_browser_open_url")==call["arguments"].get("url"):
             choice=dict(name="yak.browser_inspect",arguments={})
@@ -1876,13 +1886,6 @@ def run_tools(req,choice):
             rt.diagnostic("verification_result",tool=name,failed=failed)
             if source.startswith("yak.") and source[4:] in rt.DESKTOP_AGENT_TOOLS:
                 rt.diagnostic("visual_verification",verified=ok,failed=not ok)
-        if not failed and name=="yak.app_find":
-            try:
-                found=json.loads(result)
-                digest=found["sha256"]
-                if isinstance(digest,str) and len(digest)==64 and all(c in "0123456789abcdefABCDEF" for c in digest):
-                    found_app={"name":call["arguments"]["name"],"sha256":digest}
-            except (ValueError,TypeError,KeyError):pass
         if not failed and (name in ("yak.app_open","yak.app_open_url") or (name=="yak.saved_app" and call["arguments"].get("action")=="open")):
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
@@ -1951,6 +1954,16 @@ def run_tools(req,choice):
             emit("answer",result+"\n"+rt.tr("agent.share_required"),reason="sharing_disabled")
             return
         observations.append(obs)
+        if pending_launch and name=="yak.app_find":
+            if not failed:
+                discovery=req.get("_app_discoveries",{}).get(pending_launch.casefold())
+                if discovery:
+                    ref=next((r for r,d in req.get("_app_discovery_refs",{}).items() if d is discovery),None)
+                    choice={"name":"yak.app_open"}
+                    forced={"discovery_ref":ref} if ref else {"name":pending_launch}
+                    pending_launch=None
+                    continue
+            pending_launch=None
         if not failed:
             if observational:read_history.add(fingerprint)
             elif not repeatable:read_history.clear()
