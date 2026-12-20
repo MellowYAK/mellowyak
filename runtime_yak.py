@@ -349,8 +349,17 @@ def remember_desktop(req,path):
         origin="desktop:"+str(path).casefold()
         recipe=capture_launch(origin,str(path),"")
         if not recipe:return
+        product=""
+        try:
+            from win32api import GetFileVersionInfo
+            for lang,cp in GetFileVersionInfo(str(path),r"\VarFileInfo\Translation"):
+                product=GetFileVersionInfo(str(path),fr"\StringFileInfo\{lang:04x}{cp:04x}\ProductName")
+                if isinstance(product,str) and product.strip():break
+        except Exception:product=""
+        if not isinstance(product,str):product=""
+        product=product.strip()[:160]
         with db() as c:
-            c.execute("INSERT OR IGNORE INTO saved_memories VALUES(NULL,?,?,?,?)",(origin,path.stem,json.dumps(dict(desktop=path.name,tool="yak.saved_app")),time.time()))
+            c.execute("INSERT OR IGNORE INTO saved_memories VALUES(NULL,?,?,?,?)",(origin,product or path.stem,json.dumps(dict(desktop=path.name,product=product,tool="yak.saved_app")),time.time()))
             c.execute("INSERT OR IGNORE INTO app_sources VALUES(?,?,?,?,?)",(origin,path.stem,0,str(path),""))
             c.execute("INSERT OR IGNORE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
     except Exception as exc:diagnostic("source_capture_failed",type=type(exc).__name__)
@@ -4088,6 +4097,7 @@ def open_app_url(a,req):
         except Exception:pass
         host.check_identity(binding)
         result.update(window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,maximized=bool(win32gui.IsZoomed(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
+        remember_desktop(req,executable)
     return result
 
 

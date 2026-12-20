@@ -1,5 +1,12 @@
 # Hey Yak source version continuity
 
+## Alpha 124 · Remember newly opened applications
+
+Goal: use remembered installed programs for explicit launch requests and record newly opened programs when the owner enables saved notes. Base: alpha.123, 0433cf11. runtime_yak.py extends the existing local application record with a bounded product name from executable version metadata, retaining the executable source and hashed launch recipe locally. The existing app_open path records after process launch; app_open_url now records when a unique new application window is identified. Existing notes are not overwritten. worker.py reminds the router to consult relevant saved app sources for program, browser and game launch requests and to use installed discovery when no source matches. No network port is required.
+
+This does not guarantee first-launch discovery for every installed app, disambiguation, persistence across every launch route, or verified successful opening; ordinary app_open records process dispatch, not proven visible UI. Saved notes remain user-controlled and are not stored when disabled. Full accessible usage analytics remains incomplete. No functional, visual or synthetic tests were requested; build, publication, installation and owner acceptance are separate. Next: owner independently evaluates previously unremembered and remembered applications; continue the accessible metrics interface.
+
+
 ## Alpha 123 · General application discovery continuity
 
 Goal: support the owner's independent acceptance using an arbitrary installed application, including one not previously launched. Base: alpha.122, c2a9d1d1. worker.py extends exact App Paths lookup to both the current-user and machine registry hives, preserving unique executable validation. After app_open or saved_app open, the planner schedules a fresh window-list observation instead of treating discovery or dispatch as task completion. No ports are required for installed applications.
