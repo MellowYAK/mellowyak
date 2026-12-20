@@ -5854,8 +5854,15 @@ def native_call(key,a,req):
             else:
                 child_pid=activate_packaged(info["aumid"])
             matches=[]
+            info.update(pid=child_pid,dispatched=True,window_identified=False,
+                        identity_status="launched_unverified",requires_inspection=True)
             for _ in range(30):
-                host.session_gate()
+                try:host.session_gate()
+                except host.DesktopUnavailable:
+                    # Activation has already happened. Wait briefly for the
+                    # interactive desktop, without sending input or relaunching.
+                    time.sleep(.2)
+                    continue
                 matches=[]
                 def collect(hwnd,_):
                     try:
@@ -5886,9 +5893,12 @@ def native_call(key,a,req):
                     diagnostic("window_presentation_failed",type=type(exc).__name__)
                     foreground=False
                 process=identity(pid)
+                try:target=bind_observation_window(binding,req)
+                except host.DesktopUnavailable:
+                    info.update(window_identified=False,identity_status="launched_unverified")
+                    return info
                 info.update(hwnd=hwnd,window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],
-                            observation_target=bind_observation_window(binding,req),
-                            visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
+                            observation_target=target,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info
     if key in {"control_list","control_action","window_capture"}:
         return ui_action(key,a,req)
