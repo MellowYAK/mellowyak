@@ -1031,3 +1031,9 @@ acceptance remains pending.
 Direct action validation now accepts absent or malformed progress metadata.
 Physical readback resolves dispatched pending actions without fabricating
 semantic progress. Physical acceptance remains pending.
+
+## Alpha.173 selective rollback
+
+Removed experimental semantic progress tracking and restored baseline action
+selection and observation scheduling. Visual delivery provenance and existing
+input and completion safeguards remain. Physical acceptance is pending.

@@ -243,3 +243,12 @@ Progress metadata is optional. Invalid metadata leaves semantic progress
 unknown. Relevant physical readback can resolve a dispatched action while
 retaining ineffective-attempt counters. Strict action validation and uncertain
 mutation protection remain in force.
+
+## Selective rollback of goal progress
+
+The experimental semantic progress tracker was removed after physical
+acceptance failed. Baseline action and observation scheduling are restored.
+Visual delivery provenance, permission checks, mutation invalidation,
+uncertain input protection, completion assessment and bounded repair remain.
+Retained primary images are subject to binding, freshness and permission checks.
+Physical acceptance is pending.

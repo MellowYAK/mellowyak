@@ -1677,71 +1677,6 @@ def observation_reference_matches(verification, row):
                    for item in items)
     except (ValueError,TypeError,AttributeError):return False
 
-def goal_progress_decision(req,report,observations,name,arguments,uncertain):
-    """Bound demonstrated ineffective attempts without treating pixel changes as success."""
-    state=req.setdefault("_goal_execution",dict(groups={},pending=None))
-    pending=state.get("pending")
-    if report and pending:
-        row=next((o for o in observations if o["id"]==report["evidence_id"]),None)
-        relevant=bool(row and int(row["id"])>pending["step"] and not row["failed"] and
-            (row.get("binding") or {}).get("current") and
-            (not pending.get("hwnd") or (row.get("binding") or {}).get("hwnd")==pending["hwnd"]) and
-            row["tool"] in ("yak.surface_observe","yak.control_list","yak.target_window_observe","yak.window_status"))
-        if relevant and report.get("observed_effect"):
-            group=state["groups"][pending["group"]]
-            # A semantic assessment must cite the actual post-action observation.
-            # Pixel changes and dispatch receipts alone cannot establish goal progress.
-            if report["effect"]=="advanced" and (row.get("_delivered_visual") or
-                    row["tool"] in ("yak.control_list","yak.target_window_observe","yak.window_status")):
-                group.update(ineffective=0,alternative_used=False,last_ineffective=None)
-            elif report["effect"] in ("ineffective","blocked"):
-                group["ineffective"]+=1
-                group["last_ineffective"]=dict(family=pending["family"],intended_effect=pending.get("intended_effect"),
-                    observed_effect=report["observed_effect"],strategy=pending.get("strategy"))
-            if report["effect"]!="unknown":state["pending"]=None
-    if state.get("pending") and (pending.get("lifecycle") in ("dispatched","observed") or
-            pending.get("lifecycle")=="uncertain" and not uncertain):
-        # Physical readback can resolve a dispatched action without semantic
-        # metadata. Leave its progress counters unchanged when meaning is unknown.
-        readback=next((o for o in reversed(observations) if int(o["id"])>pending["step"] and
-            not o["failed"] and (o.get("binding") or {}).get("current") and
-            (not pending.get("hwnd") or (o.get("binding") or {}).get("hwnd")==pending["hwnd"]) and
-            o["tool"] in ("yak.surface_observe","yak.control_list","yak.target_window_observe","yak.window_status")),None)
-        if readback:state["pending"]=None
-    family=interaction_method(name,arguments)
-    if state.get("pending") and not rt.is_observation(name):
-        return False
-    target=goal_target_group(req,arguments)
-    state["active_group"]=target
-    group=state["groups"].setdefault(target,dict(ineffective=0,alternative_used=False,last_ineffective=None))
-    if group["ineffective"]>=2 and not rt.is_observation(name):
-        previous=group.get("last_ineffective") or {}
-        if (group["alternative_used"] or family==previous.get("family") or
-            not previous.get("observed_effect")):
-            return False
-        group["alternative_used"]=True
-    return True
-
-
-def goal_target_group(req,arguments):
-    # Keep an immediate effect group until relevant semantic progress is observed.
-    # Window identity survives refreshed frames, control references and paraphrases.
-    import hashlib
-    frame=req.get("_surface_observations",{}).get(arguments.get("frame"),{})
-    window=req.get("_observed_windows",{}).get(arguments.get("target"),{})
-    binding=frame.get("binding") or window.get("binding")
-    if not binding:return "unbound"
-    return hashlib.sha256(repr(binding).encode()).hexdigest()
-
-
-def interaction_method(name,arguments):
-    if name=="yak.surface_input":
-        operation=arguments.get("operation")
-        return "keyboard" if operation in ("keys","text") else "pointer"
-    if name=="yak.control_action":return "accessibility"
-    return name
-
-
 def native_surface_changed(req,before,after):
     """Compare scoped pixels without cursor annotations or frame timestamps."""
     import io
@@ -2488,7 +2423,6 @@ def run_tools(req,choice):
     batch_current=None
     uncertain=None
     direct=req.get("directVisualProfile") is True
-    goal_tracking=direct and not rt.tars_computer_use_protocol(req)
     catalog=rt.capabilities(req)
     if direct:
         if not rt.visual_context_enabled(req) or (req.get("provider") and req.get("shareResults") is not True):
@@ -2544,9 +2478,6 @@ def run_tools(req,choice):
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
-    if direct:
-        follow=follow.replace("Do not add planning metadata.","")
-        follow+=" Progress metadata is optional. When available include progress with intended_effect, evidence_id, effect (advanced, preparatory, ineffective, blocked or unknown), observed_effect and strategy. Cite relevant observations and describe the previous action's effect. Never claim unobserved progress or repeat uncertain mutations."
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -2554,19 +2485,7 @@ def run_tools(req,choice):
     def next_valid(obj):
         if not isinstance(obj,dict):raise rt.ActionContractError("object_required","envelope")
         if "name" in obj or "tool" in obj:
-            progress=obj.get("progress") if direct else None
-            clean={k:v for k,v in obj.items() if k!="progress"} if direct else obj
-            action=rt.action_contract(clean,catalog)
-            if progress is not None:
-                if (not isinstance(progress,dict) or set(progress)!={"intended_effect","evidence_id","effect","strategy","observed_effect"}
-                    or not isinstance(progress["intended_effect"],str) or not 1<=len(progress["intended_effect"])<=240
-                    or not isinstance(progress["strategy"],str) or not 1<=len(progress["strategy"])<=160
-                    or not isinstance(progress["observed_effect"],str) or not 1<=len(progress["observed_effect"])<=240
-                    or not isinstance(progress["evidence_id"],str) or len(progress["evidence_id"])>12
-                    or progress["effect"] not in ("advanced","preparatory","ineffective","blocked","unknown")):
-                    progress=None
-                if progress is not None:action["_goal_progress"]=progress
-            return action
+            return rt.action_contract(obj,catalog)
         if isinstance(obj.get("search_query"),str) and obj["search_query"].strip():
             return {"search_query":obj["search_query"]}
         if isinstance(obj.get("text"),str) and obj.get("status") in {"complete","incomplete","clarification"} and isinstance(obj.get("evidence"),list):
@@ -2709,7 +2628,6 @@ def run_tools(req,choice):
         if time.monotonic()-started>540:
             break
         name=choice.get("name")
-        selected_progress=choice.get("_goal_progress")
         if name not in catalog:
             emit("providerError",rt.tr("bridge.unknown"))
             return
@@ -2836,9 +2754,6 @@ def run_tools(req,choice):
             if not record or not record.get("delivered_frame") or delivery.get("frame")!=frame:
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
-        if goal_tracking and not goal_progress_decision(req,selected_progress,observations,name,call["arguments"],uncertain):
-            emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
-            return
         if not repeatable and not observational:
             seen.add(fingerprint)
         # An identical inspection is meaningful after an intervening change.
@@ -3174,27 +3089,6 @@ def run_tools(req,choice):
                 req.setdefault("_native_tool_history",[]).append(batch_group)
                 batch_group=None
         observations.append(obs)
-        if goal_tracking and not rt.is_observation(name):
-            progress_state=req["_goal_execution"]
-            group_key=progress_state["active_group"]
-            group=progress_state["groups"][group_key]
-            dispatched=receipt.get("dispatched") is True
-            preflight=isinstance(recovery,dict) and recovery.get("dispatch_attempted") is False
-            definitive_failure=failed and not uncertain and (preflight or receipt.get("verified") is False)
-            if definitive_failure:
-                if dispatched:
-                    group["ineffective"]+=1
-                    group["last_ineffective"]=dict(family=interaction_method(name,call["arguments"]),
-                        intended_effect=(selected_progress or {}).get("intended_effect",""),
-                        observed_effect="Invocation returned a definitive failure",
-                        strategy=(selected_progress or {}).get("strategy",""))
-            elif uncertain or dispatched or receipt.get("verified") is True:
-                progress_state["pending"]=dict(step=index+1,tool=name,group=group_key,family=interaction_method(name,call["arguments"]),
-                    frame=call["arguments"].get("frame"),hwnd=receipt.get("hwnd"),
-                    verified=receipt.get("verified") is True,failed=failed,
-                    lifecycle=("uncertain" if uncertain else "observed" if receipt.get("verified") is True else "dispatched"),
-                    intended_effect=(selected_progress or {}).get("intended_effect",""),
-                    strategy=(selected_progress or {}).get("strategy",""))
         # A successful dispatch can leave the relevant surface unchanged. Compare
         # actual scoped pixels even when successive coordinates differ.
         pending_progress=req.get("_native_surface_progress")
@@ -3312,7 +3206,7 @@ def run_tools(req,choice):
                 receipt=req.get("_native_receipt") or {}
                 target=receipt.get("observation_target")
                 if target:
-                    check=(("yak.surface_observe",{"target":target}) if direct or req.get("_visual_route")=="primary" else
+                    check=(("yak.surface_observe",{"target":target}) if direct else
                            ("yak.control_list",dict(target=target,limit=20)) if receipt.get("foreground") else (
                         "yak.target_window_observe",{"target":target}))
                     a=dict(a,_expected_hwnd=receipt.get("hwnd"))
@@ -3325,7 +3219,7 @@ def run_tools(req,choice):
                 a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
             elif name=="yak.window_close":
                 check=("yak.window_status",{"handle":a["handle"]})
-            elif name=="yak.control_action" and (direct or req.get("_visual_route")=="primary"):
+            elif name=="yak.control_action" and direct:
                 check=("yak.surface_observe",dict(target=a["target"]))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
                     (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
@@ -3342,9 +3236,10 @@ def run_tools(req,choice):
                 a=dict(a,_expected_hwnd=receipt.get("hwnd"),_expected_cursor=receipt.get("cursor_screen"))
                 if name=="yak.surface_input" and receipt.get("observation_target"):
                     target=receipt["observation_target"]
-                    check=(("yak.surface_observe",{"target":target})
-                           if req.get("_visual_route")=="primary" or direct or rt.desktop_mode(req)==2
-                           else ("yak.control_list",dict(target=target,limit=20)))
+                    # In hybrid mode a menu can obscure the parent screenshot.
+                    # Read the same window's live accessibility tree first.
+                    check=(("yak.control_list",dict(target=target,limit=20))
+                           if not direct and rt.desktop_mode(req)!=2 else ("yak.surface_observe",{"target":target}))
                 if not check or (name!="yak.pointer_move" and not a["_expected_hwnd"]):
                     emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                     return
@@ -3370,8 +3265,6 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
-        if direct and req.get("_goal_execution"):
-            packet["goal_execution"]=req["_goal_execution"]
         progress=None if direct else desktop_progress_evidence(req,observations)
         if progress:
             packet["inspection_progress"]=progress
@@ -3446,7 +3339,7 @@ def run_tools(req,choice):
             try:
                 scoped_visual=pending_visual in ("yak.surface_observe","yak.surface_visual_observe")
                 frame_id=json.loads(result).get("frame") if scoped_visual else None
-                if (not direct and not automatic_check and frame_id and frame_id in req.setdefault("_sent_visual_frames",set()) and
+                if (not direct and frame_id and frame_id in req.setdefault("_sent_visual_frames",set()) and
                     pending_visual!="yak.surface_visual_observe"):
                     visual=None
                     packet["visual_unchanged"]=True
