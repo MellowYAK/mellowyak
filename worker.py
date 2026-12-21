@@ -1648,9 +1648,12 @@ def observation_proof_options(observations, last_action):
         try:
             data=json.loads(row["result"])
             if not isinstance(data,dict):continue
+            if row["tool"] in ("yak.surface_observe","yak.surface_visual_observe") and data.get("frame"):
+                options.append(dict(observation=row["id"],tool=row["tool"],visual=True))
+                if len(options)>=16:break
             for item in data.get("items",[]):
                 if isinstance(item,dict) and isinstance(item.get("ref"),str) and (item.get("label") or item.get("value")):
-                    options.append(dict(observation=row["id"],ref=item["ref"],
+                    options.append(dict(observation=row["id"],tool=row["tool"],ref=item["ref"],
                                         label=str(item.get("label", ""))[:180],value=item.get("value")))
             if len(options)>=16:break
         except (ValueError,TypeError):continue
@@ -2577,6 +2580,22 @@ def run_tools(req,choice):
                                        int(x["id"])>last_action),None)
                     quote_ok=quote_ok and verified_row is not None
                 candidate=req.get("_native_completion_candidate")
+                fallback_candidate=None
+                # A native tool completion may cite a valid observation with an
+                # invalid citation. Assess the actual current surface against
+                # the whole goal before accepting any replacement evidence.
+                if (complete and not direct and not rt.tars_computer_use_protocol(req)
+                    and not candidate and not quote_ok and valid_evidence
+                    and not failed and not unmet and not req.get("_verify_next")
+                    and last_action is not None):
+                    recent=next((x for x in reversed(observations)
+                        if not x["failed"] and x["tool"] in ("yak.surface_observe","yak.surface_visual_observe")
+                        and x.get("binding",{}).get("current",True)
+                        and isinstance(x.get("id"),str) and x["id"].isdigit()
+                        and int(x["id"])>last_action),None)
+                    if recent:
+                        candidate=fallback_candidate=recent["id"]
+                        quote_ok=True
                 if complete and direct and req.get("_visual_mutation_seen"):
                     candidate=str((verification or {}).get("observation","")) if isinstance(verification,dict) else None
                 if complete and candidate and quote_ok:
@@ -2584,6 +2603,10 @@ def run_tools(req,choice):
                     assessment=native_completion_assessment(req,row,goal) if row else None
                     if assessment:
                         choice=dict(choice,text=rt.tr("agent.observed_assessment",assessment["observed"]))
+                        if fallback_candidate:
+                            verification=dict(observation=fallback_candidate,visual=True,assessed=True)
+                            choice=dict(choice,verification=verification,
+                                        evidence=list(dict.fromkeys([*choice["evidence"],fallback_candidate])))
                         rt.diagnostic("native_completion_assessed",source=assessment["source"],complete=True)
                     else:
                         quote_ok=False
@@ -2604,7 +2627,7 @@ def run_tools(req,choice):
                             rejected_verification=dict(evidence_valid=bool(valid_evidence),reference_valid=bool(quote_ok),
                                                        pending=bool(req.get("_verify_next")),launch_identity_valid=launch_ok))
                         repair_instruction=(" The completion claim lacks sufficient evidence. Cite a fresh delivered scoped image with visual:true and a concrete postcondition, or choose a relevant observation. Never replay uncertain input."
-                            if direct else " The completion claim lacks sufficient evidence. Select the exact observation ID and control ref from verification_options when it establishes the goal. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.")
+                            if direct else ' The completion claim lacks sufficient evidence. Choose an item from verification_options that establishes the goal. For a visual item use verification {"observation":"<id>","visual":true}. For a control item use {"observation":"<id>","ref":"<ref>"}. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.')
                         retry=agent_json(req,follow+repair_instruction,repair_packet,next_valid,stream_validate=stream_next)
                         candidate=retry.get("name")
                         if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
@@ -2976,6 +2999,8 @@ def run_tools(req,choice):
                  "verified" if receipt.get("verified") is True or automatic_check and not failed and ok else
                  "executed_unverified" if not repeatable else "observed")
         obs["outcome"]=outcome
+        if not automatic_check and not observational and outcome in ("verified","executed_unverified"):
+            req["_last_successful_tool"]=name
         binding=observation_binding(req,name,call["arguments"],result) if not failed else None
         if binding:obs["binding"]=binding
         if not automatic_check and not rt.is_observation(name):

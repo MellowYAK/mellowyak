@@ -295,7 +295,7 @@ def native_invocation(kind,fn,*args,**kwargs):
         if first:diagnostic("native_invocation",stage="returned",input_kind=kind)
     return result
 
-def native_failure(exc,name,stage,args):
+def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None,input_started=None):
     # Only fixed categories are exported. Exception messages can contain paths
     # or user text and must never enter the support timeline.
     known={"App changed":"application_changed","Target":"target_unavailable",
@@ -307,9 +307,16 @@ def native_failure(exc,name,stage,args):
     target=args.get("target","")
     kind=("window_ref" if isinstance(target,str) and target.startswith("window:") else
           "named_target" if target else "none")
+    operation=args.get("operation")
+    if operation not in ("text","keys","click","double","double_primary","right","middle","primary",
+                         "secondary","hover","move","drag","minimize","maximize","restore","show"):
+        operation=None
+    last_successful_tool=(last_successful_tool if isinstance(last_successful_tool,str)
+        and last_successful_tool.startswith("yak.") and last_successful_tool[4:] in NATIVE else None)
     diagnostic("native_failure",tool=name if name.startswith("yak.") and name[4:] in NATIVE else "external",
                stage=exc.stage if isinstance(exc,NativeExecutionError) else stage,category=category,
-               type=type(exc).__name__,identifier_type=kind)
+               type=type(exc).__name__,identifier_type=kind,operation=operation,elapsed_ms_since_start=elapsed_ms,
+               last_successful_tool=last_successful_tool,input_started=input_started)
     return category
 
 def measured(operation):
@@ -3426,6 +3433,7 @@ def foreground_capture_regions(hwnd,rect,req):
     diagnostic("visual_capture",scope="window",foreground_target=foreground==hwnd,
                foreground_host=foreground_pid==req.get("host"),linked=linked)
     if foreground!=hwnd and not (foreground_pid==req.get("host") and linked):
+        diagnostic("foreground_mismatch",target_hwnd=hwnd,foreground_hwnd=int(foreground or 0))
         raise NativeExecutionError("foreground_mismatch","surface")
     affinity=ctypes.c_ulong()
     if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
@@ -6008,7 +6016,14 @@ def system_action(key,a,req=None):
         if not retained_window_matches(binding,retained) and not any(
                 all(e.get(k)==v for k,v in window_entity_identity(binding).items()) and e.get("title")==a["title"][:120] for e in fresh):
             raise NativeExecutionError("target_unavailable","focus_prepare")
-        focused=present_user_window(h,binding)
+        try:
+            focused=present_user_window(h,binding)
+        except Exception:
+            diagnostic("window_focus_result",success=False,target_hwnd=h,
+                       foreground_hwnd=int(win32gui.GetForegroundWindow() or 0))
+            raise
+        diagnostic("window_focus_result",success=bool(focused),target_hwnd=h,
+                   foreground_hwnd=int(win32gui.GetForegroundWindow() or 0))
         return dict(focused=focused,hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],requires_inspection=not focused)
     if key=="window_close":
         import __main__ as host
@@ -9165,7 +9180,7 @@ def mcp(req,method,params,emit,read):
             req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
         diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
-        invocation={"started":False,"returned":False}
+        invocation={"started":False,"returned":False,"started_at":time.monotonic()}
         invocation_token=_invocation_state.set(invocation)
         try:
             result=desktop_tool(req,name,args)
@@ -9193,7 +9208,9 @@ def mcp(req,method,params,emit,read):
                 log_effect(token,"MCP","cancelled")
                 emit("receipt","MCP")
             if name[4:] in NATIVE:
-                native_failure(exc,name,"native_dispatch",args)
+                native_failure(exc,name,"native_dispatch",args,
+                    elapsed_ms=int((time.monotonic()-invocation["started_at"])*1000),
+                    last_successful_tool=req.get("_last_successful_tool"),input_started=invocation["started"])
                 if name in ("yak.surface_input","yak.desktop_click","yak.pointer_move"):
                     diagnostic("action_result",action_id=token,tool=name,dispatch_attempted=True,input_outcome="unknown")
             if name=="yak.run_shell" and req.get("_shell_started") is False:

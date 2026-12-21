@@ -1044,3 +1044,12 @@ Direct visual actions use supported native tool calls with existing validation.
 Foreground WGC capture accepts off-display outer borders with unambiguous
 frame geometry. Physical input remains restricted to visible display points
 and existing identity and hit checks. Physical acceptance is pending.
+
+## Alpha.173 native completion recovery
+
+When a native-tool completion has valid evidence but an invalid citation,
+the existing objective assessor can evaluate the latest scoped observation
+after the last action. Other completion, identity and permission gates remain
+active. Verification options distinguish visual and control evidence.
+Native failure and foreground diagnostics record bounded operation and timing
+metadata. Physical verification remains pending.
