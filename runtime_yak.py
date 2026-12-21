@@ -6606,12 +6606,22 @@ def desktop_tool(req,name,args):
     if name=="yak.list_windows":
         import __main__ as host,win32gui,win32process
         items=[]
-        for hwnd,pid,title,name,binding in host.window_inventory(req)[:100]:
+        inventory=host.window_inventory(req)
+        foreground=win32gui.GetForegroundWindow()
+        inventory.sort(key=lambda row:row[0]!=foreground)
+        proof=req.get("_verified_window_state")
+        evidence=[]
+        for hwnd,pid,title,name,binding in inventory:
+            if hwnd==foreground or proof and hwnd==proof[1]:
+                evidence.append(dict(hwnd=int(hwnd),pid=pid,process_stamp=binding[1][1],
+                                     foreground=hwnd==foreground,minimized=bool(win32gui.IsIconic(hwnd))))
+        req["_window_inventory_evidence"]=dict(states=evidence,complete=True,requested_hwnd=proof[1] if proof else None)
+        for hwnd,pid,title,name,binding in inventory[:100]:
             thread,_=win32process.GetWindowThreadProcessId(hwnd)
             items.append(dict(title=title[:160],pid=pid,app=name,window_handle=int(hwnd),
-                window_class=binding[2],input_owner_pid=(binding[3] or binding[1])[0],thread_id=thread,
+                window_class=binding[2],process_stamp=binding[1][1],input_owner_pid=(binding[3] or binding[1])[0],thread_id=thread,
                 rect=list(win32gui.GetWindowRect(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
-                foreground=win32gui.GetForegroundWindow()==hwnd))
+                foreground=hwnd==foreground))
         return text_result(items)
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop

@@ -1538,26 +1538,28 @@ def cited_window_proof(observations,proof,evidence):
         if before.get("hwnd")!=proof[1] or not before.get("process_stamp"):return None
         state="foreground" if before.get("foreground") is True else "minimized" if before.get("minimized") is True else None
         if not state:return None
+        candidates=[]
         for row in observations:
-            if int(row["id"])<=int(proof[0]) or row["tool"]!="yak.target_window_observe":continue
-            if row["failed"]:
-                # A failed lookup of a name or visual reference supplies no
-                # contradictory window state. Foreground and bound failures
-                # require a fresh window observation.
-                if row.get("window_query") in ("named","reference"):continue
-                return None
-            later=json.loads(row["result"])
-            if later.get("hwnd")==proof[1]:
-                if (later.get("pid")!=before.get("pid") or later.get("process_stamp")!=before["process_stamp"] or
-                    later.get(state) is not True):return None
-            elif state=="foreground" and later.get("foreground") is True:return None
-        for row in reversed(observations):
-            if (row["id"] not in [str(e) for e in evidence] or int(row["id"])<int(proof[0]) or row["failed"] or
-                row["tool"]!="yak.target_window_observe" or not row.get("binding",{}).get("current",True)):continue
-            data=json.loads(row["result"])
-            if (data.get("hwnd")==proof[1] and data.get("pid")==before.get("pid") and
-                data.get("process_stamp")==before["process_stamp"] and data.get(state) is True):
-                return dict(observation=row["id"],excerpt='"hwnd": '+str(proof[1]))
+            if int(row["id"])<int(proof[0]):continue
+            if row["tool"]=="yak.target_window_observe":
+                if row["failed"]:
+                    if row.get("window_query") in ("named","reference"):continue
+                    return None
+                states=[json.loads(row["result"])]
+            elif row["tool"]=="yak.list_windows" and row.get("window_inventory") and not row["failed"]:
+                inventory=row["window_inventory"]
+                states=inventory["states"]
+                if inventory.get("complete") and inventory.get("requested_hwnd")==proof[1] and not any(s.get("hwnd")==proof[1] for s in states):return None
+            else:continue
+            for later in states:
+                if later.get("hwnd")==proof[1]:
+                    if (later.get("pid")!=before.get("pid") or later.get("process_stamp")!=before["process_stamp"] or
+                        later.get(state) is not True):return None
+                    if row["id"] in [str(e) for e in evidence] and row.get("binding",{}).get("current",True):candidates.append(row)
+                elif state=="foreground" and later.get("foreground") is True:return None
+        if candidates:
+            row=candidates[-1]
+            return dict(observation=row["id"],window_state=dict(hwnd=proof[1],pid=before["pid"],process_stamp=before["process_stamp"],state=state))
     except (ValueError,TypeError,KeyError,AttributeError):pass
     return None
 
@@ -1759,6 +1761,7 @@ def compact_observations(req,observations):
         if obs.get("requires_inspection"):row["requires_inspection"]=True
         if obs.get("feedback"):row["feedback"]=obs["feedback"]
         if obs.get("binding"):row["binding"]=obs["binding"]
+        if obs.get("window_inventory"):row["window_inventory"]=obs["window_inventory"]
         rows.append(row)
         budget-=len(text)+150
         if budget<300:break
@@ -2274,6 +2277,8 @@ def run_tools(req,choice):
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
+        if name=="yak.list_windows" and not failed and req.get("_window_inventory_evidence"):
+            obs["window_inventory"]=req.pop("_window_inventory_evidence")
         if name=="yak.target_window_observe":
             target=call["arguments"].get("target","")
             obs["window_query"]=("reference" if call["arguments"].get("ref") else "foreground" if target=="foreground"

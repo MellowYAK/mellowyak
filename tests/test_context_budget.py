@@ -97,6 +97,11 @@ class ContextBudgetTests(unittest.TestCase):
         self.assertEqual(worker.cited_window_proof([rows[0],dict(rows[1],failed=True,window_query="named")],("7",10),["7"])["observation"],"7")
         self.assertEqual(worker.cited_window_proof([rows[0],dict(rows[1],failed=True,window_query="reference")],("7",10),["7"])["observation"],"7")
         self.assertIsNone(worker.cited_window_proof([rows[0],dict(rows[1],failed=True,window_query="foreground")],("7",10),["7"]))
+        listing=dict(id="9",tool="yak.list_windows",failed=False,window_inventory=dict(
+            complete=True,requested_hwnd=10,states=[dict(hwnd=10,pid=20,process_stamp=30,foreground=True)]))
+        self.assertEqual(worker.cited_window_proof([rows[0],listing],("7",10),["9"])["observation"],"9")
+        missing=dict(listing,window_inventory=dict(complete=True,requested_hwnd=10,states=[]))
+        self.assertIsNone(worker.cited_window_proof([rows[0],missing],("7",10),["7"]))
 
     def config(self):
         cfg=dict(run="run1",cell="cell1",model="test/model",route="test",

@@ -836,3 +836,5 @@ Alpha.173 accepts a later cited observation of the same verified window and stat
 Alpha.173 tracks desktop actions in every interaction mode and checks cited evidence against the latest relevant window observations. A contradictory foreground or identity observation invalidates prior proof. Verified window state is supplied to planning to reduce repeated actions.
 
 Alpha.173 distinguishes failed name or visual-reference lookups from contradictory window observations. A failed lookup alone leaves an independently verified window result available.
+
+Alpha.173 records structured identity and foreground evidence for the current verified window in window inventories. A later cited inventory can support completion when its identity and state agree with the verified action.
