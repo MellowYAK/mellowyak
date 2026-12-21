@@ -1,3 +1,10 @@
+## Alpha.173 execution verification
+
+M1 remains in progress. Launch identity, scoped observations and typed action
+effects are tracked separately. Confirmed pre-dispatch target rejection can
+refresh the original window without replaying input. Verified closures can use
+historical work evidence. Physical acceptance remains open.
+
 ## Alpha.173 desktop perception
 
 Occlusion handling excludes windows confirmed cloaked by DWM or fully transparent by layered alpha. Private diagnostic records bound candidate geometry, composition state and contributed mask area. Window export and in-memory observation descriptions distinguish their effects. Physical acceptance remains open.

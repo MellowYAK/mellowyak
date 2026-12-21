@@ -1,3 +1,10 @@
+## Alpha.173 execution verification
+
+M1 implementation separates dispatch, observation and effect evidence.
+Scoped control selection prioritizes visible input and focused controls.
+Filtered diagnostics record outgoing image presence and control provenance.
+Physical acceptance remains open.
+
 ## Alpha.173 desktop perception
 
 Authorized foreground observations can use Windows Graphics Capture in memory.

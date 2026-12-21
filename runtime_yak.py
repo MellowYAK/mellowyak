@@ -1355,6 +1355,9 @@ def support_zip(conv,path):
     allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required".split())
     technical.update("pending_effect_count pending_input_count".split())
     flags.update("observation_allowed retry_same_action".split())
+    allowed.update("visual_payload visual_selection scoped_surface window_status launch_target_mismatch".split())
+    technical.update("observation_id image_count image_width image_height control_count".split())
+    flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1388,6 +1391,10 @@ def support_zip(conv,path):
         if type(row.get("status")) is int and 100<=row["status"]<=599:out["status"]=row["status"]
         if isinstance(row.get("tool"),str):out["tool"]=row["tool"] if row["tool"] in known_tools else "external"
         if row.get("rejection_category") in allowed:out["rejection_category"]=row["rejection_category"]
+        roles={"Button","Edit","Document","Text","MenuItem","ListItem","TabItem","TreeItem","ComboBox","CheckBox",
+               "RadioButton","Hyperlink","ToolBar","Pane","Window","Slider","ScrollBar","Custom"}
+        for key in ("focused_control_role","control_role"):
+            if row.get(key) in roles:out[key]=row[key]
         for k in technical|flags|{"span","parent","seq"}:
             value=row.get(k)
             if (k in flags and type(value) is bool) or (k not in flags and type(value) is int and abs(value)<2**33):out[k]=value
@@ -5611,7 +5618,7 @@ def extra_call(key,a,req):
         if req.get("directVisualProfile") is True:
             # Bind actionable accessibility references to this exact scoped frame.
             try:
-                page=ui_action("control_list",dict(target=result["target"],limit=20),req)
+            page=ui_action("control_list",dict(target=result["target"],limit=20,_surface_rect=result["rect"]),req)
                 record=req["_surface_observations"][result["frame"]]
                 if record["binding"]!=binding:raise ValueError("Window changed")
                 controls=[]
@@ -6394,6 +6401,14 @@ def ui_action(key,a,req):
             rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or
                   row.get("focused") and row["role"] in ("Edit","Document"))
                   and (row.get("parent") or {}).get("automationId")!="TitleBar"]
+        if a.get("_surface_rect"):
+            l,t,r,b=a["_surface_rect"]
+            def within_surface(row):
+                bounds=row.get("bounds_screen")
+                return bool(bounds and len(bounds)==4 and l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b)
+            rows=[row for row in rows if within_surface(row) and row.get("enabled")]
+            rows.sort(key=lambda row:(not row.get("focused",False),
+                row["role"] not in ("Edit","Document"),not bool(row.get("actions")),row["role"]=="Text"))
         end=min(start+n,len(rows))
         # Keep the full internal descriptors for validation. The model needs
         # concise, actionable references, with optional properties only when useful.
@@ -7073,19 +7088,24 @@ def native_call(key,a,req):
                 active=[item for item in matches if item[0]==foreground]
                 correlated=[item for item in fresh if item[0]==foreground or
                             (item[2][3] or item[2][1])[0]==child_pid]
+                candidate=None
                 if len(fresh)==1 and len(correlated)==1:
-                    selected=correlated[0]
-                    break
+                    candidate=correlated[0]
                 if len(fresh)>1:
-                    if len(correlated)==1:selected=correlated[0]
-                    break
-                if len(active)==1:
-                    selected=active[0]
-                    if not a["new_window"]:break
+                    if len(correlated)==1:candidate=correlated[0]
+                if not candidate and len(active)==1 and not a["new_window"]:candidate=active[0]
+                if candidate:
+                    try:
+                        host.check_identity(candidate[2])
+                        selected=candidate
+                        break
+                    except Exception:pass
                 time.sleep(.2)
             diagnostic("launch_correlation",matching_count=len(matches),new_count=len(fresh),
                        correlated_count=len(correlated),identified=selected is not None)
-            info.update(pid=child_pid,dispatched=True,window_identified=selected is not None,
+            info.update(pid=child_pid,dispatched=True,dispatch_confirmed=True,window_identified=selected is not None,
+                        identity_stable=selected is not None,creation_verified=False,foreground_verified=False,
+                        observation_available=False,interaction_ready=False,
                         identity_status="verified" if selected else "launched_unverified",
                         requires_inspection=True)
             if selected:
@@ -7093,6 +7113,7 @@ def native_call(key,a,req):
                 host.check_identity(binding)
                 created=hwnd not in before
                 launch.update(binding=binding,created=created)
+                info["creation_verified"]=created
                 try:
                     foreground=(win32gui.GetForegroundWindow()==hwnd if a["new_window"] and not created
                                 else present_user_window(hwnd,binding))
@@ -7108,6 +7129,7 @@ def native_call(key,a,req):
                             observation_target=target,new_window_observed=created,
                             launch_effect="created" if created else "activated_existing",
                             visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
+                info["foreground_verified"]=bool(foreground and win32gui.GetForegroundWindow()==hwnd)
         return info
     if key in {"control_list","control_action","window_capture"}:
         result=ui_action(key,a,req)
@@ -9314,6 +9336,7 @@ def mcp(req,method,params,emit,read):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
             if mutation and not invocation["started"] and isinstance(exc,NativeExecutionError) and exc.stage=="focus_prepare":
                 # Identity validation failed before activation was attempted.
+                exc.input_not_started=True
                 log_effect(token,"MCP","cancelled")
                 emit("receipt","MCP")
             if name[4:] in NATIVE:
@@ -10397,6 +10420,13 @@ def observe_model_request(req,body):
                         if key in candidate:fields[key]=digest(candidate[key])
     tools=body.get("tools") or []
     names=[t.get("function",{}).get("name") for t in tools if isinstance(t,dict)]
+    images=sum(1 for m in body.get("messages",[]) if isinstance(m.get("content"),list)
+               for p in m["content"] if isinstance(p,dict) and p.get("type") in ("image_url","image"))
+    visual=req.get("_visual_diagnostic") or {}
+    if images or visual:
+        diagnostic("visual_payload",image_in_outgoing_payload=bool(images),image_count=images,
+                   **{k:visual.get(k) for k in ("observation_id","image_width","image_height","target_matches_launch",
+                                                "control_count","focused_control_role")})
     diagnostic("request_structure",model_call=req.get("_model_call_id"),request=digest(body),
                wire_sha256=hashlib.sha256(json.dumps(body).encode()).hexdigest(),
                context_fields=fields,system=digest(systems),registry=digest(tools),
