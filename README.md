@@ -1162,3 +1162,10 @@ identity, focus, geometry and capture regions remain stable. Return the
 current scoped frame and retain existing input validation. Text verification
 diagnostics record character classes and positions without text content.
 Physical verification remains pending.
+
+## Alpha.173 direct completion assessment
+
+Allow a fresh scoped observation after the last action to enter independent
+completion assessment when the direct profile cites valid evidence with an
+invalid reference. Existing failure, pending verification, identity and
+permission guards remain in force. Physical verification pending.

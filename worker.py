@@ -2598,6 +2598,22 @@ def run_tools(req,choice):
                         quote_ok=True
                 if complete and direct and req.get("_visual_mutation_seen"):
                     candidate=str((verification or {}).get("observation","")) if isinstance(verification,dict) else None
+                # Mirror the non-direct fallback while retaining independent assessment.
+                if (complete and direct and not rt.tars_computer_use_protocol(req)
+                    and not quote_ok and valid_evidence
+                    and not failed and not unmet and not req.get("_verify_next")
+                    and last_action is not None):
+                    original_candidate=candidate
+                    recent=next((x for x in reversed(observations)
+                        if not x["failed"] and x["tool"] in ("yak.surface_observe","yak.surface_visual_observe")
+                        and x.get("binding",{}).get("current",True)
+                        and isinstance(x.get("id"),str) and x["id"].isdigit()
+                        and int(x["id"])>last_action),None)
+                    if recent:
+                        candidate=fallback_candidate=recent["id"]
+                        quote_ok=True
+                        rt.diagnostic("direct_mode_fallback_assessment",
+                                      observation_id=recent["id"],original_candidate=original_candidate)
                 if complete and candidate and quote_ok:
                     row=next((x for x in observations if x["id"]==candidate),None)
                     assessment=native_completion_assessment(req,row,goal) if row else None
