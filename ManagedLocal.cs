@@ -29,6 +29,13 @@ sealed partial class Yak {
     string ManagedRoot {get{return Path.Combine(home,"Runtime","LocalAI");}}
     string ManagedEngine {get{return Path.Combine(ManagedRoot,"managed-b13368-cuda12.4");}}
     string ManagedModel {get{return Path.Combine(home,"Models","Qwen3-4B",ModelFile);}}
+    string ManagedInstallStatus() {
+        if(managedServer!=null)try{if(!managedServer.HasExited && managedGpu)return L("local.running");}catch(Exception){}
+        if(File.Exists(Path.Combine(ManagedEngine,"verified.txt")) &&
+           File.Exists(Path.Combine(ManagedEngine,"llama-server.exe")) &&
+           File.Exists(ManagedModel) && new FileInfo(ManagedModel).Length==2497280256L)return L("local.installed");
+        return Directory.Exists(ManagedRoot) || File.Exists(ManagedModel) ? L("local.incomplete") : L("local.absent");
+    }
     static string LocalHash(string file) {
         using(var sha=SHA256.Create()) using(var stream=File.OpenRead(file))
             return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();

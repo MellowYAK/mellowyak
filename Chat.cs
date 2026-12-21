@@ -530,6 +530,9 @@ sealed partial class Yak {
         pages[3].Children.Add(BrainMediaRole("brain.video","brain.video_help",true));
         pages[4].Children.Add(BrainModelRole("brain.story","brain.story_help",false));
         var localContent=new StackPanel();localContent.Children.Add(BrainHeading("brain.local"));
+        localContent.Children.Add(new TextBlock {Text=ManagedInstallStatus(),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,4,3,8)});
+        Add(localContent,L("local.managed"),ShowManagedSetup);
+        Add(localContent,L("local.repair"),ShowManagedSetup);
         while(local.Children.Count>0){var item=local.Children[0];local.Children.RemoveAt(0);localContent.Children.Add(item);}
         pages[5].Children.Add(BrainCard(localContent));
         foreach(var page in pages)host.Children.Add(page);

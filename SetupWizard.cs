@@ -12,6 +12,13 @@ using System.Windows.Threading;
 sealed partial class Yak {
     sealed class CatalogError : Exception { public CatalogError(string text):base(text){} }
     bool showingSetup;
+    bool openManagedSetup;
+    void ShowManagedSetup(){
+        if(showingSetup || child!=null || loading || speech!=null || openingMic)return;
+        if(settingsWindow!=null)settingsWindow.Close();
+        openManagedSetup=true;
+        try{ShowSetup();}finally{openManagedSetup=false;}
+    }
     Process setupProcess;
     Process harnessHost;
     Uri harnessPage;
@@ -282,6 +289,10 @@ sealed partial class Yak {
             }
         };
         Action<int> draw=null;
+        Action startManaged=delegate {
+            busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
+            SetupManaged(win,report,delegate {draw(2);},delegate {busy(false);cancel.Visibility=Visibility.Collapsed;});
+        };
         draw=delegate(int step){
             body.Children.Clear();footer.Children.Clear();
             heading.Text=L(step==0?"setup.welcome":step==2?"setup.done":cloud?"setup.cloud":"setup.local");
@@ -305,10 +316,7 @@ sealed partial class Yak {
                 body.Children.Add(Copy("account.help",13,"#536563"));
                 Add(body,L("provider.gemini"),delegate {cloud=true;engine.SelectedIndex=3;draw(1);});
                 Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
-                Add(body,L("local.managed"),delegate {
-                    busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
-                    SetupManaged(win,report,delegate {draw(2);},delegate {busy(false);cancel.Visibility=Visibility.Collapsed;});
-                });
+                Add(body,L("local.managed"),startManaged);
                 body.Children.Add(Copy("setup.pc_note",13,"#536563"));
                 Add(footer,L("setup.later"),delegate {win.Close();});return;
             }
@@ -384,6 +392,7 @@ sealed partial class Yak {
             if(cloud)Add(footer,L("probe.skip"),delegate {finishSetup(true);});
         };
         win.Closed+=delegate {CancelSetupJob();key.Clear();showingSetup=false;};
+        if(openManagedSetup)win.ContentRendered+=delegate {startManaged();};
         draw(0);win.ShowDialog();
     }
 }

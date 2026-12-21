@@ -780,3 +780,8 @@ local.runtime_required|Install the Microsoft Visual C++ 2015–2022 x64 Redistri
 local.space|Free at least 8 GB of disk space and retry setup.|Освободите не менее 8 ГБ и повторите настройку.
 local.install_failed|Local setup could not finish. Check your connection and disk space, then retry. Verified downloads are reused.|Настройка не завершена. Проверьте соединение и место на диске и повторите попытку. Проверенные файлы используются повторно.
 local.start_failed|The managed model could not start with GPU acceleration. Check the NVIDIA driver, available GPU memory and port 8080.|Не удалось запустить модель с ускорением GPU. Проверьте драйвер NVIDIA, свободную память GPU и порт 8080.
+local.repair|Repair or resume local AI setup|Исправить или продолжить настройку локального ИИ
+local.running|Managed local AI is running.|Локальный ИИ запущен.
+local.installed|Managed local AI is installed and will start when selected.|Локальный ИИ установлен и запустится при выборе.
+local.incomplete|Managed local AI installation is incomplete.|Установка локального ИИ не завершена.
+local.absent|Managed local AI is not installed.|Локальный ИИ не установлен.
