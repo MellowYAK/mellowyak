@@ -26,6 +26,9 @@ Experimental spending accounting retains unresolved liabilities and checks
 conservative reservations against scoped limits in one transaction. Live
 acceptance remains pending.
 
+Text-only experimental requests use structured desktop observations and
+retain authorized native tools without advertising visual inference.
+
 ## Alpha.172 window activation
 
 Window focus uses the existing identity-checked activation helper and reports whether the foreground change was confirmed. Stale window identities can be refreshed through window discovery.

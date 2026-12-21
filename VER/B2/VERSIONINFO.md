@@ -9,6 +9,13 @@ retains the identified legacy reservation, and persists over-bound holds.
 Deterministic verification covers scoped limits and restart behavior. M1
 remains in progress pending live acceptance.
 
+## Alpha.173 capability-aware desktop planning
+
+Text-only experiments use structured desktop context and omit unavailable
+visual inference tools. The primary model receives the effective capability
+limit and can select authorized native tools. Normal visual routing remains
+available outside the experiment.
+
 ## Implemented source
 
 Alpha 33 immutable reviewed recipes; alpha 38 DPAPI-protected Task Scheduler entries; alpha 39 learned tool-shape candidates and owner class rules.

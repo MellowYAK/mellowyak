@@ -859,3 +859,8 @@ The experimental guard counts outstanding reservations alongside settled
 charges under the existing limits. Only the explicitly identified legacy
 reservation can remain outstanding during new dispatch. Unexpected charges
 suspend further dispatch. Live acceptance remains pending.
+
+Alpha.173 desktop planning respects the text-only experiment capability
+restriction before constructing visual requests. The primary model receives
+the limitation and retains authorized structured tools. Live verification
+remains pending.

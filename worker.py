@@ -1663,7 +1663,13 @@ def observation_binding(req, name, arguments, result):
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
-    if visual is None:visual=req.pop("_next_visual",None)
+    next_visual=req.pop("_next_visual",None)
+    if visual is None:visual=next_visual
+    if rt.experiment_text_only():
+        if req.get("_desktop_context_ready") or visual or req.get("_route_hint") in ("open","desktop_open","desktop"):
+            packet=dict(packet,visual_inference=dict(available=False,reason="text_only_request"))
+            prompt+=" Visual inference is unavailable for this request. Use authorized structured observations and tools. Report a limitation if they cannot establish the outcome."
+        visual=None
     context=req.pop("_desktop_context_packet",None)
     if context is not None:
         packet=dict(packet,desktop_context=context)

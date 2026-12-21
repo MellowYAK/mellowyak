@@ -3229,8 +3229,13 @@ def visual_external_enabled(req):
         return req.get("visualExternal") is True and (Path(os.environ["APPDATA"])/"HeyYak"/"visual-context-external.txt").read_text().strip()=="1"
     except OSError:return False
 
+def experiment_text_only():
+    # The experiment's reservation contract rejects image-bearing requests.
+    return bool(os.environ.get("HEY_YAK_EXPERIMENT_CONFIG"))
+
 def visual_model_route(req):
     # Only use declared image capabilities. Unknown models remain structured-only.
+    if experiment_text_only():return "structured"
     if req.get("provider") and req.get("shareResults") is not True:return "structured"
     if not req.get("visualAssist"):return "structured"
     def supports(model):
@@ -4880,6 +4885,7 @@ print(json.dumps({n:bool(snap[n]['running']) for n in names}))
     return dict(services=actual,verified=op=="status" or all(actual[n]==(op!="stop") for n in names))
 
 def locate_region(a,req):
+    if experiment_text_only():raise ValueError("Visual inference unavailable")
     from PIL import ImageGrab
     import __main__ as host
     frame,binding=surface(a,req)
@@ -4927,6 +4933,7 @@ def visible_window_capture(info,binding):
     return image
 
 def visual_region(a,req):
+    if experiment_text_only():raise ValueError("Visual inference unavailable")
     import __main__ as host,win32gui,win32process
     if not req.get("visualAssist"):raise PermissionError("Visual assistance is disabled")
     if req.get("provider") and not req.get("shareResults"):raise PermissionError("Result sharing is disabled")
@@ -8286,6 +8293,10 @@ def capabilities(req):
         remote=remote_catalog(req) if not req.get("disableRemote") and req["mode"] in ("tools","call","media") else {}
         req["_catalog"]={name:(item,None,name) for name,item in builtin_tools(True).items()}
         req["_catalog"].update(remote)
+        if experiment_text_only():
+            for name in ("yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
+                         "yak.blocking_visual_target"):
+                req["_catalog"].pop(name,None)
     return req["_catalog"]
 
 def canonical_tool_reference(name,catalog):
