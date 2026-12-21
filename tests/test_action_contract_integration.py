@@ -26,7 +26,7 @@ class ActionContractIntegration(unittest.TestCase):
         def emit(kind, message, *args):
             frames.append((kind, message, *args))
         def approve():
-            return {"approve": next(f[2] for f in frames if f[0] == "commandReview")}
+            return {"approve": next(f[2] for f in frames if f[0] in ("confirm","commandReview"))}
         with patch.object(rt, "policy_decision", return_value="ask"), \
              patch.object(rt, "native_preview", return_value=None), \
              patch.object(rt, "tr", side_effect=lambda key, *args: key), \
@@ -36,7 +36,7 @@ class ActionContractIntegration(unittest.TestCase):
             rt.mcp(request, "call", accepted[0], emit, approve)
         native.assert_called_once_with(request, action["name"], action["arguments"])
         self.assertTrue(request["_native_receipt"]["dispatched"])
-        self.assertTrue(any(f[0] == "commandReview" for f in frames))
+        self.assertTrue(any(f[0] in ("confirm","commandReview") for f in frames))
 
     def test_invalid_actions_never_dispatch(self):
         catalog = {"yak." + spec["name"][4:]: (spec, None, spec["name"])

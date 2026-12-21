@@ -1335,7 +1335,7 @@ def tool_turn(req,choice):
                 rt.finalize_tool_shape(req)
             except Exception:
                 pass # Learning metadata must not invalidate completed work.
-    except (HTTPError,rt.PlanningExpired):
+    except (HTTPError,rt.PlanningExpired,rt.ExperimentGuardError):
         raise
     except rt.StreamProtocolError:
         rt.diagnostic("stream_failure",stage="provider_stream")
@@ -2804,6 +2804,9 @@ def dispatch_request(req):
     rt.start_trace(req)
     try:
         run(req)
+    except rt.ExperimentGuardError:
+        rt.execution_state(req,"blocked","experiment_guard",remaining=True)
+        emit("blocked",rt.tr("experiment.guard_blocked"),reason="experiment_guard")
     except rt.AgentToolsDisabled:
         rt.execution_state(req,"blocked","tools_disabled",remaining=True)
         message=rt.tr("agent.tools_disabled")

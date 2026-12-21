@@ -98,3 +98,5 @@ M1 remains in progress. Recent dialogue receives a bounded allocation before
 execution history. Local request and action correlation and an opt-in
 experimental spending guard support controlled verification. Live contextual,
 multilingual and completion verification remain open.
+
+Experimental billing attestation is bound to the session and configuration. Existing dispatcher and context regression fixtures cover the current contracts. Live verification remains pending.

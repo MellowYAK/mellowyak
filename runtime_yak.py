@@ -91,6 +91,9 @@ class StreamActionReady(Exception):
 class StreamProtocolError(RuntimeError):
     """The provider stream could not be consumed safely."""
 
+class ExperimentGuardError(PermissionError):
+    """Experimental dispatch was blocked before sending a paid request."""
+
 class NativeToolProtocolError(StreamProtocolError):
     """Native planning failed before any action was dispatched."""
 
@@ -9001,15 +9004,48 @@ def interruptible_stream_reply(response,provider,emit,req=None,action_record=Non
 
 _experiment_catalog={}
 
-def experiment_check_billing(key):
+def experiment_check_billing(key,cfg):
     # BYOK may charge a separate upstream account. Fail closed if the
     # workspace cannot be inspected with the configured credential.
-    request=urllib.request.Request("https://openrouter.ai/api/v1/byok?limit=1",
-                                   headers={"Authorization":"Bearer "+key})
-    with urllib.request.urlopen(request,timeout=10) as response:
-        data=json.loads(response.read(65536))
-    if data.get("total_count")!=0 or data.get("data")!=[]:
-        raise PermissionError("Experiment billing cannot be bounded")
+    try:
+        request=urllib.request.Request("https://openrouter.ai/api/v1/byok?limit=1",
+                                       headers={"Authorization":"Bearer "+key})
+        with urllib.request.urlopen(request,timeout=10) as response:
+            data=json.loads(response.read(65536))
+        # A known BYOK configuration cannot be overridden by confirmation.
+        if data.get("total_count")!=0 or data.get("data")!=[]:
+            raise ExperimentGuardError("Workspace billing is not clear")
+    except ExperimentGuardError:
+        raise
+    except (OSError,ValueError):
+        pass
+    # A regular inference key cannot inspect workspace billing. An explicit
+    # owner attestation can be bound to this session and configuration.
+    import hashlib,hmac,re,secrets
+    session=cfg.get("session")
+    if not isinstance(session,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",session):
+        raise PermissionError("Experiment session identity")
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Experiments"
+    root.mkdir(parents=True,exist_ok=True)
+    salt_path=root/"identity-secret.bin"
+    try:
+        with salt_path.open("xb") as f:f.write(secrets.token_bytes(32))
+    except FileExistsError:pass
+    salt=salt_path.read_bytes()
+    if len(salt)!=32:raise PermissionError("Experiment identity unavailable")
+    scope={k:cfg.get(k) for k in ("session","model","route","context_tokens","output_tokens",
+                                  "prompt_usd_per_million","completion_usd_per_million","baseline_nano_usd")}
+    identity=hmac.new(salt,(key+"\0"+json.dumps(scope,sort_keys=True)).encode(),hashlib.sha256).hexdigest()
+    pending=dict(session=session,identity=identity)
+    (root/"billing-identity.json").write_text(json.dumps(pending),encoding="utf-8")
+    try:
+        confirmation=json.loads((root/"billing-confirmation.json").read_text(encoding="utf-8"))
+        valid=(confirmation.get("session")==session and hmac.compare_digest(confirmation.get("identity",""),identity)
+               and all(confirmation.get(k) is True for k in ("no_byok","unchanged","no_auto_purchase"))
+               and 0<=time.time()-float(confirmation["confirmed_at"])<=14400)
+    except (OSError,ValueError,KeyError,TypeError):
+        valid=False
+    if not valid:raise PermissionError("Owner billing confirmation required")
 
 def experiment_model_bounds(cfg):
     import re
@@ -9069,7 +9105,7 @@ def experiment_reserve(req,body):
     if any(not p.is_finite() or p<=0 for p in prices):raise ValueError("Experiment price bounds")
     baseline=cfg.get("baseline_nano_usd")
     if type(baseline) is not int or not 0<=baseline<=4000000000:raise ValueError("Experiment baseline")
-    experiment_check_billing(req["apiKey"].strip())
+    experiment_check_billing(req["apiKey"].strip(),cfg)
     experiment_model_bounds(cfg)
     # The configured model context limit bounds input even when tokenization
     # or tool-schema token counts are unavailable locally. Output is capped.
@@ -9246,7 +9282,12 @@ def cloud(req,messages,emit=None):
         req.pop("_generation_id",None)
         req.pop("_served_observed",None)
         req.pop("_first_token_observed",None)
-        req["_experiment_receipt"]=experiment_reserve(req,body)
+        try:
+            req["_experiment_receipt"]=experiment_reserve(req,body)
+        except (OSError,ValueError,KeyError,ArithmeticError) as exc:
+            if not os.environ.get("HEY_YAK_EXPERIMENT_CONFIG"):raise
+            diagnostic("experiment_guard_blocked",type=type(exc).__name__)
+            raise ExperimentGuardError() from exc
         observe_model_request(req,body)
         trace("model_request",{"endpoint":endpoint,"body":body})
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)

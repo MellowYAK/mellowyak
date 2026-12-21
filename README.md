@@ -980,4 +980,6 @@ verified context and price bounds, output limit and reconciled baseline in
 nanodollars. The guard checks billing and endpoint metadata before dispatch,
 reserves funds atomically and blocks further requests while a charge is
 unresolved. Normal application requests do not enable this mode. The configured
-credential must be able to inspect workspace billing credentials.
+workspace billing check requires an explicit, session-bound owner attestation
+when the inference credential cannot inspect billing configuration. A known
+BYOK configuration blocks experimental dispatch.

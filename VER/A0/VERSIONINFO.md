@@ -24,3 +24,5 @@ diagnostics expose allocation and request structure, with action correlation.
 Experimental spending reservations are opt-in. Regression coverage covers
 dialogue pressure, Unicode and budget uncertainty. Integrated verification
 remains in progress.
+
+Experimental billing attestation is bound to the session and configuration. Existing dispatcher and context regression fixtures cover the current contracts. Live verification remains pending.

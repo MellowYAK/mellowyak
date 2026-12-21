@@ -67,7 +67,7 @@ class ContextBudgetTests(unittest.TestCase):
     def test_reservation_is_atomic_and_unknown_blocks_restart(self):
         path,cfg=self.config()
         with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)), \
-             patch.multiple(rt,experiment_check_billing=lambda k:None,experiment_model_bounds=lambda c:None,
+             patch.multiple(rt,experiment_check_billing=lambda k,c:None,experiment_model_bounds=lambda c:None,
                             diagnostic=lambda *a,**k:None):
             req=dict(provider=3,model=cfg["model"],apiKey="fixture")
             def reserve():
@@ -86,7 +86,7 @@ class ContextBudgetTests(unittest.TestCase):
     def test_bound_exceeded_blocks_further_dispatch(self):
         path,cfg=self.config()
         with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)), \
-             patch.multiple(rt,experiment_check_billing=lambda k:None,experiment_model_bounds=lambda c:None,
+             patch.multiple(rt,experiment_check_billing=lambda k,c:None,experiment_model_bounds=lambda c:None,
                             diagnostic=lambda *a,**k:None):
             req=dict(provider=3,model=cfg["model"],apiKey="fixture")
             body=dict(messages=[dict(role="user",content="test")])
@@ -121,6 +121,66 @@ class ContextBudgetTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):rt.experiment_reserve(req,body)
             with patch.object(rt,"experiment_check_billing",return_value=None):
                 with self.assertRaises(PermissionError):rt.experiment_reserve(req,body)
+
+    def test_owner_attestation_is_scoped_and_expires(self):
+        import time
+        _,cfg=self.config()
+        cfg["session"]="fixture-session"
+        with patch.dict(os.environ,LOCALAPPDATA=str(self.root)), \
+             patch.object(rt.urllib.request,"urlopen",side_effect=OSError):
+            with self.assertRaises(PermissionError):rt.experiment_check_billing("fixture-key",cfg)
+            folder=self.root/"HeyYak"/"Experiments"
+            identity=json.loads((folder/"billing-identity.json").read_text())
+            confirmation=dict(identity,no_byok=True,unchanged=True,no_auto_purchase=True,confirmed_at=time.time())
+            (folder/"billing-confirmation.json").write_text(json.dumps(confirmation))
+            rt.experiment_check_billing("fixture-key",cfg)
+            with self.assertRaises(PermissionError):rt.experiment_check_billing("other-key",cfg)
+            confirmation["confirmed_at"]=time.time()-15000
+            (folder/"billing-confirmation.json").write_text(json.dumps(confirmation))
+            with self.assertRaises(PermissionError):rt.experiment_check_billing("fixture-key",cfg)
+
+    def test_provider_serialization_and_guard_before_transport(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        sent=[]
+        class Response:
+            status=200
+            headers=SimpleNamespace(get_content_type=lambda:"application/json")
+            def read(self,n):
+                return json.dumps(dict(choices=[dict(message=dict(content='{"text":"ok"}'))],
+                                       usage=dict(cost=0))).encode()
+        def transport(post,timeout):
+            sent.append(json.loads(post.data))
+            return nullcontext(Response())
+        messages=[dict(role="system",content="system"),
+                  dict(role="user",content=json.dumps(dict(original="continue",active_conversation=[dict(text="שלום")])))]
+        req=dict(provider=3,model="test/model",apiKey="fixture")
+        native={"focus":dict(description="Focus",schema=dict(type="object",properties={}))}
+        with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=""), \
+             patch.multiple(rt,cancellable_model_open=transport,diagnostic=lambda *a,**k:None,trace=lambda *a,**k:None):
+            rt.cloud(req,messages)
+            rt.cloud(dict(req,_native_planning_tools=native),messages)
+        self.assertIn("response_format",sent[0])
+        self.assertNotIn("tools",sent[0])
+        self.assertIn("tools",sent[1])
+        self.assertNotIn("response_format",sent[1])
+        with patch.multiple(rt,experiment_reserve=lambda *a:(_ for _ in ()).throw(PermissionError()),
+                            diagnostic=lambda *a,**k:None,trace=lambda *a,**k:None,
+                            cancellable_model_open=transport), \
+             patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG="fixture"):
+            with self.assertRaises(rt.ExperimentGuardError):rt.cloud(req,messages)
+        self.assertEqual(len(sent),2)
+
+    def test_structured_observation_matching(self):
+        import worker
+        result=json.dumps(dict(items=[dict(ref="r1",label="שלום",value="exact  text")]),ensure_ascii=False)
+        observed=json.dumps(dict(ref="r1",label="שלום",value="exact  text"),ensure_ascii=False)
+        escaped=json.dumps(observed,ensure_ascii=False)
+        self.assertTrue(worker.observation_excerpt_matches(escaped,result))
+        wrong=json.dumps(json.dumps(dict(ref="r1",label="שלום",value="exact text"),ensure_ascii=False),ensure_ascii=False)
+        self.assertFalse(worker.observation_excerpt_matches(wrong,result))
+        ref_only=json.dumps(json.dumps(dict(ref="r1"),ensure_ascii=False))
+        self.assertFalse(worker.observation_excerpt_matches(ref_only,result))
 
 
 if __name__=="__main__":

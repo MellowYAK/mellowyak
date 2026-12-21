@@ -811,3 +811,5 @@ Dialogue receives a separate bounded allocation. Request structure, model
 calls and action identities are correlated locally. Optional experimental
 requests use durable pre-dispatch spending reservations and fail closed when
 billing or pricing cannot be verified. Live verification remains pending.
+
+Experimental billing attestation is bound to the session and configuration. Existing dispatcher and context regression fixtures cover the current contracts. Live verification remains pending.

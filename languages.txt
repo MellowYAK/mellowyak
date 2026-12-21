@@ -763,3 +763,4 @@ interaction.mode|Desktop interaction mode|Режим управления ком
 interaction.hybrid|Automatic · fastest available, with physical fallback|Автоматически · быстрые инструменты с физическим резервом
 interaction.programmatic|Programmatic only|Только программные действия
 interaction.physical|Physical mouse and keyboard|Физические мышь и клавиатура
+experiment.guard_blocked|The experimental request was stopped before dispatch by the billing, pricing or budget guard.|Экспериментальный запрос остановлен до отправки проверкой оплаты, цен или бюджета.

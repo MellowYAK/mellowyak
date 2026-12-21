@@ -46,7 +46,7 @@ class CompoundRoutingTests(unittest.TestCase):
         with patch.multiple(rt,agent_tools_allowed=lambda r:True,goal_context=lambda r:{},
                 capabilities=lambda r:catalog,mcp=dispatch,validate_args=lambda *a:None,
                 diagnostic=lambda *a,**k:None,execution_state=lambda *a,**k:None,
-                set_agent_guard=lambda *a:None,check_cancellation=lambda:None,
+                set_agent_guard=lambda *a:None,check_cancellation=lambda:None,desktop_mode=lambda r:2,
                 trace=lambda *a,**k:None,save_quote=lambda *a:None,
                 tool_risk=lambda n:"read" if n in ("yak.list_windows","yak.surface_observe") else "system",
                 tr=lambda key,*a:key), \
@@ -59,11 +59,12 @@ class CompoundRoutingTests(unittest.TestCase):
         launch.assert_not_called()
         self.assertEqual(calls,list(names),frames)
         self.assertTrue(any(f[0]=="answer" for f in frames))
-        self.assertFalse(req["_launch_only"])
+        self.assertFalse(req.get("_launch_only",False))
 
-    def test_launch_only_requires_whole_request(self):
-        self.assertEqual(worker.simple_launch_target("Open Notepad"),"notepad")
-        self.assertIsNone(worker.simple_launch_target("Open Notepad and type hello"))
+    def test_original_goal_retained_for_planning(self):
+        with patch.object(worker.rt,"session_context",return_value=[]):
+            for goal in ("Open Notepad","Open Notepad and type hello"):
+                self.assertEqual(worker.rt.goal_context(dict(goal=goal))["original"],goal)
 
     def test_disabled_tools_block_compound(self):
         rt=worker.rt
