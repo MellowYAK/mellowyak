@@ -983,3 +983,6 @@ unresolved. Normal application requests do not enable this mode. The configured
 workspace billing check requires an explicit, session-bound owner attestation
 when the inference credential cannot inspect billing configuration. A known
 BYOK configuration blocks experimental dispatch.
+
+
+Optional isolated experiments can use a bounded, hash-verified synthetic context fixture. The fixture is disabled during normal operation and does not authorize actions.

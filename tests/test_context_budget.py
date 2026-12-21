@@ -182,6 +182,26 @@ class ContextBudgetTests(unittest.TestCase):
         ref_only=json.dumps(json.dumps(dict(ref="r1"),ensure_ascii=False))
         self.assertFalse(worker.observation_excerpt_matches(ref_only,result))
 
+    def test_experiment_fixture_is_scoped_and_hash_checked(self):
+        import hashlib
+        folder=self.root/"HeyYak"/"Experiments"
+        folder.mkdir(parents=True)
+        fixture=json.dumps({"fresh":{"active_conversation":["Synthetic referent"],
+                                     "historical_notes":["Unrelated synthetic note"]}}).encode()
+        (folder/"fixture.json").write_bytes(fixture)
+        path=self.root/"config.json"
+        cfg=dict(cell="fresh",model="test/model",fixture_sha256=hashlib.sha256(fixture).hexdigest())
+        path.write_text(json.dumps(cfg))
+        with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)):
+            req=dict(provider=3,model="test/model",goal="current")
+            with patch.object(rt,"session_context",return_value=[]):
+                packet=rt.goal_context(req)
+            self.assertEqual(packet["original"],"current")
+            self.assertTrue(packet["active_conversation"][0]["synthetic"])
+            self.assertFalse(packet["historical_notes"][0]["authorization"])
+            (folder/"fixture.json").write_bytes(b"changed")
+            with self.assertRaises(rt.ExperimentGuardError):rt.experiment_context_fixture(req)
+
 
 if __name__=="__main__":
     unittest.main()

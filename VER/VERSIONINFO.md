@@ -813,3 +813,6 @@ requests use durable pre-dispatch spending reservations and fail closed when
 billing or pricing cannot be verified. Live verification remains pending.
 
 Experimental billing attestation is bound to the session and configuration. Existing dispatcher and context regression fixtures cover the current contracts. Live verification remains pending.
+
+
+Alpha.173 supports a bounded, hash-verified synthetic context fixture for controlled comparisons. Normal operation has no fixture. Live comparison remains pending.

@@ -1544,8 +1544,42 @@ def goal_context(req):
                   (x.get("kind")=="terminal" and x.get("data",{}).get("kind") in ("answer","utility","launch"))]
     notes=[x for x in context if x.get("kind")=="historical_reference"]
     operational=[x for x in context if x not in conversation and x not in notes]
-    return {"original":req["goal"],"interpretation_hint":hint,
+    packet={"original":req["goal"],"interpretation_hint":hint,
             "active_conversation":conversation,"operational_state":operational,"historical_notes":notes}
+    fixture=experiment_context_fixture(req)
+    if fixture:
+        for channel,records in fixture.items():packet[channel]=packet[channel]+records
+    return packet
+
+def experiment_context_fixture(req):
+    """Load bounded synthetic context only in an explicitly configured experiment."""
+    config=os.environ.get("HEY_YAK_EXPERIMENT_CONFIG")
+    if not config:return {}
+    from pathlib import Path
+    import hashlib,hmac
+    cfg=json.loads(Path(config).read_text(encoding="utf-8"))
+    expected=cfg.get("fixture_sha256")
+    if not expected:return {}
+    if req.get("provider")!=3 or req.get("model")!=cfg.get("model"):
+        raise ExperimentGuardError()
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Experiments"/"fixture.json"
+    if path.stat().st_size>8192:raise ExperimentGuardError()
+    raw=path.read_bytes()
+    if not hmac.compare_digest(hashlib.sha256(raw).hexdigest(),str(expected)):
+        raise ExperimentGuardError()
+    cells=json.loads(raw)
+    entry=cells.get(cfg.get("cell"),{})
+    result={}
+    for channel in ("active_conversation","historical_notes"):
+        values=entry.get(channel,[])
+        if not isinstance(values,list) or len(values)>6:raise ExperimentGuardError()
+        records=[]
+        for value in values:
+            if not isinstance(value,str) or len(value)>512:raise ExperimentGuardError()
+            kind="user" if channel=="active_conversation" else "historical_reference"
+            records.append(dict(kind=kind,data=dict(text=value),synthetic=True,authorization=False))
+        result[channel]=records
+    return result
 
 
 def screenshot(hwnd):
@@ -9034,7 +9068,8 @@ def experiment_check_billing(key,cfg):
     salt=salt_path.read_bytes()
     if len(salt)!=32:raise PermissionError("Experiment identity unavailable")
     scope={k:cfg.get(k) for k in ("session","model","route","context_tokens","output_tokens",
-                                  "prompt_usd_per_million","completion_usd_per_million","baseline_nano_usd")}
+                                  "prompt_usd_per_million","completion_usd_per_million","baseline_nano_usd",
+                                  "fixture_sha256")}
     identity=hmac.new(salt,(key+"\0"+json.dumps(scope,sort_keys=True)).encode(),hashlib.sha256).hexdigest()
     pending=dict(session=session,identity=identity)
     (root/"billing-identity.json").write_text(json.dumps(pending),encoding="utf-8")

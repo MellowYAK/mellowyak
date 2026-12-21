@@ -26,3 +26,6 @@ dialogue pressure, Unicode and budget uncertainty. Integrated verification
 remains in progress.
 
 Experimental billing attestation is bound to the session and configuration. Existing dispatcher and context regression fixtures cover the current contracts. Live verification remains pending.
+
+
+Alpha.173 adds an optional hash-verified synthetic context fixture for controlled comparisons. The fixture is confined to explicitly configured experiments. Twenty deterministic regression checks pass. Live comparison and acceptance remain pending.
