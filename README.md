@@ -1117,3 +1117,11 @@ Direct visual OpenRouter actions use a 2,048-token output limit and low reasonin
 The computer control profile uses one configured vision-capable model and a shared JSON action contract. Scoped window observations include available accessibility references and their locations alongside the image. Mouse, keyboard and window operations use the existing guarded dispatcher. Visual input remains available when accessibility controls are unavailable.
 
 A bounded press releases the mouse button after the requested dwell. Drag accepts an ordered path. Completion requires a fresh observation of the requested outcome. Physical acceptance is pending.
+
+## Alpha.173 completion assessment refresh
+
+The existing completion assessor refreshes the scoped window image before
+reading accessibility controls. It revalidates window identity, foreground,
+geometry and observation association, then submits the refreshed evidence for
+semantic assessment. Physical input validation remains unchanged. Failure
+reasons are recorded in existing diagnostics. Physical verification is pending.

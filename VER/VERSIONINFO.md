@@ -1000,3 +1000,11 @@ formats to the existing guarded input path. Physical verification is pending.
 ## Alpha.173 unified computer control
 
 The computer control profile uses shared structured actions and scoped observations with optional bound accessibility references. It supports bounded mouse presses, continuous drag paths, scrolling, Unicode text and keyboard chords. Window identity, permission and cancellation checks remain active. Physical acceptance is pending.
+
+## Alpha.173 completion assessment refresh
+
+The existing completion assessor refreshes the scoped window image before
+reading accessibility controls. It revalidates window identity, foreground,
+geometry and observation association, then submits the refreshed evidence for
+semantic assessment. Physical input validation remains unchanged. Failure
+reasons are recorded in existing diagnostics. Physical verification is pending.
