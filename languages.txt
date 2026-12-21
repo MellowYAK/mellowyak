@@ -183,6 +183,8 @@ review.yes|It happened|Действие произошло
 review.no|It did not happen|Действие не произошло
 review.acknowledge_unknown|End review without confirming|Завершить проверку без подтверждения
 review.unknown_notice|The previous result will remain unknown. Yak will not repeat the action or count it as successful.|Результат предыдущего действия останется неизвестным. Як не повторит действие и не засчитает его как успешное.
+review.legacy_context|Previous action: {0} · {1} · control: {2} · execution method: {3}.|Предыдущее действие: {0} · {1} · элемент: {2} · способ выполнения: {3}.
+review.legacy_notice|The original record does not establish the action's effect or scope. Its result remains unknown. If you cannot verify what happened, stop the review. Yak will not repeat it automatically.|Исходная запись не подтверждает результат или область действия. Результат остаётся неизвестным. Если вы не можете его проверить, остановите проверку. Як не повторит действие автоматически.
 effect.observed|User confirmed change|Пользователь подтвердил изменение
 effect.absent|User confirmed no change|Пользователь подтвердил отсутствие изменений
 review.busy|Another task is active. Wait or stop it before reviewing.|Другая задача активна. Дождитесь завершения или остановите её.

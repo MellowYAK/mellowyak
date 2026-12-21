@@ -3049,7 +3049,8 @@ def run_tools(req,choice):
                 ref_in_current_frame=bool(ref in frame.get("control_refs",set())) if ref else None)
         if (req.get("_launch_targets") and not req.get("_post_launch_selection") and
             name in ("yak.control_action","yak.surface_input","yak.desktop_click","yak.window_focus","yak.window_present")):
-            launch=req["_launch_targets"][-1].get("binding")
+            launch_record=req["_launch_targets"][-1]
+            launch=launch_record.get("binding")
             target=req.get("_observed_windows",{}).get(call["arguments"].get("target"),{}).get("binding") or frame.get("binding")
             focused=next((refs[r][3].get("role") for r in frame.get("control_refs",set())
                           if r in refs and refs[r][3].get("focused")),None)
@@ -3058,11 +3059,17 @@ def run_tools(req,choice):
             operation=call["arguments"].get("operation")
             expected=("value_change" if operation in ("fill","replace","append","text") else
                       "expanded_state" if operation in ("expand","collapse") else "unknown")
+            editable_count=sum(1 for r in frame.get("control_refs",set())
+                               if r in refs and refs[r][3].get("role") in ("Edit","Document"))
+            divergence=("target_mismatch" if launch and target and target!=launch else
+                        "reference_not_in_frame" if ref and frame and ref not in frame.get("control_refs",set()) else "unknown")
             req["_post_launch_selection"]=index+1
             rt.diagnostic("post_launch_selection",tool=name,operation=operation,control_role=role,
                 focused_control_role=focused,control_semantic_category=category,expected_effect=expected,
-                objective_present=bool(goal),editable_control_available=any(
-                    r in refs and refs[r][3].get("role") in ("Edit","Document") for r in frame.get("control_refs",set())),
+                objective_present=bool(goal),launch_verified=bool(launch and (not launch_record["requested_new"] or launch_record["created"])),
+                current_window_identity_confirmed=bool(launch and target==launch),
+                editable_control_available=bool(editable_count),visible_editable_controls_count=editable_count,
+                first_divergence=divergence,
                 ref_in_current_frame=bool(ref and ref in frame.get("control_refs",set())),
                 target_matches_launch=bool(launch and target==launch),image_in_outgoing_payload=bool(frame.get("delivered_frame")))
         if name=="yak.tool_describe":

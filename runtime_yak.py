@@ -285,6 +285,7 @@ def native_invocation(kind,fn,*args,**kwargs):
     state=_invocation_state.get()
     first=state is not None and not state["started"]
     if state is not None:
+        state.setdefault("dispatch_kinds",set()).add(kind)
         state["started"]=True
         state["returned"]=False
         state["kind"]=kind
@@ -1365,16 +1366,17 @@ def support_zip(conv,path):
     flags.update("structure_valid fingerprint_matches".split())
     flags.update("reference_valid reference_expired target_is_active_work_window closure_authorized target_destroyed closure_expected".split())
     allowed.update("""post_launch_selection post_launch_effect editable menu button value_change expanded_state
+        target_mismatch reference_not_in_frame accessibility_expand_collapse effect_dispatch_record_unavailable
         pending_control_effect_verified post_action_window_state post_action_window_recovery target_hidden_after_input
         target_identity_unavailable target_available_after_input target_still_unavailable post_dispatch
         window_hidden window_minimized window_cloaked window_destroyed process_identity_changed
         window_class_changed hosted_identity_unavailable identity_unavailable session_unavailable present
         observation_ready physical_input_ready invoke fill replace append""".split())
-    technical.update("elapsed_since_dispatch_ms".split())
+    technical.update("elapsed_since_dispatch_ms visible_editable_controls_count".split())
     flags.update("""invocation_started invocation_returned window_exists window_visible window_minimized
         window_cloaked window_foreground process_identity_match window_class_match hosted_identity_match
         observation_ready physical_input_ready objective_present editable_control_available
-        same_target effect_verified""".split())
+        same_target effect_verified launch_verified current_window_identity_confirmed""".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1415,7 +1417,7 @@ def support_zip(conv,path):
         for key in ("focused_control_role","control_role"):
             if row.get(key) in roles:out[key]=row[key]
         if row.get("parent_role") in roles|{"TitleBar"}:out["parent_role"]=row["parent_role"]
-        for key in ("identity_check_result","verification_stage","category"):
+        for key in ("identity_check_result","verification_stage","category","first_divergence"):
             if row.get(key) in allowed:out[key]=row[key]
         if row.get("control_semantic_category") in ("editable","menu","button","other"):
             out["control_semantic_category"]=row["control_semantic_category"]
@@ -1553,22 +1555,18 @@ def effect_scope(name,args):
         return json.dumps(dict(kind="desktop",target=args.get("target"),operation=args.get("operation"),input_owner="unconfirmed"))
     return None
 
-def classified_effect_scope(name,args,req):
-    scope=effect_scope(name,args)
-    if name!="yak.control_action" or args.get("operation") not in ("expand","collapse") or not scope:return scope
-    saved=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
-    target=(req.get("_observed_windows") or {}).get(args.get("target"),{}).get("binding")
-    if not saved or not target or saved[2]!=target or saved[3].get("role") not in ("TreeItem","ComboBox","MenuItem"):return scope
-    try:
-        import __main__ as host
-        host.check_identity(target)
-        host.check_identity(saved[1])
-        state=saved[0].iface_expand_collapse.CurrentExpandCollapseState
-        if state not in (0,1,2,3):return scope
-        data=json.loads(scope)
-        data.update(effect_kind="transient_ui",classification="uia_expand_collapse")
-        return json.dumps(data)
-    except Exception:return scope
+def record_effect_dispatch(token,invocation):
+    kinds=invocation.get("dispatch_kinds",set())
+    if not kinds:return
+    with db() as c:
+        row=c.execute("SELECT scope FROM effects WHERE id=? AND task=? AND status='unknown'",(token,task_id)).fetchone()
+        if not row or not row[0]:return
+        try:data=json.loads(row[0])
+        except (TypeError,ValueError):return
+        if not isinstance(data,dict):return
+        data["actual_dispatch_kind"]=next(iter(kinds)) if len(kinds)==1 else "mixed"
+        c.execute("UPDATE effects SET scope=? WHERE id=? AND task=? AND status='unknown'",
+                  (json.dumps(data),token,task_id))
 
 def disjoint_effect_scope(first,second):
     try:
@@ -4560,23 +4558,24 @@ def activate_observed_control(item,binding,req,operation="invoke"):
     host.check_identity(binding)
     mode=desktop_mode(req)
     action=None
+    kind="accessibility"
     if not physical_preferred(req):
         try:
             if operation=="invoke":
                 try:
                     pattern=item.iface_expand_collapse
-                    if pattern.CurrentExpandCollapseState==0:action=pattern.Expand
+                    if pattern.CurrentExpandCollapseState==0:action=pattern.Expand;kind="accessibility_expand_collapse"
                 except Exception:pass
                 if action is None:action=item.iface_invoke.Invoke
             elif operation=="select":action=item.iface_selection_item.Select
             elif operation=="toggle":action=item.iface_toggle.Toggle
-            elif operation=="expand":action=item.iface_expand_collapse.Expand
-            elif operation=="collapse":action=item.iface_expand_collapse.Collapse
+            elif operation=="expand":action=item.iface_expand_collapse.Expand;kind="accessibility_expand_collapse"
+            elif operation=="collapse":action=item.iface_expand_collapse.Collapse;kind="accessibility_expand_collapse"
         except Exception:action=None
     if action is not None:
         # An invocation may have taken effect even if it raises. Never replay it.
         host.check_identity(binding)
-        native_invocation("accessibility",action)
+        native_invocation(kind,action)
         return
     if mode==1:raise ValueError("Programmatic control unavailable")
     click_observed_control(item,binding,req)
@@ -9430,7 +9429,7 @@ def mcp(req,method,params,emit,read):
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        log_effect(token,"MCP","unknown",classified_effect_scope(name,args,req))
+        log_effect(token,"MCP","unknown",effect_scope(name,args))
         emit("dispatch",tr("action.MCP"))
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
@@ -9523,6 +9522,9 @@ def mcp(req,method,params,emit,read):
             raise
         finally:
             if name=="yak.surface_input":req["_physical_input_started"]=invocation["started"]
+            if mutation:
+                try:record_effect_dispatch(token,invocation)
+                except (sqlite3.Error,OSError,ValueError):diagnostic("effect_dispatch_record_unavailable")
             _invocation_state.reset(invocation_token)
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
@@ -10923,7 +10925,8 @@ def can_acknowledge_unknown(scope):
         data=json.loads(scope or "null")
         return (isinstance(data,dict) and data.get("kind")=="desktop" and
                 data.get("operation") in ("expand","collapse") and
-                data.get("effect_kind")=="transient_ui" and data.get("classification")=="uia_expand_collapse" and
+                data.get("actual_dispatch_kind")=="accessibility_expand_collapse" and
+                data.get("effect_kind")=="transient_ui" and data.get("effect_scope_verified") is True and
                 not pending_input_markers() and not (_invocation_state.get() or {}).get("started"))
     except (ValueError,TypeError):return False
 
@@ -10931,6 +10934,62 @@ def review_scope(key):
     with db() as c:
         row=c.execute("SELECT scope FROM effects WHERE id=? AND status='unknown'",(key,)).fetchone()
     return row[0] if row else None
+
+def historical_review_context(effect_id):
+    """Read original evidence without inferring the result or exposing user content."""
+    with db() as c:
+        row=c.execute("SELECT stamp,task,step,scope FROM effects WHERE id=? AND status='unknown'",(effect_id,)).fetchone()
+        if not row:return None
+        stamp,task,step,raw_scope=row
+        try:scope=json.loads(raw_scope or "null") or {}
+        except (ValueError,TypeError):scope={}
+        if not isinstance(scope,dict):scope={}
+        result=dict(classification="legacy_unclassified",result="unknown",automatic_resolution_allowed=False,
+                    automatic_replay_allowed=False,requires_explicit_review=True,tool="unknown",
+                    operation="unknown",control_role="unknown",dispatch="unknown",target_state="unknown",
+                    pending_input=bool(pending_input_markers()))
+        if not task:return result
+        call=c.execute("SELECT id,payload FROM agent_events WHERE turn=? AND kind='tool_call' AND stamp<? ORDER BY id DESC LIMIT 1",
+                       (task,stamp+1)).fetchone()
+        if not call:return result
+        try:
+            payload=json.loads(call[1]);name=payload.get("name");args=payload.get("arguments") or {}
+            if (not isinstance(args,dict) or name not in ("yak.control_action","yak.surface_input","yak.desktop_click",
+                "yak.window_focus","yak.window_present") or args.get("operation")!=scope.get("operation") or
+                args.get("target")!=scope.get("target")):return result
+            result["tool"]=name
+            if args.get("operation") in ("invoke","expand","collapse","fill","replace","append","click","text","keys"):
+                result["operation"]=args["operation"]
+            dispatch=scope.get("actual_dispatch_kind")
+            if dispatch in ("accessibility","accessibility_expand_collapse","mouse","input","window","mixed"):
+                result["dispatch"]=dispatch
+                result["classification"]="unclassified"
+            if dispatch and scope.get("effect_scope_verified") is True:
+                result["classification"]="classified"
+            if name=="yak.control_action" and args.get("ref"):
+                prior=c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='tool_result' AND id<? ORDER BY id DESC LIMIT 5",
+                                (task,call[0])).fetchall()
+                for (raw,) in prior:
+                    event=json.loads(raw)
+                    if event.get("name") not in ("yak.surface_observe","yak.control_list"):continue
+                    data=event.get("result")
+                    if isinstance(data,str):data=json.loads(data)
+                    if isinstance(data,dict) and "content" in data:data=json.loads(data["content"][0]["text"])
+                    if not isinstance(data,dict):continue
+                    for control in data.get("controls",data.get("items",[])):
+                        if control.get("ref")==args["ref"] and control.get("role") in (
+                            "Button","Edit","Document","MenuItem","TreeItem","ComboBox","TabItem","Hyperlink"):
+                            result["control_role"]=control["role"]
+            following=c.execute("SELECT kind,payload FROM agent_events WHERE turn=? AND id>? ORDER BY id LIMIT 12",
+                                (task,call[0])).fetchall()
+            for kind,raw in following:
+                if kind=="tool_call":break
+                if kind=="tool_result":
+                    event=json.loads(raw)
+                    if event.get("name")==name:result["result"]="server_replied_unverified"
+                    break
+        except (ValueError,TypeError,KeyError,IndexError,AttributeError):pass
+    return result
 
 @measured("review_next")
 def review_next(emit,read):
@@ -10945,6 +11004,9 @@ def review_next(emit,read):
         if marker is None or input_marker_active(marker):return tr("review.busy")
     eligible=not marker and can_acknowledge_unknown(review_scope(row[0]))
     prompt=tr("review.input_cleanup" if marker else "review.prompt")
+    context=historical_review_context(row[0]) if not marker else None
+    if context and context["classification"]=="legacy_unclassified":
+        prompt=tr("review.legacy_context",context["tool"],context["operation"],context["control_role"],context["dispatch"])+"\n"+tr("review.legacy_notice")
     if eligible:prompt+="\n"+tr("review.unknown_notice")
     emit("review",describe(row)+"\n"+prompt,nonce,outcome=dict(reviewEligible=eligible))
     answer=read()
