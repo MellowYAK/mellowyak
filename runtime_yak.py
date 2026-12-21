@@ -9117,8 +9117,10 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
         if req is not None and provider==3:
             import re
             generation=event.get("id")
-            if isinstance(generation,str) and re.fullmatch(r"gen-[A-Za-z0-9_-]{1,160}",generation):
-                req["_generation_id"]=generation
+            if isinstance(generation,str) and re.fullmatch(r"gen-[A-Za-z0-9-]{1,124}",generation):
+                if req.get("_generation_id")!=generation:
+                    experiment_bind_generation(req,generation)
+                    req["_generation_id"]=generation
             route=event.get("provider")
             model=event.get("model")
             if not req.get("_served_observed") and isinstance(route,str) and re.fullmatch(r"[A-Za-z0-9_. /-]{1,100}",route):
@@ -9248,6 +9250,63 @@ def interruptible_stream_reply(response,provider,emit,req=None,action_record=Non
 
 _experiment_catalog={}
 
+def experiment_ledger_path():
+    return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Experiments"/"openrouter-ledger.sqlite3"
+
+def experiment_key_scope(key):
+    import hashlib
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+def experiment_metadata_schema(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS generation_links (
+        receipt TEXT PRIMARY KEY, call_id TEXT, model TEXT, key_scope TEXT,
+        generation TEXT UNIQUE, state TEXT, updated REAL, provenance TEXT)""")
+
+def experiment_bind_generation(req,generation):
+    import re
+    from contextlib import closing
+    receipt=(req or {}).get("_experiment_receipt")
+    if not receipt:return
+    if not isinstance(generation,str) or not re.fullmatch(r"gen-[A-Za-z0-9-]{1,124}",generation):
+        raise ValueError("Invalid generation identity")
+    with closing(sqlite3.connect(experiment_ledger_path(),timeout=10)) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT generation FROM generation_links WHERE receipt=?",(receipt,)).fetchone()
+        if not row or (row[0] is not None and row[0]!=generation):
+            raise PermissionError("Conflicting generation identity")
+        if row[0]==generation:return
+        c.execute("UPDATE generation_links SET generation=?,state='dispatched_known',updated=? WHERE receipt=?",
+                  (generation,time.time(),receipt))
+
+def experiment_dispatch_state(req,state):
+    from contextlib import closing
+    receipt=(req or {}).get("_experiment_receipt")
+    if not receipt:return
+    try:
+        with closing(sqlite3.connect(experiment_ledger_path(),timeout=.2)) as c, c:
+            c.execute("""UPDATE generation_links SET state=?,updated=? WHERE receipt=?
+                AND EXISTS (SELECT 1 FROM reservations WHERE id=? AND charged IS NULL)""",
+                      (state,time.time(),receipt,receipt))
+    except sqlite3.Error:
+        # A failed annotation must never release a reservation or mask cancellation.
+        diagnostic("experiment_reconciliation_pending",receipt=receipt)
+
+def experiment_dispatch(req):
+    from contextlib import contextmanager
+    @contextmanager
+    def lifecycle():
+        experiment_dispatch_state(req,"dispatched_unknown")
+        try:yield
+        except InterruptedError:
+            experiment_dispatch_state(req,"cancelled_unresolved")
+            raise
+        except BaseException:
+            experiment_dispatch_state(req,"interrupted_unresolved")
+            raise
+        else:
+            experiment_dispatch_state(req,"closed_unresolved")
+    return lifecycle()
+
 def experiment_check_billing(key,cfg):
     # BYOK may charge a separate upstream account. Fail closed if the
     # workspace cannot be inspected with the configured credential.
@@ -9370,6 +9429,7 @@ def experiment_reserve(req,body):
     with closing(sqlite3.connect(root/"openrouter-ledger.sqlite3",timeout=10)) as c, c:
         c.execute("BEGIN IMMEDIATE")
         c.execute("CREATE TABLE IF NOT EXISTS reservations (id TEXT PRIMARY KEY, run TEXT, cell TEXT, reserved INTEGER, charged INTEGER, stamp REAL)")
+        experiment_metadata_schema(c)
         c.execute("CREATE TABLE IF NOT EXISTS baseline (id INTEGER PRIMARY KEY, charged INTEGER)")
         c.execute("INSERT OR IGNORE INTO baseline VALUES (1,?)",(baseline,))
         if c.execute("SELECT charged FROM baseline WHERE id=1").fetchone()[0]!=baseline:
@@ -9384,12 +9444,14 @@ def experiment_reserve(req,body):
             raise PermissionError("Experiment budget exhausted")
         receipt=uuid.uuid4().hex
         c.execute("INSERT INTO reservations VALUES (?,?,?,?,NULL,?)",(receipt,run,cell,amount,time.time()))
+        c.execute("INSERT INTO generation_links VALUES (?,?,?,?,NULL,'reserved',?,NULL)",
+                  (receipt,req.get("_model_call_id"),req["model"],experiment_key_scope(req["apiKey"].strip()),time.time()))
     body["max_tokens"]=output
     body["provider"]={"only":[cfg["route"]],"max_price":{"prompt":float(prices[0]),"completion":float(prices[1])},"allow_fallbacks":False}
     diagnostic("experiment_reserved",receipt=receipt,reserved_nano_usd=amount)
     return receipt
 
-def experiment_settle(receipt,usage):
+def experiment_settle(receipt,usage,provenance="provider_usage"):
     if not receipt or not isinstance(usage,dict):return
     from decimal import Decimal, ROUND_CEILING
     from contextlib import closing
@@ -9409,22 +9471,41 @@ def experiment_settle(receipt,usage):
             diagnostic("experiment_bound_exceeded",receipt=receipt)
             return
         c.execute("UPDATE reservations SET charged=? WHERE id=?",(charged,receipt))
+        experiment_metadata_schema(c)
+        c.execute("UPDATE generation_links SET state='settled',provenance=?,updated=? WHERE receipt=?",
+                  (provenance,time.time(),receipt))
 
-def experiment_reconcile_generation(req,key):
-    receipt=req.get("_experiment_receipt")
-    generation=req.get("_generation_id")
-    if not receipt or not generation:return
-    # OpenRouter may publish generation metadata after the stream closes.
-    # An unavailable record leaves the reservation pending and blocks dispatch.
+def experiment_reconcile_generation(receipt,generation,model,key):
+    # Only an exact generation and model match from the same credential scope
+    # can settle a reservation. Missing or ambiguous records remain reserved.
+    import re
+    if not isinstance(generation,str) or not re.fullmatch(r"gen-[A-Za-z0-9-]{1,124}",generation):return
     try:
         url="https://openrouter.ai/api/v1/generation?id="+generation
         request=urllib.request.Request(url,headers={"Authorization":"Bearer "+key})
-        with urllib.request.urlopen(request,timeout=10) as response:
+        with urllib.request.urlopen(request,timeout=5) as response:
             data=json.loads(response.read(65536)).get("data") or {}
-        if data.get("is_byok") is True:return
-        experiment_settle(receipt,{"cost":data.get("total_cost")})
-    except (OSError,ValueError,TypeError):
+        if data.get("id")!=generation or data.get("model")!=model or data.get("is_byok") is not False:return
+        experiment_settle(receipt,{"cost":data.get("total_cost")},"generation_metadata")
+    except (OSError,ValueError,TypeError,AttributeError):
         diagnostic("experiment_reconciliation_pending",receipt=receipt)
+
+def experiment_reconcile_pending(key):
+    # Retry known, credential-bound generations before another reservation.
+    # Legacy or unidentified requests cannot be inferred from timestamps.
+    from contextlib import closing
+    if not os.environ.get("HEY_YAK_EXPERIMENT_CONFIG"):return
+    path=experiment_ledger_path()
+    if not path.exists():return
+    with closing(sqlite3.connect(path,timeout=10)) as c, c:
+        experiment_metadata_schema(c)
+        rows=c.execute("""SELECT g.receipt,g.generation,g.model FROM generation_links g
+            JOIN reservations r ON r.id=g.receipt WHERE r.charged IS NULL
+            AND g.generation IS NOT NULL AND g.key_scope=? LIMIT 3""",
+                       (experiment_key_scope(key),)).fetchall()
+    for receipt,generation,model in rows:
+        check_cancellation()
+        experiment_reconcile_generation(receipt,generation,model,key)
 
 def report_usage(u,emit,req=None):
     # A completed response without usage still counts as an unknown report.
@@ -9540,6 +9621,7 @@ def cloud(req,messages,emit=None):
         req.pop("_served_observed",None)
         req.pop("_first_token_observed",None)
         try:
+            experiment_reconcile_pending(key)
             req["_experiment_receipt"]=experiment_reserve(req,body)
         except (OSError,ValueError,KeyError,ArithmeticError) as exc:
             if not os.environ.get("HEY_YAK_EXPERIMENT_CONFIG"):raise
@@ -9553,17 +9635,22 @@ def cloud(req,messages,emit=None):
         observe_model_request(req,body)
         trace("model_request",{"endpoint":endpoint,"body":body})
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
-        with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
+        with experiment_dispatch(req), cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
             if (emit or action_record is not None) and response.headers.get_content_type()!="application/json":
                 try:result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
                 except StreamActionReady:
                     response.close()
-                    experiment_reconcile_generation(req,key)
                     trace("model_response",{"status":response.status,"body":{"choices":[{"finish_reason":"tool_calls"}]}})
                     raise
                 trace("model_response",{"status":response.status,"stream_text":result})
                 return result,True
             obj=json.loads(response.read(4194304))
+            if provider==3 and isinstance(obj,dict):
+                import re
+                generation=obj.get("id")
+                if isinstance(generation,str) and re.fullmatch(r"gen-[A-Za-z0-9-]{1,124}",generation):
+                    experiment_bind_generation(req,generation)
+                    req["_generation_id"]=generation
             trace("model_response",{"status":response.status,"body":obj})
             return obj,False
     from urllib.error import HTTPError
