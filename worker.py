@@ -2473,6 +2473,12 @@ def observation_recovery(name,args,req,error):
     if name in ("yak.window_focus","yak.target_window_observe") and category=="target_unavailable":
         return dict(status="window_changed",next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended exact window from the fresh inventory. Use its returned target reference before requesting focus or observation.")
+    if name=="yak.surface_observe" and category=="foreground_mismatch":
+        target=args.get("target")
+        if isinstance(target,str) and req.get("_observed_windows",{}).get(target,{}).get("binding"):
+            return dict(status=category,dispatch_attempted=False,
+                next_observation=dict(name="yak.target_window_observe",arguments={"target":target}),
+                instruction="Verify the bound window identity and foreground state before requesting authorized focus.")
     if name=="yak.surface_observe" and category in ("protected_surface","capture_backend_unavailable","occlusion","foreground_mismatch","image_encoding_failed"):
         return dict(status=category,dispatch_attempted=False,
                     instruction="Visual observation is unavailable for this reason. Respect the restriction. Use an authorized structured observation or report the limitation.")
@@ -2690,7 +2696,7 @@ def run_tools(req,choice):
             emit("answer",choice["text"][:12000])
             return
     forced=None
-    proof=None
+    scheduled_check=None
     unmet=set()
     pending_checks={}
     closure_checks={}
@@ -2928,6 +2934,27 @@ def run_tools(req,choice):
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
                 call["arguments"].setdefault("query","log in|login|sign in|sign-in|התחברות|כניסה|войти|вход")
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
+        if scheduled_check is not None:
+            if not (isinstance(scheduled_check,tuple) and len(scheduled_check)==2 and
+                    isinstance(scheduled_check[0],str) and isinstance(scheduled_check[1],dict) and
+                    scheduled_check[1].get("_expected_check_fingerprint")):
+                rt.diagnostic("verification_structure_invalid",structure_valid=False)
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                return
+            expected=scheduled_check[1]
+            if fingerprint.hex()!=expected.get("_expected_check_fingerprint"):
+                attempts=expected.get("_check_reselections",0)+1
+                rt.diagnostic("verification_target_mismatch",source_tool=scheduled_check[0],
+                    observation_tool=name,action_observation_id=int(expected["_action_observation_id"]),
+                    structure_valid=True,fingerprint_matches=False)
+                if attempts>2:
+                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                    return
+                expected["_check_reselections"]=attempts
+                choice=dict(name=expected["_expected_check_name"])
+                forced=expected["_expected_check_arguments"]
+                req.pop("_native_pending",None)
+                continue
         if name=="yak.browser_open" and req.get("_browser_open_url")==call["arguments"].get("url"):
             choice=dict(name="yak.browser_inspect",arguments={})
             forced={}
@@ -2936,6 +2963,7 @@ def run_tools(req,choice):
         repeatable=catalog[name][1] is None and (rt.is_observation(name) or scoped_pointer)
         observational=scoped_pointer or name in {"yak.surface_observe","yak.surface_visual_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
         repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
+        if scheduled_check is not None and observational:repeated=False
         if repeated:
             cached=read_cache.get(fingerprint) if observational else None
             if cached:
@@ -3076,12 +3104,19 @@ def run_tools(req,choice):
                     return
         rt.diagnostic("visual_dispatch",duration_ms=int((time.monotonic()-dispatch_started)*1000),
                       desktop=name.startswith("yak.") and name[4:] in rt.DESKTOP_AGENT_TOOLS,failed=failed)
-        proof=proof or pending_checks.get(fingerprint)
-        automatic_check=proof is not None
-        checked_action=proof
-        if proof:
-            source,params=proof
-            proof=None
+        checked_action=scheduled_check if scheduled_check is not None else pending_checks.get(fingerprint)
+        scheduled_check=None
+        if checked_action is not None and not (isinstance(checked_action,tuple) and len(checked_action)==2 and
+                                      isinstance(checked_action[0],str) and isinstance(checked_action[1],dict)):
+            rt.diagnostic("verification_structure_invalid",observation_tool=name,structure_valid=False)
+            emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+            return
+        automatic_check=checked_action is not None
+        if checked_action:
+            source,params=checked_action
+            rt.diagnostic("verification_consumed",source_tool=source,observation_tool=name,
+                action_observation_id=int(params["_action_observation_id"]) if str(params.get("_action_observation_id")).isdigit() else None,
+                structure_valid=True,fingerprint_matches=True)
             objective=(source,json.dumps(params,sort_keys=True))
             ok=False
             data=None
@@ -3439,6 +3474,7 @@ def run_tools(req,choice):
                 continue
         if (foreground_recovery_target and name=="yak.target_window_observe" and
             call["arguments"].get("target")==foreground_recovery_target):
+            target=foreground_recovery_target
             foreground_recovery_target=None
             try:
                 state=json.loads(result) if not failed else {}
@@ -3447,8 +3483,17 @@ def run_tools(req,choice):
                           any(w.get("foreground") is True for w in state.get("owned_windows",[])))
             except (ValueError,TypeError,AttributeError):relevant=False
             if not relevant:
-                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
-                return
+                binding=req.get("_observed_windows",{}).get(target,{}).get("binding")
+                try:
+                    if not binding or state.get("hwnd")!=binding[0] or state.get("pid")!=binding[1][0] or state.get("process_stamp")!=binding[1][1]:
+                        raise ValueError("identity")
+                    check_identity(binding)
+                    choice=dict(name="yak.window_focus")
+                    forced=dict(handle=binding[0],pid=binding[1][0],title=state["title"])
+                    continue
+                except (ValueError,KeyError,TypeError,DesktopUnavailable):
+                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                    return
         if name=="yak.target_window_observe" and not failed:
             try:
                 state=json.loads(result)
@@ -3546,8 +3591,14 @@ def run_tools(req,choice):
                 linked_binding=([action_binding[0],list(action_binding[1][:2])]
                     if action_binding else None)
                 proof_args=dict(a,_action_observation_id=obs["id"],_action_binding=linked_binding,
+                    _expected_check_name=check[0],_expected_check_arguments=check[1],
+                    _expected_check_fingerprint=hashlib.sha256(json.dumps(
+                        dict(name=check[0],arguments=check[1]),sort_keys=True).encode()).hexdigest(),
                     _action_receipt={k:action_receipt[k] for k in ("dispatched","verified","state_before","state_after") if k in action_receipt})
-                proof=(name,proof_args) if not (name=="yak.app_open" and not a.get("_expected_hwnd")) else None
+                scheduled_check=(name,proof_args) if not (name=="yak.app_open" and not a.get("_expected_hwnd")) else None
+                if scheduled_check:
+                    rt.diagnostic("verification_scheduled",source_tool=name,observation_tool=check[0],
+                                  action_observation_id=int(obs["id"]),structure_valid=True)
                 obs["requires_inspection"]=True
                 rt.diagnostic("verification_scheduled",tool=check[0])
                 continue
@@ -3572,12 +3623,12 @@ def run_tools(req,choice):
             packet["progress_instruction"]=("Compare state and page changes with the original goal. Repeated identical "
                 "inspections add no evidence. Use the latest relevant controls or choose another authorized approach. "
                 "A failed capture does not establish an effect. Report a limitation if no useful approach remains.")
-        proof=req.get("_verified_window_state")
-        if proof and cited_window_proof(observations,proof,[proof[0]]):
-            row=next(x for x in observations if x["id"]==proof[0])
+        window_proof=req.get("_verified_window_state")
+        if window_proof and cited_window_proof(observations,window_proof,[window_proof[0]]):
+            row=next(x for x in observations if x["id"]==window_proof[0])
             state=json.loads(row["result"])
             packet["verified_window_state"]={k:state.get(k) for k in ("hwnd","pid","process_stamp","foreground","minimized")}
-            packet["verified_window_state"]["observation"]=proof[0]
+            packet["verified_window_state"]["observation"]=window_proof[0]
             packet["verified_window_state"]["instruction"]="Use this verified result when it establishes the requested state. Avoid repeating an already verified action."
         if (name=="yak.control_list" or automatic_check and obs.get("after_action",{}).get("observation_received") is True) and not failed and req.get("_desktop_last_action"):
             packet["verification_options"]=observation_proof_options([obs],req["_desktop_last_action"])

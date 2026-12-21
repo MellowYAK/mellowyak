@@ -1358,6 +1358,9 @@ def support_zip(conv,path):
     allowed.update("visual_payload visual_selection scoped_surface window_status launch_target_mismatch".split())
     technical.update("observation_id image_count image_width image_height control_count".split())
     flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
+    allowed.update("verification_consumed verification_structure_invalid verification_target_mismatch".split())
+    technical.update("action_observation_id".split())
+    flags.update("structure_valid fingerprint_matches".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1390,6 +1393,8 @@ def support_zip(conv,path):
             if isinstance(v,str) and v in allowed:out[key]=v
         if type(row.get("status")) is int and 100<=row["status"]<=599:out["status"]=row["status"]
         if isinstance(row.get("tool"),str):out["tool"]=row["tool"] if row["tool"] in known_tools else "external"
+        for key in ("source_tool","observation_tool"):
+            if row.get(key) in known_tools:out[key]=row[key]
         if row.get("rejection_category") in allowed:out["rejection_category"]=row["rejection_category"]
         roles={"Button","Edit","Document","Text","MenuItem","ListItem","TabItem","TreeItem","ComboBox","CheckBox",
                "RadioButton","Hyperlink","ToolBar","Pane","Window","Slider","ScrollBar","Custom"}
