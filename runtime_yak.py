@@ -2759,7 +2759,7 @@ EXTRA={
  "service_bundle_status":("system","Read configured service group state via its local manager. Target standard, extended, all or service ID.","bundle* target"),
  "service_bundle_control":("system","Start, stop or restart a named configured service group and inspect status.","bundle* operation* target"),
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
- "surface_visual_observe":("system","Inspect a fresh selected window image with the configured vision model and propose a described target region. Returns window-relative candidate coordinates, not proof or permission to act.","target* frame* query*"),
+ "surface_visual_observe":("system","Observe the selected window for the described target. With primary vision, returns a fresh scoped image and frame for your interpretation and surface_input. Other configured vision routes return a candidate only.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
  "target_window_observe":("system","Bind a named window, foreground, linked_popup, or desktop observation ref to an expiring window target. linked_popup requires exactly one visible owned window of the linked target. Observation does not authorize input.","target ref"),
  "pending_verification_observe":("system","Read the pending verification and, if its original window identity still matches, create a fresh window observation. Does not authorize input.",""),
@@ -4610,6 +4610,8 @@ def physical_input(a,req):
     from ctypes import wintypes as w
     a=normalize_visual_coordinates(a,req)
     info,binding=input_surface(a,req)
+    # Conservative boundary before any cursor, key or button dispatch.
+    req["_physical_input_started"]=True
     hwnd=info["hwnd"]
     rect=info["rect"]
     op=a["operation"]
@@ -5244,7 +5246,12 @@ def verify_native(key,a,row):
 def extra_call(key,a,req):
     if key=="pending_verification_observe":return pending_verification_observe(req)
     if key=="target_window_observe":return target_window_observe(a,req)
-    if key=="surface_visual_observe":return visual_region(a,req)
+    if key=="surface_visual_observe":
+        if (req.get("_visual_route")=="primary" and visual_context_enabled(req) and
+            (not req.get("provider") or req.get("shareResults") is True)):
+            # The primary model receives the fresh scoped image directly.
+            return surface(a,req,True)[0]
+        return visual_region(a,req)
     if key=="surface_visual_target":return visual_target(a,req)
     if key=="blocking_visual_target":return blocking_visual_target(a,req)
     if key=="interaction_capabilities":
@@ -8564,6 +8571,7 @@ def canonical_tool_reference(name,catalog):
 @measured("mcp")
 def mcp(req,method,params,emit,read):
     if method=="call":
+        if params.get("name")=="yak.surface_input":req["_physical_input_started"]=False
         if req.get("_agent_execution") and not agent_tools_allowed(req):
             raise PermissionError("Agent Tools disabled")
         req.pop("_native_receipt",None)
@@ -8686,6 +8694,10 @@ def mcp(req,method,params,emit,read):
     if not call and name[4:] in NATIVE:
         review=risk!="read" or name in {"yak.update_history","yak.portable_manifest","yak.directory_rank"} or name[4:].startswith(("context_","conversation_","project_")) or name in ("yak.browser_frames","yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
         if scoped_desktop_observation:review=False
+    primary_visual_observation=(name=="yak.surface_visual_observe" and call is None and
+        req.get("_visual_route")=="primary" and visual_context_enabled(req) and
+        (not req.get("provider") or req.get("shareResults") is True))
+    if primary_visual_observation:review=False
     browser_preview=None
     if review and not call and name[4:] in NATIVE:
         try:browser_preview=native_preview(name,args,req)
@@ -8743,6 +8755,8 @@ def mcp(req,method,params,emit,read):
         routine_desktop=routine_desktop or (name=="yak.control_list" and decision=="allow" and
                                              policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (scoped_desktop_observation and decision=="ask" and
+                                             policy_read().get(risk) in (None,"allow"))
+        routine_desktop=routine_desktop or (primary_visual_observation and decision=="ask" and
                                              policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
                                              and decision=="ask" and policy_read().get(risk) in (None,"allow"))
