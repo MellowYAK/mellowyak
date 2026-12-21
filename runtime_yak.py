@@ -6594,7 +6594,7 @@ def native_call(key,a,req):
                 selected=None
                 def collect(hwnd,_):
                     try:
-                    if not window_visible_on_desktop(hwnd) or not win32gui.GetWindowText(hwnd):return True
+                        if not window_visible_on_desktop(hwnd) or not win32gui.GetWindowText(hwnd):return True
                         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
                         binding=host.window_identity(hwnd)
                         if not launch_application_matches(info,hwnd,binding):return True
