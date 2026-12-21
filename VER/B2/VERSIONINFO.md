@@ -82,3 +82,5 @@ First-run setup offers optional managed local AI alongside cloud and external lo
 Managed local setup is available from Brain settings, with installation status and repair or resume access. The setup wizard remains available for cloud and external local providers. Physical acceptance is pending.
 
 Managed local startup retains bounded private process output, readiness predicate results and elapsed time. GPU and model identity remain required for readiness. Physical verification is pending.
+
+Managed runtime requests trace-level logging to observe the engine GPU layer offload evidence. Model identity and GPU verification remain required.

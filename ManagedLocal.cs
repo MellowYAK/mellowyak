@@ -233,7 +233,7 @@ sealed partial class Yak {
                 if(ep.Port==8080)throw new IOException();
             managedGpu=false;
             var start=new ProcessStartInfo(Path.Combine(ManagedEngine,"llama-server.exe"),
-                "-m \""+ManagedModel+"\" --alias "+ManagedAlias+" --host 127.0.0.1 --port 8080 -c "+context+" -ngl 99 --jinja --reasoning off"){
+                "-m \""+ManagedModel+"\" --alias "+ManagedAlias+" --host 127.0.0.1 --port 8080 -c "+context+" -ngl 99 --jinja --reasoning off --log-verbosity 4"){
                 WorkingDirectory=ManagedEngine,UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardError=true,RedirectStandardOutput=true};
             var p=new Process {StartInfo=start};
