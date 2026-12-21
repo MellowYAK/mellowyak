@@ -3373,6 +3373,9 @@ def dispatch_request(req):
         message=rt.tr("speed.after" if req.get("_observed") else "speed.before")
         if req.get("_last_progress"):message+="\n"+req["_last_progress"]
         emit("providerError",message)
+    except rt.ModelOutputTruncated:
+        rt.execution_state(req,"blocked","execution_incomplete",remaining=True)
+        emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
     except HTTPError as exc:
         if not req.get("provider"):
             raise

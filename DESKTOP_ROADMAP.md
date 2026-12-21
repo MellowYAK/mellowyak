@@ -189,3 +189,5 @@ Managed runtime requests trace-level logging to observe the engine GPU layer off
 The direct visual profile can cite a fresh scoped image after an action with an explicit visible postcondition. The host validates image provenance and window identity while the model interprets the result. Physical input normalizes supported key names and validates drag paths before dispatch. Unknown effects remain guarded. Physical acceptance is pending.
 
 Direct visual completion requires scoped image provenance after actions. Malformed physical input is rejected before invocation and planning receives a typed contract error. Physical verification remains pending.
+
+Direct visual OpenRouter actions use a 2,048-token output limit and low reasoning effort when the model advertises support. Truncated responses cannot dispatch a tool call. Provider usage records reasoning tokens when available. Physical verification remains pending.

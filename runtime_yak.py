@@ -91,6 +91,9 @@ class StreamActionReady(Exception):
 class StreamProtocolError(RuntimeError):
     """The provider stream could not be consumed safely."""
 
+class ModelOutputTruncated(StreamProtocolError):
+    """The provider exhausted its output budget before completing a response."""
+
 class ExperimentGuardError(PermissionError):
     """Experimental dispatch was blocked before sending a paid request."""
 
@@ -98,6 +101,24 @@ class NativeToolProtocolError(StreamProtocolError):
     """Native planning failed before any action was dispatched."""
 
 _native_support={}
+_reasoning_support={}
+
+def openrouter_low_effort_supported(model):
+    if model not in _reasoning_support:
+        supported=False
+        try:
+            with cancellable_model_open(urllib.request.Request("https://openrouter.ai/api/v1/models"),5) as response:
+                rows=json.load(response).get("data",[])
+            entry=next((m for m in rows if m.get("id")==model),{})
+            reasoning=entry.get("reasoning") or {}
+            efforts=reasoning.get("supported_efforts")
+            supported=("low" in efforts if isinstance(efforts,list) else
+                       "supported_efforts" in reasoning and efforts is None or
+                       "reasoning_effort" in (entry.get("supported_parameters") or []))
+        except InterruptedError:raise
+        except (OSError,ValueError,TypeError,AttributeError):pass
+        _reasoning_support[model]=bool(supported)
+    return _reasoning_support[model]
 
 def native_planning_supported(req):
     if req.get("provider")!=3:return False
@@ -485,7 +506,7 @@ def diagnostic(event,_detail=None,**fields):
         if event in ("usage","model_route","model_served","visual_payload") or (event=="end" and fields.get("operation") in ("chat","cloud","local_chat_response")):
             with sqlite3.connect(root/"usage-metrics.sqlite3",timeout=3) as metrics:
                 metrics.execute("CREATE TABLE IF NOT EXISTS events (stamp REAL, conversation TEXT, turn TEXT, pid INTEGER, span INTEGER, kind TEXT, metadata TEXT)")
-                allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
+                allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","reasoning_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
                 payload={k:fields[k] for k in allowed if k in fields}
                 metrics.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))))
                 metrics.execute("DELETE FROM events WHERE stamp<? AND kind!='usage'",(time.time()-90*86400,))
@@ -9620,7 +9641,7 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                             row[field]+=value
                     if len(row["id"])>256 or len(row["name"])>64 or len(row["arguments"])>32768:
                         raise NativeToolProtocolError("Call exceeds limits")
-            if choice.get("finish_reason") in ("stop","tool_calls","function_call"):
+            if choice.get("finish_reason") in ("stop","tool_calls","function_call","length","max_tokens"):
                 finish=choice["finish_reason"]
                 done=True
         if isinstance(delta,str) and delta:
@@ -9641,6 +9662,10 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                 preview="".join(parts)[:16000]
                 if not preview.lstrip().startswith("YAK_"):emit("partial",preview)
                 last=time.monotonic()
+    if finish in ("length","max_tokens"):
+        report_usage(usage,emit,req)
+        diagnostic("model_output_truncated",model_call=(req or {}).get("_model_call_id"))
+        raise ModelOutputTruncated("Provider output limit reached")
     if not done:
         diagnostic("stream_parse_failure",stage="missing_terminal",event_count=count)
         raise StreamProtocolError("Provider stream ended early")
@@ -10038,10 +10063,12 @@ def report_usage(u,emit,req=None):
         experiment_settle((req or {}).get("_experiment_receipt"),u)
         cost=u.get("cost")
         details=u.get("prompt_tokens_details") or u.get("input_tokens_details") or {}
+        output_details=u.get("completion_tokens_details") or u.get("output_tokens_details") or {}
         diagnostic("usage",model_call=(req or {}).get("_model_call_id"),
                    input_tokens=u.get("prompt_tokens",u.get("input_tokens")),
                    cached_tokens=details.get("cached_tokens") if isinstance(details,dict) else None,
                    output_tokens=u.get("completion_tokens",u.get("output_tokens")),
+                   reasoning_tokens=output_details.get("reasoning_tokens") if isinstance(output_details,dict) else None,
                    cost_usd=cost if type(cost) in (int,float) else None,
                    provider=(req or {}).get("provider"),phase=(req or {}).get("_usage_phase","chat"))
     if u and emit:
@@ -10073,7 +10100,7 @@ def observe_model_request(req,body):
                wire_sha256=hashlib.sha256(json.dumps(body).encode()).hexdigest(),
                context_fields=fields,system=digest(systems),registry=digest(tools),
                tools=names[:100],tool_count=len(names),exposure="native" if tools else "structured",
-               sampling={k:body[k] for k in ("temperature","top_p","seed","max_tokens","tool_choice") if k in body})
+               sampling={k:body[k] for k in ("temperature","top_p","seed","max_tokens","tool_choice","reasoning") if k in body})
 
 @measured("cloud")
 def cloud(req,messages,emit=None):
@@ -10106,6 +10133,10 @@ def cloud(req,messages,emit=None):
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
     planning_tools=req.get("_native_planning_tools") or {}
+    if provider==3 and req.get("mode")=="task" and req.get("directVisualProfile") and planning_tools:
+        # Each request selects one observed UI action. Keep action reasoning bounded.
+        if openrouter_low_effort_supported(model):body["reasoning"]={"effort":"low","exclude":True}
+        body["max_tokens"]=2048
     if planning_tools and provider==3:
         body.pop("response_format",None)
         body["tools"]=[dict(type="function",function=dict(name=wire,description=entry["description"],
