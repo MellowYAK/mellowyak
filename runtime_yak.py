@@ -6433,7 +6433,7 @@ def ui_action(key,a,req):
             el=item.element_info.element
             rid=tuple(el.GetRuntimeId())
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
-                if token!=ref or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
+            if token!=ref or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
             valid[ref]=(item,scope_binding)
         except Exception as exc:
             parent=row.get("parent")
