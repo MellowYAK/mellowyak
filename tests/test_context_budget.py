@@ -81,6 +81,17 @@ class ContextBudgetTests(unittest.TestCase):
         for change in (dict(foreground=False),dict(window_handle=11),dict(pid=21),dict(process_stamp=31)):
             self.assertFalse(worker.window_focus_observed(dict(observed,**change),expected))
 
+    def test_later_window_readback_can_support_completion(self):
+        import worker
+        def observation(i,**changes):
+            state=dict(hwnd=10,pid=20,process_stamp=30,foreground=True)
+            state.update(changes)
+            return dict(id=str(i),tool="yak.target_window_observe",failed=False,result=json.dumps(state))
+        rows=[observation(7),observation(8)]
+        self.assertEqual(worker.cited_window_proof(rows,("7",10),["8"])["observation"],"8")
+        for change in (dict(foreground=False),dict(process_stamp=31),dict(pid=21),dict(hwnd=11)):
+            self.assertIsNone(worker.cited_window_proof([rows[0],observation(8,**change)],("7",10),["8"]))
+
     def config(self):
         cfg=dict(run="run1",cell="cell1",model="test/model",route="test",
                  context_tokens=1000,output_tokens=100,prompt_usd_per_million=1,

@@ -43,3 +43,5 @@ Alpha.173 retains bounded, conversation-scoped identities for selected windows. 
 Alpha.173 verifies window focus against the observed handle, process creation identity and foreground state. A verified focus observation can support completion when the model cites it, even when its quoted JSON formatting differs.
 
 Alpha.173 uses the same Windows process creation stamp on both sides of focus verification. Earlier window records are normalized when read.
+
+Alpha.173 accepts a later cited observation of the same verified window and state for completion. Changed identity or foreground state invalidates the proof.

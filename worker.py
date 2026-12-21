@@ -1527,6 +1527,26 @@ def window_focus_observed(data,params):
             data.get("pid")==params.get("pid") and params.get("_expected_process_stamp") is not None and
             data.get("process_stamp")==params.get("_expected_process_stamp") and data.get("foreground") is True)
 
+def cited_window_proof(observations,proof,evidence):
+    """Accept a later cited readback of the same verified window state."""
+    if not proof:return None
+    original=next((x for x in observations if x["id"]==proof[0] and not x["failed"]),None)
+    if not original or original["tool"]!="yak.target_window_observe":return None
+    try:
+        before=json.loads(original["result"])
+        if before.get("hwnd")!=proof[1] or not before.get("process_stamp"):return None
+        state="foreground" if before.get("foreground") is True else "minimized" if before.get("minimized") is True else None
+        if not state:return None
+        for row in reversed(observations):
+            if (row["id"] not in [str(e) for e in evidence] or int(row["id"])<int(proof[0]) or row["failed"] or
+                row["tool"]!="yak.target_window_observe" or not row.get("binding",{}).get("current",True)):continue
+            data=json.loads(row["result"])
+            if (data.get("hwnd")==proof[1] and data.get("pid")==before.get("pid") and
+                data.get("process_stamp")==before["process_stamp"] and data.get(state) is True):
+                return dict(observation=row["id"],excerpt='"hwnd": '+str(proof[1]))
+    except (ValueError,TypeError,KeyError,AttributeError):pass
+    return None
+
 def observation_binding(req, name, arguments, result):
     """Identify the evidence dependencies without storing private content."""
     import hashlib
@@ -1940,15 +1960,9 @@ def run_tools(req,choice):
                 verification=choice.get("verification")
                 quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
                 window_proof=req.get("_verified_window_state")
-                if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
-                    row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
-                    if row and row["tool"]=="yak.target_window_observe" and row.get("binding",{}).get("current",True):
-                        try:
-                            state=json.loads(row["result"])
-                            if state.get("hwnd")==window_proof[1] and (state.get("foreground") is True or state.get("minimized") is True):
-                                verification={"observation":row["id"],"excerpt":'"hwnd": '+str(window_proof[1])}
-                                quote_ok=True
-                        except (ValueError,TypeError):pass
+                if not quote_ok and window_proof:
+                    matched=cited_window_proof(observations,window_proof,choice["evidence"])
+                    if matched:verification=matched;quote_ok=True
                 last_action=req.get("_desktop_last_action")
                 if complete and last_action:
                     readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
