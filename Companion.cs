@@ -492,7 +492,7 @@ sealed partial class Yak : Window {
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
         if(footer!=null && detailsButton!=null)footer.IsEnabled=child==null;
         Draw();
-        bool busy=child!=null || speech!=null || openingMic;
+        bool busy=child!=null || speech!=null || openingMic || managedStarting;
         bool settingsAvailable=!busy || reviewToken!=null;
         if(pauseStep!=null)pauseStep.Visibility=executingStep!=null?Visibility.Visible:Visibility.Collapsed;
         planPanel.IsEnabled=plan!=null && !busy;
@@ -557,9 +557,10 @@ sealed partial class Yak : Window {
     bool savedPreferences;
     void Save() {
         DefaultRouter();savedPreferences=false;
+        if(managedServer!=null && !(managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias))StopManaged();
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString()});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString(),managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias?"managed-local-v1":""});
             SaveMediaChoice();
             SavePersonality();
             SaveVoiceOptions();
@@ -733,6 +734,7 @@ sealed partial class Yak : Window {
         RetireWarmCore();
         wakeWord.IsChecked=false;StopWake();
         CancelSetupJob();
+        if(managedStarting)StopManaged();
         Silence();
         if(loading) UnloadNative(); ++voiceId; openingMic=false;if(microphoneCancel!=null)microphoneCancel.Cancel();
         var rec=speech; speech=null;
@@ -800,7 +802,7 @@ sealed partial class Yak : Window {
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
         Silence();
-        if(showingSetup || !send.IsEnabled || loading) return;
+        if(showingSetup || !send.IsEnabled || loading || managedStarting) return;
         SyncDesktopSettings();
         DefaultRouter();
         var item=windows.SelectedItem as ComboBoxItem;
@@ -823,6 +825,10 @@ sealed partial class Yak : Window {
         if(active && !shortcut){ status.Text=L("mode.unavailable");return; }
         if((mode=="task" && fileLabel.Text.Length>0) || (mode=="chat" && photo.Length>0 && visionChoice.Length==0 && (provider.SelectedIndex<1 || provider.SelectedIndex>3))){
             status.Text=L("chat.chatOnly");return;
+        }
+        if(managedSelected && (mode=="task" || mode=="chat" || mode=="ready") &&
+           provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias){
+            if(!await EnsureManaged())return;
         }
         if(!ConfirmCloud(mode)) return;
         if(!BeginStep())return;

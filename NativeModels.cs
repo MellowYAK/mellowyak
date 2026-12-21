@@ -122,7 +122,7 @@ sealed partial class Yak {
                 });
                 if(id!=generation) return;
                 if(ready && !owned.HasExited){
-                    loading=false; llama.IsChecked=true; model.Text=alias;
+                    loading=false; managedSelected=false;llama.IsChecked=true; model.Text=alias;
                     nativeStatus.Text=Path.GetFileName(file.FileName); return;
                 }
             }

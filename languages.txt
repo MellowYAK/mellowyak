@@ -770,3 +770,13 @@ interaction.hybrid|Automatic · fastest available, with physical fallback|Авт
 interaction.programmatic|Programmatic only|Только программные действия
 interaction.physical|Physical mouse and keyboard|Физические мышь и клавиатура
 experiment.guard_blocked|The experimental request was stopped before dispatch by the billing, pricing or budget guard.|Экспериментальный запрос остановлен до отправки проверкой оплаты, цен или бюджета.
+local.managed|Set up managed local AI|Настроить локальный ИИ под управлением Yak
+local.consent|Download and configure the optional local AI components? The download is approximately 3.3 GB. Allow at least 8 GB of free disk space. Requires a compatible NVIDIA GPU, driver and Microsoft Visual C++ x64 runtime. Files are verified before use.|Скачать и настроить компоненты локального ИИ? Объём загрузки около 3,3 ГБ. Нужно не менее 8 ГБ свободного места, совместимая видеокарта NVIDIA, драйвер и Microsoft Visual C++ x64. Файлы проверяются перед использованием.
+local.download|Downloading {0} · {1}%|Загрузка {0} · {1}%
+local.extract|Verifying and unpacking the local runtime…|Проверка и распаковка локальной среды…
+local.starting|Starting the local model…|Запуск локальной модели…
+local.hardware|Managed CUDA setup requires a compatible NVIDIA GPU with at least 6 GB of memory and a current driver. Choose cloud or configure an external local server.|Для CUDA нужна совместимая видеокарта NVIDIA с 6 ГБ памяти и актуальным драйвером. Выберите облако или настройте внешний локальный сервер.
+local.runtime_required|Install the Microsoft Visual C++ 2015–2022 x64 Redistributable from https://aka.ms/vs/17/release/vc_redist.x64.exe then retry setup.|Установите Microsoft Visual C++ 2015–2022 x64 Redistributable с https://aka.ms/vs/17/release/vc_redist.x64.exe и повторите настройку.
+local.space|Free at least 8 GB of disk space and retry setup.|Освободите не менее 8 ГБ и повторите настройку.
+local.install_failed|Local setup could not finish. Check your connection and disk space, then retry. Verified downloads are reused.|Настройка не завершена. Проверьте соединение и место на диске и повторите попытку. Проверенные файлы используются повторно.
+local.start_failed|The managed model could not start with GPU acceleration. Check the NVIDIA driver, available GPU memory and port 8080.|Не удалось запустить модель с ускорением GPU. Проверьте драйвер NVIDIA, свободную память GPU и порт 8080.

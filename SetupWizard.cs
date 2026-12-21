@@ -102,6 +102,7 @@ sealed partial class Yak {
         Add(settings,L("account.title"),delegate {OpenHarness(this,status);});
         Add(settings,L("account.stop"),delegate {StopHarness();status.Text=L("ui.stopped");});
         Closed+=delegate {StopHarness();};
+        Closed+=delegate {StopManaged();};
         Loaded+=delegate {
             if(showingSetup) return;
             try {
@@ -109,7 +110,7 @@ sealed partial class Yak {
                 int engine,rank;
                 if(a.Length>=14 && a[13]=="1" && Int32.TryParse(a[10],out engine) && engine>=0 && engine<provider.Items.Count){
                     provider.SelectedIndex=engine;
-                    model.Text=a[11];DefaultRouter();
+                    model.Text=a[11];managedSelected=a.Length>16 && a[16]=="managed-local-v1" && engine==0 && model.Text==ManagedAlias;DefaultRouter();
                     if(Int32.TryParse(a[12],out rank) && rank>=0 && rank<profile.Items.Count) profile.SelectedIndex=rank;
                     if(engine==0) return;
                     if(secret.Password.Length==0){Open(); ShowSettings(); status.Text=L("setup.session"); secret.Focus();}
@@ -120,6 +121,8 @@ sealed partial class Yak {
         };
     }
     void CancelSetupJob(){
+        if(installCancel!=null)installCancel.Cancel();
+        if(managedStarting)StopManaged();
         var p=setupProcess; setupProcess=null;
         if(p!=null) try { if(!p.HasExited) p.Kill(); } catch(Exception) {}
     }
@@ -302,6 +305,10 @@ sealed partial class Yak {
                 body.Children.Add(Copy("account.help",13,"#536563"));
                 Add(body,L("provider.gemini"),delegate {cloud=true;engine.SelectedIndex=3;draw(1);});
                 Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
+                Add(body,L("local.managed"),delegate {
+                    busy(true);cancel.Visibility=Visibility.Visible;report.Text=L("task.wait");
+                    SetupManaged(win,report,delegate {draw(2);},delegate {busy(false);cancel.Visibility=Visibility.Collapsed;});
+                });
                 body.Children.Add(Copy("setup.pc_note",13,"#536563"));
                 Add(footer,L("setup.later"),delegate {win.Close();});return;
             }
@@ -359,7 +366,7 @@ sealed partial class Yak {
                         File.WriteAllText(Path.Combine(home,"python-path.txt"),python);
                         selectedPython=python;
                     }
-                    provider.SelectedIndex=cloud?engine.SelectedIndex+1:0;
+                    managedSelected=false;provider.SelectedIndex=cloud?engine.SelectedIndex+1:0;
                     secret.Password=cloud?key.Password.Trim():""; model.Text=id;
                     if(!cloud){llama.IsChecked=backend.SelectedIndex==1;profile.SelectedIndex=rank.SelectedIndex;if(backend.SelectedIndex==0)contextSize.Text=ctx.Text;}
                     Save();
