@@ -1147,7 +1147,8 @@ def resolve_target(req,hint):
     if selection.startswith("window:"):
         import win32gui,win32process
         record=req.get("_observed_windows",{}).get(selection)
-        if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
+        if not record or time.monotonic()>record["expires"]:
+            raise rt.NativeExecutionError("observation_changed","focus_prepare")
         binding=record["binding"]
         check_identity(binding)
         hwnd=binding[0]
@@ -1841,6 +1842,13 @@ def compact_observations(req,observations):
 
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
+    if (name in ("yak.control_action","yak.control_list","yak.surface_observe","yak.surface_input")
+        and getattr(error,"category",None)=="observation_changed"
+        and getattr(error,"stage",None)=="focus_prepare"
+        and str(args.get("target","")).startswith("window:")):
+        return dict(status="observation_changed",dispatch_attempted=False,
+                    next_observation=dict(name="yak.target_window_observe",arguments={"target":args["target"]}),
+                    instruction="The window observation expired before input. Reobserve the same identity and use the returned fresh target. Do not repeat input.")
     if name in ("yak.control_list","yak.control_action") and "ambiguous target" in str(error).casefold():
         return dict(status="ambiguous",dispatch_attempted=False,next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended window using its returned window target. Control refs are not window targets.")
@@ -2535,7 +2543,7 @@ def run_tools(req,choice):
                 read_cache.clear()
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
-            key=(name,alternative["name"],recovery["status"])
+            key=(name,alternative["name"],recovery["status"],alternative.get("arguments",{}).get("target"))
             if key not in recovery_attempts and alternative["name"] in catalog:
                 recovery_attempts.add(key)
                 if name=="yak.app_open":

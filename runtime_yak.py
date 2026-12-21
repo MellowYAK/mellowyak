@@ -168,6 +168,7 @@ def native_failure(exc,name,stage,args):
     # Only fixed categories are exported. Exception messages can contain paths
     # or user text and must never enter the support timeline.
     known={"App changed":"application_changed","Target":"target_unavailable",
+           "Window observation expired":"observation_changed",
            "Ambiguous target":"target_unavailable","Page":"invalid_page",
            "Unsupported capture":"capture_unavailable","Stale frame":"frame_changed",
            "Observation changed":"observation_changed","Geometry":"geometry_changed"}
@@ -3437,8 +3438,8 @@ def bind_observation_window(binding,req):
     import __main__ as host
     host.check_identity(binding)
     windows=req.setdefault("_observed_windows",{})
-    for old in list(windows):
-        if time.monotonic()>windows[old]["expires"]:del windows[old]
+    # Keep bounded expired identities for read-only re-observation. Expiry
+    # still prevents actions through resolve_target.
     while len(windows)>=64:del windows[next(iter(windows))]
     token="window:"+uuid.uuid4().hex
     windows[token]=dict(binding=binding,expires=time.monotonic()+120)
@@ -3469,7 +3470,9 @@ def target_window_observe(a,req):
         binding=current[4]
     elif a["target"].startswith("window:"):
         record=req.get("_observed_windows",{}).get(a["target"])
-        if not record or time.monotonic()>record["expires"]:raise ValueError("Window observation expired")
+        if not record:raise NativeExecutionError("target_unavailable","window_observe")
+        # Re-observation may renew a retained identity only after the live
+        # identity check below. Mutating tools still reject expired tokens.
         binding=record["binding"]
     else:
         target=host.resolve_target(req,a["target"])
@@ -3484,8 +3487,7 @@ def target_window_observe(a,req):
         del fresh[:-16]
     token="window:"+uuid.uuid4().hex
     windows=req.setdefault("_observed_windows",{})
-    for old in list(windows):
-        if time.monotonic()>windows[old]["expires"]:del windows[old]
+    # Retain old identities within the existing bounded registry.
     while len(windows)>=64:del windows[next(iter(windows))]
     windows[token]=dict(binding=binding,expires=time.monotonic()+120)
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
