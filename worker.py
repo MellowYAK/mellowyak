@@ -2133,6 +2133,10 @@ def observed_visual(req,result):
     image.save(buf,"JPEG",quality=78)
     metadata=dict(scope="window",origin_screen=record["rect"][:2],original_size=original,image_size=list(image.size),
                   frame=row["frame"],timestamp=time.time(),cursor=cursor,cursor_image=cursor_image)
+    masked=(row.get("capture") or {}).get("masked_regions",[])
+    metadata["masked_image_regions"]=[[l*image.width//original[0],t*image.height//original[1],
+        (r*image.width+original[0]-1)//original[0],(b*image.height+original[1]-1)//original[1]] for l,t,r,b in masked]
+    metadata["masked_regions_are_unavailable"]=bool(masked)
     rt.diagnostic("visual_payload",scope="window",original_width=original[0],original_height=original[1],
                   sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
     return dict(capture=metadata,data=base64.b64encode(buf.getvalue()).decode("ascii"),after_tool="yak.surface_observe")

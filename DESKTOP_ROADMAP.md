@@ -1,5 +1,7 @@
 ## Alpha.173 desktop perception
 
+Foreground screen fallback masks higher windows when native window capture is unavailable. Coordinate input rejects masked regions and rechecks the target. Physical acceptance remains open.
+
 Desktop planning includes current window controls without language-specific routing. Physical cursor coordinates and the window under the pointer are refreshed during planning. Scoped visual observations mark a stable cursor and refresh when its position changes. Live acceptance remains open.
 
 ## Alpha.173 context isolation

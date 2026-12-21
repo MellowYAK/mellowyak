@@ -1,5 +1,7 @@
 ## Alpha.173 desktop perception
 
+Foreground screen fallback masks occluded regions and rejects input against them. Capture remains subject to visual permissions and target identity checks.
+
 Current window controls are available for natural follow-ups without keyword matching. Desktop planning receives live pointer position and window identity. Scoped captures mark the cursor when its position is stable and the pointer is over the target. Physical verification remains pending.
 
 ## Alpha.173 conversation context

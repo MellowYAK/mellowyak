@@ -3215,6 +3215,49 @@ def unobstructed_capture(hwnd,rect):
         current=win32gui.GetWindow(current,2)
     return False
 
+def foreground_capture_regions(hwnd,rect):
+    # Identify higher windows before reading screen pixels. Their content is never sent.
+    import ctypes,win32gui
+    if win32gui.GetForegroundWindow()!=hwnd or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
+        raise NativeExecutionError("capture_unavailable","surface")
+    affinity=ctypes.c_ulong()
+    if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
+        raise NativeExecutionError("capture_unavailable","surface")
+    regions=[]
+    current=win32gui.GetTopWindow(0)
+    for _ in range(1024):
+        if current==hwnd:return sorted(regions)
+        if not current:break
+        if win32gui.IsWindowVisible(current) and not win32gui.IsIconic(current):
+            l,t,r,b=win32gui.GetWindowRect(current)
+            clipped=(max(l,rect[0]),max(t,rect[1]),min(r,rect[2]),min(b,rect[3]))
+            if clipped[0]<clipped[2] and clipped[1]<clipped[3]:regions.append((int(current),clipped))
+        current=win32gui.GetWindow(current,2)
+    raise NativeExecutionError("capture_unavailable","surface")
+
+def scoped_screen_capture(hwnd,rect,req):
+    import __main__ as host,win32gui
+    from PIL import ImageGrab,ImageDraw
+    if not visual_context_enabled(req) or (req.get("provider") and req.get("shareResults") is not True):
+        raise PermissionError("Visual capture is disabled")
+    regions=foreground_capture_regions(hwnd,rect)
+    frame=ImageGrab.grab(bbox=rect,all_screens=True).convert("RGB")
+    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or regions!=foreground_capture_regions(hwnd,rect):
+        raise NativeExecutionError("geometry_changed","surface")
+    draw=ImageDraw.Draw(frame)
+    masked=[]
+    for _,(l,t,r,b) in regions:
+        box=(l-rect[0],t-rect[1],r-rect[0],b-rect[1])
+        draw.rectangle((box[0],box[1],box[2]-1,box[3]-1),fill=(96,96,96))
+        masked.append(list(box))
+    # Reject a capture with no visible target pixels.
+    if masked:
+        from PIL import Image
+        visibility=Image.new("1",frame.size,1);mask=ImageDraw.Draw(visibility)
+        for l,t,r,b in masked:mask.rectangle((l,t,r-1,b-1),fill=0)
+        if not visibility.getbbox():raise NativeExecutionError("capture_unavailable","surface")
+    return frame,masked
+
 @measured("surface")
 def visual_context_enabled(req):
     if req.get("visualContext") is not True or req.get("visualAssist") is not True:
@@ -3409,22 +3452,18 @@ def surface(a,req,save=False,pixels=False):
     pointer_before=desktop_pointer_state(req)
     topology=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])
     window_rect,visible_rect=window_capture_bounds(hwnd)
+    masked=[]
+    capture_mode="window"
     try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
     except (OSError,ValueError):frame=None
-    if frame is None:
-        if not unobstructed_capture(hwnd,visible_rect):raise NativeExecutionError("capture_unavailable","surface")
-        frame=ImageGrab.grab(bbox=visible_rect,all_screens=True).convert("RGB")
-        if not unobstructed_capture(hwnd,visible_rect):raise NativeExecutionError("capture_unavailable","surface")
-    rect=next((r for r in (window_rect,visible_rect) if frame.size==(r[2]-r[0],r[3]-r[1])),None)
-    if rect is None or not frame.getbbox():
+    rect=next((r for r in (window_rect,visible_rect) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
+    if rect is None or frame is None or not frame.getbbox():
         rect=visible_rect
-        if not unobstructed_capture(hwnd,rect):raise NativeExecutionError("capture_unavailable","surface")
-        frame=ImageGrab.grab(bbox=rect,all_screens=True).convert("RGB")
-        if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or not frame.getbbox() or not unobstructed_capture(hwnd,rect):
-            raise NativeExecutionError("capture_unavailable","surface")
+        frame,masked=scoped_screen_capture(hwnd,rect,req)
+        capture_mode="foreground_screen"
     host.check_identity(t[4])
     if (window_rect,visible_rect)!=window_capture_bounds(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise NativeExecutionError("geometry_changed","surface")
-    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology)
+    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology,masked_regions=masked)
     info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
     pointer=desktop_pointer_state(req)
     cursor=pointer["screen"]
@@ -3433,7 +3472,7 @@ def surface(a,req,save=False,pixels=False):
     info["capture"]={"origin":list(rect[:2]),"original_size":list(frame.size),"image_size":list(frame.size),"coordinate_space":"desktop_pixels"}
     info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within,
                     "over_target":pointer["window"]==hwnd,"stable_during_capture":pointer_before==pointer}
-    info["capture"].update(mode="window",backend="Pillow ImageGrab",physical_rect=list(rect))
+    info["capture"].update(mode=capture_mode,backend="Pillow ImageGrab",physical_rect=list(rect),masked_regions=masked)
     info["capture"]["displays"]=topology
     info["foreground_hwnd"]=int(win32gui.GetForegroundWindow() or 0)
     info["input_owner_pid"]=(t[4][3] or t[4][1])[0]
@@ -3448,7 +3487,7 @@ def surface(a,req,save=False,pixels=False):
             buf=io.BytesIO()
             frame.save(buf,"PNG")
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
-                                             window_rect=info["window_rect"],displays=topology,png=buf.getvalue(),captured_at=time.monotonic())
+                                             window_rect=info["window_rect"],displays=topology,masked=masked,png=buf.getvalue(),captured_at=time.monotonic())
         info.update(width=frame.width,height=frame.height,
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
@@ -4483,6 +4522,11 @@ def physical_input(a,req):
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
+        observed=req.get("_surface_observations",{}).get(a.get("frame"),{})
+        if any(l<=x<r and t<=y<b for l,t,r,b in observed.get("masked",[])):
+            raise NativeExecutionError("frame_changed","input_prepare")
+        if any(l<=x<r and t<=y<b for l,t,r,b in info["capture"].get("masked_regions",[])):
+            raise NativeExecutionError("frame_changed","input_prepare")
         if win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)!=hwnd:raise ValueError("Occluded point")
         return pos
     def coordinates(x,y):
