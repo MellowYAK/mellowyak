@@ -4,6 +4,8 @@ Foreground activation waits for confirmed window identity and focus within a bou
 
 # A0 — Windows accessibility and target fencing
 
+Alpha.173 closure evidence uses the reviewed identity and an independent Windows existence check. Completion requires a cited absence observation for each requested close.
+
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A0, not a new stage number. Base: alpha.32.
 
 ## Implemented source

@@ -1,5 +1,7 @@
 ## Alpha.173 conversation context
 
+Window closure verification binds the reviewed window identity and checks authoritative absence. Hidden or minimized windows remain present, and changed or unavailable identities remain unknown.
+
 Planning separates dialogue, operational evidence and saved information. Terminal records retain structured outcomes and review identity. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability

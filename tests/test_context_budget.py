@@ -10,13 +10,55 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import runtime_yak as rt
 
 
 class ContextBudgetTests(unittest.TestCase):
+    def test_closure_requires_cited_authoritative_identity_bound_absence(self):
+        import worker
+        identity=dict(hwnd=7,pid=12,process_stamp=34,window_class="Example")
+        checks={7:dict(action=3,identity=identity)}
+        def status(state="absent",authority="win32_iswindow",**changes):
+            data=dict(identity,state=state,authority=authority,**changes)
+            return dict(id="4",tool="yak.window_status",closure_handle=7,failed=False,result=json.dumps(data))
+        self.assertTrue(worker.closure_evidence_valid(checks,[status()],["4"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[],["4"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[status()],["3"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[status("present")],["4"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[status("unknown")],["4"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[status(authority="inventory")],["4"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[dict(status(),failed=True)],["4"]))
+        wrong=status()
+        wrong["result"]=json.dumps(dict(identity,pid=99,state="absent",authority="win32_iswindow"))
+        self.assertFalse(worker.closure_evidence_valid(checks,[wrong],["4"]))
+        self.assertFalse(worker.closure_evidence_valid(checks,[status(),dict(status("present"),id="5")],["4","5"]))
+        second={8:dict(action=5,identity=dict(hwnd=8,pid=13,process_stamp=35,window_class="Other"))}
+        self.assertFalse(worker.closure_evidence_valid({**checks,**second},[status()],["4"]))
+
+    def test_window_status_hidden_recycled_and_unavailable_are_not_absent(self):
+        import __main__ as host
+        win32gui=SimpleNamespace(IsWindow=Mock(return_value=True),IsWindowVisible=Mock(return_value=False),
+                                IsIconic=Mock(return_value=True),GetClassName=Mock(return_value="Example"))
+        win32process=SimpleNamespace(GetWindowThreadProcessId=Mock(return_value=(1,12)))
+        owner=(12,34,"example.exe")
+        binding=(7,owner,"Example",())
+        req={"_closed_window_bindings":{7:binding}}
+        with patch.dict(sys.modules,win32gui=win32gui,win32process=win32process,psutil=SimpleNamespace()), \
+             patch.object(host,"session_gate",create=True), \
+             patch.object(host,"process_identity",return_value=owner,create=True) as proc:
+            self.assertEqual(rt.system_action("window_status",{"handle":7},req)["state"],"present")
+            proc.return_value=(99,35,"other.exe")
+            self.assertEqual(rt.system_action("window_status",{"handle":7},req)["state"],"unknown")
+            proc.side_effect=PermissionError()
+            self.assertEqual(rt.system_action("window_status",{"handle":7},req)["state"],"unknown")
+            win32gui.IsWindow.return_value=False
+            self.assertEqual(rt.system_action("window_status",{"handle":7},req)["state"],"absent")
+            self.assertEqual(rt.system_action("window_status",{"handle":8},req)["state"],"unknown")
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

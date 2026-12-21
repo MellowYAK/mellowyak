@@ -1527,6 +1527,22 @@ def window_focus_observed(data,params):
             data.get("pid")==params.get("pid") and params.get("_expected_process_stamp") is not None and
             data.get("process_stamp")==params.get("_expected_process_stamp") and data.get("foreground") is True)
 
+def closure_evidence_valid(checks,observations,evidence):
+    """Each requested close needs a fresh, identity-bound absence observation."""
+    cited={str(e) for e in evidence}
+    for handle,check in checks.items():
+        row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+                  o.get("closure_handle")==handle),None)
+        if not row or row["failed"] or row["id"] not in cited or int(row["id"])<=check["action"]:
+            return False
+        try:
+            state=json.loads(row["result"])
+            if state.get("state")!="absent" or state.get("authority")!="win32_iswindow" or any(
+                state.get(k)!=v for k,v in check["identity"].items()):
+                return False
+        except (ValueError,TypeError):return False
+    return True
+
 def cited_window_proof(observations,proof,evidence):
     """Accept a later cited readback of the same verified window state."""
     if not proof:return None
@@ -1946,6 +1962,7 @@ def run_tools(req,choice):
     proof=None
     unmet=set()
     pending_checks={}
+    closure_checks={}
     pending_visual=None
     recovery_attempts=set()
     read_history=set()
@@ -1984,7 +2001,7 @@ def run_tools(req,choice):
                 last_action=req.get("_desktop_last_action")
                 if complete and last_action:
                     readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
-                              "yak.browser_inspect"}
+                              "yak.browser_inspect","yak.window_status"}
                     verified_row=next((x for x in observations if isinstance(verification,dict) and
                                        x["id"]==str(verification.get("observation")) and not x["failed"] and
                                        (x["tool"] in readback or
@@ -1992,7 +2009,9 @@ def run_tools(req,choice):
                                         x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
                                        int(x["id"])>last_action),None)
                     quote_ok=quote_ok and verified_row is not None
+                closure_ok=closure_evidence_valid(closure_checks,observations,choice["evidence"])
                 blocking_failure=bool(failed) and not (window_proof and quote_ok)
+                blocking_failure=blocking_failure or not closure_ok
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
                     if index<max_steps-1 and req.get("_repair_verification",0)<2:
@@ -2293,10 +2312,19 @@ def run_tools(req,choice):
             except (ValueError,TypeError):pass
         desktop_effects={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_new_document","yak.window_save_as",
                          "yak.control_action","yak.surface_input","yak.desktop_click","yak.pointer_move"}
-        if name in desktop_effects or (
+        if name in desktop_effects or name=="yak.window_close" or (
                 name=="yak.saved_app" and call["arguments"].get("action") in ("open","close")):
             req["_desktop_last_action"]=index+1
         receipt=req.get("_native_receipt") or {}
+        if name=="yak.window_close" and not failed:
+            binding=(req.get("_closed_window_bindings") or {}).get(call["arguments"]["handle"])
+            if binding:
+                closure_checks[binding[0]]=dict(action=index+1,identity=dict(hwnd=binding[0],pid=binding[1][0],
+                    process_stamp=binding[1][1],window_class=binding[2]))
+            else:
+                closure_checks[call["arguments"]["handle"]]=dict(action=index+1,identity={"unbound":True})
+        if name=="yak.window_status":
+            obs["closure_handle"]=call["arguments"]["handle"]
         if name=="yak.window_save_as" and not failed and receipt.get("verified") is True and receipt.get("path"):
             req["_saved_document_path"]=str(Path(receipt["path"]).resolve())
         if name in ("yak.file_read","yak.path_info"):
@@ -2498,6 +2526,8 @@ def run_tools(req,choice):
             elif name=="yak.window_focus":
                 check=("yak.target_window_observe",{"target":"foreground"})
                 a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
+            elif name=="yak.window_close":
+                check=("yak.window_status",{"handle":a["handle"]})
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
                     (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
                 # The dispatcher already returned a fresh, scoped state delta.
@@ -2552,6 +2582,15 @@ def run_tools(req,choice):
             packet["verification_options"]=observation_proof_options([obs],req["_desktop_last_action"])
             packet["verification_instruction"]="When the entire goal is established, use the matching observation ID and ref in verification and finish promptly."
         if req.get("_last_operation_state"):packet["last_operation"]=req["_last_operation_state"]
+        if closure_checks:
+            packet["closure_evidence"]=[]
+            for handle,check in closure_checks.items():
+                row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+                          o.get("closure_handle")==handle),None)
+                state=json.loads(row["result"]) if row and not row["failed"] else dict(state="unknown")
+                packet["closure_evidence"].append(dict(action_observation=str(check["action"]),
+                    observation=row["id"] if row else None,**state))
+            packet["closure_instruction"]="Cite the authoritative absence observation for each close and any other evidence required by the goal. Preserve other requested windows. Do not inspect a destroyed handle or repeat the close."
         if name=="yak.control_list" and not failed and obs.get("feedback"):
             packet["instruction"]=obs["feedback"]
         if req.get("linkedWindow"):

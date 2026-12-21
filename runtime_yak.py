@@ -2716,6 +2716,7 @@ NATIVE={
  "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
  "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
+ "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
  "pdf_merge":("write_reversible","Combine an ordered list of PDF documents into a new verified PDF.","sources*:a destination*"),
@@ -2805,7 +2806,7 @@ EXTRA={
  "host_health":("read","Inspect boot time, system, CPU, RAM and disk space.",""),
 }
 NATIVE.update(EXTRA)
-DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus
+DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus window_close window_status
 window_new_document window_save_as window_capture control_list control_action control_preview target_window_observe
 surface_observe surface_visual_observe surface_visual_target surface_locate surface_input desktop_observe
 desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities""".split())
@@ -5348,6 +5349,24 @@ def local_listeners(port=None):
 @measured("system_action")
 def system_action(key,a,req=None):
     import psutil,ctypes
+    if key=="window_status":
+        import __main__ as host,win32gui,win32process
+        host.session_gate()
+        h=a["handle"]
+        binding=(req or {}).get("_closed_window_bindings",{}).get(h)
+        if not binding:return dict(hwnd=h,state="unknown",reason="no_bound_close")
+        original=dict(hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2])
+        if not win32gui.IsWindow(h):return dict(original,state="absent",authority="win32_iswindow")
+        try:
+            pid=win32process.GetWindowThreadProcessId(h)[1]
+            owner=host.process_identity(pid)
+            cls=win32gui.GetClassName(h)
+            if owner!=binding[1] or cls!=binding[2]:
+                return dict(original,state="unknown",reason="handle_recycled_or_changed")
+            return dict(original,state="present",visible=bool(win32gui.IsWindowVisible(h)),
+                        minimized=bool(win32gui.IsIconic(h)))
+        except Exception:
+            return dict(original,state="unknown",reason="observation_unavailable")
     limit=native_limit(a)
     query=a.get("query","").casefold()
     if key=="drive_list":
@@ -5463,6 +5482,11 @@ def system_action(key,a,req=None):
         focused=present_user_window(h,binding)
         return dict(focused=focused,hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],requires_inspection=not focused)
     if key=="window_close":
+        import __main__ as host
+        binding=host.window_identity(h)
+        if binding[1][0]!=a["pid"] or win32gui.GetWindowText(h)!=a["title"] or (req or {}).get("_approved_window_close")!=binding:
+            raise ValueError("Changed window")
+        (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):
             if not win32gui.IsWindow(h):
@@ -5932,6 +5956,12 @@ def native_preview(name,a,req):
         return dict(binding=binding,destination=str(destination))
     if key in ("pointer_move","desktop_click","surface_input","control_action"):require_desktop_input(req)
     preview={"arguments":a}
+    if key=="window_close":
+        import __main__ as host,win32gui
+        binding=host.window_identity(a["handle"])
+        if binding[1][0]!=a["pid"] or win32gui.GetWindowText(a["handle"])!=a["title"]:
+            raise ValueError("Changed window")
+        preview["window_binding"]=binding
     if key=="app_open_url":
         authorize_app_name(a["name"],req)
         web_url(a["url"])
@@ -6368,7 +6398,7 @@ def tool_risk(name,remote=False):
     return "read"
 
 
-OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe",
+OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe","yak.window_status",
     "yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
     "yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot",
     "yak.service_bundle_status","yak.browser_frames","yak.window_capture",
@@ -8448,6 +8478,7 @@ def mcp(req,method,params,emit,read):
         if browser_preview is not None and "plan" in browser_preview and name[4:] in {"archive_pack","archive_unpack","folder_copy","service_bundle_control","service_bundle_status"}:
             req["_approved_plan"]=browser_preview["plan"]
         if name=="yak.saved_app" and browser_preview is not None:req["_approved_app"]=browser_preview["app_plan"]
+        if name=="yak.window_close" and browser_preview is not None:req["_approved_window_close"]=browser_preview["window_binding"]
         if name=="yak.window_save_as" and browser_preview is not None:
             req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
