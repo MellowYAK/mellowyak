@@ -82,3 +82,9 @@ Deferred until the primary model can plan and execute arbitrary user goals relia
 - Allow reusable skills or scripts to be proposed from verified work. Keep them inspectable, editable and subject to existing permissions. Invalidate stale procedures and never replay uncertain actions automatically.
 - When knowledge is missing, inspect the interface or use permitted web research, then verify the result. Retain evidence of successful procedures and limitations.
 - Keep stored knowledge local and privacy-scoped, with user controls for inspection and deletion. Historical actions never authorize new actions.
+
+## Permanent global verification lifecycle
+
+The primary model receives relevant screen and conversation context at task start, selective fresh observations during execution, evidence before and after consequential actions, and evidence of the actual objective at completion. Structured evidence is preferred where sufficient; scoped visual context remains available for dialogs, changes and ambiguity. Bind evidence to the target and its dependencies, reuse valid observations, and avoid repeated images and full trees.
+
+Operation, observation and objective outcomes remain distinct. Recoverable observation failures return to the model within existing budgets. Unknown effects require reconciliation before replay. Existing authorization and cancellation remain authoritative. This requirement applies across applications and execution methods.

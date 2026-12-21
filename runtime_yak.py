@@ -3234,7 +3234,27 @@ def target_window_observe(a,req):
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
     linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
-    return dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
+    result=dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
+    if not win32gui.IsWindowEnabled(hwnd):
+        try:
+            popup=host.modal_blocker(req,binding)
+            if popup:
+                result["blocking_window"]=dict(target=bind_observation_window(popup[4],req),
+                    title=popup[2],foreground=win32gui.GetForegroundWindow()==popup[0],
+                    relationship_is_authorization=False)
+        except (ValueError,NativeExecutionError):
+            result["blocking_window_unavailable"]=True
+    # Owned dialogs can be nonmodal. Their presence is context, never
+    # authorization to dismiss or accept them.
+    try:
+        owned=host.owned_visible_windows(req,binding)
+        if owned:
+            result["owned_windows"]=[dict(hwnd=w[0],target=bind_observation_window(w[4],req),
+                title=w[2],foreground=win32gui.GetForegroundWindow()==w[0],
+                relationship_is_authorization=False) for w in owned[:5]]
+    except (ValueError,NativeExecutionError):
+        pass
+    return result
 
 def pending_verification_observe(req):
     import __main__ as host,win32gui,win32process
@@ -5966,8 +5986,9 @@ def native_call(key,a,req):
         else:
             if operation=="maximize":win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
             elif operation=="restore":win32gui.ShowWindow(target[0],win32con.SW_RESTORE)
-            if not present_user_window(target[0],target[4]):
-                raise NativeExecutionError("focus_unconfirmed","focus_prepare")
+            # Showing/restoring may already have changed the window. Report
+            # focus separately so the caller can inspect the actual state.
+            present_user_window(target[0],target[4])
         host.check_identity(target[4])
         return dict(dispatched=True,operation=operation,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
                     visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(window_is_maximized(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
@@ -6090,6 +6111,15 @@ def tool_risk(name,remote=False):
         return "write_reversible"
     return "read"
 
+
+OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe",
+    "yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
+    "yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot",
+    "yak.service_bundle_status","yak.browser_frames","yak.window_capture",
+    "yak.browser_frame","yak.model_memory_status"}
+
+def is_observation(name):
+    return name in OBSERVATION_TOOLS or tool_risk(name)=="read"
 
 def policy_decision(category):
     rules=policy_read()
@@ -8061,7 +8091,7 @@ def mcp(req,method,params,emit,read):
             raise ValueError("Open Yak browser first")
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
-    observe_only={"yak.pending_verification_observe","yak.target_window_observe","yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target","yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot","yak.service_bundle_status","yak.browser_frames","yak.window_capture","yak.browser_frame","yak.model_memory_status"}
+    observe_only=OBSERVATION_TOOLS
     mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
@@ -8197,7 +8227,9 @@ def mcp(req,method,params,emit,read):
             if name=="yak.port_list":
                 try:remember_sources(req,receipt)
                 except Exception as exc:diagnostic("source_capture_failed",type=type(exc).__name__)
-            req["_verify_next"]=bool(receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False)
+            # Observation receipts describe evidence. They do not themselves
+            # create a new outstanding mutation to verify.
+            req["_verify_next"]=bool(not is_observation(name) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
     if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.

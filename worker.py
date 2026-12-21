@@ -1458,6 +1458,29 @@ def observation_excerpt_matches(excerpt, result):
         return type(expected) is type(actual) and expected == actual
     return any(subset(parsed, item) for item in observed.get("items", []) if isinstance(item, dict))
 
+def observation_binding(req, name, arguments, result):
+    """Identify the evidence dependencies without storing private content."""
+    import hashlib
+    if name not in ("yak.target_window_observe","yak.control_list","yak.surface_observe",
+                    "yak.desktop_snapshot","yak.browser_inspect","yak.file_read","yak.path_info"):
+        return None
+    try:
+        data=json.loads(result)
+        if not isinstance(data,dict):return None
+        if name in ("yak.file_read","yak.path_info"):
+            return dict(scope="file",target=str(Path(arguments["path"]).resolve()),
+                        revision=hashlib.sha256(result.encode()).hexdigest(),current=True)
+        target=data.get("window_target") or data.get("target") or arguments.get("target")
+        record=req.get("_observed_windows",{}).get(target,{})
+        binding=record.get("binding")
+        hwnd=data.get("hwnd") or (binding[0] if binding else None)
+        identity=(list(binding[1][:2]) if binding else [data.get("pid"),data.get("started_us")])
+        revision=data.get("state") or data.get("frame") or hashlib.sha256(result.encode()).hexdigest()
+        return dict(scope="window" if hwnd else "desktop",target=target,hwnd=hwnd,
+                    identity=identity,revision=revision,current=True)
+    except (ValueError,TypeError,KeyError,OSError):
+        return None
+
 
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
@@ -1512,12 +1535,27 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
                 try:out["result"]=json.dumps(native_projection(json.loads(out["result"])),ensure_ascii=False)
                 except (ValueError,TypeError):pass
             return out
-        # Function schemas are supplied by the provider interface once.
-        messages[1]=dict(role="user",content=json.dumps(native_projection({k:v for k,v in packet.items() if k!="tool_contracts"}),ensure_ascii=False))
+        # Keep complete recent tool exchanges and the durable execution ledger.
+        # Avoid sending the same observations twice in the next request.
+        history=req.get("_native_tool_history",[])[-8:]
+        recent_ids=set()
+        for exchange in history:
+            for call in exchange:
+                try:
+                    row=json.loads(call["result"])
+                    if row.get("observation"):recent_ids.add(str(row["observation"]))
+                except (ValueError,TypeError,KeyError):pass
+        native_packet={k:v for k,v in packet.items() if k!="tool_contracts"}
+        if "observations" in native_packet:
+            native_packet["observations"]=[o for o in native_packet["observations"] if str(o.get("id")) not in recent_ids]
+        if "execution_ledger" in native_packet:
+            entries=native_packet["execution_ledger"]
+            native_packet["execution_ledger"]=[e for i,e in enumerate(entries) if i>=len(entries)-8 or not rt.is_observation(e["tool"])]
+        messages[1]=dict(role="user",content=json.dumps(native_projection(native_packet),ensure_ascii=False))
         if visual:
             messages[1]=dict(role="user",content=[dict(type="text",text=messages[1]["content"])]+
                              [dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}) for data in (visual.get("images") or [visual["data"]])])
-        for exchange in req.get("_native_tool_history",[]):
+        for exchange in history:
             messages.append(dict(role="assistant",content=None,tool_calls=[
                 dict(id=c["id"],type="function",function=dict(name=c["wire"],
                     arguments=json.dumps(c["arguments"],ensure_ascii=False))) for c in exchange]))
@@ -1617,6 +1655,7 @@ def compact_observations(req,observations):
         if obs.get("receipt"):row["receipt"]=obs["receipt"]
         if obs.get("requires_inspection"):row["requires_inspection"]=True
         if obs.get("feedback"):row["feedback"]=obs["feedback"]
+        if obs.get("binding"):row["binding"]=obs["binding"]
         rows.append(row)
         budget-=len(text)+150
         if budget<300:break
@@ -1804,6 +1843,7 @@ def run_tools(req,choice):
     recovery_attempts=set()
     read_history=set()
     read_cache={}
+    modal_seen=set()
     for index in range(20):
         rt.check_cancellation()
         if time.monotonic()-started>540:
@@ -1871,7 +1911,7 @@ def run_tools(req,choice):
             choice=dict(name="yak.browser_inspect",arguments={})
             forced={}
             continue
-        repeatable=catalog[name][1] is None and (rt.tool_risk(name)=="read" or name in {"yak.desktop_find","yak.desktop_observe","yak.desktop_snapshot"})
+        repeatable=catalog[name][1] is None and rt.is_observation(name)
         observational=name in {"yak.surface_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
         repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
         if repeated:
@@ -1980,21 +2020,21 @@ def run_tools(req,choice):
         if proof:
             source,params=proof
             proof=None
-            if failed and source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
-                rt.diagnostic("post_action_observation_failed",tool=name)
-                emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
-                return
             objective=(source,json.dumps(params,sort_keys=True))
+            ok=False
             try:
                 data=json.loads(result)
                 ok=not failed
                 if source in ("yak.surface_input","yak.desktop_click","yak.window_present","yak.app_open"):
                     ok=ok and isinstance(data,dict) and data.get("hwnd")==params.get("_expected_hwnd") and bool(data.get("frame"))
-                    if source=="yak.window_present" and name=="yak.target_window_observe":
+                    if source in ("yak.app_open","yak.window_present") and name=="yak.target_window_observe":
                         minimized=params.get("operation")=="minimize"
                         ok=(not failed and data.get("hwnd")==params.get("_expected_hwnd") and
                             (data.get("minimized") is True if minimized else
-                             data.get("visible") is True and data.get("foreground") is True))
+                             data.get("visible") is True and
+                             (source=="yak.app_open" or data.get("foreground") is True)))
+                        if params.get("operation")=="maximize":ok=ok and data.get("maximized") is True
+                        if params.get("operation")=="restore":ok=ok and data.get("maximized") is False
                     if source=="yak.app_open" and name=="yak.control_list":
                         bound=req.get("_observed_windows",{}).get(call["arguments"].get("target"),{}).get("binding")
                         ok=not failed and bool(data.get("items")) and bool(bound) and bound[0]==params.get("_expected_hwnd")
@@ -2020,15 +2060,21 @@ def run_tools(req,choice):
                     ok=ok and data["head"]==params["head"]
                 elif source=="yak.package_install":
                     ok=ok and params["version"] in data["output"] and params["id"].lower() in data["output"].lower()
-            except (ValueError,TypeError,KeyError):
+            except (ValueError,TypeError,KeyError,AttributeError):
                 ok=False
             if source=="yak.window_focus" and not ok:
                 failed=True
                 rt.diagnostic("focus_unconfirmed",tool=name)
+            if source=="yak.control_action":
+                # A refreshed tree or image is evidence for the model. It
+                # cannot by itself establish the intended control effect.
+                ok=False
             if source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present","yak.app_open") and not ok:
                 rt.diagnostic("post_action_observation_failed",tool=name)
-                emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
-                return
+                req["_last_operation_state"]=dict(tool=source,status="dispatched_unverified",
+                    observation=name,instruction="Inspect the actual target or modal context before further input. Do not repeat the action automatically.")
+            elif source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present","yak.app_open"):
+                req["_last_operation_state"]=dict(tool=source,status="effect_verified",observation=name)
             if source in ("yak.process_stop","yak.service_bundle_control","yak.service_control","yak.git_commit","yak.git_push","yak.package_install"):
                 if ok:
                     unmet.discard(objective)
@@ -2074,6 +2120,39 @@ def run_tools(req,choice):
                  "verified" if receipt.get("verified") is True or automatic_check and not failed and ok else
                  "executed_unverified" if not repeatable else "observed")
         obs["outcome"]=outcome
+        binding=observation_binding(req,name,call["arguments"],result) if not failed else None
+        if binding:obs["binding"]=binding
+        if not automatic_check and not rt.is_observation(name):
+            preflight=isinstance(recovery,dict) and recovery.get("dispatch_attempted") is False
+            if not preflight:
+                args=call["arguments"]
+                target=args.get("target")
+                record=req.get("_observed_windows",{}).get(target,{}) if isinstance(target,str) else {}
+                window=record.get("binding")
+                path=args.get("destination") or args.get("path")
+                for previous in observations:
+                    b=previous.get("binding")
+                    if not b or not b.get("current"):continue
+                    invalidate=False
+                    if name.startswith("yak.browser_") and b["scope"] in ("browser","desktop"):invalidate=True
+                    elif name.startswith("yak.") and name[4:] in rt.DESKTOP_AGENT_TOOLS:
+                        invalidate=(b["scope"]=="desktop" or b["scope"]=="window" and
+                            (not window or b.get("hwnd")==window[0] or name in ("yak.window_focus","yak.window_present","yak.app_open")))
+                    elif path and b["scope"]=="file":
+                        try:
+                            p=Path(path).resolve(); old=Path(b["target"])
+                            invalidate=p==old or p in old.parents or old in p.parents
+                        except (ValueError,OSError):invalidate=True
+                    if invalidate:b["current"]=False
+        if not automatic_check and not rt.is_observation(name):
+            preflight=isinstance(recovery,dict) and recovery.get("dispatch_attempted") is False
+            operation_status=("precondition_failed" if failed and preflight else
+                              "effect_uncertain" if failed else
+                              "effect_verified" if receipt.get("verified") is True else
+                              "dispatched_unverified" if receipt.get("dispatched") is True else "server_replied")
+            req["_last_operation_state"]=dict(tool=name,status=operation_status,observation=obs["id"])
+            if failed or receipt.get("requires_inspection"):
+                obs["feedback"]="The operation state is separate from task completion. Inspect the actual result and any blocking dialog before continuing; do not replay an uncertain action."
         if name=="yak.control_list" and not failed:
             try:
                 page=json.loads(result)
@@ -2136,7 +2215,7 @@ def run_tools(req,choice):
         if batch_current is not None:
             limit=12000 if name=="yak.control_list" else 4000
             batch_current["result"]=json.dumps(dict(observation=obs["id"],outcome=outcome,result=result[:limit]),ensure_ascii=False)
-            if failed or rt.tool_risk(name)!="read":
+            if failed or not rt.is_observation(name):
                 for c in batch_queue:
                     c["result"]=json.dumps(dict(outcome="skipped",reason="state_requires_fresh_observation" if c["valid"] else "invalid_call"))
                 batch_queue=[]
@@ -2164,6 +2243,20 @@ def run_tools(req,choice):
                 choice={"name":alternative["name"]}
                 forced=alternative["arguments"]
                 continue
+        if name=="yak.target_window_observe" and not failed:
+            try:
+                state=json.loads(result)
+                dialogs=state.get("owned_windows",[])
+                current={d["hwnd"] for d in dialogs}
+                modal_seen.intersection_update(current)
+                dialog=next((d for d in dialogs if d.get("foreground") and d["hwnd"] not in modal_seen),None)
+                if dialog and rt.visual_context_enabled(req) and req.get("_visual_route") in ("primary","alternate") and index<19:
+                    modal_seen.add(dialog["hwnd"])
+                    choice={"name":"yak.surface_observe"}
+                    forced={"target":dialog["target"]}
+                    rt.diagnostic("modal_context_observation",selected=True)
+                    continue
+            except (ValueError,TypeError,KeyError):pass
         if not failed and index==19 and name in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
             emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
             return
@@ -2199,8 +2292,8 @@ def run_tools(req,choice):
                 receipt=req.get("_native_receipt") or {}
                 target=receipt.get("observation_target")
                 if target:
-                    check=("yak.control_list" if receipt.get("foreground") else "yak.window_present",
-                           dict(target=target,limit=20) if receipt.get("foreground") else {"target":target})
+                    check=("yak.control_list",dict(target=target,limit=20)) if receipt.get("foreground") else (
+                        "yak.target_window_observe",{"target":target})
                     a=dict(a,_expected_hwnd=receipt.get("hwnd"))
                 else:
                     check=("yak.list_windows",{})
@@ -2209,9 +2302,12 @@ def run_tools(req,choice):
             elif name=="yak.window_focus":
                 check=("yak.target_window_observe",{"target":"foreground"})
                 a=dict(a,_expected_hwnd=a["handle"])
-            elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after"):
+            elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
+                    (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
                 # The dispatcher already returned a fresh, scoped state delta.
                 check=None
+            elif name=="yak.control_action" and rt.visual_context_enabled(req) and req.get("_visual_route") in ("primary","alternate"):
+                check=("yak.surface_observe",dict(target=a["target"]))
             elif name in ("yak.control_action","yak.window_new_document"):
                 check=("yak.control_list",dict(target=a["target"],limit=20,offset=0))
             elif name in ("yak.browser_click","yak.browser_fill","yak.browser_select_option","yak.browser_navigate","yak.browser_scroll","yak.browser_history"):
@@ -2247,7 +2343,9 @@ def run_tools(req,choice):
                 discovered.add(call["arguments"]["name"])
             req["_discovered_tools"]=tuple(sorted(discovered))
             contracts=tool_contracts(req["_discovered_tools"])
-        packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts)
+        packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
+                    task_status="in_progress")
+        if req.get("_last_operation_state"):packet["last_operation"]=req["_last_operation_state"]
         if name=="yak.control_list" and not failed and obs.get("feedback"):
             packet["instruction"]=obs["feedback"]
         if req.get("linkedWindow"):
@@ -2363,16 +2461,19 @@ def run_tools(req,choice):
                                     x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
                                    int(x["id"])>last_action),None)
                 quote_ok=quote_ok and verified_row is not None
-            if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"} or str(verification.get("observation"))!=obs["id"] and len(observations)>1 and observations[-2].get("requires_inspection")):
+            if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                 rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
-                if index<11 and not req.get("_repair_verification"):
-                    req["_repair_verification"]=True
+                if index<19 and req.get("_repair_verification",0)<2:
+                    req["_repair_verification"]=req.get("_repair_verification",0)+1
                     rt.diagnostic("verification_repair")
-                    retry=agent_json(req,follow+" The completion claim failed verification. Select one distinct read-only inspection for the requested outcome. Never repeat the mutation.",packet,next_valid)
+                    retry=agent_json(req,follow+" The completion claim lacks sufficient evidence. Continue the original objective with a distinct relevant observation or next authorized step. Never replay an uncertain mutation. Report a real blocker if no safe progress is possible.",packet,next_valid,stream_validate=stream_next)
                     candidate=retry.get("name")
-                    if candidate in catalog and catalog[candidate][1] is None and rt.tool_risk(candidate)=="read" and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
+                    if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
                         choice=retry
                         continue
+                    if retry.get("status") in ("incomplete","clarification") and retry.get("text"):
+                        emit("answer",retry["text"][:1800],reason=retry["status"])
+                        return
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
