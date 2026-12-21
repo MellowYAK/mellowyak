@@ -988,6 +988,11 @@ remains pending.
 
 ## Alpha.173 UI-TARS native protocol integration
 
+Release integrity work adds scoped completion assessment, stops repeated
+physical input after two unchanged surface results, and includes the capture
+helper and license notices in the distributable. Visual change alone does not
+establish semantic progress. Physical acceptance remains pending.
+
 Fixed direct visual delivery tracking initialization after a successful
 scoped image encoding. Adapted the documented V1.5 action and coordinate
 formats to the existing guarded input path. Physical verification is pending.

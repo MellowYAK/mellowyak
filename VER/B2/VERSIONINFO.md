@@ -126,6 +126,11 @@ window-bound input safeguards. Physical verification remains pending.
 
 ## Alpha.173 UI-TARS integration
 
+The native completion proposal is assessed against current scoped evidence.
+Physical input stops after two unchanged scoped results. The compiler stages
+the capture helper and license notices and checks archive contents. Physical
+acceptance remains pending.
+
 The direct visual profile uses the V1.5 action contract and existing
 window-bound input authority. Physical verification is pending.
 

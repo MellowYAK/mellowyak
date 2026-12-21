@@ -22,6 +22,12 @@ Foreground activation waits for confirmed window identity and focus within a bou
 
 # Hey Yak · Windows companion · 0.1.0-alpha.173
 
+The direct visual profile checks proposed completion against a fresh scoped
+observation and accessible readback when available. Visual assessments remain
+subject to uncertainty. Repeated physical actions that leave the scoped
+surface unchanged stop after two observations. Distributables include the
+capture helper and its license notices.
+
 Experimental spending accounting retains unresolved liabilities and checks
 conservative reservations against scoped limits in one transaction. Live
 acceptance remains pending.

@@ -134,13 +134,14 @@ try {
  $name="HeyYak-$version-win-x64"
  $dest=Join-Path $root ((Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$sha.Substring(0,8)+'-'+$id.Substring(0,8))
  New-Item -ItemType Directory -Force -Path $py,$root | Out-Null
- foreach($file in @('HeyYak.exe','worker.py','runtime_yak.py','setup_speech.py','speech_source_manifest.json','languages.txt','requirements.txt')){
+ foreach($file in @('HeyYak.exe','worker.py','runtime_yak.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','requirements.txt')){
   $base=if($file -eq 'requirements.txt'){$src}else{"$src\dist"}
   $item=Get-Item -LiteralPath "$base\$file"
   if(!$item.Length -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw ($msg.invalid -f $file)}
   Copy-Item -LiteralPath $item.FullName -Destination $app
  }
- "$version $sha" | Set-Content "$app\VERSION.txt" -Encoding Ascii
+ $exeHash=(Get-FileHash -LiteralPath "$app\HeyYak.exe" -Algorithm SHA256).Hash
+ @("$version $sha","HeyYak.exe SHA256 $exeHash") | Set-Content "$app\VERSION.txt" -Encoding Ascii
  [IO.Compression.ZipFile]::ExtractToDirectory($bundle,$py)
  Push-Location $app
  try {
@@ -153,7 +154,7 @@ try {
   [IO.Compression.ZipFile]::CreateFromDirectory($app,$zip)
   $archive=[IO.Compression.ZipFile]::OpenRead($zip)
   try{
-   foreach($required in @('HeyYak.exe','worker.py','runtime_yak.py','setup_speech.py','speech_source_manifest.json','languages.txt','Python/python.exe','VERSION.txt')){
+   foreach($required in @('HeyYak.exe','worker.py','runtime_yak.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','Python/python.exe','VERSION.txt')){
     if(!($archive.Entries | Where-Object {$_.FullName.Replace('\','/') -eq $required -and $_.Length -gt 0})){throw $msg.checksum}
    }
   } finally {$archive.Dispose()}
@@ -167,7 +168,7 @@ try {
    if($Format -eq 'exe'){Remove-Item -LiteralPath $zip;Remove-Item -LiteralPath $app -Recurse -Force}
   }
  }
- $hashFiles=if($assets.Count){$assets}else{@('HeyYak\HeyYak.exe','HeyYak\worker.py','HeyYak\runtime_yak.py','HeyYak\setup_speech.py','HeyYak\speech_source_manifest.json','HeyYak\languages.txt','HeyYak\Python\python.exe')}
+ $hashFiles=if($assets.Count){$assets}else{@('HeyYak\HeyYak.exe','HeyYak\worker.py','HeyYak\runtime_yak.py','HeyYak\graphics_capture.py','HeyYak\THIRD_PARTY_NOTICES.md','HeyYak\LICENSE-APACHE-2.0.txt','HeyYak\setup_speech.py','HeyYak\speech_source_manifest.json','HeyYak\languages.txt','HeyYak\Python\python.exe')}
  $hashFiles | ForEach-Object {(Get-FileHash -LiteralPath "$stage\$_" -Algorithm SHA256).Hash+'  '+$_} | Set-Content "$stage\SHA256SUMS.txt" -Encoding Ascii
  "$version $sha" | Set-Content "$stage\VERSION.txt" -Encoding Ascii
  [IO.Directory]::Move($stage,$dest)
