@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -26,6 +27,42 @@ sealed partial class Yak {
     Process managedServer;
     CancellationTokenSource managedCancel,installCancel;
     volatile bool managedGpu;
+    readonly object managedLogLock=new object();
+    readonly List<string> managedLog=new List<string>();
+    volatile bool managedCapture;
+    string lastReadiness="";
+    void ManagedLog(string line) {
+        if(!managedCapture || line==null)return;
+        line=Regex.Replace(line,@"\x1B\[[0-9;]*[A-Za-z]","");
+        line=line.Replace(home,"<local>");
+        string profile=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if(!String.IsNullOrEmpty(profile))line=line.Replace(profile,"<profile>");
+        if(line.Length>500)line=line.Substring(0,500);
+        lock(managedLogLock){
+            if(managedLog.Count>=240)managedLog.RemoveAt(0);
+            managedLog.Add(DateTime.UtcNow.ToString("o")+" "+line);
+        }
+    }
+    void ManagedOutput(string stream,string data) {
+        if(data==null)return;
+        string line=Regex.Replace(data,@"\x1B\[[0-9;]*[A-Za-z]","");
+        if(Regex.IsMatch(line,@"offloaded\s+[1-9][0-9]*/[0-9]+\s+layers\s+to\s+GPU",RegexOptions.IgnoreCase))managedGpu=true;
+        ManagedLog(stream+" "+line);
+    }
+    void SaveManagedLog() {
+        managedCapture=false;
+        try{
+            string dir=Path.Combine(home,"Logs","Private","LocalAI");
+            Directory.CreateDirectory(dir);
+            string current=Path.Combine(dir,"startup.log");
+            if(File.Exists(current)){
+                string previous=Path.Combine(dir,"startup.previous.log");
+                if(File.Exists(previous))File.Delete(previous);
+                File.Move(current,previous);
+            }
+            lock(managedLogLock)File.WriteAllLines(current,managedLog);
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+    }
     string ManagedRoot {get{return Path.Combine(home,"Runtime","LocalAI");}}
     string ManagedEngine {get{return Path.Combine(ManagedRoot,"managed-b13368-cuda12.4");}}
     string ManagedModel {get{return Path.Combine(home,"Models","Qwen3-4B",ModelFile);}}
@@ -152,19 +189,36 @@ sealed partial class Yak {
     async Task<bool> ManagedReady() {
         if(managedServer==null)return false;
         try{
-            if(managedServer.HasExited || !managedGpu)return false;
+            if(managedServer.HasExited)return false;
             return await Task.Run(delegate {
                 var r=(HttpWebRequest)WebRequest.Create("http://127.0.0.1:8080/v1/models");
                 r.Proxy=null;r.AllowAutoRedirect=false;r.Timeout=1000;r.ReadWriteTimeout=1000;
-                try{using(var res=r.GetResponse())using(var reader=new StreamReader(res.GetResponseStream()))
-                    return reader.ReadToEnd().Contains(ManagedAlias);
-                }catch(Exception){return false;}
+                bool identity=false;string outcome;
+                try{using(var res=(HttpWebResponse)r.GetResponse())using(var reader=new StreamReader(res.GetResponseStream())){
+                    string body=reader.ReadToEnd();
+                    var ids=Regex.Matches(body,"\"id\"\\s*:\\s*\"([A-Za-z0-9_.-]{1,100})\"");
+                    foreach(Match id in ids)if(id.Groups[1].Value==ManagedAlias)identity=true;
+                    outcome="http="+(int)res.StatusCode+" identity="+identity;
+                    foreach(Match id in ids)outcome+=" id="+id.Groups[1].Value;
+                }}catch(WebException ex){
+                    var response=ex.Response as HttpWebResponse;
+                    outcome="http_error="+ex.Status+(response==null?"":" status="+(int)response.StatusCode);
+                    if(response!=null)response.Dispose();
+                }
+                  catch(Exception ex){outcome="readiness_error="+ex.GetType().Name;}
+                string state=outcome+" gpu="+managedGpu;
+                if(state!=lastReadiness){lastReadiness=state;ManagedLog(state);}
+                return identity && managedGpu;
             });
         }catch(Exception){return false;}
     }
     async Task<bool> EnsureManaged() {
         if(managedStarting)return false;
         managedStarting=true;
+        lock(managedLogLock)managedLog.Clear();
+        managedCapture=true;lastReadiness="";
+        var startup=Stopwatch.StartNew();
+        ManagedLog("engine="+EngineVersion+" expected="+ManagedAlias);
         try{
             if(await ManagedReady())return true;
             StopManaged();
@@ -183,22 +237,21 @@ sealed partial class Yak {
                 WorkingDirectory=ManagedEngine,UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardError=true,RedirectStandardOutput=true};
             var p=new Process {StartInfo=start};
-            DataReceivedEventHandler consume=delegate(object sender,DataReceivedEventArgs e){
-                if(e.Data!=null && Regex.IsMatch(e.Data,@"offloaded [1-9][0-9]*/[0-9]+ layers to GPU",RegexOptions.IgnoreCase))managedGpu=true;
-            };
-            p.ErrorDataReceived+=consume;p.OutputDataReceived+=consume;
+            p.ErrorDataReceived+=delegate(object sender,DataReceivedEventArgs e){ManagedOutput("stderr",e.Data);};
+            p.OutputDataReceived+=delegate(object sender,DataReceivedEventArgs e){ManagedOutput("stdout",e.Data);};
             if(!p.Start())throw new IOException();
-            managedServer=p;p.BeginErrorReadLine();p.BeginOutputReadLine();
+            managedServer=p;ManagedLog("process="+p.Id);p.BeginErrorReadLine();p.BeginOutputReadLine();
             State(Mood.Think,L("local.starting"));stop.IsEnabled=true;
             for(int i=0;i<360;i++){
                 await Task.Delay(500,cancel);
-                if(p.HasExited)throw new IOException();
-                if(await ManagedReady())return true;
+                if(p.HasExited){ManagedLog("exit="+p.ExitCode);throw new IOException();}
+                if(await ManagedReady()){ManagedLog("ready");return true;}
             }
+            ManagedLog("startup_timeout");
             throw new TimeoutException();
-        }catch(OperationCanceledException){StopManaged();status.Text=L("ui.stopped");return false;}
-        catch(Exception){StopManaged();status.Text=L("local.start_failed");return false;}
-        finally{managedStarting=false;State(mood,status.Text);}
+        }catch(OperationCanceledException){ManagedLog("termination=cancelled");StopManaged();status.Text=L("ui.stopped");return false;}
+        catch(Exception ex){ManagedLog("termination=failure "+ex.GetType().Name);StopManaged();status.Text=L("local.start_failed");return false;}
+        finally{ManagedLog("duration_ms="+startup.ElapsedMilliseconds);SaveManagedLog();managedStarting=false;State(mood,status.Text);}
     }
     async void SetupManaged(Window win,TextBlock report,Action done,Action finished) {
         if(installCancel!=null){finished();return;}
