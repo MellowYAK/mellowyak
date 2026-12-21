@@ -17,3 +17,10 @@ Python syntax and static translation-key checks passed. No Windows build, instal
 ## Next action
 
 Resume from the missing items above using the existing implementation; consult PROJECT_HANDOFF.md and VER/VERSIONINFO.md for source checkpoints. Keep runtime files and secrets outside Git. Do not claim stage completion or a deployed version until its actual conditions are met.
+## Alpha.173 context allocation
+
+Bounded dialogue selection precedes execution history selection. Local
+diagnostics expose allocation and request structure, with action correlation.
+Experimental spending reservations are opt-in. Regression coverage covers
+dialogue pressure, Unicode and budget uncertainty. Integrated verification
+remains in progress.

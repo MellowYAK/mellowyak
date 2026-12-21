@@ -805,3 +805,9 @@ See PROJECT_HANDOFF.md and MCP.md for exact usage and restrictions. Continue fro
 
 - Alpha 80: illustrated curious face with complete moving eyes and an open mouth. Local Animation lab preview inspected; packaged build and owner acceptance pending. See PROJECT_HANDOFF.md.
 - Alpha 46.2: removed invalid empty translation row; equivalent static localization validation passes (509 keys). Windows build pending.
+## Alpha.173 bounded conversation context and diagnostics
+
+Dialogue receives a separate bounded allocation. Request structure, model
+calls and action identities are correlated locally. Optional experimental
+requests use durable pre-dispatch spending reservations and fail closed when
+billing or pricing cannot be verified. Live verification remains pending.

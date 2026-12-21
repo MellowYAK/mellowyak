@@ -531,12 +531,16 @@ def trace(kind,payload,essential=False):
 
 def start_trace(req):
     global trace_context,_request_tag,_audio_tag
+    req["_trace_link"]={}
     _request_tag=req.get("hostRun","")
     _audio_tag=req.get("audioRun","")
     conv=conversation_id(req)
     if conv and req.get("mode") in ("chat","task"):
         trace_context=(conv,task_id,req.get("diagnostics",True),req.get("apiKey",""))
         diagnostic("turn_start",audio_run=_audio_tag,mode=req["mode"],detailed=bool(req.get("diagnostics",True)))
+        diagnostic("context_host",conversation_present=True,resume=bool(req.get("resumeContext")),
+                   recent_goal_count=len(req.get("recentGoals") or []),
+                   bound_window=bool(req.get("linkedWindow")),goal_chars=len(req.get("goal","")))
         diagnostic("agent_configuration",global_tools=global_agent_tools_enabled(),
                    request_tools=agent_tools_allowed(req),provider=req.get("provider",0),
                    local_desktop_count=sum(1 for name in NATIVE if name in DESKTOP_AGENT_TOOLS))
@@ -899,6 +903,41 @@ def session_context(req):
         shared=not req.get("provider") or req.get("shareResults")
         recent_tools=[]
         targets=[]
+        # Reserve context for actual dialogue before execution records consume
+        # the budget. Query it separately because a busy turn can exceed the
+        # event limit above before its user message is reached.
+        dialogue=[]
+        dialogue_keys=set()
+        allocation={"dialogue_included":0,"dialogue_truncated":0,"dialogue_over_budget":0,
+                    "dialogue_private":0,"dialogue_non_dialogue":0,"execution_included":0,
+                    "execution_over_budget":0,"execution_truncated":0}
+        dialogue_budget=min(budget,max(400,budget*2//3))
+        dialogue_limits={"user":dialogue_budget*2//3,"terminal":dialogue_budget-dialogue_budget*2//3}
+        with db() as c:
+            dialogue_rows=c.execute("SELECT id,turn,kind,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT 16",(conv,task_id)).fetchall()
+        for event_id,turn,kind,payload in dialogue_rows:
+            if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
+                allocation["dialogue_private"]+=1
+                continue
+            record=json.loads(payload)
+            if not isinstance(record,dict):continue
+            if kind=="terminal" and record.get("kind") not in ("answer","utility","launch"):
+                allocation["dialogue_non_dialogue"]+=1
+                continue
+            cap=min(1000,max(160,dialogue_limits[kind]))
+            if len(json.dumps(record,ensure_ascii=False))>cap:
+                value=str(record.get("text",""))
+                record=dict(record,text=value[:cap//3]+ " … "+value[-cap//3:],excerpt=True)
+                allocation["dialogue_truncated"]+=1
+            cost=len(json.dumps(record,ensure_ascii=False))
+            if cost>dialogue_limits[kind]:
+                allocation["dialogue_over_budget"]+=1
+                continue
+            dialogue.append((event_id,dict(turn=turn,kind=kind,data=record)))
+            dialogue_keys.add((turn,kind))
+            dialogue_limits[kind]-=cost
+            budget-=cost
+            allocation["dialogue_included"]+=1
         for turn,kind,payload in rows:
             if kind!="observation" or not shared:continue
             obs=json.loads(payload)
@@ -921,6 +960,7 @@ def session_context(req):
         if targets and targets[0]:
             result.append(dict(kind="last_unique_process",data=targets[0],authorization=False,requires_fresh_lookup=True))
         for turn,kind,payload in rows:
+            if (turn,kind) in dialogue_keys:continue
             if kind=="observation" and req.get("provider") and not req.get("shareResults"):
                 continue
             if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
@@ -944,13 +984,17 @@ def session_context(req):
                 record={k:record[k] for k in ("tool","status","failed","step","kind") if k in record}
                 record[field]=value[:cap//2]+" … "+value[-cap//2:] if len(value)>cap else value
                 record["excerpt"]=True
+                allocation["execution_truncated"]+=1
             cost=len(json.dumps(record,ensure_ascii=False))
-            if cost>budget:continue
+            if cost>budget:
+                allocation["execution_over_budget"]+=1
+                continue
             result.append({"turn":turn,"kind":kind,"data":record})
+            allocation["execution_included"]+=1
             budget-=cost
             if budget<150:
                 break
-        context=list(reversed(result))
+        context=list(reversed(result))+[item for _,item in sorted(dialogue)]
         pending=pending_verification(req)
         if pending and (not req.get("provider") or req.get("shareResults")):
             context.append(dict(kind="pending_verification",data=pending))
@@ -966,6 +1010,9 @@ def session_context(req):
             if entry.get("conversation")==conv and 0<=time.time()-entry["timestamp"]<=86400 and abs(entry["boot"]-psutil.boot_time())>5:
                 context.append(dict(kind="post_boot_observation",data=dict(note=entry["note"],boot_changed=True,authorization=False)))
         req["_prior_context"]=context
+        diagnostic("context_assembled",allocation=allocation,remaining_chars=budget,
+                   categories={k:sum(1 for x in context if x.get("kind")==k)
+                               for k in sorted({x.get("kind","") for x in context})})
         return context
     except (OSError,sqlite3.Error,ValueError):
         return []
@@ -8119,6 +8166,8 @@ def mcp(req,method,params,emit,read):
         skill_id(args["name"])
         skill_validate(args["recipe"])
     token=uuid.uuid4().hex
+    req["_action_id"]=token
+    diagnostic("action_selection",action_id=token,model_call=(req.get("_trace_link") or {}).get("model_call"),tool=name)
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     if not call and name[4:] in NATIVE:
@@ -8231,7 +8280,7 @@ def mcp(req,method,params,emit,read):
         if name=="yak.window_save_as" and browser_preview is not None:
             req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
-        diagnostic("action_dispatch",tool=name,dispatch_attempted=True,native_executed=False)
+        diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
@@ -8242,7 +8291,7 @@ def mcp(req,method,params,emit,read):
             if name[4:] in NATIVE:
                 native_failure(exc,name,"native_dispatch",args)
                 if name in ("yak.surface_input","yak.desktop_click","yak.pointer_move"):
-                    diagnostic("action_result",tool=name,dispatch_attempted=True,input_outcome="unknown")
+                    diagnostic("action_result",action_id=token,tool=name,dispatch_attempted=True,input_outcome="unknown")
             if name=="yak.run_shell" and req.get("_shell_started") is False:
                 import traceback
                 frame=traceback.extract_tb(exc.__traceback__)[-1]
@@ -8268,7 +8317,7 @@ def mcp(req,method,params,emit,read):
             input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move"}
             input_kind=("keyboard" if name=="yak.surface_input" and args.get("operation") in ("text","keys")
                         else "mouse" if name in input_tools else "none")
-            diagnostic("action_result",tool=name,dispatch_attempted=True,
+            diagnostic("action_result",action_id=token,tool=name,dispatch_attempted=True,
                        native_executed=name in input_tools and receipt.get("dispatched") is True,
                        input_kind=input_kind,input_outcome="dispatched" if name in input_tools and receipt.get("dispatched") is True else "none")
             req["_native_receipt"]=receipt
@@ -8818,6 +8867,20 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
         if not isinstance(event,dict) or "error" in event or event.get("type")=="error":
             diagnostic("stream_parse_failure",stage="provider_event",event_count=count)
             raise StreamProtocolError("Provider stream error")
+        if req is not None and provider==3:
+            import re
+            generation=event.get("id")
+            if isinstance(generation,str) and re.fullmatch(r"gen-[A-Za-z0-9_-]{1,160}",generation):
+                req["_generation_id"]=generation
+            route=event.get("provider")
+            model=event.get("model")
+            if not req.get("_served_observed") and isinstance(route,str) and re.fullmatch(r"[A-Za-z0-9_. /-]{1,100}",route):
+                diagnostic("model_served",model_call=req.get("_model_call_id"),upstream_provider=route,
+                           resolved_model=model if isinstance(model,str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}",model) else None)
+                req["_served_observed"]=True
+        if count==1:
+            diagnostic("stream_first_event",model_call=(req or {}).get("_model_call_id"),
+                       elapsed_ms_call=int((time.monotonic()-(req or {}).get("_call_started",time.monotonic()))*1000))
         message=event.get("message")
         if isinstance(message,dict) and isinstance(message.get("usage"),dict):usage.update(message["usage"])
         if isinstance(event.get("usage"),dict):usage.update(event["usage"])
@@ -8848,11 +8911,15 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                 finish=choice["finish_reason"]
                 done=True
         if isinstance(delta,str) and delta:
+            if req is not None and not req.get("_first_token_observed"):
+                req["_first_token_observed"]=True
+                diagnostic("stream_first_token",model_call=req.get("_model_call_id"),
+                           elapsed_ms_call=int((time.monotonic()-req.get("_call_started",time.monotonic()))*1000))
             parts.append(delta)
             if parser is not None and not native:
                 try:parser.feed(delta)
                 except StreamActionReady:
-                    diagnostic("stream_record_ready",event_count=count,length=sum(map(len,parts)))
+                    diagnostic("stream_record_ready",model_call=(req or {}).get("_model_call_id"),event_count=count,length=sum(map(len,parts)))
                     # A handoff can precede the provider's final usage event.
                     # Count the call and retain missing token values as unknown.
                     report_usage(usage,None,req)
@@ -8891,7 +8958,7 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
             try:action_record(dict(name=native[call["wire"]]["name"],arguments=arguments))
             except StreamActionReady:
                 report_usage(usage,None,req)
-                diagnostic("native_call_ready",event_count=count)
+                diagnostic("native_call_ready",model_call=(req or {}).get("_model_call_id"),event_count=count,finish=finish)
                 raise
     if parser is not None:
         if native and not calls:
@@ -8901,7 +8968,7 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                 raise
         parser.finish()
     report_usage(usage,emit,req)
-    diagnostic("stream_complete",event_count=count,length=sum(map(len,parts)))
+    diagnostic("stream_complete",model_call=(req or {}).get("_model_call_id"),event_count=count,length=sum(map(len,parts)),finish=finish)
     return "".join(parts).strip()
 
 
@@ -8932,18 +8999,188 @@ def interruptible_stream_reply(response,provider,emit,req=None,action_record=Non
         watcher.join()
 
 
+_experiment_catalog={}
+
+def experiment_check_billing(key):
+    # BYOK may charge a separate upstream account. Fail closed if the
+    # workspace cannot be inspected with the configured credential.
+    request=urllib.request.Request("https://openrouter.ai/api/v1/byok?limit=1",
+                                   headers={"Authorization":"Bearer "+key})
+    with urllib.request.urlopen(request,timeout=10) as response:
+        data=json.loads(response.read(65536))
+    if data.get("total_count")!=0 or data.get("data")!=[]:
+        raise PermissionError("Experiment billing cannot be bounded")
+
+def experiment_model_bounds(cfg):
+    import re
+    from decimal import Decimal
+    model,route=cfg.get("model"),cfg.get("route")
+    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",model):
+        raise ValueError("Experiment model identity")
+    if not isinstance(route,str) or not re.fullmatch(r"[a-z0-9_-]+(?:/[a-z0-9_-]+)?",route):
+        raise ValueError("Experiment route identity")
+    cache=_experiment_catalog.get(model)
+    if not cache or time.monotonic()-cache[0]>60:
+        with urllib.request.urlopen("https://openrouter.ai/api/v1/models/"+model+"/endpoints",timeout=10) as response:
+            data=json.loads(response.read(2097152))["data"]
+        if data.get("id")!=model:raise PermissionError("Experiment model changed")
+        cache=(time.monotonic(),data.get("endpoints") or [])
+        _experiment_catalog[model]=cache
+    matches=[e for e in cache[1] if e.get("tag")==route]
+    if len(matches)!=1:raise PermissionError("Experiment route unavailable")
+    endpoint=matches[0]
+    limit=cfg.get("context_tokens")
+    if type(endpoint.get("context_length")) is not int or endpoint["context_length"]>limit:
+        raise PermissionError("Experiment context bound unavailable")
+    prices=endpoint.get("pricing") or {}
+    prompt=Decimal(str(cfg["prompt_usd_per_million"]))/1000000
+    completion=Decimal(str(cfg["completion_usd_per_million"]))/1000000
+    for field,value in prices.items():
+        if field=="discount":continue
+        price=Decimal(str(value))
+        if not price.is_finite() or price<0:raise PermissionError("Experiment pricing")
+        ceiling=completion if field=="completion" else prompt if field in ("prompt","input_cache_read","input_cache_write") else Decimal(0)
+        if price>ceiling:raise PermissionError("Experiment price bound exceeded")
+    if "prompt" not in prices or "completion" not in prices:raise PermissionError("Experiment prices unavailable")
+
+def experiment_reserve(req,body):
+    """Reserve a conservative maximum before an experimental OpenRouter dispatch."""
+    config_path=os.environ.get("HEY_YAK_EXPERIMENT_CONFIG")
+    if not config_path:return None
+    from decimal import Decimal, ROUND_CEILING
+    from contextlib import closing
+    path=Path(config_path)
+    if not path.is_absolute() or path.stat().st_size>8192:raise PermissionError("Experiment configuration")
+    cfg=json.loads(path.read_text(encoding="utf-8"))
+    def identifier(key):
+        import re
+        value=cfg.get(key)
+        if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",value):raise ValueError("Experiment identity")
+        return value
+    run,cell=identifier("run"),identifier("cell")
+    if req.get("provider")!=3 or req.get("model")!=cfg.get("model"):raise PermissionError("Experiment model")
+    if any(not isinstance(m.get("content"),str) for m in body.get("messages",[])):
+        raise PermissionError("Experiment requires text requests")
+    limit=cfg.get("context_tokens")
+    output=cfg.get("output_tokens")
+    if type(limit) is not int or not 1<=limit<=10000000 or type(output) is not int or not 1<=output<=65536:
+        raise ValueError("Experiment token bounds")
+    prices=[Decimal(str(cfg[k])) for k in ("prompt_usd_per_million","completion_usd_per_million")]
+    if any(not p.is_finite() or p<=0 for p in prices):raise ValueError("Experiment price bounds")
+    baseline=cfg.get("baseline_nano_usd")
+    if type(baseline) is not int or not 0<=baseline<=4000000000:raise ValueError("Experiment baseline")
+    experiment_check_billing(req["apiKey"].strip())
+    experiment_model_bounds(cfg)
+    # The configured model context limit bounds input even when tokenization
+    # or tool-schema token counts are unavailable locally. Output is capped.
+    amount=int(((Decimal(limit)*prices[0]+Decimal(output)*prices[1])*1000).to_integral_value(rounding=ROUND_CEILING))
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Experiments"
+    root.mkdir(parents=True,exist_ok=True)
+    with closing(sqlite3.connect(root/"openrouter-ledger.sqlite3",timeout=10)) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("CREATE TABLE IF NOT EXISTS reservations (id TEXT PRIMARY KEY, run TEXT, cell TEXT, reserved INTEGER, charged INTEGER, stamp REAL)")
+        c.execute("CREATE TABLE IF NOT EXISTS baseline (id INTEGER PRIMARY KEY, charged INTEGER)")
+        c.execute("INSERT OR IGNORE INTO baseline VALUES (1,?)",(baseline,))
+        if c.execute("SELECT charged FROM baseline WHERE id=1").fetchone()[0]!=baseline:
+            raise PermissionError("Experiment baseline changed")
+        if c.execute("SELECT 1 FROM reservations WHERE charged IS NULL LIMIT 1").fetchone():
+            raise PermissionError("Unreconciled experiment charge")
+        total=c.execute("SELECT charged FROM baseline WHERE id=1").fetchone()[0]
+        total+=c.execute("SELECT COALESCE(SUM(charged),0) FROM reservations").fetchone()[0]
+        run_total=c.execute("SELECT COALESCE(SUM(charged),0) FROM reservations WHERE run=?",(run,)).fetchone()[0]
+        cell_total=c.execute("SELECT COALESCE(SUM(charged),0) FROM reservations WHERE cell=?",(cell,)).fetchone()[0]
+        if total+amount>4000000000 or run_total+amount>250000000 or cell_total+amount>500000000:
+            raise PermissionError("Experiment budget exhausted")
+        receipt=uuid.uuid4().hex
+        c.execute("INSERT INTO reservations VALUES (?,?,?,?,NULL,?)",(receipt,run,cell,amount,time.time()))
+    body["max_tokens"]=output
+    body["provider"]={"only":[cfg["route"]],"max_price":{"prompt":float(prices[0]),"completion":float(prices[1])},"allow_fallbacks":False}
+    diagnostic("experiment_reserved",receipt=receipt,reserved_nano_usd=amount)
+    return receipt
+
+def experiment_settle(receipt,usage):
+    if not receipt or not isinstance(usage,dict):return
+    from decimal import Decimal, ROUND_CEILING
+    from contextlib import closing
+    cost=usage.get("cost")
+    if type(cost) not in (int,float) or cost<0:return
+    value=Decimal(str(cost))
+    if not value.is_finite():return
+    charged=int((value*1000000000).to_integral_value(rounding=ROUND_CEILING))
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Experiments"/"openrouter-ledger.sqlite3"
+    with closing(sqlite3.connect(path,timeout=10)) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        row=c.execute("SELECT reserved,charged FROM reservations WHERE id=?",(receipt,)).fetchone()
+        if not row or row[1] is not None:return
+        # A charge above the reservation remains unresolved and blocks dispatch.
+        if charged>row[0]:
+            c.execute("UPDATE reservations SET reserved=? WHERE id=?",(charged,receipt))
+            diagnostic("experiment_bound_exceeded",receipt=receipt)
+            return
+        c.execute("UPDATE reservations SET charged=? WHERE id=?",(charged,receipt))
+
+def experiment_reconcile_generation(req,key):
+    receipt=req.get("_experiment_receipt")
+    generation=req.get("_generation_id")
+    if not receipt or not generation:return
+    # OpenRouter may publish generation metadata after the stream closes.
+    # An unavailable record leaves the reservation pending and blocks dispatch.
+    try:
+        url="https://openrouter.ai/api/v1/generation?id="+generation
+        request=urllib.request.Request(url,headers={"Authorization":"Bearer "+key})
+        with urllib.request.urlopen(request,timeout=10) as response:
+            data=json.loads(response.read(65536)).get("data") or {}
+        if data.get("is_byok") is True:return
+        experiment_settle(receipt,{"cost":data.get("total_cost")})
+    except (OSError,ValueError,TypeError):
+        diagnostic("experiment_reconciliation_pending",receipt=receipt)
+
 def report_usage(u,emit,req=None):
     if isinstance(u,dict):
+        experiment_settle((req or {}).get("_experiment_receipt"),u)
         cost=u.get("cost")
-        diagnostic("usage",input_tokens=u.get("prompt_tokens",u.get("input_tokens")),output_tokens=u.get("completion_tokens",u.get("output_tokens")),cost_usd=cost if type(cost) in (int,float) else None,provider=(req or {}).get("provider"),phase=(req or {}).get("_usage_phase","chat"))
+        details=u.get("prompt_tokens_details") or u.get("input_tokens_details") or {}
+        diagnostic("usage",model_call=(req or {}).get("_model_call_id"),
+                   input_tokens=u.get("prompt_tokens",u.get("input_tokens")),
+                   cached_tokens=details.get("cached_tokens") if isinstance(details,dict) else None,
+                   output_tokens=u.get("completion_tokens",u.get("output_tokens")),
+                   cost_usd=cost if type(cost) in (int,float) else None,
+                   provider=(req or {}).get("provider"),phase=(req or {}).get("_usage_phase","chat"))
     if u and emit:
         emit("usage",tr("chat.usage",u.get("prompt_tokens",u.get("input_tokens","?")),
             u.get("completion_tokens",u.get("output_tokens","?")),u.get("cost",tr("chat.unknown"))))
 
 
+def observe_model_request(req,body):
+    import hashlib
+    def digest(value):
+        encoded=json.dumps(value,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+        return dict(bytes=len(encoded),sha256=hashlib.sha256(encoded).hexdigest())
+    fields={}
+    systems=[]
+    for message in body.get("messages",[]):
+        content=message.get("content")
+        if message.get("role")=="system":systems.append(content)
+        if isinstance(content,str):
+            try:obj=json.loads(content)
+            except (ValueError,TypeError):continue
+            if not isinstance(obj,dict):continue
+            for candidate in (obj,obj.get("goal"),obj.get("current")):
+                if isinstance(candidate,dict):
+                    for key in ("original","active_conversation","operational_state","historical_notes"):
+                        if key in candidate:fields[key]=digest(candidate[key])
+    tools=body.get("tools") or []
+    names=[t.get("function",{}).get("name") for t in tools if isinstance(t,dict)]
+    diagnostic("request_structure",model_call=req.get("_model_call_id"),request=digest(body),
+               wire_sha256=hashlib.sha256(json.dumps(body).encode()).hexdigest(),
+               context_fields=fields,system=digest(systems),registry=digest(tools),
+               tools=names[:100],tool_count=len(names),exposure="native" if tools else "structured",
+               sampling={k:body[k] for k in ("temperature","top_p","seed","max_tokens","tool_choice") if k in body})
+
 @measured("cloud")
 def cloud(req,messages,emit=None):
     import re
+    req=dict(req)
     provider=req["provider"]
     action_record=req.get("_action_record")
     model=req.get("model","")
@@ -9003,12 +9240,22 @@ def cloud(req,messages,emit=None):
         if provider in (1,3):
             body["stream_options"]={"include_usage":True}
     def fetch():
+        req["_model_call_id"]=uuid.uuid4().hex
+        req.get("_trace_link",{})["model_call"]=req["_model_call_id"]
+        req["_call_started"]=time.monotonic()
+        req.pop("_generation_id",None)
+        req.pop("_served_observed",None)
+        req.pop("_first_token_observed",None)
+        req["_experiment_receipt"]=experiment_reserve(req,body)
+        observe_model_request(req,body)
         trace("model_request",{"endpoint":endpoint,"body":body})
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
         with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
             if (emit or action_record is not None) and response.headers.get_content_type()!="application/json":
                 try:result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
                 except StreamActionReady:
+                    response.close()
+                    experiment_reconcile_generation(req,key)
                     trace("model_response",{"status":response.status,"body":{"choices":[{"finish_reason":"tool_calls"}]}})
                     raise
                 trace("model_response",{"status":response.status,"stream_text":result})

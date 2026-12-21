@@ -2196,7 +2196,7 @@ def run_tools(req,choice):
                     unmet.add(objective)
                     pending_checks[fingerprint]=(source,params)
                 failed=not ok
-            rt.diagnostic("verification_result",tool=name,failed=failed)
+            rt.diagnostic("verification_result",action_id=req.get("_action_id"),tool=name,failed=failed)
             if source.startswith("yak.") and source[4:] in rt.DESKTOP_AGENT_TOOLS:
                 rt.diagnostic("visual_verification",verified=ok,failed=not ok)
         if not failed and (name in ("yak.app_open","yak.app_open_url") or (name=="yak.saved_app" and call["arguments"].get("action")=="open")):

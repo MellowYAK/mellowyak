@@ -1,0 +1,127 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""Regression checks for bounded dialogue and experimental spending."""
+import concurrent.futures
+from contextlib import closing
+import io
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import runtime_yak as rt
+
+
+class ContextBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        self.dbpath=self.root/"events.sqlite3"
+        with closing(sqlite3.connect(self.dbpath)) as c, c:
+            c.execute("CREATE TABLE agent_events(id INTEGER PRIMARY KEY,conversation TEXT,turn TEXT,kind TEXT,payload TEXT)")
+
+    def event(self,turn,kind,data):
+        with closing(sqlite3.connect(self.dbpath)) as c, c:
+            c.execute("INSERT INTO agent_events(conversation,turn,kind,payload) VALUES('conversation',?,?,?)",
+                      (turn,kind,json.dumps(data,ensure_ascii=False)))
+
+    def context(self):
+        with patch.multiple(rt,db=lambda:closing(sqlite3.connect(self.dbpath)),task_id="current",
+                            pending_verification=lambda r:dict(state="waiting_for_user"),
+                            related_notes=lambda r:[],workspace=lambda:self.root,diagnostic=lambda *a,**k:None):
+            return rt.session_context(dict(conversation="0"*32,provider=3,shareResults=True,context=4096))
+
+    def test_dialogue_survives_execution_pressure(self):
+        self.event("first","user",dict(text="פתח Paint — открой Paint"))
+        self.event("first","terminal",dict(kind="answer",text="Paint opened"))
+        for i in range(7):
+            self.event("busy","task_state",dict(goal="x"*600,status="observed",step=i))
+            self.event("busy","observation",dict(tool="yak.list_windows",result="x"*1200))
+        with closing(sqlite3.connect(self.dbpath)) as c, c:
+            c.execute("UPDATE agent_events SET conversation=?",("0"*32,))
+        ctx=self.context()
+        self.assertTrue(any(x["kind"]=="user" and "Paint" in x["data"]["text"] for x in ctx))
+        self.assertTrue(any(x["kind"]=="pending_verification" for x in ctx))
+
+    def test_long_unicode_dialogue_is_bounded(self):
+        self.event("first","user",dict(text="שלום привет " * 300))
+        with closing(sqlite3.connect(self.dbpath)) as c, c:c.execute("UPDATE agent_events SET conversation=?",("0"*32,))
+        ctx=self.context()
+        user=next(x for x in ctx if x["kind"]=="user")
+        self.assertTrue(user["data"]["excerpt"])
+        self.assertIn("שלום",user["data"]["text"])
+
+    def config(self):
+        cfg=dict(run="run1",cell="cell1",model="test/model",route="test",
+                 context_tokens=1000,output_tokens=100,prompt_usd_per_million=1,
+                 completion_usd_per_million=2,baseline_nano_usd=100)
+        path=self.root/"config.json"
+        path.write_text(json.dumps(cfg),encoding="utf-8")
+        return path,cfg
+
+    def test_reservation_is_atomic_and_unknown_blocks_restart(self):
+        path,cfg=self.config()
+        with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)), \
+             patch.multiple(rt,experiment_check_billing=lambda k:None,experiment_model_bounds=lambda c:None,
+                            diagnostic=lambda *a,**k:None):
+            req=dict(provider=3,model=cfg["model"],apiKey="fixture")
+            def reserve():
+                try:return rt.experiment_reserve(req,dict(messages=[dict(role="user",content="test")]))
+                except PermissionError:return None
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                receipts=list(pool.map(lambda _:reserve(),range(2)))
+            self.assertEqual(sum(r is not None for r in receipts),1)
+            receipt=next(r for r in receipts if r)
+            rt.experiment_settle(receipt,{})
+            self.assertIsNone(reserve())
+            rt.experiment_settle(receipt,{"cost":0.0000005})
+            rt.experiment_settle(receipt,{"cost":0.0000005})
+            self.assertIsNotNone(reserve())
+
+    def test_bound_exceeded_blocks_further_dispatch(self):
+        path,cfg=self.config()
+        with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)), \
+             patch.multiple(rt,experiment_check_billing=lambda k:None,experiment_model_bounds=lambda c:None,
+                            diagnostic=lambda *a,**k:None):
+            req=dict(provider=3,model=cfg["model"],apiKey="fixture")
+            body=dict(messages=[dict(role="user",content="test")])
+            receipt=rt.experiment_reserve(req,body)
+            rt.experiment_settle(receipt,{"cost":1})
+            with self.assertRaises(PermissionError):rt.experiment_reserve(req,body)
+
+    def test_route_price_and_context_bounds(self):
+        _,cfg=self.config()
+        endpoint=dict(tag="test",context_length=1000,pricing=dict(prompt="0.000001",completion="0.000002"))
+        payload=dict(data=dict(id=cfg["model"],endpoints=[endpoint]))
+        rt._experiment_catalog.clear()
+        with patch.object(rt.urllib.request,"urlopen",return_value=io.BytesIO(json.dumps(payload).encode())):
+            rt.experiment_model_bounds(cfg)
+        endpoint=rt._experiment_catalog[cfg["model"]][1][0]
+        endpoint["pricing"]["completion"]="0.000003"
+        with self.assertRaises(PermissionError):rt.experiment_model_bounds(cfg)
+        endpoint["pricing"]["completion"]="0.000002"
+        endpoint["context_length"]=1001
+        with self.assertRaises(PermissionError):rt.experiment_model_bounds(cfg)
+        rt._experiment_catalog.clear()
+
+    def test_billing_unknown_and_run_cap_fail_closed(self):
+        path,cfg=self.config()
+        cfg.update(context_tokens=1000000,prompt_usd_per_million=1)
+        path.write_text(json.dumps(cfg),encoding="utf-8")
+        with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)), \
+             patch.multiple(rt,experiment_model_bounds=lambda c:None,diagnostic=lambda *a,**k:None):
+            req=dict(provider=3,model=cfg["model"],apiKey="fixture")
+            body=dict(messages=[dict(role="user",content="test")])
+            with patch.object(rt,"experiment_check_billing",side_effect=PermissionError):
+                with self.assertRaises(PermissionError):rt.experiment_reserve(req,body)
+            with patch.object(rt,"experiment_check_billing",return_value=None):
+                with self.assertRaises(PermissionError):rt.experiment_reserve(req,body)
+
+
+if __name__=="__main__":
+    unittest.main()

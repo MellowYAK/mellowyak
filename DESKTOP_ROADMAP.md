@@ -92,3 +92,9 @@ Deferred until the primary model can plan and execute arbitrary user goals relia
 The primary model receives relevant screen and conversation context at task start, selective fresh observations during execution, evidence before and after consequential actions, and evidence of the actual objective at completion. Structured evidence is preferred where sufficient; scoped visual context remains available for dialogs, changes and ambiguity. Bind evidence to the target and its dependencies, reuse valid observations, and avoid repeated images and full trees.
 
 Operation, observation and objective outcomes remain distinct. Recoverable observation failures return to the model within existing budgets. Unknown effects require reconciliation before replay. Existing authorization and cancellation remain authoritative. This requirement applies across applications and execution methods.
+## Alpha.173 context allocation and measurement
+
+M1 remains in progress. Recent dialogue receives a bounded allocation before
+execution history. Local request and action correlation and an opt-in
+experimental spending guard support controlled verification. Live contextual,
+multilingual and completion verification remain open.

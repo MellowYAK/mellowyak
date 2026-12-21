@@ -966,3 +966,18 @@ The three-step setup wizard opens on first launch and when upgrading from prefer
 4. Mark the step complete only after verifying the result. To replace a partial step, select a window and type a new instruction limited to unfinished work. No completed step is automatically replayed.
 
 Plan storage is independent of chat memory. Adding a step saves its request, expected text and process name using Windows current-user DPAPI under %LOCALAPPDATA%\HeyYak. Do not include secrets. Clear plan removes the pending queue and count. It does not remove history or resolve uncertain actions. This is user-directed handoff between windows, not unattended cross-application execution.
+## Alpha.173 bounded conversation context
+
+Recent dialogue has its own bounded allocation before execution records are
+selected. User messages and eligible replies have separate shares. Operational
+evidence and pending verification remain separately represented. Local
+diagnostics record context allocation, request structure, model calls and action
+identities without adding conversation text to the new metadata fields.
+
+An opt-in developer experiment configuration can guard text-only OpenRouter
+requests. The local configuration identifies the run, cell, model, route,
+verified context and price bounds, output limit and reconciled baseline in
+nanodollars. The guard checks billing and endpoint metadata before dispatch,
+reserves funds atomically and blocks further requests while a charge is
+unresolved. Normal application requests do not enable this mode. The configured
+credential must be able to inspect workspace billing credentials.
