@@ -4488,7 +4488,7 @@ def desktop_click(a,req):
     if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0] or any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
         raise InterruptedError("User or desktop target changed")
     send([mouse(down),mouse(up)])
-    disappeared=record_disappeared_window(target["binding"],req,host,win32gui)
+    disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=bind_observation_window(target["binding"],req),requires_inspection=True)
@@ -5135,13 +5135,13 @@ def physical_input(a,req):
             down,up,_=buttons[{"click":"left","double":"left","double_primary":"primary"}.get(op,op)]
             send([mouse(down),mouse(up)])
             if op in ("double","double_primary"):
-                disappeared=record_disappeared_window(binding,req,host,win32gui)
+                disappeared=post_action_window(binding,req,host,win32gui)
                 if disappeared:return disappeared
                 time.sleep(min(.05,u.GetDoubleClickTime()/2000.0))
                 guard()
                 point(x,y)
                 send([mouse(down),mouse(up)])
-    disappeared=record_disappeared_window(binding,req,host,win32gui)
+    disappeared=post_action_window(binding,req,host,win32gui)
     if disappeared:return disappeared
     return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),
                 hwnd=hwnd,observation_target=bind_observation_window(binding,req),
@@ -6324,6 +6324,58 @@ def record_disappeared_window(binding,req,host,win32gui):
     return dict(dispatched=True,target_destroyed=True,hwnd=binding[0],
                 requires_inspection=True,status="target_disappeared")
 
+def post_action_window(binding,req,host,win32gui):
+    """Check the original window after dispatch without authorizing further input."""
+    state=host.observe_post_action_window(binding)
+    context=req.get("_post_action_context") or {}
+    invocation=_invocation_state.get() or {}
+    diagnostic("post_action_window_state",tool=context.get("tool"),operation=context.get("operation"),
+        control_role=context.get("control_role"),invocation_started=invocation.get("started"),
+        invocation_returned=invocation.get("returned"),
+        window_exists=state["exists"],window_visible=state["visible"],window_minimized=state["minimized"],
+        window_cloaked=state["cloaked"],window_foreground=state["foreground"],
+        process_identity_match=state["process_identity_match"],window_class_match=state["window_class_match"],
+        hosted_identity_match=state["hosted_identity_match"],identity_check_result=state["category"],
+        verification_stage="post_dispatch",elapsed_since_dispatch_ms=round((time.monotonic()-context.get("started",time.monotonic()))*1000))
+    if state["exists"] is False:
+        disappeared=record_disappeared_window(binding,req,host,win32gui)
+        if disappeared:return disappeared
+    if state["identity_matches"] is True and state["interaction_ready"]:return None
+    if state["identity_matches"] is True:
+        req["_post_action_binding"]=binding
+        return dict(dispatched=True,verified=False,requires_inspection=True,status="target_hidden_after_input",
+                    target_destroyed=False,hwnd=binding[0],window_state=state)
+    return dict(dispatched=True,verified=False,requires_inspection=True,status="target_identity_unavailable",
+                target_destroyed=False,hwnd=binding[0],window_state=state)
+
+def recover_post_action_window(req):
+    import __main__ as host
+    binding=req.pop("_post_action_binding",None)
+    if not binding:return None
+    deadline=time.monotonic()+.750
+    state=None
+    for attempt in range(3):
+        check_cancellation()
+        host.session_gate()
+        state=host.observe_post_action_window(binding)
+        if state["identity_matches"] is not True or state["interaction_ready"]:break
+        if attempt<2:
+            time.sleep(min(.15,max(0,deadline-time.monotonic())))
+        if time.monotonic()>=deadline:break
+    if state and state["identity_matches"] is True and state["interaction_ready"]:
+        return dict(status="target_available_after_input",window_state=state,
+                    observation_target=bind_observation_window(binding,req))
+    # Inventory only owned visible windows; never focus or capture a hidden target.
+    import win32gui
+    blockers=[]
+    if state and state["identity_matches"] is True:
+        def collect(hwnd,_):
+            if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindow(hwnd,4)==binding[0]:
+                blockers.append(hwnd)
+            return True
+        win32gui.EnumWindows(collect,None)
+    return dict(status="target_still_unavailable",window_state=state,owned_visible_window_count=len(blockers))
+
 def window_close_effect(binding,point=None):
     """Identify the native nonclient close action without relying on UI labels."""
     if point is None:return False
@@ -6615,9 +6667,8 @@ def ui_action(key,a,req):
         # Invoking a control may legitimately destroy its owning window.
         # Record the original identity for an independent absence observation.
         import win32gui
-        disappeared=record_disappeared_window(binding,req,host,win32gui)
+        disappeared=post_action_window(binding,req,host,win32gui)
         if disappeared:return disappeared
-        host.check_identity(binding)
         if op=="invoke":
             after=inspect()[1]
             before_state,after_state=state_digest(rows),state_digest(after)
@@ -9384,6 +9435,9 @@ def mcp(req,method,params,emit,read):
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
         diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
         invocation={"started":False,"returned":False,"started_at":time.monotonic()}
+        control_ref=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+        req["_post_action_context"]=dict(tool=name,operation=args.get("operation"),
+            control_role=control_ref[3].get("role") if control_ref else None,started=invocation["started_at"])
         invocation_token=_invocation_state.set(invocation)
         try:
             result=desktop_tool(req,name,args)
@@ -9458,8 +9512,9 @@ def mcp(req,method,params,emit,read):
     if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.
-        log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES or req.get("_native_receipt",{}).get("verified") is True) else "server replied")
-        emit("receipt","MCP")
+        if (req.get("_native_receipt") or {}).get("status") not in ("target_hidden_after_input","target_identity_unavailable"):
+            log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES or req.get("_native_receipt",{}).get("verified") is True) else "server replied")
+            emit("receipt","MCP")
     trace("tool_result",{"name":name,"result":result})
     if result.get("isError"):
         raise RuntimeError("Tool error")

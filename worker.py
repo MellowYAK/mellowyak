@@ -167,10 +167,10 @@ def process_identity(pid):
     return (pid,stamp,proc.exe().casefold())
 
 
-def window_identity(hwnd):
+def read_window_identity(hwnd, *, require_visible=True):
     import win32gui,win32process
     session_gate()
-    if not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd):
+    if not win32gui.IsWindow(hwnd) or (require_visible and not win32gui.IsWindowVisible(hwnd)):
         raise DesktopUnavailable("desktop.identity")
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owner=process_identity(pid)
@@ -188,6 +188,68 @@ def window_identity(hwnd):
             raise DesktopUnavailable("desktop.identity")
         hosted=process_identity(matches.pop())
     return (hwnd,owner,win32gui.GetClassName(hwnd),hosted)
+
+
+def window_identity(hwnd):
+    return read_window_identity(hwnd,require_visible=True)
+
+
+def observe_post_action_window(binding):
+    """Read window metadata only. Input still requires window_identity()."""
+    import win32gui,win32process
+    rt.check_cancellation()
+    hwnd,owner,cls,hosted=binding
+    state=dict(exists=None,identity_matches=None,visible=None,minimized=None,
+               foreground=None,cloaked=None,process_identity_match=None,
+               window_class_match=None,hosted_identity_match=None,
+               interaction_ready=False,effect_verified=None,category="identity_unavailable")
+    try:
+        session_gate()
+    except DesktopUnavailable:
+        state["category"]="session_unavailable"
+        return state
+    try:
+        state["exists"]=bool(win32gui.IsWindow(hwnd))
+        if not state["exists"]:
+            state["category"]="window_destroyed"
+            return state
+        state.update(visible=bool(win32gui.IsWindowVisible(hwnd)),
+                     minimized=bool(win32gui.IsIconic(hwnd)),
+                     foreground=win32gui.GetForegroundWindow()==hwnd)
+        try:
+            value=ctypes.c_uint()
+            result=ctypes.windll.dwmapi.DwmGetWindowAttribute(
+                ctypes.c_void_p(hwnd),14,ctypes.byref(value),ctypes.sizeof(value))
+            if result==0:state["cloaked"]=bool(value.value)
+        except (OSError,AttributeError):
+            pass
+        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+        state["process_identity_match"]=process_identity(pid)==owner
+        state["window_class_match"]=win32gui.GetClassName(hwnd)==cls
+        if not state["process_identity_match"]:
+            state.update(identity_matches=False,category="process_identity_changed")
+            return state
+        if not state["window_class_match"]:
+            state.update(identity_matches=False,category="window_class_changed")
+            return state
+        try:
+            current=read_window_identity(hwnd,require_visible=False)
+        except DesktopUnavailable:
+            state["category"]="hosted_identity_unavailable" if hosted else "identity_unavailable"
+            return state
+        state["hosted_identity_match"]=current[3]==hosted
+        state["identity_matches"]=current==binding
+        if not state["identity_matches"]:
+            state["category"]="hosted_identity_unavailable" if hosted else "identity_unavailable"
+        elif state["minimized"]:state["category"]="window_minimized"
+        elif state["cloaked"]:state["category"]="window_cloaked"
+        elif not state["visible"]:state["category"]="window_hidden"
+        else:state.update(category="present",interaction_ready=True)
+    except InterruptedError:
+        raise
+    except Exception:
+        state["category"]="identity_unavailable"
+    return state
 
 
 def check_identity(binding):
@@ -3151,6 +3213,21 @@ def run_tools(req,choice):
             if result is None:result=json.dumps(recovery,ensure_ascii=False) if recovery else type(exc).__name__+": "+str(exc)[:500]
             failed=True
         else:
+            receipt=req.get("_native_receipt") or {}
+            if receipt.get("status")=="target_hidden_after_input":
+                recovery=rt.recover_post_action_window(req)
+                rt.diagnostic("post_action_window_recovery",tool=name,
+                              status=(recovery or {}).get("status","unavailable"))
+                if not recovery or recovery.get("status")!="target_available_after_input":
+                    emit("blocked",rt.tr("agent.unverified"),reason="recovery_required")
+                    return
+                receipt.update(status="dispatched_unverified",**{
+                    "observation_target":recovery["observation_target"],
+                    "window_state":recovery["window_state"]})
+                result=json.dumps(receipt,ensure_ascii=False)
+            elif receipt.get("status")=="target_identity_unavailable":
+                emit("blocked",rt.tr("agent.unverified"),reason="recovery_required")
+                return
             receipt=req.get("_last_shell_receipt")
             failed=bool(receipt and receipt.get("exit_code")!=0)
             if req.get("_native_receipt",{}).get("verified") is False and not req.get("_native_receipt",{}).get("requires_inspection"):failed=True
