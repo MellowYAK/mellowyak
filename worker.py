@@ -23,6 +23,7 @@ TERMINAL_KINDS={"answer","utility","providerError","error","dependency","blocked
 
 def emit(kind, text, token="",reason=None, outcome=None):
     frame=dict(kind=kind,text=text,token=token)
+    if kind=="review" and outcome:frame["reviewEligible"]=outcome.get("reviewEligible") is True
     if kind in TERMINAL_KINDS:
         rt.diagnostic("execution_terminal",reason=reason or {
             "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",
@@ -2108,15 +2109,24 @@ def resolve_pending_control_effect(req,tool,result,bound,step):
         data=json.loads(result)
         matches=[r for r in data.get("items",[]) if r.get("role")==pending["control_role"] and
                  r.get("automationId")==pending["automation_id"]]
-        normalize=lambda s:s.replace("\r\n","\n").rstrip("\n")
+        normalize=lambda s:s.replace("\r\n","\n")
         expected=normalize(pending["expected_text"])
         old=pending.get("previous_value")
         if (len(matches)!=1 or not isinstance(old,str) or normalize(old)==expected or
             not isinstance(matches[0].get("value"),str) or normalize(matches[0]["value"])!=expected):return
-    except (ValueError,TypeError,AttributeError):return
-    rt.log_effect(pending["effect_id"],"MCP","verified")
-    req.pop("_pending_effect_verification",None)
-    rt.diagnostic("pending_control_effect_verified",tool=tool,verified=True)
+        current=(req.get("_uia_control_refs") or {}).get(matches[0].get("ref"))
+        if not current or not pending.get("control_identity"):return
+        item,scope,window,_,_,_=current
+        if window!=original or scope!=pending.get("control_scope"):return
+        import __main__ as host
+        host.check_identity(window)
+        host.check_identity(scope)
+        if tuple(item.element_info.element.GetRuntimeId())!=pending["control_identity"]:return
+    except (ValueError,TypeError,AttributeError,DesktopUnavailable):return
+    changed=rt.log_effect(pending["effect_id"],"MCP","verified")
+    if changed==1:
+        req.pop("_pending_effect_verification",None)
+        rt.diagnostic("pending_control_effect_verified",tool=tool,verified=True)
 
 def launch_readiness(req,launch,tool,data,bound):
     result=dict(identity_stable=None,foreground_verified=None,visible=None,minimized=None,
@@ -3037,6 +3047,24 @@ def run_tools(req,choice):
             rt.diagnostic("visual_selection",observation_id=int(delivery["observation"]) if str(delivery.get("observation")).isdigit() else None,
                 tool=name,operation=call["arguments"].get("operation"),control_role=role,
                 ref_in_current_frame=bool(ref in frame.get("control_refs",set())) if ref else None)
+        if (req.get("_launch_targets") and not req.get("_post_launch_selection") and
+            name in ("yak.control_action","yak.surface_input","yak.desktop_click","yak.window_focus","yak.window_present")):
+            launch=req["_launch_targets"][-1].get("binding")
+            target=req.get("_observed_windows",{}).get(call["arguments"].get("target"),{}).get("binding") or frame.get("binding")
+            focused=next((refs[r][3].get("role") for r in frame.get("control_refs",set())
+                          if r in refs and refs[r][3].get("focused")),None)
+            category=("editable" if role in ("Edit","Document") else "menu" if role=="MenuItem" else
+                      "button" if role=="Button" else "other")
+            operation=call["arguments"].get("operation")
+            expected=("value_change" if operation in ("fill","replace","append","text") else
+                      "expanded_state" if operation in ("expand","collapse") else "unknown")
+            req["_post_launch_selection"]=index+1
+            rt.diagnostic("post_launch_selection",tool=name,operation=operation,control_role=role,
+                focused_control_role=focused,control_semantic_category=category,expected_effect=expected,
+                objective_present=bool(goal),editable_control_available=any(
+                    r in refs and refs[r][3].get("role") in ("Edit","Document") for r in frame.get("control_refs",set())),
+                ref_in_current_frame=bool(ref and ref in frame.get("control_refs",set())),
+                target_matches_launch=bool(launch and target==launch),image_in_outgoing_payload=bool(frame.get("delivered_frame")))
         if name=="yak.tool_describe":
             canonical=rt.canonical_tool_reference(call["arguments"]["name"],catalog)
             if canonical:call["arguments"]=dict(call["arguments"],name=canonical)
@@ -3453,6 +3481,10 @@ def run_tools(req,choice):
                         state["launch_readiness"]=readiness
                 obs["after_action"]=dict(observation=action_id,tool=source,operation=params.get("operation"),**state)
                 obs["verification_state"]=state
+                if int(action_id)==req.get("_post_launch_selection"):
+                    rt.diagnostic("post_launch_effect",tool=source,observation_id=index+1,
+                        effect_verified=state["effect_verified"],observation_received=state["observation_received"],
+                        same_target=state["same_target"])
                 if source.startswith("yak.") and source[4:] in rt.DESKTOP_AGENT_TOOLS:
                     rt.diagnostic("visual_verification",verified=state["effect_verified"] is True,failed=failed,
                                   observation_received=state["observation_received"],effect_verified=state["effect_verified"])

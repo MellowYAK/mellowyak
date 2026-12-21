@@ -181,6 +181,8 @@ review.none|No unresolved actions.|Нет действий для проверк
 review.blocked|A previous action has an unknown result; this is not an action-approval setting. Select Check previous result below the chat to resolve it. Yak will not repeat that action automatically.|Результат предыдущего действия неизвестен; это не настройка подтверждения действий. Нажмите «Проверить предыдущий результат» под чатом. Як не повторит действие автоматически.
 review.yes|It happened|Действие произошло
 review.no|It did not happen|Действие не произошло
+review.acknowledge_unknown|End review without confirming|Завершить проверку без подтверждения
+review.unknown_notice|The previous result will remain unknown. Yak will not repeat the action or count it as successful.|Результат предыдущего действия останется неизвестным. Як не повторит действие и не засчитает его как успешное.
 effect.observed|User confirmed change|Пользователь подтвердил изменение
 effect.absent|User confirmed no change|Пользователь подтвердил отсутствие изменений
 review.busy|Another task is active. Wait or stop it before reviewing.|Другая задача активна. Дождитесь завершения или остановите её.

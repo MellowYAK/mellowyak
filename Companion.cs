@@ -88,10 +88,12 @@ sealed partial class Yak : Window {
     }
     int voiceId;
     readonly StackPanel reviewRow=Row();
+    Button acknowledgeReview;
     string reviewToken;
     async void RecordOutcome(string outcome){
         var p=child;
         if(p==null || reviewToken==null) return;
+        if(outcome=="acknowledged_unknown" && (acknowledgeReview==null || acknowledgeReview.Visibility!=Visibility.Visible))return;
         var key=reviewToken; reviewToken=null;
         State(Mood.Work,L("task.wait"));
         try { await Write(p,new {review=key,outcome=outcome}); }
@@ -640,6 +642,8 @@ sealed partial class Yak : Window {
             if(child==null){criterion.Clear();tabList.ItemsSource=null;} };
         Add(reviewRow,L("review.yes"),delegate { RecordOutcome("observed"); });
         Add(reviewRow,L("review.no"),delegate { RecordOutcome("absent"); });
+        acknowledgeReview=Add(reviewRow,L("review.acknowledge_unknown"),delegate { RecordOutcome("acknowledged_unknown"); });
+        acknowledgeReview.Visibility=Visibility.Collapsed;
         workTools.Children.Add(activity);ChatPanel();
         pane.Children.Add(new ScrollViewer {Content=status,MaxHeight=76,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         status.FontSize=12;status.Foreground=Ink("#415D70");
@@ -798,7 +802,7 @@ sealed partial class Yak : Window {
         var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
-    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} }
+    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public bool reviewEligible {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
         Silence();
@@ -916,7 +920,7 @@ sealed partial class Yak : Window {
                     case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
-                        reviewToken=ev.token; TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
+                        reviewToken=ev.token; acknowledgeReview.Visibility=ev.reviewEligible?Visibility.Visible:Visibility.Collapsed; TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
                     case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}

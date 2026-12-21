@@ -1364,7 +1364,8 @@ def support_zip(conv,path):
     technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
     flags.update("reference_valid reference_expired target_is_active_work_window closure_authorized target_destroyed closure_expected".split())
-    allowed.update("""post_action_window_state post_action_window_recovery target_hidden_after_input
+    allowed.update("""post_launch_selection post_launch_effect editable menu button value_change expanded_state
+        pending_control_effect_verified post_action_window_state post_action_window_recovery target_hidden_after_input
         target_identity_unavailable target_available_after_input target_still_unavailable post_dispatch
         window_hidden window_minimized window_cloaked window_destroyed process_identity_changed
         window_class_changed hosted_identity_unavailable identity_unavailable session_unavailable present
@@ -1372,7 +1373,8 @@ def support_zip(conv,path):
     technical.update("elapsed_since_dispatch_ms".split())
     flags.update("""invocation_started invocation_returned window_exists window_visible window_minimized
         window_cloaked window_foreground process_identity_match window_class_match hosted_identity_match
-        observation_ready physical_input_ready""".split())
+        observation_ready physical_input_ready objective_present editable_control_available
+        same_target effect_verified""".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1415,6 +1417,10 @@ def support_zip(conv,path):
         if row.get("parent_role") in roles|{"TitleBar"}:out["parent_role"]=row["parent_role"]
         for key in ("identity_check_result","verification_stage","category"):
             if row.get(key) in allowed:out[key]=row[key]
+        if row.get("control_semantic_category") in ("editable","menu","button","other"):
+            out["control_semantic_category"]=row["control_semantic_category"]
+        if row.get("expected_effect") in ("value_change","expanded_state","unknown"):
+            out["expected_effect"]=row["expected_effect"]
         for key,values in {"reference_kind":{"desktop","control","window","missing","blocking"},
                            "control_effect_kind":{"window_close","ordinary","unknown"},
                            "effect_classification_confidence":{"confirmed","unknown"}}.items():
@@ -1547,6 +1553,23 @@ def effect_scope(name,args):
         return json.dumps(dict(kind="desktop",target=args.get("target"),operation=args.get("operation"),input_owner="unconfirmed"))
     return None
 
+def classified_effect_scope(name,args,req):
+    scope=effect_scope(name,args)
+    if name!="yak.control_action" or args.get("operation") not in ("expand","collapse") or not scope:return scope
+    saved=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+    target=(req.get("_observed_windows") or {}).get(args.get("target"),{}).get("binding")
+    if not saved or not target or saved[2]!=target or saved[3].get("role") not in ("TreeItem","ComboBox","MenuItem"):return scope
+    try:
+        import __main__ as host
+        host.check_identity(target)
+        host.check_identity(saved[1])
+        state=saved[0].iface_expand_collapse.CurrentExpandCollapseState
+        if state not in (0,1,2,3):return scope
+        data=json.loads(scope)
+        data.update(effect_kind="transient_ui",classification="uia_expand_collapse")
+        return json.dumps(data)
+    except Exception:return scope
+
 def disjoint_effect_scope(first,second):
     try:
         a,b=json.loads(first),json.loads(second)
@@ -1580,8 +1603,9 @@ def log_effect(key,action,status,scope=None):
             c.execute("INSERT INTO effects(id,stamp,action,status,task,step,scope) VALUES(?,?,?,?,?,?,?)",
                       (key,int(time.time()),action,status,task_id,step,scope))
         else:
-            c.execute("UPDATE effects SET status=? WHERE id=? AND task=? AND status='unknown'",(status,key,task_id))
+            changed=c.execute("UPDATE effects SET status=? WHERE id=? AND task=? AND status='unknown'",(status,key,task_id)).rowcount
         c.execute("DELETE FROM effects WHERE status!='unknown' AND rowid NOT IN (SELECT rowid FROM effects ORDER BY rowid DESC LIMIT 100)")
+    return 1 if status=="unknown" else changed
 
 scope='legacy'
 
@@ -6347,6 +6371,7 @@ def post_action_window(binding,req,host,win32gui):
         window_cloaked=state["cloaked"],window_foreground=state["foreground"],
         process_identity_match=state["process_identity_match"],window_class_match=state["window_class_match"],
         hosted_identity_match=state["hosted_identity_match"],identity_check_result=state["category"],
+        observation_ready=state["observation_ready"],physical_input_ready=state["physical_input_ready"],
         verification_stage="post_dispatch",elapsed_since_dispatch_ms=round((time.monotonic()-context.get("started",time.monotonic()))*1000))
     if state["exists"] is False:
         disappeared=record_disappeared_window(binding,req,host,win32gui)
@@ -9405,7 +9430,7 @@ def mcp(req,method,params,emit,read):
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        log_effect(token,"MCP","unknown",effect_scope(name,args))
+        log_effect(token,"MCP","unknown",classified_effect_scope(name,args,req))
         emit("dispatch",tr("action.MCP"))
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
@@ -9447,6 +9472,10 @@ def mcp(req,method,params,emit,read):
         diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
         invocation={"started":False,"returned":False,"started_at":time.monotonic()}
         control_ref=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+        control_identity=None
+        if name=="yak.control_action" and control_ref:
+            try:control_identity=tuple(control_ref[0].element_info.element.GetRuntimeId())
+            except Exception:pass
         req["_post_action_context"]=dict(tool=name,operation=args.get("operation"),
             control_role=control_ref[3].get("role") if control_ref else None,started=invocation["started_at"])
         invocation_token=_invocation_state.set(invocation)
@@ -9519,6 +9548,7 @@ def mcp(req,method,params,emit,read):
                 req["_pending_effect_verification"]=dict(effect_id=token,task=task_id,tool=name,
                     binding=req.get("_post_action_binding"),operation=args.get("operation"),
                     control_role=row.get("role"),automation_id=row.get("automationId"),
+                    control_identity=control_identity,control_scope=control_ref[1] if control_ref else None,
                     previous_value=row.get("value"),expected_text=args.get("text"))
             if name=="yak.port_list":
                 try:remember_sources(req,receipt)
@@ -10888,6 +10918,20 @@ def describe(row):
     return tr("review.entry",time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(stamp)),
               (task or key)[:10],step or 1,label)
 
+def can_acknowledge_unknown(scope):
+    try:
+        data=json.loads(scope or "null")
+        return (isinstance(data,dict) and data.get("kind")=="desktop" and
+                data.get("operation") in ("expand","collapse") and
+                data.get("effect_kind")=="transient_ui" and data.get("classification")=="uia_expand_collapse" and
+                not pending_input_markers() and not (_invocation_state.get() or {}).get("started"))
+    except (ValueError,TypeError):return False
+
+def review_scope(key):
+    with db() as c:
+        row=c.execute("SELECT scope FROM effects WHERE id=? AND status='unknown'",(key,)).fetchone()
+    return row[0] if row else None
+
 @measured("review_next")
 def review_next(emit,read):
     rows=unresolved()
@@ -10899,10 +10943,15 @@ def review_next(emit,read):
     if row[0].startswith("input:"):
         marker=next((p for p in pending_input_markers() if "input:"+p.name==row[0]),None)
         if marker is None or input_marker_active(marker):return tr("review.busy")
-    emit("review",describe(row)+"\n"+tr("review.input_cleanup" if marker else "review.prompt"),nonce)
+    eligible=not marker and can_acknowledge_unknown(review_scope(row[0]))
+    prompt=tr("review.input_cleanup" if marker else "review.prompt")
+    if eligible:prompt+="\n"+tr("review.unknown_notice")
+    emit("review",describe(row)+"\n"+prompt,nonce,outcome=dict(reviewEligible=eligible))
     answer=read()
-    if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent"):
+    if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent","acknowledged_unknown"):
         raise ValueError()
+    if answer["outcome"]=="acknowledged_unknown" and (not eligible or marker or not can_acknowledge_unknown(review_scope(row[0]))):
+        raise ValueError("Review eligibility changed")
     if marker:
         if answer["outcome"]!="observed" or input_marker_active(marker):raise ValueError("Input cleanup unconfirmed")
         marker.unlink()
