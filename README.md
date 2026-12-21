@@ -986,3 +986,5 @@ BYOK configuration blocks experimental dispatch.
 
 
 Optional isolated experiments can use a bounded, hash-verified synthetic context fixture. The fixture is disabled during normal operation and does not authorize actions.
+
+Alpha.173 records a bounded reason code for experimental dispatch blocks. Live verification remains in progress.

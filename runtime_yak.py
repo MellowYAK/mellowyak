@@ -9324,7 +9324,12 @@ def cloud(req,messages,emit=None):
             req["_experiment_receipt"]=experiment_reserve(req,body)
         except (OSError,ValueError,KeyError,ArithmeticError) as exc:
             if not os.environ.get("HEY_YAK_EXPERIMENT_CONFIG"):raise
-            diagnostic("experiment_guard_blocked",type=type(exc).__name__)
+            reasons={"Experiment configuration":"configuration","Experiment model":"model",
+                     "Experiment requires text requests":"non_text_request","Owner billing confirmation required":"billing_confirmation",
+                     "Experiment baseline changed":"baseline","Unreconciled experiment charge":"unsettled_charge",
+                     "Experiment budget exhausted":"budget","Experiment route unavailable":"route",
+                     "Experiment price bound exceeded":"price","Experiment context bound unavailable":"context"}
+            diagnostic("experiment_guard_blocked",type=type(exc).__name__,reason=reasons.get(str(exc),"other"))
             raise ExperimentGuardError() from exc
         observe_model_request(req,body)
         trace("model_request",{"endpoint":endpoint,"body":body})
