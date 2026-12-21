@@ -1554,6 +1554,21 @@ def cited_closure_proof(checks,observations,evidence,verification):
         if row and row["id"]==ref:return True
     return False
 
+def expand_closure_citation(checks,observations,evidence,last_action):
+    """Attach independently verified status to a cited bound action."""
+    if not checks or not last_action:return None
+    expanded=[str(e) for e in evidence]
+    latest=None
+    for handle,check in checks.items():
+        row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+                  o.get("closure_handle")==handle),None)
+        if not row or (str(check["action"]) not in expanded and row["id"] not in expanded):return None
+        if int(row["id"])<=last_action:return None
+        if row["id"] not in expanded:expanded.append(row["id"])
+        if latest is None or int(row["id"])>int(latest["id"]):latest=row
+    if not closure_evidence_valid(checks,observations,expanded):return None
+    return expanded,dict(observation=latest["id"],typed_proof="window_absence")
+
 def cited_window_proof(observations,proof,evidence):
     """Accept a later cited readback of the same verified window state."""
     if not proof:return None
@@ -1988,6 +2003,10 @@ def run_tools(req,choice):
         if "text" in choice:
             while True:
                 complete=choice["status"]=="complete"
+                if complete:
+                    expanded=expand_closure_citation(closure_checks,observations,choice["evidence"],req.get("_desktop_last_action"))
+                    if expanded:
+                        choice=dict(choice,evidence=expanded[0],verification=expanded[1])
                 pending_saved=False
                 valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
                 if choice["status"]=="clarification" and valid_evidence and isinstance(choice.get("pending_verification"),str):

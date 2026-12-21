@@ -6,6 +6,8 @@ Desktop input records a target that disappears after dispatch and schedules inde
 
 Tool descriptions resolve unique provider wire names and handle unknown names without terminating execution.
 
+Completion links a cited bound action to its independently verified absence observation when both belong to the same action sequence.
+
 Planning separates dialogue, operational evidence and saved information. Terminal records retain structured outcomes and review identity. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability

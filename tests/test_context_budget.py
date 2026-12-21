@@ -65,6 +65,12 @@ class ContextBudgetTests(unittest.TestCase):
         self.assertFalse(worker.closure_evidence_valid(checks,[wrong],["4"]))
         self.assertFalse(worker.closure_evidence_valid(checks,[status(),dict(status("present"),id="5")],["4","5"]))
         self.assertTrue(worker.cited_closure_proof(checks,[status()],["4"],dict(observation="4",excerpt="paraphrase")))
+        expanded=worker.expand_closure_citation(checks,[status()],["3","7"],3)
+        self.assertEqual(expanded[0],["3","7","4"])
+        self.assertEqual(expanded[1]["observation"],"4")
+        self.assertIsNone(worker.expand_closure_citation(checks,[status()],["7"],3))
+        self.assertIsNone(worker.expand_closure_citation(checks,[status("unknown")],["3"],3))
+        self.assertIsNone(worker.expand_closure_citation(checks,[status()],["3"],5))
         self.assertFalse(worker.cited_closure_proof(checks,[status()],["4"],dict(observation="3")))
         self.assertFalse(worker.cited_closure_proof(checks,[status("unknown")],["4"],dict(observation="4")))
         second={8:dict(action=5,identity=dict(hwnd=8,pid=13,process_stamp=35,window_class="Other"))}

@@ -6,6 +6,8 @@ Desktop actions that destroy their target schedule an independent absence observ
 
 Tool descriptions accept unique provider wire names and return a recoverable result for unknown names.
 
+Completion can link a cited action to its verified window absence evidence while retaining the other cited observations.
+
 Planning separates dialogue, operational evidence and saved information. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability
