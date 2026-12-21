@@ -225,7 +225,7 @@ def measured(operation):
     return wrap
 
 @measured("request")
-def cancellable_model_open(request,timeout):
+def cancellable_model_open(request,timeout,before_open=None):
     # Keep the response owned by the caller. A watcher interrupts blocked reads.
     from contextlib import contextmanager
     import queue,socket
@@ -238,6 +238,7 @@ def cancellable_model_open(request,timeout):
         def connect():
             try:
                 check_cancellation()
+                if before_open is not None:before_open()
                 value=http.open(request,timeout=timeout)
                 with lock:
                     if abandoned.is_set():value.close()
@@ -9326,33 +9327,54 @@ def experiment_bind_generation(req,generation):
         c.execute("UPDATE generation_links SET generation=?,state='dispatched_known',updated=? WHERE receipt=?",
                   (generation,time.time(),receipt))
 
-def experiment_dispatch_state(req,state):
+def experiment_start_dispatch(req):
+    # Commit intent at the transport boundary. A failed or released reservation
+    # must never reach HTTP, including when the connection thread starts late.
+    from contextlib import closing
+    receipt=(req or {}).get("_experiment_receipt")
+    if not receipt:return
+    with closing(sqlite3.connect(experiment_ledger_path(),timeout=10)) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        changed=c.execute("""UPDATE generation_links SET state='dispatched_unknown',updated=?
+            WHERE receipt=? AND state='reserved' AND generation IS NULL AND EXISTS
+            (SELECT 1 FROM reservations WHERE id=? AND charged IS NULL)""",
+                          (time.time(),receipt,receipt)).rowcount
+        if changed!=1:raise PermissionError("Experiment dispatch unavailable")
+
+def experiment_finish_dispatch(req,state):
     from contextlib import closing
     receipt=(req or {}).get("_experiment_receipt")
     if not receipt:return
     try:
-        with closing(sqlite3.connect(experiment_ledger_path(),timeout=.2)) as c, c:
-            c.execute("""UPDATE generation_links SET state=?,updated=? WHERE receipt=?
-                AND EXISTS (SELECT 1 FROM reservations WHERE id=? AND charged IS NULL)""",
-                      (state,time.time(),receipt,receipt))
+        with closing(sqlite3.connect(experiment_ledger_path(),timeout=10)) as c, c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT state,generation FROM generation_links WHERE receipt=?",(receipt,)).fetchone()
+            if row==("reserved",None):
+                # The same write lock excludes a late transport start. This is
+                # a local termination, never a provider settlement.
+                changed=c.execute("UPDATE reservations SET charged=0 WHERE id=? AND charged IS NULL",(receipt,)).rowcount
+                if changed==1:
+                    c.execute("UPDATE generation_links SET state='predispatch_terminated',provenance='local_pre_dispatch',updated=? WHERE receipt=?",
+                              (time.time(),receipt))
+            elif row and row[0]=="dispatched_unknown":
+                c.execute("UPDATE generation_links SET state=?,updated=? WHERE receipt=?",(state,time.time(),receipt))
     except sqlite3.Error:
-        # A failed annotation must never release a reservation or mask cancellation.
+        # Keep the reservation conservative if the annotation cannot be saved.
         diagnostic("experiment_reconciliation_pending",receipt=receipt)
 
 def experiment_dispatch(req):
     from contextlib import contextmanager
     @contextmanager
     def lifecycle():
-        experiment_dispatch_state(req,"dispatched_unknown")
-        try:yield
+        try:yield lambda:experiment_start_dispatch(req)
         except InterruptedError:
-            experiment_dispatch_state(req,"cancelled_unresolved")
+            experiment_finish_dispatch(req,"cancelled_unresolved")
             raise
         except BaseException:
-            experiment_dispatch_state(req,"interrupted_unresolved")
+            experiment_finish_dispatch(req,"interrupted_unresolved")
             raise
         else:
-            experiment_dispatch_state(req,"closed_unresolved")
+            experiment_finish_dispatch(req,"closed_unresolved")
     return lifecycle()
 
 def experiment_check_billing(key,cfg):
@@ -9672,6 +9694,7 @@ def cloud(req,messages,emit=None):
         req.pop("_generation_id",None)
         req.pop("_served_observed",None)
         req.pop("_first_token_observed",None)
+        post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
         try:
             experiment_reconcile_pending(key)
             req["_experiment_receipt"]=experiment_reserve(req,body)
@@ -9684,10 +9707,12 @@ def cloud(req,messages,emit=None):
                      "Experiment price bound exceeded":"price","Experiment context bound unavailable":"context"}
             diagnostic("experiment_guard_blocked",type=type(exc).__name__,reason=reasons.get(str(exc),"other"))
             raise ExperimentGuardError() from exc
-        observe_model_request(req,body)
-        trace("model_request",{"endpoint":endpoint,"body":body})
-        post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
-        with experiment_dispatch(req), cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65)) as response:
+        with experiment_dispatch(req) as dispatch:
+            observe_model_request(req,body)
+            trace("model_request",{"endpoint":endpoint,"body":body})
+            return fetch_response(post,dispatch)
+    def fetch_response(post,dispatch):
+        with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65),dispatch) as response:
             if (emit or action_record is not None) and response.headers.get_content_type()!="application/json":
                 try:result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
                 except StreamActionReady:

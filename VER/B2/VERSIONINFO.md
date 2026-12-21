@@ -27,3 +27,9 @@ Python syntax and static translation-key checks passed. No Windows build, instal
 ## Next action
 
 Resume from the missing items above using the existing implementation; consult PROJECT_HANDOFF.md and VER/VERSIONINFO.md for source checkpoints. Keep runtime files and secrets outside Git. Do not claim stage completion or a deployed version until its actual conditions are met.
+
+## Alpha.173 transport lifecycle
+
+Experimental reservations now record dispatch intent at the HTTP transport boundary. A reservation conclusively stopped before that boundary can terminate locally under the same write lock used to initiate dispatch. Uncertain transport outcomes remain reserved. Existing historical entries are unchanged.
+
+Desktop navigation remains unverified. A live run reached Explorer but did not complete navigation or copying within the planning budget. The worker emitted and the host received 48 planning updates. Repeated control inspection and unavailable surface observations consumed the run. The cause of the model's choices remains under investigation.

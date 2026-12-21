@@ -864,3 +864,9 @@ Alpha.173 desktop planning respects the text-only experiment capability
 restriction before constructing visual requests. The primary model receives
 the limitation and retains authorized structured tools. Live verification
 remains pending.
+
+## Alpha.173 transport lifecycle
+
+Experimental reservations now record dispatch intent at the HTTP transport boundary. A reservation conclusively stopped before that boundary can terminate locally under the same write lock used to initiate dispatch. Uncertain transport outcomes remain reserved. Existing historical entries are unchanged.
+
+Desktop navigation remains unverified. A live run reached Explorer but did not complete navigation or copying within the planning budget. The worker emitted and the host received 48 planning updates. Repeated control inspection and unavailable surface observations consumed the run. The cause of the model's choices remains under investigation.

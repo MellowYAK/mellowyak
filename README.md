@@ -1029,3 +1029,9 @@ Alpha.173 distinguishes failed name or visual-reference lookups from contradicto
 Alpha.173 records structured identity and foreground evidence for the current verified window in window inventories. A later cited inventory can support completion when its identity and state agree with the verified action.
 
 Alpha.173 allocates conversation context using measured record sizes. Recent dialogue and multiple distinct window identities receive initial capacity before remaining space is shared. The planner receives compact identities and explicit coverage information, while full identities remain available for validation.
+
+## Alpha.173 transport lifecycle
+
+Experimental reservations now record dispatch intent at the HTTP transport boundary. A reservation conclusively stopped before that boundary can terminate locally under the same write lock used to initiate dispatch. Uncertain transport outcomes remain reserved. Existing historical entries are unchanged.
+
+Desktop navigation remains unverified. A live run reached Explorer but did not complete navigation or copying within the planning budget. The worker emitted and the host received 48 planning updates. Repeated control inspection and unavailable surface observations consumed the run. The cause of the model's choices remains under investigation.
