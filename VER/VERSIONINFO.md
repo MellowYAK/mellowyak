@@ -886,3 +886,8 @@ be observed using their retained frame identity. Further presentation changes
 require corroborated application association. Native dispatch and subsequent
 state verification are recorded separately. Unavailable verification never
 authorizes replay. Live verification remains pending.
+## Alpha.173 launch identity continuity
+
+Window actions and completion evidence retain launch identity. New-window
+requests require evidence of creation. Presentation binding restores its
+identifier dependency. Physical verification remains pending.

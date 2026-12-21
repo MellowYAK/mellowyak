@@ -2693,7 +2693,7 @@ def policy_write(category,mode):
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Select a candidate using its identity and launch_arguments. Do not search for the executable path or product publisher again.","name*"),
- "app_open":("system","Launch the selected application using only the discovery_ref returned for that candidate by app_find. Choose the candidate matching the task. A reference cannot be substituted with a name or path.","discovery_ref*"),
+ "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation. Preserve the identified target for subsequent actions.","discovery_ref* new_window*:b"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
@@ -5515,6 +5515,7 @@ def system_action(key,a,req=None):
     if key=="window_focus":
         import __main__ as host
         binding=host.window_identity(h)
+        guard_launch_target(req,h,binding)
         retained=(req or {}).get("_operational_entities",[])
         fresh=(req or {}).get("_fresh_window_identities",[])
         if not retained_window_matches(binding,retained,a["title"]) and not any(
@@ -6313,14 +6314,46 @@ def present_user_window(hwnd,binding):
     diagnostic("foreground_activation",confirmed=result,duration_ms=int((time.monotonic()-started)*1000))
     return result
 
+def launch_application_matches(info,hwnd,binding):
+    owner=binding[3] or binding[1]
+    if info["kind"]=="win32":
+        return Path(owner[2]).resolve()==Path(info["path"]).resolve()
+    return info["aumid"].casefold() in window_aumids(hwnd,owner[0])
+
+def launch_window_visible(hwnd):
+    import ctypes,win32gui
+    if not win32gui.IsWindowVisible(hwnd):return False
+    cloaked=ctypes.c_int()
+    hr=ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),14,ctypes.byref(cloaked),ctypes.sizeof(cloaked))
+    return hr!=0 or not cloaked.value
+
+def guard_launch_target(req,hwnd,binding):
+    """A different window of the launched app cannot stand in for its target."""
+    import __main__ as host
+    for launch in (req or {}).get("_launch_targets",[]):
+        if not launch_application_matches(launch["application"],hwnd,binding):continue
+        if launch["requested_new"] and not launch["created"]:continue
+        if launch.get("binding")==binding:return
+        if launch.get("binding") and launch["binding"] in host.window_owner_chain(binding):return
+    relevant=[launch for launch in (req or {}).get("_launch_targets",[])
+              if launch_application_matches(launch["application"],hwnd,binding)]
+    if relevant:
+        raise NativeExecutionError("launch_target_mismatch","focus_prepare")
+
 @measured("native_call")
 def native_call(key,a,req):
+    if (req or {}).get("_launch_targets") and key in ("control_action","surface_input","window_new_document","window_save_as"):
+        import __main__ as host
+        target=host.resolve_target(req,a["target"])
+        if not target:raise NativeExecutionError("target_unavailable","target_prepare")
+        guard_launch_target(req,target[0],target[4])
     if key=="window_save_as":return save_window_as(a,req)
     if key=="app_open_url":return open_app_url(a,req)
     if key=="window_present":
         import __main__ as host,win32gui,win32con
         target=host.resolve_presentation_target(req,a["target"])
         if not target:raise NativeExecutionError("target_unavailable","window_present")
+        guard_launch_target(req,target[0],target[4])
         operation=a.get("operation","maximize" if a.get("maximize") else "show")
         diagnostic("window_presentation_dispatch",stage="intent",operation=operation)
         command={"minimize":win32con.SW_MINIMIZE,"maximize":win32con.SW_MAXIMIZE,
@@ -6371,8 +6404,19 @@ def native_call(key,a,req):
             if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
             executable=Path(info["path"]) if info["kind"]=="win32" else None
             before=set()
+            prior_app=[]
             def snapshot(hwnd,_):
-                if win32gui.IsWindowVisible(hwnd):before.add(hwnd)
+                before.add(hwnd)
+                try:
+                    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+                    if info["kind"]=="packaged":
+                        if (win32gui.GetClassName(hwnd)!="ApplicationFrameWindow" and
+                                info["aumid"].casefold() not in window_aumids(hwnd,pid)):return True
+                    elif Path(host.process_identity(pid)[2])!=executable.resolve():return True
+                    binding=host.window_identity(hwnd)
+                    if launch_application_matches(info,hwnd,binding):
+                        prior_app.append(window_entity_identity(binding))
+                except Exception:pass
                 return True
             win32gui.EnumWindows(snapshot,None)
             if executable:
@@ -6382,7 +6426,10 @@ def native_call(key,a,req):
                 remember_desktop(req,info["path"])
             else:
                 child_pid=activate_packaged(info["aumid"])
-            matches=[]
+            launch=dict(application=info,binding=None,requested_new=a["new_window"],
+                        created=False,prelaunch=prior_app)
+            req.setdefault("_launch_targets",[]).append(launch)
+            selected=None
             info.update(pid=child_pid,dispatched=True,window_identified=False,
                         identity_status="launched_unverified",requires_inspection=True)
             for _ in range(30):
@@ -6395,29 +6442,39 @@ def native_call(key,a,req):
                 matches=[]
                 def collect(hwnd,_):
                     try:
-                        if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd):return True
+                        if not launch_window_visible(hwnd) or not win32gui.GetWindowText(hwnd):return True
                         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
                         binding=host.window_identity(hwnd)
-                        owner=binding[3] or binding[1]
-                        actual=Path(owner[2]).resolve()
-                        # The hosted content process is used when window_identity
-                        # resolves a frame host. Names and titles alone are not proof.
-                        if executable and actual!=executable.resolve():return True
-                        if not executable and info["aumid"].casefold() not in window_aumids(hwnd,owner[0]):return True
+                        if not launch_application_matches(info,hwnd,binding):return True
                         matches.append((hwnd,pid,binding))
                     except Exception:pass
                     return True
                 win32gui.EnumWindows(collect,None)
                 fresh=[item for item in matches if item[0] not in before]
-                if len(fresh)==1:matches=fresh;break
-                if not fresh and len(matches)==1 and (matches[0][1]==child_pid or not executable):break
+                foreground=win32gui.GetForegroundWindow()
+                active=[item for item in matches if item[0]==foreground]
+                if len(fresh)==1:
+                    selected=fresh[0]
+                    break
+                if len(fresh)>1:
+                    active_fresh=[item for item in fresh if item[0]==foreground]
+                    if len(active_fresh)==1:selected=active_fresh[0]
+                    break
+                if len(active)==1:
+                    selected=active[0]
+                    if not a["new_window"]:break
                 time.sleep(.2)
-            info.update(pid=child_pid,dispatched=True,window_identified=len(matches)==1,
-                        identity_status="verified" if len(matches)==1 else "launched_unverified",
+            info.update(pid=child_pid,dispatched=True,window_identified=selected is not None,
+                        identity_status="verified" if selected else "launched_unverified",
                         requires_inspection=True)
-            if len(matches)==1:
-                hwnd,pid,binding=matches[0]
-                try:foreground=present_user_window(hwnd,binding)
+            if selected:
+                hwnd,pid,binding=selected
+                host.check_identity(binding)
+                created=hwnd not in before
+                launch.update(binding=binding,created=created)
+                try:
+                    foreground=(win32gui.GetForegroundWindow()==hwnd if a["new_window"] and not created
+                                else present_user_window(hwnd,binding))
                 except Exception as exc:
                     diagnostic("window_presentation_failed",type=type(exc).__name__)
                     foreground=False
@@ -6427,7 +6484,8 @@ def native_call(key,a,req):
                     info.update(window_identified=False,identity_status="launched_unverified")
                     return info
                 info.update(hwnd=hwnd,window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],
-                            observation_target=target,new_window_observed=hwnd not in before,
+                            observation_target=target,new_window_observed=created,
+                            launch_effect="created" if created else "activated_existing",
                             visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info
     if key in {"control_list","control_action","window_capture"}:

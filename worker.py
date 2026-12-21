@@ -5,6 +5,7 @@ import secrets
 import time
 import json
 import sys
+import uuid
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import runtime_yak as rt
@@ -1660,6 +1661,34 @@ def window_focus_observed(data,params):
             data.get("pid")==params.get("pid") and params.get("_expected_process_stamp") is not None and
             data.get("process_stamp")==params.get("_expected_process_stamp") and data.get("foreground") is True)
 
+def launch_evidence_valid(req,observations,evidence):
+    launches=req.get("_launch_targets",[])
+    if not launches:return True
+    cited={str(e) for e in evidence}
+    for launch in launches:
+        binding=launch.get("binding")
+        if not binding or (launch["requested_new"] and not launch["created"]):return False
+        try:presentation_identity(binding, next((r.get("title") for r in req.get("_observed_windows",{}).values()
+                                                 if r.get("binding")==binding),""))
+        except Exception:return False
+        matched=False
+        for row in observations:
+            if row["id"] not in cited or row["failed"] or int(row["id"])<launch.get("step",0):continue
+            try:
+                data=json.loads(row["result"])
+                if not isinstance(data,dict):continue
+                token=data.get("window_target") or data.get("target") or data.get("observation_target")
+                recorded=req.get("_observed_windows",{}).get(token,{}) if isinstance(token,str) else {}
+                if recorded.get("binding")==binding or (
+                    data.get("hwnd",data.get("window_handle"))==binding[0] and
+                    data.get("pid",data.get("window_pid"))==binding[1][0] and
+                    (data.get("process_stamp",data.get("started_us"))==binding[1][1])):
+                    matched=True
+                    break
+            except (ValueError,TypeError,KeyError):continue
+        if not matched:return False
+    return True
+
 def closure_evidence_valid(checks,observations,evidence):
     """Each requested close needs a fresh, identity-bound absence observation."""
     cited={str(e) for e in evidence}
@@ -2222,6 +2251,8 @@ def run_tools(req,choice):
                 closure_ok=closure_evidence_valid(closure_checks,observations,choice["evidence"])
                 blocking_failure=bool(failed) and not (window_proof and quote_ok)
                 blocking_failure=blocking_failure or not closure_ok
+                launch_ok=launch_evidence_valid(req,observations,choice["evidence"]) if complete else True
+                blocking_failure=blocking_failure or not launch_ok
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
                     if index<max_steps-1 and req.get("_repair_verification",0)<2:
@@ -2229,7 +2260,7 @@ def run_tools(req,choice):
                         rt.diagnostic("verification_repair")
                         repair_packet=dict(packet,verification_options=observation_proof_options(observations,last_action),
                             rejected_verification=dict(evidence_valid=bool(valid_evidence),reference_valid=bool(quote_ok),
-                                                       pending=bool(req.get("_verify_next"))))
+                                                       pending=bool(req.get("_verify_next")),launch_identity_valid=launch_ok))
                         retry=agent_json(req,follow+" The completion claim lacks sufficient evidence. Select the exact observation ID and control ref from verification_options when it establishes the goal. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.",repair_packet,next_valid,stream_validate=stream_next)
                         candidate=retry.get("name")
                         if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
@@ -2512,6 +2543,8 @@ def run_tools(req,choice):
             if source.startswith("yak.") and source[4:] in rt.DESKTOP_AGENT_TOOLS:
                 rt.diagnostic("visual_verification",verified=ok,failed=not ok)
         if not failed and (name in ("yak.app_open","yak.app_open_url") or (name=="yak.saved_app" and call["arguments"].get("action")=="open")):
+            if name=="yak.app_open" and req.get("_launch_targets"):
+                req["_launch_targets"][-1]["step"]=index+1
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
@@ -2832,6 +2865,11 @@ def run_tools(req,choice):
         if req.get("linkedWindow"):
             packet["linked_window"]=dict(target="linked",title=req.get("linkedTitle",""),
                                          process=req.get("lastTarget",""))
+        if req.get("_launch_targets"):
+            packet["launch_provenance"]=[dict(requested_new=l["requested_new"],created=l["created"],
+                identified=bool(l.get("binding")),hwnd=l["binding"][0] if l.get("binding") else None)
+                for l in req["_launch_targets"]]
+            packet["launch_instruction"]="Use the identified launch window. An existing activation does not establish creation. Report uncertainty if the requested new window was not established."
         if uncertain:packet["uncertain_action"]=uncertain
         if failed:
             packet["recovery"]=recovery or dict(status="failed",instruction="Inspect the error and choose a different authorized approach. Do not replay an uncertain mutation.")

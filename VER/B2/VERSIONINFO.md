@@ -39,3 +39,9 @@ Desktop navigation remains unverified. A live run reached Explorer but did not c
 Desktop planning now retains concise evidence of inspected window states and control pages across tool history compaction. Structured-only recovery avoids forcing an unavailable visual capture. The model selects the next authorized action using observed progress. Live acceptance remains pending.
 
 The pre-dispatch reconciliation utility records source-backed local termination with an atomic audit entry. Uncertain dispatch remains reserved. The utility requires matching evidence and explicit authorization.
+## Alpha.173 launch identity continuity
+
+Launch provenance distinguishes creation from existing-window activation.
+Target validation prevents substitution during window actions and completion.
+Presentation binding retains its identifier dependency. Physical verification
+remains pending.

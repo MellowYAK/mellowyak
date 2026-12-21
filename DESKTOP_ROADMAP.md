@@ -129,3 +129,8 @@ turns and checks them against the live desktop. Presentation changes record
 native dispatch separately from state verification. Minimized hosted frames
 can be observed without requiring an exposed child. Further changes require
 current application association. Physical verification remains pending.
+## Alpha.173 launch identity continuity
+
+Launches retain prelaunch window inventory and the validated target identity.
+Window actions and completion evidence must remain associated with that target.
+Creation and activation are distinguished. Physical verification remains pending.
