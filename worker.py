@@ -1844,7 +1844,11 @@ def run_tools(req,choice):
     read_history=set()
     read_cache={}
     modal_seen=set()
-    for index in range(20):
+    cached_replans=0
+    # The model-time budget remains authoritative. A larger dispatch ceiling
+    # allows legitimate multi-step work and its observations to finish.
+    max_steps=80
+    for index in range(max_steps):
         rt.check_cancellation()
         if time.monotonic()-started>540:
             break
@@ -1917,6 +1921,11 @@ def run_tools(req,choice):
         if repeated:
             cached=read_cache.get(fingerprint) if observational else None
             if cached:
+                cached_replans+=1
+                if cached_replans>2:
+                    rt.diagnostic("repeat_guard",tool=name)
+                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    return
                 if batch_group is not None:
                     for c in batch_group:
                         c["result"]=json.dumps(dict(outcome="cached",observation=cached["id"],result=cached["result"][:4000])
@@ -2090,6 +2099,7 @@ def run_tools(req,choice):
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
+        obs["elapsed_ms"]=int((time.monotonic()-started)*1000)
         if not failed and name=="yak.browser_open":
             req["_browser_open_url"]=call["arguments"].get("url")
         if not failed and name=="yak.browser_scroll":
@@ -2214,7 +2224,8 @@ def run_tools(req,choice):
         req.pop("_native_pending",None)
         if batch_current is not None:
             limit=12000 if name=="yak.control_list" else 4000
-            batch_current["result"]=json.dumps(dict(observation=obs["id"],outcome=outcome,result=result[:limit]),ensure_ascii=False)
+            batch_current["result"]=json.dumps(dict(observation=obs["id"],outcome=outcome,
+                result=result[:limit],binding=obs.get("binding")),ensure_ascii=False)
             if failed or not rt.is_observation(name):
                 for c in batch_queue:
                     c["result"]=json.dumps(dict(outcome="skipped",reason="state_requires_fresh_observation" if c["valid"] else "invalid_call"))
@@ -2224,6 +2235,7 @@ def run_tools(req,choice):
                 req.setdefault("_native_tool_history",[]).append(batch_group)
                 batch_group=None
         observations.append(obs)
+        cached_replans=0
         if not failed:
             if observational:
                 read_history.add(fingerprint)
@@ -2250,20 +2262,17 @@ def run_tools(req,choice):
                 current={d["hwnd"] for d in dialogs}
                 modal_seen.intersection_update(current)
                 dialog=next((d for d in dialogs if d.get("foreground") and d["hwnd"] not in modal_seen),None)
-                if dialog and rt.visual_context_enabled(req) and req.get("_visual_route") in ("primary","alternate") and index<19:
+                if dialog and rt.visual_context_enabled(req) and req.get("_visual_route") in ("primary","alternate") and index<max_steps-1:
                     modal_seen.add(dialog["hwnd"])
                     choice={"name":"yak.surface_observe"}
                     forced={"target":dialog["target"]}
                     rt.diagnostic("modal_context_observation",selected=True)
                     continue
             except (ValueError,TypeError,KeyError):pass
-        if not failed and index==19 and name in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present"):
-            emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
-            return
         if not failed and name=="yak.surface_observe" and rt.visual_context_enabled(req) and share and req.get("_visual_route") in ("primary","alternate"):
             pending_visual=name
         # Independent reads use the same dispatcher, target and policy.
-        if not failed and index<19:
+        if not failed and index<max_steps-1:
             a=call["arguments"]
             check=None
             if name=="yak.process_stop":
@@ -2439,7 +2448,7 @@ def run_tools(req,choice):
                 rt.save_pending_verification(req,choice["pending_verification"],scope)
                 pending_saved=True
             verification=choice.get("verification")
-            quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and observation_excerpt_matches(verification.get("excerpt"),x["result"]) for x in observations)
+            quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_excerpt_matches(verification.get("excerpt"),x["result"]) for x in observations)
             window_proof=req.get("_verified_window_state")
             if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
                 row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
@@ -2463,7 +2472,7 @@ def run_tools(req,choice):
                 quote_ok=quote_ok and verified_row is not None
             if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                 rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
-                if index<19 and req.get("_repair_verification",0)<2:
+                if index<max_steps-1 and req.get("_repair_verification",0)<2:
                     req["_repair_verification"]=req.get("_repair_verification",0)+1
                     rt.diagnostic("verification_repair")
                     retry=agent_json(req,follow+" The completion claim lacks sufficient evidence. Continue the original objective with a distinct relevant observation or next authorized step. Never replay an uncertain mutation. Report a real blocker if no safe progress is possible.",packet,next_valid,stream_validate=stream_next)
@@ -2477,12 +2486,17 @@ def run_tools(req,choice):
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
+            if complete:
+                evidence_row=next((o for o in observations if o["id"]==str(verification.get("observation"))),None)
+                rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
+                              verified_ms=int((time.monotonic()-started)*1000))
             answer=choice["text"][:12000]
             rt.execution_state(req,"agent","completed" if complete else "clarification",
                                remaining=not complete,definitions=True)
             if pending_saved:answer+="\n"+rt.tr("verification.help")
             if req.get("_visual_unavailable"):answer+="\n"+rt.tr("visual.unavailable")
             emit("answer",answer,reason="completed" if complete else "clarification")
+            if complete:rt.diagnostic("objective_response",duration_ms=int((time.monotonic()-started)*1000))
             return
     emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
 
