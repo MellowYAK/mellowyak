@@ -8396,7 +8396,11 @@ def mcp(req,method,params,emit,read):
     if ask:
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
-            detail=name+"\n"+json.dumps(browser_preview if browser_preview is not None else ssh_plan if ssh_plan is not None else schedule_plan if schedule_plan is not None else args,ensure_ascii=False,indent=2)
+            displayed_preview=browser_preview
+            if name=="yak.window_close" and browser_preview is not None:
+                binding=browser_preview["window_binding"]
+                displayed_preview=dict(arguments=args,window_identity=dict(pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2]))
+            detail=name+"\n"+json.dumps(displayed_preview if displayed_preview is not None else ssh_plan if ssh_plan is not None else schedule_plan if schedule_plan is not None else args,ensure_ascii=False,indent=2)
             if len(detail)>24000:
                 raise ValueError("Review payload too large")
         elif skill_write:

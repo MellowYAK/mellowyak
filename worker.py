@@ -1543,6 +1543,17 @@ def closure_evidence_valid(checks,observations,evidence):
         except (ValueError,TypeError):return False
     return True
 
+def cited_closure_proof(checks,observations,evidence,verification):
+    """Resolve a cited typed absence without requiring a verbatim JSON quote."""
+    if not checks or not isinstance(verification,dict):return False
+    ref=str(verification.get("observation"))
+    if ref not in {str(e) for e in evidence} or not closure_evidence_valid(checks,observations,evidence):return False
+    for handle in checks:
+        row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+                  o.get("closure_handle")==handle),None)
+        if row and row["id"]==ref:return True
+    return False
+
 def cited_window_proof(observations,proof,evidence):
     """Accept a later cited readback of the same verified window state."""
     if not proof:return None
@@ -1993,6 +2004,9 @@ def run_tools(req,choice):
                     pending_saved=True
                 verification=choice.get("verification")
                 quote_ok=isinstance(verification,dict) and str(verification.get("observation")) in [str(e) for e in choice["evidence"]] and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
+                if cited_closure_proof(closure_checks,observations,choice["evidence"],verification):
+                    quote_ok=True
+                    verification=dict(verification,typed_proof="window_absence")
                 window_proof=req.get("_verified_window_state")
                 if window_proof:
                     matched=cited_window_proof(observations,window_proof,choice["evidence"])

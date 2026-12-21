@@ -36,6 +36,9 @@ class ContextBudgetTests(unittest.TestCase):
         wrong["result"]=json.dumps(dict(identity,pid=99,state="absent",authority="win32_iswindow"))
         self.assertFalse(worker.closure_evidence_valid(checks,[wrong],["4"]))
         self.assertFalse(worker.closure_evidence_valid(checks,[status(),dict(status("present"),id="5")],["4","5"]))
+        self.assertTrue(worker.cited_closure_proof(checks,[status()],["4"],dict(observation="4",excerpt="paraphrase")))
+        self.assertFalse(worker.cited_closure_proof(checks,[status()],["4"],dict(observation="3")))
+        self.assertFalse(worker.cited_closure_proof(checks,[status("unknown")],["4"],dict(observation="4")))
         second={8:dict(action=5,identity=dict(hwnd=8,pid=13,process_stamp=35,window_class="Other"))}
         self.assertFalse(worker.closure_evidence_valid({**checks,**second},[status()],["4"]))
 
