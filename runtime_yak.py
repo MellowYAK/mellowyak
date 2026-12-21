@@ -5418,7 +5418,7 @@ def system_action(key,a,req=None):
                 all(e.get(k)==v for k,v in window_entity_identity(binding).items()) and e.get("title")==a["title"][:120] for e in fresh):
             raise NativeExecutionError("target_unavailable","focus_prepare")
         focused=present_user_window(h,binding)
-        return dict(focused=focused,hwnd=h,requires_inspection=not focused)
+        return dict(focused=focused,hwnd=h,pid=binding[1][0],started_us=binding[1][1],requires_inspection=not focused)
     if key=="window_close":
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):

@@ -1522,6 +1522,11 @@ def observation_reference_matches(verification, row):
                    for item in data.get("items",[]))
     except (ValueError,TypeError,AttributeError):return False
 
+def window_focus_observed(data,params):
+    return (isinstance(data,dict) and data.get("window_handle")==params.get("_expected_hwnd") and
+            data.get("pid")==params.get("pid") and params.get("_expected_started_us") is not None and
+            data.get("started_us")==params.get("_expected_started_us") and data.get("foreground") is True)
+
 def observation_binding(req, name, arguments, result):
     """Identify the evidence dependencies without storing private content."""
     import hashlib
@@ -1937,7 +1942,7 @@ def run_tools(req,choice):
                 window_proof=req.get("_verified_window_state")
                 if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
                     row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
-                    if row and row["tool"]=="yak.target_window_observe":
+                    if row and row["tool"]=="yak.target_window_observe" and row.get("binding",{}).get("current",True):
                         try:
                             state=json.loads(row["result"])
                             if state.get("hwnd")==window_proof[1] and (state.get("foreground") is True or state.get("minimized") is True):
@@ -2190,7 +2195,10 @@ def run_tools(req,choice):
                         req["_verify_next"]=False
                         req["_verified_window_state"]=(str(index+1),params.get("_expected_hwnd"))
                 elif source=="yak.window_focus":
-                    ok=ok and isinstance(data,dict) and data.get("window_handle")==params.get("_expected_hwnd")
+                    ok=ok and window_focus_observed(data,params)
+                    if ok:
+                        req["_verify_next"]=False
+                        req["_verified_window_state"]=(str(index+1),params.get("_expected_hwnd"))
                 elif source=="yak.pointer_move":
                     ok=ok and isinstance(data,dict) and data.get("cursor_screen")==params.get("_expected_cursor")
                 if source=="yak.process_stop":
@@ -2450,7 +2458,7 @@ def run_tools(req,choice):
                 check=("yak.service_bundle_status",{"target":a.get("target","standard"),"bundle":a["bundle"]})
             elif name=="yak.window_focus":
                 check=("yak.target_window_observe",{"target":"foreground"})
-                a=dict(a,_expected_hwnd=a["handle"])
+                a=dict(a,_expected_hwnd=a["handle"],_expected_started_us=(req.get("_native_receipt") or {}).get("started_us"))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
                     (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
                 # The dispatcher already returned a fresh, scoped state delta.

@@ -73,6 +73,14 @@ class ContextBudgetTests(unittest.TestCase):
         self.assertFalse(rt.retained_window_matches(recycled,entities))
         self.assertTrue(rt.retained_window_matches((12,binding[1],binding[2],()),entities))
 
+    def test_focus_proof_requires_same_process_and_foreground(self):
+        import worker
+        expected=dict(_expected_hwnd=10,pid=20,_expected_started_us=30)
+        observed=dict(window_handle=10,pid=20,started_us=30,foreground=True)
+        self.assertTrue(worker.window_focus_observed(observed,expected))
+        for change in (dict(foreground=False),dict(window_handle=11),dict(pid=21),dict(started_us=31)):
+            self.assertFalse(worker.window_focus_observed(dict(observed,**change),expected))
+
     def config(self):
         cfg=dict(run="run1",cell="cell1",model="test/model",route="test",
                  context_tokens=1000,output_tokens=100,prompt_usd_per_million=1,
