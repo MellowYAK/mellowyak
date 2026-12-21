@@ -1696,7 +1696,7 @@ def observation_recovery(name,args,req,error):
         return dict(status="ambiguous",dispatch_attempted=False,next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended window using its returned window target. Control refs are not window targets.")
     category=getattr(error,"category","")
-    if name=="yak.control_action" and category=="target_unavailable" and args.get("target"):
+    if name in ("yak.control_action","yak.window_new_document") and category=="target_unavailable" and args.get("target") and getattr(error,"stage","") in ("focus_prepare","native_preview"):
         return dict(status="control_unavailable",dispatch_attempted=False,
                     next_observation=dict(name="yak.control_list",arguments={"target":args["target"]}),
                     instruction="The control is no longer available. Inspect the current controls and select a fresh reference. Do not repeat the stale input.")

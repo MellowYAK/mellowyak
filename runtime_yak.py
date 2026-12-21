@@ -2565,7 +2565,7 @@ EXTRA={
  "conversation_history":("read","List recent user turns with source IDs for this conversation.","offset:i"),
  "tools_enable":("read","Prioritize matching tool groups for this task without changing access.","groups*:a"),
  "session_status":("read","Report interactive input availability and monitor geometry.",""),
- "window_new_document":("system","Create one tab using an observed button and verify text in a new empty edit.","target* button* text*"),
+ "window_new_document":("system","Create one tab using the fresh control_list button ref and verify text in a new empty edit.","target* button* text*"),
  "window_save_as":("system","Save the linked document through its menus to a new text file. Supply an absolute path or legacy folder and filename. Never overwrite.","target* path folder filename"),
  "desktop_shortcut":("system","Create or inspect a named user Desktop shortcut. Never overwrite.","action* name* target arguments working_directory"),
  "browser_extensions":("system","Inspect managed browser extension workers or manage local reviewed MV3 bundles for next startup.","action* path id"),
@@ -2906,24 +2906,50 @@ def shortcut(a):
 def new_document(a,req):
     import __main__ as host
     from pywinauto import Desktop
+    require_desktop_input(req)
     target=host.resolve_target(req,a["target"])
     if not target:raise ValueError("Target")
     host.check_identity(target[4])
     window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
     def edits():
         return {tuple(e.element_info.runtime_id):e for e in window.descendants() if e.element_info.control_type in ("Document","Edit") and e.is_visible() and not e.element_info.element.CurrentIsPassword}
+    def selected_tabs():
+        found=set()
+        for tab in window.descendants(control_type="TabItem"):
+            try:
+                if tab.iface_selection_item.CurrentIsSelected:found.add(tuple(tab.element_info.runtime_id))
+            except Exception:pass
+        return found
     old=edits()
-    buttons=[b for b in window.descendants(control_type="Button") if b.window_text()==a["button"] and b.is_enabled() and b.is_visible()]
-    if len(buttons)!=1:raise ValueError("Button")
+    tabs=selected_tabs()
+    ref=a["button"]
+    # Retain the older exact-label form only when it uniquely identifies a
+    # freshly observed button. Opaque references never fall back to labels.
+    import re
+    try:
+        if not re.fullmatch(r"[0-9a-f]{24}",ref):
+            page=ui_action("control_list",dict(target=a["target"],query=ref,limit=20),req)
+            matches=[r for r in page["items"] if r["role"]=="Button" and r["label"]==ref]
+            if page["next_offset"] is not None or len(matches)!=1:raise ValueError("Button label ambiguous or unavailable")
+            ref=matches[0]["ref"]
+        button,binding,row=ui_action("control_resolve",dict(target=a["target"],ref=ref),req)
+        if row["role"]!="Button":raise ValueError("Button role")
+    except ValueError as exc:
+        raise NativeExecutionError("target_unavailable","focus_prepare") from exc
     host.check_identity(target[4])
-    buttons[0].invoke()
+    activate_observed_control(button,binding,req)
     for _ in range(20):
+        check_cancellation()
         time.sleep(.1)
         host.check_identity(target[4])
-        fresh=[e for k,e in edits().items() if k not in old]
+        current=edits()
+        fresh=[e for k,e in current.items() if k not in old]
+        if not fresh and tabs and selected_tabs()!=tabs:
+            fresh=[e for e in current.values() if host.read_control(e,2001) in ("","\r\n","\n")]
         if len(fresh)==1:
             item=fresh[0]
-            if host.read_control(item,2001) not in ("","\r\n","\n"):raise ValueError("Not empty")
+            if host.read_control(item,2001) not in ("","\r\n","\n"):
+                return dict(tab_requested=True,verified=False,requires_inspection=True)
             fill_observed_control(item,target[4],a["text"],req)
             host.check_identity(target[4])
             verified=host.read_control(item,2001) in (a["text"],a["text"]+"\n",a["text"]+"\r\n")
@@ -5473,7 +5499,7 @@ def ui_action(key,a,req):
         return hashlib.sha256(json.dumps(state,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:16]
     inspection_started=time.monotonic()
     refs=req.setdefault("_uia_control_refs",{})
-    saved=refs.get(a.get("ref")) if key in ("control_action","control_preview") else None
+    saved=refs.get(a.get("ref")) if key in ("control_action","control_preview","control_resolve") else None
     valid,rows=None,None
     fast_ref=False
     if saved and saved[2]==binding:
@@ -5575,6 +5601,7 @@ def ui_action(key,a,req):
         raise PermissionError("Protected control")
     if not row["enabled"] or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","focus_prepare")
+    if key=="control_resolve":return item,binding,row
     op=a["operation"]
     role=row["role"]
     host.check_identity(binding)
