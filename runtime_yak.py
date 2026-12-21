@@ -5605,8 +5605,17 @@ def extra_call(key,a,req):
                                                      (x1-l)*10000//(r-l),(y1-t)*10000//(b-t)])
                     controls.append(item)
                 fresh,fresh_binding=surface(a,req)
-                if fresh_binding!=binding or fresh["frame"]!=result["frame"] or fresh["focus"]!=result["focus"]:
+                binding_diff=fresh_binding!=binding
+                frame_hash_diff=fresh["frame"]!=result["frame"]
+                focus_diff=fresh["focus"]!=result["focus"]
+                if binding_diff or frame_hash_diff or focus_diff:
+                    diagnostic("surface_observe_cleared",reason="frame_or_binding_or_focus_mismatch",
+                               raw_tree_count=len(page["items"]),kept_before_mismatch=len(controls),
+                               frame_hash_diff=frame_hash_diff,binding_diff=binding_diff,focus_diff=focus_diff)
                     controls=[]
+                elif not controls:
+                    diagnostic("surface_observe_cleared",reason="no_eligible_bounded_rectangles",
+                               raw_tree_count=len(page["items"]))
                 record["control_refs"]={item["ref"] for item in controls}
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
                               controls_complete=False,control_window_target=result["target"])
@@ -6481,7 +6490,8 @@ def ui_action(key,a,req):
         raise NativeActionRejected("operation_unavailable")
     if fast_ref:
         diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
-    for _ in range(8):
+    read_unavailable_count=content_mismatch_count=0
+    for attempt in range(8):
         time.sleep(.15)
         # Invoking a control may legitimately destroy its owning window.
         # Record the original identity for an independent absence observation.
@@ -6501,8 +6511,19 @@ def ui_action(key,a,req):
                             changes=changes[:8],more_changes=max(0,len(changes)-8))
         elif op in ("fill","replace","append"):
             actual=host.read_control(item,2001)
-            if isinstance(actual,str) and actual.replace("\r\n","\n").rstrip("\n")==expected.replace("\r\n","\n").rstrip("\n"):
+            if actual is None:
+                read_unavailable_count+=1
+                diagnostic("fill_verify",attempt=attempt+1,outcome="read_unavailable")
+            elif isinstance(actual,str) and actual.replace("\r\n","\n").rstrip("\n")==expected.replace("\r\n","\n").rstrip("\n"):
+                diagnostic("fill_verify_summary",attempts=attempt+1,final_outcome="verified",
+                           read_unavailable_count=read_unavailable_count,content_mismatch_count=content_mismatch_count,
+                           wrapper_present=item is not None)
                 return dict(verified=True,characters=len(expected))
+            elif isinstance(actual,str):
+                content_mismatch_count+=1
+                diagnostic("fill_verify",attempt=attempt+1,outcome="content_mismatch",
+                           expected_length=len(expected.replace("\r\n","\n").rstrip("\n")),
+                           actual_length=len(actual.replace("\r\n","\n").rstrip("\n")))
         elif op=="select":
             if item.iface_selection_item.CurrentIsSelected:
                 return dict(verified=True,selected=True)
@@ -6514,6 +6535,10 @@ def ui_action(key,a,req):
                 return dict(verified=True,expanded=op=="expand")
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
             return dict(verified=True,position=scroll.CurrentVerticalScrollPercent)
+    if op in ("fill","replace","append"):
+        diagnostic("fill_verify_summary",attempts=8,final_outcome="unverified",
+                   read_unavailable_count=read_unavailable_count,content_mismatch_count=content_mismatch_count,
+                   wrapper_present=item is not None)
     result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
     if op=="invoke":
         result.update(state_before=state_digest(rows),state_after=state_digest(after),changed=False)

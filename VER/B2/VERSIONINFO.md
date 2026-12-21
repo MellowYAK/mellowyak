@@ -167,3 +167,10 @@ Clarify dispatched but unverified actions and the use of fresh scoped visual
 evidence for objective completion. Record whether scoped frames match a
 previously delivered frame. Existing identity, permission, uncertainty and
 completion safeguards remain active. Physical verification remains pending.
+
+## Alpha.173 scoped UI diagnostics
+
+Record why scoped control observations are cleared and why text readback
+remains unverified. Diagnostics contain counts, lengths and state flags only.
+Existing frame, identity, permission and verification checks remain unchanged.
+Physical verification remains pending.
