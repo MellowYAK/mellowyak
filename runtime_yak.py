@@ -863,17 +863,21 @@ def related_notes(req):
     with db() as c:
         index_evidence(c)
         if req.get("provider") and not req.get("shareResults"):return []
-        rows=c.execute("SELECT m.id,m.goal,m.answer,m.stamp,s.origin,s.port FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC").fetchall()
+        rows=c.execute("SELECT m.id,m.goal,m.answer,m.stamp,s.origin,s.port,m.origin FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC").fetchall()
     query=recall_keys(req.get("goal",""))
     ranked=[]
-    for ident,title,value,stamp,has_source,port in rows:
+    for ident,title,value,stamp,has_source,port,origin in rows:
+        # Automatically indexed execution sequences and listener snapshots are
+        # historical evidence. They must be obtained through current task tools.
+        if (origin or "").startswith(("steps:","port:")):
+            continue
         matches=query & recall_keys(title+" "+value[:300])
         score=sum(1 if w.startswith("~") else 3 for w in matches)
         if score<2 and not any(len(w)>=4 for w in matches):continue
         if len(matches)==1 and not any(len(w)>=4 or w.isdigit() for w in matches):continue
         ranked.append((score,stamp,title,value,ident,has_source,port))
     result=[dict(kind="historical_reference",authorization=False,requires_fresh_lookup=True,
-                 data=dict(id=i,label=t[:200],note=v if len(v)<=600 else v[:300]+" … "+v[-300:],stamp=s,can_check_web=bool(port),has_source=src is not None)) for _,s,t,v,i,src,port in sorted(ranked,reverse=True)[:3]]
+                 data=dict(id=i,scope="saved_information",label=t[:200],note=v if len(v)<=600 else v[:300]+" … "+v[-300:],stamp=s,can_check_web=bool(port),has_source=src is not None)) for _,s,t,v,i,src,port in sorted(ranked,reverse=True)[:3]]
     if result:req["_recent_tools"]=list(dict.fromkeys(req.get("_recent_tools",[])+["yak.saved_app","yak.port_list","yak.saved_web_open"]))
     diagnostic("memory_lookup",matches=len(result))
     return result
@@ -927,7 +931,8 @@ def session_context(req):
             if kind=="terminal" and isinstance(record,dict) and record.get("kind") in (
                 "blocked","unknown","changed","repeat","readonly","providerError","error",
                 "limit","dependency","chooseWindow","catalogError"):
-                record={"kind":record["kind"],"reason":record.get("reason") or "prior_incomplete"}
+                record={"kind":record["kind"],"reason":record.get("reason") or "prior_incomplete",
+                        "outcome":record.get("outcome")}
             if kind=="task_state" and isinstance(record,dict):
                 # Keep the objective and machine state. Clarification text is a
                 # question for the user, and evidence may repeat UI instructions.
@@ -1482,9 +1487,15 @@ def intent_hint(req):
 
 
 def goal_context(req):
-    """Keep original data authoritative; the interpretation is only a planning hint."""
+    """Separate dialogue, operational evidence and saved information for planning."""
     hint=intent_hint(req)
-    return {"original":req["goal"],"interpretation_hint":hint,"active_conversation":session_context(req)}
+    context=session_context(req)
+    conversation=[x for x in context if x.get("kind") in ("user","user_quote") or
+                  (x.get("kind")=="terminal" and x.get("data",{}).get("kind") in ("answer","utility","launch"))]
+    notes=[x for x in context if x.get("kind")=="historical_reference"]
+    operational=[x for x in context if x not in conversation and x not in notes]
+    return {"original":req["goal"],"interpretation_hint":hint,
+            "active_conversation":conversation,"operational_state":operational,"historical_notes":notes}
 
 
 def screenshot(hwnd):

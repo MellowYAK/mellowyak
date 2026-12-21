@@ -1,6 +1,6 @@
 ## Alpha.173 context isolation
 
-M1-B remains in progress. Planning context separates incomplete outcomes from human review instructions. Live verification of recovery and contextual follow-ups remains pending.
+M1 remains in progress. Planning context separates dialogue, operational outcomes and saved information. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval. Live verification of recovery and contextual follow-ups remains pending.
 
 ## Alpha.173 execution reliability
 

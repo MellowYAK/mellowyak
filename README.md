@@ -1,6 +1,6 @@
 ## Alpha.173 conversation context
 
-Planning retains user turns and structured outcomes while excluding human review instructions from incomplete terminal messages.
+Planning separates dialogue, operational evidence and saved information. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability
 

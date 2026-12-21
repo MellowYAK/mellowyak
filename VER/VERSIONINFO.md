@@ -1,6 +1,6 @@
 ## Alpha.173 conversation context
 
-Incomplete terminal messages retain their outcome and reason in planning context. Task state retains structured progress. User turns and authorization guards remain available.
+Planning separates dialogue, operational evidence and saved information. Terminal records retain structured outcomes and review identity. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability
 
