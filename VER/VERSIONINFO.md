@@ -1067,3 +1067,11 @@ Record why scoped control observations are cleared and why text readback
 remains unverified. Diagnostics contain counts, lengths and state flags only.
 Existing frame, identity, permission and verification checks remain unchanged.
 Physical verification remains pending.
+
+## Alpha.173 scoped control observations
+
+Retain read-only control observations across pixel-only changes when window
+identity, focus, geometry and capture regions remain stable. Return the
+current scoped frame and retain existing input validation. Text verification
+diagnostics record character classes and positions without text content.
+Physical verification remains pending.

@@ -5604,18 +5604,28 @@ def extra_call(key,a,req):
                     item=dict(item,bounds_normalized=[(x0-l)*10000//(r-l),(y0-t)*10000//(b-t),
                                                      (x1-l)*10000//(r-l),(y1-t)*10000//(b-t)])
                     controls.append(item)
-                fresh,fresh_binding=surface(a,req)
+                fresh,fresh_binding=surface(dict(target=result["target"]),req,True)
                 binding_diff=fresh_binding!=binding
                 frame_hash_diff=fresh["frame"]!=result["frame"]
                 focus_diff=fresh["focus"]!=result["focus"]
-                if binding_diff or frame_hash_diff or focus_diff:
+                geometry_diff=(fresh["rect"]!=result["rect"] or fresh["window_rect"]!=result["window_rect"]
+                    or fresh["dpi"]!=result["dpi"] or fresh["capture"]["displays"]!=result["capture"]["displays"]
+                    or fresh["masked_regions"]!=result["masked_regions"])
+                if binding_diff or focus_diff or geometry_diff:
                     diagnostic("surface_observe_cleared",reason="frame_or_binding_or_focus_mismatch",
                                raw_tree_count=len(page["items"]),kept_before_mismatch=len(controls),
-                               frame_hash_diff=frame_hash_diff,binding_diff=binding_diff,focus_diff=focus_diff)
+                               frame_hash_diff=frame_hash_diff,binding_diff=binding_diff,focus_diff=focus_diff,
+                               geometry_diff=geometry_diff)
                     controls=[]
-                elif not controls:
-                    diagnostic("surface_observe_cleared",reason="no_eligible_bounded_rectangles",
-                               raw_tree_count=len(page["items"]))
+                else:
+                    if frame_hash_diff:
+                        diagnostic("surface_observe_kept_after_pixel_diff",raw_tree_count=len(page["items"]),
+                                   kept=len(controls))
+                    elif not controls:
+                        diagnostic("surface_observe_cleared",reason="no_eligible_bounded_rectangles",
+                                   raw_tree_count=len(page["items"]))
+                    result=fresh
+                    record=req["_surface_observations"][result["frame"]]
                 record["control_refs"]={item["ref"] for item in controls}
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
                               controls_complete=False,control_window_target=result["target"])
@@ -6521,9 +6531,23 @@ def ui_action(key,a,req):
                 return dict(verified=True,characters=len(expected))
             elif isinstance(actual,str):
                 content_mismatch_count+=1
+                import unicodedata
+                def char_class(ch):
+                    if ch=="\n":return "lf"
+                    if ch=="\r":return "cr"
+                    if ch=="\t":return "tab"
+                    if ch.isspace():return "space"
+                    if ch.isalpha():return "letter"
+                    if ch.isdigit():return "digit"
+                    if unicodedata.category(ch).startswith("P"):return "punct"
+                    return "other"
+                exp_norm=expected.replace("\r\n","\n").rstrip("\n")
+                act_norm=actual.replace("\r\n","\n").rstrip("\n")
+                idx=next((i for i,(a,b) in enumerate(zip(exp_norm,act_norm)) if a!=b),min(len(exp_norm),len(act_norm)))
                 diagnostic("fill_verify",attempt=attempt+1,outcome="content_mismatch",
-                           expected_length=len(expected.replace("\r\n","\n").rstrip("\n")),
-                           actual_length=len(actual.replace("\r\n","\n").rstrip("\n")))
+                           expected_length=len(exp_norm),actual_length=len(act_norm),first_diff_index=idx,
+                           expected_class=char_class(exp_norm[idx]) if idx<len(exp_norm) else "end_of_string",
+                           actual_class=char_class(act_norm[idx]) if idx<len(act_norm) else "end_of_string")
         elif op=="select":
             if item.iface_selection_item.CurrentIsSelected:
                 return dict(verified=True,selected=True)
