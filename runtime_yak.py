@@ -1061,11 +1061,11 @@ def window_entity_identity(binding):
                 hosted_pid=hosted[0] if hosted else None,hosted_process_stamp=hosted[1] if hosted else None)
 
 
-def retained_window_matches(binding,entities,title=None):
+def retained_window_matches(binding,entities):
     current=window_entity_identity(binding)
     candidates=[e for e in entities if e.get("hwnd")==current["hwnd"]]
-    return not candidates or any(e.get("provenance")!="confirmed_absent" and all(e.get(k)==v for k,v in current.items()) and
-                                 (title is None or e.get("title")==title[:120]) for e in candidates)
+    return not candidates or any(e.get("provenance")!="confirmed_absent" and all(e.get(k)==v for k,v in current.items())
+                                 for e in candidates)
 
 def retained_absent_window(req,handle):
     return next((e for e in (req or {}).get("_operational_entities",[]) if
@@ -6002,7 +6002,7 @@ def system_action(key,a,req=None):
         guard_launch_target(req,h,binding)
         retained=(req or {}).get("_operational_entities",[])
         fresh=(req or {}).get("_fresh_window_identities",[])
-        if not retained_window_matches(binding,retained,a["title"]) and not any(
+        if not retained_window_matches(binding,retained) and not any(
                 all(e.get(k)==v for k,v in window_entity_identity(binding).items()) and e.get("title")==a["title"][:120] for e in fresh):
             raise NativeExecutionError("target_unavailable","focus_prepare")
         focused=present_user_window(h,binding)

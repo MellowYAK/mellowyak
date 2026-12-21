@@ -288,8 +288,9 @@ def retained_presentation_targets(req):
             current=rt.window_entity_identity(binding)
             if not all(entity.get(k)==v for k,v in current.items()):continue
             state=presentation_identity(binding,entity.get("title"))
-            token=bind_presentation_window(binding,req,entity.get("title"))
-            result.append(dict(target=token,title=entity.get("title"),**state))
+            title=win32gui.GetWindowText(hwnd)
+            token=bind_presentation_window(binding,req,title)
+            result.append(dict(target=token,title=title,**state))
         except Exception as exc:
             rt.check_cancellation()
             rt.diagnostic("retained_window_unavailable",type=type(exc).__name__)
