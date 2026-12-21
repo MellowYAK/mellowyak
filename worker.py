@@ -1524,8 +1524,8 @@ def observation_reference_matches(verification, row):
 
 def window_focus_observed(data,params):
     return (isinstance(data,dict) and data.get("window_handle")==params.get("_expected_hwnd") and
-            data.get("pid")==params.get("pid") and params.get("_expected_started_us") is not None and
-            data.get("started_us")==params.get("_expected_started_us") and data.get("foreground") is True)
+            data.get("pid")==params.get("pid") and params.get("_expected_process_stamp") is not None and
+            data.get("process_stamp")==params.get("_expected_process_stamp") and data.get("foreground") is True)
 
 def observation_binding(req, name, arguments, result):
     """Identify the evidence dependencies without storing private content."""
@@ -2458,7 +2458,7 @@ def run_tools(req,choice):
                 check=("yak.service_bundle_status",{"target":a.get("target","standard"),"bundle":a["bundle"]})
             elif name=="yak.window_focus":
                 check=("yak.target_window_observe",{"target":"foreground"})
-                a=dict(a,_expected_hwnd=a["handle"],_expected_started_us=(req.get("_native_receipt") or {}).get("started_us"))
+                a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
                     (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
                 # The dispatcher already returned a fresh, scoped state delta.

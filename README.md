@@ -998,3 +998,5 @@ Alpha.173 experimental text validation accepts native assistant tool calls with 
 Alpha.173 retains bounded, conversation-scoped identities for selected windows. The planner receives provenance and requires fresh validation before using retained identities. Changed process, class or title requires a fresh observation. Window references grant no permission to act.
 
 Alpha.173 verifies window focus against the observed handle, process creation identity and foreground state. A verified focus observation can support completion when the model cites it, even when its quoted JSON formatting differs.
+
+Alpha.173 uses the same Windows process creation stamp on both sides of focus verification. Earlier window records are normalized when read.

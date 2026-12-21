@@ -898,7 +898,11 @@ def recent_window_entities(conv,current_turn):
     for turn,stamp,payload in rows:
         try:
             item=json.loads(payload)
-            identity=(item["hwnd"],item["pid"],item["started_us"],item["class"])
+            # Earlier alpha records used the Windows FILETIME under this name.
+            if "process_stamp" not in item and item.get("started_us",0)>10**17:
+                item["process_stamp"]=item.pop("started_us")
+                item["hosted_process_stamp"]=item.pop("hosted_started_us",None)
+            identity=(item["hwnd"],item["pid"],item["process_stamp"],item["class"])
             if identity in seen:
                 if item.get("provenance")=="opened_this_turn":
                     seen[identity].update(provenance="opened_this_turn",origin_turn=turn,origin_action=item.get("action"))
@@ -916,9 +920,9 @@ def window_entity_identity(binding):
     import hashlib
     hwnd,owner,cls,hosted=binding
     process=hosted or owner
-    return dict(hwnd=hwnd,pid=owner[0],started_us=owner[1],**{"class":cls},
+    return dict(hwnd=hwnd,pid=owner[0],process_stamp=owner[1],**{"class":cls},
                 app=Path(process[2]).stem,app_id=hashlib.sha256(process[2].casefold().encode()).hexdigest(),
-                hosted_pid=hosted[0] if hosted else None,hosted_started_us=hosted[1] if hosted else None)
+                hosted_pid=hosted[0] if hosted else None,hosted_process_stamp=hosted[1] if hosted else None)
 
 
 def retained_window_matches(binding,entities,title=None):
@@ -3440,7 +3444,7 @@ def target_window_observe(a,req):
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
     linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
-    result=dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
+    result=dict(target=token,hwnd=hwnd,title=win32gui.GetWindowText(hwnd)[:200],window_handle=int(hwnd),window_class=win32gui.GetClassName(hwnd)[:100],pid=pid,started_us=identity(pid)["started_us"],process_stamp=binding[1][1],rect=list(win32gui.GetWindowRect(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),maximized=bool(window_is_maximized(hwnd)),owner_handles=[int(owner[0]) for owner in owners],owned_by_linked_window=bool(linked),relationship_is_authorization=False,expires_seconds=120,requires_inspection=True)
     if not win32gui.IsWindowEnabled(hwnd):
         try:
             popup=host.modal_blocker(req,binding)
@@ -5418,7 +5422,7 @@ def system_action(key,a,req=None):
                 all(e.get(k)==v for k,v in window_entity_identity(binding).items()) and e.get("title")==a["title"][:120] for e in fresh):
             raise NativeExecutionError("target_unavailable","focus_prepare")
         focused=present_user_window(h,binding)
-        return dict(focused=focused,hwnd=h,pid=binding[1][0],started_us=binding[1][1],requires_inspection=not focused)
+        return dict(focused=focused,hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],requires_inspection=not focused)
     if key=="window_close":
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):
