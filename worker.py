@@ -1871,6 +1871,16 @@ Use a single action. Coordinates are absolute in the Qwen2.5-VL smart-resized im
             rt.diagnostic("native_protocol_rejected",type=type(exc).__name__)
             return dict(text="The computer-use model returned an unsupported action. The requested outcome remains unverified.",
                         status="incomplete",evidence=[])
+    if rt.tars_computer_use_protocol(req) and not visual and packet.get("tool_contracts"):
+        # Window discovery and activation precede the first authorized image.
+        # Expose only existing discovery primitives until a scoped frame exists.
+        packet=dict(packet,tool_contracts=[c for c in packet["tool_contracts"] if c["name"]!="yak.surface_input"])
+        prompt="""Select one registered Yak window discovery or activation action using the supplied
+tool_contracts and observed references. Return one JSON object with name and arguments.
+For an app use its discovery_ref from app_find when selecting app_open. A surface
+input requires a delivered image and cannot be selected in this phase. Preserve
+the original goal and unrelated windows. If the goal is impossible, return a
+JSON object with text, status incomplete, and evidence. Do not invent references."""
     if rt.experiment_text_only():
         if req.get("_desktop_context_ready") or visual or req.get("_route_hint") in ("open","desktop_open","desktop"):
             packet=dict(packet,visual_inference=dict(available=False,reason="text_only_request"))
@@ -3093,7 +3103,7 @@ def run_tools(req,choice):
                     packet["visual_unchanged"]=True
                 else:
                     visual=observed_visual(req,result,pending_visual) if scoped_visual else visual_checkpoint(req,pending_visual)
-                    if frame_id:req["_sent_visual_frames"].add(frame_id)
+                    if frame_id:req.setdefault("_sent_visual_frames",set()).add(frame_id)
                     rt.diagnostic("visual_checkpoint",scope=visual["capture"]["scope"],failed=False)
             except Exception as exc:
                 visual=None

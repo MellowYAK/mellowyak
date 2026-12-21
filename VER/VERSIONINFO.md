@@ -986,3 +986,9 @@ Coordinates follow the Qwen2.5-VL smart-resize convention. Native actions
 are parsed without executing model-generated code. Physical verification
 remains pending.
 
+## Alpha.173 UI-TARS native protocol integration
+
+Fixed direct visual delivery tracking initialization after a successful
+scoped image encoding. Adapted the documented V1.5 action and coordinate
+formats to the existing guarded input path. Physical verification is pending.
+

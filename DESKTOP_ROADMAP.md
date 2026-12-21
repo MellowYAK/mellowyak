@@ -205,3 +205,10 @@ window input path. OpenRouter lists the checkpoint through Parasail.
 The model's native drag specifies two endpoints. Physical acceptance
 remains open until the built application is evaluated.
 
+## UI-TARS native protocol integration
+
+The confirmed visual delivery failure was an uninitialized
+`_sent_visual_frames` set on the direct path. The integration initializes
+it before recording a frame and uses the documented V1.5 action contract.
+Physical verification remains open. No release milestone is accepted.
+

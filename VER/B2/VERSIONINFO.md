@@ -124,3 +124,8 @@ is pending.
 The selected UI-TARS profile uses a native action parser and existing
 window-bound input safeguards. Physical verification remains pending.
 
+## Alpha.173 UI-TARS integration
+
+The direct visual profile uses the V1.5 action contract and existing
+window-bound input authority. Physical verification is pending.
+
