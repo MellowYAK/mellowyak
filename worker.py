@@ -1477,6 +1477,19 @@ def observation_excerpt_matches(excerpt, result):
         return False
     if excerpt in result:
         return True
+    # Tool results are JSON. A model may cite the exact decoded text of a
+    # value, including newlines or quotes that JSON necessarily escapes.
+    # Match only actual string values, preserving their contents verbatim.
+    try:
+        decoded=json.loads(result)
+    except (ValueError,TypeError):
+        decoded=None
+    def contains_value(value):
+        if isinstance(value,str):return excerpt in value
+        if isinstance(value,dict):return any(contains_value(v) for v in value.values())
+        if isinstance(value,list):return any(contains_value(v) for v in value)
+        return False
+    if contains_value(decoded):return True
     candidate = excerpt.strip()
     parsed = None
     for _ in range(3):

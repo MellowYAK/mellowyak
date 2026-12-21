@@ -754,7 +754,10 @@ sealed partial class Yak : Window {
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndPlanning();HostLog("finish_"+next.ToString());
         if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
-        EndChat(null); EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
+        // Halt and failure already carry a specific terminal message. Leave
+        // the pending block for the status handler below to display it.
+        if(next!=Mood.Halt && next!=Mood.Sigh)EndChat(null);
+        EndTracking(); reviewToken=null; deadline.Stop(); pending=null; var p=child; child=null;
         if(p!=null && coreReady && (next==Mood.Happy || next==Mood.Rest)){
             warmCore=p;warmPython=p.StartInfo.FileName;
         }else if(p!=null) try {
