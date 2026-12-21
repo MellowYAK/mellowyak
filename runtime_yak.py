@@ -300,6 +300,7 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
     # Only fixed categories are exported. Exception messages can contain paths
     # or user text and must never enter the support timeline.
     known={"App changed":"application_changed","Target":"target_unavailable",
+           "new_window_unavailable_existing_instance":"new_window_unavailable_existing_instance",
            "Window observation expired":"observation_changed",
            "Ambiguous target":"target_unavailable","Page":"invalid_page",
            "Unsupported capture":"capture_unavailable","Stale frame":"frame_changed",
@@ -1353,7 +1354,7 @@ def support_zip(conv,path):
     technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
     flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery native_invocation native_rejection pre_dispatch operation_unavailable started returned uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
-    allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required".split())
+    allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required new_window_unavailable_existing_instance".split())
     technical.update("pending_effect_count pending_input_count".split())
     flags.update("observation_allowed retry_same_action".split())
     allowed.update("visual_payload visual_selection scoped_surface window_status launch_target_mismatch".split())
@@ -2934,7 +2935,7 @@ def policy_write(category,mode):
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch.","name*"),
  "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
- "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
+ "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
@@ -3819,7 +3820,7 @@ def surface(a,req,save=False,pixels=False):
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
                                              window_rect=info["window_rect"],displays=topology,dpi=info["dpi"],masked=masked,png=buf.getvalue(),captured_at=time.monotonic(),
                                              owners=host.window_owner_chain(t[4]))
-        info.update(width=frame.width,height=frame.height,
+        info.update(window_title=win32gui.GetWindowText(hwnd)[:200],width=frame.width,height=frame.height,
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
 
@@ -6982,46 +6983,91 @@ def authorize_app_name(name,req):
     words=aliases.get(name,(name,))
     if not name or not any(re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
 
+def url_title_evidence(url,title):
+    """A bounded title signal, not proof of the exact URL or page contents."""
+    import re
+    from urllib.parse import urlsplit
+    try:
+        host=(urlsplit(url).hostname or "").casefold().removeprefix("www.")
+        label=host.split(".")[0]
+        return bool(label and isinstance(title,str) and
+                    re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",title.casefold()))
+    except (ValueError,TypeError):return False
+
 def open_app_url(a,req):
     import __main__ as host,subprocess,psutil,win32gui,win32process,win32con
     host.session_gate()
     authorize_app_name(a["name"],req)
     web_url(a["url"])
+    if req.get("_new_window_refused"):
+        raise NativeActionRejected("new_window_unavailable_existing_instance")
     if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
-    info=app_path(a)
+    info=dict(app_path(a),kind="win32")
     executable=Path(info["path"])
-    before=set()
+    launches=req.setdefault("_launch_targets",[])
+    fields=("kind","path","sha256","aumid")
+    if any(all(l["application"].get(k)==info.get(k) for k in fields) for l in launches) and not a.get("additional_window"):
+        raise NativeActionRejected("launch_already_attempted")
+    before={}
     def existing(h,_):
-        if win32gui.IsWindowVisible(h):before.add(h)
+        try:
+            if not window_visible_on_desktop(h):return True
+            pid=win32process.GetWindowThreadProcessId(h)[1]
+            if Path(psutil.Process(pid).exe()).resolve()!=executable.resolve():return True
+            binding=host.window_identity(h)
+            before[h]=(binding,win32gui.GetWindowText(h)[:200])
+        except Exception:pass
         return True
     win32gui.EnumWindows(existing,None)
-    child=subprocess.Popen([str(executable),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-    matches=[]
+    # An executable may forward the URL to an existing window. There is no
+    # portable way to guarantee a new window for an already-running app.
+    if a.get("new_window") and before:
+        req["_new_window_refused"]=True
+        raise NativeActionRejected("new_window_unavailable_existing_instance")
+    child=native_invocation("window",subprocess.Popen,[str(executable),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    launch=dict(application=info,binding=None,requested_new=bool(a.get("new_window")),
+                created=False,prelaunch=[window_entity_identity(b) for b,_ in before.values()],
+                url=a["url"],launch_effect="unknown")
+    launches.append(launch)
+    matches=[];selected=None
     for _ in range(40):
         host.session_gate()
         matches=[]
         def collect(h,_):
             try:
-                if h in before or not win32gui.IsWindowVisible(h):return True
+                if not window_visible_on_desktop(h) or not win32gui.GetWindowText(h):return True
                 pid=win32process.GetWindowThreadProcessId(h)[1]
                 if Path(psutil.Process(pid).exe()).resolve()!=executable.resolve():return True
                 binding=host.window_identity(h)
-                matches.append((h,pid,binding))
+                matches.append((h,pid,binding,win32gui.GetWindowText(h)[:200]))
             except Exception:pass
             return True
         win32gui.EnumWindows(collect,None)
-        if len(matches)==1:break
+        fresh=[m for m in matches if m[0] not in before]
+        foreground=win32gui.GetForegroundWindow()
+        correlated=[m for m in fresh if m[0]==foreground or (m[2][3] or m[2][1])[0]==child.pid]
+        changed=[m for m in matches if m[0] in before and m[2]==before[m[0]][0] and
+                 m[3]!=before[m[0]][1] and url_title_evidence(a["url"],m[3])]
+        if len(fresh)==1 and len(correlated)==1:selected=correlated[0]
+        elif not fresh and len(changed)==1 and not launch["requested_new"]:selected=changed[0]
+        if selected:break
         time.sleep(.2)
-    result=dict(dispatched=True,pid=child.pid,application=a["name"],window_identified=len(matches)==1,requires_inspection=True)
-    if len(matches)==1:
-        hwnd,pid,binding=matches[0]
+    result=dict(dispatched=True,pid=child.pid,application=a["name"],window_identified=bool(selected),
+                requested_new=launch["requested_new"],new_window_observed=False,launch_effect="unknown",requires_inspection=True)
+    if selected:
+        hwnd,pid,binding,title=selected
         host.check_identity(binding)
-        native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
-        try:native_invocation("window",win32gui.SetForegroundWindow,hwnd)
-        except Exception:pass
+        created=hwnd not in before
+        effect="created" if created else "activated_existing"
+        launch.update(binding=binding,created=created,launch_effect=effect)
+        if created:
+            native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
+            try:native_invocation("window",win32gui.SetForegroundWindow,hwnd)
+            except Exception:pass
         host.check_identity(binding)
         result.update(hwnd=hwnd,observation_target=bind_observation_window(binding,req),
-                      window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
+                      window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,
+                      new_window_observed=created,launch_effect=effect,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
         remember_desktop(req,executable)
     return result
 

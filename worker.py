@@ -1935,6 +1935,43 @@ def window_focus_observed(data,params):
             data.get("pid")==params.get("pid") and params.get("_expected_process_stamp") is not None and
             data.get("process_stamp")==params.get("_expected_process_stamp") and data.get("foreground") is True)
 
+def launch_observation_evidence(req,launch,observations,evidence=None):
+    """Associate delivered images and structured observations with one launch."""
+    expected=launch.get("binding")
+    visual=technical=title_match=False
+    readiness={}
+    cited={str(e) for e in evidence} if evidence is not None else None
+    for row in observations:
+        if (not expected or row["failed"] or int(row["id"])<=launch.get("step",0)
+            or cited is not None and row["id"] not in cited
+            or not row.get("binding",{}).get("current",True)
+            or row["tool"] not in ("yak.surface_observe","yak.surface_visual_observe",
+                                    "yak.target_window_observe","yak.control_list")):continue
+        try:
+            data=json.loads(row["result"])
+            if not isinstance(data,dict):continue
+            token=data.get("target") or data.get("window_target") or data.get("observation_target")
+            actual=req.get("_observed_windows",{}).get(token,{}).get("binding")
+            frame=req.get("_surface_observations",{}).get(data.get("frame"),{})
+            if not actual and frame:actual=frame.get("binding")
+            if actual!=expected:continue
+            bound=dict(hwnd=expected[0],identity=list(expected[1][:2]))
+            current=launch_readiness(req,launch,row["tool"],data,bound)
+            if current.get("identity_stable") is not True:continue
+            readiness=current
+            title=data.get("window_title") or data.get("title")
+            technical=technical or isinstance(title,str) and bool(title.strip())
+            title_match=title_match or bool(launch.get("url") and rt.url_title_evidence(launch["url"],title))
+            delivered=row.get("_delivered_visual") or {}
+            if (delivered.get("frame")==data.get("frame") and frame.get("binding")==expected
+                and 0<=time.monotonic()-delivered.get("captured_at",0)<=60):
+                visual=True
+        except (ValueError,TypeError,KeyError):continue
+    readiness.update(visual_ready=bool(visual),technical_ready=bool(technical),
+        identity_evidence="structured_and_visual" if visual and technical else "structure_only" if technical else "none",
+        title_host_match=bool(title_match))
+    return readiness
+
 def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     launches=req.get("_launch_targets",[])
     if not launches:return True
@@ -1942,6 +1979,13 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     for launch in launches:
         binding=launch.get("binding")
         if not binding or (launch["requested_new"] and not launch["created"]):return False
+        readiness=launch_observation_evidence(req,launch,observations,evidence)
+        launch["readiness"]=readiness
+        if not (readiness.get("identity_stable") is True and readiness.get("visible") is True
+                and readiness.get("minimized") is False and readiness.get("observation_available") is True
+                and readiness.get("interaction_ready") is True):return False
+        if launch.get("url") and not (readiness["visual_ready"] and readiness["technical_ready"]
+                and readiness["title_host_match"] and readiness["identity_evidence"]=="structured_and_visual"):return False
         check=(closure_checks or {}).get(binding[0])
         closed=bool(check and check["action"]>launch.get("step",0) and
             check["identity"]==dict(hwnd=binding[0],pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2]) and
@@ -2130,7 +2174,8 @@ def resolve_pending_control_effect(req,tool,result,bound,step):
 
 def launch_readiness(req,launch,tool,data,bound):
     result=dict(identity_stable=None,foreground_verified=None,visible=None,minimized=None,
-                observation_available=bool(bound),interaction_ready=None)
+                observation_available=bool(bound),interaction_ready=None,visual_ready=False,
+                technical_ready=False,identity_evidence="none")
     expected=launch.get("binding")
     if not expected or not isinstance(data,dict) or not bound:return result
     try:
@@ -2513,6 +2558,9 @@ def desktop_progress_evidence(req,observations):
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category",None)
+    if category=="new_window_unavailable_existing_instance":
+        return dict(status=category,dispatch_attempted=False,
+            instruction="Cannot guarantee a new browser window because an existing window of this application is already open. Existing windows were preserved. Report this limitation. Do not retry or reuse the existing window unless the user explicitly requests reuse.")
     if category in ("launch_already_attempted","use_window_close"):
         binding=getattr(error,"reference_binding",None)
         if not binding and isinstance(args.get("target"),str):
@@ -2982,6 +3030,8 @@ def run_tools(req,choice):
                 continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
             if complete:
+                if any(l.get("url") for l in req.get("_launch_targets",[])):
+                    choice=dict(choice,text=choice["text"]+"\n"+rt.tr("agent.url_observation_limit"))
                 evidence_row=next((o for o in observations if o["id"]==str(verification.get("observation"))),None)
                 rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
                               verified_ms=int((time.monotonic()-started)*1000))
@@ -3038,6 +3088,34 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=detail["arguments"])
+        if name in ("yak.control_action","yak.surface_input","yak.desktop_click"):
+            launches=req.get("_launch_targets",[])
+            args=call["arguments"]
+            target=req.get("_observed_windows",{}).get(args.get("target"),{}).get("binding")
+            frame_binding=req.get("_surface_observations",{}).get(args.get("frame"),{}).get("binding")
+            desktop_binding=req.get("_desktop_targets",{}).get(args.get("ref"),{}).get("binding")
+            target=target or frame_binding or desktop_binding
+            for launch in launches:
+                binding=launch.get("binding")
+                if binding and target and target!=binding:continue
+                readiness=launch_observation_evidence(req,launch,observations)
+                ready=(readiness.get("interaction_ready") is True and
+                       (not launch.get("url") or readiness["visual_ready"] and
+                        readiness["technical_ready"] and readiness["title_host_match"]))
+                if ready:continue
+                if binding and not launch.get("_readiness_check_requested") and "yak.surface_observe" in catalog:
+                    launch["_readiness_check_requested"]=True
+                    try:target_token=rt.bind_observation_window(binding,req)
+                    except DesktopUnavailable:target_token=None
+                    if target_token:
+                        choice=dict(name="yak.surface_observe")
+                        forced=dict(target=target_token)
+                        req.pop("_native_pending",None)
+                        break
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                return
+            else:binding=True
+            if binding is not True:continue
         delivery=req.get("_primary_visual_delivery") or {}
         frame=req.get("_surface_observations",{}).get(delivery.get("frame"),{})
         ref=call["arguments"].get("ref")
@@ -3216,7 +3294,7 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
@@ -3386,7 +3464,7 @@ def run_tools(req,choice):
                 failed=not ok
             rt.diagnostic("verification_result",action_id=req.get("_action_id"),tool=name,failed=failed)
         if not failed and (name in ("yak.app_open","yak.app_open_url") or (name=="yak.saved_app" and call["arguments"].get("action")=="open")):
-            if name=="yak.app_open" and req.get("_launch_targets"):
+            if name in ("yak.app_open","yak.app_open_url") and req.get("_launch_targets"):
                 req["_launch_targets"][-1]["step"]=index+1
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
@@ -3477,7 +3555,7 @@ def run_tools(req,choice):
             if action_id:
                 state=evaluate_action_evidence(source,params.get("_action_receipt"),params.get("_action_binding"),
                     data if isinstance(data,dict) else None,binding if not failed else None,req,ok)
-                if source=="yak.app_open":
+                if source in ("yak.app_open","yak.app_open_url"):
                     launches=[l for l in req.get("_launch_targets",[]) if l.get("binding") and
                               l["binding"][0]==params.get("_expected_hwnd")]
                     if len(launches)==1:
@@ -3860,11 +3938,16 @@ def run_tools(req,choice):
             packet["linked_window"]=dict(target="linked",title=req.get("linkedTitle",""),
                                          process=req.get("lastTarget",""))
         if req.get("_launch_targets"):
+            for launch in req["_launch_targets"]:
+                launch["readiness"]=launch_observation_evidence(req,launch,observations)
             packet["launch_provenance"]=[dict(requested_new=l["requested_new"],created=l["created"],
                 identified=bool(l.get("binding")),hwnd=l["binding"][0] if l.get("binding") else None,
                 readiness=l.get("readiness"))
                 for l in req["_launch_targets"]]
             packet["launch_instruction"]="Use the identified launch window. An existing activation does not establish creation. Report uncertainty if the requested new window was not established."
+            if any(l.get("url") for l in req["_launch_targets"]):
+                packet["launch_instruction"]+=(" For a URL launch cite both the delivered scoped image and the structured window observation. "
+                    "Title matching is a limited signal. Do not claim exact URL or page contents were independently verified.")
         if uncertain:packet["uncertain_action"]=uncertain
         if failed:
             packet["recovery"]=recovery or dict(status="failed",instruction="Inspect the error and choose a different authorized approach. Do not replay an uncertain mutation.")
