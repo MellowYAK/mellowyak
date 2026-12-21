@@ -215,3 +215,19 @@ Physical verification remains open. No release milestone is accepted.
 ## Alpha.173 unified computer control
 
 The direct computer control profile combines scoped screenshots and accessibility references with a shared structured action contract. Physical acceptance remains pending. Universal compatibility has not been established.
+
+## Goal-oriented computer interaction
+
+The execution loop associates primary-model image delivery with the specific
+scoped observation after a successful response. Mutations invalidate input
+authorization. Current evidence and window identity remain required for
+completion. The direct visual path records goal progress and bounds repeated
+ineffective actions. Physical acceptance remains pending.
+
+For a focused assessment, set HEY_YAK_ASSESSMENT_MAX_MODEL_CALLS to a positive
+integer in the application child process environment before launching it.
+Production behavior is unchanged when it is unset. The request-scoped ceiling is checked
+before planned_chat dispatch and includes its repair and completion calls.
+Other direct provider calls do not pass through planned_chat and are outside
+this ceiling. Existing permission and spending controls remain in force.
+An exhausted ceiling reports an incomplete outcome.

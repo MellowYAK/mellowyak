@@ -1015,3 +1015,10 @@ surface observation as well as existing item collections. Exact references
 and decoded values remain subject to the existing evidence checks. Semantic
 completion and physical input safeguards remain in place. Physical
 verification is pending.
+
+## Alpha.173 development checkpoint — goal-oriented interaction
+
+Primary scoped image delivery is associated with the provider response.
+The direct execution loop tracks goal progress and limits ineffective
+strategies. Completion still requires current evidence and identity checks.
+Physical acceptance and the next build identity remain pending.
