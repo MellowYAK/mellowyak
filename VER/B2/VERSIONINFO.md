@@ -113,3 +113,9 @@ The direct visual profile can cite a fresh scoped image after an action with an 
 Direct visual completion requires scoped image provenance after actions. Malformed physical input is rejected before invocation and planning receives a typed contract error. Physical verification remains pending.
 
 Direct visual OpenRouter actions use a 2,048-token output limit and low reasoning effort when the model advertises support. Truncated responses cannot dispatch a tool call. Provider usage records reasoning tokens when available. Physical verification remains pending.
+## Alpha.173 Qwen computer-use protocol
+
+The direct visual profile supplies model-specific tool coordinates and
+preserves delivered frame geometry for input mapping. Physical verification
+is pending.
+

@@ -1885,7 +1885,7 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     native_meta={}
     base_messages=list(messages)
     if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
-        native_tools=rt.native_planning_tools(packet["tool_contracts"])
+        native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
             if not isinstance(value,dict):return value
@@ -2180,8 +2180,11 @@ def observed_visual(req,result,tool="yak.surface_observe"):
         draw.line((x,y-10,x,y+10),fill="red",width=2)
     if req.get("_visual_route")=="primary":
         record["image_size"]=list(image.size)
+        record["delivered_frame"]=dict(image_size=list(image.size),original_size=original,
+            convention="qwen_1000" if rt.qwen_computer_use_protocol(req) else "vision_image")
     else:
         record.pop("image_size",None)
+        record.pop("delivered_frame",None)
     buf=io.BytesIO()
     try:image.save(buf,"JPEG",quality=78)
     except (OSError,ValueError) as exc:raise rt.NativeExecutionError("image_encoding_failed","surface") from exc
@@ -2262,6 +2265,9 @@ def run_tools(req,choice):
     rules+=""" Live window references are freshly checked against retained conversation identities. Use the matching target for the user's intended window. A reference with association_verified false supports observation only. Never infer permission or substitute another window. A dispatched presentation change still requires the requested state to be observed."""
     if direct:
         rules=""" Operate the computer through the current authorized window image and physical mouse and keyboard. Preserve the user's original objective and unrelated windows. Find and open the requested app when needed. Use its returned observation target. Surface observations supply a frame and a scoped image with cursor context. Choose actions from visible evidence. For surface_input use the exact target and frame, coordinate_space vision_image and pixel coordinates in the displayed image. Click, scroll, type, press keys or drag as needed. A drag may include points as ordered [x,y] pairs to trace a continuous path. Duration is total milliseconds. Observe the result and continue until the requested effect is visible. Do not repeat uncertain mutations. Use window presentation for a minimized or obscured target. Respect permissions and cancellation. Report genuine limitations and answer in the user's language."""
+        if rt.qwen_computer_use_protocol(req):
+            rules=rules.replace("coordinate_space vision_image and pixel coordinates in the displayed image",
+                "coordinate_space qwen_1000 and integer coordinates from 0 to 999 on each axis relative to the entire delivered scoped image. The top left is 0,0 and the bottom right is 999,999. Use the center of the visible target. For keys or text also set coordinate_space qwen_1000")
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."

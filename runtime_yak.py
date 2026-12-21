@@ -154,7 +154,11 @@ def native_planning_supported(req):
         _native_support[model]=supported
     return _native_support[model]
 
-def native_planning_tools(contracts):
+def qwen_computer_use_protocol(req):
+    return (req.get("provider")==3 and req.get("directVisualProfile") is True and
+            str(req.get("model","")).strip().casefold()=="qwen/qwen3-vl-30b-a3b-instruct")
+
+def native_planning_tools(contracts,req=None):
     mapping={}
     for contract in contracts:
         name=contract["name"]
@@ -167,6 +171,17 @@ def native_planning_tools(contracts):
             schema["properties"]["keys"]["items"]={"type":"string"}
             schema["properties"]["points"]["items"]={"type":"array","items":{"type":"integer"},"minItems":2,"maxItems":2}
             schema["properties"]["points"].update(minItems=2,maxItems=64)
+            if qwen_computer_use_protocol(req or {}):
+                props=schema["properties"]
+                props["coordinate_space"]={"type":"string","enum":["qwen_1000"]}
+                schema["required"]=list(dict.fromkeys(schema.get("required",[])+["coordinate_space"]))
+                for key in ("x","y","end_x","end_y"):
+                    props[key].update(minimum=0,maximum=999)
+                props["points"]["items"]["items"].update(minimum=0,maximum=999)
+                props["operation"]["enum"]=["move","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal","keys","text"]
+                for key in ("dx","dy","visual_ref"):props.pop(key,None)
+                mapping_description="Use qwen_1000 coordinates relative to the entire delivered scoped image, 0 to 999 on each axis."
+                contract=dict(contract,description=contract["description"]+" "+mapping_description)
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
     return mapping
 
@@ -3647,7 +3662,7 @@ def surface(a,req,save=False,pixels=False):
             try:frame.save(buf,"PNG")
             except (OSError,ValueError) as exc:raise NativeExecutionError("image_encoding_failed","surface") from exc
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
-                                             window_rect=info["window_rect"],displays=topology,masked=masked,png=buf.getvalue(),captured_at=time.monotonic())
+                                             window_rect=info["window_rect"],displays=topology,dpi=info["dpi"],masked=masked,png=buf.getvalue(),captured_at=time.monotonic())
         info.update(width=frame.width,height=frame.height,
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
@@ -4634,6 +4649,36 @@ def save_window_as(a,req):
     return dict(verified=False,requires_inspection=True)
 
 def normalize_visual_coordinates(a,req):
+    if a.get("_qwen_mapped") is True:return a
+    if qwen_computer_use_protocol(req) and a.get("coordinate_space")!="qwen_1000":
+        raise NativeActionRejected("operation_unavailable")
+    if a.get("coordinate_space")=="qwen_1000":
+        if not qwen_computer_use_protocol(req):raise NativeActionRejected("operation_unavailable")
+        observed=req.get("_surface_observations",{}).get(a.get("frame"))
+        frame=observed.get("delivered_frame") if observed else None
+        if (not frame or frame["convention"]!="qwen_1000" or
+            time.monotonic()-observed.get("captured_at",0)>120):
+            raise NativeExecutionError("frame_changed","input_prepare")
+        l,t,r,b=observed["rect"]
+        width,height=frame["image_size"]
+        raw={}
+        def mapped(x,y):
+            if type(x) is not int or type(y) is not int or not (0<=x<1000 and 0<=y<1000):
+                raise NativeActionRejected("operation_unavailable")
+            ix,iy=x*width//1000,y*height//1000
+            sx,sy=image_point((l,t,r,b),(width,height),ix,iy)
+            raw.setdefault("points",[]).append(dict(normalized=[x,y],image=[ix,iy],window=[sx-l,sy-t],screen=[sx,sy]))
+            return sx-l,sy-t
+        a=dict(a)
+        for xkey,ykey in (("x","y"),("end_x","end_y")):
+            if xkey in a or ykey in a:a[xkey],a[ykey]=mapped(a.get(xkey),a.get(ykey))
+        if "points" in a:a["points"]=[list(mapped(x,y)) for x,y in drag_points(a["points"])]
+        trace("coordinate_transform",dict(kind="qwen_1000",operation=a["operation"],frame=a.get("frame"),
+              rect=observed["rect"],window_rect=observed["window_rect"],dpi=observed.get("dpi"),
+              image_size=frame["image_size"],original_size=frame["original_size"],**raw))
+        a["coordinate_space"]="window"
+        a["_qwen_mapped"]=True
+        return a
     if a.get("coordinate_space")=="vision_image":
         observed=req.get("_surface_observations",{}).get(a.get("frame"))
         if not observed or not observed.get("image_size") or time.monotonic()-observed.get("captured_at",0)>120:
@@ -4664,7 +4709,7 @@ def prepare_surface_arguments(a):
     """Canonicalize supported keys and reject malformed input before dispatch."""
     a=dict(a)
     op=a.get("operation")
-    if a.get("coordinate_space","window") not in ("window","image","screen","normalized_10000","vision_image"):
+    if a.get("coordinate_space","window") not in ("window","image","screen","normalized_10000","vision_image","qwen_1000"):
         raise NativeActionRejected("operation_unavailable")
     if a.get("button","left") not in ("left","right","middle","primary","secondary"):
         raise NativeActionRejected("operation_unavailable")

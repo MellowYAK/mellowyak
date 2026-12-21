@@ -970,3 +970,11 @@ The direct visual profile can cite a fresh scoped image after an action with an 
 Direct visual completion requires scoped image provenance after actions. Malformed physical input is rejected before invocation and planning receives a typed contract error. Physical verification remains pending.
 
 Direct visual OpenRouter actions use a 2,048-token output limit and low reasoning effort when the model advertises support. Truncated responses cannot dispatch a tool call. Provider usage records reasoning tokens when available. Physical verification remains pending.
+## Alpha.173 Qwen computer-use coordinates
+
+The Qwen3-VL-30B-A3B-Instruct direct visual profile uses an explicit
+0–999 coordinate contract tied to the delivered scoped frame. Coordinates
+are mapped to the captured window once, with existing identity and input
+guards retained. Other models retain their existing coordinate contracts.
+Physical verification is pending.
+
