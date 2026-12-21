@@ -1089,3 +1089,11 @@ resolves only its own newly created effect. Partial or uncertain input remains
 unresolved. Observations can continue when safe, and independent file creations
 are permitted only for verified disjoint paths. Desktop uncertainty retains the
 input ownership guard. Physical acceptance remains pending.
+
+## Alpha.173 direct visual computer use
+
+An explicitly selectable desktop interaction profile presents a compact set of
+window, visual observation, and physical input tools to the primary model.
+Scoped images carry the frame and cursor context. Drag input can follow a
+model-supplied path while retaining identity, ownership and hit checks. The
+structured execution profile remains available. Physical acceptance is pending.

@@ -2823,7 +2823,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a text visual_ref"),
+ "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -4622,9 +4622,18 @@ def normalize_visual_coordinates(a,req):
                 if type(x) is not int or type(y) is not int:raise NativeExecutionError("frame_changed","input_prepare")
                 sx,sy=image_point((l,t,r,b),size,x,y)
                 a[xkey],a[ykey]=sx-l,sy-t
+        if "points" in a:
+            points=drag_points(a["points"])
+            a["points"]=[[sx-l,sy-t] for x,y in points for sx,sy in [image_point((l,t,r,b),size,x,y)]]
         a["coordinate_space"]="window"
         diagnostic("visual_mapping",mapped=True,freshness_ms=int((time.monotonic()-observed["captured_at"])*1000))
     return a
+
+def drag_points(points):
+    if not isinstance(points,list) or not 2<=len(points)<=64 or any(
+        not isinstance(p,list) or len(p)!=2 or any(type(v) is not int for v in p) for p in points):
+        raise ValueError("Invalid drag path")
+    return points
 
 def input_surface(a,req):
     a=normalize_visual_coordinates(a,req)
@@ -4642,13 +4651,19 @@ def input_surface(a,req):
                     raise NativeExecutionError("frame_changed","input_prepare")
                 from PIL import Image
                 x,y=a.get("x"),a.get("y")
+                if a.get("operation")=="drag" and "points" in a:x,y=drag_points(a["points"])[0]
                 if type(x) is not int or type(y) is not int:raise NativeExecutionError("frame_changed","input_prepare")
                 space=a.get("coordinate_space","window")
                 if space=="screen":x,y=x-info["rect"][0],y-info["rect"][1]
                 elif space=="normalized_10000":x,y=x*frame.width//10000,y*frame.height//10000
                 elif space not in ("window","image"):raise NativeExecutionError("frame_changed","input_prepare")
                 points=[(x,y)]
-                if a["operation"]=="drag":
+                if a["operation"]=="drag" and "points" in a:
+                    for px,py in drag_points(a["points"])[1:]:
+                        if space=="screen":px,py=px-info["rect"][0],py-info["rect"][1]
+                        elif space=="normalized_10000":px,py=px*frame.width//10000,py*frame.height//10000
+                        points.append((px,py))
+                elif a["operation"]=="drag":
                     ex,ey=a.get("end_x"),a.get("end_y")
                     if type(ex) is not int or type(ey) is not int:raise NativeExecutionError("frame_changed","input_prepare")
                     if space=="screen":ex,ey=ex-info["rect"][0],ey-info["rect"][1]
@@ -4811,9 +4826,10 @@ def physical_input(a,req):
         if not 0<=interval<=250:raise ValueError("Scroll interval")
         dwell=a.get("dwell_ms",0)
         if not 0<=dwell<=2000:raise ValueError("Hover duration")
-        x,y=(cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"])
+        path=[coordinates(*p) for p in drag_points(a["points"])] if op=="drag" and "points" in a else None
+        x,y=path[0] if path else ((cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"]))
         start=point(x,y)
-        end=point(*coordinates(a["end_x"],a["end_y"])) if op=="drag" else None
+        ends=[point(*p) for p in path[1:]] if path else ([point(*coordinates(a["end_x"],a["end_y"]))] if op=="drag" else [])
         guard()
         distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
         duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
@@ -4825,7 +4841,8 @@ def physical_input(a,req):
             down,up,vk=buttons[drag_button]
             send([mouse(down)])
             try:
-                move_to(end,a.get("duration_ms",300),vk)
+                segment_ms=max(15,a.get("duration_ms",max(300,60*len(ends)))//len(ends))
+                for end in ends:move_to(end,segment_ms,vk)
             finally:send([mouse(up)])
         elif op in ("scroll","scroll_horizontal"):
             for n in range(abs(a["ticks"])):
@@ -5360,6 +5377,9 @@ def extra_call(key,a,req):
         from pywinauto import Desktop
         import __main__ as host
         result,binding=surface(a,req,True)
+        if req.get("directVisualProfile") is True:
+            result.update(controls=[],controls_scope="visual",controls_complete=False)
+            return result
         try:
             window=Desktop(backend="uia").window(handle=result["hwnd"]).wrapper_object()
             refs,rows=host.observe(window,1)

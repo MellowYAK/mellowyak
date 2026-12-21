@@ -769,6 +769,8 @@ interaction.mode|Desktop interaction mode|Режим управления ком
 interaction.hybrid|Automatic · fastest available, with physical fallback|Автоматически · быстрые инструменты с физическим резервом
 interaction.programmatic|Programmatic only|Только программные действия
 interaction.physical|Physical mouse and keyboard|Физические мышь и клавиатура
+interaction.direct_visual|Direct visual computer use|Прямое визуальное управление компьютером
+interaction.direct_required|Direct visual use requires authorized screen sharing, visual assistance and a vision-capable primary model.|Для визуального управления нужны разрешённая передача экрана, визуальная помощь и основная модель с поддержкой изображений.
 experiment.guard_blocked|The experimental request was stopped before dispatch by the billing, pricing or budget guard.|Экспериментальный запрос остановлен до отправки проверкой оплаты, цен или бюджета.
 local.managed|Set up managed local AI|Настроить локальный ИИ под управлением Yak
 local.consent|Download and configure the optional local AI components? The download is approximately 3.3 GB. Allow at least 8 GB of free disk space. Requires a compatible NVIDIA GPU, driver and Microsoft Visual C++ x64 runtime. Files are verified before use.|Скачать и настроить компоненты локального ИИ? Объём загрузки около 3,3 ГБ. Нужно не менее 8 ГБ свободного места, совместимая видеокарта NVIDIA, драйвер и Microsoft Visual C++ x64. Файлы проверяются перед использованием.

@@ -955,3 +955,10 @@ operations can be rejected before dispatch without clearing earlier uncertainty.
 Only proven disjoint file creations may proceed alongside scoped unresolved file
 operations. Desktop ownership uncertainty remains guarded. Physical acceptance
 remains pending.
+
+## Alpha.173 direct visual computer use
+
+The direct visual profile requires authorized visual sharing and a vision-capable
+primary model. It reuses scoped capture and validated physical input, including
+bounded drag paths. No application-specific workflow is introduced. Physical
+acceptance remains pending.

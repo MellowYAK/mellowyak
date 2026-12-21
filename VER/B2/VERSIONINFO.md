@@ -99,3 +99,9 @@ Managed runtime requests trace-level logging to observe the engine GPU layer off
 The native control path reports supported UIA operations and rejects unsupported
 operations before invocation. Input delivery remains distinct from task success.
 M1 acceptance requires physical verification of the built application.
+
+## Alpha.173 direct visual computer use
+
+The selectable direct profile uses the existing primary model and scoped capture.
+Physical input supports bounded model-selected drag paths. M1 remains in progress
+until actual application behavior is reviewed.
