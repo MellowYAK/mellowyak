@@ -1649,12 +1649,21 @@ def observation_reference_matches(verification, row):
     if not isinstance(verification,dict):return False
     if observation_excerpt_matches(verification.get("excerpt"),row["result"]):return True
     ref=verification.get("ref")
-    if not isinstance(ref,str) or not ref:return False
     try:
         data=json.loads(row["result"])
+        if not isinstance(data,dict):return False
+        items=data.get("items",[])
+        if not isinstance(items,list):return False
+        if row.get("tool")=="yak.surface_observe" and isinstance(data.get("controls"),list):
+            controls=data["controls"]
+            # Use the same decoded-value comparison for scoped controls.
+            if observation_excerpt_matches(verification.get("excerpt"),json.dumps(dict(data,items=controls),ensure_ascii=False)):
+                return True
+            items=items+controls
+        if not isinstance(ref,str) or not ref:return False
         return any(isinstance(item,dict) and item.get("ref")==ref and
                    any(item.get(k) not in (None,"") for k in ("label","value","text"))
-                   for item in data.get("items",[]))
+                   for item in items)
     except (ValueError,TypeError,AttributeError):return False
 
 def native_surface_changed(req,before,after):

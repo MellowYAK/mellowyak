@@ -1125,3 +1125,10 @@ reading accessibility controls. It revalidates window identity, foreground,
 geometry and observation association, then submits the refreshed evidence for
 semantic assessment. Physical input validation remains unchanged. Failure
 reasons are recorded in existing diagnostics. Physical verification is pending.
+## Alpha.173 scoped control evidence
+
+Completion reference validation accepts the controls returned by a scoped
+surface observation as well as existing item collections. Exact references
+and decoded values remain subject to the existing evidence checks. Semantic
+completion and physical input safeguards remain in place. Physical
+verification is pending.
