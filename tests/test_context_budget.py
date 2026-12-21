@@ -73,6 +73,46 @@ class ContextBudgetTests(unittest.TestCase):
         self.assertFalse(rt.retained_window_matches(recycled,entities))
         self.assertTrue(rt.retained_window_matches((12,binding[1],binding[2],()),entities))
 
+    def test_dialogue_pressure_preserves_multiple_window_entities(self):
+        for turn,hwnd,app in (("paint",10,"paint.exe"),("notepad",11,"notepad.exe")):
+            entity=rt.window_entity_identity((hwnd,(20+hwnd,30+hwnd,app),"Window",()))
+            entity.update(title="Untitled",provenance="opened_this_turn",action="yak.app_open",step=1)
+            self.event(turn,"window_entity",entity)
+        for i in range(12):
+            self.event(str(i),"user",dict(text="Previous dialogue "*50))
+            self.event(str(i),"terminal",dict(kind="answer",text="Previous result "*50))
+        with closing(sqlite3.connect(self.dbpath)) as c, c:c.execute("UPDATE agent_events SET conversation=?",("0"*32,))
+        ctx=self.context()
+        entities=[x["data"] for x in ctx if x["kind"]=="observed_window_entity"]
+        self.assertEqual({x["hwnd"] for x in entities},{10,11})
+        self.assertTrue(all("app_id" not in x and x["origin_turn"] for x in entities))
+        self.assertTrue(any(x["kind"]=="user" for x in ctx))
+
+    def test_allocation_shares_unused_capacity_and_skips_oversized_records(self):
+        dialogue=[(1,dict(kind="user",data=dict(text="u"*200)))]
+        entities=[dict(data="x"*5000),dict(data="y"*100),dict(data="z"*100)]
+        di,ei,used=rt.allocate_context_channels(dialogue,entities,1200,200)
+        self.assertEqual(di,[0])
+        self.assertEqual(ei,[1,2])
+        self.assertLessEqual(used,1000)
+        di,ei,_=rt.allocate_context_channels(dialogue,[],1200,0)
+        self.assertEqual((di,ei),([0],[]))
+
+    def test_window_coverage_reports_eviction_and_same_app_instances(self):
+        for i in range(12):
+            entity=rt.window_entity_identity((100+i,(20,30,"paint.exe"),"Window",()))
+            entity.update(title="Untitled",provenance="opened_this_turn",action="yak.app_open",step=1)
+            self.event(str(i),"window_entity",entity)
+        self.event("user","user",dict(text="Return to the earlier window"))
+        with closing(sqlite3.connect(self.dbpath)) as c, c:c.execute("UPDATE agent_events SET conversation=?",("0"*32,))
+        ctx=self.context()
+        coverage=next(x["data"] for x in ctx if x["kind"]=="window_entity_coverage")
+        self.assertFalse(coverage["complete"])
+        self.assertGreaterEqual(coverage["evicted_at_least"],1)
+        windows=[x["data"]["hwnd"] for x in ctx if x["kind"]=="observed_window_entity"]
+        self.assertGreater(len(windows),1)
+        self.assertEqual(len(windows),len(set(windows)))
+
     def test_focus_proof_requires_same_process_and_foreground(self):
         import worker
         expected=dict(_expected_hwnd=10,pid=20,_expected_process_stamp=30)

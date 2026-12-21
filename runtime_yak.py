@@ -889,7 +889,7 @@ def related_notes(req):
     diagnostic("memory_lookup",matches=len(result))
     return result
 
-def recent_window_entities(conv,current_turn):
+def recent_window_entities(conv,current_turn,limit=8):
     """Bounded operational continuity for windows selected during this conversation."""
     with db() as c:
         rows=c.execute("SELECT turn,stamp,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind='window_entity' ORDER BY id DESC LIMIT 64",(conv,current_turn)).fetchall()
@@ -907,7 +907,7 @@ def recent_window_entities(conv,current_turn):
                 if item.get("provenance")=="opened_this_turn":
                     seen[identity].update(provenance="opened_this_turn",origin_turn=turn,origin_action=item.get("action"))
                 continue
-            if len(selected)>=8:continue
+            if len(selected)>=limit:continue
             entry=dict(item,turn=turn,origin_turn=turn,origin_action=item.get("action"),observed_at=stamp,validity="requires_revalidation")
             seen[identity]=entry
             selected.append(entry)
@@ -931,6 +931,39 @@ def retained_window_matches(binding,entities,title=None):
     return not candidates or any(all(e.get(k)==v for k,v in current.items()) and
                                  (title is None or e.get("title")==title[:120]) for e in candidates)
 
+def window_entity_context(entity):
+    # The full identity remains local for validation. Planning needs its
+    # provenance and observable attributes, not the executable digest.
+    keys=("hwnd","pid","process_stamp","class","app","hosted_pid","hosted_process_stamp","title",
+          "provenance","origin_turn","origin_action","step","observed_at","validity")
+    return {k:entity[k] for k in keys if entity.get(k) is not None}
+
+def allocate_context_channels(dialogue,entities,budget,execution_need):
+    """Reserve measured recent dialogue and distinct windows, then share spare capacity."""
+    size=lambda x:len(json.dumps(x,ensure_ascii=False))
+    dc=[size(x) for x in dialogue]
+    ec=[size(x) for x in entities]
+    chosen_d=[];chosen_e=[];used=0;du=0;eu=0
+    first_user=next((i for i,x in enumerate(dialogue) if x[1]["kind"]=="user"),None)
+    # Keep room for execution evidence after the first dialogue and window records.
+    minimum=(dc[first_user] if first_user is not None else 0)+(min(ec) if ec else 0)
+    reserve=min(600,execution_need,max(0,budget-minimum))
+    available=budget-reserve
+    def take(index,costs,chosen,cap,channel):
+        nonlocal used,du,eu
+        if index in chosen:return
+        cost=costs[index]
+        if used+cost>available or (du if channel=="dialogue" else eu)+cost>cap:return
+        chosen.append(index);used+=cost
+        if channel=="dialogue":du+=cost
+        else:eu+=cost
+    if first_user is not None:take(first_user,dc,chosen_d,available,"dialogue")
+    for i in range(min(2,len(ec))):take(i,ec,chosen_e,available,"entities")
+    for i in range(max(len(dc),len(ec))):
+        if i<len(dc):take(i,dc,chosen_d,available,"dialogue")
+        if i<len(ec):take(i,ec,chosen_e,available,"entities")
+    return sorted(chosen_d),sorted(chosen_e),used
+
 
 @measured("session_context")
 def session_context(req):
@@ -947,6 +980,9 @@ def session_context(req):
         except (TypeError,ValueError): budget=6000
         # Reserve room for recent dialogue and evidence before loading older state.
         shared=not req.get("provider") or req.get("shareResults")
+        entities=recent_window_entities(conv,task_id,9) if shared else []
+        evicted=max(0,len(entities)-8)
+        entities=entities[:8]
         recent_tools=[]
         targets=[]
         # Reserve context for actual dialogue before execution records consume
@@ -957,10 +993,9 @@ def session_context(req):
         allocation={"dialogue_included":0,"dialogue_truncated":0,"dialogue_over_budget":0,
                     "dialogue_private":0,"dialogue_non_dialogue":0,"execution_included":0,
                     "execution_over_budget":0,"execution_truncated":0}
-        dialogue_budget=min(budget,max(400,budget*2//3))
-        dialogue_limits={"user":dialogue_budget*2//3,"terminal":dialogue_budget-dialogue_budget*2//3}
         with db() as c:
             dialogue_rows=c.execute("SELECT id,turn,kind,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT 16",(conv,task_id)).fetchall()
+        candidates=[]
         for event_id,turn,kind,payload in dialogue_rows:
             if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
                 allocation["dialogue_private"]+=1
@@ -970,19 +1005,25 @@ def session_context(req):
             if kind=="terminal" and record.get("kind") not in ("answer","utility","launch"):
                 allocation["dialogue_non_dialogue"]+=1
                 continue
-            cap=min(1000,max(160,dialogue_limits[kind]))
+            cap=min(1000,max(160,budget//3))
             if len(json.dumps(record,ensure_ascii=False))>cap:
                 value=str(record.get("text",""))
                 record=dict(record,text=value[:cap//3]+ " … "+value[-cap//3:],excerpt=True)
                 allocation["dialogue_truncated"]+=1
-            cost=len(json.dumps(record,ensure_ascii=False))
-            if cost>dialogue_limits[kind]:
-                allocation["dialogue_over_budget"]+=1
-                continue
-            dialogue.append((event_id,dict(turn=turn,kind=kind,data=record)))
+            candidates.append((event_id,dict(turn=turn,kind=kind,data=record)))
+        entity_entries=[dict(kind="observed_window_entity",data=window_entity_context(e),authorization=False,requires_fresh_lookup=True) for e in entities]
+        execution_need=max((min(600,len(payload)) for _,kind,payload in rows if kind in ("task_state","observation")),default=0)
+        coverage_reserve=len(json.dumps(dict(kind="window_entity_coverage",data=dict(scope="recent_conversation_windows",
+            omitted=len(entities),evicted_at_least=evicted,complete=False),authorization=False),ensure_ascii=False)) if entities else 0
+        di,ei,used=allocate_context_channels(candidates,entity_entries,max(0,budget-coverage_reserve),execution_need)
+        budget-=used+coverage_reserve
+        allocation.update(dialogue_over_budget=len(candidates)-len(di),entity_included=len(ei),
+                          entity_over_budget=len(entities)-len(ei),entity_evicted_at_least=evicted)
+        for i in di:
+            event_id,entry=candidates[i]
+            dialogue.append((event_id,entry))
+            turn,kind=entry["turn"],entry["kind"]
             dialogue_keys.add((turn,kind))
-            dialogue_limits[kind]-=cost
-            budget-=cost
             allocation["dialogue_included"]+=1
         for turn,kind,payload in rows:
             if kind!="observation" or not shared:continue
@@ -1004,15 +1045,13 @@ def session_context(req):
             break
         req["_recent_tools"]=recent_tools[:4]
         if shared:
-            entities=recent_window_entities(conv,task_id)
             req["_operational_entities"]=[]
-            for entity in entities:
-                entry=dict(kind="observed_window_entity",data=entity,authorization=False,requires_fresh_lookup=True)
-                cost=len(json.dumps(entry,ensure_ascii=False))
-                if cost>max(0,budget-250):break
-                result.append(entry)
-                req["_operational_entities"].append(entity)
-                budget-=cost
+            for i in ei:
+                result.append(entity_entries[i])
+                req["_operational_entities"].append(entities[i])
+            if entities:
+                result.append(dict(kind="window_entity_coverage",data=dict(scope="recent_conversation_windows",
+                    omitted=len(entities)-len(ei),evicted_at_least=evicted,complete=False),authorization=False))
             if targets and targets[0] and "hwnd" not in targets[0] and "port" in targets[0]:
                 result.append(dict(kind="last_unique_process",data=targets[0],authorization=False,requires_fresh_lookup=True))
         for turn,kind,payload in rows:
