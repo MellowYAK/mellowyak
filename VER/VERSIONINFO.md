@@ -820,3 +820,5 @@ Alpha.173 supports a bounded, hash-verified synthetic context fixture for contro
 Alpha.173 records a bounded reason code for experimental dispatch blocks. Live verification remains in progress.
 
 Alpha.173 adds conversation and all-conversation token and reported cost totals. The Token and cost usage command opens recorded totals on demand. Missing provider values remain visible as missing. Previously expired records cannot be reconstructed.
+
+Completed responses without usage now contribute an unknown report to usage totals.

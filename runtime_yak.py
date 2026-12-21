@@ -9228,6 +9228,8 @@ def experiment_reconcile_generation(req,key):
         diagnostic("experiment_reconciliation_pending",receipt=receipt)
 
 def report_usage(u,emit,req=None):
+    # A completed response without usage still counts as an unknown report.
+    if u is None:u={}
     if isinstance(u,dict):
         experiment_settle((req or {}).get("_experiment_receipt"),u)
         cost=u.get("cost")

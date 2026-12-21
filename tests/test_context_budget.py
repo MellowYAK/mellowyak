@@ -222,6 +222,10 @@ class ContextBudgetTests(unittest.TestCase):
             self.assertEqual(rt.usage_summary("a")["groups"][0]["input_tokens"],10)
             self.assertEqual(rt.usage_summary()["groups"][0]["input_tokens"],30)
             self.assertIn("chat.usage_partial",rt.usage_totals())
+        with patch.object(rt,"diagnostic") as diagnostic:
+            rt.report_usage(None,None,{})
+            self.assertEqual(diagnostic.call_args.args[0],"usage")
+            self.assertIsNone(diagnostic.call_args.kwargs["cost_usd"])
 
 
 if __name__=="__main__":
