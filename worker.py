@@ -1541,7 +1541,10 @@ def cited_window_proof(observations,proof,evidence):
         for row in observations:
             if int(row["id"])<=int(proof[0]) or row["tool"]!="yak.target_window_observe":continue
             if row["failed"]:
-                if row.get("window_query") in ("named",):continue
+                # A failed lookup of a name or visual reference supplies no
+                # contradictory window state. Foreground and bound failures
+                # require a fresh window observation.
+                if row.get("window_query") in ("named","reference"):continue
                 return None
             later=json.loads(row["result"])
             if later.get("hwnd")==proof[1]:
