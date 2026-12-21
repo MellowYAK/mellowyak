@@ -7104,8 +7104,8 @@ def native_call(key,a,req):
             diagnostic("launch_correlation",matching_count=len(matches),new_count=len(fresh),
                        correlated_count=len(correlated),identified=selected is not None)
             info.update(pid=child_pid,dispatched=True,dispatch_confirmed=True,window_identified=selected is not None,
-                        identity_stable=selected is not None,creation_verified=False,foreground_verified=False,
-                        observation_available=False,interaction_ready=False,
+                        identity_stable=None,creation_verified=False,foreground_verified=None,
+                        observation_available=None,interaction_ready=None,
                         identity_status="verified" if selected else "launched_unverified",
                         requires_inspection=True)
             if selected:
