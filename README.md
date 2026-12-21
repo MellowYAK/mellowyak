@@ -1066,6 +1066,8 @@ authorization and input validation are unchanged. Live verification is pending.
 Foreground window observations can use Windows Graphics Capture in memory.
 Coordinate input still checks the live target and window identity. Capture
 availability depends on Windows and the graphics driver.
+Descriptive visual answers can cite a delivered scoped image with its observation
+identity. Physical actions still require their own outcome evidence.
 
 First-run setup offers optional managed local AI alongside cloud and external local configurations. The managed path downloads pinned runtime and model artifacts, verifies hashes, reports progress, supports cancellation and reuses verified downloads. It starts a loopback-only GPU-accelerated server owned by Yak and preserves cloud settings. Compatible NVIDIA hardware, a current driver, Microsoft Visual C++ x64 runtime and disk space are required. Physical acceptance remains pending.
 

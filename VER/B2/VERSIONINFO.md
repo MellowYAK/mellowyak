@@ -4,6 +4,8 @@
 
 Authorized foreground observations can use Windows Graphics Capture in memory.
 Input retains live identity and hit checks. Physical verification remains pending.
+Descriptive answers can reference a fresh image delivered to the primary model.
+Visual provenance alone cannot establish a physical action's result.
 
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage B2, not a new stage number. Base: alpha.32.
 

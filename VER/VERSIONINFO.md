@@ -2,6 +2,8 @@
 
 Authorized foreground observations can use Windows Graphics Capture in memory.
 Live input retains identity and hit checks. Physical verification remains pending.
+Visual descriptions can cite a fresh delivered image. Structured action evidence
+remains required for physical effects.
 
 Scoped capture records bounded private occlusion geometry and excludes confirmed cloaked or zero-alpha windows from masking. Persistent image export remains separately reviewed.
 
