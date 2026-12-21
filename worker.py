@@ -2513,21 +2513,31 @@ def run_tools(req,choice):
         except Exception as exc:
             rt.check_cancellation()
             rt.trace("error",{"where":"tool","name":name,"type":type(exc).__name__})
+            if isinstance(exc,rt.NativeActionRejected):
+                recovery=dict(status=exc.category,dispatch_attempted=False,
+                    instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
+                        if exc.category=="unresolved_effect" else
+                        "Choose a supported operation from a fresh observation or use an observed visual target."))
+                result=json.dumps(recovery)
+                failed=True
+            else:
+                result=None
             # Any unknown effect, denied approval or policy is a hard stop; never replay it.
             if isinstance(exc,PermissionError) or str(exc)=="Approval":
                 rt.diagnostic("action_outcome",stage="authorization",category="permission_denied",tool=name)
                 emit("blocked",rt.tr("agent.unverified"),reason="permission_denied")
                 return
-            if req.get("_shell_preflight_failed") or rt.unresolved():
+            if result is None and (req.get("_shell_preflight_failed") or
+                    not rt.effect_access_allowed(name,call["arguments"])):
                 raise
-            if not repeatable and not observational and not (
+            if result is None and not repeatable and not observational and not (
                 isinstance(exc,rt.NativeExecutionError) and exc.stage in ("focus_prepare","launch_prepare")):
                 # Dispatch may have reached the target. Inspect before allowing any
                 # further mutation, and retain the original fingerprint in seen.
                 uncertain=dict(tool=name,arguments=call["arguments"])
-            if isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
+            if result is None and isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
                 exc=rt.NativeExecutionError("native_error","native_dispatch")
-            recovery=observation_recovery(name,call["arguments"],req,exc)
+            if result is None:recovery=observation_recovery(name,call["arguments"],req,exc)
             if (recovery and recovery.get("status")=="frame_changed" and
                 recovery.get("dispatch_attempted") is False and uncertain and uncertain["tool"]==name):
                 uncertain=None
@@ -2535,7 +2545,7 @@ def run_tools(req,choice):
                     and rt.experiment_text_only() and rt.desktop_mode(req)!=2):
                 recovery=dict(status=recovery["status"],dispatch_attempted=False,
                               instruction="Visual capture is unavailable in this mode. Select another authorized observation or report the limitation.")
-            result=json.dumps(recovery,ensure_ascii=False) if recovery else type(exc).__name__+": "+str(exc)[:500]
+            if result is None:result=json.dumps(recovery,ensure_ascii=False) if recovery else type(exc).__name__+": "+str(exc)[:500]
             failed=True
         else:
             receipt=req.get("_last_shell_receipt")
@@ -3549,7 +3559,7 @@ def run(req):
             req["_mutex"]=mutex
     if mutable:
         open_rows=rt.unresolved()
-        if open_rows:
+        if open_rows and rt.pending_input_markers():
             row=open_rows[0]
             emit("blocked",rt.describe(row)+"\n"+rt.tr("review.blocked"),reason="recovery_required",
                  outcome=dict(effect_id=row[0],task_id=row[3],step=row[4],requires_review=True))

@@ -1080,3 +1080,12 @@ Managed local setup is available from Brain settings, with installation status a
 Managed local startup retains bounded private process output, readiness predicate results and elapsed time. GPU and model identity remain required for readiness. Physical verification is pending.
 
 Managed runtime requests trace-level logging to observe the engine GPU layer offload evidence. Model identity and GPU verification remain required.
+
+## Alpha.173 native execution lifecycle
+
+Native handler entry is distinct from input or accessibility invocation. A
+conclusively unsupported control operation returns a pre-dispatch rejection and
+resolves only its own newly created effect. Partial or uncertain input remains
+unresolved. Observations can continue when safe, and independent file creations
+are permitted only for verified disjoint paths. Desktop uncertainty retains the
+input ownership guard. Physical acceptance remains pending.

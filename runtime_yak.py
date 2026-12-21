@@ -164,6 +164,27 @@ class NativeExecutionError(ValueError):
         self.category=category
         self.stage=stage
 
+class NativeActionRejected(NativeExecutionError):
+    """A specific operation rejected before any mutating invocation."""
+    def __init__(self,category):
+        super().__init__(category,"pre_dispatch")
+
+_invocation_state=contextvars.ContextVar("native_invocation",default=None)
+
+def native_invocation(kind,fn,*args,**kwargs):
+    state=_invocation_state.get()
+    first=state is not None and not state["started"]
+    if state is not None:
+        state["started"]=True
+        state["returned"]=False
+        state["kind"]=kind
+        if first:diagnostic("native_invocation",stage="started",input_kind=kind)
+    result=fn(*args,**kwargs)
+    if state is not None:
+        state["returned"]=True
+        if first:diagnostic("native_invocation",stage="returned",input_kind=kind)
+    return result
+
 def native_failure(exc,name,stage,args):
     # Only fixed categories are exported. Exception messages can contain paths
     # or user text and must never enter the support timeline.
@@ -349,7 +370,7 @@ def db():
         columns={row[1] for row in c.execute("PRAGMA table_info(effects)")}
         if "scope" not in {row[1] for row in c.execute("PRAGMA table_info(turns)")}:
             c.execute("ALTER TABLE turns ADD COLUMN scope TEXT DEFAULT 'legacy'")
-        for field,kind in (("task","TEXT"),("step","INTEGER")):
+        for field,kind in (("task","TEXT"),("step","INTEGER"),("scope","TEXT")):
             if field not in columns:
                 c.execute(f"ALTER TABLE effects ADD COLUMN {field} {kind}")
     return c
@@ -1194,7 +1215,7 @@ def support_zip(conv,path):
     allowed.update("visual_context visual_observation visual_inference visual_target visual_dispatch visual_verification visual_checkpoint visual_mapping visual_task visual_capture visual_occlusion primary alternate structured_only accessibility visual frame window desktop screen_region foreground_mismatch protected_surface capture_backend_unavailable occlusion image_encoding_failed".split())
     technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
     flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
-    allowed.update("native_failure native_recovery uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
+    allowed.update("native_failure native_recovery native_invocation native_rejection pre_dispatch operation_unavailable started returned uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1348,19 +1369,45 @@ def export_conversation(req):
         raise ValueError("Export mode")
     return str(path)
 
+def effect_scope(name,args):
+    if name in ("yak.file_create","yak.folder_create"):
+        return json.dumps(dict(kind="path",path=str(native_path(args["path"]))))
+    if name in ("yak.control_action","yak.surface_input","yak.desktop_click","yak.window_focus","yak.window_present"):
+        return json.dumps(dict(kind="desktop",target=args.get("target"),operation=args.get("operation"),input_owner="unconfirmed"))
+    return None
+
+def disjoint_effect_scope(first,second):
+    try:
+        a,b=json.loads(first),json.loads(second)
+        if a["kind"]!="path" or b["kind"]!="path":return False
+        p,q=Path(a["path"]),Path(b["path"])
+        return p.is_absolute() and q.is_absolute() and p.resolve()==p and q.resolve()==q and p!=q and p not in q.parents and q not in p.parents
+    except (ValueError,TypeError,KeyError,OSError):return False
+
+def effect_access_allowed(name,args):
+    if pending_input_markers():return False
+    with db() as c:
+        rows=c.execute("SELECT scope FROM effects WHERE status='unknown'").fetchall()
+    if not rows:return True
+    if name in OBSERVATION_TOOLS or (name.startswith("yak.") and name[4:] in NATIVE and tool_risk(name)=="read"):
+        return True
+    if name not in ("yak.file_create","yak.folder_create"):return False
+    scope=effect_scope(name,args)
+    return all(disjoint_effect_scope(scope,row[0]) for row in rows)
+
 @measured("log_effect")
-def log_effect(key,action,status):
+def log_effect(key,action,status,scope=None):
     diagnostic("effect",action=action,status=status)
     if status=="unknown" and pending_input_markers():
         raise RuntimeError("Input cleanup requires review")
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if status=="unknown":
-            if c.execute("SELECT 1 FROM effects WHERE status='unknown'").fetchone():
-                raise RuntimeError()
+            existing=c.execute("SELECT scope FROM effects WHERE status='unknown'").fetchall()
+            if existing and not all(disjoint_effect_scope(scope,r[0]) for r in existing):raise RuntimeError()
             step=c.execute("SELECT COALESCE(MAX(step),0)+1 FROM effects WHERE task=?",(task_id,)).fetchone()[0]
-            c.execute("INSERT INTO effects(id,stamp,action,status,task,step) VALUES(?,?,?,?,?,?)",
-                      (key,int(time.time()),action,status,task_id,step))
+            c.execute("INSERT INTO effects(id,stamp,action,status,task,step,scope) VALUES(?,?,?,?,?,?,?)",
+                      (key,int(time.time()),action,status,task_id,step,scope))
         else:
             c.execute("UPDATE effects SET status=? WHERE id=? AND task=? AND status='unknown'",(status,key,task_id))
         c.execute("DELETE FROM effects WHERE status!='unknown' AND rowid NOT IN (SELECT rowid FROM effects ORDER BY rowid DESC LIMIT 100)")
@@ -4155,7 +4202,7 @@ def native_input_executor():
         buf=(Input*len(events))(*events)
         started=time.monotonic()
         _input_uncertain=True
-        accepted=u.SendInput(len(events),buf,ctypes.sizeof(Input))
+        accepted=native_invocation("input",u.SendInput,len(events),buf,ctypes.sizeof(Input))
         def update(identity,up,release_event):
             existing=next((row for row in _owned_inputs if row[0]==identity),None)
             if up:
@@ -4216,7 +4263,7 @@ def pointer_move(a,req):
         pos=tuple(round(p+(q-p)*eased) for p,q in zip(start,end))
         if pos!=last:
             if not any(l<=pos[0]<r and t<=pos[1]<b for l,t,r,b in monitors):raise InterruptedError("Pointer path outside displays")
-            win32api.SetCursorPos(pos)
+            native_invocation("mouse",win32api.SetCursorPos,pos)
             last=win32api.GetCursorPos()
             if last!=pos:raise InterruptedError("Cursor position changed or clipped")
         if fraction>=1:break
@@ -4309,10 +4356,33 @@ def activate_observed_control(item,binding,req,operation="invoke"):
     if action is not None:
         # An invocation may have taken effect even if it raises. Never replay it.
         host.check_identity(binding)
-        action()
+        native_invocation("accessibility",action)
         return
     if mode==1:raise ValueError("Programmatic control unavailable")
     click_observed_control(item,binding,req)
+
+def control_capabilities(item,role):
+    # Query the actual UIA patterns. A role alone is not evidence of support.
+    from pywinauto.uia_defines import NoPatternInterfaceError
+    supported=[]
+    unknown=[]
+    patterns=(("invoke","iface_invoke"),("select","iface_selection_item"),
+              ("toggle","iface_toggle"),("expand","iface_expand_collapse"),
+              ("collapse","iface_expand_collapse"),("up","iface_scroll"),("down","iface_scroll"))
+    for op,attribute in patterns:
+        try:
+            pattern=getattr(item,attribute)
+            if op in ("up","down") and not pattern.CurrentVerticallyScrollable:continue
+            supported.append(op)
+        except NoPatternInterfaceError:pass
+        except Exception:unknown.append(op)
+    if role in ("Edit","Document"):
+        try:
+            import __main__ as host
+            host.value_writer(item)
+            supported.extend(("fill","replace","append"))
+        except Exception:unknown.extend(("fill","replace","append"))
+    return supported,unknown
 
 def fill_observed_control(item,binding,text,req,replace=False,force_physical=False):
     import __main__ as host
@@ -4323,7 +4393,7 @@ def fill_observed_control(item,binding,text,req,replace=False,force_physical=Fal
         except ValueError:pass
     if writer is not None:
         host.check_identity(binding)
-        writer(text)
+        native_invocation("accessibility",writer,text)
         return
     if desktop_mode(req)==1:raise ValueError("Programmatic text entry unavailable")
     click_observed_control(item,binding,req)
@@ -4661,7 +4731,7 @@ def physical_input(a,req):
             pos=tuple(round(x+(y-x)*eased) for x,y in zip(origin,destination))
             if pos!=cursor:
                 if drag_button is not None:point(pos[0]-rect[0],pos[1]-rect[1])
-                win32api.SetCursorPos(pos)
+                native_invocation("mouse",win32api.SetCursorPos,pos)
                 actual=win32api.GetCursorPos()
                 if actual!=pos:raise InterruptedError("Cursor position changed or clipped")
                 cursor=actual
@@ -6004,6 +6074,7 @@ def ui_action(key,a,req):
         # concise, actionable references, with optional properties only when useful.
         def compact(row):
             out={k:row[k] for k in ("ref","role","label","actions")}
+            if row.get("unknown_actions"):out["unknown_actions"]=row["unknown_actions"]
             if row.get("automationId"):out["automationId"]=row["automationId"]
             if row.get("value") not in ("",None):out["value"]=row["value"]
             if row.get("focused"):out["focused"]=True
@@ -6017,6 +6088,12 @@ def ui_action(key,a,req):
             end-=1
         for row in rows[start:end]:
             item,scope_binding=valid[row["ref"]]
+            supported,unknown=control_capabilities(item,row["role"])
+            # The control action dispatcher also constrains operations by role.
+            # Physical fallback is available for the role's advertised actions.
+            candidates=set(row["actions"])
+            row["actions"]=[op for op in supported if op in candidates]
+            row["unknown_actions"]=sorted(candidates-set(row["actions"]))
             refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
@@ -6090,7 +6167,7 @@ def ui_action(key,a,req):
                 except ValueError:pass
             if writer:
                 host.check_identity(binding)
-                writer(expected)
+                native_invocation("accessibility",writer,expected)
             else:
                 if desktop_mode(req)==1:raise ValueError("Programmatic text entry unavailable")
                 click_observed_control(item,binding,req)
@@ -6124,7 +6201,7 @@ def ui_action(key,a,req):
             return dict(dispatched=True,requires_inspection=True)
         else:raise ValueError("Programmatic scrolling unavailable")
     else:
-        raise ValueError("Action not supported for control")
+        raise NativeActionRejected("operation_unavailable")
     if fast_ref:
         diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
     for _ in range(8):
@@ -6412,8 +6489,8 @@ def open_app_url(a,req):
     if len(matches)==1:
         hwnd,pid,binding=matches[0]
         host.check_identity(binding)
-        win32gui.ShowWindow(hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
-        try:win32gui.SetForegroundWindow(hwnd)
+        native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
+        try:native_invocation("window",win32gui.SetForegroundWindow,hwnd)
         except Exception:pass
         host.check_identity(binding)
         result.update(hwnd=hwnd,observation_target=bind_observation_window(binding,req),
@@ -6451,8 +6528,8 @@ def present_user_window(hwnd,binding):
             time.sleep(.025)
     host.session_gate()
     host.check_identity(binding)
-    if win32gui.IsIconic(hwnd):win32gui.ShowWindow(hwnd,win32con.SW_RESTORE)
-    try:win32gui.SetForegroundWindow(hwnd)
+    if win32gui.IsIconic(hwnd):native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_RESTORE)
+    try:native_invocation("window",win32gui.SetForegroundWindow,hwnd)
     except Exception:pass
     if not confirmed():
         from ctypes import wintypes as w
@@ -6522,7 +6599,7 @@ def native_call(key,a,req):
         diagnostic("window_presentation_dispatch",stage="intent",operation=operation)
         command={"minimize":win32con.SW_MINIMIZE,"maximize":win32con.SW_MAXIMIZE,
                  "restore":win32con.SW_RESTORE,"show":win32con.SW_SHOW}[operation]
-        previous=win32gui.ShowWindow(target[0],command)
+        previous=native_invocation("window",win32gui.ShowWindow,target[0],command)
         diagnostic("window_presentation_dispatch",stage="returned",previous_visible=bool(previous) if previous is not None else None)
         receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=True)
         try:
@@ -6530,7 +6607,7 @@ def native_call(key,a,req):
             receipt.update(state,observation_target=host.bind_presentation_window(target[4],req,target[2]),
                            maximized=bool(window_is_maximized(target[0])))
             if operation!="minimize" and state["association_verified"]:
-                try:win32gui.SetForegroundWindow(target[0])
+                try:native_invocation("window",win32gui.SetForegroundWindow,target[0])
                 except Exception:pass
         except Exception as exc:
             import traceback
@@ -6598,7 +6675,7 @@ def native_call(key,a,req):
                 return True
             win32gui.EnumWindows(snapshot,None)
             if executable:
-                child=subprocess.Popen([info["path"]],cwd=str(executable.parent),env=shell_environment(),
+                child=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),
                     stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 child_pid=child.pid
                 remember_desktop(req,info["path"])
@@ -8571,6 +8648,8 @@ def canonical_tool_reference(name,catalog):
 @measured("mcp")
 def mcp(req,method,params,emit,read):
     if method=="call":
+        if not effect_access_allowed(params.get("name",""),params.get("arguments") or {}):
+            raise NativeActionRejected("unresolved_effect")
         if params.get("name")=="yak.surface_input":req["_physical_input_started"]=False
         if req.get("_agent_execution") and not agent_tools_allowed(req):
             raise PermissionError("Agent Tools disabled")
@@ -8776,7 +8855,7 @@ def mcp(req,method,params,emit,read):
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        log_effect(token,"MCP","unknown")
+        log_effect(token,"MCP","unknown",effect_scope(name,args))
         emit("dispatch",tr("action.MCP"))
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
@@ -8816,10 +8895,20 @@ def mcp(req,method,params,emit,read):
             req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
         diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
+        invocation={"started":False,"returned":False}
+        invocation_token=_invocation_state.set(invocation)
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
-            if mutation and isinstance(exc,NativeExecutionError) and exc.stage=="focus_prepare":
+            if isinstance(exc,NativeActionRejected) and not invocation["started"]:
+                if mutation:
+                    log_effect(token,"MCP","cancelled")
+                    emit("receipt","MCP")
+                diagnostic("native_rejection",stage="pre_dispatch",category=exc.category,tool=name)
+                raise
+            if isinstance(exc,NativeActionRejected):
+                raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
+            if mutation and not invocation["started"] and isinstance(exc,NativeExecutionError) and exc.stage=="focus_prepare":
                 # Identity validation failed before activation was attempted.
                 log_effect(token,"MCP","cancelled")
                 emit("receipt","MCP")
@@ -8837,6 +8926,8 @@ def mcp(req,method,params,emit,read):
                 diagnostic("shell_not_started")
                 emit("receipt","MCP")
             raise
+        finally:
+            _invocation_state.reset(invocation_token)
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
         if isinstance(receipt,dict):
