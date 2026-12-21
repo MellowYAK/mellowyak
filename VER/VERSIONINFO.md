@@ -1053,3 +1053,10 @@ after the last action. Other completion, identity and permission gates remain
 active. Verification options distinguish visual and control evidence.
 Native failure and foreground diagnostics record bounded operation and timing
 metadata. Physical verification remains pending.
+
+## Alpha.173 scoped observation feedback
+
+Clarify dispatched but unverified actions and the use of fresh scoped visual
+evidence for objective completion. Record whether scoped frames match a
+previously delivered frame. Existing identity, permission, uncertainty and
+completion safeguards remain active. Physical verification remains pending.
