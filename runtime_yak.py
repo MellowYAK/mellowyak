@@ -461,7 +461,7 @@ def diagnostic(event,_detail=None,**fields):
                 allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
                 payload={k:fields[k] for k in allowed if k in fields}
                 metrics.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))))
-                metrics.execute("DELETE FROM events WHERE stamp<?",(time.time()-90*86400,))
+                metrics.execute("DELETE FROM events WHERE stamp<? AND kind!='usage'",(time.time()-90*86400,))
         ctx=globals().get("trace_context")
         if ctx and ctx[2]:
             private=root/"Private"
@@ -1020,12 +1020,16 @@ def session_context(req):
     except (OSError,sqlite3.Error,ValueError):
         return []
 
-def usage_summary(conv):
+def usage_summary(conv=None):
+    from contextlib import closing
     path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"usage-metrics.sqlite3"
     if not path.is_file():return dict(available=False)
     try:
-        with sqlite3.connect(path,timeout=3) as c:
-            rows=c.execute("SELECT kind,metadata FROM events WHERE conversation=? ORDER BY stamp",(conv,)).fetchall()
+        with closing(sqlite3.connect(path,timeout=3)) as c:
+            if conv is None:
+                rows=c.execute("SELECT kind,metadata FROM events WHERE kind='usage' ORDER BY stamp").fetchall()
+            else:
+                rows=c.execute("SELECT kind,metadata FROM events WHERE conversation=? AND kind='usage' ORDER BY stamp",(conv,)).fetchall()
     except sqlite3.Error:
         return dict(available=False)
     groups={}
@@ -1041,6 +1045,20 @@ def usage_summary(conv):
             if type(value) in (int,float) and value>=0:group[source]+=value
             else:group[missing]+=1
     return dict(available=True,groups=list(groups.values()),note="Totals include only reported values; missing counts are not zero-cost calls.")
+
+def usage_totals(conv=None):
+    summary=usage_summary(conv)
+    if not summary.get("available"):return tr("chat.unknown")
+    groups=summary["groups"]
+    def total(field,missing):
+        value=sum(g[field] for g in groups)
+        absent=sum(g[missing] for g in groups)
+        if field=="cost_usd":value=f"${value:.6f}"
+        if absent:return tr("chat.usage_partial",value,absent)
+        return value
+    cost=total("cost_usd","cost_missing")
+    return tr("chat.usage_totals",sum(g["calls"] for g in groups),total("input_tokens","input_missing"),
+              total("output_tokens","output_missing"),cost)
 
 def support_zip(conv,path):
     """Construct a technical report without reading conversation payloads."""

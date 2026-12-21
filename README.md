@@ -988,3 +988,5 @@ BYOK configuration blocks experimental dispatch.
 Optional isolated experiments can use a bounded, hash-verified synthetic context fixture. The fixture is disabled during normal operation and does not authorize actions.
 
 Alpha.173 records a bounded reason code for experimental dispatch blocks. Live verification remains in progress.
+
+Alpha.173 adds conversation and all-conversation token and reported cost totals. The Token and cost usage command opens recorded totals on demand. Missing provider values remain visible as missing. Previously expired records cannot be reconstructed.

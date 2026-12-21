@@ -209,6 +209,20 @@ class ContextBudgetTests(unittest.TestCase):
             (folder/"fixture.json").write_bytes(b"changed")
             with self.assertRaises(rt.ExperimentGuardError):rt.experiment_context_fixture(req)
 
+    def test_usage_totals_distinguish_missing_and_all_conversations(self):
+        folder=self.root/"HeyYak"/"Logs"
+        folder.mkdir(parents=True)
+        with closing(sqlite3.connect(folder/"usage-metrics.sqlite3")) as c,c:
+            c.execute("CREATE TABLE events (stamp REAL,conversation TEXT,kind TEXT,metadata TEXT)")
+            for conv,data in (("a",dict(input_tokens=10,output_tokens=2,cost_usd=.01)),
+                              ("b",dict(input_tokens=20,output_tokens=3,cost_usd=None))):
+                c.execute("INSERT INTO events VALUES (0,?,'usage',?)",(conv,json.dumps(data)))
+        with patch.dict(os.environ,LOCALAPPDATA=str(self.root)), \
+             patch.object(rt,"tr",side_effect=lambda k,*args:f"{k}:{args}"):
+            self.assertEqual(rt.usage_summary("a")["groups"][0]["input_tokens"],10)
+            self.assertEqual(rt.usage_summary()["groups"][0]["input_tokens"],30)
+            self.assertIn("chat.usage_partial",rt.usage_totals())
+
 
 if __name__=="__main__":
     unittest.main()

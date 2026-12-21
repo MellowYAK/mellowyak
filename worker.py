@@ -2827,6 +2827,11 @@ def dispatch_request(req):
         rt.trace("terminal",{"kind":"error","text":type(exc).__name__},True)
         raise
     finally:
+        if req.get("mode")=="chat" and rt.trace_context:
+            conv=rt.trace_context[0]
+            if rt.usage_summary(conv).get("groups"):
+                emit("usage",rt.tr("chat.usage_conversation",rt.usage_totals(conv))+"\n"+
+                     rt.tr("chat.usage_all",rt.usage_totals()))
         rt.diagnostic("task_duration",duration_ms=int((time.monotonic()-task_started)*1000),
                       model_calls=req.get("_planner",{}).get("calls",0))
         if req.get("_desktop_context_ready"):
@@ -2945,6 +2950,13 @@ def run(req):
         return
     if req["mode"]=="exportConversation":
         emit("utility",rt.export_conversation(req))
+        return
+    if req["mode"]=="usageSummary":
+        conv=rt.conversation_id(req)
+        lines=([rt.tr("chat.usage_conversation",rt.usage_totals(conv))] if conv else [])
+        lines.append(rt.tr("chat.usage_all",rt.usage_totals()))
+        lines.append(rt.tr("chat.usage_notice"))
+        emit("utility","\n".join(lines))
         return
     if sys.platform=="win32":
         try:

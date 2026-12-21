@@ -323,6 +323,12 @@ chat.catalog|Load models from provider|Загрузить список моде�
 chat.manual|Enter the selected provider’s API key.|Введите ключ API выбранного провайдера.
 chat.usage|Tokens in {0} · out {1} · reported cost {2}|Токены на входе {0} · на выходе {1} · стоимость {2}
 chat.unknown|unavailable|нет данных
+chat.usage_partial|{0} (missing {1} reports)|{0} (нет данных для {1} запросов)
+chat.usage_totals|Calls {0} · input {1} · output {2} · cost {3}|Запросы {0} · вход {1} · выход {2} · стоимость {3}
+chat.usage_conversation|This conversation · {0}|Этот диалог · {0}
+chat.usage_all|All conversations · {0}|Все диалоги · {0}
+chat.usage_title|Token and cost usage|Использование токенов и стоимость
+chat.usage_notice|Totals cover recorded provider reports. Missing values are shown separately.|Итоги основаны на сохранённых отчётах провайдера. Отсутствующие данные указаны отдельно.
 chat.wake|Listen for “Hey Yak” this session|Слушать «Hey Yak» в этом сеансе
 chat.rest|Hide idle yak during fullscreen apps|Скрывать яка в полноэкранном режиме
 chat.skills|Saved instructions|Сохранённые инструкции

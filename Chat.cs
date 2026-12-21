@@ -467,6 +467,17 @@ sealed partial class Yak {
         try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
     }
     void ExportConversation(){ExportReport(false);}
+    async void ShowUsage(){
+        if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
+        showingSetup=true;
+        try{
+            status.Text=L("task.wait");
+            string result=await SetupJob(PythonPath(),new {strings=labels,mode="usageSummary",conversation=conversation},status);
+            status.Text="";
+            MessageBox.Show(this,result,L("chat.usage_title"),MessageBoxButton.OK,MessageBoxImage.Information);
+        }catch(Exception){status.Text=L("chat.failed");}
+        finally{showingSetup=false;CancelSetupJob();}
+    }
     async void ExportReport(bool support){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
         var dialog=new Microsoft.Win32.SaveFileDialog {Title=L(support?"diag.support":"diag.export"),FileName=support?"HeyYak-Support":"HeyYak-Private",Filter=L(support?"diag.zip":"diag.filters").Replace('¦','|'),FilterIndex=support?1:2,AddExtension=true,OverwritePrompt=true};
@@ -736,6 +747,7 @@ sealed partial class Yak {
         });
         Add(settings,L("diag.support"),delegate {ExportReport(true);});
         Add(settings,L("diag.export"),ExportConversation);
+        Add(settings,L("chat.usage_title"),ShowUsage);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});
         Add(vault,L("chat.remove"),delegate {Vault(true);});
@@ -769,6 +781,7 @@ sealed partial class Yak {
         MenuAction(menu,"chat.new",NewChat);
         MenuAction(menu,"diag.support",delegate {ExportReport(true);});
         MenuAction(menu,"diag.export",ExportConversation);
+        MenuAction(menu,"chat.usage_title",ShowUsage);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
         MenuAction(menu,"chat.capture",delegate {Open();ShowTools(true);targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
         MenuAction(menu,"chat.tasks",delegate {Open();ShowTools(true);planPanel.IsExpanded=true;planPanel.BringIntoView();});
