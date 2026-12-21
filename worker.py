@@ -1671,7 +1671,17 @@ def delivered_visual_reference(verification,row,observations,req):
         if int(later["id"])<=int(row["id"]):continue
         if later["tool"] in ("yak.surface_observe","yak.surface_visual_observe","yak.target_window_observe","yak.control_list",
                              "yak.desktop_snapshot","yak.list_windows","yak.window_status"):return False
-    # A visual interpretation alone cannot prove a mutation. Focus is allowed
+    # A fresh scoped image can support the model's explicit postcondition after
+    # an action. The host validates provenance, never the image's semantics.
+    last=req.get("_desktop_last_action")
+    if req.get("directVisualProfile") and req.get("_visual_mutation_seen"):
+        post=verification.get("postcondition")
+        if not isinstance(post,str) or not 8<=len(post.strip())<=1000 or not last or int(row["id"])<=last:return False
+        action=next((o for o in observations if int(o["id"])==last),None)
+        return bool(action and not action.get("failed") and
+                    req.get("_visual_action_hwnd") and binding.get("hwnd")==req["_visual_action_hwnd"] and
+                    not req.get("_verify_next"))
+    # Focus is allowed
     # only when its own receipt verified the target, followed by this image.
     if req.get("_visual_mutation_seen"):return False
     last=req.get("_desktop_last_action")
@@ -2211,12 +2221,12 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","list_windows","target_window_observe",
-                    "window_present","window_focus","surface_observe","surface_input")}
+                    "window_present","window_focus","window_status","surface_observe","surface_input")}
         catalog={name:item for name,item in catalog.items() if name in allowed}
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","list_windows","target_window_observe","window_present",
-               "window_focus","surface_observe","surface_input") if direct else
+               "window_focus","window_status","surface_observe","surface_input") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_read","app_find","app_open",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
@@ -2254,7 +2264,7 @@ def run_tools(req,choice):
         rules=""" Operate the computer through the current authorized window image and physical mouse and keyboard. Preserve the user's original objective and unrelated windows. Find and open the requested app when needed. Use its returned observation target. Surface observations supply a frame and a scoped image with cursor context. Choose actions from visible evidence. For surface_input use the exact target and frame, coordinate_space vision_image and pixel coordinates in the displayed image. Click, scroll, type, press keys or drag as needed. A drag may include points as ordered [x,y] pairs to trace a continuous path. Duration is total milliseconds. Observe the result and continue until the requested effect is visible. Do not repeat uncertain mutations. Use window presentation for a minimized or obscured target. Respect permissions and cancellation. Report genuine limitations and answer in the user's language."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
-    follow+=" For a descriptive answer based on an attached scoped image, cite its observation ID and use verification {\"observation\":\"ID\",\"visual\":true,\"cursor\":true} when relying on the marked stable cursor. Omit cursor when not relevant. Visual provenance does not prove interpretation or action success. Use structured evidence for action outcomes."
+    follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -2322,6 +2332,8 @@ def run_tools(req,choice):
                     pending_saved=True
                 verification=choice.get("verification")
                 quote_ok=isinstance(verification,dict) and str(verification.get("observation")) in [str(e) for e in choice["evidence"]] and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
+                if direct and req.get("_visual_mutation_seen") and isinstance(verification,dict) and verification.get("visual") is True:
+                    quote_ok=False
                 if not quote_ok and isinstance(verification,dict) and str(verification.get("observation")) in [str(e) for e in choice["evidence"]]:
                     quote_ok=any(x["id"]==str(verification.get("observation")) and
                         delivered_visual_reference(verification,x,observations,req) for x in observations)
@@ -2351,7 +2363,7 @@ def run_tools(req,choice):
                 blocking_failure=blocking_failure or not launch_ok
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
-                    if not direct and index<max_steps-1 and req.get("_repair_verification",0)<2:
+                    if index<max_steps-1 and req.get("_repair_verification",0)<(1 if direct else 2):
                         req["_repair_verification"]=req.get("_repair_verification",0)+1
                         rt.diagnostic("verification_repair")
                         repair_packet=dict(packet,verification_options=observation_proof_options(observations,last_action),
@@ -2681,6 +2693,7 @@ def run_tools(req,choice):
         if name in desktop_effects or name=="yak.window_close" or (
                 name=="yak.saved_app" and call["arguments"].get("action") in ("open","close")):
             req["_desktop_last_action"]=index+1
+            req["_visual_action_hwnd"]=(req.get("_native_receipt") or {}).get("hwnd")
             if name!="yak.window_focus":req["_visual_mutation_seen"]=True
         receipt=req.get("_native_receipt") or {}
         if name=="yak.window_close" and not failed:

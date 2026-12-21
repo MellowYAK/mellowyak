@@ -962,3 +962,7 @@ The direct visual profile requires authorized visual sharing and a vision-capabl
 primary model. It reuses scoped capture and validated physical input, including
 bounded drag paths. No application-specific workflow is introduced. Physical
 acceptance remains pending.
+
+## Alpha.173 visual completion and input correction
+
+The direct visual profile can cite a fresh scoped image after an action with an explicit visible postcondition. The host validates image provenance and window identity while the model interprets the result. Physical input normalizes supported key names and validates drag paths before dispatch. Unknown effects remain guarded. Physical acceptance is pending.

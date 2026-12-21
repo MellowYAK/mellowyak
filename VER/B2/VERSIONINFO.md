@@ -105,3 +105,7 @@ M1 acceptance requires physical verification of the built application.
 The selectable direct profile uses the existing primary model and scoped capture.
 Physical input supports bounded model-selected drag paths. M1 remains in progress
 until actual application behavior is reviewed.
+
+## Alpha.173 visual completion and input correction
+
+The direct visual profile can cite a fresh scoped image after an action with an explicit visible postcondition. The host validates image provenance and window identity while the model interprets the result. Physical input normalizes supported key names and validates drag paths before dispatch. Unknown effects remain guarded. Physical acceptance is pending.

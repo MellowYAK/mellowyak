@@ -1097,3 +1097,7 @@ window, visual observation, and physical input tools to the primary model.
 Scoped images carry the frame and cursor context. Drag input can follow a
 model-supplied path while retaining identity, ownership and hit checks. The
 structured execution profile remains available. Physical acceptance is pending.
+
+## Alpha.173 visual completion and input correction
+
+The direct visual profile can cite a fresh scoped image after an action with an explicit visible postcondition. The host validates image provenance and window identity while the model interprets the result. Physical input normalizes supported key names and validates drag paths before dispatch. Unknown effects remain guarded. Physical acceptance is pending.

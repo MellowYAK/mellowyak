@@ -183,3 +183,7 @@ Managed local setup is available from Brain settings, with installation status a
 Managed local startup retains bounded private process output, readiness predicate results and elapsed time. GPU and model identity remain required for readiness. Physical verification is pending.
 
 Managed runtime requests trace-level logging to observe the engine GPU layer offload evidence. Model identity and GPU verification remain required.
+
+## Alpha.173 visual completion and input correction
+
+The direct visual profile can cite a fresh scoped image after an action with an explicit visible postcondition. The host validates image provenance and window identity while the model interprets the result. Physical input normalizes supported key names and validates drag paths before dispatch. Unknown effects remain guarded. Physical acceptance is pending.

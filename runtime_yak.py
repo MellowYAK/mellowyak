@@ -142,6 +142,10 @@ def native_planning_tools(contracts):
         schema=json.loads(json.dumps(contract["arguments_schema"]))
         for field in schema.get("properties",{}).values():
             if field.get("type")=="array":field.setdefault("items",{})
+        if name=="yak.surface_input":
+            schema["properties"]["keys"]["items"]={"type":"string"}
+            schema["properties"]["points"]["items"]={"type":"array","items":{"type":"integer"},"minItems":2,"maxItems":2}
+            schema["properties"]["points"].update(minItems=2,maxItems=64)
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
     return mapping
 
@@ -4635,6 +4639,32 @@ def drag_points(points):
         raise ValueError("Invalid drag path")
     return points
 
+def prepare_surface_arguments(a):
+    """Canonicalize supported keys and reject malformed input before dispatch."""
+    a=dict(a)
+    op=a.get("operation")
+    if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal","keys","text"):
+        raise NativeActionRejected("operation_unavailable")
+    required={"move_relative":("dx","dy"),"keys":("keys",),"text":("text",),
+              "scroll":("x","y","ticks"),"scroll_horizontal":("x","y","ticks")}.get(op,("x","y"))
+    if op=="drag" and "points" in a:
+        try:drag_points(a["points"])
+        except ValueError as exc:raise NativeActionRejected("operation_unavailable") from exc
+        required=()
+    elif op=="drag":required+=("end_x","end_y")
+    if any(k not in a for k in required):raise NativeActionRejected("operation_unavailable")
+    if op=="keys":
+        aliases={"esc":"escape","return":"enter","control":"ctrl"}
+        keys=a.get("keys")
+        if not isinstance(keys,list) or any(not isinstance(k,str) for k in keys):raise NativeActionRejected("operation_unavailable")
+        keys=[aliases.get(k.lower(),k.lower()) for k in keys]
+        modifiers={"ctrl","shift","alt","win"}
+        supported=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape printscreen apps numlock".split())|set("abcdefghijklmnopqrstuvwxyz0123456789")|{"f"+str(i) for i in range(1,25)}
+        if not 1<=len(keys)<=4 or len(set(keys))!=len(keys) or any(k not in modifiers for k in keys[:-1]) or keys[-1] not in supported:
+            raise NativeActionRejected("operation_unavailable")
+        a["keys"]=keys
+    return a
+
 def input_surface(a,req):
     a=normalize_visual_coordinates(a,req)
     ref=a.get("visual_ref")
@@ -4693,10 +4723,8 @@ def physical_input(a,req):
     require_physical_mode(req)
     import __main__ as host,win32gui,win32api,ctypes
     from ctypes import wintypes as w
-    a=normalize_visual_coordinates(a,req)
+    a=normalize_visual_coordinates(prepare_surface_arguments(a),req)
     info,binding=input_surface(a,req)
-    # Conservative boundary before any cursor, key or button dispatch.
-    req["_physical_input_started"]=True
     hwnd=info["hwnd"]
     rect=info["rect"]
     op=a["operation"]
@@ -4830,6 +4858,14 @@ def physical_input(a,req):
         x,y=path[0] if path else ((cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"]))
         start=point(x,y)
         ends=[point(*p) for p in path[1:]] if path else ([point(*coordinates(a["end_x"],a["end_y"]))] if op=="drag" else [])
+        if op=="drag":
+            previous=start
+            for destination in ends:
+                steps=min(32,max(1,round(max(abs(destination[i]-previous[i]) for i in (0,1))/8)))
+                for step in range(1,steps+1):
+                    px,py=(round(previous[i]+(destination[i]-previous[i])*step/steps) for i in (0,1))
+                    point(px-rect[0],py-rect[1])
+                previous=destination
         guard()
         distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
         duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
@@ -6343,7 +6379,7 @@ def native_preview(name,a,req):
             model=local_models()[a["alias"]]
             preview["profile"]={k:model.get(k) for k in ("model","port","engine","inputs")}
         if key=="surface_input":
-            info,binding=input_surface(a,req)
+            info,binding=input_surface(prepare_surface_arguments(a),req)
             preview["binding"]=dict(identity=repr(binding),rect=info["rect"],displays=info["display_topology"],
                                     frame=a["frame"])
         else:
@@ -6958,6 +6994,7 @@ def action_contract(obj,catalog,selected=None):
     except ActionContractError as exc:
         exc.envelope="tool" if "name" in obj or "tool" in obj else "arguments"
         raise
+    if name=="yak.surface_input":args=prepare_surface_arguments(args)
     return dict(name=name,arguments=args)
 
 
@@ -8947,6 +8984,7 @@ def mcp(req,method,params,emit,read):
                 emit("receipt","MCP")
             raise
         finally:
+            if name=="yak.surface_input":req["_physical_input_started"]=invocation["started"]
             _invocation_state.reset(invocation_token)
     if not call and name[4:] in NATIVE:
         receipt=json.loads(result["content"][0]["text"])
