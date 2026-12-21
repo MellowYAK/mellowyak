@@ -153,6 +153,19 @@ class ContextBudgetTests(unittest.TestCase):
         self.assertFalse(rt.retained_window_matches(recycled,entities))
         self.assertTrue(rt.retained_window_matches((12,binding[1],binding[2],()),entities))
 
+    def test_confirmed_absence_survives_followup_without_rebinding(self):
+        binding=(10,(20,30,r"C:\Apps\paint.exe"),"Window",())
+        entity=rt.window_entity_identity(binding)
+        entity.update(title="Untitled",provenance="opened_this_turn",action="yak.app_open")
+        self.event("open","window_entity",entity)
+        self.event("close","window_entity",dict(entity,provenance="confirmed_absent",action="yak.window_status"))
+        with patch.object(rt,"db",lambda:closing(sqlite3.connect(self.dbpath))):
+            retained=rt.recent_window_entities("conversation","current")
+        self.assertEqual(retained[0]["provenance"],"confirmed_absent")
+        self.assertEqual(retained[0]["origin_turn"],"open")
+        self.assertEqual(rt.retained_absent_window({"_operational_entities":retained},10)["pid"],20)
+        self.assertFalse(rt.retained_window_matches(binding,retained))
+
     def test_dialogue_pressure_preserves_multiple_window_entities(self):
         for turn,hwnd,app in (("paint",10,"paint.exe"),("notepad",11,"notepad.exe")):
             entity=rt.window_entity_identity((hwnd,(20+hwnd,30+hwnd,app),"Window",()))

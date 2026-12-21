@@ -8,6 +8,8 @@ Alpha.173 closure evidence uses the reviewed identity and an independent Windows
 
 Post-dispatch target disappearance is recorded separately from desktop unavailability and is never sufficient alone to establish the requested outcome.
 
+Verified absence is retained with the original window identity for later requests.
+
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage A0, not a new stage number. Base: alpha.32.
 
 ## Implemented source

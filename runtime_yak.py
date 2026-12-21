@@ -905,7 +905,10 @@ def recent_window_entities(conv,current_turn,limit=8):
             identity=(item["hwnd"],item["pid"],item["process_stamp"],item["class"])
             if identity in seen:
                 if item.get("provenance")=="opened_this_turn":
-                    seen[identity].update(provenance="opened_this_turn",origin_turn=turn,origin_action=item.get("action"))
+                    if seen[identity].get("provenance")=="confirmed_absent":
+                        seen[identity].update(origin_turn=turn,origin_action=item.get("action"))
+                    else:
+                        seen[identity].update(provenance="opened_this_turn",origin_turn=turn,origin_action=item.get("action"))
                 continue
             if len(selected)>=limit:continue
             entry=dict(item,turn=turn,origin_turn=turn,origin_action=item.get("action"),observed_at=stamp,validity="requires_revalidation")
@@ -928,8 +931,12 @@ def window_entity_identity(binding):
 def retained_window_matches(binding,entities,title=None):
     current=window_entity_identity(binding)
     candidates=[e for e in entities if e.get("hwnd")==current["hwnd"]]
-    return not candidates or any(all(e.get(k)==v for k,v in current.items()) and
+    return not candidates or any(e.get("provenance")!="confirmed_absent" and all(e.get(k)==v for k,v in current.items()) and
                                  (title is None or e.get("title")==title[:120]) for e in candidates)
+
+def retained_absent_window(req,handle):
+    return next((e for e in (req or {}).get("_operational_entities",[]) if
+                 e.get("hwnd")==handle and e.get("provenance")=="confirmed_absent"),None)
 
 def window_entity_context(entity):
     # The full identity remains local for validation. Planning needs its
@@ -5360,9 +5367,12 @@ def system_action(key,a,req=None):
         host.session_gate()
         h=a["handle"]
         binding=(req or {}).get("_closed_window_bindings",{}).get(h)
-        if not binding:return dict(hwnd=h,state="unknown",reason="no_bound_close")
-        original=dict(hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2])
+        retained=retained_absent_window(req,h)
+        if not binding and not retained:return dict(hwnd=h,state="unknown",reason="no_bound_close")
+        original=(dict(hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2]) if binding else
+                  dict(hwnd=h,pid=retained["pid"],process_stamp=retained["process_stamp"],window_class=retained["class"]))
         if not win32gui.IsWindow(h):return dict(original,state="absent",authority="win32_iswindow")
+        if not binding:return dict(original,state="unknown",reason="handle_recycled_or_changed")
         try:
             pid=win32process.GetWindowThreadProcessId(h)[1]
             owner=host.process_identity(pid)
@@ -5462,7 +5472,7 @@ def system_action(key,a,req=None):
         return dict(items=sorted(rows)[:limit],total=len(rows))
     import win32gui,win32process
     if key=="window_inspect":
-        if a.get("handle") in (req or {}).get("_closed_window_bindings",{}):
+        if a.get("handle") in (req or {}).get("_closed_window_bindings",{}) or retained_absent_window(req,a.get("handle")):
             # A bound, disappeared target cannot provide a control tree.
             # Return its identity status without inspecting a recycled handle.
             return system_action("window_status",{"handle":a["handle"]},req)
@@ -5472,6 +5482,8 @@ def system_action(key,a,req=None):
         return [dict(handle=int(c.handle),title=c.window_text()[:160],pid=c.process_id(),window_class=c.class_name()) for c in items[:limit]
                 if not c.class_name().lower().startswith("edit")]
     h=a["handle"]
+    if key=="window_focus" and retained_absent_window(req,h):
+        raise NativeExecutionError("target_unavailable","focus_prepare")
     try:
         matches=(win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h)==a["title"] and
                  win32process.GetWindowThreadProcessId(h)[1]==a["pid"])

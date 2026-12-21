@@ -10,6 +10,8 @@ Completion links a cited bound action to its independently verified absence obse
 
 Inspection of a previously bound closed window returns identity status without inspecting a recycled handle.
 
+Conversation context retains verified window absence and rechecks the original handle on follow-up.
+
 Planning separates dialogue, operational evidence and saved information. Terminal records retain structured outcomes and review identity. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability
