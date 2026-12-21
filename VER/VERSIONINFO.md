@@ -1,3 +1,7 @@
+## Alpha.173 conversation context
+
+Incomplete terminal messages retain their outcome and reason in planning context. Task state retains structured progress. User turns and authorization guards remain available.
+
 ## Alpha.173 execution reliability
 
 Application discovery now returns candidate references bound to immutable launch descriptors. Launch accepts the selected reference, validates executable integrity or the registered application identity, and checks the observed window's application identity. Ambiguous discovery returns candidates for model selection. Unverified launches remain unverified.

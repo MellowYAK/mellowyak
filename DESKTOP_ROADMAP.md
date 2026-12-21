@@ -1,3 +1,7 @@
+## Alpha.173 context isolation
+
+M1-B remains in progress. Planning context separates incomplete outcomes from human review instructions. Live verification of recovery and contextual follow-ups remains pending.
+
 ## Alpha.173 execution reliability
 
 Application selection uses discovery references bound to launch descriptors. Window verification checks the executable or specific registered application identity, including hosted content where available. Live verification remains necessary for each supported activation path.

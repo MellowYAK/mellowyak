@@ -922,8 +922,18 @@ def session_context(req):
             if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
                 continue
             record=json.loads(payload)
+            # Terminal UI messages can contain instructions for the human reviewer.
+            # Preserve the outcome without turning those instructions into a plan.
+            if kind=="terminal" and isinstance(record,dict) and record.get("kind") in (
+                "blocked","unknown","changed","repeat","readonly","providerError","error",
+                "limit","dependency","chooseWindow","catalogError"):
+                record={"kind":record["kind"],"reason":record.get("reason") or "prior_incomplete"}
+            if kind=="task_state" and isinstance(record,dict):
+                # Keep the objective and machine state. Clarification text is a
+                # question for the user, and evidence may repeat UI instructions.
+                record={k:record[k] for k in ("goal","status","step","tool","failed","verification") if k in record}
             cap=min(budget, max(220,min(1000,budget//3)))
-            if len(payload)>cap and isinstance(record,dict):
+            if len(json.dumps(record,ensure_ascii=False))>cap and isinstance(record,dict):
                 field="result" if kind=="observation" else "text" if kind in ("terminal","user") else "goal"
                 value=str(record.get(field,""))
                 record={k:record[k] for k in ("tool","status","failed","step","kind") if k in record}

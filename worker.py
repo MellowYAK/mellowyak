@@ -26,7 +26,7 @@ def emit(kind, text, token="",reason=None):
             "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",
             "providerError":"execution_failed","error":"execution_failed","limit":"limit",
             "readonly":"blocked","repeat":"repeat_blocked"}.get(kind,"other"))
-        rt.trace("terminal",{"kind":kind,"text":text},True)
+        rt.trace("terminal",{"kind":kind,"text":text,"reason":reason},True)
     elif kind not in ("partial","mouse","typing","coreReady"):
         rt.trace("event",{"kind":kind,"text":text})
     if terminal_buffer is not None and kind in TERMINAL_KINDS:
@@ -3019,7 +3019,7 @@ def run(req):
     if mutable:
         open_rows=rt.unresolved()
         if open_rows:
-            emit("blocked",rt.describe(open_rows[0])+"\n"+rt.tr("review.blocked"))
+            emit("blocked",rt.describe(open_rows[0])+"\n"+rt.tr("review.blocked"),reason="recovery_required")
             return
     if req["mode"]=="media":
         try:

@@ -1,3 +1,7 @@
+## Alpha.173 conversation context
+
+Planning retains user turns and structured outcomes while excluding human review instructions from incomplete terminal messages.
+
 ## Alpha.173 execution reliability
 
 Application launch uses a selected discovery reference. The worker validates the stored launch identity and reports when the resulting window cannot be verified.
