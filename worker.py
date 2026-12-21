@@ -2796,6 +2796,15 @@ def run_tools(req,choice):
     uncertain=None
     direct=req.get("directVisualProfile") is True
     catalog=rt.capabilities(req)
+    if rt.unresolved():
+        def currently_allowed(name):
+            # A classifiable effect may permit a different target. The
+            # dispatcher checks the actual arguments before any invocation.
+            reason=rt.effect_block_reason(name,{},req)
+            return reason in (None,"no_current_target_identity")
+        catalog={name:item for name,item in catalog.items() if currently_allowed(name)}
+        if not catalog:
+            emit("blocked",rt.tr("agent.unverified"),reason="recovery_required");return
     if direct:
         if not rt.visual_context_enabled(req) or (req.get("provider") and req.get("shareResults") is not True):
             emit("blocked",rt.tr("interaction.direct_required"));return

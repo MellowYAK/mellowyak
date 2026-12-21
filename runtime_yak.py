@@ -1355,6 +1355,7 @@ def support_zip(conv,path):
     flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery native_invocation native_rejection pre_dispatch operation_unavailable started returned uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
     allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required new_window_unavailable_existing_instance".split())
+    allowed.update("target_identity_match target_identity_unprovable unclassifiable_legacy_effect pending_input_markers no_current_target_identity".split())
     technical.update("pending_effect_count pending_input_count".split())
     flags.update("observation_allowed retry_same_action".split())
     allowed.update("visual_payload visual_selection scoped_surface window_status launch_target_mismatch".split())
@@ -1413,6 +1414,7 @@ def support_zip(conv,path):
         for key in ("source_tool","observation_tool"):
             if row.get(key) in known_tools:out[key]=row[key]
         if row.get("rejection_category") in allowed:out["rejection_category"]=row["rejection_category"]
+        if row.get("block_reason") in allowed:out["block_reason"]=row["block_reason"]
         roles={"Button","Edit","Document","Text","MenuItem","ListItem","TabItem","TreeItem","ComboBox","CheckBox",
                "RadioButton","Hyperlink","ToolBar","Pane","Window","Slider","ScrollBar","Custom"}
         for key in ("focused_control_role","control_role"):
@@ -1549,11 +1551,45 @@ def export_conversation(req):
         raise ValueError("Export mode")
     return str(path)
 
-def effect_scope(name,args):
-    if name in ("yak.file_create","yak.folder_create"):
-        return json.dumps(dict(kind="path",path=str(native_path(args["path"]))))
-    if name in ("yak.control_action","yak.surface_input","yak.desktop_click","yak.window_focus","yak.window_present"):
-        return json.dumps(dict(kind="desktop",target=args.get("target"),operation=args.get("operation"),input_owner="unconfirmed"))
+def effect_scope(name,args,req=None):
+    """Record identities only when the dispatcher can bind the target."""
+    req=req or {}
+    try:
+        if name in ("yak.file_create","yak.file_replace","yak.file_copy","yak.file_move",
+                    "yak.folder_create","yak.folder_copy","yak.archive_pack","yak.archive_unpack"):
+            keys=("path","destination") if name in (
+                "yak.file_copy","yak.file_move","yak.folder_copy","yak.archive_pack","yak.archive_unpack") else ("path",)
+            paths=[str(native_path(args[k]).resolve()) for k in keys]
+            return json.dumps(dict(kind="paths",paths=paths))
+        if name in ("yak.control_action","yak.surface_input","yak.desktop_click","yak.window_focus",
+                    "yak.window_present","yak.window_close","yak.window_new_document","yak.window_save_as"):
+            token=args.get("target")
+            binding=(req.get("_observed_windows",{}).get(token,{}).get("binding") or
+                     req.get("_desktop_targets",{}).get(args.get("ref"),{}).get("binding") or
+                     req.get("_surface_observations",{}).get(args.get("frame"),{}).get("binding"))
+            if not binding and name in ("yak.window_focus","yak.window_close"):
+                matches=[w for w in req.get("_fresh_window_identities",[]) if
+                         w.get("hwnd")==args.get("handle") and w.get("pid")==args.get("pid")]
+                if len(matches)==1:
+                    w=matches[0]
+                    return json.dumps(dict(kind="desktop",operation=args.get("operation"),
+                        window=dict(hwnd=w["hwnd"],pid=w["pid"],process_stamp=w["process_stamp"],
+                                    window_class=w.get("class"))))
+            scope=dict(kind="desktop",target=token,operation=args.get("operation"),input_owner="unconfirmed")
+            if binding:
+                scope["window"]=dict(hwnd=binding[0],pid=binding[1][0],process_stamp=binding[1][1],
+                                     window_class=binding[2])
+            return json.dumps(scope)
+        if name in ("yak.app_open","yak.app_open_url"):
+            info=app_record(args,req) if name=="yak.app_open" else dict(app_path(args),kind="win32")
+            return json.dumps(dict(kind="application",application={k:info[k] for k in
+                ("kind","path","aumid","sha256") if k in info}))
+        if name=="yak.process_stop" and type(args.get("pid")) is int and type(args.get("started_us")) is int:
+            return json.dumps(dict(kind="process",pid=args["pid"],started_us=args["started_us"]))
+        if name=="yak.service_control" and isinstance(args.get("service"),str) and args["service"].strip():
+            return json.dumps(dict(kind="service",service=args["service"].casefold()))
+    except (KeyError,TypeError,ValueError,OSError,RuntimeError):
+        pass
     return None
 
 def record_effect_dispatch(token,invocation):
@@ -1572,21 +1608,80 @@ def record_effect_dispatch(token,invocation):
 def disjoint_effect_scope(first,second):
     try:
         a,b=json.loads(first),json.loads(second)
-        if a["kind"]!="path" or b["kind"]!="path":return False
-        p,q=Path(a["path"]),Path(b["path"])
-        return p.is_absolute() and q.is_absolute() and p.resolve()==p and q.resolve()==q and p!=q and p not in q.parents and q not in p.parents
+        if not isinstance(a,dict) or not isinstance(b,dict):return False
+        def paths(scope):
+            if scope.get("kind")=="path":return [scope["path"]]
+            if scope.get("kind")=="paths":return scope["paths"]
+            return None
+        ap,bp=paths(a),paths(b)
+        if ap is not None and bp is not None:
+            if not ap or not bp:return False
+            for x in ap:
+                for y in bp:
+                    p,q=Path(x),Path(y)
+                    if not p.is_absolute() or not q.is_absolute() or p.resolve()!=p or q.resolve()!=q:return False
+                    if p==q or p in q.parents or q in p.parents:return False
+            return True
+        if a.get("kind")!=b.get("kind"):return False
+        if a["kind"]=="desktop":
+            def window(scope):
+                w=scope.get("window") or {}
+                values=tuple(w.get(k) for k in ("hwnd","pid","process_stamp"))
+                return values if all(type(v) is int and v>0 for v in values) else None
+            x,y=window(a),window(b)
+            return bool(x and y and x!=y)
+        if a["kind"]=="application":
+            def app(scope):
+                v=scope.get("application") or {}
+                if v.get("kind")=="win32" and v.get("path"):return ("win32",os.path.normcase(os.path.realpath(v["path"])))
+                if v.get("kind")=="packaged" and v.get("aumid"):return ("packaged",v["aumid"].casefold())
+                return None
+            x,y=app(a),app(b)
+            return bool(x and y and x!=y)
+        if a["kind"]=="process":
+            x,y=(a.get("pid"),a.get("started_us")),(b.get("pid"),b.get("started_us"))
+            return all(type(v) is int and v>0 for v in (*x,*y)) and x!=y
+        if a["kind"]=="service":
+            x,y=a.get("service"),b.get("service")
+            return isinstance(x,str) and isinstance(y,str) and bool(x and y and x.casefold()!=y.casefold())
+        return False
     except (ValueError,TypeError,KeyError,OSError):return False
 
-def effect_access_allowed(name,args):
-    if pending_input_markers():return False
+def effect_scope_classified(raw):
+    try:
+        scope=json.loads(raw)
+        if not isinstance(scope,dict):return False
+        kind=scope.get("kind")
+        if kind in ("path","paths"):
+            paths=[scope["path"]] if kind=="path" else scope["paths"]
+            return bool(paths) and all(Path(p).is_absolute() and Path(p).resolve()==Path(p) for p in paths)
+        if kind=="desktop":
+            w=scope.get("window") or {}
+            return all(type(w.get(k)) is int and w[k]>0 for k in ("hwnd","pid","process_stamp"))
+        if kind=="application":
+            a=scope.get("application") or {}
+            return bool(a.get("kind")=="win32" and a.get("path") or a.get("kind")=="packaged" and a.get("aumid"))
+        if kind=="process":return all(type(scope.get(k)) is int and scope[k]>0 for k in ("pid","started_us"))
+        if kind=="service":return isinstance(scope.get("service"),str) and bool(scope["service"].strip())
+    except (ValueError,TypeError,KeyError,OSError):pass
+    return False
+
+def effect_block_reason(name,args,req=None):
+    if pending_input_markers():return "pending_input_markers"
     with db() as c:
         rows=c.execute("SELECT scope FROM effects WHERE status='unknown'").fetchall()
-    if not rows:return True
-    if is_observation(name):
-        return True
-    if name not in ("yak.file_create","yak.folder_create"):return False
-    scope=effect_scope(name,args)
-    return all(disjoint_effect_scope(scope,row[0]) for row in rows)
+    if not rows or is_observation(name):return None
+    if any(not effect_scope_classified(row[0]) for row in rows):return "unclassifiable_legacy_effect"
+    scope=effect_scope(name,args,req)
+    if not effect_scope_classified(scope):return "no_current_target_identity"
+    for (previous,) in rows:
+        if not disjoint_effect_scope(scope,previous):
+            a,b=json.loads(scope),json.loads(previous)
+            return "target_identity_match" if a.get("kind")==b.get("kind") else "target_identity_unprovable"
+    return None
+
+def effect_access_allowed(name,args,req=None):
+    return effect_block_reason(name,args,req) is None
 
 @measured("log_effect")
 def log_effect(key,action,status,scope=None):
@@ -9257,7 +9352,8 @@ def canonical_tool_reference(name,catalog):
 @measured("mcp")
 def mcp(req,method,params,emit,read):
     if method=="call":
-        if not effect_access_allowed(params.get("name",""),params.get("arguments") or {}):
+        block_reason=effect_block_reason(params.get("name",""),params.get("arguments") or {},req)
+        if block_reason:
             blocked_name=params.get("name","")
             markers=pending_input_markers()
             with db() as c:
@@ -9266,6 +9362,7 @@ def mcp(req,method,params,emit,read):
                 blocked_name in builtin_tools() or
                 blocked_name.startswith("yak.") and blocked_name[4:] in NATIVE) else "external"
             diagnostic("effect_access_blocked",tool=safe_name,rejection_category="unresolved_effect",
+                block_reason=block_reason,
                 pending_effect_count=count,pending_input_count=len(markers),
                 observation_allowed=bool(is_observation(blocked_name) and not markers),
                 dispatch_attempted=False,native_executed=False)
@@ -9475,7 +9572,7 @@ def mcp(req,method,params,emit,read):
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        log_effect(token,"MCP","unknown",effect_scope(name,args))
+        log_effect(token,"MCP","unknown",effect_scope(name,args,req))
         emit("dispatch",tr("action.MCP"))
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
