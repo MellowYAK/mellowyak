@@ -889,6 +889,45 @@ def related_notes(req):
     diagnostic("memory_lookup",matches=len(result))
     return result
 
+def recent_window_entities(conv,current_turn):
+    """Bounded operational continuity for windows selected during this conversation."""
+    with db() as c:
+        rows=c.execute("SELECT turn,stamp,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind='window_entity' ORDER BY id DESC LIMIT 64",(conv,current_turn)).fetchall()
+    selected=[]
+    seen={}
+    for turn,stamp,payload in rows:
+        try:
+            item=json.loads(payload)
+            identity=(item["hwnd"],item["pid"],item["started_us"],item["class"])
+            if identity in seen:
+                if item.get("provenance")=="opened_this_turn":
+                    seen[identity].update(provenance="opened_this_turn",origin_turn=turn,origin_action=item.get("action"))
+                continue
+            if len(selected)>=8:continue
+            entry=dict(item,turn=turn,origin_turn=turn,origin_action=item.get("action"),observed_at=stamp,validity="requires_revalidation")
+            seen[identity]=entry
+            selected.append(entry)
+        except (ValueError,TypeError,KeyError):continue
+    return selected
+
+
+def window_entity_identity(binding):
+    """Compare the full Windows binding without sending executable paths."""
+    import hashlib
+    hwnd,owner,cls,hosted=binding
+    process=hosted or owner
+    return dict(hwnd=hwnd,pid=owner[0],started_us=owner[1],**{"class":cls},
+                app=Path(process[2]).stem,app_id=hashlib.sha256(process[2].casefold().encode()).hexdigest(),
+                hosted_pid=hosted[0] if hosted else None,hosted_started_us=hosted[1] if hosted else None)
+
+
+def retained_window_matches(binding,entities,title=None):
+    current=window_entity_identity(binding)
+    candidates=[e for e in entities if e.get("hwnd")==current["hwnd"]]
+    return not candidates or any(all(e.get(k)==v for k,v in current.items()) and
+                                 (title is None or e.get("title")==title[:120]) for e in candidates)
+
+
 @measured("session_context")
 def session_context(req):
     conv=conversation_id(req)
@@ -960,8 +999,18 @@ def session_context(req):
                 pass
             break
         req["_recent_tools"]=recent_tools[:4]
-        if targets and targets[0]:
-            result.append(dict(kind="last_unique_process",data=targets[0],authorization=False,requires_fresh_lookup=True))
+        if shared:
+            entities=recent_window_entities(conv,task_id)
+            req["_operational_entities"]=[]
+            for entity in entities:
+                entry=dict(kind="observed_window_entity",data=entity,authorization=False,requires_fresh_lookup=True)
+                cost=len(json.dumps(entry,ensure_ascii=False))
+                if cost>max(0,budget-250):break
+                result.append(entry)
+                req["_operational_entities"].append(entity)
+                budget-=cost
+            if targets and targets[0] and "hwnd" not in targets[0] and "port" in targets[0]:
+                result.append(dict(kind="last_unique_process",data=targets[0],authorization=False,requires_fresh_lookup=True))
         for turn,kind,payload in rows:
             if (turn,kind) in dialogue_keys:continue
             if kind=="observation" and req.get("provider") and not req.get("shareResults"):
@@ -3377,6 +3426,11 @@ def target_window_observe(a,req):
         binding=target[4]
     host.check_identity(binding)
     hwnd=binding[0]
+    fresh=req.setdefault("_fresh_window_identities",[])
+    current=dict(window_entity_identity(binding),title=win32gui.GetWindowText(hwnd)[:120])
+    if current not in fresh:
+        fresh.append(current)
+        del fresh[:-16]
     token="window:"+uuid.uuid4().hex
     windows=req.setdefault("_observed_windows",{})
     for old in list(windows):
@@ -5249,7 +5303,7 @@ def local_listeners(port=None):
 
 
 @measured("system_action")
-def system_action(key,a):
+def system_action(key,a,req=None):
     import psutil,ctypes
     limit=native_limit(a)
     query=a.get("query","").casefold()
@@ -5358,6 +5412,11 @@ def system_action(key,a):
     if key=="window_focus":
         import __main__ as host
         binding=host.window_identity(h)
+        retained=(req or {}).get("_operational_entities",[])
+        fresh=(req or {}).get("_fresh_window_identities",[])
+        if not retained_window_matches(binding,retained,a["title"]) and not any(
+                all(e.get(k)==v for k,v in window_entity_identity(binding).items()) and e.get("title")==a["title"][:120] for e in fresh):
+            raise NativeExecutionError("target_unavailable","focus_prepare")
         focused=present_user_window(h,binding)
         return dict(focused=focused,hwnd=h,requires_inspection=not focused)
     if key=="window_close":
@@ -6230,7 +6289,8 @@ def native_call(key,a,req):
                     info.update(window_identified=False,identity_status="launched_unverified")
                     return info
                 info.update(hwnd=hwnd,window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],
-                            observation_target=target,visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
+                            observation_target=target,new_window_observed=hwnd not in before,
+                            visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info
     if key in {"control_list","control_action","window_capture"}:
         return ui_action(key,a,req)
@@ -6241,7 +6301,7 @@ def native_call(key,a,req):
     if key=="cloud_sync":
         return cloud_action(a)
     if key.startswith(("process_","port_","drive_","service_","window_","app_")):
-        return system_action(key,a)
+        return system_action(key,a,req)
     if key.startswith(("xlsx_","pdf_")):
         return document_action(key,a)
     return native_files(key,a)

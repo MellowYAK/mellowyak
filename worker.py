@@ -1179,6 +1179,39 @@ def resolve_target(req,hint):
     return candidates[0] if len(candidates)==1 else None
 
 
+def record_window_entity(req,name,receipt,result,step,automatic):
+    """Retain only windows selected or acted on, never an entire window inventory."""
+    import win32gui
+    token=None
+    provenance=None
+    if name=="yak.app_open" and receipt.get("observation_target"):
+        token=receipt["observation_target"]
+        provenance="opened_this_turn" if receipt.get("new_window_observed") else "launch_identified"
+    elif name=="yak.window_present" and receipt.get("observation_target"):
+        token=receipt["observation_target"]
+        provenance="presented"
+    elif name=="yak.target_window_observe" and not automatic:
+        token=json.loads(result).get("target")
+        provenance="observed"
+    elif name=="yak.window_focus" and receipt.get("focused") is True:
+        hwnd=receipt.get("hwnd")
+        if not hwnd or win32gui.GetForegroundWindow()!=hwnd:return
+        binding=window_identity(hwnd)
+        check_identity(binding)
+        entity=rt.window_entity_identity(binding)
+        entity.update(title=win32gui.GetWindowText(hwnd)[:120],provenance="focused",action=name,step=step)
+        rt.trace("window_entity",entity,True)
+        return
+    if not token:return
+    target=resolve_target(req,token)
+    if not target:return
+    binding=target[4]
+    check_identity(binding)
+    entity=rt.window_entity_identity(binding)
+    entity.update(title=win32gui.GetWindowText(binding[0])[:120],provenance=provenance,action=name,step=step)
+    rt.trace("window_entity",entity,True)
+
+
 def bind_launched_window(req,receipt):
     # Bind only an unambiguous visible window owned by the launched process.
     import win32gui,win32process
@@ -2290,6 +2323,9 @@ def run_tools(req,choice):
         ledger.append(dict(id=obs["id"],tool=name,outcome=outcome,
                            receipt=obs.get("receipt",{}),**({"uia_attempt":obs["uia_attempt"]} if "uia_attempt" in obs else {}),
                            **({"uia_observation":obs["uia_observation"]} if "uia_observation" in obs else {})))
+        if share and not failed and name in ("yak.app_open","yak.window_present","yak.window_focus","yak.target_window_observe"):
+            try:record_window_entity(req,name,req.get("_native_receipt") or {},result,index+1,automatic_check)
+            except Exception as exc:rt.diagnostic("window_entity_record_failed",type=type(exc).__name__)
         if uncertain and repeatable and not failed and name in (
                 "yak.path_info","yak.file_read","yak.target_window_observe",
                 "yak.surface_observe","yak.control_list","yak.list_windows"):

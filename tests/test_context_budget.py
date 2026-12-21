@@ -23,7 +23,7 @@ class ContextBudgetTests(unittest.TestCase):
         self.root=Path(self.tmp.name)
         self.dbpath=self.root/"events.sqlite3"
         with closing(sqlite3.connect(self.dbpath)) as c, c:
-            c.execute("CREATE TABLE agent_events(id INTEGER PRIMARY KEY,conversation TEXT,turn TEXT,kind TEXT,payload TEXT)")
+            c.execute("CREATE TABLE agent_events(id INTEGER PRIMARY KEY,conversation TEXT,turn TEXT,kind TEXT,payload TEXT,stamp REAL DEFAULT 1)")
 
     def event(self,turn,kind,data):
         with closing(sqlite3.connect(self.dbpath)) as c, c:
@@ -55,6 +55,23 @@ class ContextBudgetTests(unittest.TestCase):
         user=next(x for x in ctx if x["kind"]=="user")
         self.assertTrue(user["data"]["excerpt"])
         self.assertIn("שלום",user["data"]["text"])
+
+    def test_window_entities_preserve_multiple_windows_and_origin(self):
+        binding=(10,(20,30,r"C:\\Apps\\paint.exe"),"Window",())
+        first=rt.window_entity_identity(binding)
+        first.update(provenance="opened_this_turn",action="yak.app_open",step=2)
+        second=dict(first,hwnd=11,provenance="observed",action="yak.target_window_observe")
+        self.event("one","window_entity",first)
+        self.event("two","window_entity",second)
+        self.event("three","window_entity",dict(first,provenance="focused",action="yak.window_focus"))
+        with patch.object(rt,"db",lambda:closing(sqlite3.connect(self.dbpath))):
+            entities=rt.recent_window_entities("conversation","current")
+        self.assertEqual({e["hwnd"] for e in entities},{10,11})
+        self.assertEqual(entities[0]["origin_turn"],"one")
+        self.assertTrue(rt.retained_window_matches(binding,entities))
+        recycled=(10,(20,31,r"C:\\Apps\\paint.exe"),"Window",())
+        self.assertFalse(rt.retained_window_matches(recycled,entities))
+        self.assertTrue(rt.retained_window_matches((12,binding[1],binding[2],()),entities))
 
     def config(self):
         cfg=dict(run="run1",cell="cell1",model="test/model",route="test",

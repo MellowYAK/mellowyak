@@ -994,3 +994,5 @@ Alpha.173 adds conversation and all-conversation token and reported cost totals.
 Completed responses without usage now contribute an unknown report to usage totals.
 
 Alpha.173 experimental text validation accepts native assistant tool calls with null content while continuing to block image requests.
+
+Alpha.173 retains bounded, conversation-scoped identities for selected windows. The planner receives provenance and requires fresh validation before using retained identities. Changed process, class or title requires a fresh observation. Window references grant no permission to act.
