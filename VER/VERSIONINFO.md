@@ -832,3 +832,5 @@ Alpha.173 verifies window focus against the observed handle, process creation id
 Alpha.173 uses the same Windows process creation stamp on both sides of focus verification. Earlier window records are normalized when read.
 
 Alpha.173 accepts a later cited observation of the same verified window and state for completion. Changed identity or foreground state invalidates the proof.
+
+Alpha.173 tracks desktop actions in every interaction mode and checks cited evidence against the latest relevant window observations. A contradictory foreground or identity observation invalidates prior proof. Verified window state is supplied to planning to reduce repeated actions.

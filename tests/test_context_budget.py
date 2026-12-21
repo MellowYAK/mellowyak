@@ -91,6 +91,10 @@ class ContextBudgetTests(unittest.TestCase):
         self.assertEqual(worker.cited_window_proof(rows,("7",10),["8"])["observation"],"8")
         for change in (dict(foreground=False),dict(process_stamp=31),dict(pid=21),dict(hwnd=11)):
             self.assertIsNone(worker.cited_window_proof([rows[0],observation(8,**change)],("7",10),["8"]))
+        self.assertIsNone(worker.cited_window_proof([rows[0],rows[1],observation(9,foreground=False)],("7",10),["8"]))
+        self.assertIsNone(worker.cited_window_proof([rows[0],rows[1],observation(9,hwnd=11)],("7",10),["8"]))
+        self.assertIsNone(worker.cited_window_proof([rows[0],dict(rows[1],failed=True)],("7",10),["7"]))
+        self.assertEqual(worker.cited_window_proof([rows[0],dict(rows[1],failed=True,window_query="named")],("7",10),["7"])["observation"],"7")
 
     def config(self):
         cfg=dict(run="run1",cell="cell1",model="test/model",route="test",

@@ -1530,13 +1530,24 @@ def window_focus_observed(data,params):
 def cited_window_proof(observations,proof,evidence):
     """Accept a later cited readback of the same verified window state."""
     if not proof:return None
-    original=next((x for x in observations if x["id"]==proof[0] and not x["failed"]),None)
+    original=next((x for x in observations if x["id"]==proof[0] and not x["failed"] and
+                   x.get("binding",{}).get("current",True)),None)
     if not original or original["tool"]!="yak.target_window_observe":return None
     try:
         before=json.loads(original["result"])
         if before.get("hwnd")!=proof[1] or not before.get("process_stamp"):return None
         state="foreground" if before.get("foreground") is True else "minimized" if before.get("minimized") is True else None
         if not state:return None
+        for row in observations:
+            if int(row["id"])<=int(proof[0]) or row["tool"]!="yak.target_window_observe":continue
+            if row["failed"]:
+                if row.get("window_query") in ("named",):continue
+                return None
+            later=json.loads(row["result"])
+            if later.get("hwnd")==proof[1]:
+                if (later.get("pid")!=before.get("pid") or later.get("process_stamp")!=before["process_stamp"] or
+                    later.get(state) is not True):return None
+            elif state=="foreground" and later.get("foreground") is True:return None
         for row in reversed(observations):
             if (row["id"] not in [str(e) for e in evidence] or int(row["id"])<int(proof[0]) or row["failed"] or
                 row["tool"]!="yak.target_window_observe" or not row.get("binding",{}).get("current",True)):continue
@@ -1958,15 +1969,16 @@ def run_tools(req,choice):
                     rt.save_pending_verification(req,choice["pending_verification"],scope)
                     pending_saved=True
                 verification=choice.get("verification")
-                quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
+                quote_ok=isinstance(verification,dict) and str(verification.get("observation")) in [str(e) for e in choice["evidence"]] and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
                 window_proof=req.get("_verified_window_state")
-                if not quote_ok and window_proof:
+                if window_proof:
                     matched=cited_window_proof(observations,window_proof,choice["evidence"])
-                    if matched:verification=matched;quote_ok=True
+                    quote_ok=bool(matched)
+                    if matched:verification=matched
                 last_action=req.get("_desktop_last_action")
                 if complete and last_action:
                     readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
-                              "yak.window_present","yak.browser_inspect"}
+                              "yak.browser_inspect"}
                     verified_row=next((x for x in observations if isinstance(verification,dict) and
                                        x["id"]==str(verification.get("observation")) and not x["failed"] and
                                        (x["tool"] in readback or
@@ -1974,7 +1986,8 @@ def run_tools(req,choice):
                                         x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
                                        int(x["id"])>last_action),None)
                     quote_ok=quote_ok and verified_row is not None
-                if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
+                blocking_failure=bool(failed) and not (window_proof and quote_ok)
+                if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
                     if index<max_steps-1 and req.get("_repair_verification",0)<2:
                         req["_repair_verification"]=req.get("_repair_verification",0)+1
@@ -2258,6 +2271,10 @@ def run_tools(req,choice):
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
+        if name=="yak.target_window_observe":
+            target=call["arguments"].get("target","")
+            obs["window_query"]=("reference" if call["arguments"].get("ref") else "foreground" if target=="foreground"
+                                 else "bound" if str(target).startswith("window:") else "named")
         obs["elapsed_ms"]=int((time.monotonic()-started)*1000)
         if not failed and name=="yak.browser_open":
             req["_browser_open_url"]=call["arguments"].get("url")
@@ -2268,8 +2285,8 @@ def run_tools(req,choice):
             except (ValueError,TypeError):pass
         desktop_effects={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_new_document","yak.window_save_as",
                          "yak.control_action","yak.surface_input","yak.desktop_click","yak.pointer_move"}
-        if rt.visual_context_enabled(req) and (name in desktop_effects or
-                (name=="yak.saved_app" and call["arguments"].get("action") in ("open","close"))):
+        if name in desktop_effects or (
+                name=="yak.saved_app" and call["arguments"].get("action") in ("open","close")):
             req["_desktop_last_action"]=index+1
         receipt=req.get("_native_receipt") or {}
         if name=="yak.window_save_as" and not failed and receipt.get("verified") is True and receipt.get("path"):
@@ -2516,6 +2533,13 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
+        proof=req.get("_verified_window_state")
+        if proof and cited_window_proof(observations,proof,[proof[0]]):
+            row=next(x for x in observations if x["id"]==proof[0])
+            state=json.loads(row["result"])
+            packet["verified_window_state"]={k:state.get(k) for k in ("hwnd","pid","process_stamp","foreground","minimized")}
+            packet["verified_window_state"]["observation"]=proof[0]
+            packet["verified_window_state"]["instruction"]="Use this verified result when it establishes the requested state. Avoid repeating an already verified action."
         if name=="yak.control_list" and not failed and req.get("_desktop_last_action"):
             packet["verification_options"]=observation_proof_options([obs],req["_desktop_last_action"])
             packet["verification_instruction"]="When the entire goal is established, use the matching observation ID and ref in verification and finish promptly."
