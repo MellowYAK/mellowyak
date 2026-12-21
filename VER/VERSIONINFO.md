@@ -852,3 +852,10 @@ Alpha.173 distinguishes failed name or visual-reference lookups from contradicto
 Alpha.173 records structured identity and foreground evidence for the current verified window in window inventories. A later cited inventory can support completion when its identity and state agree with the verified action.
 
 Alpha.173 allocates conversation context using measured record sizes. Recent dialogue and multiple distinct window identities receive initial capacity before remaining space is shared. The planner receives compact identities and explicit coverage information, while full identities remain available for validation.
+
+## Alpha.173 experimental accounting
+
+The experimental guard counts outstanding reservations alongside settled
+charges under the existing limits. Only the explicitly identified legacy
+reservation can remain outstanding during new dispatch. Unexpected charges
+suspend further dispatch. Live acceptance remains pending.

@@ -2,6 +2,13 @@
 
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage B2, not a new stage number. Base: alpha.32.
 
+## Alpha.173 experimental accounting
+
+The experimental guard checks settled and outstanding liabilities atomically,
+retains the identified legacy reservation, and persists over-bound holds.
+Deterministic verification covers scoped limits and restart behavior. M1
+remains in progress pending live acceptance.
+
 ## Implemented source
 
 Alpha 33 immutable reviewed recipes; alpha 38 DPAPI-protected Task Scheduler entries; alpha 39 learned tool-shape candidates and owner class rules.

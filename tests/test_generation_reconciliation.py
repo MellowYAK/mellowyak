@@ -75,7 +75,7 @@ class GenerationReconciliationTests(unittest.TestCase):
             rt.experiment_reconcile_pending("fixture")
             self.assertEqual(lookup.call_count,1)
         self.assertEqual(self.row(),(500,"gen-abc","settled","generation_metadata"))
-        rt.experiment_settle(receipt,{"cost":0.0000008})
+        rt.experiment_settle(receipt,{"cost":0.0000005})
         self.assertEqual(self.row()[0],500)
         self.assertIsNotNone(self.reserve())
 

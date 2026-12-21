@@ -9263,6 +9263,41 @@ def experiment_metadata_schema(c):
     c.execute("""CREATE TABLE IF NOT EXISTS generation_links (
         receipt TEXT PRIMARY KEY, call_id TEXT, model TEXT, key_scope TEXT,
         generation TEXT UNIQUE, state TEXT, updated REAL, provenance TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS experiment_scopes (
+        receipt TEXT PRIMARY KEY, assignment TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS experiment_holds (
+        receipt TEXT PRIMARY KEY, observed INTEGER NOT NULL, reason TEXT NOT NULL)""")
+
+def experiment_accounting(c, baseline, run, cell, assignment, historical, amount):
+    """Evaluate all limits while the caller holds the reservation write lock."""
+    if c.execute("SELECT 1 FROM experiment_holds LIMIT 1").fetchone():
+        raise PermissionError("Experiment accounting suspended")
+    rows=c.execute("SELECT id,run,cell,reserved,charged FROM reservations").fetchall()
+    total=baseline
+    run_total=cell_total=assignment_total=0
+    scopes=dict(c.execute("SELECT receipt,assignment FROM experiment_scopes"))
+    historical_seen=False
+    for receipt,row_run,row_cell,reserved,charged in rows:
+        if type(reserved) is not int or reserved<0 or (charged is not None and
+                (type(charged) is not int or charged<0 or charged>reserved)):
+            raise PermissionError("Invalid experiment accounting")
+        if charged is None:
+            # Only the explicitly bound, unlinked legacy reservation may coexist.
+            link=c.execute("SELECT generation FROM generation_links WHERE receipt=?",(receipt,)).fetchone()
+            if receipt!=historical or reserved!=33914880 or link:
+                raise PermissionError("Unreconciled experiment charge")
+            historical_seen=True
+        liability=reserved if charged is None else charged
+        total+=liability
+        if row_run==run:run_total+=liability
+        if row_cell==cell:cell_total+=liability
+        if scopes.get(receipt)==assignment:assignment_total+=liability
+    if historical and not historical_seen:
+        raise PermissionError("Historical reservation changed")
+    if (total+amount>4000000000 or total+amount>5000000000 or
+            run_total+amount>250000000 or cell_total+amount>500000000 or
+            assignment_total+amount>500000000):
+        raise PermissionError("Experiment budget exhausted")
 
 def experiment_bind_generation(req,generation):
     import re
@@ -9400,6 +9435,8 @@ def experiment_reserve(req,body):
         if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",value):raise ValueError("Experiment identity")
         return value
     run,cell=identifier("run"),identifier("cell")
+    assignment=identifier("assignment") if "assignment" in cfg else run
+    historical=identifier("historical_receipt") if "historical_receipt" in cfg else None
     if req.get("provider")!=3 or req.get("model")!=cfg.get("model"):raise PermissionError("Experiment model")
     # Native tool exchanges use null assistant content alongside text tool
     # arguments. They remain bounded text requests; image parts stay blocked.
@@ -9436,16 +9473,10 @@ def experiment_reserve(req,body):
         c.execute("INSERT OR IGNORE INTO baseline VALUES (1,?)",(baseline,))
         if c.execute("SELECT charged FROM baseline WHERE id=1").fetchone()[0]!=baseline:
             raise PermissionError("Experiment baseline changed")
-        if c.execute("SELECT 1 FROM reservations WHERE charged IS NULL LIMIT 1").fetchone():
-            raise PermissionError("Unreconciled experiment charge")
-        total=c.execute("SELECT charged FROM baseline WHERE id=1").fetchone()[0]
-        total+=c.execute("SELECT COALESCE(SUM(charged),0) FROM reservations").fetchone()[0]
-        run_total=c.execute("SELECT COALESCE(SUM(charged),0) FROM reservations WHERE run=?",(run,)).fetchone()[0]
-        cell_total=c.execute("SELECT COALESCE(SUM(charged),0) FROM reservations WHERE cell=?",(cell,)).fetchone()[0]
-        if total+amount>4000000000 or run_total+amount>250000000 or cell_total+amount>500000000:
-            raise PermissionError("Experiment budget exhausted")
+        experiment_accounting(c,baseline,run,cell,assignment,historical,amount)
         receipt=uuid.uuid4().hex
         c.execute("INSERT INTO reservations VALUES (?,?,?,?,NULL,?)",(receipt,run,cell,amount,time.time()))
+        c.execute("INSERT INTO experiment_scopes VALUES (?,?)",(receipt,assignment))
         c.execute("INSERT INTO generation_links VALUES (?,?,?,?,NULL,'reserved',?,NULL)",
                   (receipt,req.get("_model_call_id"),req["model"],experiment_key_scope(req["apiKey"].strip()),time.time()))
     body["max_tokens"]=output
@@ -9466,14 +9497,22 @@ def experiment_settle(receipt,usage,provenance="provider_usage"):
     with closing(sqlite3.connect(path,timeout=10)) as c, c:
         c.execute("BEGIN IMMEDIATE")
         row=c.execute("SELECT reserved,charged FROM reservations WHERE id=?",(receipt,)).fetchone()
-        if not row or row[1] is not None:return
-        # A charge above the reservation remains unresolved and blocks dispatch.
+        if not row:return
+        experiment_metadata_schema(c)
+        if row[1] is not None:
+            if charged!=row[1]:
+                c.execute("INSERT INTO experiment_holds VALUES (?,?,?) ON CONFLICT(receipt) DO UPDATE SET observed=MAX(observed,excluded.observed)",
+                          (receipt,charged,"conflicting_settlement"))
+                diagnostic("experiment_bound_exceeded",receipt=receipt)
+            return
+        # Preserve the original estimate and the observed excess across restarts.
         if charged>row[0]:
-            c.execute("UPDATE reservations SET reserved=? WHERE id=?",(charged,receipt))
+            c.execute("INSERT INTO experiment_holds VALUES (?,?,?) ON CONFLICT(receipt) DO UPDATE SET observed=MAX(observed,excluded.observed)",
+                      (receipt,charged,"charge_exceeded_reservation"))
             diagnostic("experiment_bound_exceeded",receipt=receipt)
             return
+        if c.execute("SELECT 1 FROM experiment_holds WHERE receipt=?",(receipt,)).fetchone():return
         c.execute("UPDATE reservations SET charged=? WHERE id=?",(charged,receipt))
-        experiment_metadata_schema(c)
         c.execute("UPDATE generation_links SET state='settled',provenance=?,updated=? WHERE receipt=?",
                   (provenance,time.time(),receipt))
 

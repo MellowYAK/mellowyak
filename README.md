@@ -22,6 +22,10 @@ Foreground activation waits for confirmed window identity and focus within a bou
 
 # Hey Yak · Windows companion · 0.1.0-alpha.173
 
+Experimental spending accounting retains unresolved liabilities and checks
+conservative reservations against scoped limits in one transaction. Live
+acceptance remains pending.
+
 ## Alpha.172 window activation
 
 Window focus uses the existing identity-checked activation helper and reports whether the foreground change was confirmed. Stale window identities can be refreshed through window discovery.

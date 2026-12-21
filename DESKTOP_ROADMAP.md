@@ -10,6 +10,12 @@ Foreground activation waits for confirmed window identity and focus within a bou
 
 # Hey Yak desktop roadmap
 
+## Alpha.173 experimental accounting
+
+The opt-in experiment guard retains the identified legacy reservation while
+counting all outstanding and settled liabilities against scoped limits.
+Unexpected charges suspend dispatch. Live acceptance remains outstanding.
+
 ## Scope and delivery
 
 Focus on the desktop companion and cloud providers. Leave local tuning available. Keep stable provider IDs and translation keys. The owner compiles on Windows through YakCompiler. Stages 14–16 share one source version, 0.1.0-alpha.18. Stages 17 and 18 ship together in alpha.18. Stages 19–21 have partial implementations.
