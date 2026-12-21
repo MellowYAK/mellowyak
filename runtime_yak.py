@@ -303,19 +303,38 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
            "Ambiguous target":"target_unavailable","Page":"invalid_page",
            "Unsupported capture":"capture_unavailable","Stale frame":"frame_changed",
            "Observation changed":"observation_changed","Geometry":"geometry_changed"}
+    control_errors={
+        "Control changed":"identity_mismatch",
+        "Container reference is stale; refresh the control list":"ref_expired",
+        "Control reference is stale; refresh the control list":"ref_expired",
+        "Control reference is ambiguous; refresh the control list":"ref_not_found",
+        "Target disabled by owned popup; observe the popup":"element_disabled",
+        "Invalid text":"invalid_text",
+        "Editable content unavailable or too long":"content_unavailable",
+        "Control is not empty; use replace or append if authorized":"control_not_empty",
+        "Text limit":"text_limit",
+        "Programmatic text entry unavailable":"pattern_unavailable",
+        "Programmatic scrolling unavailable":"pattern_unavailable",
+    }
+    known.update(control_errors)
     category=exc.category if isinstance(exc,NativeExecutionError) else known.get(str(exc),"native_error")
     target=args.get("target","")
     kind=("window_ref" if isinstance(target,str) and target.startswith("window:") else
           "named_target" if target else "none")
     operation=args.get("operation")
-    if operation not in ("text","keys","click","double","double_primary","right","middle","primary",
-                         "secondary","hover","move","drag","minimize","maximize","restore","show"):
-        operation=None
+    input_operations=("text","keys","click","double","double_primary","right","middle","primary",
+                      "secondary","hover","move","drag","minimize","maximize","restore","show")
+    control_operations=("invoke","fill","replace","append","select","toggle","expand","collapse","up","down")
+    operation_present="operation" in args
+    operation_category=("input" if operation in input_operations else
+                        "control" if operation in control_operations else "unknown")
+    if operation_category=="unknown":operation=None
     last_successful_tool=(last_successful_tool if isinstance(last_successful_tool,str)
         and last_successful_tool.startswith("yak.") and last_successful_tool[4:] in NATIVE else None)
     diagnostic("native_failure",tool=name if name.startswith("yak.") and name[4:] in NATIVE else "external",
                stage=exc.stage if isinstance(exc,NativeExecutionError) else stage,category=category,
-               type=type(exc).__name__,identifier_type=kind,operation=operation,elapsed_ms_since_start=elapsed_ms,
+               type=type(exc).__name__,identifier_type=kind,operation=operation,
+               operation_present=operation_present,operation_category=operation_category,elapsed_ms_since_start=elapsed_ms,
                last_successful_tool=last_successful_tool,input_started=input_started)
     return category
 
@@ -6259,9 +6278,13 @@ def record_disappeared_window(binding,req,host,win32gui):
 def ui_action(key,a,req):
     import __main__ as host
     from pywinauto import Desktop
+    def validation_error(category,message):
+        if key=="control_action":
+            diagnostic("control_action_validation_failed",category=category)
+        return ValueError(message)
     target=host.resolve_target(req,a["target"])
     if not target:
-        raise ValueError("Ambiguous target")
+        raise validation_error("identity_mismatch","Ambiguous target")
     binding=target[4]
     host.check_identity(binding)
     if key=="control_action" and req.get("directVisualProfile") is True:
@@ -6340,7 +6363,7 @@ def ui_action(key,a,req):
             el=item.element_info.element
             rid=tuple(el.GetRuntimeId())
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
-            if token!=a["ref"] or el.CurrentName!=row["label"]:raise ValueError("Control changed")
+            if token!=a["ref"] or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
             valid,rows={a["ref"]:(item,scope_binding)},snapshot
             fast_ref=True
         except Exception:
@@ -6348,7 +6371,7 @@ def ui_action(key,a,req):
     if valid is None:valid,rows=inspect()
     if key=="control_list" and a.get("scope"):
         ref=a["scope"]
-        if ref not in valid:raise ValueError("Container reference is stale; refresh the control list")
+        if ref not in valid:raise validation_error("ref_expired","Container reference is stale; refresh the control list")
         item,scope_binding=valid[ref]
         valid,rows=inspect((scope_binding,item))
     if key=="control_list":
@@ -6403,14 +6426,14 @@ def ui_action(key,a,req):
     if ref not in valid:
         saved=refs.get(ref)
         if not saved or saved[2]!=binding:
-            raise ValueError("Control reference is stale; refresh the control list")
+            raise validation_error("ref_expired","Control reference is stale; refresh the control list")
         item,scope_binding,_,row,_,_=saved
         host.check_identity(scope_binding)
         try:
             el=item.element_info.element
             rid=tuple(el.GetRuntimeId())
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
-            if token!=ref or el.CurrentName!=row["label"]:raise ValueError("Control changed")
+                if token!=ref or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
             valid[ref]=(item,scope_binding)
         except Exception as exc:
             parent=row.get("parent")
@@ -6422,17 +6445,17 @@ def ui_action(key,a,req):
             matches=exact if exact else candidates
             if len(matches)!=1:
                 category="ambiguous" if len(matches)>1 else "stale"
-                raise ValueError("Control reference is "+category+"; refresh the control list") from exc
+                raise validation_error("ref_not_found","Control reference is "+category+"; refresh the control list") from exc
             row=matches[0]
             item,scope_binding=valid[row["ref"]]
             valid[ref]=(item,scope_binding)
-    if row is None:raise ValueError("Control reference is stale; refresh the control list")
+    if row is None:raise validation_error("ref_expired","Control reference is stale; refresh the control list")
     if key=="control_preview":
         return dict(window=target[:3],role=row["role"],label=row["label"])
     item,control_binding=valid[ref]
     host.check_identity(control_binding)
     if host.modal_blocker(req,control_binding):
-        raise ValueError("Target disabled by owned popup; observe the popup")
+        raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
     binding=control_binding
     el=item.element_info.element
     if el.CurrentIsPassword:
@@ -6444,18 +6467,18 @@ def ui_action(key,a,req):
     role=row["role"]
     host.check_identity(binding)
     if host.modal_blocker(req,binding):
-        raise ValueError("Target disabled by owned popup; observe the popup")
+        raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         activate_observed_control(item,binding,req)
     elif op in ("fill","replace","append") and role in ("Edit","Document"):
         text=a.get("text","")
         if not text or len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
-            raise ValueError("Invalid text")
+            raise validation_error("invalid_text","Invalid text")
         current=host.read_control(item,2001)
-        if current is None or len(current)>2000:raise ValueError("Editable content unavailable or too long")
-        if op=="fill" and current not in ("","\r\n","\n"):raise ValueError("Control is not empty; use replace or append if authorized")
+        if current is None or len(current)>2000:raise validation_error("content_unavailable","Editable content unavailable or too long")
+        if op=="fill" and current not in ("","\r\n","\n"):raise validation_error("control_not_empty","Control is not empty; use replace or append if authorized")
         expected=current+text if op=="append" else text
-        if len(expected)>2000:raise ValueError("Text limit")
+        if len(expected)>2000:raise validation_error("text_limit","Text limit")
         if op=="append" and current:
             writer=None
             if not physical_preferred(req):
@@ -6465,7 +6488,7 @@ def ui_action(key,a,req):
                 host.check_identity(binding)
                 native_invocation("accessibility",writer,expected)
             else:
-                if desktop_mode(req)==1:raise ValueError("Programmatic text entry unavailable")
+                if desktop_mode(req)==1:raise validation_error("pattern_unavailable","Programmatic text entry unavailable")
                 click_observed_control(item,binding,req)
                 from pywinauto.uia_defines import IUIA
                 focused=IUIA().iuia.GetFocusedElement()
@@ -6495,7 +6518,7 @@ def ui_action(key,a,req):
         elif desktop_mode(req)!=1:
             scroll_observed_control(item,binding,op,req)
             return dict(dispatched=True,requires_inspection=True)
-        else:raise ValueError("Programmatic scrolling unavailable")
+        else:raise validation_error("pattern_unavailable","Programmatic scrolling unavailable")
     else:
         raise NativeActionRejected("operation_unavailable")
     if fast_ref:

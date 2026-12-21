@@ -1169,3 +1169,9 @@ Allow a fresh scoped observation after the last action to enter independent
 completion assessment when the direct profile cites valid evidence with an
 invalid reference. Existing failure, pending verification, identity and
 permission guards remain in force. Physical verification pending.
+
+## Alpha.173 control validation diagnostics
+
+Record fixed control validation categories and distinguish control and input
+operations in native failure diagnostics. Validation and dispatch behavior
+remain unchanged. Physical verification pending.
