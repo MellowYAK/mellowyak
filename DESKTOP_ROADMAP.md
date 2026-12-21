@@ -1,3 +1,7 @@
+## Alpha.173 desktop perception
+
+Desktop planning includes current window controls without language-specific routing. Physical cursor coordinates and the window under the pointer are refreshed during planning. Scoped visual observations mark a stable cursor and refresh when its position changes. Live acceptance remains open.
+
 ## Alpha.173 context isolation
 
 M1 remains in progress. Planning context separates dialogue, operational outcomes and saved information. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval. Live verification of recovery and contextual follow-ups remains pending.

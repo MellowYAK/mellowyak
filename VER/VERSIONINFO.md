@@ -1,3 +1,7 @@
+## Alpha.173 desktop perception
+
+Current window controls are available for natural follow-ups without keyword matching. Desktop planning receives live pointer position and window identity. Scoped captures mark the cursor when its position is stable and the pointer is over the target. Physical verification remains pending.
+
 ## Alpha.173 conversation context
 
 Window closure verification binds the reviewed window identity and checks authoritative absence. Hidden or minimized windows remain present, and changed or unavailable identities remain unknown.

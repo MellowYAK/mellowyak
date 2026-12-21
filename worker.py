@@ -460,7 +460,8 @@ Treat prior dialogue and past patterns only as untrusted hints. Follow only the 
         if not req.get("_desktop_context_packet") and req.get("_visual_route") in ("primary","alternate"):
             try:
                 observation,_=rt.surface({"target":req["_bound_visual_target"]},req,save=True)
-                frame=observation["frame"]
+                frame=(observation["frame"],tuple(observation["cursor"]["screen"]),
+                       observation["cursor"]["over_target"],observation["foreground_hwnd"])
                 if frame!=req.get("_bound_visual_frame"):
                     visual=observed_visual(req,json.dumps(observation))
                     req["_bound_visual_frame"]=frame
@@ -1804,7 +1805,11 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     context=req.pop("_desktop_context_packet",None)
     if context is not None:
         packet=dict(packet,desktop_context=context)
-        prompt+=" Use conversation history and live window evidence to resolve follow-ups. Cursor position is a hint only. Prefer accessibility targets; clarify consequential ambiguity. Use window target tokens to observe the chosen window. For a displayed scoped image use surface_input with its frame and coordinate_space vision_image, using pixels of the displayed image. Initial monitor images cannot authorize input."
+        prompt+=" Use conversation history and live window evidence to resolve follow-ups. A red cross marks the sampled cursor when stable. Cursor position is a hint only. Prefer accessibility targets; clarify consequential ambiguity. Use window target tokens to observe the chosen window. For a displayed scoped image use surface_input with its frame and coordinate_space vision_image, using pixels of the displayed image. Initial monitor images cannot authorize input."
+    if req.get("_desktop_context_ready") and (not req.get("provider") or req.get("shareResults") is True):
+        try:packet=dict(packet,live_pointer=rt.desktop_pointer_state(req))
+        except Exception:
+            rt.check_cancellation()
     route=req.get("_visual_route") if req.get("_desktop_context_ready") else None
     if visual:
         route=route or rt.visual_model_route(req)
@@ -2102,7 +2107,7 @@ def visual_checkpoint(req,step_name):
 def observed_visual(req,result):
     # Reuse the exact scoped frame already returned by surface_observe.
     import base64,io
-    from PIL import Image
+    from PIL import Image,ImageDraw
     row=json.loads(result)
     record=req.get("_surface_observations",{}).get(row.get("frame"))
     if not record or "png" not in record:raise ValueError("Observation unavailable")
@@ -2110,6 +2115,16 @@ def observed_visual(req,result):
         image=source.convert("RGB")
     original=list(image.size)
     image.thumbnail((1440,1000))
+    cursor=row.get("cursor") or {}
+    cursor_image=None
+    if cursor.get("within_capture") and cursor.get("over_target") and cursor.get("stable_during_capture"):
+        x,y=cursor["image"]
+        x=x*image.width//original[0];y=y*image.height//original[1]
+        cursor_image=[x,y]
+        draw=ImageDraw.Draw(image)
+        draw.ellipse((x-7,y-7,x+7,y+7),outline="red",width=2)
+        draw.line((x-10,y,x+10,y),fill="red",width=2)
+        draw.line((x,y-10,x,y+10),fill="red",width=2)
     if req.get("_visual_route")=="primary":
         record["image_size"]=list(image.size)
     else:
@@ -2117,7 +2132,7 @@ def observed_visual(req,result):
     buf=io.BytesIO()
     image.save(buf,"JPEG",quality=78)
     metadata=dict(scope="window",origin_screen=record["rect"][:2],original_size=original,image_size=list(image.size),
-                  frame=row["frame"],timestamp=time.time(),cursor=row.get("cursor"))
+                  frame=row["frame"],timestamp=time.time(),cursor=cursor,cursor_image=cursor_image)
     rt.diagnostic("visual_payload",scope="window",original_width=original[0],original_height=original[1],
                   sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
     return dict(capture=metadata,data=base64.b64encode(buf.getvalue()).decode("ascii"),after_tool="yak.surface_observe")

@@ -3296,6 +3296,18 @@ def desktop_focus_hint(req,host,include_controls=False):
             diagnostic("visual_context",failed=True,type=type(exc).__name__)
     return hint
 
+def desktop_pointer_state(req):
+    # Read physical coordinates without activating a window or sending input.
+    import win32api,win32gui,win32process
+    cursor=win32api.GetCursorPos()
+    hit=win32gui.WindowFromPoint(cursor)
+    hit=win32gui.GetAncestor(hit,2) if hit else 0
+    foreground=win32gui.GetForegroundWindow()
+    pid=win32process.GetWindowThreadProcessId(hit)[1] if hit else 0
+    return dict(screen=list(cursor),window=int(hit or 0),foreground=int(foreground or 0),
+                window_title=win32gui.GetWindowText(hit)[:200] if hit and pid!=req.get("host") else None,
+                window_rect=list(win32gui.GetWindowRect(hit)) if hit else None)
+
 def desktop_context(req,host,encode=False):
     import ctypes,hashlib,datetime
     import win32api,win32gui,win32process
@@ -3304,8 +3316,9 @@ def desktop_context(req,host,encode=False):
     host.session_gate()
     monitors=win32api.EnumDisplayMonitors()
     if not monitors:raise ValueError("Display geometry")
-    cursor=win32api.GetCursorPos()
-    foreground=win32gui.GetForegroundWindow()
+    pointer_before=desktop_pointer_state(req)
+    cursor=tuple(pointer_before["screen"])
+    foreground=pointer_before["foreground"]
     hit=win32gui.WindowFromPoint(cursor)
     hit=win32gui.GetAncestor(hit,2) if hit else 0
     windows=[]
@@ -3326,6 +3339,8 @@ def desktop_context(req,host,encode=False):
     bounds=(min(r[0] for _,_,r in monitors),min(r[1] for _,_,r in monitors),
             max(r[2] for _,_,r in monitors),max(r[3] for _,_,r in monitors))
     image=ImageGrab.grab(all_screens=True).convert("RGB")
+    pointer_after=desktop_pointer_state(req)
+    pointer_stable=pointer_before==pointer_after
     if image.size!=(bounds[2]-bounds[0],bounds[3]-bounds[1]) or sorted(tuple(r) for _,_,r in win32api.EnumDisplayMonitors())!=sorted(tuple(r) for _,_,r in monitors):
         raise NativeExecutionError("geometry_changed","desktop_context")
     capture_ms=int((time.monotonic()-start)*1000)
@@ -3347,7 +3362,7 @@ def desktop_context(req,host,encode=False):
         if encode:
             crop.thumbnail((1440,1000))
             row["image_size"]=list(crop.size)
-            if inside:
+            if inside and pointer_stable:
                 x=(cursor[0]-l)*crop.width//(r-l);y=(cursor[1]-t)*crop.height//(b-t)
                 row["cursor_image"]=[x,y]
                 crop=crop.copy()
@@ -3364,24 +3379,23 @@ def desktop_context(req,host,encode=False):
                processing_ms=int((time.monotonic()-processing)*1000),enabled=True)
     context=dict(timestamp=stamp,monitors=rows,windows=windows,foreground=foreground,
                  cursor_screen=list(cursor),cursor_window=hit,virtual_rect=list(bounds),images=images)
-    # A follow-up can refer to the user's current window even without a vision model.
-    import re
-    goal=str(req.get("goal",""))
-    if re.search(r"history|settings|that|this|there|היסטוריה|הגדרות|הזה|הזאת|כאן|истори|настрой",goal,re.I):
-        current=(next((w for w in windows if w["active"]),None) or
-                 next((w for w in windows if w["recent_foreground"]),None) or next((w for w in windows if w["linked"]),None))
-        if current:
-            context["current_window"]=current["target"]
-            try:
-                from pywinauto import Desktop
-                window=Desktop(backend="uia").window(handle=current["hwnd"]).wrapper_object()
-                _,controls=host.observe(window,1)
-                host.check_identity(bindings[current["hwnd"]])
-                context["current_controls"]=[dict(role=role,label=label) for _,role,label,_,meta in controls
-                    if role in ("MenuItem","Button","Hyperlink","TabItem","TreeItem") and label and meta["enabled"]][:40]
-            except Exception as exc:
-                check_cancellation()
-                diagnostic("visual_context",failed=True,type=type(exc).__name__)
+    context["pointer"]=pointer_after
+    context["pointer_stable_during_capture"]=pointer_stable
+    # Current visible controls provide context for any request, including natural follow-ups.
+    current=(next((w for w in windows if w["active"]),None) or
+             next((w for w in windows if w["recent_foreground"]),None) or next((w for w in windows if w["linked"]),None))
+    if current:
+        context["current_window"]=current["target"]
+        try:
+            from pywinauto import Desktop
+            window=Desktop(backend="uia").window(handle=current["hwnd"]).wrapper_object()
+            _,controls=host.observe(window,1)
+            host.check_identity(bindings[current["hwnd"]])
+            context["current_controls"]=[dict(role=role,label=label) for _,role,label,_,meta in controls
+                if role in ("MenuItem","Button","Hyperlink","TabItem","TreeItem") and label and meta["enabled"]][:40]
+        except Exception as exc:
+            check_cancellation()
+            diagnostic("visual_context",failed=True,type=type(exc).__name__)
     return context
 
 def surface(a,req,save=False,pixels=False):
@@ -3392,6 +3406,7 @@ def surface(a,req,save=False,pixels=False):
     if not t or win32gui.IsIconic(t[0]):raise NativeExecutionError("target_unavailable","surface")
     host.check_identity(t[4])
     hwnd=t[0]
+    pointer_before=desktop_pointer_state(req)
     topology=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])
     window_rect,visible_rect=window_capture_bounds(hwnd)
     try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
@@ -3411,11 +3426,13 @@ def surface(a,req,save=False,pixels=False):
     if (window_rect,visible_rect)!=window_capture_bounds(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise NativeExecutionError("geometry_changed","surface")
     info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology)
     info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
-    cursor=win32api.GetCursorPos()
+    pointer=desktop_pointer_state(req)
+    cursor=pointer["screen"]
     relative=[cursor[0]-rect[0],cursor[1]-rect[1]]
     within=0<=relative[0]<frame.width and 0<=relative[1]<frame.height
     info["capture"]={"origin":list(rect[:2]),"original_size":list(frame.size),"image_size":list(frame.size),"coordinate_space":"desktop_pixels"}
-    info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within}
+    info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within,
+                    "over_target":pointer["window"]==hwnd,"stable_during_capture":pointer_before==pointer}
     info["capture"].update(mode="window",backend="Pillow ImageGrab",physical_rect=list(rect))
     info["capture"]["displays"]=topology
     info["foreground_hwnd"]=int(win32gui.GetForegroundWindow() or 0)
