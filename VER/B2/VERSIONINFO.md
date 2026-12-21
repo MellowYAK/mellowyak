@@ -1,5 +1,10 @@
 # B2 — Learning, skills and scheduling
 
+## Alpha.173 desktop perception
+
+Authorized foreground observations can use Windows Graphics Capture in memory.
+Input retains live identity and hit checks. Physical verification remains pending.
+
 Status: IN_PROGRESS. Date: 2026-12-19. Source version: alpha.39 on main. Original target: attached Hey Yak roadmap stage B2, not a new stage number. Base: alpha.32.
 
 ## Alpha.173 experimental accounting

@@ -19,6 +19,8 @@ copy /y worker.py dist\worker.py >nul
 if errorlevel 1 exit /b 1
 copy /y runtime_yak.py dist\runtime_yak.py >nul
 if errorlevel 1 exit /b 1
+copy /y graphics_capture.py dist\graphics_capture.py >nul
+if errorlevel 1 exit /b 1
 copy /y setup_speech.py dist\setup_speech.py >nul
 if errorlevel 1 exit /b 1
 copy /y speech_runtime.py dist\speech_runtime.py >nul

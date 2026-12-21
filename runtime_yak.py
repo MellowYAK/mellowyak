@@ -3514,14 +3514,34 @@ def surface(a,req,save=False,pixels=False):
     window_rect,visible_rect=window_capture_bounds(hwnd)
     masked=[]
     capture_mode="window"
-    regions=foreground_capture_regions(hwnd,visible_rect,req)
+    regions=[]
     frame=None
     bounds=(min(r[0] for r in topology),min(r[1] for r in topology),max(r[2] for r in topology),max(r[3] for r in topology))
     fully_visible=(bounds[0]<=window_rect[0]<window_rect[2]<=bounds[2] and bounds[1]<=window_rect[1]<window_rect[3]<=bounds[3])
-    if not regions and window_rect==visible_rect and fully_visible:
-        try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
-        except (OSError,ValueError):pass
-    rect=next((r for r in (window_rect,visible_rect) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
+    rect=None
+    # Capture only the authorized foreground window. The compositor supplies its
+    # pixels independently of desktop overlays. Input still checks the live hit target.
+    if visual_context_enabled(req) and (not req.get("provider") or req.get("shareResults") is True):
+        import ctypes,win32gui
+        if (win32gui.GetForegroundWindow()==hwnd and window_visible_on_desktop(hwnd)
+            and not win32gui.IsIconic(hwnd) and fully_visible):
+            affinity=ctypes.c_ulong()
+            if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
+                raise NativeExecutionError("protected_surface","surface")
+            try:
+                from graphics_capture import capture_window
+                frame=capture_window(hwnd,check_cancellation)
+                rect=next((r for r in (visible_rect,window_rect) if frame.size==(r[2]-r[0],r[3]-r[1])),None)
+                if rect is not None:capture_mode="windows_graphics_capture"
+            except (OSError,AttributeError,ImportError) as exc:
+                diagnostic("visual_capture",scope="window",backend="windows_graphics_capture",failed=True,type=type(exc).__name__)
+    if capture_mode!="windows_graphics_capture":
+        frame=None
+        regions=foreground_capture_regions(hwnd,visible_rect,req)
+        if not regions and window_rect==visible_rect and fully_visible:
+            try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
+            except (OSError,ValueError):pass
+        rect=next((r for r in (window_rect,visible_rect) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
     if rect is None or frame is None or not frame.getbbox():
         rect=visible_rect
         frame,masked=scoped_screen_capture(hwnd,rect,req)
@@ -3538,7 +3558,8 @@ def surface(a,req,save=False,pixels=False):
     info["capture"]={"origin":list(rect[:2]),"original_size":list(frame.size),"image_size":list(frame.size),"coordinate_space":"desktop_pixels"}
     info["cursor"]={"screen":list(cursor),"image":relative if within else None,"within_capture":within,
                     "over_target":pointer["window"]==hwnd,"stable_during_capture":pointer_before==pointer}
-    info["capture"].update(mode=capture_mode,backend="Pillow ImageGrab",physical_rect=list(rect),masked_regions=masked)
+    info["capture"].update(mode=capture_mode,backend="Windows Graphics Capture" if capture_mode=="windows_graphics_capture" else "Pillow ImageGrab",physical_rect=list(rect),masked_regions=masked,
+                           isolated_window=capture_mode=="windows_graphics_capture")
     info["capture"]["displays"]=topology
     info["foreground_hwnd"]=int(win32gui.GetForegroundWindow() or 0)
     info["input_owner_pid"]=(t[4][3] or t[4][1])[0]

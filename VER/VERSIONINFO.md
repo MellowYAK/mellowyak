@@ -1,5 +1,8 @@
 ## Alpha.173 desktop perception
 
+Authorized foreground observations can use Windows Graphics Capture in memory.
+Live input retains identity and hit checks. Physical verification remains pending.
+
 Scoped capture records bounded private occlusion geometry and excludes confirmed cloaked or zero-alpha windows from masking. Persistent image export remains separately reviewed.
 
 Capture reports bounded failure reasons and uses visible scoped screen regions where needed. Bound pointer observations exclude other windows and password controls. Explicit permission policies remain enforced.

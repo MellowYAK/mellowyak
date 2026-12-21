@@ -1063,6 +1063,10 @@ authorization and input validation are unchanged. Live verification is pending.
 
 ## Alpha.173 managed local inference
 
+Foreground window observations can use Windows Graphics Capture in memory.
+Coordinate input still checks the live target and window identity. Capture
+availability depends on Windows and the graphics driver.
+
 First-run setup offers optional managed local AI alongside cloud and external local configurations. The managed path downloads pinned runtime and model artifacts, verifies hashes, reports progress, supports cancellation and reuses verified downloads. It starts a loopback-only GPU-accelerated server owned by Yak and preserves cloud settings. Compatible NVIDIA hardware, a current driver, Microsoft Visual C++ x64 runtime and disk space are required. Physical acceptance remains pending.
 
 Managed local setup is available from Brain settings, with installation status and repair or resume access. The setup wizard remains available for cloud and external local providers. Physical acceptance is pending.
