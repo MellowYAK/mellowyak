@@ -231,3 +231,10 @@ before planned_chat dispatch and includes its repair and completion calls.
 Other direct provider calls do not pass through planned_chat and are outside
 this ceiling. Existing permission and spending controls remain in force.
 An exhausted ceiling reports an incomplete outcome.
+
+Direct visual completion again requires the existing semantic assessment after
+current evidence validation. One bounded verification repair is available.
+Ineffective attempts are retained per durable target identity until relevant
+semantic progress is established. The existing protocol cannot reliably
+distinguish arbitrary paraphrases of immediate effects within one target.
+Unknown outcomes retain the existing mutation protections.

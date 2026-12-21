@@ -1022,3 +1022,8 @@ Primary scoped image delivery is associated with the provider response.
 The direct execution loop tracks goal progress and limits ineffective
 strategies. Completion still requires current evidence and identity checks.
 Physical acceptance and the next build identity remain pending.
+
+The direct visual completion gate requires the existing semantic assessment
+and permits one bounded repair. Ineffective attempts are grouped by durable
+target identity until relevant semantic progress is observed. Physical
+acceptance remains pending.

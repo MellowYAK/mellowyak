@@ -1679,7 +1679,7 @@ def observation_reference_matches(verification, row):
 
 def goal_progress_decision(req,report,observations,name,arguments):
     """Bound demonstrated ineffective attempts without treating pixel changes as success."""
-    state=req.setdefault("_goal_execution",dict(ineffective=0,alternative_used=False,pending=None))
+    state=req.setdefault("_goal_execution",dict(groups={},pending=None))
     pending=state.get("pending")
     if report and pending:
         row=next((o for o in observations if o["id"]==report["evidence_id"]),None)
@@ -1688,26 +1688,41 @@ def goal_progress_decision(req,report,observations,name,arguments):
             (not pending.get("hwnd") or (row.get("binding") or {}).get("hwnd")==pending["hwnd"]) and
             row["tool"] in ("yak.surface_observe","yak.control_list","yak.target_window_observe","yak.window_status"))
         if relevant and report.get("observed_effect"):
+            group=state["groups"][pending["group"]]
             # A semantic assessment must cite the actual post-action observation.
             # Pixel changes and dispatch receipts alone cannot establish goal progress.
             if report["effect"]=="advanced" and (row.get("_delivered_visual") or
                     row["tool"] in ("yak.control_list","yak.target_window_observe","yak.window_status")):
-                state.update(ineffective=0,alternative_used=False,last_ineffective=None)
+                group.update(ineffective=0,alternative_used=False,last_ineffective=None)
             elif report["effect"] in ("ineffective","blocked"):
-                state["ineffective"]+=1
-                state["last_ineffective"]=dict(family=pending["family"],intended_effect=pending.get("intended_effect"),
+                group["ineffective"]+=1
+                group["last_ineffective"]=dict(family=pending["family"],intended_effect=pending.get("intended_effect"),
                     observed_effect=report["observed_effect"],strategy=pending.get("strategy"))
             if report["effect"]!="unknown":state["pending"]=None
     family=interaction_method(name,arguments)
     if state.get("pending") and not rt.is_observation(name):
         return False
-    if state["ineffective"]>=2 and not rt.is_observation(name):
-        previous=state.get("last_ineffective") or {}
-        if (state["alternative_used"] or family==previous.get("family") or not report or
+    target=goal_target_group(req,arguments)
+    state["active_group"]=target
+    group=state["groups"].setdefault(target,dict(ineffective=0,alternative_used=False,last_ineffective=None))
+    if group["ineffective"]>=2 and not rt.is_observation(name):
+        previous=group.get("last_ineffective") or {}
+        if (group["alternative_used"] or family==previous.get("family") or not report or
             not report.get("strategy") or not report.get("observed_effect")):
             return False
-        state["alternative_used"]=True
+        group["alternative_used"]=True
     return True
+
+
+def goal_target_group(req,arguments):
+    # Keep an immediate effect group until relevant semantic progress is observed.
+    # Window identity survives refreshed frames, control references and paraphrases.
+    import hashlib
+    frame=req.get("_surface_observations",{}).get(arguments.get("frame"),{})
+    window=req.get("_observed_windows",{}).get(arguments.get("target"),{})
+    binding=frame.get("binding") or window.get("binding")
+    if not binding:return "unbound"
+    return hashlib.sha256(repr(binding).encode()).hexdigest()
 
 
 def interaction_method(name,arguments):
@@ -2522,7 +2537,7 @@ def run_tools(req,choice):
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
     if direct:
         follow=follow.replace("Do not add planning metadata.","")
-        follow+=" For each tool decision include progress {\"intended_effect\":\"expected effect of this action\",\"evidence_id\":\"ID of latest relevant observation of the previous action, or empty initially\",\"effect\":\"advanced|preparatory|ineffective|blocked|unknown\",\"observed_effect\":\"what the cited observation actually establishes\",\"strategy\":\"current interaction approach\"}. Assess the previous action against the original goal. A changed pixel alone does not establish progress. Discovery and bounded waiting can be preparatory. Do not repeat ineffective strategies."
+        follow+=" For each tool decision include progress {\"intended_effect\":\"expected effect of this action\",\"evidence_id\":\"ID of latest relevant observation of the previous action, or empty initially\",\"effect\":\"advanced|preparatory|ineffective|blocked|unknown\",\"observed_effect\":\"what the cited observation actually establishes\",\"strategy\":\"current interaction approach\"}. Assess the previous action against its intended effect and the original goal. Mark advanced only when the relevant observation establishes meaningful progress toward that effect. Unrelated pixel changes do not establish progress. Discovery and bounded waiting can be preparatory. Do not repeat ineffective strategies."
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -2630,7 +2645,9 @@ def run_tools(req,choice):
                                        int(x["id"])>last_action),None)
                     quote_ok=quote_ok and verified_row is not None
                 candidate=req.get("_native_completion_candidate")
-                if complete and candidate and quote_ok and not direct:
+                if complete and direct and req.get("_visual_mutation_seen"):
+                    candidate=str((verification or {}).get("observation","")) if isinstance(verification,dict) else None
+                if complete and candidate and quote_ok:
                     row=next((x for x in observations if x["id"]==candidate),None)
                     assessment=native_completion_assessment(req,row,goal) if row else None
                     if assessment:
@@ -2640,8 +2657,6 @@ def run_tools(req,choice):
                         quote_ok=False
                         rt.diagnostic("native_completion_assessed",complete=False)
                     req.pop("_native_completion_candidate",None)
-                if complete and direct and quote_ok and req.get("_visual_mutation_seen") and isinstance(verification,dict) and verification.get("visual") is True:
-                    choice=dict(choice,text=rt.tr("agent.observed_assessment",verification["postcondition"]))
                 if direct:req.pop("_native_completion_candidate",None)
                 closure_ok=closure_evidence_valid(closure_checks,observations,choice["evidence"])
                 blocking_failure=bool(failed) and not (window_proof and quote_ok)
@@ -2650,7 +2665,7 @@ def run_tools(req,choice):
                 blocking_failure=blocking_failure or not launch_ok
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
-                    if not direct and index<max_steps-1 and req.get("_repair_verification",0)<2:
+                    if index<max_steps-1 and req.get("_repair_verification",0)<(1 if direct else 2):
                         req["_repair_verification"]=req.get("_repair_verification",0)+1
                         rt.diagnostic("verification_repair")
                         repair_packet=dict(packet,verification_options=observation_proof_options(observations,last_action),
@@ -3153,19 +3168,21 @@ def run_tools(req,choice):
                 batch_group=None
         observations.append(obs)
         if goal_tracking and not rt.is_observation(name):
-            progress_state=req.setdefault("_goal_execution",dict(ineffective=0,alternative_used=False,pending=None))
+            progress_state=req["_goal_execution"]
+            group_key=progress_state["active_group"]
+            group=progress_state["groups"][group_key]
             dispatched=receipt.get("dispatched") is True
             preflight=isinstance(recovery,dict) and recovery.get("dispatch_attempted") is False
             definitive_failure=failed and not uncertain and (preflight or receipt.get("verified") is False)
             if definitive_failure:
                 if dispatched:
-                    progress_state["ineffective"]+=1
-                    progress_state["last_ineffective"]=dict(family=interaction_method(name,call["arguments"]),
+                    group["ineffective"]+=1
+                    group["last_ineffective"]=dict(family=interaction_method(name,call["arguments"]),
                         intended_effect=(selected_progress or {}).get("intended_effect",""),
                         observed_effect="Invocation returned a definitive failure",
                         strategy=(selected_progress or {}).get("strategy",""))
             elif uncertain or dispatched or receipt.get("verified") is True:
-                progress_state["pending"]=dict(step=index+1,tool=name,family=interaction_method(name,call["arguments"]),
+                progress_state["pending"]=dict(step=index+1,tool=name,group=group_key,family=interaction_method(name,call["arguments"]),
                     frame=call["arguments"].get("frame"),hwnd=receipt.get("hwnd"),
                     verified=receipt.get("verified") is True,failed=failed,
                     lifecycle=("uncertain" if uncertain else "observed" if receipt.get("verified") is True else "dispatched"),
