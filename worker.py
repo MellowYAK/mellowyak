@@ -2850,6 +2850,18 @@ def run_tools(req,choice):
             rt.check_cancellation()
             rt.trace("error",{"where":"tool","name":name,"type":type(exc).__name__})
             if isinstance(exc,rt.NativeActionRejected):
+                if exc.category=="unresolved_effect":
+                    blocked=dict(status="blocked_by_unresolved_effect",dispatch_attempted=False,
+                                 native_executed=False,requires_review=True,retry_same_action=False)
+                    rows=rt.unresolved()
+                    if rows:
+                        row=rows[0]
+                        emit("blocked",rt.describe(row)+"\n"+rt.tr("review.blocked"),
+                             reason="recovery_required",outcome=dict(blocked,effect_id=row[0],
+                             task_id=row[3],step=row[4]))
+                    else:
+                        emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
+                    return
                 recovery=dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else

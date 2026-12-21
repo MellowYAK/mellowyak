@@ -1352,6 +1352,9 @@ def support_zip(conv,path):
     technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
     flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery native_invocation native_rejection pre_dispatch operation_unavailable started returned uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
+    allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required".split())
+    technical.update("pending_effect_count pending_input_count".split())
+    flags.update("observation_allowed retry_same_action".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1384,6 +1387,7 @@ def support_zip(conv,path):
             if isinstance(v,str) and v in allowed:out[key]=v
         if type(row.get("status")) is int and 100<=row["status"]<=599:out["status"]=row["status"]
         if isinstance(row.get("tool"),str):out["tool"]=row["tool"] if row["tool"] in known_tools else "external"
+        if row.get("rejection_category") in allowed:out["rejection_category"]=row["rejection_category"]
         for k in technical|flags|{"span","parent","seq"}:
             value=row.get(k)
             if (k in flags and type(value) is bool) or (k not in flags and type(value) is int and abs(value)<2**33):out[k]=value
@@ -1525,7 +1529,7 @@ def effect_access_allowed(name,args):
     with db() as c:
         rows=c.execute("SELECT scope FROM effects WHERE status='unknown'").fetchall()
     if not rows:return True
-    if name in OBSERVATION_TOOLS or (name.startswith("yak.") and name[4:] in NATIVE and tool_risk(name)=="read"):
+    if is_observation(name):
         return True
     if name not in ("yak.file_create","yak.folder_create"):return False
     scope=effect_scope(name,args)
@@ -6281,6 +6285,8 @@ def ui_action(key,a,req):
     def validation_error(category,message):
         if key=="control_action":
             diagnostic("control_action_validation_failed",category=category)
+            # These validation branches precede control dispatch.
+            return NativeActionRejected(category)
         return ValueError(message)
     target=host.resolve_target(req,a["target"])
     if not target:
@@ -7143,11 +7149,19 @@ def tool_risk(name,remote=False):
 OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe","yak.window_status",
     "yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
     "yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot",
-    "yak.service_bundle_status","yak.browser_frames","yak.window_capture",
-    "yak.browser_frame","yak.model_memory_status"}
+    "yak.service_bundle_status","yak.browser_frames","yak.model_memory_status",
+    "yak.list_windows","yak.app_find","yak.control_list","yak.path_info",
+    "yak.directory_scan","yak.file_read","yak.process_list","yak.port_list",
+    "yak.service_list","yak.drive_list","yak.app_inventory","yak.window_inspect",
+    "yak.pdf_metadata","yak.csv_read","yak.power_preview","yak.driver_inventory",
+    "yak.git_status","yak.git_diff","yak.git_log","yak.browser_extract",
+    "yak.list_files","yak.read_file","yak.read_media","yak.skill_search",
+    "yak.tool_search","yak.tool_describe","yak.model_profiles","yak.policy_list",
+    "yak.browser_tabs","yak.browser_inspect","yak.system_resources",
+    "yak.inspect_accessibility","yak.ssh_list","yak.schedule_list"}
 
 def is_observation(name):
-    return name in OBSERVATION_TOOLS or tool_risk(name)=="read"
+    return name in OBSERVATION_TOOLS
 
 def policy_decision(category):
     rules=policy_read()
@@ -9018,6 +9032,17 @@ def canonical_tool_reference(name,catalog):
 def mcp(req,method,params,emit,read):
     if method=="call":
         if not effect_access_allowed(params.get("name",""),params.get("arguments") or {}):
+            blocked_name=params.get("name","")
+            markers=pending_input_markers()
+            with db() as c:
+                count=c.execute("SELECT COUNT(*) FROM effects WHERE status='unknown'").fetchone()[0]
+            safe_name=blocked_name if (blocked_name in OBSERVATION_TOOLS or
+                blocked_name in builtin_tools() or
+                blocked_name.startswith("yak.") and blocked_name[4:] in NATIVE) else "external"
+            diagnostic("effect_access_blocked",tool=safe_name,rejection_category="unresolved_effect",
+                pending_effect_count=count,pending_input_count=len(markers),
+                observation_allowed=bool(is_observation(blocked_name) and not markers),
+                dispatch_attempted=False,native_executed=False)
             raise NativeActionRejected("unresolved_effect")
         if params.get("name")=="yak.surface_input":req["_physical_input_started"]=False
         if req.get("_agent_execution") and not agent_tools_allowed(req):

@@ -1183,3 +1183,11 @@ Link automatic observations to their originating action and distinguish
 dispatch, observation, effect and goal verification. Reject empty text actions
 before dispatch, provide current evidence references during normal decisions,
 and distinguish empty reads in verification diagnostics.
+
+## Alpha.173 unresolved action lifecycle
+
+Use an explicit set of safe local observations while an effect is unresolved.
+Classify proven pre-dispatch control validation rejections as cancelled and
+retain unknown outcomes when input may have started. Stop repeated blocked
+mutations with a review request and export filtered block diagnostics.
+Physical browser verification remains pending.
