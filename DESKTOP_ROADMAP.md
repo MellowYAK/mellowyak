@@ -149,3 +149,10 @@ Named application discovery prefers a registered activation identity over a
 matching system-directory launcher. Launch correlation checks application
 identity and the foreground or activation process, retaining uncertainty when
 the observed window cannot be associated. Live verification remains pending.
+
+## Alpha.173 physical launch lifecycle
+
+Five physical requests demonstrated new-window creation, contextual
+minimization and restoration, existing-window activation and minimization.
+The same window identities were retained. Broader milestone acceptance
+remains subject to engineering review.
