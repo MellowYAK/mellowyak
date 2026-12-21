@@ -1846,6 +1846,32 @@ def compact_observations(req,observations):
         if budget<300:break
     return list(reversed(rows))
 
+def desktop_progress_evidence(observations):
+    # Preserve inspection evidence beyond the native tool history window.
+    groups={}
+    for obs in observations:
+        tool=obs["tool"]
+        if tool not in ("yak.control_list","yak.surface_observe","yak.target_window_observe"):continue
+        try:
+            data=json.loads(obs["result"])
+            if not isinstance(data,dict):continue
+            target=data.get("window_target") or data.get("target")
+            status=data.get("status") or ("failed" if obs["failed"] else "observed")
+            if not target and isinstance(data.get("next_observation"),dict):
+                target=data["next_observation"].get("arguments",{}).get("target")
+            if not target:continue
+            state=data.get("state") or data.get("frame")
+            page=(data.get("offset"),data.get("next_offset")) if tool=="yak.control_list" else None
+            key=(tool,str(target),str(state),str(page),str(status))
+            entry=groups.setdefault(key,dict(tool=tool,target=target,state=state,status=status,
+                                              first=obs["id"],count=0))
+            entry["count"]+=1
+            entry["latest"]=obs["id"]
+            if page is not None:entry["page"]=page
+        except (ValueError,TypeError,KeyError):continue
+    return sorted(groups.values(),key=lambda e:int(e["latest"]))[-12:]
+
+
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     if (name in ("yak.control_action","yak.control_list","yak.surface_observe","yak.surface_input")
@@ -2285,6 +2311,10 @@ def run_tools(req,choice):
             if isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
                 exc=rt.NativeExecutionError("native_error","native_dispatch")
             recovery=observation_recovery(name,call["arguments"],req,exc)
+            if (recovery and recovery.get("next_observation",{}).get("name")=="yak.surface_observe"
+                    and rt.experiment_text_only() and rt.desktop_mode(req)!=2):
+                recovery=dict(status=recovery["status"],dispatch_attempted=False,
+                              instruction="Visual capture is unavailable in this mode. Select another authorized observation or report the limitation.")
             result=json.dumps(recovery,ensure_ascii=False) if recovery else type(exc).__name__+": "+str(exc)[:500]
             failed=True
         else:
@@ -2663,6 +2693,12 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
+        progress=desktop_progress_evidence(observations)
+        if progress:
+            packet["inspection_progress"]=progress
+            packet["progress_instruction"]=("Compare state and page changes with the original goal. Repeated identical "
+                "inspections add no evidence. Use the latest relevant controls or choose another authorized approach. "
+                "A failed capture does not establish an effect. Report a limitation if no useful approach remains.")
         proof=req.get("_verified_window_state")
         if proof and cited_window_proof(observations,proof,[proof[0]]):
             row=next(x for x in observations if x["id"]==proof[0])
