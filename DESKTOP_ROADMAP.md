@@ -134,3 +134,11 @@ current application association. Physical verification remains pending.
 Launches retain prelaunch window inventory and the validated target identity.
 Window actions and completion evidence must remain associated with that target.
 Creation and activation are distinguished. Physical verification remains pending.
+
+## Alpha.173 physical launch verification
+
+A live launch distinguished existing-window activation from creation and
+rejected a mismatched target before dispatch. A second application created a
+visible window, but the launch could not establish a bound identity. The
+dependent presentation requests remain unverified. Milestone acceptance
+remains pending.

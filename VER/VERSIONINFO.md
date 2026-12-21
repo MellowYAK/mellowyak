@@ -891,3 +891,11 @@ authorizes replay. Live verification remains pending.
 Window actions and completion evidence retain launch identity. New-window
 requests require evidence of creation. Presentation binding restores its
 identifier dependency. Physical verification remains pending.
+
+## Alpha.173 physical launch verification
+
+A live launch distinguished existing-window activation from creation and
+rejected a mismatched target before dispatch. A second application created a
+visible window, but the launch could not establish a bound identity. The
+dependent presentation requests remain unverified. Milestone acceptance
+remains pending.
