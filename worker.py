@@ -1458,6 +1458,35 @@ def observation_excerpt_matches(excerpt, result):
         return type(expected) is type(actual) and expected == actual
     return any(subset(parsed, item) for item in observed.get("items", []) if isinstance(item, dict))
 
+def observation_proof_options(observations, last_action):
+    """Offer exact, locally verifiable evidence references without inventing facts."""
+    options=[]
+    for row in reversed(observations):
+        if row["failed"] or int(row["id"]) <= (last_action or 0) or not row.get("binding",{}).get("current",True):
+            continue
+        try:
+            data=json.loads(row["result"])
+            if not isinstance(data,dict):continue
+            for item in data.get("items",[]):
+                if isinstance(item,dict) and isinstance(item.get("ref"),str) and (item.get("label") or item.get("value")):
+                    options.append(dict(observation=row["id"],ref=item["ref"],
+                                        label=str(item.get("label", ""))[:180],value=item.get("value")))
+            if len(options)>=16:break
+        except (ValueError,TypeError):continue
+    return options[:16]
+
+def observation_reference_matches(verification, row):
+    if not isinstance(verification,dict):return False
+    if observation_excerpt_matches(verification.get("excerpt"),row["result"]):return True
+    ref=verification.get("ref")
+    if not isinstance(ref,str) or not ref:return False
+    try:
+        data=json.loads(row["result"])
+        return any(isinstance(item,dict) and item.get("ref")==ref and
+                   any(item.get(k) not in (None,"") for k in ("label","value","text"))
+                   for item in data.get("items",[]))
+    except (ValueError,TypeError,AttributeError):return False
+
 def observation_binding(req, name, arguments, result):
     """Identify the evidence dependencies without storing private content."""
     import hashlib
@@ -1806,7 +1835,7 @@ def run_tools(req,choice):
               2:" Physical mode applies to all desktop tasks. Launching the requested app is permitted. Use observed physical mouse and keyboard for interaction, including scrolling, menus and dialogs. Do not use direct programmatic mutations or shortcuts to bypass the visible workflow."}.get(interaction_mode,""))
     rules+=""" For a verification challenge describe the observed challenge and ask for the user's instruction before acting. Preserve pending_verification for clarification, reobserve before continuing, and verify the actual site response. Visual observations are uncertain. Reobserve expired or obscured targets without repeating uncertain input."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
-    follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
+    follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -2354,6 +2383,9 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
+        if name=="yak.control_list" and not failed and req.get("_desktop_last_action"):
+            packet["verification_options"]=observation_proof_options([obs],req["_desktop_last_action"])
+            packet["verification_instruction"]="When the entire goal is established, use the matching observation ID and ref in verification and finish promptly."
         if req.get("_last_operation_state"):packet["last_operation"]=req["_last_operation_state"]
         if name=="yak.control_list" and not failed and obs.get("feedback"):
             packet["instruction"]=obs["feedback"]
@@ -2432,59 +2464,66 @@ def run_tools(req,choice):
                 emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
                 return
         if "text" in choice:
-            complete=choice["status"]=="complete"
-            pending_saved=False
-            valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
-            if choice["status"]=="clarification" and valid_evidence and isinstance(choice.get("pending_verification"),str):
-                scope=None
-                for observed in reversed(observations):
-                    if observed["id"] not in [str(e) for e in choice["evidence"]] or observed["tool"]!="yak.target_window_observe" or observed["failed"]:continue
-                    try:
-                        window=json.loads(observed["result"])
-                        if all(type(window.get(k)) is int for k in ("pid","started_us","window_handle")) and isinstance(window.get("window_class"),str):
-                            scope={"window_title":str(window.get("title",""))[:200],"window_handle":window["window_handle"],"window_class":window["window_class"],"pid":window["pid"],"started_us":window["started_us"],"requires_fresh_observation":True}
+            while True:
+                complete=choice["status"]=="complete"
+                pending_saved=False
+                valid_evidence=bool(choice["evidence"]) and all(str(e) in {x["id"] for x in observations if not x["failed"]} for e in choice["evidence"])
+                if choice["status"]=="clarification" and valid_evidence and isinstance(choice.get("pending_verification"),str):
+                    scope=None
+                    for observed in reversed(observations):
+                        if observed["id"] not in [str(e) for e in choice["evidence"]] or observed["tool"]!="yak.target_window_observe" or observed["failed"]:continue
+                        try:
+                            window=json.loads(observed["result"])
+                            if all(type(window.get(k)) is int for k in ("pid","started_us","window_handle")) and isinstance(window.get("window_class"),str):
+                                scope={"window_title":str(window.get("title",""))[:200],"window_handle":window["window_handle"],"window_class":window["window_class"],"pid":window["pid"],"started_us":window["started_us"],"requires_fresh_observation":True}
+                                break
+                        except (ValueError,TypeError,AttributeError):continue
+                    rt.save_pending_verification(req,choice["pending_verification"],scope)
+                    pending_saved=True
+                verification=choice.get("verification")
+                quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
+                window_proof=req.get("_verified_window_state")
+                if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
+                    row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
+                    if row and row["tool"]=="yak.target_window_observe":
+                        try:
+                            state=json.loads(row["result"])
+                            if state.get("hwnd")==window_proof[1] and (state.get("foreground") is True or state.get("minimized") is True):
+                                verification={"observation":row["id"],"excerpt":'"hwnd": '+str(window_proof[1])}
+                                quote_ok=True
+                        except (ValueError,TypeError):pass
+                last_action=req.get("_desktop_last_action")
+                if complete and last_action:
+                    readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
+                              "yak.window_present","yak.browser_inspect"}
+                    verified_row=next((x for x in observations if isinstance(verification,dict) and
+                                       x["id"]==str(verification.get("observation")) and not x["failed"] and
+                                       (x["tool"] in readback or
+                                        x["tool"] in ("yak.file_read","yak.path_info") and
+                                        x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
+                                       int(x["id"])>last_action),None)
+                    quote_ok=quote_ok and verified_row is not None
+                if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
+                    rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
+                    if index<max_steps-1 and req.get("_repair_verification",0)<2:
+                        req["_repair_verification"]=req.get("_repair_verification",0)+1
+                        rt.diagnostic("verification_repair")
+                        repair_packet=dict(packet,verification_options=observation_proof_options(observations,last_action),
+                            rejected_verification=dict(evidence_valid=bool(valid_evidence),reference_valid=bool(quote_ok),
+                                                       pending=bool(req.get("_verify_next"))))
+                        retry=agent_json(req,follow+" The completion claim lacks sufficient evidence. Select the exact observation ID and control ref from verification_options when it establishes the goal. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.",repair_packet,next_valid,stream_validate=stream_next)
+                        candidate=retry.get("name")
+                        if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
+                            choice=retry
                             break
-                    except (ValueError,TypeError,AttributeError):continue
-                rt.save_pending_verification(req,choice["pending_verification"],scope)
-                pending_saved=True
-            verification=choice.get("verification")
-            quote_ok=isinstance(verification,dict) and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_excerpt_matches(verification.get("excerpt"),x["result"]) for x in observations)
-            window_proof=req.get("_verified_window_state")
-            if not quote_ok and window_proof and window_proof[0] in [str(e) for e in choice["evidence"]]:
-                row=next((x for x in observations if x["id"]==window_proof[0] and not x["failed"]),None)
-                if row and row["tool"]=="yak.target_window_observe":
-                    try:
-                        state=json.loads(row["result"])
-                        if state.get("hwnd")==window_proof[1] and (state.get("foreground") is True or state.get("minimized") is True):
-                            verification={"observation":row["id"],"excerpt":'"hwnd": '+str(window_proof[1])}
-                            quote_ok=True
-                    except (ValueError,TypeError):pass
-            last_action=req.get("_desktop_last_action")
-            if complete and last_action:
-                readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
-                          "yak.window_present","yak.browser_inspect"}
-                verified_row=next((x for x in observations if isinstance(verification,dict) and
-                                   x["id"]==str(verification.get("observation")) and not x["failed"] and
-                                   (x["tool"] in readback or
-                                    x["tool"] in ("yak.file_read","yak.path_info") and
-                                    x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
-                                   int(x["id"])>last_action),None)
-                quote_ok=quote_ok and verified_row is not None
-            if complete and (failed or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
-                rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
-                if index<max_steps-1 and req.get("_repair_verification",0)<2:
-                    req["_repair_verification"]=req.get("_repair_verification",0)+1
-                    rt.diagnostic("verification_repair")
-                    retry=agent_json(req,follow+" The completion claim lacks sufficient evidence. Continue the original objective with a distinct relevant observation or next authorized step. Never replay an uncertain mutation. Report a real blocker if no safe progress is possible.",packet,next_valid,stream_validate=stream_next)
-                    candidate=retry.get("name")
-                    if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
-                        choice=retry
-                        continue
-                    if retry.get("status") in ("incomplete","clarification") and retry.get("text"):
-                        emit("answer",retry["text"][:1800],reason=retry["status"])
-                        return
-                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
-                return
+                        if "text" in retry:
+                            choice=retry
+                            continue
+                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                    return
+                break
+            if "text" not in choice:
+                continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
             if complete:
                 evidence_row=next((o for o in observations if o["id"]==str(verification.get("observation"))),None)
