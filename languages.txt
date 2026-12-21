@@ -183,6 +183,16 @@ review.yes|It happened|Действие произошло
 review.no|It did not happen|Действие не произошло
 review.acknowledge_unknown|End review without confirming|Завершить проверку без подтверждения
 review.unknown_notice|The previous result will remain unknown. Yak will not repeat the action or count it as successful.|Результат предыдущего действия останется неизвестным. Як не повторит действие и не засчитает его как успешное.
+review.risk_title|Prior action outcome unknown — accept risk to proceed|Результат предыдущего действия неизвестен — принять риск
+review.risk_statement|The target was not recorded. Yak cannot determine which window, file, application or process may have been affected.\nBy accepting risk, I acknowledge that the earlier action may have happened. Yak will not repeat it or mark it successful or absent. New mutations in future tasks are permitted, including on targets the earlier action may have touched. The unknown result stays in history. I can revoke acceptance at any time, after which mutations are blocked again. Pending input markers still block mutations globally.|Цель не была записана. Як не может определить, какое окно, файл, приложение или процесс могли быть затронуты.\nПринимая риск, я понимаю, что предыдущее действие могло произойти. Як не повторит его и не отметит успешным или отсутствующим. Новые изменения в будущих задачах разрешены, включая возможные прежние цели. Неизвестный результат остаётся в истории. Я могу отозвать согласие в любое время, после чего изменения снова блокируются. Незавершённые маркеры ввода по-прежнему блокируют изменения.
+review.risk_accept|Accept risk and continue with new tasks|Принять риск и продолжить новые задачи
+review.risk_cancel|Do not accept — keep mutations blocked|Не принимать — оставить изменения заблокированными
+review.risk_known|I know what happened — choose outcome instead|Я знаю результат — выбрать его
+review.risk_active|Risk accepted on {0}. The result remains unknown. Revoke to re-enable blocking.|Риск принят {0}. Результат остаётся неизвестным. Отзовите согласие, чтобы вернуть блокировку.
+review.risk_revoke|Revoke risk acceptance|Отозвать согласие на риск
+review.risk_revoke_confirm|Revoke risk acceptance? From this point mutations are blocked again until the effect is resolved or risk is accepted again.|Отозвать согласие? Изменения снова блокируются до выяснения результата или повторного принятия риска.
+review.risk_saved|Risk accepted for this effect. Its outcome remains unknown.|Риск принят для этого действия. Результат остаётся неизвестным.
+review.risk_revoked|Risk acceptance revoked. The effect blocks mutations again.|Согласие отозвано. Действие снова блокирует изменения.
 review.legacy_context|Previous action: {0} · {1} · control: {2} · execution method: {3}.|Предыдущее действие: {0} · {1} · элемент: {2} · способ выполнения: {3}.
 review.legacy_notice|The original record does not establish the action's effect or scope. Its result remains unknown. If you cannot verify what happened, stop the review. Yak will not repeat it automatically.|Исходная запись не подтверждает результат или область действия. Результат остаётся неизвестным. Если вы не можете его проверить, остановите проверку. Як не повторит действие автоматически.
 effect.observed|User confirmed change|Пользователь подтвердил изменение

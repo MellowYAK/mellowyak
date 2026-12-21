@@ -498,6 +498,8 @@ def db():
     CREATE TABLE IF NOT EXISTS pending_verification(conversation TEXT PRIMARY KEY, goal TEXT NOT NULL, description TEXT NOT NULL, stamp REAL NOT NULL);
     CREATE INDEX IF NOT EXISTS agent_events_conversation ON agent_events(conversation,id);
     CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, stamp INTEGER, action TEXT, status TEXT);
+    CREATE TABLE IF NOT EXISTS risk_acceptances(effect_id TEXT PRIMARY KEY, accepted_at REAL NOT NULL, revoked_at REAL, operator TEXT NOT NULL, scope TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS risk_audit(id INTEGER PRIMARY KEY, effect_id TEXT NOT NULL, event TEXT NOT NULL, stamp REAL NOT NULL, operator TEXT NOT NULL, scope TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS patterns(scope TEXT,goal TEXT,steps TEXT,uses INTEGER,PRIMARY KEY(scope,goal));
     CREATE TABLE IF NOT EXISTS routines(goal TEXT PRIMARY KEY, steps TEXT, uses INTEGER);
     CREATE TABLE IF NOT EXISTS skill_candidates(id TEXT PRIMARY KEY,recipe TEXT,uses INTEGER,stamp INTEGER);
@@ -1666,10 +1668,13 @@ def effect_scope_classified(raw):
     except (ValueError,TypeError,KeyError,OSError):pass
     return False
 
+def blocking_effect_scopes(c):
+    return c.execute("SELECT e.scope FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL").fetchall()
+
 def effect_block_reason(name,args,req=None):
     if pending_input_markers():return "pending_input_markers"
     with db() as c:
-        rows=c.execute("SELECT scope FROM effects WHERE status='unknown'").fetchall()
+        rows=blocking_effect_scopes(c)
     if not rows or is_observation(name):return None
     if any(not effect_scope_classified(row[0]) for row in rows):return "unclassifiable_legacy_effect"
     scope=effect_scope(name,args,req)
@@ -1691,7 +1696,7 @@ def log_effect(key,action,status,scope=None):
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if status=="unknown":
-            existing=c.execute("SELECT scope FROM effects WHERE status='unknown'").fetchall()
+            existing=blocking_effect_scopes(c)
             if existing and not all(disjoint_effect_scope(scope,r[0]) for r in existing):raise RuntimeError()
             step=c.execute("SELECT COALESCE(MAX(step),0)+1 FROM effects WHERE task=?",(task_id,)).fetchone()[0]
             c.execute("INSERT INTO effects(id,stamp,action,status,task,step,scope) VALUES(?,?,?,?,?,?,?)",
@@ -11139,22 +11144,53 @@ def review_next(emit,read):
     rows=unresolved()
     if not rows:
         return tr("review.none")
-    row=rows[0]
+    with db() as c:
+        accepted={r[0]:r[1] for r in c.execute("SELECT effect_id,accepted_at FROM risk_acceptances WHERE revoked_at IS NULL")}
+    row=next((r for r in rows if r[0].startswith("input:")),None) or next((r for r in rows if r[0] not in accepted),rows[0])
     nonce=uuid.uuid4().hex
     marker=None
     if row[0].startswith("input:"):
         marker=next((p for p in pending_input_markers() if "input:"+p.name==row[0]),None)
         if marker is None or input_marker_active(marker):return tr("review.busy")
-    eligible=not marker and can_acknowledge_unknown(review_scope(row[0]))
+    active=not marker and row[0] in accepted
+    eligible=not marker and not active and can_acknowledge_unknown(review_scope(row[0]))
+    risk=not marker and not active and not effect_scope_classified(review_scope(row[0])) and not pending_input_markers()
     prompt=tr("review.input_cleanup" if marker else "review.prompt")
     context=historical_review_context(row[0]) if not marker else None
     if context and context["classification"]=="legacy_unclassified":
         prompt=tr("review.legacy_context",context["tool"],context["operation"],context["control_role"],context["dispatch"])+"\n"+tr("review.legacy_notice")
+    if active:
+        prompt=tr("review.risk_active",time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(accepted[row[0]])))
+    elif risk:
+        prompt+="\n"+tr("review.risk_statement").replace("\\n","\n")
     if eligible:prompt+="\n"+tr("review.unknown_notice")
-    emit("review",describe(row)+"\n"+prompt,nonce,outcome=dict(reviewEligible=eligible))
+    emit("review",describe(row)+"\n"+prompt,nonce,outcome=dict(reviewEligible=eligible,riskEligible=risk,riskAccepted=bool(active)))
     answer=read()
-    if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent","acknowledged_unknown"):
+    if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent","acknowledged_unknown","accept_risk","revoke_risk"):
         raise ValueError()
+    if answer["outcome"] in ("accept_risk","revoke_risk"):
+        import getpass
+        accepting=answer["outcome"]=="accept_risk"
+        if marker or (accepting and (not risk or pending_input_markers())) or (not accepting and not active):
+            raise ValueError("Risk review eligibility changed")
+        operator=getpass.getuser()
+        stamp=time.time()
+        with db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            current=c.execute("SELECT scope FROM effects WHERE id=? AND status='unknown'",(row[0],)).fetchone()
+            previous=c.execute("SELECT revoked_at FROM risk_acceptances WHERE effect_id=?",(row[0],)).fetchone()
+            if not current:raise ValueError("Effect changed")
+            if accepting:
+                if (previous and previous[0] is None) or effect_scope_classified(current[0]) or pending_input_markers():
+                    raise ValueError("Risk review eligibility changed")
+                c.execute("INSERT INTO risk_acceptances VALUES(?,?,NULL,?,'blanket') ON CONFLICT(effect_id) DO UPDATE SET accepted_at=excluded.accepted_at,revoked_at=NULL,operator=excluded.operator,scope=excluded.scope",(row[0],stamp,operator))
+            else:
+                if not previous or previous[0] is not None:raise ValueError("Risk review changed")
+                c.execute("UPDATE risk_acceptances SET revoked_at=? WHERE effect_id=?",(stamp,row[0]))
+            c.execute("INSERT INTO risk_audit(effect_id,event,stamp,operator,scope) VALUES(?,?,?,?,?)",
+                      (row[0],"accepted" if accepting else "revoked",stamp,operator,"blanket"))
+        return tr("review.risk_saved" if accepting else "review.risk_revoked")
+    if active:raise ValueError("Risk acceptance is active")
     if answer["outcome"]=="acknowledged_unknown" and (not eligible or marker or not can_acknowledge_unknown(review_scope(row[0]))):
         raise ValueError("Review eligibility changed")
     if marker:

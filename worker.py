@@ -23,7 +23,9 @@ TERMINAL_KINDS={"answer","utility","providerError","error","dependency","blocked
 
 def emit(kind, text, token="",reason=None, outcome=None):
     frame=dict(kind=kind,text=text,token=token)
-    if kind=="review" and outcome:frame["reviewEligible"]=outcome.get("reviewEligible") is True
+    if kind=="review" and outcome:
+        for key in ("reviewEligible","riskEligible","riskAccepted"):
+            frame[key]=outcome.get(key) is True
     if kind in TERMINAL_KINDS:
         rt.diagnostic("execution_terminal",reason=reason or {
             "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",

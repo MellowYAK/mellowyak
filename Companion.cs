@@ -87,17 +87,45 @@ sealed partial class Yak : Window {
         deadline.Start();
     }
     int voiceId;
-    readonly StackPanel reviewRow=Row();
-    Button acknowledgeReview;
-    string reviewToken;
+    readonly StackPanel reviewRow=new StackPanel { Orientation=Orientation.Vertical };
+    Button acknowledgeReview, observedReview, absentReview, riskReview, revokeReview;
+    string reviewToken, reviewDetail;
     async void RecordOutcome(string outcome){
         var p=child;
         if(p==null || reviewToken==null) return;
         if(outcome=="acknowledged_unknown" && (acknowledgeReview==null || acknowledgeReview.Visibility!=Visibility.Visible))return;
+        if(outcome=="accept_risk" && riskReview.Visibility!=Visibility.Visible)return;
+        if(outcome=="revoke_risk" && revokeReview.Visibility!=Visibility.Visible)return;
         var key=reviewToken; reviewToken=null;
         State(Mood.Work,L("task.wait"));
         try { await Write(p,new {review=key,outcome=outcome}); }
         catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
+    }
+    void ConfirmRisk(){
+        if(reviewToken==null || riskReview.Visibility!=Visibility.Visible)return;
+        var dialog=new Window { Owner=this, Title=L("review.risk_title"), Width=510, SizeToContent=SizeToContent.Height,
+            MaxHeight=SystemParameters.WorkArea.Height*0.85, WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            ResizeMode=ResizeMode.NoResize, ShowInTaskbar=false };
+        var panel=new DockPanel { Margin=new Thickness(14) };
+        var buttons=new WrapPanel { Margin=new Thickness(0,8,0,0) };
+        DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
+        AddRiskButton(buttons,L("review.risk_accept"),delegate { dialog.DialogResult=true; });
+        var cancel=AddRiskButton(buttons,L("review.risk_cancel"),delegate { dialog.DialogResult=false; });
+        AddRiskButton(buttons,L("review.risk_known"),delegate { dialog.DialogResult=false; });
+        panel.Children.Add(new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+            Content=new TextBlock { Text=reviewDetail,TextWrapping=TextWrapping.Wrap } });
+        dialog.Content=panel;dialog.Loaded+=delegate {cancel.Focus();};
+        if(dialog.ShowDialog()==true)RecordOutcome("accept_risk");
+    }
+    static Button AddRiskButton(WrapPanel row,string caption,Action action){
+        var b=new Button {Content=caption,Margin=new Thickness(2),Padding=new Thickness(6)};
+        b.Click+=delegate {action();};row.Children.Add(b);return b;
+    }
+    void ConfirmRevokeRisk(){
+        if(reviewToken==null || revokeReview.Visibility!=Visibility.Visible)return;
+        if(MessageBox.Show(this,L("review.risk_revoke_confirm"),L("review.risk_revoke"),
+            MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes)
+            RecordOutcome("revoke_risk");
     }
     Button accept, send, mic, stop;
     static StackPanel Row() { return new StackPanel { Orientation=Orientation.Horizontal }; }
@@ -440,7 +468,7 @@ sealed partial class Yak : Window {
         detailsButton=Add(alerts,L("desktop.error"),ShowFailure);
         detailsButton.Background=Ink("#995621");
         reviewButton=Add(alerts,L("review.check"),delegate {Execute("review");});
-        reviewButton.Visibility=detailsButton.Visibility=Visibility.Collapsed;
+        detailsButton.Visibility=Visibility.Collapsed;
         alerts.Children.Add(modeLabel);
         pane.Children.Add(alerts);
         pane.Children.Add(reviewRow);
@@ -640,9 +668,12 @@ sealed partial class Yak : Window {
         windows.SelectionChanged+=delegate {
             if(send!=null)send.ToolTip=L(windows.SelectedItem==null?"compose.send":"ui.send");
             if(child==null){criterion.Clear();tabList.ItemsSource=null;} };
-        Add(reviewRow,L("review.yes"),delegate { RecordOutcome("observed"); });
-        Add(reviewRow,L("review.no"),delegate { RecordOutcome("absent"); });
+        observedReview=Add(reviewRow,L("review.yes"),delegate { RecordOutcome("observed"); });
+        absentReview=Add(reviewRow,L("review.no"),delegate { RecordOutcome("absent"); });
         acknowledgeReview=Add(reviewRow,L("review.acknowledge_unknown"),delegate { RecordOutcome("acknowledged_unknown"); });
+        riskReview=Add(reviewRow,L("review.risk_title"),ConfirmRisk);
+        revokeReview=Add(reviewRow,L("review.risk_revoke"),ConfirmRevokeRisk);
+        riskReview.Visibility=revokeReview.Visibility=Visibility.Collapsed;
         acknowledgeReview.Visibility=Visibility.Collapsed;
         workTools.Children.Add(activity);ChatPanel();
         pane.Children.Add(new ScrollViewer {Content=status,MaxHeight=76,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -802,7 +833,7 @@ sealed partial class Yak : Window {
         var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
-    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public bool reviewEligible {get;set;} }
+    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
         Silence();
@@ -920,7 +951,12 @@ sealed partial class Yak : Window {
                     case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
-                        reviewToken=ev.token; acknowledgeReview.Visibility=ev.reviewEligible?Visibility.Visible:Visibility.Collapsed; TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
+                        reviewToken=ev.token;reviewDetail=ev.text;
+                        observedReview.Visibility=absentReview.Visibility=ev.riskAccepted?Visibility.Collapsed:Visibility.Visible;
+                        acknowledgeReview.Visibility=ev.reviewEligible?Visibility.Visible:Visibility.Collapsed;
+                        riskReview.Visibility=ev.riskEligible?Visibility.Visible:Visibility.Collapsed;
+                        revokeReview.Visibility=ev.riskAccepted?Visibility.Visible:Visibility.Collapsed;
+                        TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
                     case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
