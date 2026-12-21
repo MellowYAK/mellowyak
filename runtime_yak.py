@@ -8270,6 +8270,11 @@ def capabilities(req):
         req["_catalog"].update(remote)
     return req["_catalog"]
 
+def canonical_tool_reference(name,catalog):
+    if name in catalog:return name
+    matches=[key for key in catalog if key.replace(".","_")==name]
+    return matches[0] if len(matches)==1 else None
+
 
 @measured("mcp")
 def mcp(req,method,params,emit,read):
@@ -8365,7 +8370,9 @@ def mcp(req,method,params,emit,read):
     if name=="yak.policy_set" and (args["category"] not in POLICY_CLASSES or args["mode"] not in ("ask","allow","deny")):
         raise ValueError("Policy")
     if name=="yak.tool_describe":
-        return json.dumps(catalog[args["name"]][0],ensure_ascii=False)
+        target=canonical_tool_reference(args["name"],catalog)
+        if target is None:return json.dumps(dict(status="unknown_tool",instruction="Search the catalog for the intended tool."),ensure_ascii=False)
+        return json.dumps(catalog[target][0],ensure_ascii=False)
     if name=="yak.tool_search":
         import re
         words=set(re.findall(r"[^\W_]+",args["query"].casefold()))

@@ -4,6 +4,8 @@ Window closure verification binds the reviewed window identity and checks author
 
 Desktop actions that destroy their target schedule an independent absence observation. The action remains unverified until the evidence is evaluated against the requested outcome.
 
+Tool descriptions accept unique provider wire names and return a recoverable result for unknown names.
+
 Planning separates dialogue, operational evidence and saved information. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability

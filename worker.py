@@ -2105,6 +2105,9 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=detail["arguments"])
+        if name=="yak.tool_describe":
+            canonical=rt.canonical_tool_reference(call["arguments"]["name"],catalog)
+            if canonical:call["arguments"]=dict(call["arguments"],name=canonical)
         pending=req.get("_native_pending")
         if pending:
             ids=[c["id"] for c in pending.get("calls",[])]
@@ -2587,7 +2590,8 @@ def run_tools(req,choice):
                     discovered.update(row["name"] for row in json.loads(result) if isinstance(row,dict) and row.get("name") in catalog)
                 except (ValueError,TypeError,KeyError):pass
             else:
-                discovered.add(call["arguments"]["name"])
+                target=rt.canonical_tool_reference(call["arguments"]["name"],catalog)
+                if target:discovered.add(target)
             req["_discovered_tools"]=tuple(sorted(discovered))
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
@@ -2624,7 +2628,8 @@ def run_tools(req,choice):
             packet["next_tool_schemas"]=[catalog[k][0] for k in ("yak.saved_app","yak.process_stop","yak.process_list","yak.port_list") if k in catalog]
             packet["instruction"]="Use exact observed pid, started_us and port only for a unique match. If uncertain inspect or clarify. Never stop an unrelated listener."
         elif name=="yak.tool_describe":
-            packet["next_tool_schemas"]=[catalog[call["arguments"]["name"]][0]]
+            target=rt.canonical_tool_reference(call["arguments"]["name"],catalog)
+            if target:packet["next_tool_schemas"]=[catalog[target][0]]
         emit("toolStep",rt.tr("agent.next"))
         # Provider batches may contain additional read-only calls or one
         # subsequent action grounded in an earlier observation. Revalidate each

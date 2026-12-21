@@ -18,6 +18,12 @@ import runtime_yak as rt
 
 
 class ContextBudgetTests(unittest.TestCase):
+    def test_tool_description_resolves_unique_wire_names(self):
+        catalog={"yak.target_window_observe":(None,),"yak.other":(None,)}
+        self.assertEqual(rt.canonical_tool_reference("yak_target_window_observe",catalog),"yak.target_window_observe")
+        self.assertIsNone(rt.canonical_tool_reference("yak_missing",catalog))
+        self.assertIsNone(rt.canonical_tool_reference("yak_a_b",{"yak.a_b":(),"yak_a.b":()}))
+
     def test_disappearance_after_input_requires_live_session_and_independent_readback(self):
         binding=(7,(12,34,"example.exe"),"Example",())
         req={}

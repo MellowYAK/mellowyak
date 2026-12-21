@@ -4,6 +4,8 @@ Window closure verification binds the reviewed window identity and checks author
 
 Desktop input records a target that disappears after dispatch and schedules independent status verification. Completion uses cited structured evidence.
 
+Tool descriptions resolve unique provider wire names and handle unknown names without terminating execution.
+
 Planning separates dialogue, operational evidence and saved information. Terminal records retain structured outcomes and review identity. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability
