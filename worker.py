@@ -2208,6 +2208,14 @@ def desktop_progress_evidence(req,observations):
 
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
+    if (name=="yak.surface_input" and req.get("_physical_input_started") is False and
+        getattr(error,"category",None)=="foreground_mismatch" and
+        getattr(error,"stage",None) in ("surface","input_prepare") and
+        str(args.get("target","")).startswith("window:") and
+        req.get("_observed_windows",{}).get(args["target"],{}).get("binding")):
+        return dict(status="foreground_mismatch",dispatch_attempted=False,
+                    next_observation=dict(name="yak.target_window_observe",arguments={"target":args["target"]}),
+                    instruction="Inspect the original window and any independently observed blocking or owned windows. Ownership does not authorize input. Do not replay the rejected input.")
     if (name=="yak.surface_input" and not req.get("_physical_input_started") and
         getattr(error,"category",None)=="frame_changed" and
         getattr(error,"stage",None) in ("input_prepare","native_preview") and
@@ -2448,6 +2456,7 @@ def run_tools(req,choice):
     closure_checks={}
     pending_visual=None
     recovery_attempts=set()
+    foreground_recovery_target=None
     read_history=set()
     read_cache={}
     modal_seen=set()
@@ -2730,7 +2739,7 @@ def run_tools(req,choice):
             if result is None and isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
                 exc=rt.NativeExecutionError("native_error","native_dispatch")
             if result is None:recovery=observation_recovery(name,call["arguments"],req,exc)
-            if (recovery and recovery.get("status")=="frame_changed" and
+            if (recovery and recovery.get("status") in ("frame_changed","foreground_mismatch") and
                 recovery.get("dispatch_attempted") is False and uncertain and uncertain["tool"]==name):
                 uncertain=None
             if (recovery and recovery.get("next_observation",{}).get("name")=="yak.surface_observe"
@@ -3044,8 +3053,21 @@ def run_tools(req,choice):
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
             key=(name,alternative["name"],recovery["status"],alternative.get("arguments",{}).get("target"))
+            if recovery["status"]=="foreground_mismatch":
+                target=alternative["arguments"]["target"]
+                binding=req.get("_observed_windows",{}).get(target,{}).get("binding")
+                key=(name,"foreground_mismatch",repr(binding))
+                if key in recovery_attempts:
+                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                    return
             if key not in recovery_attempts and alternative["name"] in catalog:
                 recovery_attempts.add(key)
+                if recovery["status"]=="foreground_mismatch":
+                    foreground_recovery_target=alternative["arguments"]["target"]
+                    fresh_fingerprint=hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest()
+                    read_history.discard(fresh_fingerprint)
+                    read_cache.pop(fresh_fingerprint,None)
+                    if req.get("_last_inspection")==fresh_fingerprint:req.pop("_last_inspection",None)
                 if name=="yak.app_open":
                     seen.discard(fingerprint)
                     read_history.discard(hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest())
@@ -3053,6 +3075,18 @@ def run_tools(req,choice):
                 choice={"name":alternative["name"]}
                 forced=alternative["arguments"]
                 continue
+        if (foreground_recovery_target and name=="yak.target_window_observe" and
+            call["arguments"].get("target")==foreground_recovery_target):
+            foreground_recovery_target=None
+            try:
+                state=json.loads(result) if not failed else {}
+                relevant=(state.get("foreground") is True or
+                          (state.get("blocking_window") or {}).get("foreground") is True or
+                          any(w.get("foreground") is True for w in state.get("owned_windows",[])))
+            except (ValueError,TypeError,AttributeError):relevant=False
+            if not relevant:
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                return
         if name=="yak.target_window_observe" and not failed:
             try:
                 state=json.loads(result)
