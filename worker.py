@@ -2415,6 +2415,39 @@ def desktop_progress_evidence(req,observations):
 
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
+    category=getattr(error,"category",None)
+    if category in ("launch_already_attempted","use_window_close"):
+        binding=getattr(error,"reference_binding",None)
+        if not binding and isinstance(args.get("target"),str):
+            binding=req.get("_observed_windows",{}).get(args["target"],{}).get("binding")
+        target=None
+        if binding:
+            try:
+                check_identity(binding)
+                target=rt.bind_observation_window(binding,req)
+            except DesktopUnavailable:pass
+        return dict(status=category,dispatch_attempted=False,
+            next_observation=dict(name="yak.target_window_observe",arguments={"target":target}) if target else
+                             dict(name="yak.list_windows",arguments={}),
+            instruction="No input was performed. Inspect the original window. Use window_close only for an explicitly requested close. Do not relaunch an unresolved target.")
+    if name=="yak.target_window_observe" and category in (
+        "observation_ref_missing","observation_ref_expired","observation_ref_wrong_kind",
+        "observation_ref_identity_changed","observation_ref_position_changed"):
+        binding=getattr(error,"reference_binding",None)
+        if not binding:
+            candidates=[l["binding"] for l in req.get("_launch_targets",[]) if l.get("binding")]
+            if len(candidates)==1:binding=candidates[0]
+        target=None
+        if binding:
+            try:
+                check_identity(binding)
+                target=rt.bind_observation_window(binding,req)
+            except DesktopUnavailable:binding=None
+        req["_reference_recovery_binding"]=binding if target else None
+        return dict(status=category,dispatch_attempted=False,
+            next_observation=dict(name="yak.target_window_observe",arguments={"target":target}) if target else
+                             dict(name="yak.list_windows",arguments={}),
+            instruction="The previous reference is invalid for this observation. Use the fresh window observation or inventory. No input was performed.")
     if (name in ("yak.control_action","yak.surface_input","yak.window_new_document","yak.window_save_as") and
         getattr(error,"category",None)=="launch_target_mismatch" and getattr(error,"stage",None)=="focus_prepare" and
         getattr(error,"input_not_started",False) is True):
@@ -2702,6 +2735,8 @@ def run_tools(req,choice):
     closure_checks={}
     pending_visual=None
     recovery_attempts=set()
+    reference_failures={}
+    progress_signatures=set()
     foreground_recovery_target=None
     read_history=set()
     read_cache={}
@@ -3059,7 +3094,8 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=dict(status=exc.category,dispatch_attempted=False,
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close") else None
+                recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
@@ -3083,6 +3119,28 @@ def run_tools(req,choice):
             if result is None and isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
                 exc=rt.NativeExecutionError("native_error","native_dispatch")
             if result is None:recovery=observation_recovery(name,call["arguments"],req,exc)
+            if recovery and recovery.get("status") in ("observation_ref_missing","observation_ref_expired",
+                "observation_ref_wrong_kind","observation_ref_identity_changed","observation_ref_position_changed"):
+                binding=req.pop("_reference_recovery_binding",None)
+                identity=(binding[0],binding[1][0],binding[1][1],binding[2]) if binding else None
+                key=(name,recovery["status"],identity,len(progress_signatures))
+                count=reference_failures.get(key,0)+1
+                reference_failures[key]=count
+                rt.diagnostic("reference_recovery",tool=name,category=recovery["status"],
+                              recovery_attempt=count,progress_generation=len(progress_signatures))
+                if count>=3:
+                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    return
+                if count==2 and binding:
+                    target=recovery["next_observation"]["arguments"].get("target")
+                    if target:recovery["next_observation"]=dict(name="yak.control_list",arguments={"target":target,"limit":20})
+            if recovery and recovery.get("status") in ("launch_already_attempted","use_window_close"):
+                key=(name,recovery["status"],len(progress_signatures))
+                count=reference_failures.get(key,0)+1
+                reference_failures[key]=count
+                if count>=3:
+                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    return
             if (recovery and recovery.get("status") in ("frame_changed","foreground_mismatch") and
                 recovery.get("dispatch_attempted") is False and uncertain and uncertain["tool"]==name):
                 uncertain=None
@@ -3227,6 +3285,11 @@ def run_tools(req,choice):
             req["_visual_action_context"]=frame_record if frame_record else None
             if name!="yak.window_focus":req["_visual_mutation_seen"]=True
         receipt=req.get("_native_receipt") or {}
+        if not failed:
+            if name=="yak.app_open" and receipt.get("new_window_observed") is True:
+                progress_signatures.add(("launch",receipt.get("hwnd"),receipt.get("window_pid"),receipt.get("started_us")))
+            if receipt.get("verified") is True and receipt.get("state_before") is not None and receipt.get("state_after") is not None and receipt["state_before"]!=receipt["state_after"]:
+                progress_signatures.add(("control",name,hashlib.sha256(json.dumps(receipt["state_after"],sort_keys=True).encode()).hexdigest()))
         if name=="yak.window_close" and not failed:
             binding=(req.get("_closed_window_bindings") or {}).get(call["arguments"]["handle"])
             if binding:
@@ -3237,8 +3300,11 @@ def run_tools(req,choice):
         if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and not failed and receipt.get("target_destroyed") is True:
             binding=(req.get("_closed_window_bindings") or {}).get(receipt.get("hwnd"))
             if binding:
-                closure_checks[binding[0]]=dict(action=index+1,identity=dict(hwnd=binding[0],pid=binding[1][0],
-                    process_stamp=binding[1][1],window_class=binding[2]))
+                req["_unexpected_destroyed_window"]=binding[0]
+        if name=="yak.window_status" and automatic_check and req.get("_unexpected_destroyed_window")==call["arguments"].get("handle"):
+            rt.diagnostic("unexpected_window_disappearance",target_destroyed=True,closure_expected=False)
+            emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+            return
         if name=="yak.window_status":
             obs["closure_handle"]=call["arguments"]["handle"]
         if name=="yak.window_save_as" and not failed and receipt.get("verified") is True and receipt.get("path"):

@@ -1359,8 +1359,11 @@ def support_zip(conv,path):
     technical.update("observation_id image_count image_width image_height control_count".split())
     flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
     allowed.update("verification_consumed verification_structure_invalid verification_target_mismatch".split())
+    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close launch_already_attempted unexpected_window_disappearance".split())
     technical.update("action_observation_id".split())
+    technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
+    flags.update("reference_valid reference_expired target_is_active_work_window closure_authorized target_destroyed closure_expected".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1400,6 +1403,11 @@ def support_zip(conv,path):
                "RadioButton","Hyperlink","ToolBar","Pane","Window","Slider","ScrollBar","Custom"}
         for key in ("focused_control_role","control_role"):
             if row.get(key) in roles:out[key]=row[key]
+        if row.get("parent_role") in roles|{"TitleBar"}:out["parent_role"]=row["parent_role"]
+        for key,values in {"reference_kind":{"desktop","control","window","missing","blocking"},
+                           "control_effect_kind":{"window_close","ordinary","unknown"},
+                           "effect_classification_confidence":{"confirmed","unknown"}}.items():
+            if row.get(key) in values:out[key]=row[key]
         for k in technical|flags|{"span","parent","seq"}:
             value=row.get(k)
             if (k in flags and type(value) is bool) or (k not in flags and type(value) is int and abs(value)<2**33):out[k]=value
@@ -2892,7 +2900,7 @@ def policy_write(category,mode):
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch.","name*"),
- "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation. Preserve the identified target for subsequent actions.","discovery_ref* new_window*:b"),
+ "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
@@ -3803,11 +3811,31 @@ def target_window_observe(a,req):
     host.session_gate()
     if bool(a.get("ref"))==bool(a.get("target")):raise ValueError("Choose a target or observation ref")
     if a.get("ref"):
-        record=req.get("_desktop_targets",{}).get(a["ref"]) or req.get("_blocking_visual_targets",{}).get(a["ref"])
-        if not record or time.monotonic()>record["expires"]:raise ValueError("Observation expired")
+        ref=a["ref"]
+        record=req.get("_desktop_targets",{}).get(ref) or req.get("_blocking_visual_targets",{}).get(ref)
+        kind="blocking" if ref in req.get("_blocking_visual_targets",{}) else "desktop"
+        def ref_error(category,kind,binding=None,age=None):
+            exc=NativeExecutionError(category,"window_observe")
+            exc.reference_kind=kind
+            exc.reference_binding=binding
+            exc.reference_age_ms=age
+            diagnostic("reference_observation",category=category,reference_kind=kind,reference_valid=False,
+                       reference_expired=category=="observation_ref_expired",reference_age_ms=age)
+            return exc
+        if not record:
+            other=req.get("_uia_control_refs",{}).get(ref)
+            window=req.get("_observed_windows",{}).get(ref)
+            if other:raise ref_error("observation_ref_wrong_kind","control",other[2])
+            if window:raise ref_error("observation_ref_wrong_kind","window",window.get("binding"))
+            raise ref_error("observation_ref_missing","missing")
+        age=max(0,int((time.monotonic()-record["expires"]+(120 if kind=="blocking" else 30))*1000))
+        if time.monotonic()>record["expires"]:
+            raise ref_error("observation_ref_expired",kind,record.get("binding"),age)
         binding=record["binding"]
-        host.check_identity(binding)
-        if win32gui.GetAncestor(win32gui.WindowFromPoint(record["point"]),2)!=binding[0]:raise ValueError("Observation changed")
+        try:host.check_identity(binding)
+        except host.DesktopUnavailable as exc:raise ref_error("observation_ref_identity_changed",kind,binding,age) from exc
+        if win32gui.GetAncestor(win32gui.WindowFromPoint(record["point"]),2)!=binding[0]:
+            raise ref_error("observation_ref_position_changed",kind,binding,age)
     elif a["target"]=="linked_popup":
         linked=host.resolve_target(req,"linked")
         if not linked:raise ValueError("Linked window unavailable")
@@ -4437,6 +4465,7 @@ def desktop_click(a,req):
     host.check_identity(target["binding"])
     point=target["point"]
     button=a.get("button","primary")
+    if button in ("primary","left"):guard_implicit_close(target["binding"],req,point=point)
     u=ctypes.windll.user32
     buttons={"left":(2,4),"right":(8,16),"middle":(0x20,0x40)}
     buttons["primary"]=buttons["right" if u.GetSystemMetrics(23) else "left"]
@@ -4475,6 +4504,7 @@ def click_observed_control(item,binding,req):
         raise InterruptedError("Foreground changed")
     rect=item.rectangle()
     point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+    guard_implicit_close(binding,req,point=point)
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
@@ -5035,6 +5065,7 @@ def physical_input(a,req):
             codes.update({chr(i).lower():i for i in list(range(65,91))+list(range(48,58))})
             codes.update({"f"+str(i):111+i for i in range(1,25)})
             keys=[codes[k.lower()] for k in a["keys"]]
+            guard_implicit_close(binding,req,keys=a["keys"])
             if not 1<=len(keys)<=4 or any(k not in (16,17,18,91) for k in keys[:-1]) or keys[-1] in (16,17,18,91) or len(set(keys))!=len(keys):raise ValueError("Chord")
             events=[key(v) for v in keys]+[key(v,True) for v in reversed(keys)]
             focus_probe(focused_id)
@@ -5055,6 +5086,8 @@ def physical_input(a,req):
         path=[coordinates(*p) for p in drag_points(a["points"])] if op=="drag" and "points" in a else None
         x,y=path[0] if path else ((cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"]))
         start=point(x,y)
+        if op in ("click","double","double_primary","primary","press"):
+            guard_implicit_close(binding,req,point=start)
         ends=[point(*p) for p in path[1:]] if path else ([point(*coordinates(a["end_x"],a["end_y"]))] if op=="drag" else [])
         if op=="drag":
             previous=start
@@ -6291,6 +6324,30 @@ def record_disappeared_window(binding,req,host,win32gui):
     return dict(dispatched=True,target_destroyed=True,hwnd=binding[0],
                 requires_inspection=True,status="target_disappeared")
 
+def window_close_effect(binding,point=None):
+    """Identify the native nonclient close action without relying on UI labels."""
+    if point is None:return False
+    import ctypes
+    x,y=point
+    if not all(-32768<=v<=32767 for v in (x,y)):return False
+    result=ctypes.c_size_t()
+    send=ctypes.windll.user32.SendMessageTimeoutW
+    send.argtypes=(ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,
+                   ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t))
+    packed=(x&0xffff)|((y&0xffff)<<16)
+    return bool(send(binding[0],0x84,0,packed,2,100,ctypes.byref(result)) and result.value==20)
+
+def guard_implicit_close(binding,req,point=None,keys=None,row=None):
+    close=window_close_effect(binding,point) if point else False
+    close=close or bool(keys and [str(k).lower() for k in keys] in (["alt","f4"],["f4","alt"]))
+    active=any(l.get("binding")==binding for l in (req or {}).get("_launch_targets",[]))
+    if close:
+        diagnostic("control_effect",control_role=(row or {}).get("role"),
+                   parent_role=((row or {}).get("parent") or {}).get("role"),
+                   control_effect_kind="window_close",effect_classification_confidence="confirmed",
+                   target_is_active_work_window=active,closure_authorized=False)
+        raise NativeActionRejected("use_window_close")
+
 def ui_action(key,a,req):
     import __main__ as host
     from pywinauto import Desktop
@@ -6495,6 +6552,9 @@ def ui_action(key,a,req):
     if host.modal_blocker(req,binding):
         raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
+        bounds=row.get("bounds_screen")
+        point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
+        guard_implicit_close(binding,req,point=point,row=row)
         activate_observed_control(item,binding,req)
     elif op in ("fill","replace","append") and role in ("Edit","Document"):
         text=a.get("text","")
@@ -7038,6 +7098,13 @@ def native_call(key,a,req):
             import subprocess,psutil,win32gui,win32process,win32con
             import __main__ as host
             if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
+            identity_fields=("kind","path","sha256","aumid")
+            previous=[l for l in (req or {}).get("_launch_targets",[]) if
+                      all(l["application"].get(k)==info.get(k) for k in identity_fields)]
+            if previous and not a.get("additional_window"):
+                exc=NativeActionRejected("launch_already_attempted")
+                exc.reference_binding=previous[-1].get("binding") if len(previous)==1 else None
+                raise exc
             executable=Path(info["path"]) if info["kind"]=="win32" else None
             before=set()
             prior_app=[]
