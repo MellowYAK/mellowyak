@@ -5618,7 +5618,7 @@ def extra_call(key,a,req):
         if req.get("directVisualProfile") is True:
             # Bind actionable accessibility references to this exact scoped frame.
             try:
-            page=ui_action("control_list",dict(target=result["target"],limit=20,_surface_rect=result["rect"]),req)
+                page=ui_action("control_list",dict(target=result["target"],limit=20,_surface_rect=result["rect"]),req)
                 record=req["_surface_observations"][result["frame"]]
                 if record["binding"]!=binding:raise ValueError("Window changed")
                 controls=[]
