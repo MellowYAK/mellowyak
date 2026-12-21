@@ -238,3 +238,8 @@ Ineffective attempts are retained per durable target identity until relevant
 semantic progress is established. The existing protocol cannot reliably
 distinguish arbitrary paraphrases of immediate effects within one target.
 Unknown outcomes retain the existing mutation protections.
+
+Progress metadata is optional. Invalid metadata leaves semantic progress
+unknown. Relevant physical readback can resolve a dispatched action while
+retaining ineffective-attempt counters. Strict action validation and uncertain
+mutation protection remain in force.

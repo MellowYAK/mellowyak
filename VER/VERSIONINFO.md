@@ -1027,3 +1027,7 @@ The direct visual completion gate requires the existing semantic assessment
 and permits one bounded repair. Ineffective attempts are grouped by durable
 target identity until relevant semantic progress is observed. Physical
 acceptance remains pending.
+
+Direct action validation now accepts absent or malformed progress metadata.
+Physical readback resolves dispatched pending actions without fabricating
+semantic progress. Physical acceptance remains pending.

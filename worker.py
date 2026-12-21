@@ -1677,7 +1677,7 @@ def observation_reference_matches(verification, row):
                    for item in items)
     except (ValueError,TypeError,AttributeError):return False
 
-def goal_progress_decision(req,report,observations,name,arguments):
+def goal_progress_decision(req,report,observations,name,arguments,uncertain):
     """Bound demonstrated ineffective attempts without treating pixel changes as success."""
     state=req.setdefault("_goal_execution",dict(groups={},pending=None))
     pending=state.get("pending")
@@ -1699,6 +1699,15 @@ def goal_progress_decision(req,report,observations,name,arguments):
                 group["last_ineffective"]=dict(family=pending["family"],intended_effect=pending.get("intended_effect"),
                     observed_effect=report["observed_effect"],strategy=pending.get("strategy"))
             if report["effect"]!="unknown":state["pending"]=None
+    if state.get("pending") and (pending.get("lifecycle") in ("dispatched","observed") or
+            pending.get("lifecycle")=="uncertain" and not uncertain):
+        # Physical readback can resolve a dispatched action without semantic
+        # metadata. Leave its progress counters unchanged when meaning is unknown.
+        readback=next((o for o in reversed(observations) if int(o["id"])>pending["step"] and
+            not o["failed"] and (o.get("binding") or {}).get("current") and
+            (not pending.get("hwnd") or (o.get("binding") or {}).get("hwnd")==pending["hwnd"]) and
+            o["tool"] in ("yak.surface_observe","yak.control_list","yak.target_window_observe","yak.window_status")),None)
+        if readback:state["pending"]=None
     family=interaction_method(name,arguments)
     if state.get("pending") and not rt.is_observation(name):
         return False
@@ -1707,8 +1716,8 @@ def goal_progress_decision(req,report,observations,name,arguments):
     group=state["groups"].setdefault(target,dict(ineffective=0,alternative_used=False,last_ineffective=None))
     if group["ineffective"]>=2 and not rt.is_observation(name):
         previous=group.get("last_ineffective") or {}
-        if (group["alternative_used"] or family==previous.get("family") or not report or
-            not report.get("strategy") or not report.get("observed_effect")):
+        if (group["alternative_used"] or family==previous.get("family") or
+            not previous.get("observed_effect")):
             return False
         group["alternative_used"]=True
     return True
@@ -2537,7 +2546,7 @@ def run_tools(req,choice):
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
     if direct:
         follow=follow.replace("Do not add planning metadata.","")
-        follow+=" For each tool decision include progress {\"intended_effect\":\"expected effect of this action\",\"evidence_id\":\"ID of latest relevant observation of the previous action, or empty initially\",\"effect\":\"advanced|preparatory|ineffective|blocked|unknown\",\"observed_effect\":\"what the cited observation actually establishes\",\"strategy\":\"current interaction approach\"}. Assess the previous action against its intended effect and the original goal. Mark advanced only when the relevant observation establishes meaningful progress toward that effect. Unrelated pixel changes do not establish progress. Discovery and bounded waiting can be preparatory. Do not repeat ineffective strategies."
+        follow+=" Progress metadata is optional. When available include progress with intended_effect, evidence_id, effect (advanced, preparatory, ineffective, blocked or unknown), observed_effect and strategy. Cite relevant observations and describe the previous action's effect. Never claim unobserved progress or repeat uncertain mutations."
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -2546,8 +2555,6 @@ def run_tools(req,choice):
         if not isinstance(obj,dict):raise rt.ActionContractError("object_required","envelope")
         if "name" in obj or "tool" in obj:
             progress=obj.get("progress") if direct else None
-            if direct and progress is None and not rt.tars_computer_use_protocol(req):
-                raise rt.ActionContractError("invalid_decision","envelope")
             clean={k:v for k,v in obj.items() if k!="progress"} if direct else obj
             action=rt.action_contract(clean,catalog)
             if progress is not None:
@@ -2557,8 +2564,8 @@ def run_tools(req,choice):
                     or not isinstance(progress["observed_effect"],str) or not 1<=len(progress["observed_effect"])<=240
                     or not isinstance(progress["evidence_id"],str) or len(progress["evidence_id"])>12
                     or progress["effect"] not in ("advanced","preparatory","ineffective","blocked","unknown")):
-                    raise rt.ActionContractError("invalid_decision","envelope")
-                action["_goal_progress"]=progress
+                    progress=None
+                if progress is not None:action["_goal_progress"]=progress
             return action
         if isinstance(obj.get("search_query"),str) and obj["search_query"].strip():
             return {"search_query":obj["search_query"]}
@@ -2829,7 +2836,7 @@ def run_tools(req,choice):
             if not record or not record.get("delivered_frame") or delivery.get("frame")!=frame:
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
-        if goal_tracking and not goal_progress_decision(req,selected_progress,observations,name,call["arguments"]):
+        if goal_tracking and not goal_progress_decision(req,selected_progress,observations,name,call["arguments"],uncertain):
             emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
             return
         if not repeatable and not observational:
