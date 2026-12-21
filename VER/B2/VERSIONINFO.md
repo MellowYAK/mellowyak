@@ -67,3 +67,10 @@ Five physical requests demonstrated new-window creation, contextual
 minimization and restoration, existing-window activation and minimization.
 The same window identities were retained. Broader milestone acceptance
 remains subject to engineering review.
+
+## Alpha.173 observation progress identity
+
+Equivalent window observations use their verified durable identity for
+progress accounting. Tool, scope, page, state and availability remain distinct.
+Repeated observations include a concise count in model feedback. Window
+authorization and input validation are unchanged. Live verification is pending.

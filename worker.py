@@ -1977,8 +1977,9 @@ def compact_observations(req,observations):
         if budget<300:break
     return list(reversed(rows))
 
-def desktop_progress_evidence(observations):
+def desktop_progress_evidence(req,observations):
     # Preserve inspection evidence beyond the native tool history window.
+    import hashlib
     groups={}
     for obs in observations:
         tool=obs["tool"]
@@ -1986,17 +1987,27 @@ def desktop_progress_evidence(observations):
         try:
             data=json.loads(obs["result"])
             if not isinstance(data,dict):continue
-            target=data.get("window_target") or data.get("target")
+            target=data.get("window_target") or data.get("target") or obs.get("_inspection_target")
             status=data.get("status") or ("failed" if obs["failed"] else "observed")
             if not target and isinstance(data.get("next_observation"),dict):
                 target=data["next_observation"].get("arguments",{}).get("target")
             if not target:continue
             state=data.get("state") or data.get("frame")
             page=(data.get("offset"),data.get("next_offset")) if tool=="yak.control_list" else None
-            key=(tool,str(target),str(state),str(page),str(status))
+            scope=obs.get("_inspection_scope",())
+            record=req.get("_observed_windows",{}).get(target,{})
+            binding=record.get("binding")
+            # Accounting identity never authorizes input.
+            identity=binding if binding else ("unbound",obs["id"])
+            if tool=="yak.target_window_observe" and not obs["failed"]:
+                fields=tuple(data.get(k) for k in
+                    ("visible","minimized","maximized","foreground","rect","title"))
+                state=hashlib.sha256(repr(fields).encode()).hexdigest()[:16]
+            key=(tool,identity,scope,str(state),page,str(status))
             entry=groups.setdefault(key,dict(tool=tool,target=target,state=state,status=status,
                                               first=obs["id"],count=0))
             entry["count"]+=1
+            entry["target"]=target
             entry["latest"]=obs["id"]
             if page is not None:entry["page"]=page
         except (ValueError,TypeError,KeyError):continue
@@ -2548,6 +2559,10 @@ def run_tools(req,choice):
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
         obs=dict(id=str(index+1),tool=name,result=result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
+        if name in ("yak.control_list","yak.surface_observe","yak.target_window_observe"):
+            args=call["arguments"]
+            obs["_inspection_target"]=args.get("target")
+            obs["_inspection_scope"]=tuple(str(args.get(k,"")) for k in ("scope","query","offset","limit","ref"))
         if name=="yak.list_windows" and not failed and req.get("_window_inventory_evidence"):
             obs["window_inventory"]=req.pop("_window_inventory_evidence")
         if name=="yak.target_window_observe":
@@ -2652,6 +2667,14 @@ def run_tools(req,choice):
             if len(prior)>=2 and attempt["after"] and attempt["after"]==prior[-2].get("before") and attempt["before"]==prior[-1].get("before"):
                 obs["feedback"]="no_progress: observed UI state returned to an earlier state. Check whether the navigation was intentional."
             obs["uia_attempt"]=attempt
+        if name in ("yak.control_list","yak.surface_observe","yak.target_window_observe"):
+            progress=desktop_progress_evidence(req,observations)
+            repeated=next((g for g in reversed(progress) if g["latest"]==obs["id"] and g["count"]>1),None)
+            if repeated:
+                feedback=("Equivalent observation count: "+str(repeated["count"])+
+                          ". Latest observation: "+obs["id"]+". Status: "+str(repeated["status"])+
+                          ". Check whether the available evidence supports the next action or a different observation.")
+                obs["feedback"]=(obs.get("feedback","")+" "+feedback).strip()
         ledger.append(dict(id=obs["id"],tool=name,outcome=outcome,
                            receipt=obs.get("receipt",{}),**({"uia_attempt":obs["uia_attempt"]} if "uia_attempt" in obs else {}),
                            **({"uia_observation":obs["uia_observation"]} if "uia_observation" in obs else {})))
@@ -2834,7 +2857,7 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
-        progress=desktop_progress_evidence(observations)
+        progress=desktop_progress_evidence(req,observations)
         if progress:
             packet["inspection_progress"]=progress
             packet["progress_instruction"]=("Compare state and page changes with the original goal. Repeated identical "
