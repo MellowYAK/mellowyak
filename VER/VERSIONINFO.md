@@ -899,3 +899,10 @@ rejected a mismatched target before dispatch. A second application created a
 visible window, but the launch could not establish a bound identity. The
 dependent presentation requests remain unverified. Milestone acceptance
 remains pending.
+
+## Alpha.173 registered launch correlation
+
+Named application discovery prefers a registered activation identity over a
+matching system-directory launcher. Launch correlation checks application
+identity and the foreground or activation process, retaining uncertainty when
+the observed window cannot be associated. Live verification remains pending.

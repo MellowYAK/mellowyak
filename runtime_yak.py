@@ -2692,7 +2692,7 @@ def policy_write(category,mode):
 # Native desktop adapters migrated from the MellowCodex skill families.
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
- "app_find":("read","Discover installed application candidates by exact name. Select a candidate using its identity and launch_arguments. Do not search for the executable path or product publisher again.","name*"),
+ "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch.","name*"),
  "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation. Preserve the identified target for subsequent actions.","discovery_ref* new_window*:b"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Optionally maximize a uniquely observed new window. The window is not owned by Yak; verify its page independently.","name* url* maximize:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
@@ -6394,6 +6394,20 @@ def native_call(key,a,req):
             path=native_path(path)
             candidates.append(dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=path.stem,
                                    match_evidence="registered_exact_name"))
+        registered=[c for c in candidates if c["kind"]=="packaged" and
+                    c["display_name"].casefold()==a["name"].casefold()]
+        system_dir=(Path(os.environ["WINDIR"])/"System32").resolve()
+        if len(registered)==1:
+            launchers=[]
+            for candidate in candidates:
+                if candidate["kind"]=="win32" and Path(candidate["path"]).parent.resolve()==system_dir and candidate["display_name"].casefold()==a["name"].casefold():
+                    launchers.append(candidate)
+            if launchers:
+                # A named application has a registered activation identity.
+                # System-directory launchers can delegate to a different image.
+                registered[0]["launch_preference"]="registered_identity"
+                registered[0]["system_launcher_count"]=len(launchers)
+                candidates=[c for c in candidates if c not in launchers]
         return dict(status="ambiguous" if len(candidates)>1 else "found" if candidates else "not_found",
                     requested_name=a["name"],candidates=candidates)
     if key=="app_open":
@@ -6430,6 +6444,7 @@ def native_call(key,a,req):
                         created=False,prelaunch=prior_app)
             req.setdefault("_launch_targets",[]).append(launch)
             selected=None
+            matches=[];fresh=[];correlated=[]
             info.update(pid=child_pid,dispatched=True,window_identified=False,
                         identity_status="launched_unverified",requires_inspection=True)
             for _ in range(30):
@@ -6440,6 +6455,7 @@ def native_call(key,a,req):
                     time.sleep(.2)
                     continue
                 matches=[]
+                selected=None
                 def collect(hwnd,_):
                     try:
                         if not launch_window_visible(hwnd) or not win32gui.GetWindowText(hwnd):return True
@@ -6453,17 +6469,20 @@ def native_call(key,a,req):
                 fresh=[item for item in matches if item[0] not in before]
                 foreground=win32gui.GetForegroundWindow()
                 active=[item for item in matches if item[0]==foreground]
-                if len(fresh)==1:
-                    selected=fresh[0]
+                correlated=[item for item in fresh if item[0]==foreground or
+                            (item[2][3] or item[2][1])[0]==child_pid]
+                if len(fresh)==1 and len(correlated)==1:
+                    selected=correlated[0]
                     break
                 if len(fresh)>1:
-                    active_fresh=[item for item in fresh if item[0]==foreground]
-                    if len(active_fresh)==1:selected=active_fresh[0]
+                    if len(correlated)==1:selected=correlated[0]
                     break
                 if len(active)==1:
                     selected=active[0]
                     if not a["new_window"]:break
                 time.sleep(.2)
+            diagnostic("launch_correlation",matching_count=len(matches),new_count=len(fresh),
+                       correlated_count=len(correlated),identified=selected is not None)
             info.update(pid=child_pid,dispatched=True,window_identified=selected is not None,
                         identity_status="verified" if selected else "launched_unverified",
                         requires_inspection=True)

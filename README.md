@@ -1046,3 +1046,10 @@ The pre-dispatch reconciliation utility records source-backed local termination 
 Application launches distinguish a newly observed window from activation of an
 existing window. Subsequent window actions and completion evidence retain the
 identified target. Ambiguous or unsupported outcomes remain unverified.
+
+## Alpha.173 registered launch correlation
+
+Named application discovery prefers a registered activation identity over a
+matching system-directory launcher. Launch correlation checks application
+identity and the foreground or activation process, retaining uncertainty when
+the observed window cannot be associated. Live verification remains pending.
