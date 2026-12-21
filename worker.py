@@ -1741,8 +1741,13 @@ def delivered_visual_reference(verification,row,observations,req):
         post=verification.get("postcondition")
         if not isinstance(post,str) or not 8<=len(post.strip())<=1000 or not last or int(row["id"])<=last:return False
         action=next((o for o in observations if int(o["id"])==last),None)
+        current=req.get("_surface_observations",{}).get(visual["frame"])
+        previous=req.get("_visual_action_context")
+        related=bool(current and previous and
+            (current["binding"]==previous["binding"] or current["binding"] in previous.get("owners",[])
+             or previous["binding"] in current.get("owners",[])))
         return bool(action and not action.get("failed") and
-                    req.get("_visual_action_hwnd") and binding.get("hwnd")==req["_visual_action_hwnd"] and
+                    (related or req.get("_visual_action_hwnd") and binding.get("hwnd")==req["_visual_action_hwnd"]) and
                     not req.get("_verify_next"))
     # Focus is allowed
     # only when its own receipt verified the target, followed by this image.
@@ -1992,7 +1997,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     native_tools={}
     native_meta={}
     base_messages=list(messages)
-    if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
+    if stream_validate is not None and packet.get("tool_contracts") and not req.get("directVisualProfile") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
         native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
@@ -2332,12 +2337,12 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","list_windows","target_window_observe",
-                    "window_present","window_focus","window_status","surface_observe","surface_input")}
+                    "window_present","window_focus","window_close","window_status","surface_observe","surface_input","control_action")}
         catalog={name:item for name,item in catalog.items() if name in allowed}
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","list_windows","target_window_observe","window_present",
-               "window_focus","window_status","surface_observe","surface_input") if direct else
+               "window_focus","window_close","window_status","surface_observe","surface_input","control_action") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_read","app_find","app_open",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
@@ -2372,10 +2377,7 @@ def run_tools(req,choice):
     rules+=""" A window entity marked confirmed_absent describes an earlier verified disappearance. Use window_status to check that exact handle when needed. If the original instance is absent, report that it cannot be activated. Never substitute a different window or run a shell command to inspect the same known absence."""
     rules+=""" Live window references are freshly checked against retained conversation identities. Use the matching target for the user's intended window. A reference with association_verified false supports observation only. Never infer permission or substitute another window. A dispatched presentation change still requires the requested state to be observed."""
     if direct:
-        rules=""" Operate the computer through the current authorized window image and physical mouse and keyboard. Preserve the user's original objective and unrelated windows. Find and open the requested app when needed. Use its returned observation target. Surface observations supply a frame and a scoped image with cursor context. Choose actions from visible evidence. For surface_input use the exact target and frame, coordinate_space vision_image and pixel coordinates in the displayed image. Click, scroll, type, press keys or drag as needed. A drag may include points as ordered [x,y] pairs to trace a continuous path. Duration is total milliseconds. Observe the result and continue until the requested effect is visible. Do not repeat uncertain mutations. Use window presentation for a minimized or obscured target. Respect permissions and cancellation. Report genuine limitations and answer in the user's language."""
-        if rt.qwen_computer_use_protocol(req):
-            rules=rules.replace("coordinate_space vision_image and pixel coordinates in the displayed image",
-                "coordinate_space qwen_1000 and integer coordinates from 0 to 999 on each axis relative to the entire delivered scoped image. The top left is 0,0 and the bottom right is 999,999. Use the center of the visible target. For keys or text also set coordinate_space qwen_1000")
+        rules=""" Operate the requested application using the current scoped window image and available accessibility controls. Find and open the requested app when needed. Use the returned window target and inspect surface_observe. Its frame binds the image and control refs to the window. For a listed control use control_action with target, frame, ref and one of its advertised actions. For visual input use surface_input with target, frame, coordinate_space vision_image and pixel coordinates in the displayed image. Supported operations include move, move_relative, click, double, right, middle, press (bounded hold with automatic release), drag, scroll, scroll_horizontal, keys and text. Drag accepts ordered [x,y] points for a continuous path. Use keys for chords and text for Unicode. Window selection and presentation use observed window identities. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window. Inspect the result after each action. Complete only when the actual requested outcome is observed. Preserve unrelated windows and do not repeat uncertain mutations. Respect permissions and cancellation. Answer in the user's language."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
@@ -2471,7 +2473,7 @@ def run_tools(req,choice):
                                        int(x["id"])>last_action),None)
                     quote_ok=quote_ok and verified_row is not None
                 candidate=req.get("_native_completion_candidate")
-                if complete and rt.tars_computer_use_protocol(req) and req.get("_visual_mutation_seen"):
+                if complete and direct and req.get("_visual_mutation_seen"):
                     candidate=str((verification or {}).get("observation","")) if isinstance(verification,dict) else None
                 if complete and candidate and quote_ok:
                     row=next((x for x in observations if x["id"]==candidate),None)
@@ -2823,6 +2825,8 @@ def run_tools(req,choice):
                 name=="yak.saved_app" and call["arguments"].get("action") in ("open","close")):
             req["_desktop_last_action"]=index+1
             req["_visual_action_hwnd"]=(req.get("_native_receipt") or {}).get("hwnd")
+            frame_record=req.get("_surface_observations",{}).get(call["arguments"].get("frame"))
+            req["_visual_action_context"]=frame_record if frame_record else None
             if name!="yak.window_focus":req["_visual_mutation_seen"]=True
         receipt=req.get("_native_receipt") or {}
         if name=="yak.window_close" and not failed:
@@ -2990,7 +2994,7 @@ def run_tools(req,choice):
             if count>=2:
                 emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
                 return
-        if (rt.tars_computer_use_protocol(req) and name=="yak.surface_input" and not failed and
+        if (direct and name=="yak.surface_input" and not failed and
             receipt.get("dispatched") is True and call["arguments"].get("operation") not in
             ("move","move_relative","hover")):
             frame=call["arguments"].get("frame")
@@ -3080,6 +3084,8 @@ def run_tools(req,choice):
                 a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
             elif name=="yak.window_close":
                 check=("yak.window_status",{"handle":a["handle"]})
+            elif name=="yak.control_action" and direct:
+                check=("yak.surface_observe",dict(target=a["target"]))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
                     (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
                 # The dispatcher already returned a fresh, scoped state delta.
@@ -3098,7 +3104,7 @@ def run_tools(req,choice):
                     # In hybrid mode a menu can obscure the parent screenshot.
                     # Read the same window's live accessibility tree first.
                     check=(("yak.control_list",dict(target=target,limit=20))
-                           if rt.desktop_mode(req)!=2 else ("yak.surface_observe",{"target":target}))
+                           if not direct and rt.desktop_mode(req)!=2 else ("yak.surface_observe",{"target":target}))
                 if not check or (name!="yak.pointer_move" and not a["_expected_hwnd"]):
                     emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
                     return

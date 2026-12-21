@@ -212,3 +212,6 @@ The confirmed visual delivery failure was an uninitialized
 it before recording a frame and uses the documented V1.5 action contract.
 Physical verification remains open. No release milestone is accepted.
 
+## Alpha.173 unified computer control
+
+The direct computer control profile combines scoped screenshots and accessibility references with a shared structured action contract. Physical acceptance remains pending. Universal compatibility has not been established.

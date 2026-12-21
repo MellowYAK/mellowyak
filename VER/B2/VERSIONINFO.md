@@ -134,3 +134,6 @@ acceptance remains pending.
 The direct visual profile uses the V1.5 action contract and existing
 window-bound input authority. Physical verification is pending.
 
+## Alpha.173 unified computer control
+
+The direct computer control profile uses shared structured actions with scoped screenshots and bound accessibility controls where available. Mouse presses release automatically, and drag paths use guarded input. Physical acceptance remains pending.

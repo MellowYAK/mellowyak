@@ -156,12 +156,11 @@ def native_planning_supported(req):
     return _native_support[model]
 
 def qwen_computer_use_protocol(req):
-    return (req.get("provider")==3 and req.get("directVisualProfile") is True and
-            str(req.get("model","")).strip().casefold()=="qwen/qwen3-vl-30b-a3b-instruct")
+    # The computer-control profile uses the shared typed action contract.
+    return False
 
 def tars_computer_use_protocol(req):
-    return (req.get("provider")==3 and req.get("directVisualProfile") is True and
-            str(req.get("model","")).strip().casefold()=="bytedance/ui-tars-1.5-7b")
+    return False
 
 def tars_native_action(raw,capture,observation):
     """Translate the documented UI-TARS Qwen2.5 action format into one guarded action."""
@@ -2859,7 +2858,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Use next_offset to continue.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text"),
+ "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text frame"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in.","path* pattern recursive:b offset:i limit:i"),
@@ -2934,7 +2933,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with current frame hash. Use move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
+ "surface_input":("system","Foreground only with current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -3733,7 +3732,8 @@ def surface(a,req,save=False,pixels=False):
             try:frame.save(buf,"PNG")
             except (OSError,ValueError) as exc:raise NativeExecutionError("image_encoding_failed","surface") from exc
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
-                                             window_rect=info["window_rect"],displays=topology,dpi=info["dpi"],masked=masked,png=buf.getvalue(),captured_at=time.monotonic())
+                                             window_rect=info["window_rect"],displays=topology,dpi=info["dpi"],masked=masked,png=buf.getvalue(),captured_at=time.monotonic(),
+                                             owners=host.window_owner_chain(t[4]))
         info.update(width=frame.width,height=frame.height,
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
@@ -4792,9 +4792,9 @@ def prepare_surface_arguments(a):
         raise NativeActionRejected("operation_unavailable")
     if op=="text":
         text=a.get("text")
-        if not isinstance(text,str) or not 0<len(text.encode("utf-16-le"))<=512 or any(ord(c)<32 for c in text):
+        if not isinstance(text,str) or not 0<len(text.encode("utf-16-le"))<=512 or any(ord(c)<32 and c not in "\r\n" for c in text):
             raise NativeActionRejected("operation_unavailable")
-    if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal","keys","text"):
+    if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","press","drag","scroll","scroll_horizontal","keys","text"):
         raise NativeActionRejected("operation_unavailable")
     required={"move_relative":("dx","dy"),"keys":("keys",),"text":("text",),
               "scroll":("x","y","ticks"),"scroll_horizontal":("x","y","ticks")}.get(op,("x","y"))
@@ -4954,7 +4954,7 @@ def physical_input(a,req):
         if op=="text":
             text=a["text"]
             raw=text.encode("utf-16-le")
-            if not 0<len(raw)<=512 or any(ord(c)<32 for c in text):raise ValueError("Text length")
+            if not 0<len(raw)<=512 or any(ord(c)<32 and c not in "\r\n" for c in text):raise ValueError("Text length")
             before=None
             try:
                 from pywinauto.uia_element_info import UIAElementInfo
@@ -4964,10 +4964,11 @@ def physical_input(a,req):
             except Exception:pass
             sent=0
             try:
-                for char in text:
+                for char in text.replace("\r\n","\n").replace("\r","\n"):
                     focus_probe(focused_id)
                     units=char.encode("utf-16-le")
-                    events=[key(int.from_bytes(units[i:i+2],"little"),up,True) for i in range(0,len(units),2) for up in (False,True)]
+                    events=([key(13),key(13,True)] if char=="\n" else
+                            [key(int.from_bytes(units[i:i+2],"little"),up,True) for i in range(0,len(units),2) for up in (False,True)])
                     send(events)
                     sent+=1
                     time.sleep(.015)
@@ -4993,13 +4994,13 @@ def physical_input(a,req):
             focus_probe(focused_id)
             send(events)
     else:
-        if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
+        if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","press","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
         swapped=bool(u.GetSystemMetrics(23))
         buttons={"left":(2,4,1),"right":(8,16,2),"middle":(0x20,0x40,4)}
         buttons["primary"]=buttons["right" if swapped else "left"]
         buttons["secondary"]=buttons["left" if swapped else "right"]
         drag_button=a.get("button","left")
-        if op=="drag" and drag_button not in buttons:raise ValueError("Button")
+        if op in ("drag","press") and drag_button not in buttons:raise ValueError("Button")
         if op in ("scroll","scroll_horizontal") and not 0<abs(a["ticks"])<=10:raise ValueError("Distance")
         interval=a.get("scroll_interval_ms",35)
         if not 0<=interval<=250:raise ValueError("Scroll interval")
@@ -5024,7 +5025,16 @@ def physical_input(a,req):
         guard()
         point(x,y)
         if a.get("visual_ref"):input_surface(a,req)
-        if op=="drag":
+        if op=="press":
+            down,up,vk=buttons[drag_button]
+            send([mouse(down)])
+            try:
+                until=time.monotonic()+a.get("dwell_ms",250)/1000.0
+                while time.monotonic()<until:
+                    guard(vk)
+                    time.sleep(min(.015,max(0,until-time.monotonic())))
+            finally:send([mouse(up)])
+        elif op=="drag":
             down,up,vk=buttons[drag_button]
             send([mouse(down)])
             try:
@@ -5565,7 +5575,40 @@ def extra_call(key,a,req):
         import __main__ as host
         result,binding=surface(a,req,True)
         if req.get("directVisualProfile") is True:
-            result.update(controls=[],controls_scope="visual",controls_complete=False)
+            # Bind actionable accessibility references to this exact scoped frame.
+            try:
+                page=ui_action("control_list",dict(target=result["target"],limit=20),req)
+                record=req["_surface_observations"][result["frame"]]
+                if record["binding"]!=binding:raise ValueError("Window changed")
+                controls=[]
+                refs=req.get("_uia_control_refs",{})
+                l,t,r,b=result["rect"]
+                for item in page["items"]:
+                    saved=refs.get(item["ref"])
+                    if not saved or saved[1]!=binding or saved[2]!=binding:continue
+                    bounds=saved[3].get("bounds_screen")
+                    if not bounds:continue
+                    x0,y0,x1,y1=bounds
+                    if not (l<=x0<x1<=r and t<=y0<y1<=b):continue
+                    item=dict(item,bounds_normalized=[(x0-l)*10000//(r-l),(y0-t)*10000//(b-t),
+                                                     (x1-l)*10000//(r-l),(y1-t)*10000//(b-t)])
+                    controls.append(item)
+                fresh,fresh_binding=surface(a,req)
+                if fresh_binding!=binding or fresh["frame"]!=result["frame"] or fresh["focus"]!=result["focus"]:
+                    controls=[]
+                record["control_refs"]={item["ref"] for item in controls}
+                result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
+                              controls_complete=False,control_window_target=result["target"])
+            except Exception as exc:
+                check_cancellation()
+                result.update(controls=[],controls_scope="unavailable",controls_complete=False)
+                diagnostic("uia_unavailable",tool="yak.surface_observe",type=type(exc).__name__)
+            try:
+                popup=host.modal_blocker(req,binding)
+                if popup:
+                    result["blocking_window"]=dict(target=bind_observation_window(popup[4],req),title=popup[2])
+            except (ValueError,NativeExecutionError):
+                result["blocking_window_unavailable"]=True
             return result
         try:
             window=Desktop(backend="uia").window(handle=result["hwnd"]).wrapper_object()
@@ -6184,6 +6227,15 @@ def ui_action(key,a,req):
         raise ValueError("Ambiguous target")
     binding=target[4]
     host.check_identity(binding)
+    if key=="control_action" and req.get("directVisualProfile") is True:
+        frame=req.get("_surface_observations",{}).get(a.get("frame"))
+        if (not frame or frame["binding"]!=binding or a.get("ref") not in frame.get("control_refs",set())
+            or time.monotonic()-frame["captured_at"]>120):
+            raise NativeExecutionError("frame_changed","input_prepare")
+        fresh,fresh_binding=surface(dict(target=a["target"]),req)
+        if (fresh_binding!=binding or fresh["rect"]!=frame["rect"] or fresh["window_rect"]!=frame["window_rect"]
+            or fresh["display_topology"]!=frame["displays"] or fresh["focus"]!=frame["focus"]):
+            raise NativeExecutionError("frame_changed","input_prepare")
     if key=="window_capture":
         data=base64.b64decode(screenshot(target[0]),validate=True)
         host.check_identity(binding)
@@ -6956,7 +7008,11 @@ def native_call(key,a,req):
                             visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),foreground=foreground)
         return info
     if key in {"control_list","control_action","window_capture"}:
-        return ui_action(key,a,req)
+        result=ui_action(key,a,req)
+        if key=="control_action" and req.get("directVisualProfile") is True and isinstance(result,dict):
+            frame=req.get("_surface_observations",{}).get(a.get("frame"))
+            if frame:result.update(hwnd=frame["binding"][0])
+        return result
     if key.startswith("git_"):
         return git_action(key,a)
     if key.startswith(("power_","driver_")):

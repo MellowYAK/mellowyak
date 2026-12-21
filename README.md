@@ -1111,3 +1111,9 @@ The direct visual profile can cite a fresh scoped image after an action with an 
 Direct visual completion requires scoped image provenance after actions. Malformed physical input is rejected before invocation and planning receives a typed contract error. Physical verification remains pending.
 
 Direct visual OpenRouter actions use a 2,048-token output limit and low reasoning effort when the model advertises support. Truncated responses cannot dispatch a tool call. Provider usage records reasoning tokens when available. Physical verification remains pending.
+
+## Alpha.173 computer control implementation
+
+The computer control profile uses one configured vision-capable model and a shared JSON action contract. Scoped window observations include available accessibility references and their locations alongside the image. Mouse, keyboard and window operations use the existing guarded dispatcher. Visual input remains available when accessibility controls are unavailable.
+
+A bounded press releases the mouse button after the requested dwell. Drag accepts an ordered path. Completion requires a fresh observation of the requested outcome. Physical acceptance is pending.

@@ -770,7 +770,7 @@ interaction.mode|Desktop interaction mode|Режим управления ком
 interaction.hybrid|Automatic · fastest available, with physical fallback|Автоматически · быстрые инструменты с физическим резервом
 interaction.programmatic|Programmatic only|Только программные действия
 interaction.physical|Physical mouse and keyboard|Физические мышь и клавиатура
-interaction.direct_visual|Direct visual computer use|Прямое визуальное управление компьютером
+interaction.direct_visual|Computer control with screen and accessibility|Управление компьютером с экраном и доступностью
 interaction.direct_required|Direct visual use requires authorized screen sharing, visual assistance and a vision-capable primary model.|Для визуального управления нужны разрешённая передача экрана, визуальная помощь и основная модель с поддержкой изображений.
 experiment.guard_blocked|The experimental request was stopped before dispatch by the billing, pricing or budget guard.|Экспериментальный запрос остановлен до отправки проверкой оплаты, цен или бюджета.
 local.managed|Set up managed local AI|Настроить локальный ИИ под управлением Yak

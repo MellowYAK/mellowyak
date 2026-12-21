@@ -997,3 +997,6 @@ Fixed direct visual delivery tracking initialization after a successful
 scoped image encoding. Adapted the documented V1.5 action and coordinate
 formats to the existing guarded input path. Physical verification is pending.
 
+## Alpha.173 unified computer control
+
+The computer control profile uses shared structured actions and scoped observations with optional bound accessibility references. It supports bounded mouse presses, continuous drag paths, scrolling, Unicode text and keyboard chords. Window identity, permission and cancellation checks remain active. Physical acceptance is pending.
