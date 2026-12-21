@@ -2332,7 +2332,7 @@ def run_tools(req,choice):
                     pending_saved=True
                 verification=choice.get("verification")
                 quote_ok=isinstance(verification,dict) and str(verification.get("observation")) in [str(e) for e in choice["evidence"]] and any(x["id"]==str(verification.get("observation")) and not x["failed"] and x.get("binding",{}).get("current",True) and observation_reference_matches(verification,x) for x in observations)
-                if direct and req.get("_visual_mutation_seen") and isinstance(verification,dict) and verification.get("visual") is True:
+                if direct and req.get("_visual_mutation_seen"):
                     quote_ok=False
                 if not quote_ok and isinstance(verification,dict) and str(verification.get("observation")) in [str(e) for e in choice["evidence"]]:
                     quote_ok=any(x["id"]==str(verification.get("observation")) and
@@ -2369,7 +2369,9 @@ def run_tools(req,choice):
                         repair_packet=dict(packet,verification_options=observation_proof_options(observations,last_action),
                             rejected_verification=dict(evidence_valid=bool(valid_evidence),reference_valid=bool(quote_ok),
                                                        pending=bool(req.get("_verify_next")),launch_identity_valid=launch_ok))
-                        retry=agent_json(req,follow+" The completion claim lacks sufficient evidence. Select the exact observation ID and control ref from verification_options when it establishes the goal. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.",repair_packet,next_valid,stream_validate=stream_next)
+                        repair_instruction=(" The completion claim lacks sufficient evidence. Cite a fresh delivered scoped image with visual:true and a concrete postcondition, or choose a relevant observation. Never replay uncertain input."
+                            if direct else " The completion claim lacks sufficient evidence. Select the exact observation ID and control ref from verification_options when it establishes the goal. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.")
+                        retry=agent_json(req,follow+repair_instruction,repair_packet,next_valid,stream_validate=stream_next)
                         candidate=retry.get("name")
                         if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
                             choice=retry

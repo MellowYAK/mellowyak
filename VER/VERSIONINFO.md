@@ -966,3 +966,5 @@ acceptance remains pending.
 ## Alpha.173 visual completion and input correction
 
 The direct visual profile can cite a fresh scoped image after an action with an explicit visible postcondition. The host validates image provenance and window identity while the model interprets the result. Physical input normalizes supported key names and validates drag paths before dispatch. Unknown effects remain guarded. Physical acceptance is pending.
+
+Direct visual completion requires scoped image provenance after actions. Malformed physical input is rejected before invocation and planning receives a typed contract error. Physical verification remains pending.

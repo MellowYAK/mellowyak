@@ -4643,6 +4643,20 @@ def prepare_surface_arguments(a):
     """Canonicalize supported keys and reject malformed input before dispatch."""
     a=dict(a)
     op=a.get("operation")
+    if a.get("coordinate_space","window") not in ("window","image","screen","normalized_10000","vision_image"):
+        raise NativeActionRejected("operation_unavailable")
+    if a.get("button","left") not in ("left","right","middle","primary","secondary"):
+        raise NativeActionRejected("operation_unavailable")
+    for field,maximum in (("duration_ms",2000),("dwell_ms",2000),("scroll_interval_ms",250)):
+        if field in a and (type(a[field]) is not int or not 0<=a[field]<=maximum):raise NativeActionRejected("operation_unavailable")
+    if "points" in a and (op!="drag" or any(k in a for k in ("x","y","end_x","end_y"))):
+        raise NativeActionRejected("operation_unavailable")
+    if op in ("scroll","scroll_horizontal") and (type(a.get("ticks")) is not int or not 0<abs(a["ticks"])<=10):
+        raise NativeActionRejected("operation_unavailable")
+    if op=="text":
+        text=a.get("text")
+        if not isinstance(text,str) or not 0<len(text.encode("utf-16-le"))<=512 or any(ord(c)<32 for c in text):
+            raise NativeActionRejected("operation_unavailable")
     if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal","keys","text"):
         raise NativeActionRejected("operation_unavailable")
     required={"move_relative":("dx","dy"),"keys":("keys",),"text":("text",),
@@ -6994,7 +7008,10 @@ def action_contract(obj,catalog,selected=None):
     except ActionContractError as exc:
         exc.envelope="tool" if "name" in obj or "tool" in obj else "arguments"
         raise
-    if name=="yak.surface_input":args=prepare_surface_arguments(args)
+    if name=="yak.surface_input":
+        try:args=prepare_surface_arguments(args)
+        except NativeActionRejected as exc:
+            raise ActionContractError("argument_option",item=item,field="operation") from exc
     return dict(name=name,arguments=args)
 
 
@@ -8957,6 +8974,16 @@ def mcp(req,method,params,emit,read):
         try:
             result=desktop_tool(req,name,args)
         except Exception as exc:
+            if (name=="yak.surface_input" and not invocation["started"] and
+                isinstance(exc,(ValueError,KeyError,TypeError)) and not isinstance(exc,NativeExecutionError)):
+                if mutation:
+                    log_effect(token,"MCP","cancelled")
+                    emit("receipt","MCP")
+                raise NativeActionRejected("operation_unavailable") from exc
+            if (name=="yak.surface_input" and not invocation["started"] and
+                isinstance(exc,NativeExecutionError) and exc.stage=="input_prepare" and mutation):
+                log_effect(token,"MCP","cancelled")
+                emit("receipt","MCP")
             if isinstance(exc,NativeActionRejected) and not invocation["started"]:
                 if mutation:
                     log_effect(token,"MCP","cancelled")
