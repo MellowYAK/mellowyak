@@ -9151,7 +9151,17 @@ def experiment_reserve(req,body):
         return value
     run,cell=identifier("run"),identifier("cell")
     if req.get("provider")!=3 or req.get("model")!=cfg.get("model"):raise PermissionError("Experiment model")
-    if any(not isinstance(m.get("content"),str) for m in body.get("messages",[])):
+    # Native tool exchanges use null assistant content alongside text tool
+    # arguments. They remain bounded text requests; image parts stay blocked.
+    def text_message(m):
+        if not isinstance(m,dict):return False
+        if isinstance(m.get("content"),str):return True
+        calls=m.get("tool_calls")
+        return (m.get("role")=="assistant" and m.get("content") is None and
+                isinstance(calls,list) and bool(calls) and
+                all(isinstance(c,dict) and isinstance(c.get("function"),dict) and
+                    isinstance(c["function"].get("arguments"),str) for c in calls))
+    if any(not text_message(m) for m in body.get("messages",[])):
         raise PermissionError("Experiment requires text requests")
     limit=cfg.get("context_tokens")
     output=cfg.get("output_tokens")

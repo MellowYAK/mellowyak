@@ -227,6 +227,17 @@ class ContextBudgetTests(unittest.TestCase):
             self.assertEqual(diagnostic.call_args.args[0],"usage")
             self.assertIsNone(diagnostic.call_args.kwargs["cost_usd"])
 
+    def test_experiment_allows_native_text_tools_but_blocks_images(self):
+        path,cfg=self.config()
+        with patch.dict(os.environ,HEY_YAK_EXPERIMENT_CONFIG=str(path),LOCALAPPDATA=str(self.root)), \
+             patch.multiple(rt,experiment_check_billing=lambda k,c:None,experiment_model_bounds=lambda c:None,
+                            diagnostic=lambda *a,**k:None):
+            req=dict(provider=3,model=cfg["model"],apiKey="fixture")
+            native=dict(role="assistant",content=None,tool_calls=[dict(function=dict(arguments="{}"))])
+            self.assertTrue(rt.experiment_reserve(req,dict(messages=[native])))
+            image=dict(role="user",content=[dict(type="image_url",image_url={"url":"fixture"})])
+            with self.assertRaises(PermissionError):rt.experiment_reserve(req,dict(messages=[image]))
+
 
 if __name__=="__main__":
     unittest.main()
