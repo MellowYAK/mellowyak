@@ -6523,7 +6523,7 @@ def ui_action(key,a,req):
         raise NativeActionRejected("operation_unavailable")
     if fast_ref:
         diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
-    read_unavailable_count=content_mismatch_count=0
+    read_unavailable_count=empty_read_count=content_mismatch_count=0
     for attempt in range(8):
         time.sleep(.15)
         # Invoking a control may legitimately destroy its owning window.
@@ -6549,10 +6549,15 @@ def ui_action(key,a,req):
                 diagnostic("fill_verify",attempt=attempt+1,outcome="read_unavailable")
             elif isinstance(actual,str) and actual.replace("\r\n","\n").rstrip("\n")==expected.replace("\r\n","\n").rstrip("\n"):
                 diagnostic("fill_verify_summary",attempts=attempt+1,final_outcome="verified",
-                           read_unavailable_count=read_unavailable_count,content_mismatch_count=content_mismatch_count,
+                           read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
+                           content_mismatch_count=content_mismatch_count,
                            wrapper_present=item is not None)
                 return dict(verified=True,characters=len(expected))
             elif isinstance(actual,str):
+                if actual=="":
+                    empty_read_count+=1
+                    diagnostic("fill_verify",attempt=attempt+1,outcome="empty_read")
+                    continue
                 content_mismatch_count+=1
                 import unicodedata
                 def char_class(ch):
@@ -6584,7 +6589,8 @@ def ui_action(key,a,req):
             return dict(verified=True,position=scroll.CurrentVerticalScrollPercent)
     if op in ("fill","replace","append"):
         diagnostic("fill_verify_summary",attempts=8,final_outcome="unverified",
-                   read_unavailable_count=read_unavailable_count,content_mismatch_count=content_mismatch_count,
+                   read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
+                   content_mismatch_count=content_mismatch_count,
                    wrapper_present=item is not None)
     result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
     if op=="invoke":
@@ -7269,6 +7275,12 @@ def validate_args(item,args):
             raise ActionContractError("argument_range",item=item,field=key)
         if key=="keys" and typ=="array" and any(not isinstance(v,str) for v in value):
             raise ActionContractError("array_item_type",item=item,field=key)
+    if item.get("name")=="yak.control_action" and args.get("operation") in ("fill","replace","append"):
+        text=args.get("text")
+        if not isinstance(text,str) or not text:
+            raise ActionContractError("nonempty_text_required",item=item,field="text")
+        if len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
+            raise ActionContractError("invalid_text",item=item,field="text")
 
 def action_contract(obj,catalog,selected=None):
     """Normalize one registered action, then validate against its dispatch schema."""

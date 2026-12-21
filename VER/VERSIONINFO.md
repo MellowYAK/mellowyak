@@ -1088,3 +1088,11 @@ permission guards remain in force. Physical verification pending.
 Record fixed control validation categories and distinguish control and input
 operations in native failure diagnostics. Validation and dispatch behavior
 remain unchanged. Physical verification pending.
+
+## Alpha.173 action and observation feedback
+
+Preserve bounded action feedback in model observations and native tool results.
+Link automatic observations to their originating action and distinguish
+dispatch, observation, effect and goal verification. Reject empty text actions
+before dispatch, provide current evidence references during normal decisions,
+and distinguish empty reads in verification diagnostics.
