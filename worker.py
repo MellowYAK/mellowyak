@@ -2337,6 +2337,11 @@ def run_tools(req,choice):
                     process_stamp=binding[1][1],window_class=binding[2]))
             else:
                 closure_checks[call["arguments"]["handle"]]=dict(action=index+1,identity={"unbound":True})
+        if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and not failed and receipt.get("target_destroyed") is True:
+            binding=(req.get("_closed_window_bindings") or {}).get(receipt.get("hwnd"))
+            if binding:
+                closure_checks[binding[0]]=dict(action=index+1,identity=dict(hwnd=binding[0],pid=binding[1][0],
+                    process_stamp=binding[1][1],window_class=binding[2]))
         if name=="yak.window_status":
             obs["closure_handle"]=call["arguments"]["handle"]
         if name=="yak.window_save_as" and not failed and receipt.get("verified") is True and receipt.get("path"):
@@ -2504,7 +2509,9 @@ def run_tools(req,choice):
         if not failed and index<max_steps-1:
             a=call["arguments"]
             check=None
-            if name=="yak.process_stop":
+            if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and (req.get("_native_receipt") or {}).get("target_destroyed") is True:
+                check=("yak.window_status",{"handle":(req.get("_native_receipt") or {})["hwnd"]})
+            elif name=="yak.process_stop":
                 check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.process_list",{"pid":a["pid"]})
             elif name=="yak.service_control":
                 check=("yak.service_list",{"query":a["service"]})
@@ -2604,7 +2611,7 @@ def run_tools(req,choice):
                 state=json.loads(row["result"]) if row and not row["failed"] else dict(state="unknown")
                 packet["closure_evidence"].append(dict(action_observation=str(check["action"]),
                     observation=row["id"] if row else None,**state))
-            packet["closure_instruction"]="Cite the authoritative absence observation for each close and any other evidence required by the goal. Preserve other requested windows. Do not inspect a destroyed handle or repeat the close."
+            packet["closure_instruction"]="Absence establishes only that the original window disappeared. Compare it with the requested outcome and verify other required effects, including preserved windows. Unexpected disappearance leaves the goal unverified. Do not replay the action."
         if name=="yak.control_list" and not failed and obs.get("feedback"):
             packet["instruction"]=obs["feedback"]
         if req.get("linkedWindow"):

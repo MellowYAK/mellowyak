@@ -4081,6 +4081,8 @@ def desktop_click(a,req):
     if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0] or any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
         raise InterruptedError("User or desktop target changed")
     send([mouse(down),mouse(up)])
+    disappeared=record_disappeared_window(target["binding"],req,host,win32gui)
+    if disappeared:return disappeared
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=bind_observation_window(target["binding"],req),requires_inspection=True)
 
@@ -4587,10 +4589,14 @@ def physical_input(a,req):
             down,up,_=buttons[{"click":"left","double":"left","double_primary":"primary"}.get(op,op)]
             send([mouse(down),mouse(up)])
             if op in ("double","double_primary"):
+                disappeared=record_disappeared_window(binding,req,host,win32gui)
+                if disappeared:return disappeared
                 time.sleep(min(.05,u.GetDoubleClickTime()/2000.0))
                 guard()
                 point(x,y)
                 send([mouse(down),mouse(up)])
+    disappeared=record_disappeared_window(binding,req,host,win32gui)
+    if disappeared:return disappeared
     return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),
                 hwnd=hwnd,observation_target=bind_observation_window(binding,req),
                 cursor_screen=list(win32api.GetCursorPos()),text_integrity=text_integrity if op=="text" else None)
@@ -5686,6 +5692,13 @@ def machine_action(key,a,req):
 
 
 @measured("ui_action")
+def record_disappeared_window(binding,req,host,win32gui):
+    host.session_gate()
+    if win32gui.IsWindow(binding[0]):return None
+    req.setdefault("_closed_window_bindings",{})[binding[0]]=binding
+    return dict(dispatched=True,target_destroyed=True,hwnd=binding[0],
+                requires_inspection=True,status="target_disappeared")
+
 def ui_action(key,a,req):
     import __main__ as host
     from pywinauto import Desktop
@@ -5916,6 +5929,11 @@ def ui_action(key,a,req):
         diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
     for _ in range(8):
         time.sleep(.15)
+        # Invoking a control may legitimately destroy its owning window.
+        # Record the original identity for an independent absence observation.
+        import win32gui
+        disappeared=record_disappeared_window(binding,req,host,win32gui)
+        if disappeared:return disappeared
         host.check_identity(binding)
         if op=="invoke":
             after=inspect()[1]

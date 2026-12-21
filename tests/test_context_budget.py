@@ -18,6 +18,28 @@ import runtime_yak as rt
 
 
 class ContextBudgetTests(unittest.TestCase):
+    def test_disappearance_after_input_requires_live_session_and_independent_readback(self):
+        binding=(7,(12,34,"example.exe"),"Example",())
+        req={}
+        host=SimpleNamespace(session_gate=Mock())
+        gui=SimpleNamespace(IsWindow=Mock(return_value=True))
+        self.assertIsNone(rt.record_disappeared_window(binding,req,host,gui))
+        gui.IsWindow.return_value=False
+        result=rt.record_disappeared_window(binding,req,host,gui)
+        self.assertTrue(result["requires_inspection"])
+        self.assertNotIn("verified",result)
+        self.assertEqual(req["_closed_window_bindings"][7],binding)
+        host.session_gate.side_effect=PermissionError()
+        with self.assertRaises(PermissionError):rt.record_disappeared_window(binding,{},host,gui)
+
+    def test_control_invocation_does_not_dispatch_to_a_missing_target(self):
+        import __main__ as host
+        item=Mock()
+        with patch.object(host,"check_identity",side_effect=PermissionError(),create=True):
+            with self.assertRaises(PermissionError):
+                rt.activate_observed_control(item,(7,(12,34,"example.exe"),"Example",()),{})
+        self.assertEqual(item.mock_calls,[])
+
     def test_closure_requires_cited_authoritative_identity_bound_absence(self):
         import worker
         identity=dict(hwnd=7,pid=12,process_stamp=34,window_class="Example")
