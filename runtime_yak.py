@@ -3681,14 +3681,15 @@ def surface(a,req,save=False,pixels=False):
     if visual_context_enabled(req) and (not req.get("provider") or req.get("shareResults") is True):
         import ctypes,win32gui
         if (win32gui.GetForegroundWindow()==hwnd and window_visible_on_desktop(hwnd)
-            and not win32gui.IsIconic(hwnd) and fully_visible):
+            and not win32gui.IsIconic(hwnd)):
             affinity=ctypes.c_ulong()
             if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
                 raise NativeExecutionError("protected_surface","surface")
             try:
                 from graphics_capture import capture_window
                 frame=capture_window(hwnd,check_cancellation)
-                rect=next((r for r in (visible_rect,window_rect) if frame.size==(r[2]-r[0],r[3]-r[1])),None)
+                matches={r for r in (visible_rect,window_rect) if frame.size==(r[2]-r[0],r[3]-r[1])}
+                rect=next(iter(matches)) if len(matches)==1 else None
                 if rect is not None:capture_mode="windows_graphics_capture"
             except (OSError,AttributeError,ImportError) as exc:
                 diagnostic("visual_capture",scope="window",backend="windows_graphics_capture",failed=True,type=type(exc).__name__)
@@ -4884,6 +4885,8 @@ def physical_input(a,req):
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
+        if not any(l<=pos[0]<r and t<=pos[1]<b for l,t,r,b in info["capture"]["displays"]):
+            raise NativeExecutionError("frame_changed","input_prepare")
         observed=req.get("_surface_observations",{}).get(a.get("frame"),{})
         if any(l<=x<r and t<=y<b for l,t,r,b in observed.get("masked",[])):
             raise NativeExecutionError("frame_changed","input_prepare")

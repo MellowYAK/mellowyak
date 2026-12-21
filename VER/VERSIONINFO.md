@@ -1037,3 +1037,10 @@ semantic progress. Physical acceptance remains pending.
 Removed experimental semantic progress tracking and restored baseline action
 selection and observation scheduling. Visual delivery provenance and existing
 input and completion safeguards remain. Physical acceptance is pending.
+
+## Alpha.173 native action and capture consolidation
+
+Direct visual actions use supported native tool calls with existing validation.
+Foreground WGC capture accepts off-display outer borders with unambiguous
+frame geometry. Physical input remains restricted to visible display points
+and existing identity and hit checks. Physical acceptance is pending.

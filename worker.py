@@ -2081,7 +2081,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     native_tools={}
     native_meta={}
     base_messages=list(messages)
-    if stream_validate is not None and packet.get("tool_contracts") and not req.get("directVisualProfile") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
+    if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
         native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
@@ -2120,11 +2120,16 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                     arguments=json.dumps(c["arguments"],ensure_ascii=False))) for c in exchange]))
             messages.extend(dict(role="tool",tool_call_id=c["id"],
                 content=json.dumps(native_projection(json.loads(c["result"])),ensure_ascii=False)) for c in exchange)
-        messages[0]=dict(role="system",content=messages[0]["content"]+
+        system=messages[0]["content"]
+        if req.get("directVisualProfile"):
+            system=system.replace(" Return exactly one JSON object. For a tool action use {\"name\":\"registered tool name\",\"arguments\":{}}. arguments_schema describes required fields and types. Do not add planning metadata.","")
+        messages[0]=dict(role="system",content=system+
             " Use the provided functions for tool actions. For a final answer or clarification return the specified JSON response.")
         plan_req=dict(req,_native_planning_tools=native_tools,_native_call_meta=native_meta)
     stream_rejection=[None]
-    if stream_validate is not None and plan_req.get("provider")==3 and not (visual and route=="primary"):
+    if (stream_validate is not None and plan_req.get("provider")==3 and
+        (native_tools or not req.get("directVisualProfile")) and
+        (native_tools or not (visual and route=="primary"))):
         stream_started=time.monotonic()
         def action_record(record):
             try:action=stream_validate(record)
@@ -2154,6 +2159,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             raw=planned_chat(plan_req,messages,native)
             record_primary_delivery()
         except StreamActionReady as ready:
+            if native_tools:record_primary_delivery()
             rt.check_cancellation()
             if req["_planner"]["remaining"]<=0:raise rt.PlanningExpired()
             rt.diagnostic("stream_action_ready")
@@ -3119,6 +3125,11 @@ def run_tools(req,choice):
             elif not repeatable:
                 read_history.clear()
                 read_cache.clear()
+        elif (name=="yak.surface_observe" and recovery and recovery.get("status") in
+              ("occlusion","protected_surface","capture_backend_unavailable","foreground_mismatch","image_encoding_failed")):
+            # Reuse the failure evidence until a successful mutation changes the UI.
+            read_history.add(fingerprint)
+            read_cache[fingerprint]=obs
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
             key=(name,alternative["name"],recovery["status"],alternative.get("arguments",{}).get("target"))

@@ -252,3 +252,12 @@ Visual delivery provenance, permission checks, mutation invalidation,
 uncertain input protection, completion assessment and bounded repair remain.
 Retained primary images are subject to binding, freshness and permission checks.
 Physical acceptance is pending.
+
+## Native action protocol and scoped capture
+
+The direct visual profile uses the existing native tool protocol when the
+provider supports it. Authorized foreground window capture can proceed when
+outer borders extend beyond the display. Frame mapping must be unambiguous
+and physical points must be on a display. Repeated identical failed surface
+observations reuse the failure until a successful mutation changes the UI.
+Physical acceptance remains pending.
