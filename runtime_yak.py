@@ -1191,9 +1191,9 @@ def support_zip(conv,path):
     launch_dispatched launch_unconfirmed generate story desktop_open""".split())
     technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout local_desktop_count".split())
     flags=set("dispatch_attempted native_executed approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
-    allowed.update("visual_context visual_observation visual_inference visual_target visual_dispatch visual_verification visual_checkpoint visual_mapping visual_task primary alternate structured_only accessibility visual frame window".split())
+    allowed.update("visual_context visual_observation visual_inference visual_target visual_dispatch visual_verification visual_checkpoint visual_mapping visual_task visual_capture primary alternate structured_only accessibility visual frame window desktop screen_region foreground_mismatch protected_surface capture_backend_unavailable occlusion image_encoding_failed".split())
     technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
-    flags.update("enabled desktop selected mapped".split())
+    flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
@@ -2771,7 +2771,7 @@ EXTRA={
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
  "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
  "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
- "desktop_observe":("system","Observe current desktop geometry and the accessible control at a screen point (x and y), or the pointer if omitted. Returns a short-lived target ref for a visible non-password control. Observe again after the desktop changes.","x:i y:i"),
+ "desktop_observe":("system","Observe the accessible control at a screen point or the pointer. Supply a bound window target to limit observation to that window. Unscoped desktop observation requires separate review. Password controls are excluded.","target x:i y:i"),
  "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
@@ -3198,31 +3198,24 @@ def window_capture_bounds(hwnd):
     except (AttributeError,OSError):pass
     return rect,rect
 
-def unobstructed_capture(hwnd,rect):
-    import win32gui
-    # Screen fallback is limited to a visible foreground window with no overlapping
-    # higher Z-order windows. Fail closed if the window cannot be located.
-    if win32gui.GetForegroundWindow()!=hwnd:return False
-    current=win32gui.GetTopWindow(0)
-    for _ in range(1024):
-        if current==hwnd:return True
-        if not current:return False
-        if win32gui.IsWindowVisible(current) and not win32gui.IsIconic(current):
-            try:
-                l,t,r,b=win32gui.GetWindowRect(current)
-                if l<rect[2] and r>rect[0] and t<rect[3] and b>rect[1]:return False
-            except Exception:return False
-        current=win32gui.GetWindow(current,2)
-    return False
-
-def foreground_capture_regions(hwnd,rect):
+def foreground_capture_regions(hwnd,rect,req):
     # Identify higher windows before reading screen pixels. Their content is never sent.
-    import ctypes,win32gui
-    if win32gui.GetForegroundWindow()!=hwnd or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
-        raise NativeExecutionError("capture_unavailable","surface")
+    import ctypes,win32gui,win32process
+    if not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
+        raise NativeExecutionError("target_unavailable","surface")
+    foreground=win32gui.GetForegroundWindow()
+    foreground_pid=win32process.GetWindowThreadProcessId(foreground)[1] if foreground else 0
+    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+    stamp=identity(pid)["started_us"]
+    linked=any(hwnd==req.get(h) and pid==req.get(p) and stamp==req.get(s) for h,p,s in
+               (("externalWindow","externalPid","externalStamp"),("linkedWindow","linkedPid","linkedStamp")))
+    diagnostic("visual_capture",scope="window",foreground_target=foreground==hwnd,
+               foreground_host=foreground_pid==req.get("host"),linked=linked)
+    if foreground!=hwnd and not (foreground_pid==req.get("host") and linked):
+        raise NativeExecutionError("foreground_mismatch","surface")
     affinity=ctypes.c_ulong()
     if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
-        raise NativeExecutionError("capture_unavailable","surface")
+        raise NativeExecutionError("protected_surface","surface")
     regions=[]
     current=win32gui.GetTopWindow(0)
     for _ in range(1024):
@@ -3233,16 +3226,17 @@ def foreground_capture_regions(hwnd,rect):
             clipped=(max(l,rect[0]),max(t,rect[1]),min(r,rect[2]),min(b,rect[3]))
             if clipped[0]<clipped[2] and clipped[1]<clipped[3]:regions.append((int(current),clipped))
         current=win32gui.GetWindow(current,2)
-    raise NativeExecutionError("capture_unavailable","surface")
+    raise NativeExecutionError("occlusion","surface")
 
 def scoped_screen_capture(hwnd,rect,req):
     import __main__ as host,win32gui
     from PIL import ImageGrab,ImageDraw
     if not visual_context_enabled(req) or (req.get("provider") and req.get("shareResults") is not True):
         raise PermissionError("Visual capture is disabled")
-    regions=foreground_capture_regions(hwnd,rect)
-    frame=ImageGrab.grab(bbox=rect,all_screens=True).convert("RGB")
-    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or regions!=foreground_capture_regions(hwnd,rect):
+    regions=foreground_capture_regions(hwnd,rect,req)
+    try:frame=ImageGrab.grab(bbox=rect,all_screens=True).convert("RGB")
+    except (OSError,ValueError) as exc:raise NativeExecutionError("capture_backend_unavailable","surface") from exc
+    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or regions!=foreground_capture_regions(hwnd,rect,req):
         raise NativeExecutionError("geometry_changed","surface")
     draw=ImageDraw.Draw(frame)
     masked=[]
@@ -3255,7 +3249,7 @@ def scoped_screen_capture(hwnd,rect,req):
         from PIL import Image
         visibility=Image.new("1",frame.size,1);mask=ImageDraw.Draw(visibility)
         for l,t,r,b in masked:mask.rectangle((l,t,r-1,b-1),fill=0)
-        if not visibility.getbbox():raise NativeExecutionError("capture_unavailable","surface")
+        if not visibility.getbbox():raise NativeExecutionError("occlusion","surface")
     return frame,masked
 
 @measured("surface")
@@ -3420,6 +3414,7 @@ def desktop_context(req,host,encode=False):
     stamp=time.time()
     diagnostic("visual_observation",monitor_count=len(rows),capture_ms=capture_ms,
                processing_ms=int((time.monotonic()-processing)*1000),enabled=True)
+    if images:diagnostic("visual_capture",scope="desktop",backend="screen_region",available=True,images=len(images))
     context=dict(timestamp=stamp,monitors=rows,windows=windows,foreground=foreground,
                  cursor_screen=list(cursor),cursor_window=hit,virtual_rect=list(bounds),images=images)
     context["pointer"]=pointer_after
@@ -3454,13 +3449,19 @@ def surface(a,req,save=False,pixels=False):
     window_rect,visible_rect=window_capture_bounds(hwnd)
     masked=[]
     capture_mode="window"
-    try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
-    except (OSError,ValueError):frame=None
+    regions=foreground_capture_regions(hwnd,visible_rect,req)
+    frame=None
+    bounds=(min(r[0] for r in topology),min(r[1] for r in topology),max(r[2] for r in topology),max(r[3] for r in topology))
+    fully_visible=(bounds[0]<=window_rect[0]<window_rect[2]<=bounds[2] and bounds[1]<=window_rect[1]<window_rect[3]<=bounds[3])
+    if not regions and window_rect==visible_rect and fully_visible:
+        try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
+        except (OSError,ValueError):pass
     rect=next((r for r in (window_rect,visible_rect) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
     if rect is None or frame is None or not frame.getbbox():
         rect=visible_rect
         frame,masked=scoped_screen_capture(hwnd,rect,req)
-        capture_mode="foreground_screen"
+        capture_mode="screen_region"
+    diagnostic("visual_capture",scope="window",backend=capture_mode,masked_regions=len(masked),available=True)
     host.check_identity(t[4])
     if (window_rect,visible_rect)!=window_capture_bounds(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise NativeExecutionError("geometry_changed","surface")
     info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology,masked_regions=masked)
@@ -3485,7 +3486,8 @@ def surface(a,req,save=False,pixels=False):
         else:
             if len(observations)>=8:del observations[next(iter(observations))]
             buf=io.BytesIO()
-            frame.save(buf,"PNG")
+            try:frame.save(buf,"PNG")
+            except (OSError,ValueError) as exc:raise NativeExecutionError("image_encoding_failed","surface") from exc
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
                                              window_rect=info["window_rect"],displays=topology,masked=masked,png=buf.getvalue(),captured_at=time.monotonic())
         info.update(width=frame.width,height=frame.height,
@@ -3896,6 +3898,13 @@ def desktop_observe(a,req):
     if not any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in monitors):raise ValueError("Point outside displays")
     hwnd=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
     binding=host.window_identity(hwnd)
+    if "target" in a:
+        if not str(a["target"]).startswith("window:"):raise NativeExecutionError("target_unavailable","surface")
+        selected=host.resolve_target(req,a["target"])
+        if not selected or selected[4]!=binding:raise NativeExecutionError("observation_changed","surface")
+        host.check_identity(selected[4])
+        l,t,r,b=win32gui.GetWindowRect(hwnd)
+        monitors=[m for m in monitors if m[0]<r and m[2]>l and m[1]<b and m[3]>t]
     item=Desktop(backend="uia").from_point(*point)
     element=item.element_info.element
     if element.CurrentIsPassword or element.CurrentIsOffscreen or not element.CurrentIsEnabled:raise ValueError("Control unavailable")
@@ -3910,7 +3919,8 @@ def desktop_observe(a,req):
         if time.monotonic()>targets[old]["expires"]:del targets[old]
     while len(targets)>=8:del targets[next(iter(targets))]
     targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,expires=time.monotonic()+30)
-    return dict(ref=token,cursor_screen=list(cursor),point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
+    cursor_visible="target" not in a or win32gui.GetAncestor(win32gui.WindowFromPoint(cursor),2)==hwnd
+    return dict(ref=token,cursor_screen=list(cursor) if cursor_visible else None,point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
 
 def desktop_find(a,req):
     import __main__ as host,win32gui,win32process
@@ -8583,10 +8593,13 @@ def mcp(req,method,params,emit,read):
     token=uuid.uuid4().hex
     req["_action_id"]=token
     diagnostic("action_selection",action_id=token,model_call=(req.get("_trace_link") or {}).get("model_call"),tool=name)
+    scoped_desktop_observation=(name=="yak.desktop_observe" and isinstance(args.get("target"),str)
+                                and args["target"].startswith("window:") and call is None)
     review=name in ("yak.run_shell","yak.terminal_start","yak.terminal_write","yak.terminal_stop",
                     "yak.browser_open","yak.browser_navigate","yak.browser_click","yak.browser_fill","yak.browser_close","yak.ssh_run","yak.schedule_create","yak.schedule_remove","yak.policy_set") or name in DOC_WRITES
     if not call and name[4:] in NATIVE:
         review=risk!="read" or name in {"yak.update_history","yak.portable_manifest","yak.directory_rank"} or name[4:].startswith(("context_","conversation_","project_")) or name in ("yak.browser_frames","yak.file_read","yak.csv_read","yak.browser_extract","yak.git_diff","yak.control_list","yak.window_inspect","yak.pdf_metadata","yak.directory_scan")
+        if scoped_desktop_observation:review=False
     browser_preview=None
     if review and not call and name[4:] in NATIVE:
         try:browser_preview=native_preview(name,args,req)
@@ -8604,7 +8617,7 @@ def mcp(req,method,params,emit,read):
         browser_preview=browser_lane.preview(name,args)
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
     observe_only=OBSERVATION_TOOLS
-    mutation=bool(call or (review and risk!="read" and name not in observe_only) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
+    mutation=bool(call or (review and risk!="read" and name not in observe_only and not scoped_desktop_observation) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
     ask=decision=="ask" or review or skill_write
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
     if ask:
@@ -8642,6 +8655,8 @@ def mcp(req,method,params,emit,read):
             name in {"yak.directory_scan","yak.file_read","yak.path_info","yak.file_create","yak.folder_create"} and
             risk not in HARD_REVIEW and policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name=="yak.control_list" and decision=="allow" and
+                                             policy_read().get(risk) in (None,"allow"))
+        routine_desktop=routine_desktop or (scoped_desktop_observation and decision=="ask" and
                                              policy_read().get(risk) in (None,"allow"))
         routine_desktop=routine_desktop or (name in {"yak.browser_open","yak.browser_navigate","yak.browser_scroll"}
                                              and decision=="ask" and policy_read().get(risk) in (None,"allow"))
@@ -8746,7 +8761,7 @@ def mcp(req,method,params,emit,read):
                 except Exception as exc:diagnostic("source_capture_failed",type=type(exc).__name__)
             # Observation receipts describe evidence. They do not themselves
             # create a new outstanding mutation to verify.
-            req["_verify_next"]=bool(not is_observation(name) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
+            req["_verify_next"]=bool(not (is_observation(name) or scoped_desktop_observation) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
     if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.

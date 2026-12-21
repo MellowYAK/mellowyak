@@ -2042,6 +2042,9 @@ def observation_recovery(name,args,req,error):
     if name in ("yak.window_focus","yak.target_window_observe") and category=="target_unavailable":
         return dict(status="window_changed",next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended exact window from the fresh inventory. Use its returned target reference before requesting focus or observation.")
+    if name=="yak.surface_observe" and category in ("protected_surface","capture_backend_unavailable","occlusion","foreground_mismatch","image_encoding_failed"):
+        return dict(status=category,dispatch_attempted=False,
+                    instruction="Visual observation is unavailable for this reason. Respect the restriction. Use an authorized structured observation or report the limitation.")
     if name in ("yak.surface_observe","yak.control_list") and category in (
             "capture_unavailable","geometry_changed","observation_changed","target_unavailable","invalid_page","native_error"):
         target=args.get("target")
@@ -2099,7 +2102,8 @@ def visual_checkpoint(req,step_name):
     cursor_image=[relative[0]*image.width//original[0],relative[1]*image.height//original[1]] if inside else None
     metadata=dict(scope=scope,origin_screen=list(rect[:2]),original_size=list(original),image_size=list(image.size),cursor_screen=list(cursor),cursor_image=cursor_image,cursor_in_capture=inside)
     buf=io.BytesIO()
-    image.save(buf,"JPEG",quality=78)
+    try:image.save(buf,"JPEG",quality=78)
+    except (OSError,ValueError) as exc:raise rt.NativeExecutionError("image_encoding_failed","surface") from exc
     data=base64.b64encode(buf.getvalue()).decode("ascii")
     rt.diagnostic("visual_payload",scope=scope,original_width=original[0],original_height=original[1],sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
     return dict(capture=metadata,data=data,after_tool=step_name)
@@ -2130,7 +2134,8 @@ def observed_visual(req,result):
     else:
         record.pop("image_size",None)
     buf=io.BytesIO()
-    image.save(buf,"JPEG",quality=78)
+    try:image.save(buf,"JPEG",quality=78)
+    except (OSError,ValueError) as exc:raise rt.NativeExecutionError("image_encoding_failed","surface") from exc
     metadata=dict(scope="window",origin_screen=record["rect"][:2],original_size=original,image_size=list(image.size),
                   frame=row["frame"],timestamp=time.time(),cursor=cursor,cursor_image=cursor_image)
     masked=(row.get("capture") or {}).get("masked_regions",[])
@@ -2180,6 +2185,7 @@ def run_tools(req,choice):
     rules+=""" When browser tools are already supplied, use them directly without tool_search or tool_describe. After opening a browser, inspect the existing tab. Scroll in the requested direction and verify its position. To find a sign-in link, inspect the page with a query for the visible login labels. Never enter credentials unless separately authorized."""
     rules+=""" When an application already contains a document, preserve it. If the goal calls for a new document, use an observed New control or authorized new-document shortcut, then fill the newly empty editor. Control lists prioritize editable documents and interactive controls and expose supported actions and focus. Use exact refs and targets. For text use fill only on empty controls, replace only when authorized, or append when requested. If accessibility insertion is unavailable before dispatch, use a fresh scoped surface observation and native keyboard input after verifying focus. Preserve multiline Unicode text and verify the actual content. After text is verified, use the observed Save or Save As control or the appropriate shortcut, then verify the destination. Avoid repeated window discovery when a bound target is available."""
     rules+=""" Resolve short follow-ups using the current foreground window, visible controls and recent conversation. Use desktop_context.current_window or its bound window target when Yak itself has focus. Inspect the actual application's menus and controls, then act on the observed label. For example, history in a browser settings page refers to that browser, and dismissing a default-browser prompt should continue the original task. Inspect blocking dialogs and use their actual labels. Never assume a different application or repeat an uncertain action. Verify the user's requested outcome."""
+    rules+=""" When observing the pointer within a known window, supply its bound window target to desktop_observe. Unscoped desktop observation requires separate authorization. A masked region is unavailable for input."""
     rules+=""" Choose the interaction that expresses the goal directly. When entering a sequence in an already focused input, use text insertion where supported, or observed supported keyboard chords for command interfaces. Do not search for each character or digit as a separate accessibility control. Use control_list with a targeted query for named commands and inspect supported actions. If a query gives no useful result, change the observation or interaction method instead of trying many synonymous queries. In physical mode use the scoped surface and fresh frame for input; in programmatic mode use supported accessibility actions. Verify the resulting state and continue the original goal."""
     rules+=""" Use control_list's window_target verbatim as the target for subsequent calls. Its item refs identify controls only. Use next_offset for further pages or scope to inspect a container. Parent context distinguishes similarly named controls. After an action, inspect the returned changes and feedback before choosing the next step. Repeated actions can be intentional; check whether the observed state advances."""
     interaction_mode=rt.desktop_mode(req)
@@ -2385,8 +2391,9 @@ def run_tools(req,choice):
             choice=dict(name="yak.browser_inspect",arguments={})
             forced={}
             continue
-        repeatable=catalog[name][1] is None and rt.is_observation(name)
-        observational=name in {"yak.surface_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
+        scoped_pointer=name=="yak.desktop_observe" and str(call["arguments"].get("target","")).startswith("window:")
+        repeatable=catalog[name][1] is None and (rt.is_observation(name) or scoped_pointer)
+        observational=scoped_pointer or name in {"yak.surface_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
         repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
         if repeated:
             cached=read_cache.get(fingerprint) if observational else None

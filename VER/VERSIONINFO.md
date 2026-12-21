@@ -1,5 +1,7 @@
 ## Alpha.173 desktop perception
 
+Capture reports bounded failure reasons and uses visible scoped screen regions where needed. Bound pointer observations exclude other windows and password controls. Explicit permission policies remain enforced.
+
 Foreground screen fallback masks occluded regions and rejects input against them. Capture remains subject to visual permissions and target identity checks.
 
 Current window controls are available for natural follow-ups without keyword matching. Desktop planning receives live pointer position and window identity. Scoped captures mark the cursor when its position is stable and the pointer is over the target. Physical verification remains pending.
