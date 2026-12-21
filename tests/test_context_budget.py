@@ -199,6 +199,13 @@ class ContextBudgetTests(unittest.TestCase):
             self.assertEqual(packet["original"],"current")
             self.assertTrue(packet["active_conversation"][0]["synthetic"])
             self.assertFalse(packet["historical_notes"][0]["authorization"])
+            with patch.multiple(rt,session_context=lambda r:[],layout_candidates=lambda g:[],tr=lambda k:k,
+                                builtin_tools=lambda b:{},trace=lambda *a:None), \
+                 patch.object(rt,"chat",return_value=json.dumps(dict(meaning="current",confidence="clear"))) as chat:
+                rt.interpret_request(dict(req,searchMode="off"),lambda *a:None)
+            probe=json.loads(chat.call_args.args[1][1]["content"])
+            self.assertEqual(len(probe["prior_session"]),2)
+            self.assertTrue(probe["prior_session"][0]["synthetic"])
             (folder/"fixture.json").write_bytes(b"changed")
             with self.assertRaises(rt.ExperimentGuardError):rt.experiment_context_fixture(req)
 
