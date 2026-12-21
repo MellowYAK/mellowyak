@@ -1,5 +1,7 @@
 ## Alpha.173 desktop perception
 
+Scoped capture records bounded private occlusion geometry and excludes confirmed cloaked or zero-alpha windows from masking. Persistent image export remains separately reviewed.
+
 Capture reports bounded failure reasons and uses visible scoped screen regions where needed. Bound pointer observations exclude other windows and password controls. Explicit permission policies remain enforced.
 
 Foreground screen fallback masks occluded regions and rejects input against them. Capture remains subject to visual permissions and target identity checks.

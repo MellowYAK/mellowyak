@@ -1191,7 +1191,7 @@ def support_zip(conv,path):
     launch_dispatched launch_unconfirmed generate story desktop_open""".split())
     technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout local_desktop_count".split())
     flags=set("dispatch_attempted native_executed approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
-    allowed.update("visual_context visual_observation visual_inference visual_target visual_dispatch visual_verification visual_checkpoint visual_mapping visual_task visual_capture primary alternate structured_only accessibility visual frame window desktop screen_region foreground_mismatch protected_surface capture_backend_unavailable occlusion image_encoding_failed".split())
+    allowed.update("visual_context visual_observation visual_inference visual_target visual_dispatch visual_verification visual_checkpoint visual_mapping visual_task visual_capture visual_occlusion primary alternate structured_only accessibility visual frame window desktop screen_region foreground_mismatch protected_surface capture_backend_unavailable occlusion image_encoding_failed".split())
     technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
     flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
@@ -2702,7 +2702,7 @@ NATIVE={
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Use next_offset to continue.","target* query scope offset:i limit:i"),
  "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text"),
- "window_capture":("system","Save a reviewed single window as a workspace image for OCR or vision.","target*"),
+ "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in.","path* pattern recursive:b offset:i limit:i"),
  "file_read":("read","Read a bounded local text page and digest. Encoding defaults to UTF-8.","path* encoding offset:i limit:i"),
@@ -2769,7 +2769,7 @@ EXTRA={
  "driver_packages":("read","Inspect Windows driver store using PnPUtil.",""),
  "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
- "surface_observe":("system","Capture a window at native resolution. Returns frame hash and pixel bounds.","target*"),
+ "surface_observe":("system","Observe a bound window in memory. Returns frame and coordinate metadata. When visual assistance and sharing are enabled, the scoped image is supplied to the model. No file is created.","target*"),
  "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
  "desktop_observe":("system","Observe the accessible control at a screen point or the pointer. Supply a bound window target to limit observation to that window. Unscoped desktop observation requires separate review. Password controls are excluded.","target x:i y:i"),
  "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
@@ -3198,10 +3198,67 @@ def window_capture_bounds(hwnd):
     except (AttributeError,OSError):pass
     return rect,rect
 
+def composition_state(hwnd):
+    import ctypes,win32gui
+    cloaked=ctypes.c_int()
+    hr=ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),14,ctypes.byref(cloaked),ctypes.sizeof(cloaked))
+    style=win32gui.GetWindowLong(hwnd,-20)
+    alpha=None
+    if style & 0x80000:
+        color=ctypes.c_ulong();value=ctypes.c_ubyte();flags=ctypes.c_ulong()
+        if ctypes.windll.user32.GetLayeredWindowAttributes(ctypes.c_void_p(hwnd),ctypes.byref(color),ctypes.byref(value),ctypes.byref(flags)) and flags.value & 2:
+            alpha=value.value
+    return dict(visible=bool(win32gui.IsWindowVisible(hwnd)),iconic=bool(win32gui.IsIconic(hwnd)),
+                cloaked=bool(cloaked.value) if hr==0 else None,layered=bool(style & 0x80000),
+                transparent_style=bool(style & 0x20),alpha=alpha)
+
+def record_occlusion_geometry(hwnd,rect,regions,candidates,req):
+    # Private, bounded geometry only. Never include window titles or pixel content.
+    ctx=globals().get("trace_context")
+    if not ctx or not ctx[2]:return
+    key=hashlib.sha256(repr((hwnd,rect,regions,candidates)).encode()).digest()
+    seen=req.setdefault("_occlusion_diagnostics",set())
+    if key in seen or len(seen)>=4:return
+    seen.add(key)
+    from PIL import Image,ImageDraw
+    import ctypes,win32api,win32process
+    width,height=rect[2]-rect[0],rect[3]-rect[1]
+    if width<=0 or height<=0 or width*height>50000000:return
+    mask=Image.new("1",(width,height),1);draw=ImageDraw.Draw(mask)
+    entries=[];remaining=width*height
+    for index,candidate in enumerate(candidates):
+        clipped=candidate["intersection"]
+        contribution=0
+        if candidate["applied"]:
+            l,t,r,b=clipped
+            draw.rectangle((l-rect[0],t-rect[1],r-rect[0]-1,b-rect[1]-1),fill=0)
+            if index<64:
+                after=width*height-mask.histogram()[0]
+                contribution=remaining-after;remaining=after
+        if len(entries)<64:
+            try:
+                import win32gui
+                owner=win32process.GetWindowThreadProcessId(candidate["hwnd"])[1]
+                window_class=win32gui.GetClassName(candidate["hwnd"])[:100]
+            except Exception:owner=None;window_class=None
+            entries.append(dict(candidate,pid=owner,window_class=window_class,contributed_pixels=contribution))
+    remaining=width*height-mask.histogram()[0]
+    monitors=[list(r) for _,_,r in win32api.EnumDisplayMonitors()]
+    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+    try:
+        ctypes.windll.user32.GetThreadDpiAwarenessContext.restype=ctypes.c_void_p
+        awareness=ctypes.windll.user32.GetAwarenessFromDpiAwarenessContext(ctypes.c_void_p(ctypes.windll.user32.GetThreadDpiAwarenessContext()))
+        dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd))
+    except (AttributeError,OSError):awareness=None;dpi=None
+    detail=dict(target_hwnd=hwnd,target_pid=pid,rect=list(rect),window_rect=list(window_capture_bounds(hwnd)[0]),
+                monitors=monitors,dpi=dpi,awareness=awareness,candidates=entries,candidate_count=len(candidates),
+                target_area=width*height,remaining_area=remaining,masked_area=width*height-remaining)
+    diagnostic("visual_occlusion",_detail=json.dumps(detail),scope="window",masked_regions=len(regions))
+
 def foreground_capture_regions(hwnd,rect,req):
     # Identify higher windows before reading screen pixels. Their content is never sent.
     import ctypes,win32gui,win32process
-    if not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
+    if not win32gui.IsWindow(hwnd) or not window_visible_on_desktop(hwnd) or win32gui.IsIconic(hwnd):
         raise NativeExecutionError("target_unavailable","surface")
     foreground=win32gui.GetForegroundWindow()
     foreground_pid=win32process.GetWindowThreadProcessId(foreground)[1] if foreground else 0
@@ -3216,15 +3273,23 @@ def foreground_capture_regions(hwnd,rect,req):
     affinity=ctypes.c_ulong()
     if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
         raise NativeExecutionError("protected_surface","surface")
-    regions=[]
+    regions=[];candidates=[]
     current=win32gui.GetTopWindow(0)
     for _ in range(1024):
-        if current==hwnd:return sorted(regions)
+        if current==hwnd:
+            try:record_occlusion_geometry(hwnd,rect,regions,candidates,req)
+            except Exception as exc:diagnostic("visual_capture",scope="window",failed=True,type=type(exc).__name__)
+            return regions
         if not current:break
         if win32gui.IsWindowVisible(current) and not win32gui.IsIconic(current):
             l,t,r,b=win32gui.GetWindowRect(current)
             clipped=(max(l,rect[0]),max(t,rect[1]),min(r,rect[2]),min(b,rect[3]))
-            if clipped[0]<clipped[2] and clipped[1]<clipped[3]:regions.append((int(current),clipped))
+            if clipped[0]<clipped[2] and clipped[1]<clipped[3]:
+                state=composition_state(current)
+                # DWM-cloaked windows and confirmed zero-alpha layered windows have no visible pixels.
+                applied=state["cloaked"] is not True and state["alpha"]!=0
+                candidates.append(dict(hwnd=int(current),rect=[l,t,r,b],intersection=list(clipped),state=state,applied=applied))
+                if applied:regions.append((int(current),clipped))
         current=win32gui.GetWindow(current,2)
     raise NativeExecutionError("occlusion","surface")
 
@@ -6391,7 +6456,7 @@ def launch_application_matches(info,hwnd,binding):
         return Path(owner[2]).resolve()==Path(info["path"]).resolve()
     return info["aumid"].casefold() in window_aumids(hwnd,owner[0])
 
-def launch_window_visible(hwnd):
+def window_visible_on_desktop(hwnd):
     import ctypes,win32gui
     if not win32gui.IsWindowVisible(hwnd):return False
     cloaked=ctypes.c_int()
@@ -6529,7 +6594,7 @@ def native_call(key,a,req):
                 selected=None
                 def collect(hwnd,_):
                     try:
-                        if not launch_window_visible(hwnd) or not win32gui.GetWindowText(hwnd):return True
+                    if not window_visible_on_desktop(hwnd) or not win32gui.GetWindowText(hwnd):return True
                         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
                         binding=host.window_identity(hwnd)
                         if not launch_application_matches(info,hwnd,binding):return True
