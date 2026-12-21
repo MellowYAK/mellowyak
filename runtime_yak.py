@@ -1364,6 +1364,15 @@ def support_zip(conv,path):
     technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
     flags.update("reference_valid reference_expired target_is_active_work_window closure_authorized target_destroyed closure_expected".split())
+    allowed.update("""post_action_window_state post_action_window_recovery target_hidden_after_input
+        target_identity_unavailable target_available_after_input target_still_unavailable post_dispatch
+        window_hidden window_minimized window_cloaked window_destroyed process_identity_changed
+        window_class_changed hosted_identity_unavailable identity_unavailable session_unavailable present
+        observation_ready physical_input_ready invoke fill replace append""".split())
+    technical.update("elapsed_since_dispatch_ms".split())
+    flags.update("""invocation_started invocation_returned window_exists window_visible window_minimized
+        window_cloaked window_foreground process_identity_match window_class_match hosted_identity_match
+        observation_ready physical_input_ready""".split())
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
     summary={n:dict(turn=n,calls=0,tools=0,errors=0,model_ms=0,tool_ms=0,terminal=False) for n in turns.values()}
     timeline=[]
@@ -1404,6 +1413,8 @@ def support_zip(conv,path):
         for key in ("focused_control_role","control_role"):
             if row.get(key) in roles:out[key]=row[key]
         if row.get("parent_role") in roles|{"TitleBar"}:out["parent_role"]=row["parent_role"]
+        for key in ("identity_check_result","verification_stage","category"):
+            if row.get(key) in allowed:out[key]=row[key]
         for key,values in {"reference_kind":{"desktop","control","window","missing","blocking"},
                            "control_effect_kind":{"window_close","ordinary","unknown"},
                            "effect_classification_confidence":{"confirmed","unknown"}}.items():
@@ -6340,7 +6351,7 @@ def post_action_window(binding,req,host,win32gui):
     if state["exists"] is False:
         disappeared=record_disappeared_window(binding,req,host,win32gui)
         if disappeared:return disappeared
-    if state["identity_matches"] is True and state["interaction_ready"]:return None
+    if state["identity_matches"] is True and state["observation_ready"]:return None
     if state["identity_matches"] is True:
         req["_post_action_binding"]=binding
         return dict(dispatched=True,verified=False,requires_inspection=True,status="target_hidden_after_input",
@@ -6358,11 +6369,11 @@ def recover_post_action_window(req):
         check_cancellation()
         host.session_gate()
         state=host.observe_post_action_window(binding)
-        if state["identity_matches"] is not True or state["interaction_ready"]:break
+        if state["identity_matches"] is not True or state["observation_ready"]:break
         if attempt<2:
             time.sleep(min(.15,max(0,deadline-time.monotonic())))
         if time.monotonic()>=deadline:break
-    if state and state["identity_matches"] is True and state["interaction_ready"]:
+    if state and state["identity_matches"] is True and state["observation_ready"]:
         return dict(status="target_available_after_input",window_state=state,
                     observation_target=bind_observation_window(binding,req))
     # Inventory only owned visible windows; never focus or capture a hidden target.
@@ -9503,6 +9514,12 @@ def mcp(req,method,params,emit,read):
                        native_executed=name in input_tools and receipt.get("dispatched") is True,
                        input_kind=input_kind,input_outcome="dispatched" if name in input_tools and receipt.get("dispatched") is True else "none")
             req["_native_receipt"]=receipt
+            if receipt.get("status")=="target_hidden_after_input":
+                row=control_ref[3] if control_ref else {}
+                req["_pending_effect_verification"]=dict(effect_id=token,task=task_id,tool=name,
+                    binding=req.get("_post_action_binding"),operation=args.get("operation"),
+                    control_role=row.get("role"),automation_id=row.get("automationId"),
+                    previous_value=row.get("value"),expected_text=args.get("text"))
             if name=="yak.port_list":
                 try:remember_sources(req,receipt)
                 except Exception as exc:diagnostic("source_capture_failed",type=type(exc).__name__)

@@ -202,7 +202,7 @@ def observe_post_action_window(binding):
     state=dict(exists=None,identity_matches=None,visible=None,minimized=None,
                foreground=None,cloaked=None,process_identity_match=None,
                window_class_match=None,hosted_identity_match=None,
-               interaction_ready=False,effect_verified=None,category="identity_unavailable")
+               observation_ready=False,physical_input_ready=False,effect_verified=None,category="identity_unavailable")
     try:
         session_gate()
     except DesktopUnavailable:
@@ -244,7 +244,7 @@ def observe_post_action_window(binding):
         elif state["minimized"]:state["category"]="window_minimized"
         elif state["cloaked"]:state["category"]="window_cloaked"
         elif not state["visible"]:state["category"]="window_hidden"
-        else:state.update(category="present",interaction_ready=True)
+        else:state.update(category="present",observation_ready=True,physical_input_ready=state["foreground"] is True)
     except InterruptedError:
         raise
     except Exception:
@@ -2093,6 +2093,31 @@ def evaluate_action_evidence(source,action_receipt,action_binding,observation,ob
                 evidence_type=("scoped_surface" if bound.get("scope")=="window" and observation and observation.get("frame")
                                else bound.get("scope")))
 
+def resolve_pending_control_effect(req,tool,result,bound,step):
+    """Resolve only an independently read, exact value change on the original control."""
+    pending=req.get("_pending_effect_verification")
+    if not pending or pending.get("task")!=rt.task_id or not bound:return
+    original=pending.get("binding")
+    if (not original or step<=pending.get("action_step",step) or
+        bound.get("hwnd")!=original[0] or bound.get("identity")!=list(original[1][:2])):return
+    if (tool!="yak.control_list" or pending.get("tool")!="yak.control_action" or
+        pending.get("operation") not in ("fill","replace") or
+        pending.get("control_role") not in ("Edit","Document") or
+        not pending.get("automation_id") or not isinstance(pending.get("expected_text"),str)):return
+    try:
+        data=json.loads(result)
+        matches=[r for r in data.get("items",[]) if r.get("role")==pending["control_role"] and
+                 r.get("automationId")==pending["automation_id"]]
+        normalize=lambda s:s.replace("\r\n","\n").rstrip("\n")
+        expected=normalize(pending["expected_text"])
+        old=pending.get("previous_value")
+        if (len(matches)!=1 or not isinstance(old,str) or normalize(old)==expected or
+            not isinstance(matches[0].get("value"),str) or normalize(matches[0]["value"])!=expected):return
+    except (ValueError,TypeError,AttributeError):return
+    rt.log_effect(pending["effect_id"],"MCP","verified")
+    req.pop("_pending_effect_verification",None)
+    rt.diagnostic("pending_control_effect_verified",tool=tool,verified=True)
+
 def launch_readiness(req,launch,tool,data,bound):
     result=dict(identity_stable=None,foreground_verified=None,visible=None,minimized=None,
                 observation_available=bool(bound),interaction_ready=None)
@@ -3215,6 +3240,8 @@ def run_tools(req,choice):
         else:
             receipt=req.get("_native_receipt") or {}
             if receipt.get("status")=="target_hidden_after_input":
+                if req.get("_pending_effect_verification"):
+                    req["_pending_effect_verification"]["action_step"]=index+1
                 recovery=rt.recover_post_action_window(req)
                 rt.diagnostic("post_action_window_recovery",tool=name,
                               status=(recovery or {}).get("status","unavailable"))
@@ -3405,6 +3432,8 @@ def run_tools(req,choice):
             req["_last_successful_tool"]=name
         binding=observation_binding(req,name,call["arguments"],result) if not failed else None
         if binding:obs["binding"]=binding
+        if binding and observational and not failed:
+            resolve_pending_control_effect(req,name,result,binding,index+1)
         if not observational and not automatic_check and name in desktop_effects:
             obs["verification_state"]=evaluate_action_evidence(name,receipt,None,None,None,req)
         if automatic_check and checked_action:
