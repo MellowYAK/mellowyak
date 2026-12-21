@@ -198,3 +198,10 @@ delivered scoped frame. Other model profiles remain unchanged. Verify through
 the built application on Calculator and Paint, then assess with the director.
 Universal computer control remains unaccepted.
 
+## UI-TARS specialized computer-use evaluation
+
+The official UI-TARS 1.5 protocol is adapted to the existing guarded
+window input path. OpenRouter lists the checkpoint through Parasail.
+The model's native drag specifies two endpoints. Physical acceptance
+remains open until the built application is evaluated.
+

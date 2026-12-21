@@ -122,6 +122,7 @@ def openrouter_low_effort_supported(model):
 
 def native_planning_supported(req):
     if req.get("provider")!=3:return False
+    if tars_computer_use_protocol(req):return False
     model=req.get("model","")
     if model not in _native_support:
         supported=False
@@ -157,6 +158,67 @@ def native_planning_supported(req):
 def qwen_computer_use_protocol(req):
     return (req.get("provider")==3 and req.get("directVisualProfile") is True and
             str(req.get("model","")).strip().casefold()=="qwen/qwen3-vl-30b-a3b-instruct")
+
+def tars_computer_use_protocol(req):
+    return (req.get("provider")==3 and req.get("directVisualProfile") is True and
+            str(req.get("model","")).strip().casefold()=="bytedance/ui-tars-1.5-7b")
+
+def tars_native_action(raw,capture,observation):
+    """Translate the documented UI-TARS Qwen2.5 action format into one guarded action."""
+    import ast,re,math
+    match=re.fullmatch(r"\s*(?:Thought:[\s\S]*?\s*)?Action:\s*(.+?)\s*(?:\[EOS\])?\s*",raw,re.S)
+    if not match:raise ValueError("Invalid native action")
+    expression=ast.parse(match.group(1),mode="eval").body
+    if not isinstance(expression,ast.Call) or not isinstance(expression.func,ast.Name) or expression.args:
+        raise ValueError("Invalid native action")
+    name=expression.func.id
+    values={}
+    for kw in expression.keywords:
+        if not kw.arg or kw.arg in values or not isinstance(kw.value,ast.Constant) or not isinstance(kw.value.value,str):
+            raise ValueError("Invalid native arguments")
+        values[kw.arg]=kw.value.value
+    if name=="finished" and set(values)=={"content"}:
+        post=values["content"][:1000]
+        return dict(text=post,status="complete",evidence=[observation],
+                    verification=dict(observation=observation,visual=True,postcondition=post))
+    if name=="wait" and not values:return dict(name="yak.surface_observe",arguments=dict(target=capture["target"]))
+    width,height=capture["image_size"]
+    # Official qwen25vl parser uses smart_resize with factor 28, then divides
+    # native coordinates by the resized dimensions.
+    rw=max(28,round(width/28)*28);rh=max(28,round(height/28)*28)
+    if rw*rh>16384*28*28 or rw*rh<100*28*28:
+        limit=16384*28*28 if rw*rh>16384*28*28 else 100*28*28
+        scale=(limit/(width*height))**.5
+        rounding=math.floor if rw*rh>limit else math.ceil
+        rw=rounding(width*scale/28)*28;rh=rounding(height*scale/28)*28
+    def point(value):
+        m=re.fullmatch(r"<point>(\d+)\s+(\d+)</point>",value.strip())
+        if not m:raise ValueError("Invalid native point")
+        x,y=map(int,m.groups())
+        if not (0<=x<rw and 0<=y<rh):raise ValueError("Native point outside image")
+        ix,iy=x*width//rw,y*height//rh
+        trace("coordinate_transform",dict(kind="tars_qwen25vl",native=[x,y],resized_size=[rw,rh],
+              image=[ix,iy],image_size=[width,height],frame=capture["frame"]))
+        return ix,iy
+    args=dict(target=capture["target"],frame=capture["frame"],coordinate_space="vision_image")
+    clicks={"click":"click","left_double":"double","right_single":"right"}
+    if name in clicks and set(values)=={"point"}:
+        args.update(operation=clicks[name]);args["x"],args["y"]=point(values["point"])
+    elif name=="drag" and set(values)=={"start_point","end_point"}:
+        args.update(operation="drag");args["x"],args["y"]=point(values["start_point"])
+        args["end_x"],args["end_y"]=point(values["end_point"])
+    elif name=="hotkey" and set(values)=={"key"}:
+        args.update(operation="keys",keys=values["key"].split())
+    elif name=="type" and set(values)=={"content"}:
+        args.update(operation="text",text=values["content"])
+    elif name=="scroll" and set(values)=={"point","direction"}:
+        direction=values["direction"]
+        if direction not in ("up","down","left","right"):raise ValueError("Invalid direction")
+        args.update(operation="scroll" if direction in ("up","down") else "scroll_horizontal",
+                    ticks=3 if direction in ("up","right") else -3)
+        args["x"],args["y"]=point(values["point"])
+    else:raise ValueError("Unsupported native action")
+    return dict(name="yak.surface_input",arguments=args)
 
 def native_planning_tools(contracts,req=None):
     mapping={}
@@ -10177,6 +10239,9 @@ def cloud(req,messages,emit=None):
     else:
         headers["Authorization"]="Bearer "+key
         body["response_format"]={"type":"json_object"}
+    if tars_computer_use_protocol(req):
+        body.pop("response_format",None)
+        body["max_tokens"]=1024
     planning_tools=req.get("_native_planning_tools") or {}
     if provider==3 and req.get("mode")=="task" and req.get("directVisualProfile") and planning_tools:
         # Each request selects one observed UI action. Keep action reasoning bounded.

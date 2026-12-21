@@ -978,3 +978,11 @@ are mapped to the captured window once, with existing identity and input
 guards retained. Other models retain their existing coordinate contracts.
 Physical verification is pending.
 
+## Alpha.173 UI-TARS computer-use protocol
+
+The direct visual profile for bytedance/ui-tars-1.5-7b translates the
+documented native action format into existing guarded desktop operations.
+Coordinates follow the Qwen2.5-VL smart-resize convention. Native actions
+are parsed without executing model-generated code. Physical verification
+remains pending.
+

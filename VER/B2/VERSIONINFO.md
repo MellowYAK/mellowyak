@@ -119,3 +119,8 @@ The direct visual profile supplies model-specific tool coordinates and
 preserves delivered frame geometry for input mapping. Physical verification
 is pending.
 
+## Alpha.173 UI-TARS visual interaction
+
+The selected UI-TARS profile uses a native action parser and existing
+window-bound input safeguards. Physical verification remains pending.
+
