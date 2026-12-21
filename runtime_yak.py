@@ -3442,13 +3442,14 @@ def window_is_maximized(hwnd):
 
 def bind_observation_window(binding,req):
     import __main__ as host
+    import win32gui
     host.check_identity(binding)
     windows=req.setdefault("_observed_windows",{})
     # Keep bounded expired identities for read-only re-observation. Expiry
     # still prevents actions through resolve_target.
     while len(windows)>=64:del windows[next(iter(windows))]
     token="window:"+uuid.uuid4().hex
-    windows[token]=dict(binding=binding,expires=time.monotonic()+120)
+    windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=win32gui.GetWindowText(binding[0]))
     return token
 
 def target_window_observe(a,req):
@@ -3480,6 +3481,14 @@ def target_window_observe(a,req):
         # Re-observation may renew a retained identity only after the live
         # identity check below. Mutating tools still reject expired tokens.
         binding=record["binding"]
+        if win32gui.IsIconic(binding[0]):
+            state=host.presentation_identity(binding,record.get("title"))
+            token=host.bind_presentation_window(binding,req,record.get("title"))
+            return dict(target=token,hwnd=binding[0],title=win32gui.GetWindowText(binding[0])[:200],
+                        pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2],
+                        minimized=True,visible=False,foreground=state["foreground"],
+                        association_verified=state["association_verified"],expires_seconds=120,
+                        requires_inspection=True)
     else:
         target=host.resolve_target(req,a["target"])
         if not target:raise NativeExecutionError("target_unavailable","window_observe")
@@ -3495,7 +3504,7 @@ def target_window_observe(a,req):
     windows=req.setdefault("_observed_windows",{})
     # Retain old identities within the existing bounded registry.
     while len(windows)>=64:del windows[next(iter(windows))]
-    windows[token]=dict(binding=binding,expires=time.monotonic()+120)
+    windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=win32gui.GetWindowText(hwnd))
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
     linked=next((owner for owner in owners if owner[0]==req.get("linkedWindow") and owner[1][0]==req.get("linkedPid") and owner[1][1]==req.get("linkedStamp")),None)
@@ -6012,9 +6021,8 @@ def native_preview(name,a,req):
         preview["application"]=app_path(a)
     if key=="window_present":
         import __main__ as host
-        target=host.resolve_target(req,a["target"])
+        target=host.resolve_presentation_target(req,a["target"])
         if not target:raise ValueError("Target")
-        host.check_identity(target[4])
         preview["window"]=target[:3]
     if key in {"archive_pack","archive_unpack","folder_copy"}:
         preview["plan"]=tree_plan(key,a)
@@ -6162,14 +6170,19 @@ def process_aumid(pid):
 
 def window_aumids(hwnd,pid):
     identities={process_aumid(pid).casefold()}-{''}
+    frame=frame_aumid(hwnd)
+    if frame:identities.add(frame)
+    return identities
+
+def frame_aumid(hwnd):
     # Some hosted applications expose their specific ID on the window store.
     try:
         from win32com.propsys import propsys,pscon
         store=propsys.SHGetPropertyStoreForWindow(hwnd,propsys.IID_IPropertyStore)
         value=str(store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue() or "")
-        if value:identities.add(value.casefold())
+        return value.casefold()
     except Exception:pass
-    return identities
+    return ""
 
 def activate_packaged(aumid):
     import ctypes,uuid,pythoncom
@@ -6306,21 +6319,29 @@ def native_call(key,a,req):
     if key=="app_open_url":return open_app_url(a,req)
     if key=="window_present":
         import __main__ as host,win32gui,win32con
-        target=host.resolve_target(req,a["target"])
+        target=host.resolve_presentation_target(req,a["target"])
         if not target:raise NativeExecutionError("target_unavailable","window_present")
-        host.check_identity(target[4])
         operation=a.get("operation","maximize" if a.get("maximize") else "show")
-        if operation=="minimize":
-            win32gui.ShowWindow(target[0],win32con.SW_MINIMIZE)
-        else:
-            if operation=="maximize":win32gui.ShowWindow(target[0],win32con.SW_MAXIMIZE)
-            elif operation=="restore":win32gui.ShowWindow(target[0],win32con.SW_RESTORE)
-            # Showing/restoring may already have changed the window. Report
-            # focus separately so the caller can inspect the actual state.
-            present_user_window(target[0],target[4])
-        host.check_identity(target[4])
-        return dict(dispatched=True,operation=operation,hwnd=target[0],observation_target=bind_observation_window(target[4],req),
-                    visible=bool(win32gui.IsWindowVisible(target[0]) and not win32gui.IsIconic(target[0])),maximized=bool(window_is_maximized(target[0])),foreground=win32gui.GetForegroundWindow()==target[0],requires_inspection=True)
+        diagnostic("window_presentation_dispatch",stage="intent",operation=operation)
+        command={"minimize":win32con.SW_MINIMIZE,"maximize":win32con.SW_MAXIMIZE,
+                 "restore":win32con.SW_RESTORE,"show":win32con.SW_SHOW}[operation]
+        previous=win32gui.ShowWindow(target[0],command)
+        diagnostic("window_presentation_dispatch",stage="returned",previous_visible=bool(previous) if previous is not None else None)
+        receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=True)
+        try:
+            state=host.presentation_identity(target[4],target[2])
+            receipt.update(state,observation_target=host.bind_presentation_window(target[4],req,target[2]),
+                           maximized=bool(window_is_maximized(target[0])))
+            if operation!="minimize" and state["association_verified"]:
+                try:win32gui.SetForegroundWindow(target[0])
+                except Exception:pass
+        except Exception as exc:
+            import traceback
+            frame=traceback.extract_tb(exc.__traceback__)[-1]
+            diagnostic("window_presentation_verification",stage="unavailable",type=type(exc).__name__,
+                       location=Path(frame.filename).name+":"+str(frame.lineno))
+            receipt.update(verification_status="unavailable")
+        return receipt
     if key=="saved_app":return run_saved(a,req)
     if key=="saved_web_open":
         endpoint=saved_endpoint(a,req)
