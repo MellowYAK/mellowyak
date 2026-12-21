@@ -8,6 +8,8 @@ Tool descriptions accept unique provider wire names and return a recoverable res
 
 Completion can link a cited action to its verified window absence evidence while retaining the other cited observations.
 
+Inspection of a previously bound closed window returns its identity status without reading a potentially recycled handle.
+
 Planning separates dialogue, operational evidence and saved information. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability

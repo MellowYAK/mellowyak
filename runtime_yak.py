@@ -5462,6 +5462,10 @@ def system_action(key,a,req=None):
         return dict(items=sorted(rows)[:limit],total=len(rows))
     import win32gui,win32process
     if key=="window_inspect":
+        if a.get("handle") in (req or {}).get("_closed_window_bindings",{}):
+            # A bound, disappeared target cannot provide a control tree.
+            # Return its identity status without inspecting a recycled handle.
+            return system_action("window_status",{"handle":a["handle"]},req)
         from pywinauto import Desktop
         d=Desktop(backend="win32")
         items=d.window(handle=a["handle"]).wrapper_object().children() if "handle" in a else d.windows(visible_only=True)

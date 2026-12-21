@@ -8,6 +8,8 @@ Tool descriptions resolve unique provider wire names and handle unknown names wi
 
 Completion links a cited bound action to its independently verified absence observation when both belong to the same action sequence.
 
+Inspection of a previously bound closed window returns identity status without inspecting a recycled handle.
+
 Planning separates dialogue, operational evidence and saved information. Terminal records retain structured outcomes and review identity. Automatically indexed execution sequences and listener snapshots are excluded from note retrieval.
 
 ## Alpha.173 execution reliability

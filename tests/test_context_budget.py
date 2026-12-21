@@ -94,6 +94,7 @@ class ContextBudgetTests(unittest.TestCase):
             self.assertEqual(rt.system_action("window_status",{"handle":7},req)["state"],"unknown")
             win32gui.IsWindow.return_value=False
             self.assertEqual(rt.system_action("window_status",{"handle":7},req)["state"],"absent")
+            self.assertEqual(rt.system_action("window_inspect",{"handle":7},req)["state"],"absent")
             self.assertEqual(rt.system_action("window_status",{"handle":8},req)["state"],"unknown")
 
     def setUp(self):
