@@ -11177,7 +11177,8 @@ def historical_review_context(effect_id):
         result=dict(classification="legacy_unclassified",result="unknown",automatic_resolution_allowed=False,
                     automatic_replay_allowed=False,requires_explicit_review=True,tool="unknown",
                     operation="unknown",control_role="unknown",dispatch="unknown",target_state="unknown",
-                    pending_input=bool(pending_input_markers()))
+                    target=None,associated=None,approved=False,dispatch_attempted=False,error=None,
+                    missing=[],pending_input=bool(pending_input_markers()))
         if not task:return result
         call=c.execute("SELECT id,payload FROM agent_events WHERE turn=? AND kind='tool_call' AND stamp<? ORDER BY id DESC LIMIT 1",
                        (task,stamp+1)).fetchone()
@@ -11210,16 +11211,90 @@ def historical_review_context(effect_id):
                         if control.get("ref")==args["ref"] and control.get("role") in (
                             "Button","Edit","Document","MenuItem","TreeItem","ComboBox","TabItem","Hyperlink"):
                             result["control_role"]=control["role"]
-            following=c.execute("SELECT kind,payload FROM agent_events WHERE turn=? AND id>? ORDER BY id LIMIT 12",
+            entity=c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='window_entity' AND id<? ORDER BY id DESC LIMIT 1",
+                             (task,call[0])).fetchone()
+            entity_data=None
+            if entity:
+                try:entity_data=json.loads(entity[0])
+                except (ValueError,TypeError):entity_data=None
+                if not isinstance(entity_data,dict):entity_data=None
+            # A confirmed target only when the recorded target token is resolved from
+            # the task's own observations. A nearby window is at most a possible
+            # associated window, never presented as the original target.
+            token=args.get("target")
+            target=None
+            if token:
+                prior=c.execute("SELECT payload FROM agent_events WHERE turn=? AND id<? ORDER BY id",
+                                (task,call[0])).fetchall()
+                for (raw,) in prior:
+                    try:event=json.loads(raw)
+                    except (ValueError,TypeError):continue
+                    if not isinstance(event,dict):continue
+                    data=event.get("result")
+                    if isinstance(data,str):
+                        try:data=json.loads(data)
+                        except (ValueError,TypeError):data=None
+                    if isinstance(data,dict) and "content" in data:
+                        try:data=json.loads(data["content"][0]["text"])
+                        except (ValueError,TypeError,KeyError,IndexError):data=None
+                    if not isinstance(data,dict):continue
+                    if data.get("observation_target")==token or data.get("target")==token:
+                        target=dict(hwnd=data.get("hwnd"),pid=data.get("window_pid") or data.get("pid"),
+                                    title=data.get("window_title") or data.get("title"))
+                        break
+            if target and isinstance(target.get("hwnd"),int) and entity_data and entity_data.get("hwnd")==target["hwnd"]:
+                target.update(app=entity_data.get("app"),window_class=entity_data.get("class"),
+                              process_stamp=entity_data.get("process_stamp"))
+            result["target"]=target if target and isinstance(target.get("hwnd"),int) else None
+            if not result["target"] and entity_data:
+                result["associated"]=dict(app=entity_data.get("app"),window_class=entity_data.get("class"))
+            following=c.execute("SELECT kind,payload FROM agent_events WHERE turn=? AND id>? ORDER BY id LIMIT 24",
                                 (task,call[0])).fetchall()
             for kind,raw in following:
                 if kind=="tool_call":break
+                # Approval is not dispatch: only a recorded dispatch event is evidence
+                # that the operation was actually dispatched.
+                if kind=="approval_granted":result["approved"]=True
+                if kind=="dispatch":result["dispatch_attempted"]=True
+                if kind=="error":
+                    try:err=json.loads(raw)
+                    except (ValueError,TypeError):err={}
+                    if isinstance(err,dict) and err.get("name")==name:result["error"]=err.get("type")
                 if kind=="tool_result":
                     event=json.loads(raw)
-                    if event.get("name")==name:result["result"]="server_replied_unverified"
+                    if event.get("name")==name:
+                        if result["error"] is None:result["result"]="server_replied_unverified"
                     break
+            for key in ("control_role","dispatch"):
+                if not result.get(key) or result.get(key)=="unknown":result["missing"].append(key)
+            if result["target"] is None:result["missing"].append("target")
+            if not result["dispatch_attempted"]:result["missing"].append("dispatch_attempt")
         except (ValueError,TypeError,KeyError,IndexError,AttributeError):pass
     return result
+
+def review_target_state(context):
+    """Best-effort read-only identity check of the confirmed target. Never infers the outcome."""
+    target=context.get("target") if isinstance(context,dict) else None
+    if not isinstance(target,dict) or not isinstance(target.get("hwnd"),int) or target["hwnd"]<=0:return "missing"
+    if not isinstance(target.get("pid"),int) or not isinstance(target.get("process_stamp"),int) or not target.get("window_class"):
+        return "incomplete"
+    try:
+        import win32gui
+        if not win32gui.IsWindow(target["hwnd"]):return "gone"
+    except Exception:
+        return "failed"
+    try:
+        import __main__ as host
+    except Exception:
+        return "failed"
+    try:
+        current=host.window_identity(target["hwnd"])
+    except Exception as exc:
+        return "gone" if isinstance(exc,getattr(host,"DesktopUnavailable",())) else "failed"
+    if not current:return "gone"
+    hwnd,owner,cls,hosted=current
+    if owner[0]!=target["pid"] or owner[1]!=target["process_stamp"] or cls!=target["window_class"]:return "gone"
+    return "present"
 
 @measured("review_next")
 def review_next(emit,read):
@@ -11241,11 +11316,36 @@ def review_next(emit,read):
     context=historical_review_context(row[0]) if not marker else None
     if context and context["classification"]=="legacy_unclassified":
         prompt=tr("review.legacy_context",context["tool"],context["operation"],context["control_role"],context["dispatch"])+"\n"+tr("review.legacy_notice")
+    if context:
+        lines=[]
+        target=context.get("target")
+        if target:
+            lines.append(tr("review.target",target.get("app") or tr("review.value_unknown"),
+                            target.get("window_class") or tr("review.value_unknown")))
+        elif context.get("associated"):
+            lines.append(tr("review.associated",context["associated"].get("app") or tr("review.value_unknown"),
+                            context["associated"].get("window_class") or tr("review.value_unknown")))
+        else:
+            lines.append(tr("review.target_missing"))
+        if context.get("dispatch_attempted"):
+            lines.append(tr("review.dispatch",context.get("error") or tr("review.dispatch_attempted")))
+        elif context.get("approved"):
+            lines.append(tr("review.approval"))
+        state=review_target_state(context)
+        lines.append(dict(present=tr("review.verify_present"),gone=tr("review.verify_gone"),
+                          failed=tr("review.verify_failed"),incomplete=tr("review.verify_incomplete")).get(state,tr("review.verify_missing")))
+        lines.append(tr("review.outcome_unknown"))
+        if context.get("missing"):
+            names=dict(target=tr("review.field_target"),control_role=tr("review.field_control"),
+                       dispatch=tr("review.field_dispatch"),dispatch_attempt=tr("review.field_dispatch"))
+            lines.append(tr("review.missing",", ".join(names.get(k,k) for k in context["missing"])))
+        prompt+="\n"+"\n".join(lines)
     if active:
         prompt=tr("review.risk_active",time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(accepted[row[0]])))
     elif risk:
-        prompt+="\n"+tr("review.risk_statement").replace("\\n","\n")
+        prompt+="\n"+tr("review.risk_statement").replace("\\n","\n")+"\n"+tr("review.risk_not_proof")
     if eligible:prompt+="\n"+tr("review.unknown_notice")
+    if not marker and not active:prompt+="\n"+tr("review.confirm_hint")+"\n"+tr("review.why_blocked")+"\n"+tr("review.no_auto_resolve")
     emit("review",describe(row)+"\n"+prompt,nonce,outcome=dict(reviewEligible=eligible,riskEligible=risk,riskAccepted=bool(active)))
     answer=read()
     if answer.get("review")!=nonce or answer.get("outcome") not in ("observed","absent","acknowledged_unknown","accept_risk","revoke_risk"):
@@ -11279,11 +11379,17 @@ def review_next(emit,read):
         if answer["outcome"]!="observed" or input_marker_active(marker):raise ValueError("Input cleanup unconfirmed")
         marker.unlink()
         return tr("ready.pending",len(unresolved()))
+    import getpass
+    operator=getpass.getuser()
+    stamp=time.time()
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
         changed=c.execute("UPDATE effects SET status=? WHERE id=? AND status='unknown'",
                           (answer["outcome"],row[0])).rowcount
-    if not changed:
-        raise ValueError()
+        if not changed:raise ValueError()
+        # Keep an auditable record of the factual decision, not just a status change.
+        c.execute("INSERT INTO risk_audit(effect_id,event,stamp,operator,scope) VALUES(?,?,?,?,?)",
+                  (row[0],answer["outcome"],stamp,operator,"factual"))
     return tr("ready.pending",len(unresolved()))
 
 def tune_llama(req,emit):

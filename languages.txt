@@ -178,7 +178,9 @@ review.check|Check previous result|Проверить предыдущий ре�
 review.entry|{0} · task {1} · step {2} · {3}|{0} · задача {1} · шаг {2} · {3}
 review.prompt|A previous action may have run before an error. This is not an approval setting. Check its result, then choose whether it happened or did not happen. If unsure, choose Stop. Yak will not repeat it automatically.|Предыдущее действие могло выполниться до ошибки. Это не настройка подтверждения. Проверьте результат и выберите, произошло действие или нет. Если не уверены, нажмите «Стоп». Як не повторит действие автоматически.
 review.none|No unresolved actions.|Нет действий для проверки.
-review.blocked|A previous action has an unknown result; this is not an action-approval setting. Select Check previous result below the chat to resolve it. Yak will not repeat that action automatically.|Результат предыдущего действия неизвестен; это не настройка подтверждения действий. Нажмите «Проверить предыдущий результат» под чатом. Як не повторит действие автоматически.
+review.not_started|This operation was not dispatched and made no changes.|Эта операция не была отправлена и ничего не изменила.
+review.request_history|This concerns only the blocked operation; other operations in the request are separate and recorded in Activity.|Это относится только к заблокированной операции; другие операции запроса отдельны и записаны в журнале действий.
+review.blocked|A previous action has an unknown result; this is not an action-approval setting. New state-changing operations are blocked until it is resolved; read-only observations remain available. Select Check previous result below the chat to review or resolve it. Yak will not repeat that action automatically.|Предыдущее действие имеет неизвестный результат; это не настройка подтверждения. Новые изменяющие операции заблокированы до выяснения; наблюдения только для чтения остаются доступными. Нажмите «Проверить предыдущий результат» под чатом, чтобы проверить или решить это действие. Як не повторит это действие автоматически.
 review.yes|It happened|Действие произошло
 review.no|It did not happen|Действие не произошло
 review.acknowledge_unknown|End review without confirming|Завершить проверку без подтверждения
@@ -195,6 +197,27 @@ review.risk_saved|Risk accepted for this effect. Its outcome remains unknown.|Р
 review.risk_revoked|Risk acceptance revoked. The effect blocks mutations again.|Согласие отозвано. Действие снова блокирует изменения.
 review.legacy_context|Previous action: {0} · {1} · control: {2} · execution method: {3}.|Предыдущее действие: {0} · {1} · элемент: {2} · способ выполнения: {3}.
 review.legacy_notice|The original record does not establish the action's effect or scope. Its result remains unknown. If you cannot verify what happened, stop the review. Yak will not repeat it automatically.|Исходная запись не подтверждает результат или область действия. Результат остаётся неизвестным. Если вы не можете его проверить, остановите проверку. Як не повторит действие автоматически.
+review.target|Recorded target: application {0}, window type {1}|Записанная цель: приложение {0}, тип окна {1}
+review.associated|Possible associated window (not confirmed as the target): application {0}, window type {1}|Возможное связанное окно (не подтверждено как цель): приложение {0}, тип окна {1}
+review.target_missing|No target was recorded for this action.|Цель для этого действия не записана.
+review.value_unknown|unknown|неизвестно
+review.dispatch|Dispatch: {0}|Отправка: {0}
+review.dispatch_attempted|attempted, outcome not established|выполнена, результат не установлен
+review.approval|Approved, but no dispatch was recorded.|Согласовано, но отправка не записана.
+review.missing|Not recorded: {0}|Не записано: {0}
+review.verify_present|A window matching the recorded target identity is currently present; this does not confirm the earlier operation.|Окно, совпадающее с записанной идентичностью цели, сейчас присутствует; это не подтверждает предыдущую операцию.
+review.verify_gone|The recorded target is no longer present.|Записанной цели больше нет.
+review.verify_failed|Verification was attempted but could not be completed.|Проверка выполнена, но не завершена.
+review.verify_missing|Verification is not possible: no target was recorded.|Проверка невозможна: цель не записана.
+review.verify_incomplete|The recorded target identity is incomplete, so verification could not be confirmed.|Записанная идентичность цели неполна, поэтому проверку подтвердить нельзя.
+review.outcome_unknown|The earlier operation's outcome remains unknown.|Результат предыдущей операции остаётся неизвестным.
+review.confirm_hint|It happened / It did not happen record a factual outcome and resolve the block. Accept risk records unresolved uncertainty without confirming the outcome and can be revoked.|«Произошло» / «Не произошло» фиксируют фактический результат и снимают блокировку. «Принять риск» фиксирует неопределённость без подтверждения результата и может быть отозвано.
+review.why_blocked|New state-changing operations are blocked until this is resolved; read-only observations remain available.|Новые изменяющие операции заблокированы до выяснения; наблюдения только для чтения остаются доступными.
+review.no_auto_resolve|This review does not resolve the earlier operation by itself; choose an outcome or accept risk to unblock new operations.|Эта проверка сама по себе не решает предыдущую операцию; выберите результат или примите риск, чтобы разблокировать новые операции.
+review.field_target|target|цель
+review.field_control|control|элемент
+review.field_dispatch|execution method|способ выполнения
+review.risk_not_proof|Accepting risk is not proof that the action occurred.|Принятие риска не доказывает, что действие произошло.
 effect.observed|User confirmed change|Пользователь подтвердил изменение
 effect.absent|User confirmed no change|Пользователь подтвердил отсутствие изменений
 review.busy|Another task is active. Wait or stop it before reviewing.|Другая задача активна. Дождитесь завершения или остановите её.

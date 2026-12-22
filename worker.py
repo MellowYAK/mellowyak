@@ -3497,7 +3497,7 @@ def run_tools(req,choice):
                     rows=rt.unresolved()
                     if rows:
                         row=rows[0]
-                        emit("blocked",rt.describe(row)+"\n"+rt.tr("review.blocked"),
+                        emit("blocked",rt.tr("review.not_started")+"\n"+rt.tr("review.request_history")+"\n"+rt.describe(row)+"\n"+rt.tr("review.blocked"),
                              reason="recovery_required",outcome=dict(blocked,effect_id=row[0],
                              task_id=row[3],step=row[4]))
                     else:
@@ -4788,7 +4788,7 @@ def run(req):
         open_rows=rt.unresolved()
         if open_rows and rt.pending_input_markers():
             row=open_rows[0]
-            emit("blocked",rt.describe(row)+"\n"+rt.tr("review.blocked"),reason="recovery_required",
+            emit("blocked",rt.tr("review.not_started")+"\n"+rt.tr("review.request_history")+"\n"+rt.describe(row)+"\n"+rt.tr("review.blocked"),reason="recovery_required",
                  outcome=dict(effect_id=row[0],task_id=row[3],step=row[4],requires_review=True))
             return
     if req["mode"]=="media":
