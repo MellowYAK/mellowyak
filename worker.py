@@ -3287,6 +3287,12 @@ def run_tools(req,choice):
                 limit=max(1,min(200,int(call["arguments"].get("limit") or 30)))
                 end=min(inventory_coverage["available"],start+limit)
                 unseen=next((i for i in range(start,end) if i not in inventory_coverage["rows"]),None)
+                if unseen is None and len(inventory_coverage["rows"])<inventory_coverage["available"]:
+                    # The requested page is already fully delivered but rows remain
+                    # unseen. Advance to the first uncovered row instead of repeating
+                    # delivered evidence, so the inventory can be completed.
+                    unseen=next((i for i in range(inventory_coverage["available"]) if i not in inventory_coverage["rows"]),None)
+                    if unseen is not None:end=min(inventory_coverage["available"],unseen+limit)
                 if unseen is not None and unseen!=start:
                     inventory_redirected_from=start
                     call["arguments"]=dict(call["arguments"],offset=unseen,limit=end-unseen)
@@ -3360,7 +3366,10 @@ def run_tools(req,choice):
                             tool_contracts=contracts,instruction="The identical observation is already available and the UI has not been changed by Yak. Use the existing evidence to act, or choose a different observation if needed.")
                 if inventory_repeat:
                     packet["inventory_evidence"]=projected
-                    packet["instruction"]="This inventory range was already delivered. Use next_unseen for any remaining rows, or report the requested evidence. If the available evidence cannot establish the goal, report the limitation."
+                    if projected and projected.get("next_unseen") is None:
+                        packet["instruction"]=("The inventory is fully delivered and no unseen rows remain. Do not request the inventory again. Report the requested evidence now, or state the specific limitation that prevents an answer. Coverage alone does not establish goal completion.")
+                    else:
+                        packet["instruction"]="This inventory range was already delivered. Use next_unseen for any remaining rows, or report the requested evidence. If the available evidence cannot establish the goal, report the limitation."
                 choice=agent_json(req,follow,packet,next_valid,stream_validate=stream_next)
                 if "text" in choice:
                     failed=False
