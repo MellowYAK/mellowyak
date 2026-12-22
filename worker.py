@@ -57,6 +57,8 @@ def emit(kind, text, token="",reason=None, outcome=None):
         rt.trace("terminal",{"kind":kind,"text":text,"reason":reason,"outcome":state},True)
         frame["reason"]=reason
         if outcome:frame["outcome"]=outcome
+        run=getattr(rt,"_request_tag","")
+        if run:frame["run"]=run
     elif kind not in ("partial","mouse","typing","coreReady"):
         rt.trace("event",{"kind":kind,"text":text})
     if terminal_buffer is not None and kind in TERMINAL_KINDS:

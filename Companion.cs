@@ -62,7 +62,8 @@ sealed partial class Yak : Window {
     Process child,warmCore;
     System.Threading.EventWaitHandle workerCancelEvent;
     bool cooperativeStopping;
-    bool cancelPending;
+    bool cancelPending,timeoutPending,authoritativeTerminal;
+    static bool TerminalEvent(string kind){return kind=="answer" || kind=="utility" || kind=="providerError" || kind=="error" || kind=="dependency" || kind=="blocked" || kind=="launch" || kind=="chooseWindow" || kind=="unknown" || kind=="changed" || kind=="repeat" || kind=="readonly" || kind=="limit" || kind=="catalogError";}
     string warmPython="";
     bool coreReady,terminalActive;
     SpeechRecognitionEngine speech;
@@ -692,7 +693,7 @@ sealed partial class Yak : Window {
         IsVisibleChanged+=delegate { Draw(); };
         clock.Tick+=delegate { Draw(); };
         SystemParameters.StaticPropertyChanged+=MotionChanged;
-        deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); StopWithReason(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
+        deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); if(cancelPending)timeoutPending=true; StopWithReason(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
         tray.Text=Title; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
         tray.DoubleClick+=delegate { Open(); };
         tray.ContextMenu=new Forms.ContextMenu(new[]{
@@ -784,16 +785,18 @@ sealed partial class Yak : Window {
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
         var stopping=child;
         if(stopping!=null && workerCancelEvent!=null){
-            cooperativeStopping=true;
+            if(!timeoutPending)cooperativeStopping=true;
             workerCancelEvent.Set();
             try { await Task.Run(delegate { try { stopping.WaitForExit(2000); } catch(InvalidOperationException) {} }); }
-            finally { cooperativeStopping=false; }
+            finally { if(!timeoutPending)cooperativeStopping=false; }
         }
+        // A same-run terminal already presented is authoritative over a timeout.
+        if(authoritativeTerminal)return;
         Finish(next,message);
     }
     void Finish(Mood next,string message) {
         if(cooperativeStopping)return;
-        cancelPending=false;
+        cancelPending=false;timeoutPending=false;
         if(desktopPresentation){
             desktopPresentation=false;Topmost=true;card.Visibility=Visibility.Visible;
         }
@@ -842,7 +845,7 @@ sealed partial class Yak : Window {
         var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
-    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public string reason {get;set;} public Outcome outcome {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
+    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public string reason {get;set;} public string run {get;set;} public Outcome outcome {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
     public sealed class Outcome { public string status {get;set;} public bool requires_review {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
@@ -906,7 +909,7 @@ sealed partial class Yak : Window {
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         if(mode=="chat" || mode=="task" || mode=="review")ShowTools(false);
-        lastObservation="";attemptedTool=false;workerPhase="start";mutationUncertain=true; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
+        lastObservation="";attemptedTool=false;workerPhase="start";mutationUncertain=true;cancelPending=false;timeoutPending=false;authoritativeTerminal=false; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
             runTag=Guid.NewGuid().ToString("N");HostLog("start");
@@ -916,8 +919,10 @@ sealed partial class Yak : Window {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
                 if(cooperativeStopping){if(line==null)return;continue;}
-                if(line==null) { Finish(cancelPending?Mood.Halt:Mood.Sigh,cancelPending?L("ui.cancelled_before_execution_no_changes"):L("ui.window_changed_or_worker_stopped_refresh")); return; }
+                if(line==null) { Finish(Mood.Halt,timeoutPending?L("trace.timeout")+" "+workerPhase:L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
+                if(!String.IsNullOrEmpty(ev.run) && !String.Equals(ev.run,runTag,StringComparison.Ordinal))continue;
+                if(TerminalEvent(ev.kind))authoritativeTerminal=true;
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
                     workerPhase=ev.kind;if(ev.mutationUncertain.HasValue)mutationUncertain=ev.mutationUncertain.Value;HostLog("received");
                 }

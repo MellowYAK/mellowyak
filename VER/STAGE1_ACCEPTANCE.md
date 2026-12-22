@@ -323,6 +323,25 @@ retains the affected-effect details. Physical cancellation after this
 presentation correction remains pending; runtime classification, authorization,
 dispatch and unknown-effect handling are unchanged.
 
+Presentation re-check on `0416e12` failed: command-review Cancel showed
+`trace.timeout` with phase `commandReview`, although the worker later emitted
+`blocked`/`cancelled_before_execution` with `dispatch_attempted=false` and the
+windows were unchanged. The sanitized trace shows the worker terminal at
+18:44:26.229, coincident with the UI deadline. Cause: the deadline path called
+`StopWithReason`, which set `cooperativeStopping`; the read loop's
+`if(cooperativeStopping){...continue;}` branch then discarded the worker's
+same-run terminal, so the timeout text won over the authoritative result.
+
+Lifecycle correction at `Companion.cs:65-66`, `696`, `788-794`, `922-925` and
+`worker.py:58-62`: terminal frames now carry the run identity; the UI ignores
+terminal frames from a different run; while a cancellation is pending the
+timeout path waits the existing worker-exit window without discarding lines, and
+a same-run terminal is presented instead of the timeout. If no terminal arrives,
+the existing timeout/worker-stopped message remains; no cancellation result is
+invented. The timeout value, execution classification, authorization, dispatch
+and historical unknown-effect handling are unchanged. Physical cancellation
+after this lifecycle correction remains pending.
+
 ## Status
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application
