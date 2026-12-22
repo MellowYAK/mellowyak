@@ -6236,6 +6236,35 @@ def local_listeners(port=None):
                    if c.status==psutil.CONN_LISTEN and (port is None or port==c.laddr.port)})
 
 
+def exit_coordinated_target(req,pid,handle=None):
+    # Exit coordination is bound to the exact process start identity and its
+    # associated restored window. A restored target is rejected only when a
+    # retained observation already established that its equivalent graceful
+    # close leaves it in place. Restoration by itself is not evidence, so an
+    # ordinary graceful close is preserved until ineffectiveness is observed.
+    records=(req or {}).get("_exit_windows") or {}
+    if not records:return False
+    try:started=identity(pid)["started_us"]
+    except Exception:return False
+    for hwnd,record in records.items():
+        if handle is not None and hwnd!=handle:continue
+        if (record.get("pid")==pid and record.get("started_us")==started
+                and record.get("ineffective") is True):return True
+    return False
+
+
+def mark_exit_close_ineffective(req,pid,started_us,handle=None):
+    # Retain authoritative evidence that an equivalent graceful close was
+    # attempted for this exact process start and left the exit-coordinated
+    # target in place. Only this observed ineffectiveness authorizes rejecting a
+    # repeated equivalent close.
+    if req is None:return
+    for hwnd,record in (req.get("_exit_windows") or {}).items():
+        if handle is not None and hwnd!=handle:continue
+        if record.get("pid")==pid and record.get("started_us")==started_us:
+            record["ineffective"]=True
+
+
 @measured("system_action")
 def system_action(key,a,req=None):
     import psutil,ctypes
@@ -6335,7 +6364,9 @@ def system_action(key,a,req=None):
     if key=="process_close":
         import win32api,win32event,win32gui,win32process
         pid=a["pid"]
-        if req and req.get("_process_close_pending"):
+        if req and exit_coordinated_target(req,pid):
+            raise NativeActionRejected("process_close_ineffective")
+        if req and (req.get("_process_close_pending") or {}).get(f"{pid}:{a['started_us']}"):
             raise ValueError("Graceful close already attempted; use accessibility discovery or report the limitation")
         if pid<=4 or pid==os.getpid() or pid in {p.pid for p in psutil.Process().parents()}:
             raise PermissionError("Protected process")
@@ -6369,7 +6400,9 @@ def system_action(key,a,req=None):
                 if win32event.WaitForSingleObject(handle,200)==0:
                     time.sleep(.35)
                     return dict(closed=True,verified=True,pid=pid,windows=len(visible))
-            if req is not None:req["_process_close_pending"]=True
+            if req is not None:
+                req.setdefault("_process_close_pending",{})[f"{pid}:{a['started_us']}"]=True
+                mark_exit_close_ineffective(req,pid,a["started_us"])
             return dict(closed=False,pending=True,verified=False,requires_inspection=True,windows=len(visible))
         finally:
             handle.Close()
@@ -6491,12 +6524,17 @@ def system_action(key,a,req=None):
         binding=host.window_identity(h)
         if binding[1][0]!=a["pid"] or win32gui.GetWindowText(h)!=a["title"] or (req or {}).get("_approved_window_close")!=binding:
             raise ValueError("Changed window")
+        if exit_coordinated_target(req,binding[1][0],h):
+            raise NativeActionRejected("window_close_ineffective")
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):
             if not win32gui.IsWindow(h):
                 return dict(closed=True)
             time.sleep(.1)
+        try:closed_started=identity(binding[1][0])["started_us"]
+        except Exception:closed_started=None
+        mark_exit_close_ineffective(req,binding[1][0],closed_started,handle=h)
         return dict(closed=False,pending=True)
     raise ValueError("Operation")
 
@@ -6802,6 +6840,16 @@ def ui_action(key,a,req):
         if (fresh_binding!=binding or fresh["rect"]!=frame["rect"] or fresh["window_rect"]!=frame["window_rect"]
             or fresh["display_topology"]!=frame["displays"] or fresh["focus"]!=frame["focus"]):
             raise NativeExecutionError("frame_changed","input_prepare")
+    if key=="control_action":
+        restored_at=(req.get("_restored_windows") or {}).get(binding[0])
+        if restored_at is not None:
+            frame=req.get("_surface_observations",{}).get(a.get("frame"))
+            if (not frame or frame["binding"]!=binding or frame["captured_at"]<restored_at
+                or time.monotonic()-frame["captured_at"]>120):
+                raise NativeExecutionError("frame_changed","input_prepare")
+            record=(req.get("_uia_control_refs") or {}).get(a.get("ref"))
+            if record and record[2]==binding and record[5]<restored_at:
+                raise NativeExecutionError("frame_changed","input_prepare")
     if key=="window_capture":
         data=base64.b64decode(screenshot(target[0]),validate=True)
         host.check_identity(binding)
@@ -7617,6 +7665,13 @@ def native_call(key,a,req):
                 presentation["exit_pid"]=target[1]
                 presentation["restored_at"]=now
                 req.setdefault("_restored_windows",{})[target[0]]=now
+                try:exit_started=identity(target[1])["started_us"]
+                except Exception:exit_started=None
+                records=req.setdefault("_exit_windows",{})
+                previous=records.get(target[0]) or {}
+                ineffective=bool(previous.get("ineffective") or (exit_started is not None and
+                    (req.get("_process_close_pending") or {}).get(f"{target[1]}:{exit_started}")))
+                records[target[0]]=dict(pid=target[1],started_us=exit_started,handle=target[0],ineffective=ineffective)
                 receipt["restored_hidden"]=True
                 receipt["frame_required"]="surface_observe"
             if operation!="minimize" and state["association_verified"]:

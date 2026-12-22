@@ -508,3 +508,15 @@ frame check now requires the frame to have been captured at or after
 `restored_at` and the control ref to belong to that frame's `control_refs`, so a
 restored window cannot use a pre-restoration frame or a hidden-target ref even if
 the model ignores the guidance.
+
+Ineffective-repeat coordination: `window_present` records the restored window in
+`_exit_windows`, bound to the process start identity and the associated window
+(`pid`, `started_us`, `handle`). `window_close` on that exact window and
+`process_close` on that exact process now raise `window_close_ineffective` and
+`process_close_ineffective` before dispatch, but only where that target's
+ineffectiveness is established; every other window and process keeps its ordinary
+graceful close. The worker maps both to a recovery that offers the restored
+window's `control_list` for exit-control discovery (observing the restored surface
+first when visual) and counts repeats toward the existing no-progress stop. This
+rejects the demonstrated ineffective close/hide repeats without hardcoded labels
+or application-specific logic.
