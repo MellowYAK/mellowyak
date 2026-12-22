@@ -382,7 +382,12 @@ def _resolve_presentation_target(req,hint):
     if isinstance(hint,str) and hint.startswith("window:"):
         record=req.get("_observed_windows",{}).get(hint)
         if not record or time.monotonic()>record["expires"]:
-            raise rt.NativeExecutionError("observation_changed","focus_prepare")
+            rt.diagnostic(
+                "window_presentation_reference_unavailable",
+                stage="pre_action",
+                reason="missing" if not record else "expired"
+            )
+            raise rt.NativeActionRejected("observation_changed")
         binding=record["binding"]
         hwnd=binding[0]
         return (hwnd,win32process.GetWindowThreadProcessId(hwnd)[1],win32gui.GetWindowText(hwnd),
