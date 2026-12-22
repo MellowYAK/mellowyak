@@ -27,6 +27,11 @@ def emit(kind, text, token="",reason=None, outcome=None):
         for key in ("reviewEligible","riskEligible","riskAccepted"):
             frame[key]=outcome.get(key) is True
     if kind in TERMINAL_KINDS:
+        # Only a genuine uncertain state change is an unknown outcome. A read-only
+        # observation leaves no effect, so it must not raise the unknown warning.
+        # A failed inspection is not proof of safety, so it stays conservative.
+        try:frame["mutationUncertain"]=bool(rt.unresolved())
+        except Exception:frame["mutationUncertain"]=True
         rt.diagnostic("execution_terminal",reason=reason or {
             "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",
             "providerError":"execution_failed","error":"execution_failed","limit":"limit",
@@ -1725,6 +1730,11 @@ def observation_proof_options(observations, last_action):
                         options.append(dict(observation=row["id"],tool=row["tool"],ref=item["ref"]))
                         if len(options)>=16:break
                 if len(options)>=16:break
+            # A structured listing (for example list_windows) is cited with an
+            # exact excerpt from its result, so offer its observation id directly.
+            if isinstance(data.get("items"),list) and not data.get("frame"):
+                options.append(dict(observation=row["id"],tool=row["tool"],structured=True))
+                if len(options)>=16:break
             for item in data.get("items",[]):
                 if isinstance(item,dict) and isinstance(item.get("ref"),str) and (item.get("label") or item.get("value")):
                     options.append(dict(observation=row["id"],tool=row["tool"],ref=item["ref"],
@@ -2521,7 +2531,9 @@ def inventory_evidence(coverage,req,focus=None):
     budget=max(550,window_page_budget(req)*2//3)
     def identity(i):
         row=rows[i]
-        return [i,row.get("observation"),(row.get("app") or "")[:48],(row.get("title") or "")[:80],
+        # Tighter caps keep the compact list small enough to retain more observed
+        # identities within the unchanged budget. App and title remain citable.
+        return [i,row.get("observation"),(row.get("app") or "")[:40],(row.get("title") or "")[:60],
                 row.get("minimized"),row.get("visible"),row.get("foreground")]
     def omitted(selected):
         out=[]
@@ -2534,6 +2546,11 @@ def inventory_evidence(coverage,req,focus=None):
             truncated=coverage["truncated"],next_unseen=missing,observed_count=len(rows),
             observed=[identity(i) for i in sorted(selected)],
             omitted_ranges=omitted(selected),truncated_rows=len(rows)-len(selected))
+        # A bounded, meaningful retrieval pointer: the first omitted row index,
+        # which is also a list_windows offset. Coverage is not model-visible
+        # evidence, so omitted rows are named rather than implied delivered.
+        if result["omitted_ranges"]:
+            result["next_omitted"]=result["omitted_ranges"][0][0]
         # Bound omission metadata even for fragmented coverage. A compressed span
         # is a superset of the omitted rows and is marked approximate, so omitted
         # evidence is never reported as delivered.
@@ -2948,7 +2965,7 @@ def run_tools(req,choice):
     rules+=""" list_windows accepts optional offset (default 0) and limit (default 30, max 200) and returns {items,total,offset,limit,has_more,next_offset}. If has_more is true and the answer requires rows beyond the current page, call list_windows with offset=next_offset before answering. Never guess a window's identity from a partial listing. When you have the correct row, pass its exact target field to target_window_observe, never a title, app name, or numeric handle."""
     if direct:
         rules=""" Operate the requested application using the current scoped window image and available accessibility controls. Find and open the requested app when needed. Use the returned window target and inspect surface_observe. Its frame binds the image and control refs to the window. For a listed control use control_action with target, frame, ref and one of its advertised actions. For visual input use surface_input with target, frame, coordinate_space vision_image and pixel coordinates in the displayed image. Supported operations include move, move_relative, click, double, right, middle, press (bounded hold with automatic release), drag, scroll, scroll_horizontal, keys and text. Drag accepts ordered [x,y] points for a continuous path. Use keys for chords and text for Unicode. Window selection and presentation use observed window identities. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window. Inspect the result after each action. Complete only when the actual requested outcome is observed. Preserve unrelated windows and do not repeat uncertain mutations. Respect permissions and cancellation. Answer in the user's language."""
-    rules+=""" For read-only recognition, answer from observed state without focusing or changing windows. list_windows pages share a snapshot. inventory_evidence.observed is a cumulative compact list of [index,observation,app,title,minimized,visible,foreground] for observed rows, so rows from earlier pages stay listed as later pages arrive; cite the observation field as evidence for a read-only answer. These entries are read-only identities, not window targets; to act on a window obtain its target from a fresh list_windows row. Use next_unseen for rows not yet observed. omitted_ranges lists observed rows left out of this projection by the context budget (approximate when omitted_ranges_exact is false); request such a range only when its evidence is required. Do not repeat fully visible ranges. When next_unseen is null, answer from the observed identities or explain the specific limitation. Inventory coverage alone does not establish the goal. Refresh only after an observed change."""
+    rules+=""" Decide the kind of task before acting. For a read-only question about current state (which windows, applications, files or similar are present) that the observations already in context establish, answer directly as a final result and do not inspect, focus, activate, capture or otherwise change any window, and do not request post-action verification. Submit that answer as {"text":...,"status":"complete","evidence":["<observation id>"],"verification":{"observation":"<same id>","excerpt":"<exact text from that observation result>"}}; the excerpt is a literal substring of the observation result, for example a window title from list_windows. Collect more evidence only when the observations in context are insufficient: use list_windows with offset=next_offset for unseen rows, or request a specific omitted range. A state-changing action is different: perform it only when the user asked for a change, and verify its requested postcondition through a fresh observation. list_windows pages share a snapshot; inventory_evidence.observed is the cumulative compact list [index,observation,app,title,minimized,visible,foreground] of observed rows, so rows from earlier pages stay listed as later pages arrive, and its observation field is citable evidence. These entries are read-only identities, not window targets; to act on a window obtain its target from a fresh list_windows row. omitted_ranges lists observed rows left out of this projection by the context budget (next_omitted is the first such list_windows offset; approximate when omitted_ranges_exact is false); request such a range with list_windows only when its evidence is required. Do not repeat fully visible ranges. Inventory coverage alone does not establish the goal. Refresh only after an observed change."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
@@ -3123,7 +3140,7 @@ def run_tools(req,choice):
                             rejected_verification=dict(evidence_valid=bool(valid_evidence),reference_valid=bool(quote_ok),
                                                        pending=bool(req.get("_verify_next")),launch_identity_valid=launch_ok))
                         repair_instruction=(" The completion claim lacks sufficient evidence. Cite a fresh delivered scoped image with visual:true and a concrete postcondition, or choose a relevant observation. Never replay uncertain input."
-                            if direct else ' The completion claim lacks sufficient evidence. Choose an item from verification_options that establishes the goal. For a visual item use verification {"observation":"<id>","visual":true}. For a control item use {"observation":"<id>","ref":"<ref>"}. Otherwise choose a distinct relevant observation or authorized action. Never replay uncertain input.')
+                            if direct else ' The completion claim lacks sufficient evidence. Cite an observation that already establishes the goal: for a structured or listing observation such as list_windows use verification {"observation":"<id>","excerpt":"<exact text from that result>"}; for a visual item use {"observation":"<id>","visual":true}; for a control item use {"observation":"<id>","ref":"<ref>"}; verification_options lists some accepted references. A read-only question needs no new inspection. Never replay uncertain input.')
                         retry=agent_json(req,follow+repair_instruction,repair_packet,next_valid,stream_validate=stream_next)
                         candidate=retry.get("name")
                         if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):
@@ -3496,6 +3513,19 @@ def run_tools(req,choice):
                 if count==2 and binding:
                     target=recovery["next_observation"]["arguments"].get("target")
                     if target:recovery["next_observation"]=dict(name="yak.control_list",arguments={"target":target,"limit":20})
+            if recovery and recovery.get("status") in ("target_unavailable","observation_changed"):
+                # A target-bound operation whose reference is not a resolved observed
+                # identity binding is rejected before any effect. The same invalid
+                # reference is not retried indefinitely; recovery already names how to
+                # obtain a valid target, and no other window is substituted.
+                key=(recovery["status"],str(call["arguments"].get("target")))
+                count=reference_failures.get(key,0)+1
+                reference_failures[key]=count
+                rt.diagnostic("reference_recovery",tool=name,category=recovery["status"],
+                              recovery_attempt=count)
+                if count>=3:
+                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    return
             if recovery and recovery.get("status") in ("launch_already_attempted","use_window_close"):
                 key=(name,recovery["status"],len(progress_signatures))
                 count=reference_failures.get(key,0)+1

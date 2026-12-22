@@ -66,6 +66,7 @@ sealed partial class Yak : Window {
     bool coreReady,terminalActive;
     SpeechRecognitionEngine speech;
     bool approved, openingMic;
+    bool mutationUncertain=true;
     string pending;
     readonly CheckBox readOnlyMode = new CheckBox { Content=L("ui.read_only"), Margin=new Thickness(5) };
     readonly ListBox activity = new ListBox { MaxHeight=82, BorderThickness=new Thickness(0), Background=Brushes.Transparent };
@@ -790,7 +791,7 @@ sealed partial class Yak : Window {
         }
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndPlanning();HostLog("finish_"+next.ToString());
-        if(approved && next!=Mood.Happy){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
+        if(approved && next!=Mood.Happy && mutationUncertain){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
         // Halt and failure already carry a specific terminal message. Leave
         // the pending block for the status handler below to display it.
         if(next!=Mood.Halt && next!=Mood.Sigh)EndChat(null);
@@ -833,7 +834,7 @@ sealed partial class Yak : Window {
         var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
-    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} }
+    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
         Silence();
@@ -896,7 +897,7 @@ sealed partial class Yak : Window {
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         if(mode=="chat" || mode=="task" || mode=="review")ShowTools(false);
-        lastObservation="";attemptedTool=false;workerPhase="start"; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
+        lastObservation="";attemptedTool=false;workerPhase="start";mutationUncertain=true; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
             runTag=Guid.NewGuid().ToString("N");HostLog("start");
@@ -909,7 +910,7 @@ sealed partial class Yak : Window {
                 if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
-                    workerPhase=ev.kind;HostLog("received");
+                    workerPhase=ev.kind;if(ev.mutationUncertain.HasValue)mutationUncertain=ev.mutationUncertain.Value;HostLog("received");
                 }
                 if(ev.kind!="planning" && ev.kind!="usage")EndPlanning();
                 switch(ev.kind) {
