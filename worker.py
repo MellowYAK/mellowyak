@@ -3927,6 +3927,24 @@ def run_tools(req,choice):
                     process_stamp=binding[1][1],window_class=binding[2]))
             else:
                 closure_checks[call["arguments"]["handle"]]=dict(action=index+1,identity={"unbound":True})
+            if (
+                receipt.get("closed") is False
+                and receipt.get("pending") is True
+                and receipt.get("outcome") == "window_close_ineffective"
+            ):
+                obs["result"] = json.dumps({
+                    "original_result": obs["result"],
+                    "application_exit_confirmed": False,
+                    "instruction": (
+                        "The window-close operation was dispatched, "
+                        "but the original application process remains running. "
+                        "Do not repeat the ineffective close operation. "
+                        "Inspect the original process and its current windows, "
+                        "obtain a fresh observation of an available target, "
+                        "and discover an alternative graceful application-exit "
+                        "control. Verify exit of the original process."
+                    )
+                }, ensure_ascii=False)
         if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and not failed and receipt.get("target_destroyed") is True:
             binding=(req.get("_closed_window_bindings") or {}).get(receipt.get("hwnd"))
             if binding:
@@ -4262,7 +4280,11 @@ def run_tools(req,choice):
                 check=("yak.target_window_observe",{"target":"foreground"})
                 a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
             elif name=="yak.window_close":
-                check=("yak.window_status",{"handle":a["handle"]})
+                receipt=req.get("_native_receipt") or {}
+                if receipt.get("closed") is False and receipt.get("pending") is True and receipt.get("outcome")=="window_close_ineffective":
+                    check=None
+                else:
+                    check=("yak.window_status",{"handle":a["handle"]})
             elif name=="yak.control_action" and direct:
                 check=("yak.surface_observe",dict(target=a["target"]))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (

@@ -6530,7 +6530,63 @@ def system_action(key,a,req=None):
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):
             if not win32gui.IsWindow(h):
-                return dict(closed=True)
+                # WM_CLOSE has already been dispatched. An ordinary window
+                # closure is unchanged. An explicitly exit-coordinated target,
+                # which was restored for an equivalent graceful close, must end
+                # its exact original process rather than merely its window, so
+                # its application exit is verified against the retained exit
+                # record. A missing or mismatched identity cannot confirm that
+                # exit and stays unconfirmed.
+                record=((req or {}).get("_exit_windows") or {}).get(h)
+                if record is None:
+                    return dict(closed=True)
+                import win32api,win32event
+                if record.get("pid")!=binding[1][0] or record.get("started_us") is None:
+                    return dict(closed=False,pending=True)
+                try:handle=win32api.OpenProcess(0x100000|0x1000,False,binding[1][0])
+                except Exception:
+                    return dict(closed=False,pending=True)
+                try:
+                    # The open handle pins the process object, so verify its
+                    # creation identity is the exact original before waiting; a
+                    # recycled pid must not be mistaken for the target.
+                    try:
+                        import ctypes
+                        from ctypes import wintypes
+                        created=wintypes.FILETIME()
+                        exited_ft=wintypes.FILETIME()
+                        kernel=wintypes.FILETIME()
+                        user=wintypes.FILETIME()
+                        get_times=ctypes.windll.kernel32.GetProcessTimes
+                        get_times.argtypes=(wintypes.HANDLE,ctypes.POINTER(wintypes.FILETIME),ctypes.POINTER(wintypes.FILETIME),ctypes.POINTER(wintypes.FILETIME),ctypes.POINTER(wintypes.FILETIME))
+                        get_times.restype=wintypes.BOOL
+                        if get_times(wintypes.HANDLE(int(handle)),ctypes.byref(created),ctypes.byref(exited_ft),ctypes.byref(kernel),ctypes.byref(user)):
+                            created_100ns=(created.dwHighDateTime<<32)|created.dwLowDateTime
+                            closed_started=round((created_100ns/10000000.0-11644473600.0)*1000000)
+                        else:closed_started=None
+                    except Exception:closed_started=None
+                    if closed_started!=record.get("started_us"):
+                        return dict(closed=False,pending=True)
+                    wait_result = win32event.WaitForSingleObject(handle, 0)
+                    deadline = time.monotonic() + 8
+                    while (
+                        wait_result == 258
+                        and time.monotonic() < deadline
+                    ):
+                        check_cancellation()
+                        wait_result = win32event.WaitForSingleObject(handle, 200)
+                    if wait_result not in (0, 258):
+                        return dict(closed=False, pending=True)
+                    exited = wait_result == 0
+                finally:
+                    handle.Close()
+                if exited:
+                    return dict(closed=True)
+                # The exact original process survived the bounded verification.
+                # Retain that evidence and leave recovery to the existing
+                # exit-coordinated path instead of reporting application exit.
+                mark_exit_close_ineffective(req,binding[1][0],closed_started,handle=h)
+                return dict(closed=False,pending=True,outcome="window_close_ineffective")
             time.sleep(.1)
         try:closed_started=identity(binding[1][0])["started_us"]
         except Exception:closed_started=None
