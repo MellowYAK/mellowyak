@@ -84,3 +84,7 @@ underway.
 
 The supervisor accepted Detection 02 on the unchanged tested build. Multiple-instance and absent-application detection remain pending.
 
+## Detection 03 — absent application — PASS (accepted)
+
+On build `cbaa455e576e1c847b452fdd2fceb3b63d7afb0a`, “Is Notepad++ currently running?” correctly returned no. Independent observation confirmed no Notepad++ process. Yak distinguished Windows Notepad and made no changes. The task took 26.797 seconds. Repeated window inventory calls added overhead. The supervisor accepted the focused result.
+
