@@ -1604,10 +1604,39 @@ def structured_object(raw):
     import re
     raw=raw.strip()
     fenced=re.fullmatch(r"```(?:json)?\s*(.*?)\s*```",raw,re.S|re.I)
-    obj=json.loads(fenced[1] if fenced else raw)
+    text=fenced[1] if fenced else raw
+    try:
+        obj=json.loads(text)
+    except json.JSONDecodeError:
+        # Tolerate surrounding prose: parse the last balanced top-level object.
+        obj=last_json_object(text)
     if not isinstance(obj,dict):
         raise ValueError("Expected object")
     return obj
+
+
+def last_json_object(text):
+    # String-aware scan for balanced {..} spans; parse the last one that is an object.
+    spans=[];depth=0;start=None;in_string=False;escaped=False
+    for i,ch in enumerate(text):
+        if in_string:
+            if escaped:escaped=False
+            elif ch=="\\":escaped=True
+            elif ch=='"':in_string=False
+            continue
+        if ch=='"':in_string=True
+        elif ch=="{":
+            if depth==0:start=i
+            depth+=1
+        elif ch=="}":
+            if depth>0:
+                depth-=1
+                if depth==0 and start is not None:spans.append((start,i+1))
+    for a,b in reversed(spans):
+        try:value=json.loads(text[a:b])
+        except json.JSONDecodeError:continue
+        if isinstance(value,dict):return value
+    raise ValueError("Expected object")
 
 
 class AssessmentCallLimit(rt.PlanningExpired):

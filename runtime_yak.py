@@ -7158,25 +7158,11 @@ def start_menu_apps(name):
                                                display_name=link.stem,match_evidence="start_menu_shortcut")
     return list(results.values())
 
-def _exe_names(path):
-    values=[]
-    try:
-        import win32api
-        translations=win32api.GetFileVersionInfo(str(path),"\\VarFileInfo\\Translation")
-        lang,codepage=translations[0]
-        for key in ("FileDescription","ProductName"):
-            try:
-                value=win32api.GetFileVersionInfo(str(path),r"\StringFileInfo\%04x%04x\%s"%(lang,codepage,key))
-                if value:values.append(value)
-            except Exception:pass
-    except Exception:pass
-    return values
-
 def portable_apps(name):
     # Portable executables are not registered in App Paths, the Start Menu or the
     # packaged catalog. Search the fixed drive roots for an executable whose file
-    # name or version description matches the requested name. Bounded, name-based,
-    # never app-specific.
+    # name or containing folder name matches the requested name. Bounded, cheap and
+    # name-based, never app-specific.
     import re
     def norm(value):
         return re.sub(r"[^0-9a-z]+","",str(value).casefold())
@@ -7185,25 +7171,26 @@ def portable_apps(name):
     skip={"$recycle.bin","system volume information","windows","programdata","node_modules",
           ".git",".svn","__pycache__","winsxs"}
     results={}
-    deadline=time.monotonic()+8.0
+    deadline=time.monotonic()+12.0
     visited=0
     for drive in "DEFGHC":
         root=Path(drive+":\\")
         if not root.is_dir():continue
         stack=[(root,0)]
         while stack:
-            if time.monotonic()>deadline or visited>20000 or len(results)>=8:return list(results.values())
+            if time.monotonic()>deadline or visited>40000 or len(results)>=8:return list(results.values())
             folder,depth=stack.pop()
             visited+=1
             try:entries=list(folder.iterdir())
             except OSError:continue
+            folder_match=norm(folder.name)==wanted
             for entry in entries:
                 try:
                     if entry.is_dir():
                         if depth<4 and entry.name.casefold() not in skip and not entry.name.startswith("."):
                             stack.append((entry,depth+1))
                     elif entry.suffix.casefold()==".exe":
-                        if norm(entry.stem)==wanted or any(norm(value)==wanted for value in _exe_names(entry)):
+                        if norm(entry.stem)==wanted or folder_match:
                             path=native_path(entry)
                             results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=file_digest(path),
                                                               display_name=entry.stem,match_evidence="filesystem_name")
