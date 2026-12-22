@@ -430,3 +430,20 @@ registry or security change, no permanent administrator requirement, no new
 dependency and no manual setup. It uses the existing packaged `pywinauto`,
 `comtypes` and `pywin32` components already shipped in the application payload.
 Physical verification on PID 39880 remains pending.
+
+Action-selection correction on 4634506: the physical request reached hidden UIA
+controls but selected the Button `Close` invoke, which is equivalent to a failed
+window close; the review was declined. `control_list` now marks a Button whose
+native nonclient hit test resolves to the close area with `window_close: true`
+and removes its `invoke` action, and marks MenuBar/MenuItem rows with `menu:
+true`. Guidance now states that a `window_close` control only closes or hides
+the window, is not application exit, and must not be repeated; after a
+close/hide that does not end the process, the model must discover menu
+containers, expand them with `control_action`, run a fresh `control_list`, and
+invoke the discovered application exit control only with evidence. Completion
+still requires `process_list` total 0; if no exit control is available the model
+reports a truthful limitation. `guard_implicit_close` also honors the
+`window_close` evidence. No application names, window classes or menu labels are
+hardcoded; no forced termination, repeated ineffective close, new tool,
+dependency or Windows settings change. Physical verification on PID 39880
+remains pending.

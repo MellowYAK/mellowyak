@@ -6766,6 +6766,7 @@ def window_close_effect(binding,point=None):
 
 def guard_implicit_close(binding,req,point=None,keys=None,row=None):
     close=window_close_effect(binding,point) if point else False
+    close=close or bool(row and row.get("window_close"))
     close=close or bool(keys and [str(k).lower() for k in keys] in (["alt","f4"],["f4","alt"]))
     active=any(l.get("binding")==binding for l in (req or {}).get("_launch_targets",[]))
     if close:
@@ -6837,6 +6838,12 @@ def ui_action(key,a,req):
                           "Button":["invoke"],"Hyperlink":["invoke"],"MenuItem":["invoke","expand","collapse"],
                           "TabItem":["select"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
+                if role=="Button" and meta.get("bounds_screen"):
+                    b=meta["bounds_screen"]
+                    if window_close_effect(binding,((b[0]+b[2])//2,(b[1]+b[3])//2)):
+                        actions=[op for op in actions if op!="invoke"]
+                        meta=dict(meta,window_close=True)
+                if role in ("MenuBar","MenuItem"):meta=dict(meta,menu=True)
                 try:focused=bool(item.element_info.element.CurrentHasKeyboardFocus)
                 except Exception:focused=False
                 editable=None
@@ -6888,7 +6895,7 @@ def ui_action(key,a,req):
             rows=[row for row in rows if any(query in str(row.get(field,"")).casefold()
                                              for field in ("label","automationId","role"))]
         else:
-            rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or
+            rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
                   row.get("focused") and row["role"] in ("Edit","Document"))
                   and (row.get("parent") or {}).get("automationId")!="TitleBar"]
         if a.get("_surface_rect"):
@@ -6904,6 +6911,8 @@ def ui_action(key,a,req):
         # concise, actionable references, with optional properties only when useful.
         def compact(row):
             out={k:row[k] for k in ("ref","role","label","actions")}
+            if row.get("window_close"):out["window_close"]=True
+            if row.get("menu"):out["menu"]=True
             if row.get("unknown_actions"):out["unknown_actions"]=row["unknown_actions"]
             if row.get("automationId"):out["automationId"]=row["automationId"]
             if row.get("value") not in ("",None):out["value"]=row["value"]
