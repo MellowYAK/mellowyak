@@ -500,6 +500,7 @@ def db():
     CREATE TABLE IF NOT EXISTS effects(id TEXT PRIMARY KEY, stamp INTEGER, action TEXT, status TEXT);
     CREATE TABLE IF NOT EXISTS risk_acceptances(effect_id TEXT PRIMARY KEY, accepted_at REAL NOT NULL, revoked_at REAL, operator TEXT NOT NULL, scope TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS risk_audit(id INTEGER PRIMARY KEY, effect_id TEXT NOT NULL, event TEXT NOT NULL, stamp REAL NOT NULL, operator TEXT NOT NULL, scope TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS operation_authorizations(id INTEGER PRIMARY KEY, effect_id TEXT, tool TEXT NOT NULL, arguments_hash TEXT NOT NULL, arguments TEXT NOT NULL, operator TEXT NOT NULL, task TEXT, session TEXT, created_at REAL NOT NULL, expires_at REAL, consumed_at REAL, consumed_task TEXT, effect_set TEXT, state TEXT NOT NULL DEFAULT 'pending', execution TEXT);
     CREATE TABLE IF NOT EXISTS patterns(scope TEXT,goal TEXT,steps TEXT,uses INTEGER,PRIMARY KEY(scope,goal));
     CREATE TABLE IF NOT EXISTS routines(goal TEXT PRIMARY KEY, steps TEXT, uses INTEGER);
     CREATE TABLE IF NOT EXISTS skill_candidates(id TEXT PRIMARY KEY,recipe TEXT,uses INTEGER,stamp INTEGER);
@@ -1672,7 +1673,17 @@ def blocking_effect_scopes(c):
     return c.execute("SELECT e.scope FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL").fetchall()
 
 def effect_block_reason(name,args,req=None):
+    # A historical target identity does not establish an effect's scope, so
+    # independence must never be inferred from it (a recovered or different
+    # application is not proof of independent effects). An unresolved effect
+    # whose scope is not provably classified therefore blocks every
+    # non-observation operation until it is resolved or the owner explicitly
+    # accepts the risk. Pending input remains a global block.
     if pending_input_markers():return "pending_input_markers"
+    # A single-use authorization bound to exactly this operation permits one
+    # execution despite the unresolved effect. Pending input is never bypassed,
+    # and once consumed the authorization no longer applies.
+    if pending_operation_authorization(name,args,task_id,conversation_id(req) if req else None):return None
     with db() as c:
         rows=blocking_effect_scopes(c)
     if not rows or is_observation(name):return None
@@ -1688,22 +1699,114 @@ def effect_block_reason(name,args,req=None):
 def effect_access_allowed(name,args,req=None):
     return effect_block_reason(name,args,req) is None
 
+def operation_arguments_hash(name,args):
+    """Bind an authorization to the exact tool and parameters."""
+    try:payload=json.dumps(args,sort_keys=True,ensure_ascii=False,default=str)
+    except (TypeError,ValueError):payload=repr(args)
+    return hashlib.sha256((str(name)+"\n"+payload).encode("utf-8")).hexdigest()
+
+def blocking_effect_set():
+    """The set of unresolved blocking effect ids an approval is bound to."""
+    with db() as c:
+        rows=c.execute("SELECT e.id FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL ORDER BY e.id").fetchall()
+    return tuple(row[0] for row in rows)
+
+def operation_authorization_audit(auth_id,effect_id,event,detail):
+    """Record one authorization lifecycle event in the existing audit table under a stable identity."""
+    payload=dict(detail or {})
+    payload["auth_id"]=auth_id
+    try:scope=json.dumps(payload,ensure_ascii=False,default=str)
+    except (TypeError,ValueError):scope="authorization"
+    with db() as c:
+        c.execute("INSERT INTO risk_audit(effect_id,event,stamp,operator,scope) VALUES(?,?,?,?,?)",
+                  (effect_id or "",event,time.time(),"",scope))
+    diagnostic("operation_authorization",event=event,auth_id=auth_id,effect_id=effect_id or "")
+
+def pending_operation_authorization(name,args,task=None,session=None):
+    """A pending authorization for exactly this operation, task, session and still-unresolved effect."""
+    if not name or not isinstance(args,dict):return None
+    digest=operation_arguments_hash(name,args)
+    now=time.time()
+    with db() as c:
+        return c.execute("""SELECT a.id FROM operation_authorizations a JOIN effects e ON e.id=a.effect_id
+            WHERE a.tool=? AND a.arguments_hash=? AND a.state='pending' AND a.task IS ? AND a.session IS ?
+              AND (a.expires_at IS NULL OR a.expires_at>?) AND e.status='unknown'
+            ORDER BY a.id DESC LIMIT 1""",(name,digest,task,session,now)).fetchone()
+
+def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600):
+    """Record a single-use authorization bound to task, session, exact parameters and the reviewed effect set."""
+    digest=operation_arguments_hash(name,args)
+    try:payload=json.dumps(args,ensure_ascii=False,default=str)
+    except (TypeError,ValueError):payload=repr(args)
+    now=time.time()
+    with db() as c:
+        cur=c.execute("INSERT INTO operation_authorizations(effect_id,tool,arguments_hash,arguments,operator,task,session,created_at,expires_at,effect_set,state) VALUES(?,?,?,?,?,?,?,?,?,?,'pending')",
+                  (effect_id or "",name,digest,payload,operator,task,session,now,now+ttl,json.dumps(list(effect_set or []))))
+        auth_id=cur.lastrowid
+    operation_authorization_audit(auth_id,effect_id,"authorized",{"tool":name,"arguments_hash":digest,"task":task,"session":session,"effect_set":list(effect_set or [])})
+    return auth_id
+
+def record_operation_rejection(effect_id,name,args,task,session):
+    """Record an explicit rejection; no authorization exists, so nothing can dispatch."""
+    operation_authorization_audit(None,effect_id,"rejected",{"tool":name,"task":task,"session":session})
+
+def consume_operation_authorization(name,args,task,session,token):
+    """Atomically validate (args, task, session, expiry, reviewed effect set) and consume exactly once."""
+    if not name or not isinstance(args,dict):return None
+    digest=operation_arguments_hash(name,args)
+    now=time.time()
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        current=tuple(sorted(row[0] for row in c.execute("SELECT e.id FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL ORDER BY e.id").fetchall()))
+        rows=c.execute("SELECT id,effect_id,effect_set FROM operation_authorizations WHERE tool=? AND arguments_hash=? AND state='pending' AND task IS ? AND session IS ? AND (expires_at IS NULL OR expires_at>?)",
+                       (name,digest,task,session,now)).fetchall()
+        row=next((r for r in rows if tuple(json.loads(r[2] or "[]"))==current),None)
+        if not row:return None
+        changed=c.execute("UPDATE operation_authorizations SET state='consumed',consumed_at=?,consumed_task=?,execution=? WHERE id=? AND state='pending'",
+                          (now,task,token,row[0])).rowcount
+    if not changed:return None
+    operation_authorization_audit(row[0],row[1],"consumed",{"tool":name,"task":task,"session":session})
+    return (row[0],row[1])
+
+def expire_operation_authorizations(task=None,session=None,reason="expired"):
+    """Expire pending authorizations on cancellation, abandonment or session end."""
+    clauses=[];params=[]
+    if task is not None:clauses.append("task IS ?");params.append(task)
+    if session is not None:clauses.append("session IS ?");params.append(session)
+    if not clauses:return 0
+    where="("+" OR ".join(clauses)+")"
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        rows=c.execute("SELECT id,effect_id,tool FROM operation_authorizations WHERE state='pending' AND "+where,params).fetchall()
+        if rows:
+            c.execute("UPDATE operation_authorizations SET state='expired',consumed_at=? WHERE state='pending' AND "+where,[time.time()]+params)
+    for _id,effect_id,tool in rows:
+        operation_authorization_audit(_id,effect_id,"expired",{"tool":tool,"reason":reason,"task":task,"session":session})
+    return len(rows)
+
 @measured("log_effect")
-def log_effect(key,action,status,scope=None):
+def log_effect(key,action,status,scope=None,authorized=False):
     diagnostic("effect",action=action,status=status)
     if status=="unknown" and pending_input_markers():
         raise RuntimeError("Input cleanup requires review")
+    outcome=None
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if status=="unknown":
             existing=blocking_effect_scopes(c)
-            if existing and not all(disjoint_effect_scope(scope,r[0]) for r in existing):raise RuntimeError()
+            # An authorized single-use operation is registered even though an
+            # unresolved effect exists; every other registration stays guarded.
+            if existing and not authorized and not all(disjoint_effect_scope(scope,r[0]) for r in existing):raise RuntimeError()
             step=c.execute("SELECT COALESCE(MAX(step),0)+1 FROM effects WHERE task=?",(task_id,)).fetchone()[0]
             c.execute("INSERT INTO effects(id,stamp,action,status,task,step,scope) VALUES(?,?,?,?,?,?,?)",
                       (key,int(time.time()),action,status,task_id,step,scope))
         else:
             changed=c.execute("UPDATE effects SET status=? WHERE id=? AND task=? AND status='unknown'",(status,key,task_id)).rowcount
+            if changed:
+                outcome=c.execute("SELECT id,effect_id FROM operation_authorizations WHERE execution=? AND consumed_task=?",(key,task_id)).fetchone()
         c.execute("DELETE FROM effects WHERE status!='unknown' AND rowid NOT IN (SELECT rowid FROM effects ORDER BY rowid DESC LIMIT 100)")
+    # Audited after the write transaction so no nested connection is opened.
+    if outcome:operation_authorization_audit(outcome[0],outcome[1],"outcome",{"status":status,"effect":key})
     return 1 if status=="unknown" else changed
 
 scope='legacy'
@@ -4278,7 +4381,10 @@ def check_cancellation():
         kernel=ctypes.windll.kernel32
         kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32]
         if kernel.WaitForSingleObject(_cancel_handle,0)==0:_cancel_requested.set()
-    if _cancel_requested.is_set():raise InterruptedError("Cancellation requested")
+    if _cancel_requested.is_set():
+        try:expire_operation_authorizations(task_id,None,"cancelled")
+        except Exception:pass
+        raise InterruptedError("Cancellation requested")
 
 def validate_keyboard_focus(hwnd):
     """Require the foreground window's GUI thread to own the focused child."""
@@ -9653,8 +9759,10 @@ def mcp(req,method,params,emit,read):
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        log_effect(token,"MCP","unknown",effect_scope(name,args,req))
+        consumed=consume_operation_authorization(name,args,task_id,conversation_id(req),token)
+        log_effect(token,"MCP","unknown",effect_scope(name,args,req),authorized=bool(consumed))
         emit("dispatch",tr("action.MCP"))
+        if consumed:operation_authorization_audit(consumed[0],consumed[1],"dispatched",{"tool":name,"effect":token})
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
     elif name=="yak.skill_learn":

@@ -33,6 +33,9 @@ def emit(kind, text, token="",reason=None, outcome=None):
         # A failed inspection is not proof of safety, so it stays conservative.
         try:frame["mutationUncertain"]=bool(rt.unresolved(rt.task_id))
         except Exception:frame["mutationUncertain"]=True
+        # Any authorization left pending at the end of the task is abandoned.
+        try:rt.expire_operation_authorizations(rt.task_id,None,"task_end")
+        except Exception:pass
         rt.diagnostic("execution_terminal",reason=reason or {
             "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",
             "providerError":"execution_failed","error":"execution_failed","limit":"limit",
@@ -3486,6 +3489,26 @@ def run_tools(req,choice):
         try:
             rt.check_cancellation()
             if req.get("_core"):emit("runningTool",rt.tr("speed.run",name))
+            block_reason=rt.effect_block_reason(name,call["arguments"],req)
+            if block_reason and block_reason!="pending_input_markers" and not rt.pending_operation_authorization(name,call["arguments"],rt.task_id,rt.conversation_id(req)):
+                # Offer a single-use authorization for exactly this operation, bound
+                # to this task, session, parameters and the reviewed blocking effect
+                # set (captured before the dialog). It runs once and then protection
+                # is restored. Pending input and observations are never affected, and
+                # all parameters are shown.
+                effect_set=rt.blocking_effect_set()
+                authorize_token="authorize:"+uuid.uuid4().hex
+                detail=name+"\n"+json.dumps(call["arguments"],ensure_ascii=False,indent=2)
+                emit("commandReview",rt.tr("agent.one_time_authorization")+"\n"+detail,authorize_token)
+                try:authorized=read()=={"approve":authorize_token}
+                except Exception:authorized=False
+                rows=rt.unresolved()
+                effect_id=rows[0][0] if rows else ""
+                import getpass
+                if authorized:
+                    rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set)
+                else:
+                    rt.record_operation_rejection(effect_id,name,call["arguments"],rt.task_id,rt.conversation_id(req))
             result=rt.mcp(req,"call",call,emit,read)
         except Exception as exc:
             rt.check_cancellation()
