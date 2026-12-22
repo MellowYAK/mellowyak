@@ -262,7 +262,11 @@ built application and the single physical read-only Yak check remain pending.
 
 On build `cbaa455e576e1c847b452fdd2fceb3b63d7afb0a`, the request “Is Windows Search running in the background?” returned a correct running report. Independent observation found WSearch running with SearchIndexer PID 10820 and SearchHost PID 24056, both without a main window. No service or window was modified. The supervisor accepted this focused check. See `SUCCESS_LOG.md` for the executable hash and usage.
 
-## Detection 04 — PID-filtered read-only inventory (source correction; physical check pending)
+## Detection 04 — PID-filtered read-only inventory — PASS (accepted)
+
+Accepted build commit: `d00e14978570d8bcacade27bcb6a80322867e6f4` (`d00e149`).
+The supervisor accepted Detection 04 without changing the frozen detection
+behavior.
 
 Two Character Map windows existed, one minimized. Two sanitized failed traces
 showed that `list_windows` supplied reliable handles, targets, process identities
@@ -282,16 +286,29 @@ observed PIDs and prohibits focus, activation, observation or capture for a
 read-only count or minimized-state answer. Target retention at
 `worker.py:2609-2614` is preserved.
 
-Deferred confirmed defect, intentionally not changed: a rejected, undispatched
-`window_focus` ended as terminal `InterruptedError`. The approval audit recorded
-`auth_event=rejected`; `effect_access_blocked` recorded `dispatch_attempted=false`
-and `native_executed=false`, and no dispatch occurred. The worker exception path
-calls `check_cancellation()` at `worker.py:3592`; cancellation raises
-`InterruptedError` at `runtime_yak.py:4384-4387` before the
+Deferred outcome defect, now corrected in a separate assignment: a rejected,
+undispatched `window_focus` previously ended as terminal `InterruptedError`. The
+approval audit recorded `auth_event=rejected`; `effect_access_blocked` recorded
+`dispatch_attempted=false` and `native_executed=false`, and no dispatch occurred.
+The worker exception path called `check_cancellation()` at the old
+`worker.py:3592`; cancellation raised `InterruptedError` at
+`runtime_yak.py:4384-4387` before the
 `NativeActionRejected`/`unresolved_effect` handling at `runtime_yak.py:9632-9643`
-can return a blocked result. The outer handler then emits a terminal error at
-`worker.py:4676-4680`. The effect outcome is known not to have executed; only the
-task outcome became unknown. This outcome-handling defect remains deferred.
+could return a blocked result, and the outer handler emitted a terminal error at
+`worker.py:4676-4680`.
+
+The separate correction adds a general not-dispatched outcome path at
+`worker.py:24` and `worker.py:3579-3622`. Explicit decline before dispatch now
+reports `declined_before_dispatch` and returns without calling the dispatcher;
+cancellation with no effect from this run reports `cancelled_before_execution`; a
+confirmed dispatched result is unchanged; a genuinely unknown effect keeps the
+existing unknown-effect path. Neither new outcome creates an unknown-effect
+record, and earlier unresolved effects and pending-input markers are retained in
+the reported outcome. The core terminal handler at `worker.py:4755-4759` now
+preserves an already-emitted terminal outcome when a late cancellation exception
+arrives, instead of replacing it with an error. The decline no longer becomes a
+terminal `InterruptedError`. Physical verification of this separate correction
+remains pending.
 
 ## Status
 

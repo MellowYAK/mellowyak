@@ -21,6 +21,17 @@ sys.stdout.reconfigure(encoding="utf-8")
 terminal_buffer=None
 TERMINAL_KINDS={"answer","utility","providerError","error","dependency","blocked","launch","chooseWindow","unknown","changed","repeat","readonly","limit","catalogError"}
 
+def emit_not_dispatched(status,reason):
+    rows=rt.unresolved()
+    outcome=dict(status=status,dispatch_attempted=False,native_executed=False,
+                 requires_review=bool(rows),retry_same_action=False)
+    if rows:
+        row=rows[0]
+        outcome.update(effect_id=row[0],task_id=row[3],step=row[4])
+        text=rt.tr("review.not_started")+"\n"+rt.tr("review.request_history")+"\n"+rt.describe(row)+"\n"+rt.tr("review.blocked")
+    else:text=rt.tr("review.not_started")
+    emit("blocked",text,reason=reason,outcome=outcome)
+
 def emit(kind, text, token="",reason=None, outcome=None):
     frame=dict(kind=kind,text=text,token=token)
     if kind=="review" and outcome:
@@ -3565,6 +3576,7 @@ def run_tools(req,choice):
             method=("accessibility" if name in ("yak.control_action","yak.control_list") else
                     "visual" if "visual" in name else "frame" if name=="yak.surface_input" else "window")
             rt.diagnostic("visual_target",method=method,selected=True)
+        cancelled_before_dispatch=False
         try:
             rt.check_cancellation()
             if req.get("_core"):emit("runningTool",rt.tr("speed.run",name))
@@ -3579,17 +3591,33 @@ def run_tools(req,choice):
                 authorize_token="authorize:"+uuid.uuid4().hex
                 detail=name+"\n"+json.dumps(call["arguments"],ensure_ascii=False,indent=2)
                 emit("commandReview",rt.tr("agent.one_time_authorization")+"\n"+detail,authorize_token)
-                try:authorized=read()=={"approve":authorize_token}
-                except Exception:authorized=False
+                approved_frame=None
+                try:approved_frame=read()
+                except InterruptedError:raise
+                except Exception:cancelled_before_dispatch=True
+                authorized=approved_frame=={"approve":authorize_token}
                 rows=rt.unresolved()
                 effect_id=rows[0][0] if rows else ""
                 import getpass
                 if authorized:
                     rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set)
+                elif cancelled_before_dispatch:
+                    emit_not_dispatched("cancelled_before_execution","cancelled")
+                    return
                 else:
                     rt.record_operation_rejection(effect_id,name,call["arguments"],rt.task_id,rt.conversation_id(req))
+                    emit_not_dispatched("declined_before_dispatch","declined")
+                    return
             result=rt.mcp(req,"call",call,emit,read)
         except Exception as exc:
+            # A cancelled operation with no effect from this run is known not to
+            # have dispatched; retain the unknown-effect path otherwise.
+            if isinstance(exc,InterruptedError):
+                try:task_effects=[row for row in rt.unresolved(rt.task_id) if not str(row[0]).startswith("input:")]
+                except Exception:task_effects=None
+                if task_effects==[]:
+                    emit_not_dispatched("cancelled_before_execution","cancelled")
+                    return
             rt.check_cancellation()
             rt.trace("error",{"where":"tool","name":name,"type":type(exc).__name__})
             if isinstance(exc,rt.NativeActionRejected):
@@ -4726,7 +4754,9 @@ def core_loop():
             emit("dependency",exc.name)
         except Exception as exc:
             rt.diagnostic("error",where="core",type=type(exc).__name__)
-            emit("error",type(exc).__name__)
+            # Preserve an already-emitted terminal outcome; a late cancellation
+            # still retires the core but must not replace the known result.
+            if not terminal_buffer:emit("error",type(exc).__name__)
         finally:
             try:rt.finish_input_lifetime()
             except OSError:
