@@ -280,9 +280,20 @@ def observe_post_action_window(binding):
     return state
 
 
-def check_identity(binding):
-    if window_identity(binding[0])!=binding:
+def check_identity(binding,allow_hidden=False):
+    if read_window_identity(binding[0],require_visible=not allow_hidden)!=binding:
         raise DesktopUnavailable("desktop.identity")
+
+
+def target_is_hidden(req,token):
+    record=(req.get("_observed_windows") or {}).get(token)
+    return bool(record and record.get("hidden"))
+
+
+def hidden_target_pid(req,token):
+    record=(req.get("_observed_windows") or {}).get(token)
+    if record and record.get("hidden"):return record["binding"][1][0]
+    return None
 
 
 def presentation_identity(binding,title,require_association=False):
@@ -388,10 +399,10 @@ def retained_presentation_targets(req):
     return result
 
 
-def window_owner_chain(binding):
+def window_owner_chain(binding,allow_hidden=False):
     """Return validated top-level owners; this relationship grants no authority."""
     import win32gui,win32con
-    check_identity(binding)
+    check_identity(binding,allow_hidden=allow_hidden)
     result=[]
     seen={binding[0]}
     hwnd=binding[0]
@@ -400,9 +411,9 @@ def window_owner_chain(binding):
         if not hwnd:break
         if hwnd in seen:raise DesktopUnavailable("desktop.identity")
         seen.add(hwnd)
-        owner=window_identity(hwnd)
+        owner=read_window_identity(hwnd,require_visible=not allow_hidden)
         result.append(owner)
-    check_identity(binding)
+    check_identity(binding,allow_hidden=allow_hidden)
     return result
 
 
@@ -414,7 +425,7 @@ CONTROL_TYPES=dict(enumerate(("Button","Calendar","CheckBox","ComboBox","Edit","
     "HeaderItem","Table","TitleBar","Separator","SemanticZoom","AppBar"),50000))
 
 
-def observe(window, revision):
+def observe(window, revision, include_offscreen=False):
     from collections import deque
     from pywinauto.uia_defines import IUIA
     from pywinauto.uia_element_info import UIAElementInfo
@@ -437,7 +448,7 @@ def observe(window, revision):
         el,depth,parent=queue.popleft()
         visited+=1
         try:
-            if el.CachedIsPassword or el.CachedIsOffscreen:
+            if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen):
                 continue
             role=CONTROL_TYPES.get(el.CachedControlType,"Custom")
             name=(el.CachedName or "")[:140]
@@ -1317,17 +1328,17 @@ def owned_visible_windows(req,binding):
     check_identity(binding)
     return result
 
-def modal_blocker(req,binding):
+def modal_blocker(req,binding,allow_hidden=False):
     import win32gui
-    check_identity(binding)
+    check_identity(binding,allow_hidden=allow_hidden)
     if win32gui.IsWindowEnabled(binding[0]):return None
     popup=win32gui.GetLastActivePopup(binding[0])
     candidates=owned_visible_windows(req,binding)
     match=next((row for row in candidates if row[0]==popup and win32gui.IsWindowEnabled(row[0])),None)
-    check_identity(binding)
+    check_identity(binding,allow_hidden=allow_hidden)
     if win32gui.IsWindowEnabled(binding[0]):raise ValueError("Window state changed")
     if not match:raise ValueError("Target disabled; blocking window unavailable")
-    check_identity(match[4])
+    check_identity(match[4],allow_hidden=allow_hidden)
     return match
 
 @rt.measured("resolve_target")
@@ -1346,7 +1357,7 @@ def resolve_target(req,hint):
         if not record or time.monotonic()>record["expires"]:
             raise rt.NativeExecutionError("observation_changed","focus_prepare")
         binding=record["binding"]
-        check_identity(binding)
+        check_identity(binding,allow_hidden=bool(record.get("hidden")))
         hwnd=binding[0]
         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
         return (hwnd,pid,win32gui.GetWindowText(hwnd),Path((binding[3] or binding[1])[2]).stem.casefold(),binding)
@@ -3019,16 +3030,16 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","list_windows","target_window_observe",
-                    "window_present","window_focus","window_close","window_status","surface_observe","surface_input","control_action","process_list","process_close")}
+                    "window_present","window_focus","window_close","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_close","window_bind")}
         catalog={name:item for name,item in catalog.items() if name in allowed}
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","list_windows","target_window_observe","window_present",
-               "window_focus","window_close","window_status","surface_observe","surface_input","control_action","process_list","process_close") if direct else
+               "window_focus","window_close","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_close","window_bind") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_read","app_find","app_open",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
-              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","process_close"))
+              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","process_close","window_bind"))
         names=dict.fromkeys(["yak."+name for name in core]+list(extra))
         return [dict(name=name,description=catalog[name][0].get("description","")[:400],
                      arguments_schema=catalog[name][0]["inputSchema"]) for name in names if name in catalog]
@@ -3064,7 +3075,7 @@ def run_tools(req,choice):
     rules+=""" list_windows accepts optional pids (observed process IDs), offset (default 0) and limit (default 30, max 200) and returns {items,total,offset,limit,has_more,next_offset}. If has_more is true and the answer requires rows beyond the current page, call list_windows with offset=next_offset before answering. Never guess a window's identity from a partial listing. When you have the correct row, pass its exact target field to target_window_observe, never a title, app name, or numeric handle."""
     if direct:
         rules=""" Operate the requested application using the current scoped window image and available accessibility controls. Find and open the requested app when needed. Use the returned window target and inspect surface_observe. Its frame binds the image and control refs to the window. For a listed control use control_action with target, frame, ref and one of its advertised actions. For visual input use surface_input with target, frame, coordinate_space vision_image and pixel coordinates in the displayed image. Supported operations include move, move_relative, click, double, right, middle, press (bounded hold with automatic release), drag, scroll, scroll_horizontal, keys and text. Drag accepts ordered [x,y] points for a continuous path. Use keys for chords and text for Unicode. Window selection and presentation use observed window identities. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window. Inspect the result after each action. Complete only when the actual requested outcome is observed. Preserve unrelated windows and do not repeat uncertain mutations. Respect permissions and cancellation. Answer in the user's language."""
-    rules+=""" Decide the kind of task before acting. For a read-only question about current state (which windows, applications, files or similar are present) that the observations already in context establish, answer directly as a final result and do not inspect, focus, activate, capture or otherwise change any window, and do not request post-action verification. Submit that answer as {"text":...,"status":"complete","evidence":["<observation id>"],"verification":{"observation":"<same id>","excerpt":"<exact text from that observation result>"}}; the excerpt is a literal substring of the observation result, for example a window title from list_windows. Collect more evidence only when the observations in context are insufficient: use list_windows with offset=next_offset for unseen rows, or request a specific omitted range. A state-changing action is different: perform it only when the user asked for a change, and verify its requested postcondition through a fresh observation. list_windows pages share a snapshot; inventory_evidence.observed is the cumulative compact list [index,target,observation,app,title,minimized,visible,foreground] of observed rows, so rows from earlier pages stay listed as later pages arrive; its observation field is citable evidence, and target is the existing bound window target for that row when present. Use that exact target to observe or act on the window without repeating its delivered page; refresh only if the target has expired. A target is an identity, not authorization. omitted_ranges lists observed rows left out of this projection by the context budget (next_omitted is the first such list_windows offset; approximate when omitted_ranges_exact is false); request such a range with list_windows only when its evidence is required. Do not repeat fully visible ranges. Inventory coverage alone does not establish the goal. Refresh only after an observed change. A question about whether an application or process is running is process state, not window state: use process_list with the requested display or executable name, because list_windows only reports windows and a notification-area or background process may have none. When process_list returns the relevant PID values, pass them as pids to list_windows; its total is the top-level window count for those processes, and each row's minimized and visible states are exact. A filtered empty result means no matching top-level window was observed, not that the process stopped. Minimized windows remain present even when visible is false. For a read-only count or minimized-state answer, report the filtered rows and states without focusing, activating, observing, or capturing any window. To close a running application or process, including one with no visible window, use process_close with the exact pid and started_us from process_list; it requests a graceful close, and completion requires the process to exit. Window disappearance alone does not establish that the process stopped."""
+    rules+=""" Decide the kind of task before acting. For a read-only question about current state (which windows, applications, files or similar are present) that the observations already in context establish, answer directly as a final result and do not inspect, focus, activate, capture or otherwise change any window, and do not request post-action verification. Submit that answer as {"text":...,"status":"complete","evidence":["<observation id>"],"verification":{"observation":"<same id>","excerpt":"<exact text from that observation result>"}}; the excerpt is a literal substring of the observation result, for example a window title from list_windows. Collect more evidence only when the observations in context are insufficient: use list_windows with offset=next_offset for unseen rows, or request a specific omitted range. A state-changing action is different: perform it only when the user asked for a change, and verify its requested postcondition through a fresh observation. list_windows pages share a snapshot; inventory_evidence.observed is the cumulative compact list [index,target,observation,app,title,minimized,visible,foreground] of observed rows, so rows from earlier pages stay listed as later pages arrive; its observation field is citable evidence, and target is the existing bound window target for that row when present. Use that exact target to observe or act on the window without repeating its delivered page; refresh only if the target has expired. A target is an identity, not authorization. omitted_ranges lists observed rows left out of this projection by the context budget (next_omitted is the first such list_windows offset; approximate when omitted_ranges_exact is false); request such a range with list_windows only when its evidence is required. Do not repeat fully visible ranges. Inventory coverage alone does not establish the goal. Refresh only after an observed change. A question about whether an application or process is running is process state, not window state: use process_list with the requested display or executable name, because list_windows only reports windows and a notification-area or background process may have none. When process_list returns the relevant PID values, pass them as pids to list_windows; its total is the top-level window count for those processes, and each row's minimized and visible states are exact. A filtered empty result means no matching top-level window was observed, not that the process stopped. Minimized windows remain present even when visible is false. For a read-only count or minimized-state answer, report the filtered rows and states without focusing, activating, observing, or capturing any window. To close a running application or process, including one with no visible window, use process_close with the exact pid and started_us from process_list; it requests a graceful close, and completion requires the process to exit. Window disappearance alone does not establish that the process stopped. If process_close returns pending or verified false, do not repeat it: use window_bind with the exact pid and started_us to bind the process's hidden top-level window, then control_list and control_action to discover and invoke its ordinary exit control. Hidden controls may be non-actionable; report the limitation."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
@@ -3782,7 +3793,7 @@ def run_tools(req,choice):
                         req["_verified_window_state"]=(str(index+1),params.get("_expected_hwnd"))
                 elif source=="yak.pointer_move":
                     ok=ok and isinstance(data,dict) and data.get("cursor_screen")==params.get("_expected_cursor")
-                if source in ("yak.process_stop","yak.process_close"):
+                if source in ("yak.process_stop","yak.process_close") or (source=="yak.control_action" and params.get("_hidden_exit_pid")):
                     ok=ok and data["total"]==0
                 elif source=="yak.service_bundle_control":
                     ok=ok and bool(data["services"]) and all(v==(params["operation"]!="stop") for v in data["services"].values())
@@ -3811,7 +3822,7 @@ def run_tools(req,choice):
             elif source in ("yak.surface_input","yak.desktop_click","yak.pointer_move","yak.window_present","yak.app_open"):
                 req["_last_operation_state"]=dict(tool=source,status="observation_received",observation=name,
                     effect_verified=True if source in ("yak.window_focus","yak.window_present","yak.pointer_move") and ok else None)
-            if source in ("yak.process_stop","yak.process_close","yak.service_bundle_control","yak.service_control","yak.git_commit","yak.git_push","yak.package_install"):
+            if source in ("yak.process_stop","yak.process_close","yak.service_bundle_control","yak.service_control","yak.git_commit","yak.git_push","yak.package_install") or (source=="yak.control_action" and params.get("_hidden_exit_pid")):
                 if ok:
                     unmet.discard(objective)
                     pending_checks.pop(fingerprint,None)
@@ -4173,7 +4184,11 @@ def run_tools(req,choice):
         if not failed and index<max_steps-1:
             a=call["arguments"]
             check=None
-            if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and (req.get("_native_receipt") or {}).get("target_destroyed") is True:
+            hidden_pid=hidden_target_pid(req,a.get("target")) if name=="yak.control_action" and a.get("operation")=="invoke" else None
+            if hidden_pid:
+                req["_verify_next"]=True
+                check=("yak.process_list",{"pid":hidden_pid,"_hidden_exit_pid":hidden_pid})
+            elif name in ("yak.control_action","yak.surface_input","yak.desktop_click") and (req.get("_native_receipt") or {}).get("target_destroyed") is True:
                 check=("yak.window_status",{"handle":(req.get("_native_receipt") or {})["hwnd"]})
             elif name in ("yak.process_stop","yak.process_close"):
                 check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.process_list",{"pid":a["pid"]})
@@ -4321,8 +4336,8 @@ def run_tools(req,choice):
         if failed:
             packet["recovery"]=recovery or dict(status="failed",instruction="Inspect the error and choose a different authorized approach. Do not replay an uncertain mutation.")
         if name in ("yak.port_list","yak.process_list"):
-            packet["next_tool_schemas"]=[catalog[k][0] for k in ("yak.saved_app","yak.process_stop","yak.process_close","yak.process_list","yak.port_list") if k in catalog]
-            packet["instruction"]="Use exact observed pid, started_us and port only for a unique match. To close a running application or process, including one with no visible window, propose process_close with those exact values; it requests a graceful close and completion requires the process to exit. Never stop an unrelated listener."
+            packet["next_tool_schemas"]=[catalog[k][0] for k in ("yak.saved_app","yak.process_stop","yak.process_close","yak.window_bind","yak.process_list","yak.port_list") if k in catalog]
+            packet["instruction"]="Use exact observed pid, started_us and port only for a unique match. To close a running application or process, including one with no visible window, propose process_close with those exact values; it requests a graceful close and completion requires the process to exit. If process_close returns pending or verified false, do not repeat it: use window_bind with the exact pid and started_us to bind the process's hidden top-level window, then control_list and control_action to discover and invoke its ordinary exit control. Hidden controls may be non-actionable; report the limitation. Never stop an unrelated listener."
         elif name=="yak.tool_describe":
             target=rt.canonical_tool_reference(call["arguments"]["name"],catalog)
             if target:packet["next_tool_schemas"]=[catalog[target][0]]

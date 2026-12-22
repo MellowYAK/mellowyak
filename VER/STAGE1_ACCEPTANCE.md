@@ -385,3 +385,30 @@ a tray-only process, so Hey Yak adds process-exit verification and returns a
 truthful limitation when no closeable top-level window exists. No application
 names, window classes or menu labels are hardcoded. Physical verification of
 `process_close` on PID 39880 remains pending.
+
+## Hidden application accessibility exit — source correction; physical check pending
+
+Physical check on 3e7b472: `process_close` for PID 39880 returned
+`closed=false pending=true verified=false windows=20`; the process remained. A
+read-only UIA inspection found the notification-area icon is not exposed without
+expanding the shell overflow, but the hidden `PROCEXPLORER` main window is
+accessible by handle with `ProcessId=39880` and exposes its Application menu bar
+(`File`, `Options`, `View`, `Process`, `Find`, `Users`, `Help`) without opening
+any menu. The ordinary exit command is behind a menu expansion and is not
+read-only discoverable.
+
+Approved correction: a read-only `window_bind` action binds an exact process
+window by `pid` + `started_us` or native handle, including an unowned hidden
+top-level window, and returns a target for accessibility discovery. Existing UIA
+target binding, `resolve_target`, `check_identity`, `control_list` and
+`control_action` now accept a verified hidden binding; `observe` can include
+offscreen controls for hidden windows; menu expansion and invocation are
+programmatic without foreground activation. Hidden controls that are not
+programmatically actionable raise a truthful limitation instead of physical
+fallback. `process_close` now posts WM_CLOSE only to unowned top-level windows
+and refuses a repeated no-op attempt. After a hidden `control_action invoke`,
+the worker verifies process exit through `process_list` and the completion gate
+requires the process to be gone; window disappearance alone is not accepted.
+No application names, window classes or menu labels are hardcoded; no forced
+termination, new dependency or detection change was introduced. Physical
+verification on PID 39880 remains pending.

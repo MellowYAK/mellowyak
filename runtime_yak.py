@@ -3167,6 +3167,7 @@ NATIVE={
  "drive_list":("read","List local fixed drives and space use.",""),
  "app_inventory":("read","Search installed software by display name in Windows uninstall registries.","query limit:i"),
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
+ "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
  "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
@@ -4032,10 +4033,10 @@ def window_is_maximized(hwnd):
     import win32gui
     return win32gui.GetWindowPlacement(hwnd)[1]==3
 
-def bind_observation_window(binding,req):
+def bind_observation_window(binding,req,allow_hidden=False):
     import __main__ as host
     import win32gui
-    host.check_identity(binding)
+    host.check_identity(binding,allow_hidden=allow_hidden)
     windows=req.setdefault("_observed_windows",{})
     # Keep bounded expired identities for read-only re-observation. Expiry
     # still prevents actions through resolve_target.
@@ -4761,9 +4762,9 @@ def click_observed_control(item,binding,req):
     if not hit:raise InterruptedError("Control is obscured")
     return desktop_click(dict(ref=observed["ref"]),req)
 
-def activate_observed_control(item,binding,req,operation="invoke"):
+def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=False):
     import __main__ as host
-    host.check_identity(binding)
+    host.check_identity(binding,allow_hidden=allow_hidden)
     mode=desktop_mode(req)
     action=None
     kind="accessibility"
@@ -4782,9 +4783,10 @@ def activate_observed_control(item,binding,req,operation="invoke"):
         except Exception:action=None
     if action is not None:
         # An invocation may have taken effect even if it raises. Never replay it.
-        host.check_identity(binding)
+        host.check_identity(binding,allow_hidden=allow_hidden)
         native_invocation(kind,action)
         return
+    if allow_hidden:raise ValueError("Hidden control is not programmatically actionable")
     if mode==1:raise ValueError("Programmatic control unavailable")
     click_observed_control(item,binding,req)
 
@@ -6316,6 +6318,8 @@ def system_action(key,a,req=None):
     if key=="process_close":
         import win32api,win32event,win32gui,win32process
         pid=a["pid"]
+        if req and req.get("_process_close_pending"):
+            raise ValueError("Graceful close already attempted; use accessibility discovery or report the limitation")
         if pid<=4 or pid==os.getpid() or pid in {p.pid for p in psutil.Process().parents()}:
             raise PermissionError("Protected process")
         handle=win32api.OpenProcess(0x100000|0x1000,False,pid)
@@ -6330,7 +6334,9 @@ def system_action(key,a,req=None):
             windows=[]
             def collect(hwnd,_):
                 try:
-                    if win32process.GetWindowThreadProcessId(hwnd)[1]==pid:windows.append(hwnd)
+                    if (win32process.GetWindowThreadProcessId(hwnd)[1]==pid
+                            and win32gui.GetWindow(hwnd,4)==0 and win32gui.GetParent(hwnd)==0):
+                        windows.append(hwnd)
                 except Exception:pass
                 return True
             win32gui.EnumWindows(collect,None)
@@ -6345,6 +6351,7 @@ def system_action(key,a,req=None):
                 if win32event.WaitForSingleObject(handle,200)==0:
                     time.sleep(.35)
                     return dict(closed=True,verified=True,pid=pid,windows=len(windows))
+            if req is not None:req["_process_close_pending"]=True
             return dict(closed=False,pending=True,verified=False,requires_inspection=True,windows=len(windows))
         finally:
             handle.Close()
@@ -6389,6 +6396,38 @@ def system_action(key,a,req=None):
                             continue
         return dict(items=sorted(rows)[:limit],total=len(rows))
     import win32gui,win32process
+    if key=="window_bind":
+        import __main__ as host
+        pid=a["pid"]
+        item=identity(pid)
+        if item["started_us"]!=a["started_us"]:
+            raise PermissionError("Process identity")
+        candidates=[]
+        def collect(hwnd,_):
+            try:
+                if win32process.GetWindowThreadProcessId(hwnd)[1]==pid and win32gui.GetWindow(hwnd,4)==0 and win32gui.GetParent(hwnd)==0:
+                    candidates.append(hwnd)
+            except Exception:pass
+            return True
+        win32gui.EnumWindows(collect,None)
+        handle=a.get("handle")
+        if handle:
+            if handle not in candidates:raise ValueError("Handle is not an unowned top-level window of the process")
+            candidates=[handle]
+        if not candidates:
+            return dict(bound=False,reason="no_window",pid=pid,started_us=a["started_us"])
+        if len(candidates)>1:
+            return dict(bound=False,reason="ambiguous",pid=pid,started_us=a["started_us"],
+                candidates=[dict(handle=int(h),class_name=win32gui.GetClassName(h),title=win32gui.GetWindowText(h)[:160],
+                    visible=bool(win32gui.IsWindowVisible(h)),minimized=bool(win32gui.IsIconic(h))) for h in candidates[:12]])
+        hwnd=candidates[0]
+        binding=host.read_window_identity(hwnd,require_visible=False)
+        if binding[1][0]!=pid or binding[1][1]!=host.process_stamp(pid):
+            raise PermissionError("Process identity")
+        token=bind_observation_window(binding,req,allow_hidden=True)
+        req["_observed_windows"][token]["hidden"]=True
+        return dict(bound=True,target=token,hidden=True,handle=int(hwnd),pid=pid,started_us=a["started_us"],class_name=binding[2],
+            title=win32gui.GetWindowText(hwnd)[:160],visible=bool(win32gui.IsWindowVisible(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)))
     if key=="window_inspect":
         if a.get("handle") in (req or {}).get("_closed_window_bindings",{}) or retained_absent_window(req,a.get("handle")):
             # A bound, disappeared target cannot provide a control tree.
@@ -6731,8 +6770,9 @@ def ui_action(key,a,req):
     if not target:
         raise validation_error("identity_mismatch","Ambiguous target")
     binding=target[4]
-    host.check_identity(binding)
-    if key=="control_action" and req.get("directVisualProfile") is True:
+    allow_hidden=host.target_is_hidden(req,a["target"])
+    host.check_identity(binding,allow_hidden=allow_hidden)
+    if key=="control_action" and req.get("directVisualProfile") is True and not allow_hidden:
         frame=req.get("_surface_observations",{}).get(a.get("frame"))
         if (not frame or frame["binding"]!=binding or a.get("ref") not in frame.get("control_refs",set())
             or time.monotonic()-frame["captured_at"]>120):
@@ -6749,7 +6789,7 @@ def ui_action(key,a,req):
             out.write(data)
         return dict(path=path.name,sha256=file_digest(path),bytes=len(data))
     def inspect(subtree=None):
-        host.check_identity(binding)
+        host.check_identity(binding,allow_hidden=allow_hidden)
         window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
         scopes=[subtree] if subtree else [(binding,window)]
         # Menus often live in separate native windows and obscure the parent.
@@ -6759,18 +6799,18 @@ def ui_action(key,a,req):
             try:
                 if hwnd!=binding[0] and win32gui.IsWindowVisible(hwnd):
                     candidate=host.window_identity(hwnd)
-                    if binding in host.window_owner_chain(candidate):
+                    if binding in host.window_owner_chain(candidate,allow_hidden=allow_hidden):
                         scopes.append((candidate,Desktop(backend="uia").window(handle=hwnd).wrapper_object()))
             except Exception:
                 pass
             return True
         if not subtree:win32gui.EnumWindows(collect_menu,None)
-        host.check_identity(binding)
+        host.check_identity(binding,allow_hidden=allow_hidden)
         valid={}
         summary=[]
         for scope,root in scopes:
-            host.check_identity(scope)
-            refs,rows=host.observe(root,1)
+            host.check_identity(scope,allow_hidden=allow_hidden)
+            refs,rows=host.observe(root,1,include_offscreen=allow_hidden)
             for ref,role,label,value,meta in rows:
                 item,_,_,rid=refs[ref]
                 token=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
@@ -6804,7 +6844,7 @@ def ui_action(key,a,req):
     if saved and saved[2]==binding:
         item,scope_binding,_,row,snapshot,observed_at=saved
         try:
-            host.check_identity(scope_binding)
+            host.check_identity(scope_binding,allow_hidden=allow_hidden)
             el=item.element_info.element
             rid=tuple(el.GetRuntimeId())
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
@@ -6881,7 +6921,7 @@ def ui_action(key,a,req):
         if not saved or saved[2]!=binding:
             raise validation_error("ref_expired","Control reference is stale; refresh the control list")
         item,scope_binding,_,row,_,_=saved
-        host.check_identity(scope_binding)
+        host.check_identity(scope_binding,allow_hidden=allow_hidden)
         try:
             el=item.element_info.element
             rid=tuple(el.GetRuntimeId())
@@ -6906,8 +6946,8 @@ def ui_action(key,a,req):
     if key=="control_preview":
         return dict(window=target[:3],role=row["role"],label=row["label"])
     item,control_binding=valid[ref]
-    host.check_identity(control_binding)
-    if host.modal_blocker(req,control_binding):
+    host.check_identity(control_binding,allow_hidden=allow_hidden)
+    if host.modal_blocker(req,control_binding,allow_hidden=allow_hidden):
         raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
     binding=control_binding
     el=item.element_info.element
@@ -6918,14 +6958,14 @@ def ui_action(key,a,req):
     if key=="control_resolve":return item,binding,row
     op=a["operation"]
     role=row["role"]
-    host.check_identity(binding)
-    if host.modal_blocker(req,binding):
+    host.check_identity(binding,allow_hidden=allow_hidden)
+    if host.modal_blocker(req,binding,allow_hidden=allow_hidden):
         raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
         guard_implicit_close(binding,req,point=point,row=row)
-        activate_observed_control(item,binding,req)
+        activate_observed_control(item,binding,req,allow_hidden=allow_hidden)
     elif op in ("fill","replace","append") and role in ("Edit","Document"):
         text=a.get("text","")
         if not text or len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
@@ -6956,11 +6996,11 @@ def ui_action(key,a,req):
         else:
             fill_observed_control(item,binding,text,req,replace=op=="replace")
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
-        activate_observed_control(item,binding,req,"select")
+        activate_observed_control(item,binding,req,"select",allow_hidden=allow_hidden)
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
-        activate_observed_control(item,binding,req,"toggle")
+        activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
     elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):
-        activate_observed_control(item,binding,req,op)
+        activate_observed_control(item,binding,req,op,allow_hidden=allow_hidden)
     elif op in ("up","down"):
         scroll=None
         if not physical_preferred(req):
@@ -7746,6 +7786,7 @@ OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe
     "yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot",
     "yak.service_bundle_status","yak.browser_frames","yak.model_memory_status",
     "yak.list_windows","yak.app_find","yak.control_list","yak.path_info",
+    "yak.window_bind",
     "yak.directory_scan","yak.file_read","yak.process_list","yak.port_list",
     "yak.service_list","yak.drive_list","yak.app_inventory","yak.window_inspect",
     "yak.pdf_metadata","yak.csv_read","yak.power_preview","yak.driver_inventory",
