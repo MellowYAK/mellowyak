@@ -25,11 +25,12 @@ def emit_not_dispatched(status,reason):
     rows=rt.unresolved()
     outcome=dict(status=status,dispatch_attempted=False,native_executed=False,
                  requires_review=bool(rows),retry_same_action=False)
+    primary=rt.tr("ui.cancelled_before_execution_no_changes") if status=="cancelled_before_execution" else rt.tr("review.not_started")
     if rows:
         row=rows[0]
         outcome.update(effect_id=row[0],task_id=row[3],step=row[4])
-        text=rt.tr("review.not_started")+"\n"+rt.tr("review.request_history")+"\n"+rt.describe(row)+"\n"+rt.tr("review.blocked")
-    else:text=rt.tr("review.not_started")
+        text=primary+"\n"+rt.tr("review.request_history")+"\n"+rt.describe(row)+"\n"+rt.tr("review.blocked")
+    else:text=primary
     emit("blocked",text,reason=reason,outcome=outcome)
 
 def emit(kind, text, token="",reason=None, outcome=None):
@@ -54,6 +55,8 @@ def emit(kind, text, token="",reason=None, outcome=None):
         state=dict(task_id=rt.task_id,status=kind,reason=reason)
         if outcome:state.update(outcome)
         rt.trace("terminal",{"kind":kind,"text":text,"reason":reason,"outcome":state},True)
+        frame["reason"]=reason
+        if outcome:frame["outcome"]=outcome
     elif kind not in ("partial","mouse","typing","coreReady"):
         rt.trace("event",{"kind":kind,"text":text})
     if terminal_buffer is not None and kind in TERMINAL_KINDS:

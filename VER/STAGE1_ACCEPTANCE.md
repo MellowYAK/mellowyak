@@ -298,17 +298,30 @@ could return a blocked result, and the outer handler emitted a terminal error at
 `worker.py:4676-4680`.
 
 The separate correction adds a general not-dispatched outcome path at
-`worker.py:24` and `worker.py:3579-3622`. Explicit decline before dispatch now
+`worker.py:24` and `worker.py:3582-3624`. Explicit decline before dispatch now
 reports `declined_before_dispatch` and returns without calling the dispatcher;
 cancellation with no effect from this run reports `cancelled_before_execution`; a
 confirmed dispatched result is unchanged; a genuinely unknown effect keeps the
 existing unknown-effect path. Neither new outcome creates an unknown-effect
 record, and earlier unresolved effects and pending-input markers are retained in
-the reported outcome. The core terminal handler at `worker.py:4755-4759` now
+the reported outcome. The core terminal handler at `worker.py:4759-4762` now
 preserves an already-emitted terminal outcome when a late cancellation exception
 arrives, instead of replacing it with an error. The decline no longer becomes a
-terminal `InterruptedError`. Physical verification of this separate correction
-remains pending.
+terminal `InterruptedError`.
+
+Partial acceptance at `7d568fb`: the runtime classification was confirmed
+correct, but the UI presented only `ui.stopped`. The targeted presentation
+correction sends terminal `reason`/`outcome` metadata to the UI at
+`worker.py:55-60`, adds `ui.cancelled_before_execution_no_changes` to
+`languages.txt`, and has the UI at `Companion.cs:1013-1022` display that message
+for `cancelled_before_execution`. A command-review cancellation now sets the
+existing cancellation event and waits for the worker's terminal outcome
+(`Companion.cs:759-765`, `971`) instead of taking the generic stop path. When
+`requires_review` is true, the earlier unresolved effect is communicated
+separately using the existing `review.blocked` guidance, and the worker text
+retains the affected-effect details. Physical cancellation after this
+presentation correction remains pending; runtime classification, authorization,
+dispatch and unknown-effect handling are unchanged.
 
 ## Status
 

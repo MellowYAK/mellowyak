@@ -62,6 +62,7 @@ sealed partial class Yak : Window {
     Process child,warmCore;
     System.Threading.EventWaitHandle workerCancelEvent;
     bool cooperativeStopping;
+    bool cancelPending;
     string warmPython="";
     bool coreReady,terminalActive;
     SpeechRecognitionEngine speech;
@@ -756,6 +757,12 @@ sealed partial class Yak : Window {
         idle.Dispose();
     }
     void Stop() { StopWithReason(Mood.Halt,L("ui.stopped")); }
+    void CancelPendingCommand() {
+        cancelPending=true;
+        if(workerCancelEvent==null) { StopWithReason(Mood.Halt,L("ui.cancelled_before_execution_no_changes")); return; }
+        workerCancelEvent.Set();
+        TimeoutAfter(15);State(Mood.Work,L("ui.cancelled_before_execution_no_changes"));
+    }
     bool InputCleanupPending(int pid) {
         try {
             var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","InputRecovery");
@@ -786,6 +793,7 @@ sealed partial class Yak : Window {
     }
     void Finish(Mood next,string message) {
         if(cooperativeStopping)return;
+        cancelPending=false;
         if(desktopPresentation){
             desktopPresentation=false;Topmost=true;card.Visibility=Visibility.Visible;
         }
@@ -834,7 +842,8 @@ sealed partial class Yak : Window {
         var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
-    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
+    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public string reason {get;set;} public Outcome outcome {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
+    public sealed class Outcome { public string status {get;set;} public bool requires_review {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     async void Execute(string mode) {
         Silence();
@@ -907,7 +916,7 @@ sealed partial class Yak : Window {
                 string line=await p.StandardOutput.ReadLineAsync();
                 if(child!=p) return;
                 if(cooperativeStopping){if(line==null)return;continue;}
-                if(line==null) { Finish(Mood.Sigh,L("ui.window_changed_or_worker_stopped_refresh")); return; }
+                if(line==null) { Finish(cancelPending?Mood.Halt:Mood.Sigh,cancelPending?L("ui.cancelled_before_execution_no_changes"):L("ui.window_changed_or_worker_stopped_refresh")); return; }
                 Event ev=json.Deserialize<Event>(line);
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
                     workerPhase=ev.kind;if(ev.mutationUncertain.HasValue)mutationUncertain=ev.mutationUncertain.Value;HostLog("received");
@@ -962,7 +971,7 @@ sealed partial class Yak : Window {
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
-                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)Stop();return;}
+                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)CancelPendingCommand();return;}
                         if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                         approved=true;workerPhase="approval";HostLog("run_once");
                         TimeoutAfter(15);State(Mood.Work,L("trace.await"));
@@ -1001,7 +1010,16 @@ sealed partial class Yak : Window {
                             }
                             ReleasePlan();
                         }
-                        Finish(Mood.Halt,ev.text);return;
+                        string blockedText=ev.text;
+                        if(ev.outcome!=null && ev.outcome.status=="cancelled_before_execution"){
+                            cancelPending=false;
+                            if(String.IsNullOrEmpty(blockedText))blockedText=L("ui.cancelled_before_execution_no_changes");
+                            else if(!blockedText.Contains(L("ui.cancelled_before_execution_no_changes")))
+                                blockedText=L("ui.cancelled_before_execution_no_changes")+Environment.NewLine+blockedText;
+                            if(ev.outcome.requires_review && !blockedText.Contains(L("review.blocked")))
+                                blockedText+=Environment.NewLine+L("review.blocked");
+                        }
+                        Finish(Mood.Halt,blockedText);return;
                     case "utility":
                         if(mode=="review"){
                             ShowTools(false);

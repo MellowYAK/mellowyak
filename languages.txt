@@ -25,6 +25,7 @@ ui.review_and_send|Review and send.|Проверьте и отправьте.
 ui.no_speech_detected_try_typing|No speech detected. Try typing.|Не слышу речь. Введите текст.
 ui.check_windows_dictation_and_microphone_access_you_can_type_here|Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
 ui.stopped|Stopped.|Остановлено.
+ui.cancelled_before_execution_no_changes|The requested action was cancelled before execution. No changes were made by this action.|Запрошенное действие было отменено до выполнения. Это действие не внесло изменений.
 ui.applying|Applying…|Применяю…
 ui.reading_the_selected_window|Reading the selected window…|Читаю окно…
 ui.reading|Reading · |Читаю · 
