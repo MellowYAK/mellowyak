@@ -7530,7 +7530,7 @@ def builtin_tools(desktop=False):
           spec("yak.policy_set","Change one capability policy (ask, allow, deny) with explicit owner review.",{"category":"string","mode":"string"},["category","mode"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
-          spec("yak.list_windows","List visible application windows locally.",{}),
+          spec("yak.list_windows","List application windows locally. Optional pagination: offset (default 0) and limit (default 30, max 200). Returns items, total, offset, limit, has_more and next_offset. When has_more is true, use next_offset for the next page.",{"offset":"integer","limit":"integer"}),
           spec("yak.system_resources","Inspect current CPU, RAM and top processes by working set; read-only.",{"limit":"integer"}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
           spec("yak.run_shell","Run a reviewed PowerShell, cmd or Python script (shell: powershell, cmd, python). No elevation. General Windows work; report actual postconditions.",{"shell":"string","command":"string","timeout":"integer","cwd":"string"},["shell","command"]),
@@ -7786,7 +7786,13 @@ def desktop_tool(req,name,args):
                 rect=list(win32gui.GetWindowRect(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
                 visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),
                 foreground=hwnd==foreground))
-        return text_result(items)
+        offset=max(0,int(args.get("offset") or 0))
+        limit=max(1,min(200,int(args.get("limit") or 30)))
+        total=len(items)
+        page=items[offset:offset+limit]
+        has_more=offset+len(page)<total
+        return text_result(dict(items=page,total=total,offset=offset,limit=limit,
+                                has_more=has_more,next_offset=offset+len(page) if has_more else None))
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop
         import __main__

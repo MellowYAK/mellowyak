@@ -1117,3 +1117,10 @@ Physical browser verification remains pending.
 Window listings now carry identity-bound observation targets and non-minimized
 visibility state. Read-only recovery and unavailable-tool messages reflect the
 available evidence and task restrictions. Physical verification remains pending.
+
+## Alpha.173 window inventory pagination
+
+Window listings expose offsets and continuation metadata. Bounded model
+observations preserve complete rows and update the continuation offset.
+Physical verification remains pending.
+

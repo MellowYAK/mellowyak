@@ -219,3 +219,10 @@ non-minimized visibility state. Recovery describes the available target format
 and avoids suggesting focus for state questions. Unavailable tool messages
 distinguish task restrictions from unregistered names. Physical verification is
 pending. M1 remains in progress.
+
+## Alpha.173 window inventory pagination
+
+Window listings expose offsets and continuation metadata. Bounded model
+observations preserve complete rows and update the continuation offset.
+Physical verification remains pending.
+

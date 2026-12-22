@@ -1194,3 +1194,10 @@ Physical browser verification remains pending.
 
 Window inventory includes observation references, minimized state and visibility
 without requiring focus. References remain subject to identity checks.
+
+## Alpha.173 window inventory pagination
+
+Window listings expose offsets and continuation metadata. Bounded model
+observations preserve complete rows and update the continuation offset.
+Physical verification remains pending.
+
