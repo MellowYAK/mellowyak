@@ -7763,7 +7763,7 @@ def builtin_tools(desktop=False):
           spec("yak.policy_set","Change one capability policy (ask, allow, deny) with explicit owner review.",{"category":"string","mode":"string"},["category","mode"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
-          spec("yak.list_windows","List application windows locally. Pages share a snapshot. Use next_offset for further pages. Set refresh only when a fresh inventory is needed after an observed change. Truncation is reported explicitly.",{"offset":"integer","limit":"integer","refresh":"boolean"}),
+          spec("yak.list_windows","List application windows locally. Optionally filter to top-level windows owned by the given process IDs. Pages share a snapshot. Use next_offset for further pages. Set refresh only when a fresh inventory is needed after an observed change. Truncation is reported explicitly.",{"pids":"array","offset":"integer","limit":"integer","refresh":"boolean"}),
           spec("yak.system_resources","Inspect current CPU, RAM and top processes by working set; read-only.",{"limit":"integer"}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
           spec("yak.run_shell","Run a reviewed PowerShell, cmd or Python script (shell: powershell, cmd, python). No elevation. General Windows work; report actual postconditions.",{"shell":"string","command":"string","timeout":"integer","cwd":"string"},["shell","command"]),
@@ -7790,7 +7790,7 @@ def builtin_tools(desktop=False):
 
 
 def contract_field_names():
-    names=set("name arguments args tool path query text data mimeType offset chars page sheet row column paragraphs files member destination alias prompt language targetLanguage recipe candidate description version inputs category mode shell command timeout cwd session url ref host port".split())
+    names=set("name arguments args tool path query text data mimeType offset chars page sheet row column paragraphs files member destination alias prompt language targetLanguage recipe candidate description version inputs category mode shell command timeout cwd session url ref host port pids".split())
     for _,_,fields in NATIVE.values():
         names.update(field.partition(":")[0].rstrip("*") for field in fields.split())
     return names
@@ -8001,13 +8001,20 @@ def desktop_tool(req,name,args):
         import __main__ as host,win32gui,win32process,pywintypes
         proof=req.get("_verified_window_state")
         proof_key=tuple(proof) if proof else None
+        requested_pids=args.get("pids")
+        if requested_pids is not None and (not isinstance(requested_pids,list) or len(requested_pids)>32 or
+                any(type(pid) is not int or pid<=0 for pid in requested_pids)):
+            raise ValueError("pids")
+        filter_pids=frozenset(requested_pids or ())
+        filter_key=tuple(sorted(filter_pids))
         snapshot=req.get("_window_inventory_snapshot")
-        if snapshot and snapshot["proof"]!=proof_key:snapshot=None
+        if snapshot and (snapshot["proof"]!=proof_key or snapshot.get("pids")!=filter_key):snapshot=None
         if args.get("refresh") is True and not req.get("_window_inventory_refresh_used"):
             snapshot=None
             req["_window_inventory_refresh_used"]=True
         if snapshot is None:
             inventory=host.window_inventory(req)
+            if filter_pids:inventory=[row for row in inventory if row[1] in filter_pids]
             foreground=win32gui.GetForegroundWindow()
             inventory.sort(key=lambda row:row[0]!=foreground)
             evidence=[]
@@ -8024,7 +8031,7 @@ def desktop_tool(req,name,args):
                     evidence.append(dict(hwnd=int(hwnd),pid=pid,process_stamp=binding[1][1],
                         foreground=hwnd==foreground,minimized=states[hwnd]["minimized"]))
             snapshot=dict(id=uuid.uuid4().hex,rows=inventory[:100],total=len(inventory),
-                foreground=foreground,proof=proof_key,targets={},states=states,
+                foreground=foreground,proof=proof_key,targets={},states=states,pids=filter_key,
                 evidence=dict(states=evidence,complete=True,requested_hwnd=proof[1] if proof else None))
             req["_window_inventory_snapshot"]=snapshot
         req["_window_inventory_evidence"]=snapshot["evidence"]
@@ -8053,9 +8060,11 @@ def desktop_tool(req,name,args):
             row["target"]=target
             items.append(row)
         has_more=offset+len(items)<available
-        return text_result(dict(items=items,snapshot_id=snapshot["id"],total=snapshot["total"],
+        result=dict(items=items,snapshot_id=snapshot["id"],total=snapshot["total"],
             available=available,truncated=snapshot["total"]>available,offset=offset,limit=limit,
-            has_more=has_more,next_offset=offset+len(items) if has_more else None))
+            has_more=has_more,next_offset=offset+len(items) if has_more else None)
+        if filter_pids:result["pids"]=sorted(filter_pids)
+        return text_result(result)
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop
         import __main__

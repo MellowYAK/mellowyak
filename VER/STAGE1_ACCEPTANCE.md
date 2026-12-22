@@ -262,6 +262,37 @@ built application and the single physical read-only Yak check remain pending.
 
 On build `cbaa455e576e1c847b452fdd2fceb3b63d7afb0a`, the request “Is Windows Search running in the background?” returned a correct running report. Independent observation found WSearch running with SearchIndexer PID 10820 and SearchHost PID 24056, both without a main window. No service or window was modified. The supervisor accepted this focused check. See `SUCCESS_LOG.md` for the executable hash and usage.
 
+## Detection 04 — PID-filtered read-only inventory (source correction; physical check pending)
+
+Two Character Map windows existed, one minimized. Two sanitized failed traces
+showed that `list_windows` supplied reliable handles, targets, process identities
+and minimized states for all 71 rows. The first trace lost target fields in the
+compact inventory projection. The second trace retained targets but the context
+budget omitted the minimized Character Map row, after which the model inspected
+the normal window and proposed `window_focus` for a read-only question.
+
+Approved correction: `yak.list_windows` accepts an optional `pids` array at
+`runtime_yak.py:7766`; the native handler filters the inventory before pagination
+and evidence projection at `runtime_yak.py:8004-8036`, computes completeness from
+the filtered rows at `runtime_yak.py:8063-8067`, and includes the requested
+`pids`. Existing identity and target protections, minimized `visible=false`
+semantics, and unfiltered behavior remain unchanged. Planner guidance at
+`worker.py:3051` now directs `process_list` followed by `list_windows` with the
+observed PIDs and prohibits focus, activation, observation or capture for a
+read-only count or minimized-state answer. Target retention at
+`worker.py:2609-2614` is preserved.
+
+Deferred confirmed defect, intentionally not changed: a rejected, undispatched
+`window_focus` ended as terminal `InterruptedError`. The approval audit recorded
+`auth_event=rejected`; `effect_access_blocked` recorded `dispatch_attempted=false`
+and `native_executed=false`, and no dispatch occurred. The worker exception path
+calls `check_cancellation()` at `worker.py:3592`; cancellation raises
+`InterruptedError` at `runtime_yak.py:4384-4387` before the
+`NativeActionRejected`/`unresolved_effect` handling at `runtime_yak.py:9632-9643`
+can return a blocked result. The outer handler then emits a terminal error at
+`worker.py:4676-4680`. The effect outcome is known not to have executed; only the
+task outcome became unknown. This outcome-handling defect remains deferred.
+
 ## Status
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application
