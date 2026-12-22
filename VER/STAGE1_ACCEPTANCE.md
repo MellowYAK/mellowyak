@@ -412,3 +412,21 @@ requires the process to be gone; window disappearance alone is not accepted.
 No application names, window classes or menu labels are hardcoded; no forced
 termination, new dependency or detection change was introduced. Physical
 verification on PID 39880 remains pending.
+
+Routing correction on 23d2cca: the physical request still selected
+`process_close` after `process_list`, and the one-time review was declined
+because `process_close` still targeted the hidden main window. `process_list`
+now reports `visible_windows`, `hidden_windows` and unowned top-level window
+handles. The process-list packet omits `process_close` and directs a process
+with `visible_windows: 0` to `window_bind`, then `control_list` and
+`control_action`, with no failed `process_close` prerequisite. `process_close`
+was removed from the direct contract and now returns `reason="hidden_window"`
+without posting when no visible unowned window exists; repeated attempts remain
+blocked. Completion still requires `process_list` total 0. No application names,
+window classes or menu labels are hardcoded, and no forced termination is used.
+
+Out-of-box requirement: this implementation introduces no Windows settings,
+registry or security change, no permanent administrator requirement, no new
+dependency and no manual setup. It uses the existing packaged `pywinauto`,
+`comtypes` and `pywin32` components already shipped in the application payload.
+Physical verification on PID 39880 remains pending.

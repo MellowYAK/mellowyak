@@ -3156,12 +3156,12 @@ NATIVE={
  "file_move":("write_reversible","Move or rename a file or directory on one volume without replacement.","path* destination*"),
  "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
- "process_list":("read","Look up running process identity by PID, executable name, or application display name, including background and notification-area processes without a window.","pid:i query limit:i"),
+ "process_list":("read","Look up running process identity by PID, executable name, or application display name, including background and notification-area processes without a window. Reports visible_windows, hidden_windows and unowned top-level window handles.","pid:i query limit:i"),
  "saved_app":("system","Open, restart if stopped, or close one remembered desktop app or local service. Use memory id and action open or close.","id*:i action*"),
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
- "process_close":("destructive","Request graceful close of exactly one reviewed process using PID and creation time in microseconds, including a notification-area process with no visible window. No forced termination. Verify process exit.","pid*:i started_us*:i port:i"),
+ "process_close":("destructive","Request graceful close of exactly one reviewed process that has a visible unowned top-level window, using PID and creation time in microseconds. For a hidden or notification-area process use window_bind and control_action instead. No forced termination. Verify process exit.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
  "service_control":("system","Start or stop a named service and verify its state.","service* operation*"),
  "drive_list":("read","List local fixed drives and space use.",""),
@@ -6288,6 +6288,23 @@ def system_action(key,a,req=None):
                 if key=="process_list":
                     for field,value in zip(("product","description"),labels):
                         if value:item[field]=value
+                    try:
+                        import win32gui,win32process
+                        visible=[];hidden=[];unowned=[]
+                        def collect_win(hwnd,_):
+                            try:
+                                if win32process.GetWindowThreadProcessId(hwnd)[1]==pid:
+                                    (visible if win32gui.IsWindowVisible(hwnd) else hidden).append(int(hwnd))
+                                    if win32gui.GetWindow(hwnd,4)==0 and win32gui.GetParent(hwnd)==0:
+                                        unowned.append(int(hwnd))
+                            except Exception:pass
+                            return True
+                        win32gui.EnumWindows(collect_win,None)
+                        item["visible_windows"]=len(visible)
+                        item["hidden_windows"]=len(hidden)
+                        item["window_handles"]=unowned[:12]
+                    except Exception:
+                        pass
                 rows.append(dict(item,port=port))
             except psutil.Error:
                 if key=="port_list":rows.append(dict(port=port,pid=pid,identity_unavailable=True))
@@ -6340,9 +6357,10 @@ def system_action(key,a,req=None):
                 except Exception:pass
                 return True
             win32gui.EnumWindows(collect,None)
-            if not windows:
-                return dict(closed=False,pending=False,verified=False,requires_inspection=True,reason="no_window")
-            for hwnd in windows:
+            visible=[hwnd for hwnd in windows if win32gui.IsWindowVisible(hwnd)]
+            if not visible:
+                return dict(closed=False,pending=False,verified=False,requires_inspection=True,reason="hidden_window",hint="use window_bind")
+            for hwnd in visible:
                 try:win32gui.PostMessage(hwnd,16,0,0)
                 except Exception:pass
             deadline=time.monotonic()+8
@@ -6350,9 +6368,9 @@ def system_action(key,a,req=None):
                 check_cancellation()
                 if win32event.WaitForSingleObject(handle,200)==0:
                     time.sleep(.35)
-                    return dict(closed=True,verified=True,pid=pid,windows=len(windows))
+                    return dict(closed=True,verified=True,pid=pid,windows=len(visible))
             if req is not None:req["_process_close_pending"]=True
-            return dict(closed=False,pending=True,verified=False,requires_inspection=True,windows=len(windows))
+            return dict(closed=False,pending=True,verified=False,requires_inspection=True,windows=len(visible))
         finally:
             handle.Close()
     if key=="service_list":
