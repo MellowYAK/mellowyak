@@ -10035,6 +10035,22 @@ def mcp(req,method,params,emit,read):
         try:browser_preview=native_preview(name,args,req)
         except Exception as exc:
             if isinstance(exc,DesktopInputDisabled):raise
+            if type(exc).__name__=="DesktopUnavailable":
+                import traceback
+                frame=traceback.extract_tb(exc.__traceback__)[-1]
+                category={
+                    "desktop.session":"desktop_unavailable",
+                    "desktop.integrity":"integrity_denied",
+                    "desktop.identity":"identity_mismatch",
+                }.get(str(exc),"target_unavailable")
+                diagnostic(
+                    "native_preview_rejection",
+                    tool=name,
+                    category=category,
+                    location=Path(frame.filename).name+":"+str(frame.lineno),
+                    dispatch_attempted=False
+                )
+                raise NativeActionRejected(category) from exc
             category=native_failure(exc,name,"native_preview",args)
             if category!="native_error" and not isinstance(exc,NativeExecutionError):
                 raise NativeExecutionError(category,"native_preview") from exc
