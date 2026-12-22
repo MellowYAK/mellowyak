@@ -7132,6 +7132,7 @@ def start_menu_apps(name):
     # App Paths registration. Some classic applications (for example Character
     # Map / charmap.exe) have no App Paths entry, so resolve a matching Start
     # Menu shortcut to its launchable image. General, name-based, not app-specific.
+    import re
     import win32com.client
     wanted=re.sub(r"\s+","",str(name)).casefold()
     if not wanted:return []
@@ -7148,9 +7149,12 @@ def start_menu_apps(name):
                 target=shell.CreateShortcut(str(link)).TargetPath
             except Exception:continue
             if not isinstance(target,str) or not target.strip():continue
-            path=native_path(Path(target))
+            try:path=native_path(Path(target))
+            except (ValueError,OSError):continue
             if path.suffix.lower()!=".exe" or not path.is_file():continue
-            results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=file_digest(path),
+            try:digest=file_digest(path)
+            except OSError:continue
+            results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=digest,
                                                display_name=link.stem,match_evidence="start_menu_shortcut")
     return list(results.values())
 
