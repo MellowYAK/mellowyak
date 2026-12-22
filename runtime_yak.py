@@ -1587,7 +1587,7 @@ def effect_scope(name,args,req=None):
             info=app_record(args,req) if name=="yak.app_open" else dict(app_path(args),kind="win32")
             return json.dumps(dict(kind="application",application={k:info[k] for k in
                 ("kind","path","aumid","sha256") if k in info}))
-        if name=="yak.process_stop" and type(args.get("pid")) is int and type(args.get("started_us")) is int:
+        if name in ("yak.process_stop","yak.process_close") and type(args.get("pid")) is int and type(args.get("started_us")) is int:
             return json.dumps(dict(kind="process",pid=args["pid"],started_us=args["started_us"]))
         if name=="yak.service_control" and isinstance(args.get("service"),str) and args["service"].strip():
             return json.dumps(dict(kind="service",service=args["service"].casefold()))
@@ -3161,6 +3161,7 @@ NATIVE={
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
+ "process_close":("destructive","Request graceful close of exactly one reviewed process using PID and creation time in microseconds, including a notification-area process with no visible window. No forced termination. Verify process exit.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
  "service_control":("system","Start or stop a named service and verify its state.","service* operation*"),
  "drive_list":("read","List local fixed drives and space use.",""),
@@ -5831,7 +5832,7 @@ def verify_native(key,a,row):
                 ok=ok and digest==expected
                 row["sha256"]=digest
             row["verified"]=ok
-        elif key=="process_stop":
+        elif key in {"process_stop","process_close"}:
             import psutil
             try:gone=identity(a["pid"])["started_us"]!=a["started_us"]
             except psutil.NoSuchProcess:gone=True
@@ -6310,6 +6311,41 @@ def system_action(key,a,req=None):
             time.sleep(.35)
             free=not local_listeners(a["port"]) if "port" in a else None
             return dict(stopped=pid,port_free=free,verified=free is not False,requires_inspection=True)
+        finally:
+            handle.Close()
+    if key=="process_close":
+        import win32api,win32event,win32gui,win32process
+        pid=a["pid"]
+        if pid<=4 or pid==os.getpid() or pid in {p.pid for p in psutil.Process().parents()}:
+            raise PermissionError("Protected process")
+        handle=win32api.OpenProcess(0x100000|0x1000,False,pid)
+        try:
+            proc=psutil.Process(pid)
+            if (identity(pid)["started_us"]!=a["started_us"] or proc.username()!=psutil.Process().username()
+                    or proc.name().lower() in {"explorer.exe","winlogon.exe","csrss.exe","lsass.exe","services.exe","wininit.exe","svchost.exe"}
+                    or ("port" in a and (a["port"],pid) not in local_listeners(a["port"]))):
+                raise PermissionError("Process identity")
+            if win32event.WaitForSingleObject(handle,0)!=258:
+                raise ValueError("Not running")
+            windows=[]
+            def collect(hwnd,_):
+                try:
+                    if win32process.GetWindowThreadProcessId(hwnd)[1]==pid:windows.append(hwnd)
+                except Exception:pass
+                return True
+            win32gui.EnumWindows(collect,None)
+            if not windows:
+                return dict(closed=False,pending=False,verified=False,requires_inspection=True,reason="no_window")
+            for hwnd in windows:
+                try:win32gui.PostMessage(hwnd,16,0,0)
+                except Exception:pass
+            deadline=time.monotonic()+8
+            while time.monotonic()<deadline:
+                check_cancellation()
+                if win32event.WaitForSingleObject(handle,200)==0:
+                    time.sleep(.35)
+                    return dict(closed=True,verified=True,pid=pid,windows=len(windows))
+            return dict(closed=False,pending=True,verified=False,requires_inspection=True,windows=len(windows))
         finally:
             handle.Close()
     if key=="service_list":
@@ -7056,7 +7092,7 @@ def native_preview(name,a,req):
         preview["endpoint"]=saved_endpoint(a,req)
     if key=="app_open":
         preview["executable"]=bound_app_path(a,req)
-    elif key=="process_stop":
+    elif key in {"process_stop","process_close"}:
         item=identity(a["pid"])
         if item["started_us"]!=a["started_us"]:
             raise ValueError("PID reused")
@@ -9672,8 +9708,8 @@ def mcp(req,method,params,emit,read):
             import re
             words=set(re.findall(r"[^\W_]+",(req.get("goal","")+" "+str(intent_hint(req).get("meaning",""))).casefold()))
             recent=set(req.get("_recent_tools",()))
-            if recent.intersection({"yak.port_list","yak.process_list","yak.process_stop"}) or any(w.isascii() and w.isdigit() and 0<len(w)<=5 for w in words):
-                recent.update(("yak.port_list","yak.process_list","yak.process_stop"))
+            if recent.intersection({"yak.port_list","yak.process_list","yak.process_stop","yak.process_close"}) or any(w.isascii() and w.isdigit() and 0<len(w)<=5 for w in words):
+                recent.update(("yak.port_list","yak.process_list","yak.process_stop","yak.process_close"))
             def score(pair):
                 name,item=pair
                 terms=set(re.findall(r"[^\W_]+",(name+" "+item[0].get("description","")).casefold()))

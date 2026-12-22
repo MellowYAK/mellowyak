@@ -351,3 +351,37 @@ detection) is a separate stage; no new code until an actual deficiency is found.
 
 Physical acceptance on build a0efc30a4f7a693038e8bd3d59a2800fa5412600, SHA256 AFCC68D9C38D8FF0BAFB8759586505DF8D9297EB6FAB90CE4D66A22FC50A713F.
 Through the real Yak interface, the requested minimized Character Map window (handle 8983450, PID 8584) was closed. Independent observation confirmed that handle no longer existed and the other window (handle 10886654, PID 29420) remained open and not minimized. Yak reported the requested window closed. Two one-time authorization dialogs were approved for the requested test-owned target; the earlier unresolved effect remained preserved. 82.014 seconds, 5 model calls. The cancellation presentation issue remains deferred and unconfirmed. Next: system tray closing.
+
+## System tray closing — source correction; physical check pending
+
+Failed physical check on a0efc30: the goal `Close Process Explorer.` identified
+the test-owned `procexp64` PID 39880 with MainWindowHandle=0. `process_list`
+returned one match; `list_windows` with that PID returned total 0 because the
+process has no visible top-level window; the model repeated inventory pages and
+never closed the process, ending with `execution_incomplete`.
+
+Cause: no native capability requested a graceful close of a process without a
+visible window. `window_close` needs an observed window handle; `process_stop`
+uses forced termination and is not exposed in the direct contract.
+
+Correction: new destructive native action `process_close` at
+`runtime_yak.py:6316-6350`, catalogued at `runtime_yak.py:3164`. It reuses the
+existing process identity checks, protected-process list, port binding check,
+`EnumWindows`, `PostMessage` with WM_CLOSE (16), and the existing cancellation
+check. It never calls `TerminateProcess`; it posts a normal close request to
+top-level windows owned by the exact PID and verifies process exit through the
+process handle. A result with no top-level window, or a process still running
+after the bounded wait, returns `verified=False` and requires inspection rather
+than claiming success. The worker exposes it in the direct and ordinary
+contracts and after `process_list`, and its verification path at
+`worker.py:4178` and completion gate at `worker.py:3814` require the process to
+be gone. Guidance at `worker.py:3067` and `worker.py:4325` directs the model to
+use `process_close` with the exact observed `pid` and `started_us`.
+
+Reference: MellowCodex `hub/applications.py` performs a normal window close with
+`PostMessageW(hwnd,0x0010,0,0)`, explicitly never kills a process or dismisses
+save dialogs, and verifies remaining windows. It does not verify process exit for
+a tray-only process, so Hey Yak adds process-exit verification and returns a
+truthful limitation when no closeable top-level window exists. No application
+names, window classes or menu labels are hardcoded. Physical verification of
+`process_close` on PID 39880 remains pending.
