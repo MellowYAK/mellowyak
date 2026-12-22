@@ -3156,7 +3156,7 @@ NATIVE={
  "file_move":("write_reversible","Move or rename a file or directory on one volume without replacement.","path* destination*"),
  "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
- "process_list":("read","Look up running process identity by PID or name.","pid:i query limit:i"),
+ "process_list":("read","Look up running process identity by PID, executable name, or application display name, including background and notification-area processes without a window.","pid:i query limit:i"),
  "saved_app":("system","Open, restart if stopped, or close one remembered desktop app or local service. Use memory id and action open or close.","id*:i action*"),
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
@@ -6173,6 +6173,38 @@ def identity(pid):
     return dict(pid=pid,name=p.name(),started_us=round(p.create_time()*1000000))
 
 
+def process_titles(pid):
+    # Return bounded Windows product and description labels for identification only.
+    import psutil
+    try:
+        path=str(psutil.Process(pid).exe())
+        from win32api import GetFileVersionInfo
+        product=description=""
+        try:translations=GetFileVersionInfo(path,r"\VarFileInfo\Translation") or ()
+        except Exception:translations=()
+        for lang,cp in translations[:4]:
+            for field in ("ProductName","FileDescription"):
+                if (field=="ProductName" and product) or (field=="FileDescription" and description):continue
+                try:value=GetFileVersionInfo(path,fr"\StringFileInfo\{lang:04x}{cp:04x}\{field}")
+                except Exception:value=""
+                if not isinstance(value,str):continue
+                value=" ".join(value.split())[:80]
+                if not value:continue
+                if field=="ProductName":product=value
+                else:description=value
+            if product and description:break
+        return product,description
+    except (psutil.Error,OSError,ValueError,TypeError):return "",""
+
+
+def process_name_match(query,*parts):
+    # Match a user-facing display or executable name without application-specific aliases.
+    import re
+    wanted=" ".join(re.findall(r"\w+",str(query).casefold()))
+    text=" ".join(" ".join(re.findall(r"\w+",str(part).casefold())) for part in parts if part)
+    return not wanted or wanted in text
+
+
 def process_label(pid):
     # Return a bounded application label only. Never return raw arguments, paths or environment.
     import psutil,re
@@ -6244,8 +6276,16 @@ def system_action(key,a,req=None):
             try:
                 item=identity(pid)
                 if key=="port_list":item["app"]=process_label(pid)
-                if query in (item["name"]+" "+item.get("app","")).casefold():
-                    rows.append(dict(item,port=port))
+                labels=()
+                matched=not query or process_name_match(query,item["name"],item.get("app",""))
+                if query and not matched:
+                    labels=process_titles(pid)
+                    matched=process_name_match(query,*labels)
+                if not matched:continue
+                if key=="process_list":
+                    for field,value in zip(("product","description"),labels):
+                        if value:item[field]=value
+                rows.append(dict(item,port=port))
             except psutil.Error:
                 if key=="port_list":rows.append(dict(port=port,pid=pid,identity_unavailable=True))
         return dict(total=len(rows),items=rows[:limit])

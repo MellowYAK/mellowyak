@@ -226,6 +226,38 @@ completes directly from the verified closure when the request is an unambiguous
 single-operation close. No new verification mechanism; the existing typed-proof
 validation is reused.
 
+## Detection 01 — tray process identification (source correction; physical check pending)
+
+Assignment: answer whether Process Explorer is running while it is in the
+notification area without a main window. Read-only; no closing, multi-instance or
+architecture change.
+
+Prior failed trace: `HeyYak-Private-20261222-3548.jsonl`, goal
+`Process Explorer est-il en cours d’exécution, y compris dans la zone de
+notification ? Ne change rien.` The direct visual tool contract contained 11
+window-centric tools and no `process_list`; the model paged `list_windows` six
+times, found no Process Explorer window, then selected an unrelated window target
+and `window_focus` was interrupted.
+
+Confirmed deficiency: the direct desktop contract omitted `process_list`, and
+`process_list` matched only the executable name. The running process is
+`procexp64.exe` with Windows `ProductName` `Process Explorer` and
+`FileDescription` `Sysinternals Process Explorer`, so a display-name query could
+not identify it.
+
+Correction: expose the existing `process_list` read tool in the direct and
+ordinary core contracts and direct catalog; add a general recognition instruction
+that process state is not window state; match queries against the executable
+name plus bounded Windows ProductName/FileDescription metadata. No application
+alias table or hardcoded name. Closing behavior and multi-instance logic are
+unchanged.
+
+Checks: the unchanged prior trace was inspected. The actual handler on the host
+returned `total: 1` for query `Process Explorer` with PID 39880, name
+`procexp64.exe`, product `Process Explorer`, and description
+`Sysinternals Process Explorer`. A full 388-process scan took about 0.9 s. The
+built application and the single physical read-only Yak check remain pending.
+
 ## Status
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application
