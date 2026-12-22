@@ -6793,8 +6793,10 @@ def ui_action(key,a,req):
     host.check_identity(binding,allow_hidden=allow_hidden)
     if key=="control_action" and req.get("directVisualProfile") is True and not allow_hidden:
         frame=req.get("_surface_observations",{}).get(a.get("frame"))
+        restored_at=(req.get("_restored_windows") or {}).get(binding[0])
         if (not frame or frame["binding"]!=binding or a.get("ref") not in frame.get("control_refs",set())
-            or time.monotonic()-frame["captured_at"]>120):
+            or time.monotonic()-frame["captured_at"]>120
+            or (restored_at is not None and frame["captured_at"]<restored_at)):
             raise NativeExecutionError("frame_changed","input_prepare")
         fresh,fresh_binding=surface(dict(target=a["target"]),req)
         if (fresh_binding!=binding or fresh["rect"]!=frame["rect"] or fresh["window_rect"]!=frame["window_rect"]
@@ -7605,7 +7607,18 @@ def native_call(key,a,req):
             receipt.update(state,observation_target=host.bind_presentation_window(target[4],req,target[2],allow_hidden=True),
                            maximized=bool(window_is_maximized(target[0])),visible=visible,accessible=accessible)
             if (req.get("_observed_windows") or {}).get(a["target"],{}).get("hidden"):
-                req["_observed_windows"][receipt["observation_target"]]["exit_pid"]=target[1]
+                now=time.monotonic()
+                source=req["_observed_windows"].get(a["target"])
+                if source:
+                    source["hidden"]=False
+                    source["restored_at"]=now
+                    source["exit_pid"]=target[1]
+                presentation=req["_observed_windows"][receipt["observation_target"]]
+                presentation["exit_pid"]=target[1]
+                presentation["restored_at"]=now
+                req.setdefault("_restored_windows",{})[target[0]]=now
+                receipt["restored_hidden"]=True
+                receipt["frame_required"]="surface_observe"
             if operation!="minimize" and state["association_verified"]:
                 try:native_invocation("window",win32gui.SetForegroundWindow,target[0])
                 except Exception:pass
@@ -10032,6 +10045,7 @@ def mcp(req,method,params,emit,read):
                 raise NativeActionRejected("operation_unavailable") from exc
             if (name=="yak.surface_input" and not invocation["started"] and
                 isinstance(exc,NativeExecutionError) and exc.stage=="input_prepare" and mutation):
+                exc.input_not_started=True
                 log_effect(token,"MCP","cancelled")
                 emit("receipt","MCP")
             if isinstance(exc,NativeActionRejected) and not invocation["started"]:
@@ -10042,8 +10056,11 @@ def mcp(req,method,params,emit,read):
                 raise
             if isinstance(exc,NativeActionRejected):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
-            if mutation and not invocation["started"] and isinstance(exc,NativeExecutionError) and exc.stage=="focus_prepare":
-                # Identity validation failed before activation was attempted.
+            if (mutation and not invocation["started"] and isinstance(exc,NativeExecutionError)
+                    and exc.stage in ("focus_prepare","launch_prepare","input_prepare")
+                    and not (name=="yak.surface_input" and exc.stage=="input_prepare")):
+                # Identity or frame preparation failed before any native invocation
+                # or physical input was attempted.
                 exc.input_not_started=True
                 log_effect(token,"MCP","cancelled")
                 emit("receipt","MCP")

@@ -481,9 +481,30 @@ evidence. Guidance directs the model, when a hidden menu container cannot be
 expanded programmatically, to restore the bound hidden main window with
 `window_present` operation `show` or `restore`, then continue normal visible
 `control_list`/`control_action` menu discovery on the same bound target and
-invoke the discovered exit control. The presentation target carries the exact
+invoke the discovered exit control. After restoration the model must call the
+existing `surface_observe` on the restored target and use only the frame and
+control refs returned by that fresh observation for `control_action`; hidden
+target refs must never be reused. The presentation target carries the exact
 process exit identity so a hidden-origin exit invoke still verifies
 `process_list` total 0. Process start/window identity, authorization,
 cancellation and historical unresolved effects are unchanged; no auxiliary
 windows, repeated WM_CLOSE, forced termination, hardcoded labels, new dependency
 or Windows settings change were introduced.
+
+Pre-dispatch cancellation extension: the mcp handler now cancels the current
+effect for `NativeExecutionError` stages `focus_prepare`, `launch_prepare` and
+`input_prepare` when native invocation has not started, with a guard preventing
+duplicate cancellation of the existing `surface_input` `input_prepare` branch.
+Both the extended branch and the `surface_input` branch set an authoritative
+`input_not_started` flag; the worker excludes uncertainty only when that flag is
+true, so a genuine unknown effect after native invocation or physical input
+started is preserved. Genuine `native_dispatch` uncertainty and historical
+unresolved effects are preserved.
+
+Restoration enforcement: `window_present` records `restored_at` for the restored
+window in `_restored_windows`, sets `restored_at`/`exit_pid` on the bound
+targets, and clears the hidden flag on the original target. The `ui_action`
+frame check now requires the frame to have been captured at or after
+`restored_at` and the control ref to belong to that frame's `control_refs`, so a
+restored window cannot use a pre-restoration frame or a hidden-target ref even if
+the model ignores the guidance.
