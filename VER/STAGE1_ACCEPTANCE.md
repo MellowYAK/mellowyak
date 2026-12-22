@@ -258,6 +258,10 @@ returned `total: 1` for query `Process Explorer` with PID 39880, name
 `Sysinternals Process Explorer`. A full 388-process scan took about 0.9 s. The
 built application and the single physical read-only Yak check remain pending.
 
+## Detection 02 — accepted background check
+
+On build `cbaa455e576e1c847b452fdd2fceb3b63d7afb0a`, the request “Is Windows Search running in the background?” returned a correct running report. Independent observation found WSearch running with SearchIndexer PID 10820 and SearchHost PID 24056, both without a main window. No service or window was modified. The supervisor accepted this focused check. See `SUCCESS_LOG.md` for the executable hash and usage.
+
 ## Status
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application

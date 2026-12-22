@@ -54,3 +54,33 @@ match, and its retry used an unknown tool. Validated closure evidence was presen
 See `VER/STAGE1_ACCEPTANCE.md` for the confirmed cause and the smallest viable
 correction.
 
+## Detection 01 — tray process identification — PASS (accepted)
+
+| Item | Observed result |
+|---|---|
+| Build | `cbaa455e576e1c847b452fdd2fceb3b63d7afb0a` |
+| Executable SHA256 | `BC96264686F78EFC22C06CED44DA3B511B3C4160218F3B0D4EF90E953B5FBD68` |
+| Request | “Is Process Explorer running?” |
+| Physical state | Test-owned tray `procexp64` PID 39880, MainWindowHandle 0 |
+| Yak report | Correctly reported running |
+| Effect | Unchanged |
+| Usage | 4 calls, 8.266 s, 14,098 input tokens, 285 output tokens, $0.000927 |
+
+Supervisor accepted Detection 01. No source changes after the verified build.
+Ready to commit/push; Codex creates the tag. Detection 02 physical check is
+underway.
+
+## Detection 02 — background Windows Search — PASS (accepted)
+
+| Item | Observed result |
+|---|---|
+| Build | `cbaa455e576e1c847b452fdd2fceb3b63d7afb0a` |
+| Executable SHA256 | `BC96264686F78EFC22C06CED44DA3B511B3C4160218F3B0D4EF90E953B5FBD68` |
+| Request | “Is Windows Search running in the background?” |
+| Physical state | WSearch running, SearchIndexer PID 10820 and SearchHost PID 24056, both without a main window |
+| Yak report | Correctly reported both processes active |
+| Effect | No state changes |
+| Usage | 2 calls, 7,226 input tokens, 253 output tokens, $0.000524 |
+
+The supervisor accepted Detection 02 on the unchanged tested build. Multiple-instance and absent-application detection remain pending.
+
