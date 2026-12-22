@@ -1357,7 +1357,7 @@ def support_zip(conv,path):
     technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
     flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery native_invocation native_rejection pre_dispatch operation_unavailable started returned uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
-    allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required new_window_unavailable_existing_instance".split())
+    allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required new_window_unavailable_existing_instance physical_fallback_already_dispatched".split())
     allowed.update("target_identity_match target_identity_unprovable unclassifiable_legacy_effect pending_input_markers no_current_target_identity".split())
     technical.update("pending_effect_count pending_input_count".split())
     flags.update("observation_allowed retry_same_action".split())
@@ -1376,7 +1376,10 @@ def support_zip(conv,path):
         target_identity_unavailable target_available_after_input target_still_unavailable post_dispatch
         window_hidden window_minimized window_cloaked window_destroyed process_identity_changed
         window_class_changed hosted_identity_unavailable identity_unavailable session_unavailable present
-        observation_ready physical_input_ready invoke fill replace append""".split())
+        observation_ready physical_input_ready invoke fill replace append control_action_physical_fallback
+        fallback_physical pattern_unavailable physical_fallback_dispatched physical_fallback_process_exited
+        physical_fallback_process_running physical_fallback_dispatched_unverified
+        physical_fallback_process_still_running possibility""".split())
     technical.update("elapsed_since_dispatch_ms visible_editable_controls_count".split())
     flags.update("""invocation_started invocation_returned window_exists window_visible window_minimized
         window_cloaked window_foreground process_identity_match window_class_match hosted_identity_match
@@ -4786,8 +4789,8 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
         host.check_identity(binding,allow_hidden=allow_hidden)
         native_invocation(kind,action)
         return
-    if allow_hidden:raise NativeActionRejected("pattern_unavailable")
-    if mode==1:raise NativeActionRejected("pattern_unavailable")
+    if allow_hidden:raise NativeActionRejected("physical_fallback_unavailable")
+    if mode==1:raise NativeActionRejected("physical_fallback_unavailable")
     click_observed_control(item,binding,req)
 
 def control_capabilities(item,role):
@@ -6884,6 +6887,117 @@ def guard_implicit_close(binding,req,point=None,keys=None,row=None):
                    target_is_active_work_window=active,closure_authorized=False)
         raise NativeActionRejected("use_window_close")
 
+_CONTROL_ACTION_PHYSICAL_FALLBACK={"invoke":"click","expand":"click","collapse":"click","select":"click"}
+PHYSICAL_FALLBACK_BUDGET=2
+PHYSICAL_FALLBACK_STEPS=4
+
+def control_action_physical_fallback(req,args,row,item,scope_binding,receipt=None):
+    # Keep the fallback bound to the verified UIA item and its physical target.
+    import __main__ as host
+    if not isinstance(args,dict) or args.get("operation") not in _CONTROL_ACTION_PHYSICAL_FALLBACK:return None
+    if req.get("directVisualProfile") is not True or desktop_mode(req)!=0:return None
+    if req.get("_physical_fallback_budget",0)>=PHYSICAL_FALLBACK_BUDGET:return None
+    try:
+        from pywinauto import Desktop
+        host.session_gate()
+        host.check_identity(scope_binding,allow_hidden=False)
+        frame=req.get("_surface_observations",{}).get(args.get("frame"))
+        if not frame or frame.get("binding")!=scope_binding or args.get("ref") not in frame.get("control_refs",set()):return None
+        if a.get("operation") not in _CONTROL_ACTION_PHYSICAL_FALLBACK:return None
+        if time.monotonic()-frame.get("captured_at",0)>120:return None
+        if not isinstance(frame.get("focus"),dict) or frame.get("focus")!=observe_focus(scope_binding,req):return None
+        restored_at=(req.get("_restored_windows") or {}).get(scope_binding[0])
+        if restored_at is not None and frame.get("captured_at",0)<restored_at:return None
+        el=item.element_info.element
+        if el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:return None
+        if req.get("_physical_fallback_ticks",0)>=PHYSICAL_FALLBACK_STEPS:return None
+        if (req.get("_exit_close_ineffective") or {}).get(scope_binding[0]) is True:return None
+        if row.get("window_close"):
+            guard_implicit_close(scope_binding,req,row=row)
+            return None
+        bounds=row.get("bounds_screen")
+        if bounds:
+            point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2)
+            if window_close_effect(scope_binding,point):
+                guard_implicit_close(scope_binding,req,point=point,row=row)
+                return None
+        rect=item.rectangle()
+        if rect.width()<1 or rect.height()<1:return None
+        center=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+        hit=Desktop(backend="uia").from_point(*center)
+        from pywinauto.uia_defines import IUIA
+        target_id=tuple(el.GetRuntimeId())
+        walker=IUIA().iuia.ControlViewWalker
+        matched=False
+        current=hit.element_info.element
+        for _ in range(10):
+            if current is None:break
+            try:
+                if tuple(current.GetRuntimeId())==target_id:
+                    matched=True;break
+                current=walker.GetParentElement(current)
+            except Exception:break
+        if not matched:return None
+        return dict(scope_binding=scope_binding,point=center,row=row,item=item,hidden=False,
+                    target=args.get("target"))
+    except NativeActionRejected:
+        raise
+    except InterruptedError:
+        raise
+    except Exception:
+        return None
+
+def physical_fallback_click(fallback,req):
+    import __main__ as host,win32gui
+    binding=fallback["scope_binding"]
+    host.session_gate()
+    host.check_identity(binding)
+    # Foreground is mandatory immediately before physical input. Present only
+    # the verified window and never substitute another target.
+    foreground=win32gui.GetForegroundWindow()
+    if foreground!=binding[0]:
+        if not present_user_window(binding[0],binding):
+            raise InterruptedError("Foreground changed")
+        host.check_identity(binding)
+    if win32gui.GetForegroundWindow()!=binding[0]:
+        raise InterruptedError("Foreground changed")
+    req["_physical_fallback_budget"]=req.get("_physical_fallback_budget",0)+1
+    req["_physical_fallback_ticks"]=req.get("_physical_fallback_ticks",0)+1
+    return click_observed_control(fallback["item"],binding,req)
+
+def physical_fallback_observation(fallback,req,args,before_state):
+    import __main__ as host
+    binding=fallback["scope_binding"]
+    try:
+        after_rows=ui_action("control_list",dict(target=args["target"],limit=20),req)
+    except InterruptedError:
+        raise
+    except Exception:
+        after_rows=None
+    after_state=after_rows.get("state") if after_rows is not None else None
+    post=observe_post_action_window(binding)
+    result=dict(dispatched=True,verified=False,requires_inspection=True,
+                status="target_hidden_after_input" if post.get("hidden") else
+                "target_identity_unavailable" if post.get("identity_matches") is False else
+                "dispatched_unverified",
+                window_state=post,state_before=before_state,state_after=after_state)
+    if post.get("exists") is False:
+        result.update(status="window_destroyed",changed=True)
+        host.record_disappeared_window(binding,req,host,__import__("win32gui"))
+    if post.get("exists") is False or (after_state and before_state and after_state!=before_state):
+        result["changed"]=True
+    return result
+
+def physical_fallback_attempt(fallback,req,args,before_state,operation):
+    if fallback is None:return None
+    clicked=physical_fallback_click(fallback,req)
+    result=physical_fallback_observation(fallback,req,args,before_state)
+    result.update(clicked,fallback_physical=True,operation=operation,
+                  physical_operation="click",physical_fallback_verified=False)
+    mark=dict(dispatched=True,operation=operation,physical_operation="click")
+    req.setdefault("_physical_fallback_marks",{})[args.get("ref")]=mark
+    return result
+
 def ui_action(key,a,req):
     import __main__ as host
     from pywinauto import Desktop
@@ -6899,17 +7013,19 @@ def ui_action(key,a,req):
     binding=target[4]
     allow_hidden=host.target_is_hidden(req,a["target"])
     host.check_identity(binding,allow_hidden=allow_hidden)
-    if key=="control_action" and req.get("directVisualProfile") is True and not allow_hidden:
+    if key=="control_action":
+        host.session_gate()
         frame=req.get("_surface_observations",{}).get(a.get("frame"))
-        restored_at=(req.get("_restored_windows") or {}).get(binding[0])
-        if (not frame or frame["binding"]!=binding or a.get("ref") not in frame.get("control_refs",set())
-            or time.monotonic()-frame["captured_at"]>120
-            or (restored_at is not None and frame["captured_at"]<restored_at)):
-            raise NativeExecutionError("frame_changed","input_prepare")
-        fresh,fresh_binding=surface(dict(target=a["target"]),req)
-        if (fresh_binding!=binding or fresh["rect"]!=frame["rect"] or fresh["window_rect"]!=frame["window_rect"]
-            or fresh["display_topology"]!=frame["displays"] or fresh["focus"]!=frame["focus"]):
-            raise NativeExecutionError("frame_changed","input_prepare")
+        if not host.target_is_hidden(req,a.get("target")):
+            if not win32gui.GetForegroundWindow()==binding[0]:
+                raise NativeExecutionError("foreground_mismatch","input_prepare")
+        if frame and isinstance(frame.get("focus"),dict) and frame.get("focus"):
+            current_focus=observe_focus(binding,req)
+            if current_focus is None or current_focus!=frame["focus"]:
+                raise NativeExecutionError("frame_changed","input_prepare")
+        if req.get("directVisualProfile") is True and not allow_hidden:
+            if (not frame or frame["binding"]!=binding or a.get("ref") not in frame.get("control_refs",set())):
+                raise NativeExecutionError("frame_changed","input_prepare")
     if key=="control_action":
         restored_at=(req.get("_restored_windows") or {}).get(binding[0])
         if restored_at is not None:
@@ -6983,7 +7099,7 @@ def ui_action(key,a,req):
         return hashlib.sha256(json.dumps(state,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:16]
     inspection_started=time.monotonic()
     refs=req.setdefault("_uia_control_refs",{})
-    saved=refs.get(a.get("ref")) if key in ("control_action","control_preview","control_resolve") else None
+    saved=refs.get(a.get("ref")) if key=="control_action" else None
     valid,rows=None,None
     fast_ref=False
     if saved and saved[2]==binding:
@@ -7053,6 +7169,8 @@ def ui_action(key,a,req):
             candidates=set(row["actions"])
             row["actions"]=[op for op in supported if op in candidates]
             row["unknown_actions"]=sorted(candidates-set(row["actions"]))
+            prior=(req.get("_physical_fallback_marks") or {}).get(row["ref"])
+            if prior:row["_physical_fallback"]=dict(prior)
             refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
@@ -7060,6 +7178,11 @@ def ui_action(key,a,req):
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
                    length=len(json.dumps(result,ensure_ascii=False)))
+        if req.get("_physical_fallback_marks"):
+            for entry in result["items"]:
+                record=refs.get(entry.get("ref"))
+                marker=record[3].get("_physical_fallback") if record else None
+                if marker:entry["physical_fallback"]=dict(marker)
         return result
     ref=a["ref"]
     row=next((r for r in rows if r["ref"]==ref),None)
@@ -7108,11 +7231,46 @@ def ui_action(key,a,req):
     host.check_identity(binding,allow_hidden=allow_hidden)
     if host.modal_blocker(req,binding,allow_hidden=allow_hidden):
         raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
+    before_state=state_digest(rows)
+    if key=="control_action":
+        host.session_gate()
+        if not host.target_is_hidden(req,a.get("target")):
+            if not win32gui.GetForegroundWindow()==binding[0]:
+                raise NativeExecutionError("foreground_mismatch","input_prepare")
+    fallback=None
+    prior_mark=(req.get("_physical_fallback_marks") or {}).get(ref)
+    if prior_mark and key=="control_action":
+        raise NativeActionRejected("physical_fallback_already_dispatched")
+    def action_result(value,op):
+        result=value if isinstance(value,dict) else {"dispatched":True,"requires_inspection":True}
+        mark=dict(dispatched=True,operation=op,physical_operation="click")
+        req.setdefault("_physical_fallback_marks",{})[ref]=mark
+        result.update(fallback_physical=True,operation=op,physical_operation="click",
+                      physical_fallback_verified=False)
+        if result.get("verified") is True:
+            result["status"]="physical_fallback_verified"
+        else:
+            result.setdefault("status","physical_fallback_dispatched_unverified")
+        return result
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
         guard_implicit_close(binding,req,point=point,row=row)
-        activate_observed_control(item,binding,req,allow_hidden=allow_hidden)
+        fallback=control_action_physical_fallback(req,a,row,item,binding)
+        try:
+            activate_observed_control(item,binding,req,allow_hidden=allow_hidden)
+        except NativeActionRejected as exc:
+            if exc.category!="pattern_unavailable":raise
+            fallback=fallback or control_action_physical_fallback(req,a,row,item,binding)
+            try:
+                result=physical_fallback_attempt(fallback,req,a,before_state,op) if fallback is not None else None
+            except Exception:
+                if fallback is None:raise
+                mark=dict(dispatched=True,operation=op,physical_operation="click")
+                req.setdefault("_physical_fallback_marks",{})[ref]=mark
+                raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
+            if result is None:raise
+            return action_result(result,op)
     elif op in ("fill","replace","append") and role in ("Edit","Document"):
         text=a.get("text","")
         if not text or len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
@@ -7143,11 +7301,37 @@ def ui_action(key,a,req):
         else:
             fill_observed_control(item,binding,text,req,replace=op=="replace")
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
-        activate_observed_control(item,binding,req,"select",allow_hidden=allow_hidden)
+        fallback=control_action_physical_fallback(req,a,row,item,binding)
+        try:
+            activate_observed_control(item,binding,req,"select",allow_hidden=allow_hidden)
+        except NativeActionRejected as exc:
+            if exc.category!="pattern_unavailable":raise
+            fallback=fallback or control_action_physical_fallback(req,a,row,item,binding)
+            try:
+                result=physical_fallback_attempt(fallback,req,a,before_state,op)
+            except Exception:
+                if fallback is None:raise
+                req.setdefault("_physical_fallback_marks",{})[ref]=dict(dispatched=True,operation=op,physical_operation="click")
+                raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
+            if result is None:raise
+            return action_result(result,op)
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
     elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):
-        activate_observed_control(item,binding,req,op,allow_hidden=allow_hidden)
+        fallback=control_action_physical_fallback(req,a,row,item,binding)
+        try:
+            activate_observed_control(item,binding,req,op,allow_hidden=allow_hidden)
+        except NativeActionRejected as exc:
+            if exc.category!="pattern_unavailable":raise
+            fallback=fallback or control_action_physical_fallback(req,a,row,item,binding)
+            try:
+                result=physical_fallback_attempt(fallback,req,a,before_state,op)
+            except Exception:
+                if fallback is None:raise
+                req.setdefault("_physical_fallback_marks",{})[ref]=dict(dispatched=True,operation=op,physical_operation="click")
+                raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
+            if result is None:raise
+            return action_result(result,op)
     elif op in ("up","down"):
         scroll=None
         if not physical_preferred(req):

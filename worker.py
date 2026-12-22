@@ -3495,7 +3495,12 @@ def run_tools(req,choice):
                 if unseen is not None and unseen!=start:
                     inventory_redirected_from=start
                     call["arguments"]=dict(call["arguments"],offset=unseen,limit=end-unseen)
+        if name=="yak.control_action":
+            for old in list(req.get("_physical_fallback_marks") or {}):
+                if old!=call["arguments"].get("ref"):del req["_physical_fallback_marks"][old]
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
+        repeat_fingerprint=(hashlib.sha256(json.dumps(dict(call,arguments={k:v for k,v in call["arguments"].items() if k!="frame"}),sort_keys=True).encode()).digest()
+                            if name=="yak.control_action" else fingerprint)
         if scheduled_check is not None:
             if not (isinstance(scheduled_check,tuple) and len(scheduled_check)==2 and
                     isinstance(scheduled_check[0],str) and isinstance(scheduled_check[1],dict) and
@@ -3535,7 +3540,7 @@ def run_tools(req,choice):
                 min(inventory_coverage["available"],requested_offset+requested_limit)) ) and
             not (call["arguments"].get("refresh") is True and not req.get("_window_inventory_refresh_used")))
         repeated=(bool(inventory_repeat) if name=="yak.list_windows" else
-            (fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks))
+            ((fingerprint in seen or repeat_fingerprint in seen) and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks))
         if scheduled_check is not None and observational:repeated=False
         if repeated:
             cached=(next((o for o in reversed(observations) if o["id"]==
@@ -3611,6 +3616,7 @@ def run_tools(req,choice):
                 return
         if not repeatable and not observational:
             seen.add(fingerprint)
+            if repeat_fingerprint!=fingerprint:seen.add(repeat_fingerprint)
         # An identical inspection is meaningful after an intervening change.
         req["_last_inspection"]=fingerprint if repeatable else None
         req.pop("_verify_next",None)
