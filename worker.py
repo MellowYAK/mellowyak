@@ -2518,35 +2518,41 @@ def inventory_evidence(coverage,req,focus=None):
     if not coverage:return None
     rows=coverage["rows"]
     missing=next((i for i in range(coverage["available"]) if i not in rows),None)
-    result=dict(snapshot_id=coverage["id"],total=coverage["total"],available=coverage["available"],
-        truncated=coverage["truncated"],next_unseen=missing,
-        observed_count=len(rows),items=[],omitted_ranges=[])
     budget=max(550,window_page_budget(req)*2//3)
-    selected=set()
-    def omitted():
-        ranges=[]
+    def identity(i):
+        row=rows[i]
+        return [i,row.get("observation"),(row.get("app") or "")[:48],(row.get("title") or "")[:80],
+                row.get("minimized"),row.get("visible"),row.get("foreground")]
+    def omitted(selected):
+        out=[]
         for i in sorted(set(rows)-selected):
-            if ranges and ranges[-1][1]+1==i:ranges[-1][1]=i
-            else:ranges.append([i,i])
-        return ranges
-    # Prefer the latest delivered observations while retaining references for omitted rows.
-    for i in sorted(rows,key=lambda i:(i==focus,int(rows[i]["observation"]),i),reverse=True):
+            if out and out[-1][1]+1==i:out[-1][1]=i
+            else:out.append([i,i])
+        return out
+    def project(selected):
+        result=dict(snapshot_id=coverage["id"],total=coverage["total"],available=coverage["available"],
+            truncated=coverage["truncated"],next_unseen=missing,observed_count=len(rows),
+            observed=[identity(i) for i in sorted(selected)],
+            omitted_ranges=omitted(selected),truncated_rows=len(rows)-len(selected))
+        # Bound omission metadata even for fragmented coverage. A compressed span
+        # is a superset of the omitted rows and is marked approximate, so omitted
+        # evidence is never reported as delivered.
+        if len(result["omitted_ranges"])>8:
+            result["omitted_ranges"]=[[result["omitted_ranges"][0][0],result["omitted_ranges"][-1][1]]]
+            result["omitted_ranges_exact"]=False
+        return result
+    # Cumulative compact identities. Earlier pages are retained as later pages
+    # arrive, so a row observed once stays visible without repeating a page. The
+    # list, including all metadata, is bounded by the existing budget: a requested
+    # focus row is kept, and when the budget is exceeded the highest indices are
+    # omitted and reported.
+    order=([focus] if focus in rows else [])+[i for i in sorted(rows) if i!=focus]
+    selected=set()
+    for i in order:
         selected.add(i)
-        result["items"]=[rows[j] for j in sorted(selected)]
-        result["omitted_ranges"]=omitted()
-        if len(json.dumps(result,ensure_ascii=False))>budget:
-            selected.remove(i)
-    result["items"]=[rows[i] for i in sorted(selected)]
-    result["omitted_ranges"]=omitted()
-    while selected and len(json.dumps(result,ensure_ascii=False))>budget:
-        oldest=min(selected,key=lambda i:(int(rows[i]["observation"]),i))
-        selected.remove(oldest)
-        result["items"]=[rows[i] for i in sorted(selected)]
-        result["omitted_ranges"]=omitted()
-    if len(json.dumps(result,ensure_ascii=False))>budget and result["omitted_ranges"]:
-        result["omitted_ranges"]=[[result["omitted_ranges"][0][0],result["omitted_ranges"][-1][1]]]
-        result["omitted_ranges_exact"]=False
-    return result
+        if len(json.dumps(project(selected),ensure_ascii=False))>budget:
+            selected.discard(i)
+    return project(selected)
 
 def record_inventory_page(coverage,text,observation):
     try:
@@ -2942,7 +2948,7 @@ def run_tools(req,choice):
     rules+=""" list_windows accepts optional offset (default 0) and limit (default 30, max 200) and returns {items,total,offset,limit,has_more,next_offset}. If has_more is true and the answer requires rows beyond the current page, call list_windows with offset=next_offset before answering. Never guess a window's identity from a partial listing. When you have the correct row, pass its exact target field to target_window_observe, never a title, app name, or numeric handle."""
     if direct:
         rules=""" Operate the requested application using the current scoped window image and available accessibility controls. Find and open the requested app when needed. Use the returned window target and inspect surface_observe. Its frame binds the image and control refs to the window. For a listed control use control_action with target, frame, ref and one of its advertised actions. For visual input use surface_input with target, frame, coordinate_space vision_image and pixel coordinates in the displayed image. Supported operations include move, move_relative, click, double, right, middle, press (bounded hold with automatic release), drag, scroll, scroll_horizontal, keys and text. Drag accepts ordered [x,y] points for a continuous path. Use keys for chords and text for Unicode. Window selection and presentation use observed window identities. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window. Inspect the result after each action. Complete only when the actual requested outcome is observed. Preserve unrelated windows and do not repeat uncertain mutations. Respect permissions and cancellation. Answer in the user's language."""
-    rules+=""" For read-only recognition, answer from observed state without focusing or changing windows. list_windows pages share a snapshot. Use inventory_evidence to retain previously delivered rows and next_unseen to find remaining rows. Omitted ranges contain previously observed rows outside the current context projection. Request a specific omitted range if needed. Do not repeat fully visible ranges. When next_unseen is null, report the requested evidence or explain any limitation. A truncated inventory cannot establish facts about windows outside the snapshot. Refresh only after an observed change."""
+    rules+=""" For read-only recognition, answer from observed state without focusing or changing windows. list_windows pages share a snapshot. inventory_evidence.observed is a cumulative compact list of [index,observation,app,title,minimized,visible,foreground] for observed rows, so rows from earlier pages stay listed as later pages arrive; cite the observation field as evidence for a read-only answer. These entries are read-only identities, not window targets; to act on a window obtain its target from a fresh list_windows row. Use next_unseen for rows not yet observed. omitted_ranges lists observed rows left out of this projection by the context budget (approximate when omitted_ranges_exact is false); request such a range only when its evidence is required. Do not repeat fully visible ranges. When next_unseen is null, answer from the observed identities or explain the specific limitation. Inventory coverage alone does not establish the goal. Refresh only after an observed change."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
@@ -3367,7 +3373,7 @@ def run_tools(req,choice):
                 if inventory_repeat:
                     packet["inventory_evidence"]=projected
                     if projected and projected.get("next_unseen") is None:
-                        packet["instruction"]=("The inventory is fully delivered and no unseen rows remain. Do not request the inventory again. Report the requested evidence now, or state the specific limitation that prevents an answer. Coverage alone does not establish goal completion.")
+                        packet["instruction"]=("Every row in this inventory snapshot has been observed and the retained identities are listed in inventory_evidence. Answer from them now, or state the specific limitation that prevents an answer. Coverage alone does not establish goal completion.")
                     else:
                         packet["instruction"]="This inventory range was already delivered. Use next_unseen for any remaining rows, or report the requested evidence. If the available evidence cannot establish the goal, report the limitation."
                 choice=agent_json(req,follow,packet,next_valid,stream_validate=stream_next)
