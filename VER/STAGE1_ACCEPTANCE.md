@@ -447,3 +447,43 @@ reports a truthful limitation. `guard_implicit_close` also honors the
 hardcoded; no forced termination, repeated ineffective close, new tool,
 dependency or Windows settings change. Physical verification on PID 39880
 remains pending.
+
+Pre-dispatch pattern correction on 3bcf618: the physical request reached the
+hidden `File` MenuItem and selected `control_action expand`; the one-time
+authorization was accepted, consumed and recorded as dispatched, and the effect
+was logged `unknown`. The `File` MenuItem's `ExpandCollapsePattern` was not
+available at dispatch time, so `activate_observed_control` raised a bare
+`ValueError` at `runtime_yak.py:4789` before any native invocation
+(`native_executed=false`, `input_started=false`). The existing mutation handler
+did not cancel a plain pre-dispatch `ValueError`, so a new current-task unknown
+effect remained and the UI reported an unknown outcome.
+
+Correction: `runtime_yak.py:4789-4790` now raises
+`NativeActionRejected("pattern_unavailable")` instead of a bare `ValueError`, so
+the existing pre-dispatch rejection path cancels the current effect and reports
+a truthful limitation. In addition, `runtime_yak.py:10057-10061` now cancels the
+current effect whenever a NATIVE mutation raises without `invocation["started"]`
+and without a `NativeExecutionError`, preserving uncertainty when native
+execution may have started. Historical unresolved effects, the one-time
+authorization mechanism and identity guards are unchanged. Evidence is recorded
+from the sanitized worker trace: `operation_authorization authorized/consumed/
+dispatched`, `action_dispatch native_executed=false`, `effect MCP unknown`,
+`native_failure stage=native_dispatch input_started=false`, and the
+`runtime_yak.py:4789` frame.
+
+Hidden-window restoration implemented: the existing `window_present` path now
+accepts the already-bound hidden main window. `presentation_identity` accepts a
+hidden binding through `read_window_identity(require_visible=False)` and
+`resolve_presentation_target` passes the hidden flag from the bound record.
+`window_present` resolves the hidden target, restores or shows it through the
+existing `ShowWindow` mechanisms, and reports `visible` and `accessibility`
+evidence. Guidance directs the model, when a hidden menu container cannot be
+expanded programmatically, to restore the bound hidden main window with
+`window_present` operation `show` or `restore`, then continue normal visible
+`control_list`/`control_action` menu discovery on the same bound target and
+invoke the discovered exit control. The presentation target carries the exact
+process exit identity so a hidden-origin exit invoke still verifies
+`process_list` total 0. Process start/window identity, authorization,
+cancellation and historical unresolved effects are unchanged; no auxiliary
+windows, repeated WM_CLOSE, forced termination, hardcoded labels, new dependency
+or Windows settings change were introduced.

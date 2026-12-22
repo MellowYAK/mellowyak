@@ -3169,7 +3169,7 @@ NATIVE={
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
- "window_present":("system","Show, maximize, minimize or restore a uniquely identified window. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
+ "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
  "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
@@ -4786,8 +4786,8 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
         host.check_identity(binding,allow_hidden=allow_hidden)
         native_invocation(kind,action)
         return
-    if allow_hidden:raise ValueError("Hidden control is not programmatically actionable")
-    if mode==1:raise ValueError("Programmatic control unavailable")
+    if allow_hidden:raise NativeActionRejected("pattern_unavailable")
+    if mode==1:raise NativeActionRejected("pattern_unavailable")
     click_observed_control(item,binding,req)
 
 def control_capabilities(item,role):
@@ -7595,9 +7595,17 @@ def native_call(key,a,req):
         diagnostic("window_presentation_dispatch",stage="returned",previous_visible=bool(previous) if previous is not None else None)
         receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=True)
         try:
-            state=host.presentation_identity(target[4],target[2])
-            receipt.update(state,observation_target=host.bind_presentation_window(target[4],req,target[2]),
-                           maximized=bool(window_is_maximized(target[0])))
+            state=host.presentation_identity(target[4],target[2],allow_hidden=True)
+            visible=bool(win32gui.IsWindowVisible(target[0]))
+            accessible=False
+            try:
+                from pywinauto import Desktop
+                accessible=bool(Desktop(backend="uia").window(handle=target[0]).wrapper_object().element_info.element)
+            except Exception:accessible=False
+            receipt.update(state,observation_target=host.bind_presentation_window(target[4],req,target[2],allow_hidden=True),
+                           maximized=bool(window_is_maximized(target[0])),visible=visible,accessible=accessible)
+            if (req.get("_observed_windows") or {}).get(a["target"],{}).get("hidden"):
+                req["_observed_windows"][receipt["observation_target"]]["exit_pid"]=target[1]
             if operation!="minimize" and state["association_verified"]:
                 try:native_invocation("window",win32gui.SetForegroundWindow,target[0])
                 except Exception:pass
@@ -10053,6 +10061,11 @@ def mcp(req,method,params,emit,read):
                 log_effect(token,"MCP","cancelled")
                 req["_shell_preflight_failed"]=True
                 diagnostic("shell_not_started")
+                emit("receipt","MCP")
+            if (mutation and not invocation["started"] and not isinstance(exc,NativeExecutionError)
+                    and not isinstance(exc,NativeActionRejected) and not req.get("_shell_preflight_failed")):
+                # No native invocation started; the current effect is a known non-event.
+                log_effect(token,"MCP","cancelled")
                 emit("receipt","MCP")
             raise
         finally:
