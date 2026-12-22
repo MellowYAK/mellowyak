@@ -2091,6 +2091,18 @@ def closure_guidance(closure_checks,observations):
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
     return ("A fresh window_status observation already establishes that each closed window is absent. Report completion now with verification "+json.dumps(dict(observation=ids[-1],typed_proof="window_absence"))+" and do not repeat the observation.")
 
+def recover_completion(obj,closure_checks,observations):
+    """Recover a malformed completion envelope that cites valid runtime evidence."""
+    verification=obj.get("verification") if isinstance(obj,dict) else None
+    if not isinstance(verification,dict) or verification.get("typed_proof")!="window_absence":return None
+    if not closure_checks:return None
+    ref=str(verification.get("observation") or "")
+    ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
+         o.get("closure_handle") in closure_checks and not o["failed"]]
+    if ref not in ids or not closure_evidence_valid(closure_checks,observations,ids):return None
+    return dict(text=rt.tr("agent.closure_confirmed"),status="complete",evidence=ids,
+                verification=dict(observation=ref,typed_proof="window_absence"))
+
 def cited_closure_proof(checks,observations,evidence,verification):
     """Resolve a cited typed absence without requiring a verbatim JSON quote."""
     if not checks or not isinstance(verification,dict):return False
@@ -3038,6 +3050,8 @@ def run_tools(req,choice):
             return {"search_query":obj["search_query"]}
         if isinstance(obj.get("text"),str) and obj.get("status") in {"complete","incomplete","clarification"} and isinstance(obj.get("evidence"),list):
             return obj
+        recovered=recover_completion(obj,closure_checks,observations)
+        if recovered:return recovered
         raise rt.ActionContractError("invalid_decision","envelope")
     def stream_next(obj):
         if not isinstance(obj.get("name") or obj.get("tool"),str):return None

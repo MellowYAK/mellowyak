@@ -142,6 +142,61 @@ handle as a typed window-absence. Wording only; adds no capability and weakens n
 guard. The tray case is a separate question (tool selection vs a process-absence
 completion contract) and is not covered by this correction.
 
+## Closing re-verification on 824ae79
+
+Physical window closure: 2/2 (Character Map, minimized Snipping Tool). Accurate
+completion reporting: 0/2. The prior wording correction did not resolve the defect.
+
+### Confirmed findings
+
+- The failing element was the model's **decision envelope**, not a tool call:
+  `action_contract_rejected tool="external" category="invalid_decision"
+  stage="envelope"` (twice) → `execution_terminal reason="contract_failed"`.
+- The model submitted
+  `{"type":"json_object","verification":{"observation":"5","typed_proof":"window_absence"},"completion":"closed"}`
+  and `{"status":"completed","goal":"Close Snipping Tool.","verification":{"observation":"5","typed_proof":"window_absence"}}`.
+  It already had the correct typed proof and cited the right observation, but the
+  decisions lacked `text` and `evidence` and used a non-conforming status.
+- The decision schema (`worker.py:3039-3041`) requires `text` (str) AND `status` ∈
+  {complete, incomplete, clarification} AND `evidence` (list).
+- The worker already possessed sufficient typed closure evidence before the schema
+  failure (the `window_status` observation for the closed handle plus
+  `closure_checks`).
+- Notepad++'s successful closure supplied a valid envelope with
+  `verification="typed:window_absence"`; the difference is envelope validity, not
+  evidence availability.
+- The runtime can already derive the typed absence from a cited bound action via
+  `expand_closure_citation` (`worker.py:2107`) / `cited_closure_proof`, so the
+  model should not have to reconstruct the technical representation.
+
+### Smallest proposed general correction (for review; not implemented)
+
+In `next_valid`, when a decision is neither a valid tool action nor a valid text
+decision, but carries a `verification` whose observation resolves to a
+runtime-validated typed proof (e.g. window absence), accept it by deriving
+`evidence` from that observation and supplying a truthful completion text — the
+runtime consumes its own validated evidence instead of requiring the model to
+restate it. No verification is weakened and no success is claimed without the
+runtime's own proof.
+
+### Assignment 2 — process/tray (read-only investigation)
+
+- `process_list` (`runtime_yak.py:3159`, handler `6236-6251`) — risk "read",
+  `psutil.pids()`-based, looks up by PID or name and returns process identity
+  (pid, name, started_us, user). It can identify a background/tray process by
+  name. Missing: a link between a tray/background process and the requested
+  application/window, and it is not in the default tool set (discoverable via
+  tool_search).
+- `process_stop` (`runtime_yak.py:3163`, handler `6252-6274`) — risk
+  "destructive", requires the exact `pid` and `started_us`; refuses protected
+  processes (pid ≤ 4, own/parent, non-owner, explorer/winlogon/csrss/lsass/
+  services/wininit/svchost) and verifies exit. A safe-closure capability exists.
+- Missing for reliable tray/background closure: a **process-absence typed proof**.
+  The closure completion contract is window-centric (`closure_evidence_valid`,
+  `win32_iswindow`); no `process_status`-style observation reports a process as
+  absent for the completion gate to consume. Identification and safe closure
+  exist; process-absence verification does not.
+
 ## Status
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application

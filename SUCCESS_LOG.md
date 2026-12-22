@@ -26,3 +26,19 @@ no full regression required.
 Score: 4/5 physical, 1/5 accurate, 0/1 tray. No unrelated applications were
 closed. Findings: see the closing-investigation section in
 `VER/STAGE1_ACCEPTANCE.md`.
+
+## Stage 1 closing re-verification (824ae79)
+
+| Request | Physical result | Report | Result |
+|---|---|---|---|
+| Close Character Map | closed | no completion (invalid decision envelope) | FAIL reporting |
+| Close minimized Snipping Tool | closed | no completion (invalid decision envelope) | FAIL reporting |
+
+Score: 2/2 physical, 0/2 accurate. The prior wording correction did not resolve the
+defect. Confirmed cause: the model's **decision envelope** failed validation
+(`invalid_decision`, missing `text`/`evidence`, non-conforming status) even though
+it already carried the correct `typed_proof="window_absence"` and cited the right
+observation; the runtime already held sufficient closure evidence. See
+`VER/STAGE1_ACCEPTANCE.md` for the full findings, the Notepad++ comparison, the
+proposed general correction, and the Assignment 2 process/tray investigation.
+
