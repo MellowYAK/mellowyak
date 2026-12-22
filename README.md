@@ -1191,3 +1191,6 @@ Classify proven pre-dispatch control validation rejections as cancelled and
 retain unknown outcomes when input may have started. Stop repeated blocked
 mutations with a review request and export filtered block diagnostics.
 Physical browser verification remains pending.
+
+Window inventory includes observation references, minimized state and visibility
+without requiring focus. References remain subject to identity checks.

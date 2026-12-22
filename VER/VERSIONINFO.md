@@ -1111,3 +1111,9 @@ Classify proven pre-dispatch control validation rejections as cancelled and
 retain unknown outcomes when input may have started. Stop repeated blocked
 mutations with a review request and export filtered block diagnostics.
 Physical browser verification remains pending.
+
+## Alpha.173 window inventory observations
+
+Window listings now carry identity-bound observation targets and non-minimized
+visibility state. Read-only recovery and unavailable-tool messages reflect the
+available evidence and task restrictions. Physical verification remains pending.

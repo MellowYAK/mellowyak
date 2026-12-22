@@ -479,6 +479,9 @@ bridge.format|Unsupported media format.|Формат мультимедиа не
 bridge.saved|Saved media in {0}|Медиафайл сохранён в {0}
 bridge.offline|Unavailable MCP servers — {0}|Недоступные серверы MCP — {0}
 bridge.unknown|The selected tool is unavailable. Check the MCP catalog and connection.|Выбранный инструмент недоступен. Проверьте каталог и подключение MCP.
+bridge.observation_only|A prior action has an unknown outcome. This tool is blocked in observation-only mode. Use available observations or report the limitation.|Результат предыдущего действия неизвестен. Инструмент заблокирован в режиме наблюдения. Используйте доступные наблюдения или сообщите об ограничении.
+bridge.mode_unavailable|This tool is unavailable for the current task. Use a tool from the current catalog.|Инструмент недоступен для текущей задачи. Используйте инструмент из текущего каталога.
+bridge.unregistered|No registered tool has this name. Use a tool from the current catalog.|Инструмент с таким именем не зарегистрирован. Используйте инструмент из текущего каталога.
 bridge.error|Tool failed or returned no verified result. Check the server, arguments and permissions before retrying.|Нет подтверждённого результата. Проверьте сервер, аргументы и права перед повтором.
 bridge.exit|Exit code {0}|Код завершения {0}
 bridge.truncated|Output truncated.|Вывод сокращён.

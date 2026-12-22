@@ -3935,7 +3935,7 @@ def bind_observation_window(binding,req):
     windows=req.setdefault("_observed_windows",{})
     # Keep bounded expired identities for read-only re-observation. Expiry
     # still prevents actions through resolve_target.
-    while len(windows)>=64:del windows[next(iter(windows))]
+    while len(windows)>=512:del windows[next(iter(windows))]
     token="window:"+uuid.uuid4().hex
     windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=win32gui.GetWindowText(binding[0]))
     return token
@@ -4011,7 +4011,7 @@ def target_window_observe(a,req):
     token="window:"+uuid.uuid4().hex
     windows=req.setdefault("_observed_windows",{})
     # Retain old identities within the existing bounded registry.
-    while len(windows)>=64:del windows[next(iter(windows))]
+    while len(windows)>=512:del windows[next(iter(windows))]
     windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=win32gui.GetWindowText(hwnd))
     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
     owners=host.window_owner_chain(binding)
@@ -7765,7 +7765,7 @@ def desktop_tool(req,name,args):
         rows.sort(key=lambda x:x["rss"],reverse=True)
         return text_result(dict(cpu_percent=psutil.cpu_percent(interval=.2),memory=psutil.virtual_memory()._asdict(),processes=rows[:limit]))
     if name=="yak.list_windows":
-        import __main__ as host,win32gui,win32process
+        import __main__ as host,win32gui,win32process,pywintypes
         items=[]
         inventory=host.window_inventory(req)
         foreground=win32gui.GetForegroundWindow()
@@ -7779,9 +7779,12 @@ def desktop_tool(req,name,args):
         req["_window_inventory_evidence"]=dict(states=evidence,complete=True,requested_hwnd=proof[1] if proof else None)
         for hwnd,pid,title,name,binding in inventory[:100]:
             thread,_=win32process.GetWindowThreadProcessId(hwnd)
-            items.append(dict(title=title[:160],pid=pid,app=name,window_handle=int(hwnd),
+            try:target=bind_observation_window(binding,req)
+            except (host.DesktopUnavailable,ValueError,OSError,pywintypes.error):target=None
+            items.append(dict(title=title[:160],pid=pid,app=name,window_handle=int(hwnd),target=target,
                 window_class=binding[2],process_stamp=binding[1][1],input_owner_pid=(binding[3] or binding[1])[0],thread_id=thread,
                 rect=list(win32gui.GetWindowRect(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
+                visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),
                 foreground=hwnd==foreground))
         return text_result(items)
     if name=="yak.inspect_accessibility":

@@ -302,7 +302,7 @@ def presentation_identity(binding,title,require_association=False):
 def bind_presentation_window(binding,req,title):
     state=presentation_identity(binding,title)
     windows=req.setdefault("_observed_windows",{})
-    while len(windows)>=64:del windows[next(iter(windows))]
+    while len(windows)>=512:del windows[next(iter(windows))]
     token="window:"+uuid.uuid4().hex
     windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=title,
                         presentation_only=not state["association_verified"])
@@ -2650,7 +2650,10 @@ def observation_recovery(name,args,req,error):
     if name=="yak.app_open" and category in ("application_identity_conflict","application_changed","application_discovery_required"):
         return dict(status=category,dispatch_attempted=False,
                     instruction="Refresh application discovery and select the intended candidate's returned discovery_ref. The previous identity cannot be used.")
-    if name in ("yak.window_focus","yak.target_window_observe") and category=="target_unavailable":
+    if name=="yak.target_window_observe" and category=="target_unavailable":
+        return dict(status=category,dispatch_attempted=False,next_observation=dict(name="yak.list_windows",arguments={}),
+            instruction="Use the exact target field from a fresh list_windows row. Titles, app names and numeric handles are not target tokens. For a listing or window-state question, answer directly from the inventory without focusing or changing windows.")
+    if name=="yak.window_focus" and category=="target_unavailable":
         return dict(status="window_changed",next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended exact window from the fresh inventory. Use its returned target reference before requesting focus or observation.")
     if name=="yak.surface_observe" and category=="target_unavailable":
@@ -2664,7 +2667,7 @@ def observation_recovery(name,args,req,error):
         if isinstance(target,str) and req.get("_observed_windows",{}).get(target,{}).get("binding"):
             return dict(status=category,dispatch_attempted=False,
                 next_observation=dict(name="yak.target_window_observe",arguments={"target":target}),
-                instruction="Verify the bound window identity and foreground state before requesting authorized focus.")
+                instruction="Visual capture is unavailable while this window is not foreground. Use target_window_observe or list_windows for its structured state. For a state question, answer from that evidence without changing window focus. If visual content was requested, report the capture limitation.")
     if name=="yak.surface_observe" and category in ("protected_surface","capture_backend_unavailable","occlusion","foreground_mismatch","image_encoding_failed"):
         return dict(status=category,dispatch_attempted=False,
                     instruction="Visual observation is unavailable for this reason. Respect the restriction. Use an authorized structured observation or report the limitation.")
@@ -3065,7 +3068,11 @@ def run_tools(req,choice):
             break
         name=choice.get("name")
         if name not in catalog:
-            emit("providerError",rt.tr("bridge.unknown"))
+            registered=isinstance(name,str) and (name in rt.builtin_tools(True) or name.startswith("yak.") and name[4:] in rt.NATIVE)
+            reason=rt.effect_block_reason(name,{},req) if registered else None
+            key=("bridge.observation_only" if reason=="unclassifiable_legacy_effect" else
+                 "bridge.mode_unavailable" if registered else "bridge.unregistered")
+            emit("providerError",rt.tr(key))
             return
         req["_active_tool"]=name
         if name.startswith("yak.") and name[4:] in rt.DESKTOP_AGENT_TOOLS:
