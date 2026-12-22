@@ -346,3 +346,8 @@ after this lifecycle correction remains pending.
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application
 detection) is a separate stage; no new code until an actual deficiency is found.
+
+## Selective window closing — accepted
+
+Physical acceptance on build a0efc30a4f7a693038e8bd3d59a2800fa5412600, SHA256 AFCC68D9C38D8FF0BAFB8759586505DF8D9297EB6FAB90CE4D66A22FC50A713F.
+Through the real Yak interface, the requested minimized Character Map window (handle 8983450, PID 8584) was closed. Independent observation confirmed that handle no longer existed and the other window (handle 10886654, PID 29420) remained open and not minimized. Yak reported the requested window closed. Two one-time authorization dialogs were approved for the requested test-owned target; the earlier unresolved effect remained preserved. 82.014 seconds, 5 model calls. The cancellation presentation issue remains deferred and unconfirmed. Next: system tray closing.
