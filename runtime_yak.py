@@ -6590,7 +6590,21 @@ def system_action(key,a,req=None):
             time.sleep(.1)
         try:closed_started=identity(binding[1][0])["started_us"]
         except Exception:closed_started=None
-        mark_exit_close_ineffective(req,binding[1][0],closed_started,handle=h)
+        record=((req or {}).get("_exit_windows") or {}).get(h)
+        if (
+            record is not None
+            and closed_started is not None
+            and record.get("pid")==binding[1][0]
+            and record.get("started_us")==closed_started
+        ):
+            mark_exit_close_ineffective(
+                req,binding[1][0],closed_started,handle=h
+            )
+            return dict(
+                closed=False,
+                pending=True,
+                outcome="window_close_ineffective"
+            )
         return dict(closed=False,pending=True)
     raise ValueError("Operation")
 
