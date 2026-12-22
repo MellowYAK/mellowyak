@@ -1984,6 +1984,16 @@ def launch_observation_evidence(req,launch,observations,evidence=None):
         title_host_match=bool(title_match))
     return readiness
 
+def completion_verification_type(verification):
+    """Compact verification-kind label for completion diagnostics. No private content."""
+    if not isinstance(verification,dict):return "none"
+    if verification.get("typed_proof"):return "typed:"+str(verification["typed_proof"])
+    if verification.get("assessed") is True:return "assessed"
+    if verification.get("visual") is True:return "visual"
+    if verification.get("ref"):return "ref"
+    if verification.get("excerpt"):return "excerpt"
+    return "other"
+
 def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     launches=req.get("_launch_targets",[])
     if not launches:return True
@@ -3132,7 +3142,22 @@ def run_tools(req,choice):
                 launch_ok=launch_evidence_valid(req,observations,choice["evidence"],closure_checks) if complete else True
                 blocking_failure=blocking_failure or not launch_ok
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
-                    rt.diagnostic("completion_rejected",failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),evidence=bool(valid_evidence),quote=bool(quote_ok))
+                    reasons=[]
+                    if failed:reasons.append("observed_failure")
+                    if not closure_ok:reasons.append("closure")
+                    if not launch_ok:reasons.append("launch")
+                    if unmet:reasons.append("unmet")
+                    if req.get("_verify_next"):reasons.append("pending_verification")
+                    if not valid_evidence:reasons.append("evidence")
+                    if not quote_ok:reasons.append("reference")
+                    if name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}:reasons.append("search_tool")
+                    rt.diagnostic("completion_rejected",decision="rejected",reason=",".join(reasons),
+                        failed=bool(failed),unmet=len(unmet),pending=bool(req.get("_verify_next")),
+                        evidence=bool(valid_evidence),quote=bool(quote_ok),
+                        evidence_ids=[str(e) for e in choice.get("evidence",[])],
+                        verification=completion_verification_type(verification),
+                        launch=bool(launch_ok),closure=bool(closure_ok),
+                        launch_readiness=[l.get("readiness") for l in req.get("_launch_targets",[])])
                     if index<max_steps-1 and req.get("_repair_verification",0)<(1 if direct else 2):
                         req["_repair_verification"]=req.get("_repair_verification",0)+1
                         rt.diagnostic("verification_repair")
@@ -3159,6 +3184,10 @@ def run_tools(req,choice):
                 if any(l.get("url") for l in req.get("_launch_targets",[])):
                     choice=dict(choice,text=choice["text"]+"\n"+rt.tr("agent.url_observation_limit"))
                 evidence_row=next((o for o in observations if o["id"]==str(verification.get("observation"))),None)
+                rt.diagnostic("completion_accepted",decision="accepted",
+                    evidence_ids=[str(e) for e in choice.get("evidence",[])],
+                    verification=completion_verification_type(verification),
+                    launch=bool(launch_ok),closure=bool(closure_ok))
                 rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
                               verified_ms=int((time.monotonic()-started)*1000))
             answer=choice["text"][:12000]
