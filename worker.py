@@ -2490,7 +2490,7 @@ def model_observation(obs,result):
     row=dict(id=obs["id"],tool=obs["tool"],failed=bool(obs.get("failed")),result=result)
     if obs.get("outcome"):row["outcome"]=obs["outcome"]
     for key in ("binding","receipt","requires_inspection","automatic_check","feedback",
-                "uia_attempt","window_inventory","after_action","verification_state"):
+                "uia_attempt","after_action","verification_state"):
         if key in obs:row[key]=obs[key]
     return row
 
@@ -2503,24 +2503,84 @@ def window_page_excerpt(text,limit):
         while len(entries)>1 and len(json.dumps(data,ensure_ascii=False))>limit:
             entries.pop()
             nxt=data["offset"]+len(entries)
-            data["has_more"]=nxt<data["total"]
+            data["has_more"]=nxt<data.get("available",data["total"])
             data["next_offset"]=nxt if data["has_more"] else None
         return json.dumps(data,ensure_ascii=False)
     except (ValueError,TypeError,KeyError):
         return text
 
+def window_page_budget(req):
+    try:budget=max(700,min(6500,int(req.get("context",8192))//2))
+    except (TypeError,ValueError):budget=3000
+    return min(4200,max(200,budget-150))
 
-def compact_observations(req,observations):
+def inventory_evidence(coverage,req,focus=None):
+    if not coverage:return None
+    rows=coverage["rows"]
+    missing=next((i for i in range(coverage["available"]) if i not in rows),None)
+    result=dict(snapshot_id=coverage["id"],total=coverage["total"],available=coverage["available"],
+        truncated=coverage["truncated"],next_unseen=missing,
+        observed_count=len(rows),items=[],omitted_ranges=[])
+    budget=max(550,window_page_budget(req)*2//3)
+    selected=set()
+    def omitted():
+        ranges=[]
+        for i in sorted(set(rows)-selected):
+            if ranges and ranges[-1][1]+1==i:ranges[-1][1]=i
+            else:ranges.append([i,i])
+        return ranges
+    # Prefer the latest delivered observations while retaining references for omitted rows.
+    for i in sorted(rows,key=lambda i:(i==focus,int(rows[i]["observation"]),i),reverse=True):
+        selected.add(i)
+        result["items"]=[rows[j] for j in sorted(selected)]
+        result["omitted_ranges"]=omitted()
+        if len(json.dumps(result,ensure_ascii=False))>budget:
+            selected.remove(i)
+    result["items"]=[rows[i] for i in sorted(selected)]
+    result["omitted_ranges"]=omitted()
+    while selected and len(json.dumps(result,ensure_ascii=False))>budget:
+        oldest=min(selected,key=lambda i:(int(rows[i]["observation"]),i))
+        selected.remove(oldest)
+        result["items"]=[rows[i] for i in sorted(selected)]
+        result["omitted_ranges"]=omitted()
+    if len(json.dumps(result,ensure_ascii=False))>budget and result["omitted_ranges"]:
+        result["omitted_ranges"]=[[result["omitted_ranges"][0][0],result["omitted_ranges"][-1][1]]]
+        result["omitted_ranges_exact"]=False
+    return result
+
+def record_inventory_page(coverage,text,observation):
+    try:
+        page=json.loads(text)
+        if not isinstance(page,dict) or not page.get("snapshot_id"):return coverage
+        if not coverage or coverage["id"]!=page["snapshot_id"]:
+            coverage=dict(id=page["snapshot_id"],total=page["total"],available=page["available"],
+                truncated=page["truncated"],rows={})
+        for i,row in enumerate(page["items"],page["offset"]):
+            coverage["rows"][i]=dict(index=i,observation=observation,
+                **{k:row.get(k) for k in ("title","app","pid","target","minimized","visible","foreground")})
+        coverage["last_observation"]=observation
+    except (ValueError,TypeError,KeyError):pass
+    return coverage
+
+def inventory_context(req,observations,coverage,focus=None):
+    projected=inventory_evidence(coverage,req,focus)
+    reserved=len(json.dumps(projected,ensure_ascii=False))+30 if projected else 0
+    return compact_observations(req,observations,reserved),projected
+
+
+def compact_observations(req,observations,reserved=0):
     # Keep actual evidence in the event store; inference sees bounded excerpts.
     try: budget=max(700,min(6500,int(req.get("context",8192))//2))
     except (TypeError,ValueError): budget=3000
+    budget-=reserved
+    if budget<300:return []
     rows=[]
     for obs in reversed(observations[-8:]):
         size=min(4200 if obs["tool"] in ("yak.surface_observe","yak.control_list","yak.list_windows") else 2200,max(200,budget-150))
         text=obs["result"]
         if obs["tool"]=="yak.list_windows" and len(text)>size:
-            text=window_page_excerpt(text,size)
-            if len(text)>size:break
+            # Inventory pages have already been projected to the shared budget.
+            break
         elif obs["tool"] in ("yak.surface_observe","yak.control_list") and len(text)>size:
             try:
                 data=json.loads(text)
@@ -2882,6 +2942,7 @@ def run_tools(req,choice):
     rules+=""" list_windows accepts optional offset (default 0) and limit (default 30, max 200) and returns {items,total,offset,limit,has_more,next_offset}. If has_more is true and the answer requires rows beyond the current page, call list_windows with offset=next_offset before answering. Never guess a window's identity from a partial listing. When you have the correct row, pass its exact target field to target_window_observe, never a title, app name, or numeric handle."""
     if direct:
         rules=""" Operate the requested application using the current scoped window image and available accessibility controls. Find and open the requested app when needed. Use the returned window target and inspect surface_observe. Its frame binds the image and control refs to the window. For a listed control use control_action with target, frame, ref and one of its advertised actions. For visual input use surface_input with target, frame, coordinate_space vision_image and pixel coordinates in the displayed image. Supported operations include move, move_relative, click, double, right, middle, press (bounded hold with automatic release), drag, scroll, scroll_horizontal, keys and text. Drag accepts ordered [x,y] points for a continuous path. Use keys for chords and text for Unicode. Window selection and presentation use observed window identities. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window. Inspect the result after each action. Complete only when the actual requested outcome is observed. Preserve unrelated windows and do not repeat uncertain mutations. Respect permissions and cancellation. Answer in the user's language."""
+    rules+=""" For read-only recognition, answer from observed state without focusing or changing windows. list_windows pages share a snapshot. Use inventory_evidence to retain previously delivered rows and next_unseen to find remaining rows. Omitted ranges contain previously observed rows outside the current context projection. Request a specific omitted range if needed. Do not repeat fully visible ranges. When next_unseen is null, report the requested evidence or explain any limitation. A truncated inventory cannot establish facts about windows outside the snapshot. Refresh only after an observed change."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Complete only after inspecting evidence of the entire goal."""
     follow+=" For a scoped image cite its observation ID with verification {\"observation\":\"ID\",\"visual\":true,\"postcondition\":\"concrete result visible in the image\"}. Include cursor:true only when relying on the marked stable cursor. Inspect the actual requested result before finishing. Visual provenance does not establish the image's meaning. Use structured evidence when available."
@@ -2925,6 +2986,8 @@ def run_tools(req,choice):
     foreground_recovery_target=None
     read_history=set()
     read_cache={}
+    inventory_coverage=None
+    inventory_replans=0
     modal_seen=set()
     cached_replans=0
     # The model-time budget remains authoritative. A larger dispatch ceiling
@@ -3212,6 +3275,21 @@ def run_tools(req,choice):
             import re
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
                 call["arguments"].setdefault("query","log in|login|sign in|sign-in|התחברות|כניסה|войти|вход")
+        inventory_redirected_from=None
+        if name=="yak.list_windows" and inventory_coverage and scheduled_check is None:
+            snapshot=req.get("_window_inventory_snapshot") or {}
+            proof=req.get("_verified_window_state")
+            same_snapshot=(inventory_coverage["id"]==snapshot.get("id") and
+                snapshot.get("proof")== (tuple(proof) if proof else None))
+            refreshing=call["arguments"].get("refresh") is True and not req.get("_window_inventory_refresh_used")
+            if same_snapshot and not refreshing:
+                start=max(0,int(call["arguments"].get("offset") or 0))
+                limit=max(1,min(200,int(call["arguments"].get("limit") or 30)))
+                end=min(inventory_coverage["available"],start+limit)
+                unseen=next((i for i in range(start,end) if i not in inventory_coverage["rows"]),None)
+                if unseen is not None and unseen!=start:
+                    inventory_redirected_from=start
+                    call["arguments"]=dict(call["arguments"],offset=unseen,limit=end-unseen)
         fingerprint=hashlib.sha256(json.dumps(call,sort_keys=True).encode()).digest()
         if scheduled_check is not None:
             if not (isinstance(scheduled_check,tuple) and len(scheduled_check)==2 and
@@ -3241,27 +3319,48 @@ def run_tools(req,choice):
         scoped_pointer=name=="yak.desktop_observe" and str(call["arguments"].get("target","")).startswith("window:")
         repeatable=catalog[name][1] is None and (rt.is_observation(name) or scoped_pointer)
         observational=scoped_pointer or name in {"yak.surface_observe","yak.surface_visual_observe","yak.desktop_snapshot","yak.control_list","yak.list_windows","yak.app_find","yak.target_window_observe","yak.browser_inspect"}
-        repeated=(fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks)
+        snapshot=req.get("_window_inventory_snapshot") or {}
+        proof=req.get("_verified_window_state")
+        requested_offset=max(0,int(call["arguments"].get("offset") or 0)) if name=="yak.list_windows" else None
+        requested_limit=max(1,min(200,int(call["arguments"].get("limit") or 30))) if name=="yak.list_windows" else None
+        inventory_repeat=(name=="yak.list_windows" and inventory_coverage and
+            inventory_coverage["id"]==snapshot.get("id") and
+            snapshot.get("proof")== (tuple(proof) if proof else None) and
+            all(i in inventory_coverage["rows"] for i in range(requested_offset,
+                min(inventory_coverage["available"],requested_offset+requested_limit)) ) and
+            not (call["arguments"].get("refresh") is True and not req.get("_window_inventory_refresh_used")))
+        repeated=(bool(inventory_repeat) if name=="yak.list_windows" else
+            (fingerprint in seen and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks))
         if scheduled_check is not None and observational:repeated=False
         if repeated:
-            cached=read_cache.get(fingerprint) if observational else None
+            cached=(next((o for o in reversed(observations) if o["id"]==
+                inventory_coverage["rows"].get(requested_offset,{}).get("observation",inventory_coverage["last_observation"])),None) if inventory_repeat else
+                read_cache.get(fingerprint) if observational else None)
             if cached:
                 cached_replans+=1
-                if cached_replans>2:
+                if inventory_repeat:inventory_replans+=1
+                if cached_replans>2 or inventory_replans>1:
                     rt.diagnostic("repeat_guard",tool=name)
-                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    emit("blocked",rt.tr("agent.no_progress")+
+                         (f" Inventory evidence retained for {len(inventory_coverage['rows'])} of {inventory_coverage['available']} available rows." if inventory_repeat else ""),
+                         reason="execution_incomplete")
                     return
                 if batch_group is not None:
                     for c in batch_group:
-                        c["result"]=json.dumps(dict(outcome="cached",observation=cached["id"],result=cached["result"][:4000])
+                        c["result"]=json.dumps(dict(outcome="cached",observation=cached["id"],
+                            result=window_page_excerpt(cached["result"],window_page_budget(req)) if name=="yak.list_windows" else cached["result"][:4000])
                             if c is batch_current else dict(outcome="skipped",reason="fresh_selection_required"),ensure_ascii=False)
                     req.setdefault("_native_tool_history",[]).append(batch_group)
                     batch_group=batch_current=None
                     batch_queue=[]
                     req.pop("_native_pending",None)
                 ledger.append(dict(id=cached["id"],tool=name,outcome="cached"))
-                packet=dict(goal=goal,observations=compact_observations(req,observations),execution_ledger=ledger,
+                compact,projected=inventory_context(req,observations,inventory_coverage,requested_offset if inventory_repeat else None)
+                packet=dict(goal=goal,observations=compact,execution_ledger=ledger,
                             tool_contracts=contracts,instruction="The identical observation is already available and the UI has not been changed by Yak. Use the existing evidence to act, or choose a different observation if needed.")
+                if inventory_repeat:
+                    packet["inventory_evidence"]=projected
+                    packet["instruction"]="This inventory range was already delivered. Use next_unseen for any remaining rows, or report the requested evidence. If the available evidence cannot establish the goal, report the limitation."
                 choice=agent_json(req,follow,packet,next_valid,stream_validate=stream_next)
                 if "text" in choice:
                     failed=False
@@ -3307,6 +3406,10 @@ def run_tools(req,choice):
         req.pop("_verify_next",None)
         if not repeatable and not observational:
             req.pop("_verified_window_state",None)
+            req.pop("_window_inventory_snapshot",None)
+            req.pop("_window_inventory_refresh_used",None)
+            inventory_coverage=None
+            inventory_replans=0
         rt.trace("task_state",dict(goal=req["goal"],status="dispatch_pending",step=index+1,tool=name),True)
         req.pop("_last_shell_receipt",None)
         recovery=None
@@ -3512,6 +3615,17 @@ def run_tools(req,choice):
                 req["_launch_targets"][-1]["step"]=index+1
             try:bind_launched_window(req,req.get("_native_receipt") or {})
             except Exception as exc:rt.diagnostic("launch_binding_failed",type=type(exc).__name__)
+        if name=="yak.list_windows" and not failed:
+            if inventory_redirected_from is not None:
+                page=json.loads(result)
+                page["redirected_from"]=inventory_redirected_from
+                result=json.dumps(page,ensure_ascii=False)
+            result=window_page_excerpt(result,window_page_budget(req))
+            previous_count=len(inventory_coverage["rows"]) if inventory_coverage else 0
+            previous_id=inventory_coverage["id"] if inventory_coverage else None
+            inventory_coverage=record_inventory_page(inventory_coverage,result,str(index+1))
+            if inventory_coverage and (inventory_coverage["id"]!=previous_id or
+                len(inventory_coverage["rows"])>previous_count):inventory_replans=0
         obs=dict(id=str(index+1),tool=name,result=result if name=="yak.list_windows" else result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
         if name in ("yak.control_list","yak.surface_observe","yak.target_window_observe"):
             args=call["arguments"]
@@ -3936,7 +4050,7 @@ def run_tools(req,choice):
                 rt.diagnostic("verification_scheduled",tool=check[0])
                 continue
         # Keep per-step evidence bounded but preserve latest observations and IDs.
-        compact=compact_observations(req,observations)
+        compact,projected=inventory_context(req,observations,inventory_coverage)
         if name in ("yak.tool_search","yak.tool_describe") and not failed:
             discovered=set(req.get("_discovered_tools",()))
             if name=="yak.tool_search":
@@ -3950,6 +4064,7 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
+        if projected:packet["inventory_evidence"]=projected
         progress=None if direct else desktop_progress_evidence(req,observations)
         if progress:
             packet["inspection_progress"]=progress

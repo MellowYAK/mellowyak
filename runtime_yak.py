@@ -7530,7 +7530,7 @@ def builtin_tools(desktop=False):
           spec("yak.policy_set","Change one capability policy (ask, allow, deny) with explicit owner review.",{"category":"string","mode":"string"},["category","mode"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
-          spec("yak.list_windows","List application windows locally. Optional pagination: offset (default 0) and limit (default 30, max 200). Returns items, total, offset, limit, has_more and next_offset. When has_more is true, use next_offset for the next page.",{"offset":"integer","limit":"integer"}),
+          spec("yak.list_windows","List application windows locally. Pages share a snapshot. Use next_offset for further pages. Set refresh only when a fresh inventory is needed after an observed change. Truncation is reported explicitly.",{"offset":"integer","limit":"integer","refresh":"boolean"}),
           spec("yak.system_resources","Inspect current CPU, RAM and top processes by working set; read-only.",{"limit":"integer"}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
           spec("yak.run_shell","Run a reviewed PowerShell, cmd or Python script (shell: powershell, cmd, python). No elevation. General Windows work; report actual postconditions.",{"shell":"string","command":"string","timeout":"integer","cwd":"string"},["shell","command"]),
@@ -7766,33 +7766,63 @@ def desktop_tool(req,name,args):
         return text_result(dict(cpu_percent=psutil.cpu_percent(interval=.2),memory=psutil.virtual_memory()._asdict(),processes=rows[:limit]))
     if name=="yak.list_windows":
         import __main__ as host,win32gui,win32process,pywintypes
-        items=[]
-        inventory=host.window_inventory(req)
-        foreground=win32gui.GetForegroundWindow()
-        inventory.sort(key=lambda row:row[0]!=foreground)
         proof=req.get("_verified_window_state")
-        evidence=[]
-        for hwnd,pid,title,name,binding in inventory:
-            if hwnd==foreground or proof and hwnd==proof[1]:
-                evidence.append(dict(hwnd=int(hwnd),pid=pid,process_stamp=binding[1][1],
-                                     foreground=hwnd==foreground,minimized=bool(win32gui.IsIconic(hwnd))))
-        req["_window_inventory_evidence"]=dict(states=evidence,complete=True,requested_hwnd=proof[1] if proof else None)
-        for hwnd,pid,title,name,binding in inventory[:100]:
-            thread,_=win32process.GetWindowThreadProcessId(hwnd)
-            try:target=bind_observation_window(binding,req)
-            except (host.DesktopUnavailable,ValueError,OSError,pywintypes.error):target=None
-            items.append(dict(title=title[:160],pid=pid,app=name,window_handle=int(hwnd),target=target,
-                window_class=binding[2],process_stamp=binding[1][1],input_owner_pid=(binding[3] or binding[1])[0],thread_id=thread,
-                rect=list(win32gui.GetWindowRect(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
-                visible=bool(win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)),
-                foreground=hwnd==foreground))
+        proof_key=tuple(proof) if proof else None
+        snapshot=req.get("_window_inventory_snapshot")
+        if snapshot and snapshot["proof"]!=proof_key:snapshot=None
+        if args.get("refresh") is True and not req.get("_window_inventory_refresh_used"):
+            snapshot=None
+            req["_window_inventory_refresh_used"]=True
+        if snapshot is None:
+            inventory=host.window_inventory(req)
+            foreground=win32gui.GetForegroundWindow()
+            inventory.sort(key=lambda row:row[0]!=foreground)
+            evidence=[]
+            states={}
+            for hwnd,pid,title,name,binding in inventory:
+                try:
+                    thread,_=win32process.GetWindowThreadProcessId(hwnd)
+                    minimized=bool(win32gui.IsIconic(hwnd))
+                    states[hwnd]=dict(thread_id=thread,rect=list(win32gui.GetWindowRect(hwnd)),
+                        minimized=minimized,visible=bool(win32gui.IsWindowVisible(hwnd) and not minimized))
+                except (OSError,pywintypes.error):
+                    states[hwnd]=dict(thread_id=None,rect=None,minimized=None,visible=None)
+                if hwnd==foreground or proof and hwnd==proof[1]:
+                    evidence.append(dict(hwnd=int(hwnd),pid=pid,process_stamp=binding[1][1],
+                        foreground=hwnd==foreground,minimized=states[hwnd]["minimized"]))
+            snapshot=dict(id=uuid.uuid4().hex,rows=inventory[:100],total=len(inventory),
+                foreground=foreground,proof=proof_key,targets={},states=states,
+                evidence=dict(states=evidence,complete=True,requested_hwnd=proof[1] if proof else None))
+            req["_window_inventory_snapshot"]=snapshot
+        req["_window_inventory_evidence"]=snapshot["evidence"]
         offset=max(0,int(args.get("offset") or 0))
         limit=max(1,min(200,int(args.get("limit") or 30)))
-        total=len(items)
-        page=items[offset:offset+limit]
-        has_more=offset+len(page)<total
-        return text_result(dict(items=page,total=total,offset=offset,limit=limit,
-                                has_more=has_more,next_offset=offset+len(page) if has_more else None))
+        available=len(snapshot["rows"])
+        items=[]
+        page_budget=host.window_page_budget(req)
+        for index,(hwnd,pid,title,name,binding) in enumerate(snapshot["rows"][offset:offset+limit],offset):
+            row=dict(title=title[:160],pid=pid,app=name,window_handle=int(hwnd),target="window:"+"0"*32,
+                window_class=binding[2],process_stamp=binding[1][1],input_owner_pid=(binding[3] or binding[1])[0],
+                **snapshot["states"][hwnd],foreground=hwnd==snapshot["foreground"])
+            if items and len(json.dumps(items+[row],ensure_ascii=False))+250>page_budget:break
+            target=None
+            try:
+                host.check_identity(binding)
+                token=snapshot["targets"].get(index)
+                registered=req.get("_observed_windows",{}).get(token,{})
+                if registered.get("binding")==binding and registered.get("expires",0)>time.monotonic():
+                    target=token
+                else:
+                    target=bind_observation_window(binding,req)
+                    snapshot["targets"][index]=target
+            except (host.DesktopUnavailable,ValueError,OSError,pywintypes.error):
+                target=None
+            row["target"]=target
+            items.append(row)
+        has_more=offset+len(items)<available
+        return text_result(dict(items=items,snapshot_id=snapshot["id"],total=snapshot["total"],
+            available=available,truncated=snapshot["total"]>available,offset=offset,limit=limit,
+            has_more=has_more,next_offset=offset+len(items) if has_more else None))
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop
         import __main__
