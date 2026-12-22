@@ -7021,6 +7021,33 @@ def packaged_apps(name):
                                 match_evidence="registered_display_name")
     return list(matches.values())
 
+def start_menu_apps(name):
+    # Windows indexes installed applications in the Start Menu independently of
+    # App Paths registration. Some classic applications (for example Character
+    # Map / charmap.exe) have no App Paths entry, so resolve a matching Start
+    # Menu shortcut to its launchable image. General, name-based, not app-specific.
+    import win32com.client
+    wanted=re.sub(r"\s+","",str(name)).casefold()
+    if not wanted:return []
+    results={}
+    roots=(Path(os.environ.get("ProgramData",""))/"Microsoft"/"Windows"/"Start Menu"/"Programs",
+           Path(os.environ.get("APPDATA",""))/"Microsoft"/"Windows"/"Start Menu"/"Programs")
+    shell=None
+    for root in roots:
+        if not root.is_dir():continue
+        for link in root.rglob("*.lnk"):
+            if re.sub(r"\s+","",link.stem).casefold()!=wanted:continue
+            try:
+                if shell is None:shell=win32com.client.Dispatch("WScript.Shell")
+                target=shell.CreateShortcut(str(link)).TargetPath
+            except Exception:continue
+            if not isinstance(target,str) or not target.strip():continue
+            path=native_path(Path(target))
+            if path.suffix.lower()!=".exe" or not path.is_file():continue
+            results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=file_digest(path),
+                                               display_name=link.stem,match_evidence="start_menu_shortcut")
+    return list(results.values())
+
 def process_aumid(pid):
     import ctypes
     from ctypes import wintypes
@@ -7308,6 +7335,16 @@ def native_call(key,a,req):
             path=native_path(path)
             candidates.append(dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=path.stem,
                                    match_evidence="registered_exact_name"))
+        # Windows also indexes installed applications in the Start Menu. Some
+        # classic applications (for example Character Map) have no App Paths
+        # registration, so when nothing else matched, resolve a matching Start
+        # Menu shortcut to a launchable image.
+        if not candidates:
+            try:start_menu=start_menu_apps(a["name"])
+            except Exception as exc:
+                diagnostic("native_failure",tool="yak.app_find",stage="start_menu_discovery",category="native_error",type=type(exc).__name__)
+                start_menu=[]
+            candidates.extend(start_menu)
         registered=[c for c in candidates if c["kind"]=="packaged" and
                     c["display_name"].casefold()==a["name"].casefold()]
         system_dir=(Path(os.environ["WINDIR"])/"System32").resolve()
@@ -11084,9 +11121,15 @@ def readiness(req):
         lines.append(tr("ready.pending",c.execute("SELECT COUNT(*) FROM effects WHERE status='unknown'").fetchone()[0]))
     return "\n".join(lines)
 
-def unresolved():
+def unresolved(task=None):
+    # The global view includes unresolved effects from every task (legacy safety
+    # block). A task-scoped view is used to report whether THIS run left an
+    # uncertain mutation, so an unrelated earlier task cannot raise the warning.
     with db() as c:
-        rows=c.execute("SELECT id,stamp,action,task,step FROM effects WHERE status='unknown' ORDER BY rowid").fetchall()
+        if task is None:
+            rows=c.execute("SELECT id,stamp,action,task,step FROM effects WHERE status='unknown' ORDER BY rowid").fetchall()
+        else:
+            rows=c.execute("SELECT id,stamp,action,task,step FROM effects WHERE status='unknown' AND task=? ORDER BY rowid",(task,)).fetchall()
     for path in pending_input_markers():
         try:stamp=int(path.stat().st_mtime)
         except FileNotFoundError:continue

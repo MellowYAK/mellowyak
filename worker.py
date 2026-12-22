@@ -27,10 +27,11 @@ def emit(kind, text, token="",reason=None, outcome=None):
         for key in ("reviewEligible","riskEligible","riskAccepted"):
             frame[key]=outcome.get(key) is True
     if kind in TERMINAL_KINDS:
-        # Only a genuine uncertain state change is an unknown outcome. A read-only
-        # observation leaves no effect, so it must not raise the unknown warning.
+        # Only a genuine uncertain state change from THIS run is an unknown
+        # outcome. A read-only observation leaves no effect, and an unrelated
+        # earlier task's unresolved effect must not raise the warning.
         # A failed inspection is not proof of safety, so it stays conservative.
-        try:frame["mutationUncertain"]=bool(rt.unresolved())
+        try:frame["mutationUncertain"]=bool(rt.unresolved(rt.task_id))
         except Exception:frame["mutationUncertain"]=True
         rt.diagnostic("execution_terminal",reason=reason or {
             "answer":"answer_reported","launch":"launch_handoff","blocked":"blocked",
