@@ -2091,6 +2091,20 @@ def closure_guidance(closure_checks,observations):
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
     return ("A fresh window_status observation already establishes that each closed window is absent. Report completion now with verification "+json.dumps(dict(observation=ids[-1],typed_proof="window_absence"))+" and do not repeat the observation.")
 
+def direct_closure_completion(req,closure_checks,observations):
+    """Complete a fully-verified, unambiguous single-operation window-close request directly."""
+    if not closure_checks or len(closure_checks)!=1:return None
+    # Only a window close may have been performed; never auto-complete a multi-step task.
+    extra={o["tool"] for o in observations if o["tool"] not in ("yak.window_close","yak.window_status") and not rt.is_observation(o["tool"])}
+    if extra:return None
+    ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
+         o.get("closure_handle") in closure_checks and not o["failed"]]
+    if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
+    if rt.unresolved(rt.task_id) or rt.pending_input_markers():return None
+    if req.get("_pending_effect_verification"):return None
+    return dict(text=rt.tr("agent.closure_confirmed"),status="complete",evidence=ids,
+                verification=dict(observation=ids[-1],typed_proof="window_absence"))
+
 def recover_completion(obj,closure_checks,observations):
     """Recover a malformed completion envelope that cites valid runtime evidence."""
     verification=obj.get("verification") if isinstance(obj,dict) else None
@@ -3089,6 +3103,12 @@ def run_tools(req,choice):
     max_steps=80
     for index in range(max_steps):
         rt.check_cancellation()
+        direct=direct_closure_completion(req,closure_checks,observations)
+        if direct:
+            rt.execution_state(req,"agent","completed",remaining=False,definitions=True)
+            rt.diagnostic("direct_verified_completion",tool="yak.window_close",evidence=direct["evidence"])
+            emit("answer",direct["text"][:12000])
+            return
         if "text" in choice:
             while True:
                 complete=choice["status"]=="complete"

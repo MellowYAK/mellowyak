@@ -197,6 +197,35 @@ runtime's own proof.
   absent for the completion gate to consume. Identification and safe closure
   exist; process-absence verification does not.
 
+## Closing recovery re-verification on a0b2cbb (FAILED)
+
+Physical close: 1/1 (Character Map). Accurate report: 0/1.
+
+Trace: `verification_result` (`yak.window_status`, `failed=false`) → `repeat_guard`
+(`yak.window_status`) → `action_contract_rejected category="invalid_decision"` →
+`action_contract_rejected category="unknown_tool"` → `execution_terminal
+reason="contract_failed"`.
+
+Confirmed cause: the recovery branch did not execute. Attempt 1 submitted
+`{"type":"json_object","completion":{"status":"completed","goal":"Close Character Map","verification":{"observation":"3","typed_proof":"window_absence"},"summary":"..."}}`
+— the `verification` is nested under `completion`, so `recover_completion`
+(`worker.py:2094`, reads the top-level `verification`) returned `None` and
+`next_valid` (`worker.py:3045-3055`) raised `invalid_decision`. Attempt 2 submitted
+`{"name":"yak.report_completion","arguments":{"verification":{"observation":"3","typed_proof":"window_absence"}}}`
+— an invented tool → `action_contract` → `unknown_tool`.
+
+Sufficient validated closure evidence existed at the failure: `verification_result
+tool=yak.window_status failed=false` for the closed Character Map handle, plus
+`closure_checks`. The runtime can complete an unambiguous, verified
+single-operation close without another model-generated completion envelope.
+
+Smallest viable correction (for review): `recover_completion` should locate the
+`verification` regardless of a single wrapper key (e.g. `completion.verification`),
+still requiring the runtime's `closure_evidence_valid`; alternatively the runtime
+completes directly from the verified closure when the request is an unambiguous
+single-operation close. No new verification mechanism; the existing typed-proof
+validation is reused.
+
 ## Status
 
 Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application

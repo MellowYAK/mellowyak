@@ -42,3 +42,15 @@ observation; the runtime already held sufficient closure evidence. See
 `VER/STAGE1_ACCEPTANCE.md` for the full findings, the Notepad++ comparison, the
 proposed general correction, and the Assignment 2 process/tray investigation.
 
+## Stage 1 closing recovery re-verification (a0b2cbb) — FAILED
+
+| Request | Physical result | Report | Result |
+|---|---|---|---|
+| Close Character Map | closed | no completion (verification nested under `completion`; then invented tool) | FAIL reporting |
+
+Score: 1/1 physical, 0/1 accurate. The runtime recovery branch did not execute: the
+model nested `verification` under `completion`, so `recover_completion` did not
+match, and its retry used an unknown tool. Validated closure evidence was present.
+See `VER/STAGE1_ACCEPTANCE.md` for the confirmed cause and the smallest viable
+correction.
+
