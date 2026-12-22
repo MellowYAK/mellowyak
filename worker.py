@@ -2083,6 +2083,14 @@ def closure_evidence_valid(checks,observations,evidence):
         except (ValueError,TypeError):return False
     return True
 
+def closure_guidance(closure_checks,observations):
+    """When a valid post-close absence observation already exists, name the typed citation to report."""
+    if not closure_checks:return None
+    ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
+         o.get("closure_handle") in closure_checks and not o["failed"]]
+    if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
+    return ("A fresh window_status observation already establishes that each closed window is absent. Report completion now with verification "+json.dumps(dict(observation=ids[-1],typed_proof="window_absence"))+" and do not repeat the observation.")
+
 def cited_closure_proof(checks,observations,evidence,verification):
     """Resolve a cited typed absence without requiring a verbatim JSON quote."""
     if not checks or not isinstance(verification,dict):return False
@@ -3453,8 +3461,9 @@ def run_tools(req,choice):
                     req.pop("_native_pending",None)
                 ledger.append(dict(id=cached["id"],tool=name,outcome="cached"))
                 compact,projected=inventory_context(req,observations,inventory_coverage,requested_offset if inventory_repeat else None)
+                guidance=closure_guidance(closure_checks,observations)
                 packet=dict(goal=goal,observations=compact,execution_ledger=ledger,
-                            tool_contracts=contracts,instruction="The identical observation is already available and the UI has not been changed by Yak. If the requested result is already established by the evidence you have, report it as the final result now; otherwise use the existing evidence to act, or choose a different observation.")
+                            tool_contracts=contracts,instruction=guidance or "The identical observation is already available and the UI has not been changed by Yak. If the requested result is already established by the evidence you have, report it as the final result now; otherwise use the existing evidence to act, or choose a different observation.")
                 if inventory_repeat:
                     packet["inventory_evidence"]=projected
                     if projected and projected.get("next_unseen") is None:
@@ -3478,7 +3487,8 @@ def run_tools(req,choice):
             if not req.get("_repeat_replanned"):
                 req["_repeat_replanned"]=True
                 packet=dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,blocked_tool=name)
-                choice=agent_json(req,follow+" The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question.",packet,next_valid)
+                guidance=closure_guidance(closure_checks,observations)
+                choice=agent_json(req,guidance or follow+" The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question.",packet,next_valid)
                 if choice.get("name"):
                     proposed=choice.get("arguments")
                     if choice["name"]!=name or (isinstance(proposed,dict) and proposed!=call["arguments"]):

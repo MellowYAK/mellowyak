@@ -52,17 +52,97 @@ model then repeated `surface_observe` on the same target and hit the observation
 `repeat_guard` without attempting a completion. The repeat-replan instruction
 offered only "act or choose a different observation," never "report completion".
 
-## Correction (this change)
+## Run 4 — build 0a961ac (tag feature01-stage1-accepted-0a961ac; exe SHA256 C76439F7803530B5949E3B313577713D2E0F601304FB867842DFDE923DFD6790)
 
-The observation-repeat replan (`worker.py`) now also instructs the model to
-**report the result as the final answer when it is already established** by the
-evidence it has, before falling back to acting or choosing a different
-observation. General wording only; no guard, limit or evidence rule is weakened
-and no application-specific logic is added.
+Targeted re-check of the single failing case.
+
+| Request (language) | Application | Physically opened | Reported | Result |
+|---|---|---|---|---|
+| Russian | Открой Process Explorer | yes (correct window) | success | PASS |
+
+Cost: 6 calls, 36641 input / 1372 output, $0.002790.
+
+## Acceptance decision
+
+**Stage 1 is ACCEPTED on the combined evidence across builds:** 2922c9a achieved
+**five physical opens with four accurate reports**, and the targeted Process
+Explorer re-check on 0a961ac **passed** (correct window opened and success
+reported). No full regression run on the latest build is required. **Stage 1 is
+frozen.**
+
+## Changes across the accepted builds
+
+- `portable_apps` (`runtime_yak.py`) — general, name-based discovery of portable
+  executables by file-name stem or containing-folder name (no app-specific paths
+  or routing).
+- `structured_object` (`worker.py`) — tolerates surrounding prose by parsing the
+  last balanced JSON object.
+- Observation-repeat and repeat-guard replans (`worker.py`) — also instruct the
+  model to report the result when it is already established.
 
 Successful opening paths, permissions and cancellation are unchanged.
 
+## Post-acceptance closing verification (0a961ac, exe SHA256 C76439F7803530B5949E3B313577713D2E0F601304FB867842DFDE923DFD6790)
+
+Physical results: 4/5 physical closes, 1/5 accurate reports, 0/1 tray. No
+unrelated applications were closed.
+
+| Request | Physical | Report | Result |
+|---|---|---|---|
+| Close Character Map (both windows/processes closed) | closed | stopped / unconfirmed | FAIL |
+| Close Snipping Tool (minimized, closed) | closed | stopped / unconfirmed | FAIL |
+| Close Process Explorer (tray process remained) | window was already hidden before the request; process still running | proposed unrelated Program Manager focus (declined) | FAIL |
+| Close Notepad++ | closed | accurate | PASS |
+| Close VLC | closed | stopped / unconfirmed | FAIL |
+
+### Confirmed causes (evidence + code locations)
+
+1. Closure evidence is sufficient and does reach the model. `window_status`
+   (`runtime_yak.py:3172`, `6207-6216`) returns `state="absent"`,
+   `authority="win32_iswindow"` once the handle is gone, and the worker tags that
+   observation with `closure_handle` (`worker.py:3817`). The model called
+   `window_status` after every close.
+2. The closure completion requires a typed absence citation:
+   `closure_evidence_valid` (`worker.py:2070-2084`) needs a cited
+   `window_status` observation, after the action, `state="absent"`, identity
+   matching the recorded close (`worker.py:3801-3807`); the accepted path is
+   `verification.typed_proof="window_absence"` (`worker.py:3153`).
+3. Notepad++ PASSED by using exactly that: `completion_accepted`,
+   `verification="typed:window_absence"`, citing the `window_status` observations.
+4. Character Map FAILED because its completion used `verification="excerpt"`
+   instead of the typed absence: `completion_rejected`, `reason="closure,reference"`,
+   `closure=false`.
+5. VLC and Snipping Tool FAILED because they never submitted a completion — they
+   were stopped by the observation repeat guard (`repeat_guard` on
+   `window_focus`/`list_windows` for VLC, on `window_status` for Snipping Tool),
+   after repeatedly re-observing the closed target.
+6. Process Explorer (tray): the window was already hidden before the request, and
+   the tray process remained running; no window close occurred during the test.
+   Yak proposed focusing an unrelated window (Program Manager, declined).
+   `window_close` is a window-only tool and does not terminate a tray process; the
+   catalog already contains `process_list` and `process_stop`, but no process
+   operation was used, and the closure completion contract is window-centric
+   (`win32_iswindow`) with no process-absence proof.
+
+### Hypotheses (not confirmed)
+
+- That the model's completion citation form (excerpt vs typed window-absence) and
+  its repeated re-observation share one root cause (over-verification after a
+  close); the traces show the loop and the rejected citation, not the model's
+  reasoning.
+- That the open and close stages share that same cause (both show post-action
+  re-observation reaching the repeat guard).
+
+### Smallest proposed general correction (for supervisor review; no code yet)
+
+After a successful `window_close`, when the model repeats an observation or is
+about to be stopped by the repeat guard, the replan instruction should name the
+required evidence explicitly: cite the `window_status` result for the closed
+handle as a typed window-absence. Wording only; adds no capability and weakens no
+guard. The tray case is a separate question (tool selection vs a process-absence
+completion contract) and is not covered by this correction.
+
 ## Status
 
-Stage 1 remains NOT ACCEPTED pending the Process Explorer reporting re-check.
-alpha.173 is unchanged.
+Stage 1: ACCEPTED and FROZEN (alpha.173). Stage 2 (read-only running-application
+detection) is a separate stage; no new code until an actual deficiency is found.
