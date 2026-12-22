@@ -1720,7 +1720,7 @@ def operation_authorization_audit(auth_id,effect_id,event,detail):
     with db() as c:
         c.execute("INSERT INTO risk_audit(effect_id,event,stamp,operator,scope) VALUES(?,?,?,?,?)",
                   (effect_id or "",event,time.time(),"",scope))
-    diagnostic("operation_authorization",event=event,auth_id=auth_id,effect_id=effect_id or "")
+    diagnostic("operation_authorization",auth_event=event,auth_id=auth_id,effect_id=effect_id or "")
 
 def pending_operation_authorization(name,args,task=None,session=None):
     """A pending authorization for exactly this operation, task, session and still-unresolved effect."""
