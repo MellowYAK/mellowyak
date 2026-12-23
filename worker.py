@@ -2941,6 +2941,29 @@ def observation_recovery(name,args,req,error):
                     if target else dict(name="yak.list_windows",arguments={}),
                     instruction="No input started. Observe the originally bound launch window and choose a fresh target. Do not replay the rejected action.")
     if (name=="yak.control_action" and getattr(error,"input_not_started",False) is True and
+        getattr(error,"category",None)=="control_scope_hidden" and getattr(error,"recovery_binding",None)):
+        binding=error.recovery_binding
+        try:
+            import win32gui
+            if read_window_identity(binding[0],require_visible=False)!=binding:raise DesktopUnavailable("desktop.identity")
+            visible=bool(win32gui.IsWindowVisible(binding[0]))
+            title=win32gui.GetWindowText(binding[0])
+            target=bind_presentation_window(binding,req,title,allow_hidden=True)
+            if not visible:
+                return dict(status="control_scope_hidden",dispatch_attempted=False,
+                    next_observation=dict(name="yak.window_present",arguments={"target":target,"operation":"show"}),
+                    instruction="The original window is hidden. Request authorized show, then observe the same window and control afresh.")
+            if win32gui.GetForegroundWindow()!=binding[0]:
+                return dict(status="foreground_mismatch",dispatch_attempted=False,
+                    next_observation=dict(name="yak.target_window_observe",arguments={"target":target}),
+                    instruction="Inspect the original window and request separately authorized focus if needed.")
+            return dict(status="control_scope_hidden",dispatch_attempted=False,
+                next_observation=dict(name="yak.surface_observe",arguments={"target":target}),
+                instruction="The original window is visible. Observe its current controls; select the intended control only if identity is confirmed.")
+        except DesktopUnavailable:
+            return dict(status="control_scope_changed",dispatch_attempted=False,
+                instruction="The original window identity could not be confirmed. Do not replay the action.")
+    if (name=="yak.control_action" and getattr(error,"input_not_started",False) is True and
         getattr(error,"category",None)=="foreground_mismatch" and
         getattr(error,"stage",None)=="input_prepare" and
         str(args.get("target","")).startswith("window:") and
@@ -3844,7 +3867,7 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
@@ -4344,6 +4367,13 @@ def run_tools(req,choice):
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
             key=(name,alternative["name"],recovery["status"],alternative.get("arguments",{}).get("target"))
+            if recovery["status"]=="control_scope_hidden":
+                target=alternative.get("arguments",{}).get("target")
+                binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
+                key=(name,"control_scope_hidden",repr(binding))
+                if key in recovery_attempts:
+                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    return
             if recovery["status"]=="foreground_mismatch":
                 target=alternative["arguments"]["target"]
                 binding=req.get("_observed_windows",{}).get(target,{}).get("binding")

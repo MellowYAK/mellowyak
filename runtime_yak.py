@@ -1831,8 +1831,24 @@ def prepare_control_operation(args,req):
         from pywinauto import Desktop
         from pywinauto.uia_defines import IUIA
         foreground=win32gui.GetForegroundWindow()
-        if foreground!=scope[0] and not any(w[0]==foreground for w in host.window_owner_chain(scope)):
-            raise NativeExecutionError("foreground_mismatch","input_prepare")
+        if foreground!=scope[0]:
+            try:owners=host.window_owner_chain(scope)
+            except host.DesktopUnavailable as exc:
+                # Recheck without visibility only to classify the failed precondition.
+                try:
+                    current=host.read_window_identity(scope[0],require_visible=False)
+                    parent=host.read_window_identity(binding[0],require_visible=False)
+                    if current!=scope or parent!=binding:raise ValueError("identity")
+                    if not win32gui.IsWindowVisible(scope[0]):
+                        error=NativeActionRejected("control_scope_hidden")
+                        error.stage="input_prepare"
+                        error.recovery_binding=binding
+                        raise error
+                except NativeExecutionError:raise
+                except Exception:pass
+                raise NativeActionRejected("control_scope_changed") from exc
+            if not any(w[0]==foreground for w in owners):
+                raise NativeExecutionError("foreground_mismatch","input_prepare")
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
         hit=Desktop(backend="uia").from_point(*point).element_info.element
