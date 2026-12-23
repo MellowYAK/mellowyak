@@ -1914,6 +1914,54 @@ def register_delivered_host_context(req,observations):
     if not any(row.get("id")==observation["id"] for row in observations):
         observations.append(observation)
 
+def structured_excerpt_matches(excerpt, result):
+    """Accept a shortened quote only when every stated field and value holds in one observed row.
+
+    Models often drop punctuation or skip fields when they quote a JSON row. Each token must
+    be a field followed by its observed value, or text copied from a value of the same row."""
+    import re
+    if not isinstance(excerpt,str) or len(excerpt)>4000:return False
+    def tokens(value):
+        text="true" if value is True else "false" if value is False else "null" if value is None else str(value)
+        return re.findall(r"-?\d+|[^\W\d]+",text.replace("\\"," ").replace("_"," _ ").casefold())
+    try:data=json.loads(result)
+    except (ValueError,TypeError):return False
+    rows=[]
+    def collect(value):
+        if isinstance(value,dict):
+            rows.append(value)
+            for v in value.values():collect(v)
+        elif isinstance(value,list):
+            for v in value:collect(v)
+    collect(data)
+    quoted=tokens(excerpt)
+    if not quoted:return False
+    for row in rows:
+        fields=[(tokens(k),tokens(v),isinstance(v,str)) for k,v in row.items() if not isinstance(v,(dict,list))]
+        fields.sort(key=lambda f:-len(f[0]))
+        position=pairs=0
+        while position<len(quoted):
+            field=next((f for f in fields if f[0] and quoted[position:position+len(f[0])]==f[0]),None)
+            if field:
+                start=position+len(field[0])
+                if field[1] and quoted[start:start+len(field[1])]==field[1]:
+                    pairs+=1
+                    position=start+len(field[1])
+                    continue
+            # Text without a field name must come from one of this row's text values.
+            run=0
+            for _,value,is_text in fields:
+                if not is_text:continue
+                for offset in range(len(value)):
+                    length=0
+                    while (offset+length<len(value) and position+length<len(quoted) and
+                           value[offset+length]==quoted[position+length]):length+=1
+                    run=max(run,length)
+            if not run or field and run<=len(field[0]):break
+            position+=run
+        if position>=len(quoted) and pairs>=2:return True
+    return False
+
 def observation_excerpt_matches(excerpt, result):
     """Match a literal excerpt or an exactly observed structured control."""
     if not isinstance(excerpt, str) or not excerpt.strip() or not isinstance(result, str):
@@ -2011,6 +2059,7 @@ def launch_citation_ids(req,observations):
 def observation_reference_matches(verification, row):
     if not isinstance(verification,dict):return False
     if observation_excerpt_matches(verification.get("excerpt"),row["result"]):return True
+    if structured_excerpt_matches(verification.get("excerpt"),row["result"]):return True
     ref=verification.get("ref")
     try:
         data=json.loads(row["result"])

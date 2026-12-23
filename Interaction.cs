@@ -367,9 +367,12 @@ sealed partial class Yak {
         var notice=new TextBlock {Text=L("bridge.notice"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)};
         DockPanel.SetDock(notice,Dock.Top);body.Children.Add(notice);
         var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);body.Children.Add(buttons);
-        Add(buttons,L("bridge.cancel"),delegate {dialog.DialogResult=false;});
+        var cancel=Add(buttons,L("bridge.cancel"),delegate {dialog.DialogResult=false;});
         Add(buttons,L("bridge.run"),delegate {dialog.DialogResult=true;});
         body.Children.Add(new TextBox {Text=detail,IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        // Start on Cancel so that keyboard-only users can reach both choices and never approve by accident.
+        cancel.IsCancel=true;
+        dialog.Loaded+=delegate {dialog.Activate();cancel.Focus();};
         dialog.Content=body;
         return dialog.ShowDialog()==true;
     }

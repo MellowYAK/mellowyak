@@ -7303,24 +7303,30 @@ def window_user_view(hwnd):
 
 def reveal_launched_window(pid,executable):
     """Show the main window of a just-launched process that started minimized and hidden."""
-    import win32gui,win32process,win32con
     import __main__ as host
     try:
         if Path(host.process_identity(pid)[2])!=executable.resolve():return False
     except Exception:return False
+    return reveal_main_window(pid,True) is not None
+
+
+def reveal_main_window(pid,minimized_only=False):
+    """Show the only hidden titled main window of a process; return its handle, or None."""
+    import win32gui,win32process,win32con
     found=[]
     def collect(h,_):
         try:
             if (win32process.GetWindowThreadProcessId(h)[1]==pid and win32gui.GetWindow(h,4)==0 and
-                    win32gui.GetParent(h)==0 and win32gui.GetWindowText(h) and win32gui.IsIconic(h) and
-                    not win32gui.IsWindowVisible(h) and win32gui.GetWindowLong(h,-16)&0xC00000==0xC00000):found.append(h)
+                    win32gui.GetParent(h)==0 and win32gui.GetWindowText(h) and
+                    (win32gui.IsIconic(h) or not minimized_only) and not win32gui.IsWindowVisible(h) and win32gui.GetWindowLong(h,-16)&0xC00000==0xC00000):found.append(h)
         except Exception:pass
         return True
     win32gui.EnumWindows(collect,None)
-    if len(found)!=1:return False
-    native_invocation("window",win32gui.ShowWindow,found[0],win32con.SW_RESTORE)
+    if len(found)!=1:return None
+    native_invocation("window",win32gui.ShowWindow,found[0],
+                      win32con.SW_RESTORE if win32gui.IsIconic(found[0]) else win32con.SW_SHOW)
     diagnostic("launch_window_revealed",identified=True)
-    return True
+    return found[0]
 
 
 def native_close_recovery(req,binding,handle,record,closed_started=None):
@@ -9365,6 +9371,18 @@ def application_graceful_exit(a,req,selector,authorization):
             except Exception:pass
             return True
         win32gui.EnumWindows(collect,None)
+        if not windows:
+            # A program in the notification area has no visible window. Its exit
+            # was reviewed, so show its main window to reach its own menu.
+            gate()
+            revealed=reveal_main_window(pid)
+            audit("graceful_exit_window_revealed",revealed=revealed is not None)
+            if revealed is None:return outcome("window_unavailable")
+            for _ in range(20):
+                gate()
+                if win32gui.IsWindowVisible(revealed):break
+                time.sleep(.1)
+            win32gui.EnumWindows(collect,None)
         if len(windows)!=1:return outcome("window_ambiguous")
         binding=host.read_window_identity(windows[0],require_visible=True)
         if binding[1][0]!=pid:return outcome("identity_mismatch")
@@ -9879,6 +9897,7 @@ def policy_decision(category):
 
 DEVELOPER_MODE_LAB_DESKTOP_TOOLS=frozenset("yak."+key for key in """
     app_find app_open app_open_url list_windows window_present window_focus window_close window_status
+    process_close application_graceful_exit
     window_new_document window_save_as control_list control_action target_window_observe
     surface_observe surface_locate surface_visual_observe surface_visual_target surface_input
     desktop_observe desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities
@@ -12912,6 +12931,11 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     developer_bypass=bool(ask and developer_mode_operation_eligible(req,name,args,remote=call is not None))
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation,developer_mode=developer_bypass)
     if ask and developer_bypass:
+        # No dialog is shown, so the exit is bound to the effects present at this decision.
+        if name=="yak.application_graceful_exit":
+            reviewed_exit_effects=blocking_effect_set()
+            if recovery_reason and reviewed_exit_effects!=recovery_effects:
+                raise NativeActionRejected("authorization_changed")
         operation_authorization_audit(None,token,"developer_mode",
             {"tool":name,"task":task_id,"session":conversation_id(req),"mutation":mutation,"effect":token})
         trace("event",{"kind":"approval_granted","tool":name,"developer_mode":True},True)
@@ -13038,7 +13062,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
                         raise NativeActionRejected("authorization_changed")
                     import getpass
                     created_exit_grant=create_operation_authorization(token,name,args,getpass.getuser(),
-                        task_id,conversation_id(req),reviewed_exit_effects,req=req)
+                        task_id,conversation_id(req),reviewed_exit_effects,req=req,developer_mode=developer_bypass)
                     exit_grant_id=created_exit_grant
                     pre_dispatch_grants.append(created_exit_grant)
                     _operation_authorization_id.set(created_exit_grant)
