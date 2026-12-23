@@ -336,7 +336,7 @@ sealed partial class Yak {
         public long id {get;set;}
         public string goal {get;set;}
         public string reply {get;set;}
-        public string source {get;set;}
+        public string source {get;set;} public string label {get;set;}
     }
     public sealed class HistoryEntry {
         public string role {get;set;}
@@ -433,7 +433,7 @@ sealed partial class Yak {
         var win=new Window {Owner=this,Title=L(notes?"notes.title":"chat.archive"),Width=490,Height=540,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         var panel=new StackPanel {Margin=new Thickness(14)};
         win.Content=new ScrollViewer {Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        var pick=new ComboBox {DisplayMemberPath="goal"};
+        var pick=new ComboBox {DisplayMemberPath=notes?"label":"goal"};
         var goal=new TextBox {MaxLength=1600,Height=76,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var reply=new TextBox {MaxLength=5000,Height=225,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var report=new TextBlock {TextWrapping=TextWrapping.Wrap};

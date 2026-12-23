@@ -269,10 +269,18 @@ lab.row|{0} · {1} · {2}/3 · {3} tokens/s · {4} s|{0} · {1} · {2}/3 · {3} 
 lab.candidate|Configuration {0}/{1} · {2}|Конфигурация {0}/{1} · {2}
 lab.split|Optional GPU weights in device order, e.g. 2,1. Leave blank for automatic distribution.|Веса GPU по порядку устройств, например 2,1. Оставьте пустым для автораспределения.
 lab.invalid|Enter 2–16 whole numbers from 1 to 10000 separated by commas, without spaces.|Введите 2–16 целых чисел от 1 до 10000 через запятую без пробелов.
-memory.forget|Forget matching request|Забыть указанный запрос
-memory.enter|Enter the exact request in the input box first.|Сначала введите точный текст запроса.
-memory.question|Delete all turns and patterns matching this exact request across all models?|Удалить все диалоги и шаблоны с этим точным запросом во всех моделях?
 memory.removed|Matching records removed: {0}|Удалено записей: {0}
+memory.ask|This is a private matter. Shall I remember it?|Это личное. Запомнить?
+memory.kind.person|About you|О вас
+memory.kind.program|Program|Программа
+memory.kind.method|How to|Способ
+memory.status.active|Active|Активно
+memory.status.deprecated|Replaced|Заменено
+memory.status.failed|Failed|Не сработало
+memory.source.user|You said it|Сказали вы
+memory.source.observed|Yak saw it work|Проверено Yak
+memory.source.web|Found on the web and verified|Найдено в сети и проверено
+memory.counts|Worked: {0} · Failed: {1}|Успешно: {0} · Неудачно: {1}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
 goal.open_typed|Opened the requested application and verified the text.|Приложение открыто, введённый текст проверен.
 goal.document_saved|The document was saved to the requested location.|Документ сохранён в указанном месте.
@@ -719,9 +727,9 @@ diag.support|Support ZIP|Архив поддержки
 diag.zip|Technical report (*.zip)¦*.zip|Технический отчёт (*.zip)¦*.zip
 diag.safe|Save technical events for this conversation, including tool names, timings, error types and counters. No chat text, commands, files, audio or screenshots. Nothing is sent automatically.|Сохранить технические события беседы, включая названия инструментов, время, типы ошибок и счётчики. Без переписки, команд, файлов, аудио и снимков экрана. Автоматической отправки нет.
 speed.pid|PID {0}|ИД процесса {0}
-notes.use|Use saved memories across chats and models|Использовать воспоминания между чатами и моделями
+notes.use|Remember what I tell you and what worked|Запоминать, что я говорю и что сработало
 notes.title|Manage memories|Управление памятью
-notes.help|Local notes, observed apps and past tool sequences. Add aliases to the title. With result sharing enabled, matching notes can reach your cloud model. Never save secrets. Deleting a note does not delete chat logs.|Локальные заметки, приложения и прошлые действия. Добавляйте другие названия в заголовок. При включённой передаче результатов подходящие заметки могут отправляться облачной модели. Не храните секреты. Удаление заметки не удаляет журналы чата.
+notes.help|What Yak remembers about you, your programs and how things were done. You can edit or delete every entry. Add other names to the title. With result sharing enabled, matching entries can reach your cloud model. Never save secrets. Deleting an entry does not delete chat logs.|Что Yak помнит о вас, ваших программах и способах работы. Любую запись можно изменить или удалить. Добавляйте другие названия в заголовок. При включённой передаче результатов подходящие записи могут отправляться облачной модели. Не храните секреты. Удаление записи не удаляет журналы чата.
 notes.new|New note|Новая заметка
 notes.add|Add note|Добавить
 route.invalid|The model returned an invalid action plan. No action started. Check the requested item type and try again.|Модель вернула некорректный план. Действие не началось. Уточните тип объекта и повторите запрос.

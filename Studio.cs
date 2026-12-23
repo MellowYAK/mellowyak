@@ -101,10 +101,6 @@ sealed partial class Yak {
         Add(results,L("lab.results"),delegate { Execute("results"); });
         Add(results,L("lab.rollback"),delegate { Execute("rollback"); });
         settings.Children.Add(results);
-        Add(settings,L("memory.forget"),delegate {
-            if(String.IsNullOrWhiteSpace(input.Text)){status.Text=L("memory.enter");return;}
-            if(MessageBox.Show(this,L("memory.question"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes) Execute("forget");
-        });
         var models=Row(); models.Children.Add(llama);
         Add(models,L("ui.models"),delegate { Execute("models"); });
         Add(models,L("studio.tune"),delegate { Execute("tune"); });
@@ -127,7 +123,9 @@ sealed partial class Yak {
         vision.ToolTip=L("ui.image_may_include_private_data");
         try {
             var a=File.ReadAllLines(prefsFile);
-            if(a.Length>=8){ llama.IsChecked=a[4]=="True"; speak.IsChecked=a[5]=="True"; memory.IsChecked=a[6]=="True"; port.Text=a[7]; }
+            if(a.Length>=8){ llama.IsChecked=a[4]=="True"; speak.IsChecked=a[5]=="True"; port.Text=a[7]; }
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        // One switch controls memory: useNotes. The earlier separate switch stays off.
+        memory.IsChecked=false;memory.Visibility=Visibility.Collapsed;
     }
 }

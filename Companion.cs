@@ -374,7 +374,7 @@ sealed partial class Yak : Window {
             else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions || item==browserMode || item==developerMode || item==developerPersist || item==developerWarning || (label!=null && label.Text==L("interaction.mode")))displayGroup.Children.Add(item);
             else if(item==askCloud || item==askActions || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
-            else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
+            else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("diag.export"))))) {
                 var row=item as StackPanel;
                 if(row!=null && row.Children.Contains(speak)){row.Children.Remove(speak);voiceGroup.Children.Add(speak);}
                 localModels=false;

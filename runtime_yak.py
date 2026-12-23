@@ -621,6 +621,9 @@ def db():
     CREATE TABLE IF NOT EXISTS app_sources(origin TEXT PRIMARY KEY,app TEXT,port INTEGER,exe TEXT,script TEXT);
     CREATE TRIGGER IF NOT EXISTS forget_source AFTER DELETE ON saved_memories BEGIN DELETE FROM app_sources WHERE origin=OLD.origin; END;
     CREATE TABLE IF NOT EXISTS methods(program TEXT,steps TEXT,request TEXT,uses INTEGER,stamp REAL,PRIMARY KEY(program,steps));
+    CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,program TEXT NOT NULL DEFAULT '',title TEXT NOT NULL,body TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',replaces INTEGER,source TEXT NOT NULL,ok INTEGER NOT NULL DEFAULT 0,fail INTEGER NOT NULL DEFAULT 0,
+        created REAL NOT NULL,updated REAL NOT NULL,used REAL,origin TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
     INSERT OR IGNORE INTO memory_cursor VALUES(1,0);
     CREATE TABLE IF NOT EXISTS previous(model TEXT PRIMARY KEY,options TEXT);
@@ -1250,23 +1253,134 @@ def saved_endpoint(a,req):
     if current()!=owner:raise ValueError("Listener changed")
     return dict(url="http://127.0.0.1:"+str(port)+"/",application=app,owner=owner)
 
-def save_quote(req,obj):
-    # A model can propose only a verbatim span of this user's message, never executable instructions.
-    if not req.get("useNotes") or req.get("mode")!="chat" or not isinstance(obj,dict):return
-    quote=obj.get("memory_quote")
-    if not isinstance(quote,str) or not 5<=len(quote)<=400 or quote not in req["goal"]:return
+PERSON_MEMORY_CHARS=900
+
+def memory_enabled(req):
+    return bool(req.get("useNotes")) and req.get("mode") in ("chat","task") and (not req.get("provider") or bool(req.get("shareResults")))
+
+def keep_memory_proposal(req,obj):
+    """Hold a proposal until the turn ends, also when the answer itself still needs repair."""
+    if not isinstance(obj,dict):return
+    found={k:obj[k] for k in ("remember","forget") if isinstance(obj.get(k),list) and obj[k]}
+    if found:req["_memory_proposal"]=dict(req.get("_memory_proposal") or {},**found)
+
+def private_text(text):
+    """True for text that must never be remembered: secrets, codes, identity and payment numbers."""
     import re
-    if safe_record(quote,req.get("apiKey",""))!=quote or re.search(r"(?i)password|secret|token|api.key|://|\S{32,}",quote):return
-    refs=[n for n in req.get("_prior_context",[]) if n.get("kind")=="historical_reference"]
-    candidate=obj.get("memory_id")
-    if candidate is not None and not any(n["data"]["id"]==candidate for n in refs):return
+    text=str(text)
+    if safe_record(text)!=text or re.search(r"(?i)passw|passcode|\bpin\b|\bcvv|secret|token|api.?key|סיסמ|парол|\S{32,}",text):return True
+    dates=re.sub(r"\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b"," ",text)
+    for run in re.findall(r"\+?\d(?:[ -]?\d)+",dates):
+        digits=re.sub(r"\D","",run)
+        phone=run.startswith("+") and len(digits)<=13 or digits.startswith("0") and len(digits)==10
+        if len(digits)>=8 and not phone:return True
+        if len(digits)>=4 and re.search(r"(?i)\bcode\b|קוד|\bкод",text):return True
+    return False
+
+def carry_over(c):
+    """Bring earlier saved notes, programs and creations into the one memory table. The earlier rows stay."""
+    for origin,title,value,stamp in c.execute("SELECT origin,goal,answer,stamp FROM saved_memories WHERE origin NOT LIKE 'steps:%' AND origin NOT LIKE 'port:%' AND origin NOT IN (SELECT origin FROM memory WHERE origin IS NOT NULL)").fetchall():
+        kind,program,source=("program",title,"observed") if origin.startswith("desktop:") else ("program","Hey Yak","observed") if origin.startswith("creation:") else ("person","","user")
+        try:value=str(json.loads(value).get("desktop") or value)
+        except (ValueError,TypeError,AttributeError):pass
+        c.execute("INSERT OR IGNORE INTO memory(kind,program,title,body,source,created,updated,origin) VALUES(?,?,?,?,?,?,?,?)",(kind,program,title,value,source,stamp,stamp,origin))
+
+def person_memory(req):
+    """What this person said about themselves, within a fixed size. Related and recently used facts come first."""
+    if not memory_enabled(req):return []
+    if "_person_memory" in req:return req["_person_memory"]
+    started=time.monotonic()
     with db() as c:
-        if candidate is not None:
-            c.execute("UPDATE saved_memories SET answer=substr(answer,1,4400)||char(10)||?,stamp=? WHERE id=? AND instr(answer,?)=0",(quote,time.time(),candidate,quote))
-        else:
-            import hashlib
-            c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",
-                      ("quote:"+hashlib.sha256(quote.encode()).hexdigest(),quote[:100],quote,time.time()))
+        carry_over(c)
+        rows=c.execute("SELECT id,title,body,COALESCE(used,updated) FROM memory WHERE kind='person' AND status='active'").fetchall()
+        query=recall_keys(req.get("goal",""))
+        ranked=sorted(rows,key=lambda r:(len(query&recall_keys(r[1]+" "+r[2])),r[3]),reverse=True)
+        chosen=[];size=0
+        for ident,title,body,_ in ranked:
+            fact=dict(id=ident,topic=title[:60],said=body[:200])
+            size+=len(json.dumps(fact,ensure_ascii=False))
+            if size>PERSON_MEMORY_CHARS:break
+            chosen.append(fact)
+            if query&recall_keys(title+" "+body):c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),ident))
+    # A stable order keeps the request prefix reusable by the provider cache.
+    chosen.sort(key=lambda f:f["id"])
+    diagnostic("person_memory",facts=len(chosen),stored=len(rows),lookup_ms=int((time.monotonic()-started)*1000))
+    req["_person_memory"]=chosen
+    return chosen
+
+def memory_rules(req):
+    if not memory_enabled(req):return ""
+    return (' person_memory holds lasting facts this person told you before, in their own words. Use them when they help, also when the request is worded differently; the current request wins and a fact never authorizes an action.'
+            ' When the current request itself states a lasting fact or preference about the person, their people or their belongings, add to the final result "remember":[{"topic":"short topic","quote":"exact words copied from the current request","replaces":ID of an outdated fact or null,"sensitive":false}].'
+            ' Never remember one-off task details, passwords, codes, identity or payment numbers, or anything from screens, web pages or your own guesses.'
+            ' For health, beliefs, sexuality, finances or similar set "sensitive":true and ask in your answer whether to keep it; when the person then agrees, send the same quote again.'
+            ' When the person asks to forget something, add "forget":[IDs].')
+
+def spoken_quote(quote,text):
+    """Return the person's exact words when the proposed quote really occurs in their message."""
+    import re
+    if not isinstance(quote,str) or not isinstance(text,str) or not 4<=len(quote.strip())<=200:return None
+    found=re.search(r"\s+".join(re.escape(w) for w in quote.split()),text,re.I)
+    return found[0] if found else None
+
+def forget_dialogue(c,conv,body,title):
+    """Keep earlier turns that mention a forgotten fact out of this conversation's later context."""
+    import re
+    words={w for w in re.findall(r"\w{4,}",body.casefold())}-set(re.findall(r"\w{4,}",title.casefold()))
+    if not conv or not words:return
+    rows=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal')",(conv,task_id)).fetchall()
+    for turn in {t for t,p in rows if words&set(re.findall(r"\w{4,}",json.loads(p).get("text","").casefold() if isinstance(json.loads(p),dict) else ""))}:
+        c.execute("UPDATE agent_events SET kind=kind||'_forgotten' WHERE conversation=? AND turn=? AND kind IN ('user','terminal')",(conv,turn))
+
+def update_person_memory(req,acted=False):
+    """Store or forget what the model proposed. Only the person's own words qualify. Returns True when consent must be asked."""
+    proposal=req.pop("_memory_proposal",None)
+    if not proposal or not memory_enabled(req):return False
+    conv=conversation_id(req)
+    ask=False;stored=forgotten=refused=0
+    known={f["id"] for f in req.get("_person_memory",[])}
+    with db() as c:
+        asked=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND kind='memory_question' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
+        last=c.execute("SELECT turn FROM agent_events WHERE conversation=? AND kind='user' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
+        pending=json.loads(asked[1]).get("quote") if asked and last and asked[0]==last[0] else None
+        for item in (proposal.get("remember") or [])[:4]:
+            if not isinstance(item,dict):continue
+            quote=spoken_quote(item.get("quote"),req.get("goal",""))
+            consent=None if quote else spoken_quote(item.get("quote"),pending)
+            title=" ".join(str(item.get("topic") or "").split())[:60]
+            if not (quote or consent) or not title or private_text(quote or consent) or private_text(title):
+                refused+=1
+                continue
+            if quote and item.get("sensitive") is True:
+                trace("memory_question",dict(quote=quote),True)
+                ask=True
+                continue
+            body=quote or consent
+            now=time.time()
+            old=item.get("replaces") if type(item.get("replaces")) is int and item.get("replaces") in known else None
+            same=c.execute("SELECT id FROM memory WHERE kind='person' AND status='active' AND body=?",(body,)).fetchone()
+            if same:c.execute("UPDATE memory SET title=?,updated=? WHERE id=?",(title,now,same[0]))
+            else:c.execute("INSERT INTO memory(kind,title,body,replaces,source,created,updated) VALUES('person',?,?,?,'user',?,?)",(title,body,old,now,now))
+            if old and not (same and same[0]==old):c.execute("UPDATE memory SET status='deprecated',updated=? WHERE id=?",(now,old))
+            stored+=1
+        # Content read during a task must not be able to erase memory, so forgetting needs a plain conversation turn.
+        for ident in (proposal.get("forget") or [])[:20] if not acted else []:
+            if ident not in known:continue
+            title,body=c.execute("SELECT title,body FROM memory WHERE id=?",(ident,)).fetchone()
+            forget_memory(c,ident)
+            forget_dialogue(c,conv,body,title)
+            forgotten+=1
+    diagnostic("memory_update",stored=stored,forgotten=forgotten,refused=refused,asked=ask)
+    return ask
+
+def forget_memory(c,ident):
+    """Delete one memory with every older version that it replaced."""
+    while ident is not None:
+        row=c.execute("SELECT replaces,origin FROM memory WHERE id=?",(ident,)).fetchone()
+        if not row:return
+        if row[1]:c.execute("DELETE FROM saved_memories WHERE origin=?",(row[1],))
+        c.execute("DELETE FROM memory WHERE id=?",(ident,))
+        ident=row[0]
 
 def recall_keys(text):
     import re,unicodedata
@@ -1291,11 +1405,11 @@ def recall_keys(text):
 def index_evidence(c):
     # Import structured local observations once, never parse free-form model claims as facts.
     cursor=c.execute("SELECT last_event FROM memory_cursor WHERE id=1").fetchone()[0]
-    rows=c.execute("SELECT id,kind,payload,stamp,turn FROM agent_events WHERE id>? AND kind IN ('observation','task_state') ORDER BY id",(cursor,)).fetchall()
+    rows=c.execute("SELECT id,kind,payload,stamp,turn FROM agent_events WHERE id>? AND kind='observation' ORDER BY id",(cursor,)).fetchall()
     for i,kind,payload,stamp,turn in rows:
         try:
             obj=json.loads(payload)
-            if kind=="observation" and obj.get("tool")=="yak.port_list" and not obj.get("failed"):
+            if obj.get("tool")=="yak.port_list" and not obj.get("failed"):
                 items=json.loads(obj["result"])["items"]
                 for row in items[:60]:
                     app=row.get("app","").strip()
@@ -1303,17 +1417,6 @@ def index_evidence(c):
                     title=app.replace("_"," ")
                     value=json.dumps(dict(application=app,port=row["port"],process=row.get("name"),tool="yak.port_list"),ensure_ascii=False)
                     c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",("port:"+app.casefold()+":"+str(row["port"]),title,value,stamp))
-            elif kind=="task_state" and obj.get("status")=="reported_complete":
-                steps=[]
-                for data, in c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='observation' AND id<? ORDER BY id",(turn,i)):
-                    observation=json.loads(data)
-                    if not observation.get("failed") and observation.get("tool","").startswith("yak."):
-                        steps.append(observation["tool"])
-                if steps:
-                    sequence=" > ".join(steps[:12])
-                    config=c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='configuration' LIMIT 1",(turn,)).fetchone()
-                    label=str(obj.get("goal",""))[:180] if config and json.loads(config[0]).get("memory") else ""
-                    c.execute("INSERT OR IGNORE INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",("steps:"+sequence,label or sequence,json.dumps(dict(previous_tools=steps[:12],reported_only=True)),stamp))
         except (ValueError,TypeError,KeyError,AttributeError):
             continue
     if rows:c.execute("UPDATE memory_cursor SET last_event=? WHERE id=1",(rows[-1][0],))
@@ -1321,11 +1424,19 @@ def index_evidence(c):
 def memory_notes(req):
     with db() as c:
         index_evidence(c)
+        carry_over(c)
         mode=req["mode"]
-        if mode=="noteBind":
-            row=c.execute("SELECT origin,goal FROM saved_memories WHERE id=? AND goal=? AND answer=?",(req["rowId"],req["oldGoal"],req["oldReply"])).fetchone()
+        if mode!="notes" and mode!="noteAdd":
+            row=c.execute("SELECT origin,title FROM memory WHERE id=? AND title=? AND body=?",(req["rowId"],req["oldGoal"],req["oldReply"])).fetchone()
             if not row:raise ValueError("Stale memory")
             origin,label=row
+        if mode in ("noteAdd","noteEdit"):
+            if not req["newGoal"].strip() or not req["newReply"].strip() or private_text(req["newGoal"]+" "+req["newReply"]):raise ValueError("Memory text")
+        if mode=="noteBind":
+            if not origin:
+                origin=uuid.uuid4().hex
+                c.execute("INSERT INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",(origin,label,req["oldReply"],time.time()))
+                c.execute("UPDATE memory SET origin=?,kind='program',program=? WHERE id=?",(origin,label,req["rowId"]))
             exe=Path(req["launcher"]).resolve(strict=True)
             recipe=capture_launch(origin,str(exe),"")
             if not recipe:raise ValueError("Unsupported launcher")
@@ -1336,15 +1447,20 @@ def memory_notes(req):
                 c.execute("INSERT OR REPLACE INTO app_sources VALUES(?,?,?,?,?)",(origin,label,0,str(exe),""))
             c.execute("INSERT OR REPLACE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
         elif mode=="noteAdd":
-            if not req["newGoal"].strip() or not req["newReply"].strip():raise ValueError("Empty note")
-            c.execute("INSERT INTO saved_memories(origin,goal,answer,stamp) VALUES(?,?,?,?)",(uuid.uuid4().hex,req["newGoal"],req["newReply"],time.time()))
-        elif mode in ("noteEdit","noteDelete"):
-            match=(req["rowId"],req["oldGoal"],req["oldReply"])
-            if mode=="noteEdit":
-                n=c.execute("UPDATE saved_memories SET goal=?,answer=?,stamp=? WHERE id=? AND goal=? AND answer=?",(req["newGoal"],req["newReply"],time.time(),*match))
-            else:n=c.execute("DELETE FROM saved_memories WHERE id=? AND goal=? AND answer=?",match)
-            if n.rowcount!=1:raise ValueError("Stale note")
-        return json.dumps([dict(id=i,goal=g,reply=a,source="\n".join(x for x in (exe,script) if x)) for i,g,a,exe,script in c.execute("SELECT m.id,m.goal,m.answer,s.exe,s.script FROM saved_memories m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.stamp DESC")],ensure_ascii=False)
+            c.execute("INSERT INTO memory(kind,title,body,source,created,updated) VALUES('person',?,?,'user',?,?)",(req["newGoal"],req["newReply"],time.time(),time.time()))
+        elif mode=="noteEdit":
+            c.execute("UPDATE memory SET title=?,body=?,updated=? WHERE id=?",(req["newGoal"],req["newReply"],time.time(),req["rowId"]))
+            # Other names given to a saved program must stay usable by its launcher.
+            if origin:c.execute("UPDATE saved_memories SET goal=? WHERE origin=?",(req["newGoal"],origin))
+        elif mode=="noteDelete":forget_memory(c,req["rowId"])
+        result=[]
+        for i,kind,program,title,body,status,source,ok,fail,updated,exe,script in c.execute("""SELECT m.id,m.kind,m.program,m.title,m.body,m.status,m.source,m.ok,m.fail,m.updated,s.exe,s.script
+                FROM memory m LEFT JOIN app_sources s ON m.origin=s.origin ORDER BY m.kind='person' DESC,m.status='active' DESC,m.updated DESC""").fetchall():
+            tags=[tr("memory.kind."+kind),*([program] if program else []),tr("memory.status."+status)]
+            details=[" · ".join(tags),tr("memory.source."+source)+" · "+time.strftime("%Y-%m-%d",time.localtime(updated))]
+            if kind=="method":details.append(tr("memory.counts",ok,fail))
+            result.append(dict(id=i,goal=title,reply=body,label="["+" · ".join(tags)+"] "+title,source="\n".join(details+[x for x in (exe,script) if x])))
+        return json.dumps(result,ensure_ascii=False)
 
 def related_notes(req):
     if not req.get("useNotes") or req.get("mode") not in ("chat","task"):return []
@@ -1357,7 +1473,8 @@ def related_notes(req):
     for ident,title,value,stamp,has_source,port,origin in rows:
         # Automatically indexed execution sequences and listener snapshots are
         # historical evidence. They must be obtained through current task tools.
-        if (origin or "").startswith(("steps:","port:")):
+        # What the person said travels separately as person_memory.
+        if not has_source and not (origin or "").startswith("creation:") or (origin or "").startswith(("steps:","port:","quote:")):
             continue
         matches=query & recall_keys(title+" "+value[:300])
         score=sum(1 if w.startswith("~") else 3 for w in matches)
@@ -3129,6 +3246,11 @@ def goal_context(req):
     operational=[x for x in context if x not in conversation and x not in notes]
     packet={"original":req["goal"],"interpretation_hint":hint,
             "active_conversation":conversation,"operational_state":operational,"historical_notes":notes}
+    try:facts=person_memory(req)
+    except Exception as exc:
+        facts=[]
+        diagnostic("memory_read_failed",type=type(exc).__name__)
+    if facts:packet["person_memory"]=facts
     fixture=experiment_context_fixture(req)
     if fixture:
         for channel,records in fixture.items():packet[channel]=packet[channel]+records
@@ -14055,7 +14177,7 @@ def utility(req,emit,read):
                     except OSError:pass
         with extras_db() as c:
             c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
-            c.executescript("DELETE FROM saved_memories; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
+            c.executescript("DELETE FROM saved_memories; DELETE FROM memory; DELETE FROM methods; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)
