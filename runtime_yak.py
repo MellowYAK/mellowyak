@@ -3279,7 +3279,7 @@ NATIVE={
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
- "window_close":("destructive","Request graceful close of one exact window. Do not dismiss save dialogs.","handle*:i pid*:i title*"),
+ "window_close":("destructive","Request graceful close of one observed window. Use the observed handle and PID. The runtime resolves its title. Do not dismiss save dialogs.","handle*:i pid*:i title"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -7635,6 +7635,25 @@ def ui_action(key,a,req):
     return result
 
 
+def canonical_window_close(args,req):
+    """Resolve an observed window without relying on model-serialized titles."""
+    import __main__ as host,win32gui
+    hwnd,pid=args.get("handle"),args.get("pid")
+    if type(hwnd) is not int or type(pid) is not int:
+        raise NativeActionRejected("identity_mismatch")
+    matches=[r for r in (req.get("_observed_windows") or {}).values()
+             if r.get("binding") and r["binding"][0]==hwnd and r["binding"][1][0]==pid
+             and r.get("expires",0)>time.monotonic() and not r.get("hidden")
+             and not r.get("presentation_only") and isinstance(r.get("title"),str)]
+    for record in reversed(matches):
+        binding=record["binding"]
+        host.check_identity(binding)
+        title=win32gui.GetWindowText(hwnd)
+        if title==record["title"]:
+            return dict(handle=hwnd,pid=pid,title=title)
+    raise NativeActionRejected("identity_mismatch")
+
+
 @measured("native_preview")
 def native_preview(name,a,req):
     key=name[4:]
@@ -10289,6 +10308,8 @@ def canonical_tool_reference(name,catalog):
 
 @measured("mcp")
 def mcp(req,method,params,emit,read):
+    if method=="call" and params.get("name")=="yak.window_close":
+        params=dict(params,arguments=canonical_window_close(params.get("arguments") or {},req))
     if method=="call":
         block_reason=effect_block_reason(params.get("name",""),params.get("arguments") or {},req)
         if block_reason:
