@@ -2422,6 +2422,39 @@ def launch_readiness(req,launch,tool,data,bound):
         result.update(identity_stable=False,interaction_ready=False)
     return result
 
+def retain_visual_diagnostic(req,messages,visual,observation):
+    # Explicit process-local opt-in for a single physical diagnostic session.
+    folder=os.environ.get("HEY_YAK_VISUAL_DIAGNOSTIC_DIR")
+    if not folder or not visual:return
+    try:
+        import base64
+        import hashlib
+        destination=Path(folder)
+        if not destination.is_dir():return
+        images=[]
+        for message in messages:
+            for part in message.get("content") if isinstance(message.get("content"),list) else []:
+                if isinstance(part,dict) and part.get("type")=="image_url":
+                    url=part.get("image_url",{}).get("url","")
+                    if url.startswith("data:image/jpeg;base64,"):images.append(url.split(",",1)[1])
+            images.extend(message.get("images") or [])
+        capture=visual.get("capture",{})
+        frame=capture.get("frame")
+        record=req.get("_surface_observations",{}).get(frame,{})
+        if not record.get("encoded_frame"):return
+        request_id=uuid.uuid4().hex
+        for index,data in enumerate(images):
+            raw=base64.b64decode(data,validate=True)
+            name=f"{request_id}-{index}"
+            metadata=dict(request_id=request_id,frame=frame,observation=observation,
+                sha256=hashlib.sha256(raw).hexdigest(),encoded=record["encoded_frame"],
+                capture={k:capture.get(k) for k in ("rect","window_rect","image_size","scope","dpi")},
+                coordinates={k:record.get(k) for k in ("rect","window_rect","cursor")})
+            with (destination/(name+".jpg")).open("xb") as f:f.write(raw)
+            with (destination/(name+".json")).open("x",encoding="utf-8") as f:json.dump(metadata,f)
+    except (OSError,ValueError,TypeError):
+        pass
+
 def visual_request_metadata(req,visual,observation):
     if not visual:return {}
     capture=visual.get("capture",{})
@@ -2653,6 +2686,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             inference_started=time.monotonic()
             req.pop("_primary_visual_delivery",None)
             for record in req.get("_surface_observations",{}).values():record.pop("delivered_frame",None)
+            retain_visual_diagnostic(req,messages,visual,packet.get("visual_capture",{}).get("observation"))
             raw=planned_chat(plan_req,messages,native)
             record_primary_delivery()
         except StreamActionReady as ready:
