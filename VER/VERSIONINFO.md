@@ -1208,3 +1208,8 @@ One physical Process Explorer Exit request. Stale control detected at 1002–100
 
 Alpha.173 commit 3f23567874386fd2205592ac34f82ac9e16c138b, executable SHA256 1B57F1CB8D4B89A98FF8159071B30C546FA8EB0902CAA261535F374DBD874D5D.
 One physical Process Explorer Exit request. Stale control at 835 triggered recovery 843. Yak selected a fresh File expansion and independently requested a new Exit invocation. The second expansion mouse input returned at 1151; the subsequent authorization failed at target resolution 1374–1375. No native Exit dispatch occurred. Original PID remained alive, terminal blocked. Ten calls, 268.890 s including approvals, 106,092 input (38,528 cached), 1,637 output (776 reasoning subset), USD 0.003684053. Test-owned Yak closed. No manual target activation or termination. Supervisor review required.
+
+### 0f0a4dd physical verification
+
+Alpha.173 commit 0f0a4dd, executable SHA256 B6DCD4FB733AEB2BE4D9DE147E41588DA7BEFAC67DF5F6BAAC6711B11A654179.
+One physical request to open Process Explorer File and select Exit. Yak focused the test window and reached File and Exit. Fresh control discovery after review rejected the original Exit reference before dispatch at runtime_yak.py:1930. A transient menu closing during review is a hypothesis. Yak proposed an identical surface click twice; the duplicate was cancelled. UI reported worker timeout at commandReview, outcome unknown. Original test PID 34876 and unrelated PID 35532 remained alive. No manual target input or termination. Fourteen model calls, 272.592 s through last logged event, 154430 input (58752 cached), 2347 output (873 reasoning subset), USD 0.005099952. Test-owned Yak closed. Supervisor review required.
