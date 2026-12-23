@@ -1219,7 +1219,7 @@ _HISTORICAL_CONTROL={
     "physical_fallback":{"dispatched":"flag","operation":"code","physical_operation":"code"}}
 _HISTORICAL_WINDOW_ROW={
     "title":"text","app":"text","pid":"int","window_handle":"int","window_class":"text","process_stamp":"int",
-    "input_owner_pid":"int","foreground":"flag","visible":"flag","minimized":"flag","rect":"rect","thread_id":"excluded"}
+    "input_owner_pid":"int","foreground":"flag","visible":"flag","minimized":"flag","user_view":"code","rect":"rect","thread_id":"excluded"}
 _HISTORICAL_WINDOW_STATE={
     "category":"code","exists":"flag","identity_matches":"flag","visible":"flag","minimized":"flag",
     "foreground":"flag","cloaked":"flag","process_identity_match":"flag","window_class_match":"flag",
@@ -1253,7 +1253,7 @@ _HISTORICAL_VISUAL_TARGET={
     "window_title":"text","description":"text","source":"code","uncertain":"flag","requires_user_instruction":"flag"}
 _HISTORICAL_WINDOW_STATUS={
     "state":"code","authority":"code","hwnd":"int","pid":"int","process_stamp":"int","window_class":"text",
-    "visible":"flag","minimized":"flag"}
+    "visible":"flag","minimized":"flag","process_state":"code","visible_windows":"int"}
 _HISTORICAL_BOUND_WINDOW={
     "handle":"int","class_name":"text","title":"text","visible":"flag","minimized":"flag"}
 _HISTORICAL_PROCESS_ROW={
@@ -3940,7 +3940,7 @@ NATIVE={
  "window_focus":("system","Focus an observed window using its handle and PID; the schema fields are handle and pid, and no target token is accepted. The runtime resolves its title. A dispatched focus change requires the requested foreground state to be observed.","handle*:i pid*:i title"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation"),
  "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. Verify the original window is absent.","handle*:i pid*:i title"),
- "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown. Hidden and minimized windows remain present.","handle*:i"),
+ "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown, and process_state exited, alive or unknown for the program behind it. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
  "pdf_merge":("write_reversible","Combine an ordered list of PDF documents into a new verified PDF.","sources*:a destination*"),
@@ -7248,6 +7248,81 @@ def post_close_evidence(binding,record,req=None,observed_absent=None):
     return evidence
 
 
+def closed_process_state(binding,wait=3.0):
+    """Report whether the exact process behind a closed window still runs, and its remaining windows."""
+    import win32api,win32event,win32gui,win32process,pywintypes
+    import __main__ as host
+    owner=binding[3] or binding[1]
+    unknown=dict(process_state="unknown")
+    try:handle=win32api.OpenProcess(0x100000|0x1000,False,owner[0])
+    except pywintypes.error as exc:
+        # ERROR_INVALID_PARAMETER means that no process has this id any more.
+        return dict(process_state="exited") if exc.winerror==87 else unknown
+    try:
+        try:
+            if host.process_stamp(owner[0])!=owner[1]:return dict(process_state="exited")
+        except host.DesktopUnavailable:return unknown
+        deadline=time.monotonic()+wait
+        while True:
+            check_cancellation()
+            state=win32event.WaitForSingleObject(handle,100)
+            if state==0:return dict(process_state="exited")
+            if state!=258:return unknown
+            if time.monotonic()>=deadline:break
+    finally:handle.Close()
+    shown=[]
+    def collect(h,_):
+        try:
+            if (win32process.GetWindowThreadProcessId(h)[1]==owner[0] and win32gui.GetWindow(h,4)==0 and
+                    win32gui.GetWindowText(h) and window_visible_on_desktop(h)):shown.append(h)
+        except pywintypes.error:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    return dict(process_state="alive",visible_windows=len(shown))
+
+
+def window_user_view(hwnd):
+    """Classify how much of a window the user can see, sampling the real stacking order."""
+    import win32gui,win32api
+    if win32gui.GetClassName(hwnd) in ("Progman","WorkerW"):return "desktop_background"
+    if win32gui.IsIconic(hwnd):return "minimized"
+    if not window_visible_on_desktop(hwnd):return "not_shown"
+    # Click-through helper overlays are not windows the user works with.
+    if win32gui.GetWindowLong(hwnd,-20)&0x20:return "overlay"
+    left,top,right,bottom=win32gui.GetWindowRect(hwnd)
+    if right<=left or bottom<=top:return "not_shown"
+    points=[(left+(right-left)*(2*x+1)//16,top+(bottom-top)*(2*y+1)//16) for x in range(8) for y in range(8)]
+    points=[p for p in points if win32api.MonitorFromPoint(p,0)]
+    if not points:return "off_screen"
+    exposed=0
+    for point in points:
+        found=win32gui.WindowFromPoint(point)
+        if found and win32gui.GetAncestor(found,2)==hwnd:exposed+=1
+    return "visible" if exposed>=len(points)*.9 else "partly_covered" if exposed else "covered"
+
+
+def reveal_launched_window(pid,executable):
+    """Show the main window of a just-launched process that started minimized and hidden."""
+    import win32gui,win32process,win32con
+    import __main__ as host
+    try:
+        if Path(host.process_identity(pid)[2])!=executable.resolve():return False
+    except Exception:return False
+    found=[]
+    def collect(h,_):
+        try:
+            if (win32process.GetWindowThreadProcessId(h)[1]==pid and win32gui.GetWindow(h,4)==0 and
+                    win32gui.GetParent(h)==0 and win32gui.GetWindowText(h) and win32gui.IsIconic(h) and
+                    not win32gui.IsWindowVisible(h) and win32gui.GetWindowLong(h,-16)&0xC00000==0xC00000):found.append(h)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    if len(found)!=1:return False
+    native_invocation("window",win32gui.ShowWindow,found[0],win32con.SW_RESTORE)
+    diagnostic("launch_window_revealed",identified=True)
+    return True
+
+
 def native_close_recovery(req,binding,handle,record,closed_started=None):
     evidence=post_close_evidence(binding,record,req)
     if record is not None and record.get("pid")==binding[1][0] and (
@@ -7285,7 +7360,9 @@ def system_action(key,a,req=None):
         if not binding and not retained:return dict(hwnd=h,state="unknown",reason="no_bound_close")
         original=(dict(hwnd=h,pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2]) if binding else
                   dict(hwnd=h,pid=retained["pid"],process_stamp=retained["process_stamp"],window_class=retained["class"]))
-        if not win32gui.IsWindow(h):return dict(original,state="absent",authority="win32_iswindow")
+        if not win32gui.IsWindow(h):
+            return dict(original,state="absent",authority="win32_iswindow",
+                        **(closed_process_state(binding) if binding else {}))
         if not binding:return dict(original,state="unknown",reason="handle_recycled_or_changed")
         try:
             pid=win32process.GetWindowThreadProcessId(h)[1]
@@ -7294,7 +7371,7 @@ def system_action(key,a,req=None):
             if owner!=binding[1] or cls!=binding[2]:
                 return dict(original,state="unknown",reason="handle_recycled_or_changed")
             return dict(original,state="present",visible=bool(win32gui.IsWindowVisible(h)),
-                        minimized=bool(win32gui.IsIconic(h)))
+                        minimized=bool(win32gui.IsIconic(h)),process_state="alive")
         except Exception:
             return dict(original,state="unknown",reason="observation_unavailable")
     limit=native_limit(a)
@@ -9667,7 +9744,10 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             matches=[];fresh=[];correlated=[]
             info.update(pid=child_pid,dispatched=True,window_identified=False,
                         identity_status="launched_unverified",requires_inspection=True)
-            for _ in range(30):
+            for attempt in range(30):
+                # The user asked to open the application, so a main window that
+                # starts minimized to the notification area is shown once.
+                if attempt==15 and executable and not matches:reveal_launched_window(child_pid,executable)
                 try:host.session_gate()
                 except host.DesktopUnavailable:
                     # Activation has already happened. Wait briefly for the
@@ -9873,7 +9953,7 @@ def builtin_tools(desktop=False):
           spec("yak.policy_set","Change one capability policy (ask, allow, deny) with explicit owner review.",{"category":"string","mode":"string"},["category","mode"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
-          spec("yak.list_windows","List application windows locally. Optionally filter to top-level windows owned by the given process IDs. Pages share a snapshot; use offset with next_offset for further pages. inventory_evidence reports cumulative delivered rows and omitted_ranges or next_omitted for rows not delivered to the model; omitted or truncated rows are not evidence of absence, and a partial inventory never establishes a complete list. Set refresh only when a fresh inventory is needed after an observed change. Windows are not processes: use yak.process_list for process state.",{"pids":"array","offset":"integer","limit":"integer","refresh":"boolean"}),
+          spec("yak.list_windows","List application windows locally. Optionally filter to top-level windows owned by the given process IDs. Pages share a snapshot; use offset with next_offset for further pages. inventory_evidence reports cumulative delivered rows and omitted_ranges or next_omitted for rows not delivered to the model; omitted or truncated rows are not evidence of absence, and a partial inventory never establishes a complete list. Set refresh only when a fresh inventory is needed after an observed change. Windows are not processes: use yak.process_list for process state. user_view states what the user sees: visible, partly_covered, covered by other windows, minimized, off_screen or not_shown; desktop_background and overlay rows are not application windows, so leave them out when listing the user's windows. Monitors can have negative coordinates; rely on user_view rather than rect.",{"pids":"array","offset":"integer","limit":"integer","refresh":"boolean"}),
           spec("yak.system_resources","Inspect current CPU, RAM and top processes by working set; read-only.",{"limit":"integer"}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
           spec("yak.run_shell","Run a reviewed PowerShell, cmd or Python script (shell: powershell, cmd, python). No elevation. General Windows work; report actual postconditions.",{"shell":"string","command":"string","timeout":"integer","cwd":"string"},["shell","command"]),
@@ -10147,9 +10227,10 @@ def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
                     thread,_=win32process.GetWindowThreadProcessId(hwnd)
                     minimized=bool(win32gui.IsIconic(hwnd))
                     states[hwnd]=dict(thread_id=thread,rect=list(win32gui.GetWindowRect(hwnd)),
-                        minimized=minimized,visible=bool(win32gui.IsWindowVisible(hwnd) and not minimized))
+                        minimized=minimized,visible=bool(win32gui.IsWindowVisible(hwnd) and not minimized),
+                        user_view=window_user_view(hwnd))
                 except (OSError,pywintypes.error):
-                    states[hwnd]=dict(thread_id=None,rect=None,minimized=None,visible=None)
+                    states[hwnd]=dict(thread_id=None,rect=None,minimized=None,visible=None,user_view=None)
                 if hwnd==foreground or proof and hwnd==proof[1]:
                     evidence.append(dict(hwnd=int(hwnd),pid=pid,process_stamp=binding[1][1],
                         foreground=hwnd==foreground,minimized=states[hwnd]["minimized"]))

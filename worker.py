@@ -2185,6 +2185,8 @@ def historical_closure_assessment(req,checks,observations,evidence,goal):
                     candidates.append((row,data))
             except (ValueError,TypeError,KeyError):continue
         state=dict(identity=identity,close_action=check["action"],after_state="absent",before=[])
+        after=closure_state({hwnd:check},observations)
+        state.update({k:after[k] for k in ("process_state","visible_windows") if k in after})
         for row,data in candidates[-4:]:
             state["before"].append(dict(observation=row["id"],tool=row["tool"],
                 details={k:data[k] for k in ("controls","items","visible","minimized","foreground","window_title") if k in data}))
@@ -2299,8 +2301,11 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
         if not matched:return False
     return True
 
-def closure_evidence_valid(checks,observations,evidence):
-    """Each requested close needs a fresh, identity-bound absence observation."""
+def closure_evidence_valid(checks,observations,evidence,allow_background=False):
+    """Each requested close needs a fresh, identity-bound absence observation.
+
+    allow_background also accepts the exact window being hidden while its process
+    runs, which is how some programs respond to their close button."""
     cited={str(e) for e in evidence}
     for handle,check in checks.items():
         row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
@@ -2309,11 +2314,40 @@ def closure_evidence_valid(checks,observations,evidence):
             return False
         try:
             state=json.loads(row["result"])
-            if state.get("state")!="absent" or state.get("authority")!="win32_iswindow" or any(
+            hidden=(allow_background and state.get("state")=="present" and state.get("visible") is False and
+                    state.get("process_state")=="alive")
+            if not hidden and (state.get("state")!="absent" or state.get("authority")!="win32_iswindow") or any(
                 state.get(k)!=v for k,v in check["identity"].items()):
                 return False
         except (ValueError,TypeError):return False
     return True
+
+def closure_state(closure_checks,observations):
+    """Latest observed state of the single closed window, or an empty mapping."""
+    if len(closure_checks or {})!=1:return {}
+    row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+              o.get("closure_handle") in closure_checks and not o["failed"]),None)
+    try:return json.loads(row["result"]) if row else {}
+    except (ValueError,TypeError):return {}
+
+def closure_text(state):
+    """State only what was observed about the window and its process."""
+    if state.get("process_state")=="exited":return rt.tr("agent.closure_process_exited")
+    if state.get("process_state")=="alive":
+        return rt.tr("agent.closure_other_windows" if state.get("visible_windows") else "agent.closure_process_alive")
+    return rt.tr("agent.closure_confirmed")
+
+def closure_background_note(req,closure_checks):
+    """Live check: name a closed program that still runs without any window."""
+    if len(closure_checks or {})!=1:return None
+    import win32gui
+    handle=next(iter(closure_checks))
+    binding=(req.get("_closed_window_bindings") or {}).get(handle)
+    if not binding:return None
+    state=rt.closed_process_state(binding,0)
+    if state["process_state"]!="alive" or state["visible_windows"]:return None
+    if win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle):return None
+    return rt.tr("agent.closure_process_alive")
 
 def closure_guidance(closure_checks,observations):
     """When a valid post-close absence observation already exists, name the typed citation to report."""
@@ -2321,6 +2355,8 @@ def closure_guidance(closure_checks,observations):
     ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
          o.get("closure_handle") in closure_checks and not o["failed"]]
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
+    state=closure_state(closure_checks,observations)
+    if state.get("process_state")=="alive" and not state.get("visible_windows"):return None
     return ("A fresh window_status observation already establishes that each closed window is absent. Report completion now with verification "+json.dumps(dict(observation=ids[-1],typed_proof="window_absence"))+" and do not repeat the observation.")
 
 def host_snapshot_claim_requires_tool_evidence(*texts):
@@ -2349,7 +2385,10 @@ def direct_closure_completion(req,closure_checks,observations):
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
     if rt.unresolved(rt.task_id) or rt.pending_input_markers():return None
     if req.get("_pending_effect_verification"):return None
-    return dict(text=rt.tr("agent.closure_confirmed"),status="complete",evidence=ids,
+    state=closure_state(closure_checks,observations)
+    # A program left without windows may or may not be what the user asked for.
+    if state.get("process_state")=="alive" and not state.get("visible_windows"):return None
+    return dict(text=closure_text(state),status="complete",evidence=ids,
                 verification=dict(observation=ids[-1],typed_proof="window_absence"))
 
 def recover_completion(obj,closure_checks,observations):
@@ -2361,7 +2400,7 @@ def recover_completion(obj,closure_checks,observations):
     ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
          o.get("closure_handle") in closure_checks and not o["failed"]]
     if ref not in ids or not closure_evidence_valid(closure_checks,observations,ids):return None
-    return dict(text=rt.tr("agent.closure_confirmed"),status="complete",evidence=ids,
+    return dict(text=closure_text(closure_state(closure_checks,observations)),status="complete",evidence=ids,
                 verification=dict(observation=ref,typed_proof="window_absence"))
 
 def cited_closure_proof(checks,observations,evidence,verification):
@@ -3545,7 +3584,7 @@ def run_tools(req,choice):
                 last_action=req.get("_desktop_last_action")
                 if complete and last_action:
                     readback={"yak.surface_observe","yak.control_list","yak.target_window_observe","yak.desktop_snapshot","yak.list_windows",
-                              "yak.browser_inspect","yak.window_status"}
+                              "yak.browser_inspect","yak.window_status","yak.process_list"}
                     verified_row=next((x for x in observations if isinstance(verification,dict) and
                                        x["id"]==str(verification.get("observation")) and not x["failed"] and
                                        (x["tool"] in readback or
@@ -3614,7 +3653,7 @@ def run_tools(req,choice):
                         rt.diagnostic("native_completion_assessed",complete=False)
                     req.pop("_native_completion_candidate",None)
                 if direct:req.pop("_native_completion_candidate",None)
-                closure_ok=closure_evidence_valid(closure_checks,observations,choice["evidence"])
+                closure_ok=closure_evidence_valid(closure_checks,observations,choice["evidence"],allow_background=True)
                 blocking_failure=bool(failed) and not (window_proof and quote_ok)
                 blocking_failure=blocking_failure or not closure_ok
                 launch_ok=launch_evidence_valid(req,observations,choice["evidence"],closure_checks) if complete else True
@@ -3684,6 +3723,8 @@ def run_tools(req,choice):
                 rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
                               verified_ms=int((time.monotonic()-started)*1000))
             answer=choice["text"][:12000]
+            background=closure_background_note(req,closure_checks) if complete else None
+            if background and background not in answer:answer+="\n"+background
             rt.execution_state(req,"agent","completed" if complete else "clarification",
                                remaining=not complete,definitions=True)
             if pending_saved:answer+="\n"+rt.tr("verification.help")
@@ -4810,7 +4851,9 @@ def run_tools(req,choice):
                 a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
             elif name=="yak.window_close":
                 receipt=req.get("_native_receipt") or {}
-                if receipt.get("closed") is False and receipt.get("pending") is True and receipt.get("outcome") in ("window_close_ineffective","window_close_unverified"):
+                if (receipt.get("closed") is False and receipt.get("pending") is True and
+                    receipt.get("outcome") in ("window_close_ineffective","window_close_unverified") and
+                    not (receipt.get("outcome")=="window_close_unverified" and receipt.get("verification")=="hidden")):
                     check=None
                 else:
                     check=("yak.window_status",{"handle":a["handle"]})
@@ -4900,7 +4943,7 @@ def run_tools(req,choice):
                 state=json.loads(row["result"]) if row and not row["failed"] else dict(state="unknown")
                 packet["closure_evidence"].append(dict(action_observation=str(check["action"]),
                     observation=row["id"] if row else None,**state))
-            packet["closure_instruction"]="Absence establishes only that the original window disappeared. Compare it with the requested outcome and verify other required effects, including preserved windows. Unexpected disappearance leaves the goal unverified. Do not replay the action."
+            packet["closure_instruction"]="Absence establishes only that the original window disappeared. Compare it with the requested outcome and verify other required effects, including preserved windows. Unexpected disappearance leaves the goal unverified. Do not replay the action. process_state tells whether the program itself still runs: exited means it ended; alive with no visible window means it continues in the background. If the user asked to close only the window or to keep the program running, report that result now and cite the window_status observation with a short exact excerpt. If the user asked to close the program completely and it is alive, continue with process_list and application_graceful_exit for that exact process, and never claim that it ended without evidence."
         if name=="yak.control_list" and not failed and obs.get("feedback"):
             packet["instruction"]=obs["feedback"]
         if req.get("linkedWindow"):

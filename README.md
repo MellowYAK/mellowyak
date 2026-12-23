@@ -20,7 +20,7 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.177
+# Hey Yak · Windows companion · 0.1.0-alpha.178
 
 The direct visual profile checks proposed completion against a fresh scoped
 observation and accessible readback when available. Visual assessments remain
@@ -1214,6 +1214,10 @@ When a model writes a tool action as text, the exact function name offered in th
 ## Alpha.176 read-only capture recovery keeps focus
 
 When a window cannot be captured because another window is in front, the recovery now reads its structured state and returns to planning without automatically changing window focus. Recovery after a rejected input, launch identity checks, authorization, cancellation and the limit on repeated failures are unchanged. Physical verification remains pending.
+
+## Alpha.178 opening, visibility and closing evidence
+
+A launched program that starts minimized to the notification area has its main window shown once. The window inventory states what the user sees of each window: visible, partly covered, covered, minimized or off screen. After a window closes, Yak checks the exact process behind it and reports whether the program ended, continues in the background or still has other windows. A close button that only hides the window can complete a request to keep the program running. Physical verification remains pending.
 
 ## Alpha.177 precise evidence correction
 
