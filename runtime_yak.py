@@ -581,32 +581,101 @@ def method_words(text):
     import re
     return {w[:5] for w in re.findall(r"\w{3,}",str(text).casefold())}
 
-def save_method(req,goal):
-    """Keep how a confirmed task was done: action names and keys only, never typed text, addresses, titles or control labels."""
-    if not req.get("useNotes"):return
-    steps={}
-    for row in req.get("_steps_done") or []:
-        step={k:row[k] for k in ("action","operation","keys") if row.get(k)}
-        program=row.get("program") or ""
-        if program and step and step not in steps.setdefault(program,[]):steps[program].append(step)
-    with db() as c:
-        for program,done in steps.items():
-            c.execute("""INSERT INTO methods VALUES(?,?,?,1,?) ON CONFLICT(program,steps)
-                DO UPDATE SET uses=uses+1,request=excluded.request,stamp=excluded.stamp""",
-                (program,json.dumps(done[:12]),str(goal)[:200],time.time()))
-        c.execute("DELETE FROM methods WHERE rowid NOT IN (SELECT rowid FROM methods ORDER BY stamp DESC LIMIT 200)")
+def method_steps(done):
+    """Action names, operations and key chords only. Typed text, addresses, titles and control labels never enter memory."""
+    steps=[]
+    for row in done:
+        step={k:row[k] for k in ("action","operation") if isinstance(row.get(k),str) and len(row[k])<40}
+        keys=[k for k in (row.get("keys") if isinstance(row.get("keys"),list) else [row.get("keys")]) if isinstance(k,str) and len(k)>1 and len(k)<24]
+        if keys:step["keys"]=keys[:4]
+        if step and (not steps or steps[-1]!=step):steps.append(step)
+    return steps[:12]
 
-def known_methods(req,goal):
-    """Methods of earlier confirmed tasks that resemble this request. A method seen in two programs counts as general."""
-    if not req.get("useNotes"):return []
-    words=method_words(goal)
+def method_title(req):
+    """The generic task name from the final result, refused when it repeats what the person typed or the address they visited."""
+    title=" ".join(str(req.get("_method_title") or "").split())[:80]
+    if len(title)<4 or private_text(title):return None
+    typed=" ".join(str(row.get(k,"")) for row in req.get("_steps_done") or [] for k in ("text","url"))
+    import re
+    private={w for w in re.findall(r"\w{4,}",typed.casefold())}-{"http","https","html"}
+    return None if private&set(re.findall(r"\w{4,}",title.casefold())) else title
+
+def note_program(req,obs):
+    """Remember which program this task works in, from the window that the tool result names."""
+    try:
+        data=json.loads(obs["result"])
+        handle=next(data[k] for k in ("hwnd","window_handle") if type(data.get(k)) is int)
+        import psutil,win32gui,win32process
+        if win32gui.IsWindow(handle):
+            name=psutil.Process(win32process.GetWindowThreadProcessId(handle)[1]).name().casefold()
+            if name!="heyyak.exe":req["_method_program"]=name
+    except Exception:pass
+
+def known_methods(req):
+    """Methods for the program in use; when there are none, general ones. The model picks by meaning."""
+    if not memory_enabled(req):return []
+    program=req.get("_method_program") or ""
+    cached=req.setdefault("_methods_for",{})
+    if program in cached:return cached[program]
+    started=time.monotonic()
     with db() as c:
-        rows=c.execute("SELECT program,steps,request,uses FROM methods ORDER BY stamp DESC").fetchall()
-    spread={}
-    for program,steps,_,_ in rows:spread.setdefault(steps,set()).add(program)
-    scored=sorted(((len(words&method_words(request)),uses,program,steps,request) for program,steps,request,uses in rows),reverse=True)
-    return [dict(scope="general" if len(spread[steps])>1 else "program",program=program,earlier_request=request,steps=json.loads(steps))
-            for score,uses,program,steps,request in scored[:3] if score>=2]
+        def find(where):
+            return c.execute("SELECT id,title,body,ok FROM memory WHERE kind='method' AND status='active' AND program=? ORDER BY ok-fail DESC,updated DESC LIMIT 30",(where,)).fetchall()
+        rows=find(program) if program else []
+        general=not rows
+        if general:rows=find("")
+        words=method_words(req.get("goal",""))
+        rows=sorted(rows,key=lambda r:len(words&method_words(r[1])),reverse=True)[:4]
+        for row in rows:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),row[0]))
+    result=[dict(task=title,program="general" if general else program,steps=json.loads(body)["steps"],worked=ok) for _,title,body,ok in rows]
+    req.setdefault("_methods_given",{}).update({row[0]:json.loads(row[2])["steps"] for row in rows})
+    diagnostic("method_memory",count=len(result),general=general,lookup_ms=int((time.monotonic()-started)*1000))
+    cached[program]=result
+    return result
+
+def save_method(req):
+    """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
+    title=method_title(req)
+    steps=method_steps(req.get("_steps_done") or [])
+    if not memory_enabled(req) or not title or not steps:return
+    program=req.get("_method_program") or ""
+    if not program:return
+    calls=int((req.get("_planner") or {}).get("calls",0))
+    now=time.time();words=method_words(title)
+    def add(c,where,old=None):
+        c.execute("INSERT INTO memory(kind,program,title,body,replaces,source,ok,created,updated) VALUES('method',?,?,?,?,'observed',1,?,?)",
+                  (where,title,json.dumps(dict(steps=steps,calls=calls)),old,now,now))
+    with db() as c:
+        rows=[(i,p,t,json.loads(b),s) for i,p,t,b,s in c.execute("SELECT id,program,title,body,status FROM memory WHERE kind='method'")]
+        def alike(text):
+            other=method_words(text)
+            return bool(words) and len(words&other)*2>=max(len(words),len(other))
+        mine=[r for r in rows if r[1]==program and (alike(r[2]) or r[3]["steps"]==steps)]
+        same=next((r for r in mine if r[3]["steps"]==steps),None)
+        active=next((r for r in mine if r[4]=="active"),None)
+        better=active is None or same is not active and calls<active[3].get("calls",99)
+        if same:
+            c.execute("UPDATE memory SET ok=ok+1,updated=?,body=?,status=? WHERE id=?",(now,json.dumps(dict(steps=steps,calls=min(calls,same[3].get("calls",calls)))),
+                      "active" if better else same[4],same[0]))
+        elif better:add(c,program,active[0] if active else None)
+        if active and better and active is not same:c.execute("UPDATE memory SET status='deprecated',updated=? WHERE id=?",(now,active[0]))
+        # The same way confirmed in two different programs is general knowledge.
+        if any(r[1] not in ("",program) and r[3]["steps"]==steps and alike(r[2]) for r in rows) and not any(r[1]=="" and r[3]["steps"]==steps for r in rows):add(c,"")
+        c.execute("DELETE FROM memory WHERE kind='method' AND id NOT IN (SELECT id FROM memory WHERE kind='method' ORDER BY updated DESC LIMIT 300)")
+    diagnostic("method_saved",steps=len(steps),calls=calls,replaced=bool(active and better and active is not same))
+
+def method_failed(req):
+    """Count a failure for a remembered way that this unsuccessful task followed; after two, fall back to the earlier way."""
+    done=[s.get("action") for s in method_steps(req.get("_steps_done") or [])]
+    if not done:return
+    with db() as c:
+        for ident,steps in (req.get("_methods_given") or {}).items():
+            if [s.get("action") for s in steps]!=done[:len(steps)]:continue
+            c.execute("UPDATE memory SET fail=fail+1,updated=? WHERE id=?",(time.time(),ident))
+            row=c.execute("SELECT ok,fail,replaces FROM memory WHERE id=?",(ident,)).fetchone()
+            if row and row[1]>=2 and row[1]>=row[0]:
+                c.execute("UPDATE memory SET status='failed' WHERE id=?",(ident,))
+                if row[2]:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(row[2],))
 
 def db():
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
@@ -620,7 +689,6 @@ def db():
     CREATE TRIGGER IF NOT EXISTS forget_launch AFTER DELETE ON saved_memories BEGIN DELETE FROM launch_profiles WHERE origin=OLD.origin; END;
     CREATE TABLE IF NOT EXISTS app_sources(origin TEXT PRIMARY KEY,app TEXT,port INTEGER,exe TEXT,script TEXT);
     CREATE TRIGGER IF NOT EXISTS forget_source AFTER DELETE ON saved_memories BEGIN DELETE FROM app_sources WHERE origin=OLD.origin; END;
-    CREATE TABLE IF NOT EXISTS methods(program TEXT,steps TEXT,request TEXT,uses INTEGER,stamp REAL,PRIMARY KEY(program,steps));
     CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,program TEXT NOT NULL DEFAULT '',title TEXT NOT NULL,body TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'active',replaces INTEGER,source TEXT NOT NULL,ok INTEGER NOT NULL DEFAULT 0,fail INTEGER NOT NULL DEFAULT 0,
         created REAL NOT NULL,updated REAL NOT NULL,used REAL,origin TEXT UNIQUE);
@@ -1262,6 +1330,7 @@ def keep_memory_proposal(req,obj):
     """Hold a proposal until the turn ends, also when the answer itself still needs repair."""
     if not isinstance(obj,dict):return
     found={k:obj[k] for k in ("remember","forget") if isinstance(obj.get(k),list) and obj[k]}
+    if isinstance(obj.get("task"),str):req["_method_title"]=obj["task"]
     if found:req["_memory_proposal"]=dict(req.get("_memory_proposal") or {},**found)
 
 def private_text(text):
@@ -1314,7 +1383,8 @@ def memory_rules(req):
             ' When the current request itself states a lasting fact or preference about the person, their people or their belongings, add to the final result "remember":[{"topic":"short topic","quote":"exact words copied from the current request","replaces":ID of an outdated fact or null,"sensitive":false}].'
             ' Never remember one-off task details, passwords, codes, identity or payment numbers, or anything from screens, web pages or your own guesses.'
             ' For health, beliefs, sexuality, finances or similar set "sensitive":true and ask in your answer whether to keep it; when the person then agrees, send the same quote again.'
-            ' When the person asks to forget something, add "forget":[IDs].')
+            ' When the person asks to forget something, add "forget":[IDs].'
+            ' After completing actions, add "task":"generic English name of what was done, without names, sites, typed text or personal details". methods_that_worked_before are hints from earlier confirmed tasks: follow one that fits, skip needless checks, and trust the current screen over it.')
 
 def spoken_quote(quote,text):
     """Return the person's exact words when the proposed quote really occurs in their message."""
@@ -14177,7 +14247,7 @@ def utility(req,emit,read):
                     except OSError:pass
         with extras_db() as c:
             c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
-            c.executescript("DELETE FROM saved_memories; DELETE FROM memory; DELETE FROM methods; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
+            c.executescript("DELETE FROM saved_memories; DELETE FROM memory; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)

@@ -1739,6 +1739,9 @@ def tool_turn(req,choice):
             except Exception:
                 pass # Learning metadata must not invalidate completed work.
         memory_question(req,"",True)
+        if terminal_buffer and terminal_buffer[-1]["kind"] in ("blocked","limit") and terminal_buffer[-1].get("reason")=="execution_incomplete":
+            try:rt.method_failed(req)
+            except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
     except (HTTPError,rt.PlanningExpired,rt.ExperimentGuardError):
         raise
     except rt.StreamProtocolError:
@@ -3703,7 +3706,7 @@ def run_tools(req,choice):
     if direct:
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
-    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close one tab in a browser, editor or file manager, select that tab's control, confirm from the window title that it is now the active tab, then send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. When the person only talks with you or asks what you remember, and nothing has to be done or observed, use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.memory_rules(req)
+    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close one tab in a browser, editor or file manager, select that tab's control, confirm from the window title that it is now the active tab, then send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. When the person only talks with you or asks what you remember, and nothing has to be done or observed, answer at once without calling a function: use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.memory_rules(req)
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -3750,11 +3753,12 @@ def run_tools(req,choice):
     failed=False
     name=None
     packet=dict(goal=goal,tool_contracts=contracts)
-    try:earlier=rt.known_methods(req,goal)
-    except Exception:earlier=[]
-    if earlier:
-        packet["methods_that_worked_before"]=earlier
-        rt.diagnostic("method_memory",count=len(earlier))
+    def remembered(packet):
+        try:earlier=rt.known_methods(req)
+        except Exception as exc:
+            rt.diagnostic("memory_read_failed",type=type(exc).__name__)
+            return
+        if earlier:packet["methods_that_worked_before"]=earlier
     for index in range(max_steps):
         rt.check_cancellation()
         direct=direct_closure_completion(req,closure_checks,observations)
@@ -3765,7 +3769,7 @@ def run_tools(req,choice):
             return
         if "text" in choice:
             conversational=(choice.get("basis")=="conversation" and not choice["evidence"] and not req.get("_desktop_last_action") and
-                            all(o.get("host_context") for o in observations))
+                            all(o.get("host_context") or rt.is_observation(o["tool"]) for o in observations))
             while True:
                 complete=choice["status"]=="complete" and not conversational
                 if conversational:
@@ -3972,8 +3976,8 @@ def run_tools(req,choice):
                     evidence_ids=[str(e) for e in choice.get("evidence",[])],
                     verification=completion_verification_type(verification),
                     launch=bool(launch_ok),closure=bool(closure_ok))
-                try:rt.save_method(req,req["goal"])
-                except Exception:pass
+                try:rt.save_method(req)
+                except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
                 rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
                               verified_ms=int((time.monotonic()-started)*1000))
             answer=choice["text"][:12000]
@@ -5023,6 +5027,7 @@ def run_tools(req,choice):
                 req.setdefault("_native_tool_history",[]).append(batch_group)
                 batch_group=None
         observations.append(obs)
+        rt.note_program(req,obs)
         remember_step(req,name,call["arguments"],obs)
         # A successful dispatch can leave the relevant surface unchanged. Compare
         # actual scoped pixels even when successive coordinates differ.
@@ -5277,6 +5282,7 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
+        remembered(packet)
         if req.get("_steps_done"):
             packet["steps_already_done"]=list(req["_steps_done"])
             packet["steps_instruction"]=("These actions of this task were already carried out, oldest first. Compare them with the goal, "
