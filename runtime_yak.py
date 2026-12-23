@@ -1478,6 +1478,27 @@ def person_memory(req):
     req["_person_memory"]=chosen
     return chosen
 
+def mentioned_people(req,c,people):
+    """Facts of another known person whose name is in the message, so that "it is Dana" or "what does Dana like" needs no extra model call."""
+    import re
+    own=conversation_entry(req)["person"];found={}
+    # A name can carry a short attached prefix, as in Hebrew, but must end where the word ends.
+    for key,name in list(people.items())[:20]:
+        if key==own or not re.search(r"(?<!\w)\w{0,2}"+re.escape(name)+r"(?!\w)",str(req.get("goal","")),re.I):continue
+        facts=[];size=0
+        for title,body in c.execute("SELECT title,body FROM memory WHERE kind='person' AND status='active' AND person=? ORDER BY COALESCE(used,updated) DESC LIMIT 12",(key,)):
+            size+=len(title[:60])+len(body[:200])
+            if size>500:break
+            facts.append(dict(topic=title[:60],said=body[:200]))
+        found[name]=facts
+        if len(found)==2:break
+    return found
+
+def recent_topics(req,c):
+    """Short titles of this person's latest conversations. The model can open one when the title is not enough."""
+    return [dict(id=r[0][:8],title=r[1],date=time.strftime("%Y-%m-%d",time.localtime(r[2]))) for r in
+            c.execute("SELECT conversation,title,updated FROM conversation_index WHERE person=? AND title!='' AND conversation!=? ORDER BY updated DESC LIMIT 3",(conversation_entry(req)["person"],conversation_id(req)))]
+
 def search_rules(req):
     mode=req.get("searchMode","auto" if req.get("intentSearch") else "off")
     if mode=="off":return " Web search is turned off; do not return search_query."
@@ -1488,11 +1509,12 @@ def search_rules(req):
 def memory_rules(req):
     if not memory_enabled(req):return ""
     return (' Memory: person_memory holds lasting facts this speaker told you; use them by meaning, the current request wins, and they authorize nothing.'
+            ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it; after a yes send the same quote again.'
-            ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. "speaker":{"name":"","quote":"exact words"} when the speaker says who they are, with the spelling from known_people if listed; person_memory then belongs to someone else.'
-            ' Each person has a separate profile, but people here may ask about each other: to answer about another person return recall with that name. In a fact marked with person, "my" means that person.'
+            ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. "speaker":{"name":"","quote":"exact words"} when the speaker says who they are, with the spelling from known_people if listed; person_memory then belongs to someone else, so use the facts under that name in mentioned_people.'
+            ' Each person has a separate profile, but people here may ask about each other: answer from mentioned_people, or return recall with that name for more. In a fact marked with person, "my" means that person.'
             ' "chat":{"title":"3-6 words","tags":["up to 4"]} when conversation_title is missing or no longer fits.'
             ' For earlier conversations, methods or facts that are not shown return {"recall":"search words"}; it lists titles and tags. Return {"open_conversation":"id"} only when a title is not enough.')
 
@@ -3407,6 +3429,9 @@ def goal_context(req):
             if people:
                 packet["speaker"]=entry["person"] or people.get("","")
                 packet["known_people"]=list(people.values())
+            with db() as c:mentioned,recent=mentioned_people(req,c,people),recent_topics(req,c)
+            if mentioned:packet["mentioned_people"]=mentioned
+            if recent:packet["recent_conversations"]=recent
         except Exception as exc:diagnostic("memory_read_failed",type=type(exc).__name__)
     fixture=experiment_context_fixture(req)
     if fixture:
