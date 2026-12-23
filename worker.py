@@ -1997,6 +1997,17 @@ def observation_proof_options(observations, last_action):
         except (ValueError,TypeError):continue
     return options[:16]
 
+def launch_citation_ids(req,observations):
+    """Latest observation that establishes each launched window; read-only guidance."""
+    ids=[]
+    for launch in req.get("_launch_targets",[]):
+        if not launch.get("binding"):continue
+        for row in reversed(observations):
+            if launch_observation_evidence(req,launch,observations,[row["id"]]).get("interaction_ready") is True:
+                ids.append(str(row["id"]))
+                break
+    return list(dict.fromkeys(ids))
+
 def observation_reference_matches(verification, row):
     if not isinstance(verification,dict):return False
     if observation_excerpt_matches(verification.get("excerpt"),row["result"]):return True
@@ -3633,6 +3644,8 @@ def run_tools(req,choice):
                         repair_packet=dict(packet,verification_options=observation_proof_options(observations,last_action),
                             rejected_verification=dict(evidence_valid=bool(valid_evidence),reference_valid=bool(quote_ok),
                                                        pending=bool(req.get("_verify_next")),launch_identity_valid=launch_ok))
+                        launch_ids=launch_citation_ids(req,observations) if not direct else []
+                        if launch_ids:repair_packet["launch_evidence_required"]=launch_ids
                         if "prior" not in repair_packet and "observations" not in repair_packet:
                             repair_packet["observations"]=compact_observations(req,observations)
                         if not observations:
@@ -3642,6 +3655,10 @@ def run_tools(req,choice):
                         else:
                             repair_instruction=(" The completion claim lacks sufficient evidence. Cite a fresh delivered scoped image with visual:true and a concrete postcondition, or choose a relevant observation. Never replay uncertain input."
                                 if direct else ' The completion claim lacks sufficient evidence. Cite an observation that already establishes the goal: for a structured or listing observation such as list_windows use verification {"observation":"<id>","excerpt":"<exact text from that result>"}; for a visual item use {"observation":"<id>","visual":true}; for a control item use {"observation":"<id>","ref":"<ref>"}; verification_options lists some accepted references. Use current evidence actually delivered to you, never omitted or partial inventory as a complete list. Never replay uncertain input.')
+                            if not direct:
+                                repair_instruction+=(" An excerpt must be one short contiguous piece copied character for character, including spaces, with no ellipsis and no omitted fields; a single field such as a title is enough."
+                                    " The verification observation must be newer than the last action, so do not cite the action receipt itself."
+                                    " If launch_evidence_required is present, include all of its IDs in evidence.")
                         retry=agent_json(req,follow+repair_instruction,repair_packet,next_valid,stream_validate=stream_next)
                         candidate=retry.get("name")
                         if candidate in catalog and candidate not in ("yak.tool_search","yak.tool_describe","yak.tools_enable"):

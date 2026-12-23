@@ -233,3 +233,11 @@ When a window cannot be captured because another window is in front, the recover
 Goal: allow a request that opens an additional window to finish from evidence that both windows are open. Source base: e976862, alpha.175. File: worker.py (foreground recovery in the agent loop). Cause: a failed read-only capture of the earlier window led the runtime to request focus on it, and the launch identity guard correctly rejected that request and ended the task.
 
 Limits: if the launched window itself loses the foreground during a capture, the planner must now request focus explicitly. An explicit request to focus an earlier window of the same application after a launch in the same task is still rejected by the launch guard. Next action: in the built alpha.176, open Notepad, then request a second separate Notepad window while keeping the first, and confirm the task reports completion.
+
+## Alpha.177 precise evidence correction
+
+When a completion claim is rejected for its evidence, the correction now states how to quote an observation exactly and names the observations that establish each launched window. The evidence checks, launch identity checks, attempt limit, permissions and cancellation are unchanged. Physical verification remains pending.
+
+Goal: let a finished launch be reported as complete instead of ending as execution_incomplete. Source base: e0323bd, alpha.176. File: worker.py (`launch_citation_ids`, completion repair packet and instruction). Evidence: one physical request in alpha.176 opened and identified a new Notepad window, but three completion claims were rejected; the quotes changed spacing or used an ellipsis, and two omitted the observation of the launched window.
+
+Limits: the model may still cite incorrectly. The alpha.176 focus correction was not reached by that request and remains physically unverified. Next action: in alpha.177, open Notepad, then request a second separate window, and confirm both requests report completion.
