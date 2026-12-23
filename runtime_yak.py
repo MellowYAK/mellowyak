@@ -3921,6 +3921,8 @@ def surface_owned_overlays(binding,rect):
     def collect(hwnd,_):
         try:
             if hwnd==binding[0] or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):return True
+            # Native menu shadows are decorations and do not contain controls.
+            if win32gui.GetClassName(hwnd)=="SysShadow":return True
             l,t,r,b=win32gui.GetWindowRect(hwnd)
             if max(l,rect[0])>=min(r,rect[2]) or max(t,rect[1])>=min(b,rect[3]):return True
             candidate=host.window_identity(hwnd)
@@ -4199,6 +4201,45 @@ def surface(a,req,save=False,pixels=False):
     bounds=(min(r[0] for r in topology),min(r[1] for r in topology),max(r[2] for r in topology),max(r[3] for r in topology))
     fully_visible=(bounds[0]<=window_rect[0]<window_rect[2]<=bounds[2] and bounds[1]<=window_rect[1]<window_rect[3]<=bounds[3])
     rect=None
+    if owned:
+        # Compose only isolated captures of the bound window and its verified
+        # owned windows. Never expose desktop pixels through an overlay mask.
+        foreground_capture_regions(hwnd,visible_rect,req,owned)
+        from graphics_capture import capture_window
+        def isolated(hwnd,binding):
+            host.check_identity(binding)
+            outer,visible=window_capture_bounds(hwnd)
+            try:img=capture_window(hwnd,check_cancellation)
+            except (OSError,AttributeError,ImportError) as exc:
+                raise NativeExecutionError("capture_backend_unavailable","surface") from exc
+            matches={r for r in (outer,visible) if img.size==(r[2]-r[0],r[3]-r[1])}
+            if len(matches)!=1 or not img.getbbox():
+                raise NativeExecutionError("geometry_changed","surface")
+            host.check_identity(binding)
+            if (outer,visible)!=window_capture_bounds(hwnd):
+                raise NativeExecutionError("geometry_changed","surface")
+            return img,next(iter(matches))
+        frame,rect=isolated(hwnd,t[4])
+        frame=frame.copy()
+        # Paint lower owned windows first using their actual z-order.
+        order=[]
+        current=win32gui.GetTopWindow(0)
+        for _ in range(1024):
+            if not current:break
+            if current in owned:order.append(current)
+            current=win32gui.GetWindow(current,2)
+        if set(order)!=set(owned):raise NativeExecutionError("geometry_changed","surface")
+        for popup in reversed(order):
+            binding=owned[popup]
+            if t[4] not in host.window_owner_chain(binding):
+                raise NativeExecutionError("geometry_changed","surface")
+            image,box=isolated(popup,binding)
+            l=max(rect[0],box[0]);top=max(rect[1],box[1])
+            r=min(rect[2],box[2]);bottom=min(rect[3],box[3])
+            if l<r and top<bottom:
+                crop=image.crop((l-box[0],top-box[1],r-box[0],bottom-box[1]))
+                frame.paste(crop,(l-rect[0],top-rect[1]))
+        capture_mode="windows_graphics_capture"
     # Capture only the authorized foreground window. The compositor supplies its
     # pixels independently of desktop overlays. Input still checks the live hit target.
     if not owned and visual_context_enabled(req) and (not req.get("provider") or req.get("shareResults") is True):
