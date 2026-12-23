@@ -540,8 +540,17 @@ sealed partial class Yak : Window {
         targetSection.IsEnabled=!busy;
         inputMode.IsEnabled=!busy; provider.IsEnabled=settingsAvailable; settings.IsEnabled=true;
         foreach(var control in busyLockedSettings)control.IsEnabled=settingsAvailable;
-        vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; input.IsReadOnly=child!=null; stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; bool reopened=input.IsReadOnly && child==null; input.IsReadOnly=child!=null; if(reopened)RestoreTyping(); stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         accept.Visibility=next==Mood.Ask && reviewToken==null?Visibility.Visible:Visibility.Collapsed;
+    }
+    // A text box that was read-only during a task still looks focused afterwards but ignores typing until it is focused again.
+    void RestoreTyping(){
+        Dispatcher.BeginInvoke(new Action(delegate {
+            if(!IsActive || child!=null || card.Visibility!=Visibility.Visible)return;
+            var focused=System.Windows.Input.Keyboard.FocusedElement;
+            if(focused!=null && focused!=input && focused!=send && focused!=stop && focused!=this)return;
+            System.Windows.Input.Keyboard.ClearFocus();input.Focus();
+        }),System.Windows.Threading.DispatcherPriority.Input);
     }
     Expander targetSection;
     readonly StackPanel targetPanel=new StackPanel();

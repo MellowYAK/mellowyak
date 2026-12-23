@@ -597,7 +597,8 @@ def method_title(req):
     if len(title)<4 or private_text(title):return None
     typed=" ".join(str(row.get(k,"")) for row in req.get("_steps_done") or [] for k in ("text","url"))
     import re
-    if re.search(r"\w\.[a-z]{2,}\b",title,re.I):return None
+    # Keep the kind of task without the address it was done with.
+    title=" ".join(re.sub(r"(?:https?://)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:/\S*)?","site",title,flags=re.I).split())
     private={w for w in re.findall(r"\w{4,}",typed.casefold())}-{"http","https","html"}
     return None if private&set(re.findall(r"\w{4,}",title.casefold())) else title
 
