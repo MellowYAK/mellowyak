@@ -2831,6 +2831,8 @@ def decision_contract(native):
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
+    if "goal" in packet and "observations" in packet and not req.get("_desktop_last_action") and req["_planner"].get("calls",0)<5:
+        packet=dict(packet,reminder="If goal.original only states something, greets or introduces someone, stop inspecting and return the final result now with evidence [] and basis conversation.")
     next_visual=req.pop("_next_visual",None)
     if visual is None:visual=next_visual
     if visual and req.get("_visual_route")=="primary" and not (
@@ -2923,7 +2925,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             except (ValueError,TypeError,KeyError):pass
         prompt+=" Use conversation history and live window evidence to resolve follow-ups. A red cross marks the sampled cursor when stable. Cursor position is a hint only. Prefer accessibility targets; clarify consequential ambiguity. Use window target tokens to observe the chosen window. For a displayed scoped image use surface_input with its frame and coordinate_space vision_image, using pixels of the displayed image. Initial monitor images cannot authorize input."
     if req.get("_desktop_context_ready") and (not req.get("provider") or req.get("shareResults") is True):
-        try:packet=dict(packet,live_pointer=rt.desktop_pointer_state(req))
+        # The pointer is background data. Whatever tells the model how to decide stays last.
+        try:packet={**{k:v for k,v in packet.items() if k!="first_decision"},"live_pointer":rt.desktop_pointer_state(req),**{k:v for k,v in packet.items() if k=="first_decision"}}
         except Exception:
             rt.check_cancellation()
     route=req.get("_visual_route") if req.get("_desktop_context_ready") else None
@@ -3748,8 +3751,8 @@ def run_tools(req,choice):
         if not isinstance(obj.get("name") or obj.get("tool"),str):return None
         return next_valid(obj)
     if choice is None:
-        choice=agent_json(req,follow+" Choose one valid tool action or a supported final result. Continue until the entire original goal is verified.",
-            dict(goal=goal,tool_contracts=contracts,route_hint=req.get("_route_hint"),
+        choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
+            dict(goal=goal,tool_contracts=contracts,
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
                  first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
