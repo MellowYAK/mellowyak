@@ -1198,3 +1198,8 @@ One Yak request to open the Process Explorer File menu and select Exit failed. T
 
 Alpha.173 commit 72e95142e6acaf0f92c1057eb57502ea374bcd93, executable SHA256 E73E009C1B1499794DF7FDB3E665A650659B7D611AB556C392BE48AD00E1B4A3.
 One physical Yak request to open Process Explorer File and select Exit. The original test-owned process remained alive. An Exit control was observed and its invoke proposed, but authorization failed with fallback_no_fresh_match then target_identity_mismatch. No stale-control native recovery event was recorded. Yak continued with a repeated visual click proposal; the reviewer declined it and the task ended blocked. No manual target activation, selection or termination. Ten model calls, 326.922 seconds including approvals, 101,274 input tokens (42,752 cached), 1,509 output (513 reasoning subset), USD 0.003196912. The test-owned Yak was closed. Supervisor review required before further changes.
+
+### c92e2ce physical verification
+
+Alpha.173 commit c92e2cee8631502028b53097cc1ffa60cedfeb88, executable SHA256 66A5AA4F7937C41643FED5BD5AD95046D923CBC1E3C1FA2AB4123F605F5481D8.
+One physical Process Explorer Exit request. Stale control detected at 1002–1003; recovery 1010 forced native control_list at 1024, observed at 1059. A fresh independently authorized Exit was not dispatched. Yak proposed a visual click after the menu was no longer visible; reviewer declined it. Original PID remained running, terminal blocked. Ten model calls, 243.860 s including approvals, 85,368 input (36,352 cached), 1,703 output (782 reasoning subset), USD 0.003651597. No manual target activation, menu selection or termination. Test-owned Yak closed. Supervisor review required.
