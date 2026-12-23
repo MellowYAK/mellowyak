@@ -356,8 +356,79 @@ def bind_presentation_window(binding,req,title,allow_hidden=False):
     while len(windows)>=512:del windows[next(iter(windows))]
     token="window:"+uuid.uuid4().hex
     windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=title,
-                        presentation_only=not state["association_verified"])
+                        presentation_only=not state["association_verified"],
+                        presentation_state={k:state[k] for k in ("minimized","visible","foreground")})
     return token
+
+
+def window_presentation_scope(args):
+    operation=args.get("operation")
+    if operation is None:operation="maximize" if args.get("maximize") else "show"
+    if operation not in ("minimize","maximize","restore","show"):return None
+    if set(args)-{"target","operation","maximize"}:return None
+    if type(args.get("maximize",False)) is not bool or operation!="maximize" and args.get("maximize"):return None
+    return operation
+
+
+def recover_expired_presentation_reference(req,args,recovery):
+    pending=req.get("_presentation_reference_recovery")
+    if not pending or pending.get("resolved") is False:return
+    if not pending.get("approved_tool") or pending.get("checked") is False:
+        req.pop("_presentation_reference_recovery",None)
+        recovery["status"]="authorization_changed"
+        recovery["instruction"]="The approved target or operation changed. No input was performed; request a new approval for the exact action."
+        return
+    record=(req.get("_observed_windows") or {}).get(pending.get("old_target"))
+    expected=pending.get("approved_arguments") or {}
+    replacement=pending.get("replacement_target")
+    if (not record or pending.get("approved_tool")!="yak.window_present" or
+        pending.get("approved_operation")!=window_presentation_scope(args) or
+        record.get("binding")!=pending.get("binding") or record.get("hidden") or
+        record.get("presentation_only") or pending.get("title")!=record.get("title") or
+        not expected or args.get("operation")!=expected.get("operation") or
+        set(args)!=(set(expected)-{"target"}|{"target"}) or
+        any(args[k]!=expected[k] for k in expected if k!="target") or
+        pending.get("reobserved") and args.get("target")!=replacement or
+        not pending.get("reobserved") and replacement is not None and args.get("target")!=replacement):
+        req.pop("_presentation_reference_recovery",None)
+        recovery["status"]="authorization_changed"
+        recovery["instruction"]="The approved target or operation changed. No input was performed; request a new approval for the exact action."
+        return
+    binding=pending["binding"]
+    try:
+        state=presentation_identity(binding,record.get("title"),require_association=True)
+    except DesktopUnavailable:
+        req.pop("_presentation_reference_recovery",None)
+        recovery["status"]="identity_changed"
+        recovery["instruction"]="The approved window identity could not be reconfirmed. No input was performed; obtain a new observation and approval."
+        return
+    observation=dict(hwnd=binding[0],minimized=state["minimized"],visible=state["visible"],
+                     foreground=state["foreground"])
+    if not pending.get("reobserved") and observation==pending.get("before"):
+        recovery["status"]="observation_unchanged"
+        recovery["instruction"]="The approved window is unchanged. No input was performed; do not replay or refresh the expired reference."
+        return
+    if not observation.get("visible") or not state["association_verified"]:return
+    approved_operation=pending["approved_operation"]
+    needed={"show":not observation["visible"],"minimize":not observation["minimized"],
+            "restore":observation["minimized"],"maximize":True}[approved_operation]
+    if approved_operation=="maximize" and not state["association_verified"]:return
+    if approved_operation=="restore":
+        needed=observation["minimized"] or not bool((record.get("presentation_state") or {}).get("minimized",observation["minimized"]))
+    if not needed:
+        recovery["status"]="operation_unnecessary"
+        recovery["instruction"]="The freshly observed window already has the approved presentation state. No input was performed; do not replay."
+        return
+    try:
+        fresh=rt.bind_observation_window(binding,req)
+    except DesktopUnavailable:
+        req.pop("_presentation_reference_recovery",None)
+        return
+    pending["replacement_target"]=fresh
+    pending["reobserved"]=True
+    pending["checked"]=True
+    recovery["target"]=fresh
+    recovery["instruction"]="The reference expired before dispatch and fresh read-only evidence confirmed the same approved window and operation. Reassess this evidence and use the fresh reference only if the approved action is still necessary."
 
 
 def resolve_presentation_target(req,hint):
@@ -387,7 +458,16 @@ def _resolve_presentation_target(req,hint):
                 stage="pre_action",
                 reason="missing" if not record else "expired"
             )
-            raise rt.NativeActionRejected("observation_changed")
+            error=rt.NativeActionRejected("observation_changed")
+            if record and not req.get("_presentation_reference_expiry_seen"):
+                req["_presentation_reference_expiry_seen"]=True
+                pending={k:req.pop(k) for k in ("_approved_window_presentation","_window_presentation_recheck") if k in req}
+                error.presentation_expiry=pending
+            else:
+                pending=None
+                req.pop("_approved_window_presentation",None)
+                req.pop("_window_presentation_recheck",None)
+            raise error
         binding=record["binding"]
         hwnd=binding[0]
         return (hwnd,win32process.GetWindowThreadProcessId(hwnd)[1],win32gui.GetWindowText(hwnd),
@@ -2815,6 +2895,11 @@ def observation_recovery(name,args,req,error):
             next_observation=dict(name="yak.target_window_observe",arguments={"target":target}) if target else
                              dict(name="yak.list_windows",arguments={}),
             instruction="No input was performed. Inspect the original window. Use window_close only for an explicitly requested close. Do not relaunch an unresolved target.")
+    if (name=="yak.window_present" and getattr(error,"category",None)=="observation_changed" and
+        getattr(error,"presentation_expiry",None)):
+        req["_presentation_reference_recovery"]=error.presentation_expiry
+        return dict(status=category,dispatch_attempted=False,
+            instruction="The presentation reference expired before dispatch. Revalidate the exact approved target and operation before any retry; if still necessary, obtain fresh read-only evidence and request approval using the new reference.")
     if name=="yak.target_window_observe" and category in (
         "observation_ref_missing","observation_ref_expired","observation_ref_wrong_kind",
         "observation_ref_identity_changed","observation_ref_position_changed"):
@@ -3394,6 +3479,26 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=detail["arguments"])
+        if name=="yak.window_present":
+            req.setdefault("_presentation_observed_targets",{}).update(
+                (t,r.get("presentation_state")) for t,r in req.get("_observed_windows",{}).items() if r.get("presentation_state"))
+        recovery=req.get("_presentation_reference_recovery")
+        if recovery and name=="yak.window_present":
+            pending=dict(recovery)
+            operation=window_presentation_scope(call["arguments"])
+            expected=pending.get("approved_arguments") or {}
+            record=req.get("_observed_windows",{}).get(pending.get("old_target"),{})
+            if (pending.get("approved_tool")=="yak.window_present" and
+                pending.get("approved_operation")==operation and
+                set(call["arguments"])==(set(expected)-{"target"}|{"target"}) and
+                all(call["arguments"][k]==expected[k] for k in expected if k!="target") and
+                record.get("binding")==pending.get("binding") and record.get("title")==pending.get("title")):
+                pending["replacement_target"]=call["arguments"].get("target")
+                pending["reobserved"]=bool(pending.get("replacement_target"))
+                pending["checked"]=None
+                req["_presentation_reference_recovery"]=pending
+            else:
+                req.pop("_presentation_reference_recovery",None)
         if name in ("yak.control_action","yak.surface_input","yak.desktop_click"):
             launches=req.get("_launch_targets",[])
             args=call["arguments"]
@@ -3539,7 +3644,18 @@ def run_tools(req,choice):
             all(i in inventory_coverage["rows"] for i in range(requested_offset,
                 min(inventory_coverage["available"],requested_offset+requested_limit)) ) and
             not (call["arguments"].get("refresh") is True and not req.get("_window_inventory_refresh_used")))
-        repeated=(bool(inventory_repeat) if name=="yak.list_windows" else
+        presentation_pending=req.get("_presentation_reference_recovery")
+        presentation_recheck=(name=="yak.window_present" and presentation_pending and
+            call["arguments"].get("target")==presentation_pending.get("old_target"))
+        presentation_retry=(name=="yak.window_present" and presentation_pending and
+            presentation_pending.get("checked") is True and
+            all(presentation_pending.get(k) for k in ("replacement_target","reobserved")) and
+            (call["arguments"].get("target")==presentation_pending["old_target"] and repeat_fingerprint in seen or
+             call["arguments"].get("target")==presentation_pending["replacement_target"] and fingerprint not in seen))
+        account_presentation_retry=presentation_retry
+        if presentation_pending and not presentation_retry and not presentation_recheck:
+            req.pop("_presentation_reference_recovery",None)
+        repeated=(False if presentation_retry else bool(inventory_repeat) if name=="yak.list_windows" else
             ((fingerprint in seen or repeat_fingerprint in seen) and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks))
         if scheduled_check is not None and observational:repeated=False
         if repeated:
@@ -3614,9 +3730,11 @@ def run_tools(req,choice):
             if not record or not record.get("delivered_frame") or delivery.get("frame")!=frame:
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
-        if not repeatable and not observational:
+        if not repeatable and not observational and not presentation_recheck and not presentation_retry:
             seen.add(fingerprint)
             if repeat_fingerprint!=fingerprint:seen.add(repeat_fingerprint)
+        if presentation_recheck:req["_approved_window_presentation"]=presentation_pending
+        if presentation_pending and not presentation_recheck:req["_window_presentation_recheck"]=presentation_pending
         # An identical inspection is meaningful after an intervening change.
         req["_last_inspection"]=fingerprint if repeatable else None
         req.pop("_verify_next",None)
@@ -3648,6 +3766,8 @@ def run_tools(req,choice):
                 # set (captured before the dialog). It runs once and then protection
                 # is restored. Pending input and observations are never affected, and
                 # all parameters are shown.
+                approved_record=(call["arguments"].get("target") if name=="yak.window_present" else None)
+                approved_window=dict(req.get("_approved_window_presentation") or {})
                 effect_set=rt.blocking_effect_set()
                 authorize_token="authorize:"+uuid.uuid4().hex
                 detail=name+"\n"+json.dumps(call["arguments"],ensure_ascii=False,indent=2)
@@ -3662,6 +3782,22 @@ def run_tools(req,choice):
                 import getpass
                 if authorized:
                     rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set)
+                    if name=="yak.window_present":
+                        window=(req.get("_observed_windows") or {}).get(approved_record,{})
+                        binding=window.get("binding")
+                        try:
+                            before=presentation_identity(binding,window.get("title"),require_association=True,
+                                                         allow_hidden=bool(window.get("hidden"))) if binding else None
+                        except DesktopUnavailable:before=None
+                        if not before and not approved_window:req.pop("_window_presentation_recheck",None)
+                        req["_approved_window_presentation"]=dict(approved_window,approved_tool=name,
+                            approved_arguments=json.loads(json.dumps(call["arguments"],sort_keys=True)),
+                            approved_operation=window_presentation_scope(call["arguments"]),
+                            old_target=approved_record,binding=binding,title=window.get("title"),
+                            before={k:before[k] for k in ("minimized","visible","foreground")} if before else None,
+                            reobserved=bool(approved_window.get("reobserved")),
+                            checked=True if approved_window.get("reobserved") else None,
+                            resolved=approved_window.get("resolved",False))
                 elif cancelled_before_dispatch:
                     emit_not_dispatched("cancelled_before_execution","cancelled")
                     return
@@ -3694,13 +3830,17 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
+                if (req.get("_presentation_reference_recovery") and name=="yak.window_present" and
+                    getattr(exc,"category",None)=="observation_changed"):
+                    recover_expired_presentation_reference(req,call["arguments"],recovery)
+                    result=json.dumps(recovery)
             else:
                 result=None
             # Any unknown effect, denied approval or policy is a hard stop; never replay it.
@@ -3712,7 +3852,7 @@ def run_tools(req,choice):
                     not rt.effect_access_allowed(name,call["arguments"])):
                 raise
             if result is None and not repeatable and not observational and not (
-                isinstance(exc,rt.NativeExecutionError) and getattr(exc,"input_not_started",False) is True):
+                isinstance(exc,rt.NativeExecutionError) and getattr(exc,"input_not_started",False) is True) and not account_presentation_retry:
                 # Dispatch may have reached the target. Inspect before allowing any
                 # further mutation, and retain the original fingerprint in seen.
                 uncertain=dict(tool=name,arguments=call["arguments"])
