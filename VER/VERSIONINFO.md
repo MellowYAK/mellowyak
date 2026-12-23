@@ -1218,3 +1218,8 @@ One physical request to open Process Explorer File and select Exit. Yak focused 
 
 Alpha.173 commit 6516a67e, executable SHA256 485B88370E611084E34DAC25717EC8473CF5A61995D40641D695189A659DD791.
 One physical request "Close Process Explorer." Yak focused the original test PID 34876, then proposed window_close. The operator declined the repeated route per supervisor instruction. No graceful application exit executor was selected or invoked. Both test PID 34876 and unrelated PID 35532 remained alive. UI reported worker timeout at commandReview, outcome unknown. Four model calls, 65.047 s, 22082 input (5504 cached), 603 output (255 reasoning subset), USD 0.00194512. Actual model requests lacked the new tool. The desktop core contracts and desktop tool set omit it. Test-owned Yak closed. Supervisor review required.
+
+### 3d8c41b physical verification
+
+Alpha.173 commit 3d8c41b0, executable SHA256 ADDFB74F570593CD5703C1A799AA25808F798B09C2407F413681919BC85C6240.
+One physical request "Close Process Explorer." All five model requests exposed application_graceful_exit and window_close. The model selected window_close after discovery and focus. The operator declined the repeated window-only route under assignment 83422. The new executor and selector were never invoked. Original PID 34876 and unrelated PID 35532 remained alive. UI reported timeout at commandReview and unknown outcome. Five model calls, 62.453 s, 32127 input (17920 cached), 559 output (232 reasoning subset), USD 0.001423542. Test-owned Yak closed. Supervisor review required.
