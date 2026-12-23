@@ -1744,6 +1744,8 @@ def tool_turn(req,choice):
             except Exception:
                 pass # Learning metadata must not invalidate completed work.
         memory_question(req,"",True)
+        try:rt.save_interface(req)
+        except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         if terminal_buffer and terminal_buffer[-1]["kind"] in ("blocked","limit") and terminal_buffer[-1].get("reason")=="execution_incomplete":
             try:rt.method_failed(req)
             except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
@@ -3237,6 +3239,12 @@ def remember_step(req,name,args,obs):
             import psutil,win32process
             step["program"]=psutil.Process(win32process.GetWindowThreadProcessId(handle)[1]).name().casefold()
     except Exception:pass
+    try:
+        if step["action"]=="surface_input" and args.get("operation")=="click" and not step.get("control"):
+            label=rt.clicked_label(req,args)
+            if label:step["control"]=str(label)[:100]
+    except (KeyError,TypeError,ValueError):pass
+    rt.note_opener(req,step.get("program") or req.get("_method_program"),step.get("control"))
     steps=req.setdefault("_steps_done",[])
     steps.append(step)
     del steps[:-20]
@@ -3751,8 +3759,12 @@ def run_tools(req,choice):
         if not isinstance(obj.get("name") or obj.get("tool"),str):return None
         return next_valid(obj)
     if choice is None:
+        try:interface=rt.known_interface(req)
+        except Exception as exc:
+            interface=None
+            rt.diagnostic("memory_read_failed",type=type(exc).__name__)
         choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
-            dict(goal=goal,tool_contracts=contracts,
+            dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
                  first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
@@ -3785,6 +3797,8 @@ def run_tools(req,choice):
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
             return
         if earlier:packet["methods_that_worked_before"]=earlier
+        interface=rt.known_interface(req)
+        if interface:packet["known_interface"]=interface
     for index in range(max_steps):
         rt.check_cancellation()
         direct=direct_closure_completion(req,closure_checks,observations)
@@ -5893,6 +5907,9 @@ def run(req):
                     emit("answer",rt.tr("verification.cancelled"))
                 else:emit("answer",rt.tr("verification.repeat",pending["description"]))
                 return
+    if req["mode"]=="memoryScreen":
+        emit("utility",rt.memory_screen(req))
+        return
     if req["mode"] in ("notes","noteAdd","noteEdit","noteDelete","noteBind"):
         emit("utility",rt.memory_notes(req))
         return

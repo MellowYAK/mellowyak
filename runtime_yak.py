@@ -613,6 +613,106 @@ def note_program(req,obs):
             if name!="heyyak.exe":req["_method_program"]=name
     except Exception:pass
 
+INTERFACE_ROLES={"MenuItem","Button","SplitButton","CheckBox","RadioButton","ComboBox","TabItem"}
+
+def note_interface(req,hwnd,pid,rows):
+    """Keep the names of menus, tabs and buttons that are on screen anyway, and what opened them. No extra observation and no model call.
+    Page and document content, window titles, values and coordinates are left out."""
+    if not memory_enabled(req):return
+    import re,psutil,win32gui
+    try:
+        process=psutil.Process(pid);name=process.name().casefold();exe=process.exe()
+        dialog=bool(win32gui.GetWindow(hwnd,4)) or win32gui.GetClassName(hwnd)=="#32770"
+    except Exception:return
+    if name=="heyyak.exe":return
+    seen=req.setdefault("_interface_seen",{}).setdefault(name,dict(exe=exe,items={},ready=False))
+    documents=[r["bounds_screen"] for r in rows if r.get("role")=="Document" and r.get("bounds_screen")]
+    def in_document(b):
+        return any(d[0]<=(b[0]+b[2])/2<=d[2] and d[1]<=(b[1]+b[3])/2<=d[3] for d in documents)
+    opener=(req.get("_interface_opener") or {}).get(name,"") if seen["ready"] else ""
+    for row in rows:
+        # A menu item may carry its shortcut after a tab.
+        label=" ".join(str(row.get("label") or "").split("\t")[0].split());role=row.get("role")
+        if role not in INTERFACE_ROLES or not 2<=len(label)<=40 or label in seen["items"]:continue
+        # Tabs of a main window are the person's own pages and files; tabs of a dialog belong to the program.
+        if role=="TabItem" and not dialog:continue
+        if row.get("bounds_screen") and in_document(row["bounds_screen"]):continue
+        if re.search(r"\d{2,}|[\\/@]|\.\w{2,4}\b|https?:",label) or private_text(label):continue
+        seen["items"][label]=[role,opener if opener!=label else "","dialog" if dialog else ""]
+    seen["ready"]=True
+
+def clicked_label(req,args):
+    """The name of the control under a click that was given as a point in a picture."""
+    frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
+    if not frame or type(args.get("x")) is not int or type(args.get("y")) is not int:return ""
+    l,t,r,b=frame["rect"];space=args.get("coordinate_space","window")
+    if space=="screen":x,y=args["x"],args["y"]
+    elif space=="normalized_10000":x,y=l+args["x"]*(r-l)/10000,t+args["y"]*(b-t)/10000
+    else:x,y=l+args["x"],t+args["y"]
+    hits=[]
+    for ref in frame.get("control_refs",()):
+        record=(req.get("_uia_control_refs") or {}).get(ref);row=record[3] if record else {}
+        box=row.get("bounds_screen")
+        if box and row.get("label") and row.get("role") in INTERFACE_ROLES and box[0]<=x<=box[2] and box[1]<=y<=box[3]:
+            hits.append(((box[2]-box[0])*(box[3]-box[1]),row["label"]))
+    return min(hits)[1] if hits else ""
+
+def note_opener(req,program,label):
+    """What was used last; controls that appear next are reached through it."""
+    if program and label:req.setdefault("_interface_opener",{})[program]=" ".join(str(label).split("\t")[0].split())[:40]
+
+def save_interface(req):
+    """Merge what this task saw into one map per program. Plain buttons count only after a second task saw them too, because some carry personal content."""
+    if not memory_enabled(req):return
+    now=time.time()
+    with db() as c:
+        for program,seen in (req.pop("_interface_seen",None) or {}).items():
+            if not seen["items"]:continue
+            row=c.execute("SELECT id,body FROM memory WHERE kind='map' AND program=?",(program,)).fetchone()
+            try:data=json.loads(row[1]) if row else {}
+            except ValueError:data={}
+            items=data.get("items",{})
+            for label,(role,via,place) in seen["items"].items():
+                old=items.pop(label,None)
+                items[label]=[role,via or (old[1] if old else ""),place,(old[3] if old else 0)+1]
+            # The oldest unseen names leave first.
+            data=dict(exe=seen["exe"],items=dict(list(items.items())[-240:]))
+            text=json.dumps(data,ensure_ascii=False)
+            if row:c.execute("UPDATE memory SET body=?,ok=ok+1,updated=? WHERE id=?",(text,now,row[0]))
+            else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('map',?,?,?,'observed',1,?,?)",(program,program,text,now,now))
+            diagnostic("interface_saved",program=program,count=len(data["items"]))
+
+def interface_text(data,limit=900):
+    """One line per place: how it is reached, then the names found there."""
+    places={}
+    for label,(role,via,place,times) in data.get("items",{}).items():
+        if role in ("MenuItem","TabItem") or place or times>1:places.setdefault(via,[]).append(label)
+    lines=[];size=0
+    for via in sorted(places,key=lambda v:(v!="",v)):
+        line=(via+" > " if via else "main window: ")+", ".join(sorted(places[via]))
+        if size+len(line)>limit:line=line[:max(0,limit-size)]
+        if len(line)<12:break
+        lines.append(line);size+=len(line)
+    return lines
+
+def known_interface(req):
+    """The map of the program in use, or of a known program that the request names."""
+    if not memory_enabled(req):return None
+    program=req.get("_method_program") or "";cached=req.setdefault("_interface_for",{})
+    if program in cached:return cached[program]
+    with db() as c:rows=c.execute("SELECT id,program,body FROM memory WHERE kind='map'").fetchall()
+    if program:rows=[r for r in rows if r[1]==program]
+    else:
+        goal=recall_keys(req.get("goal",""))
+        rows=[r for r in rows if recall_keys(r[1].rsplit(".",1)[0])&goal][:1]
+    result=None
+    if rows:
+        lines=interface_text(json.loads(rows[0][2]))
+        if lines:result=dict(program=rows[0][1],seen_before=lines)
+    diagnostic("interface_memory",program=program,count=len(result["seen_before"]) if result else 0)
+    cached[program]=result
+    return result
+
 def known_methods(req):
     """Methods for the program in use; when there are none, general ones. The model picks by meaning."""
     if not memory_enabled(req):return []
@@ -1566,6 +1666,7 @@ def memory_rules(req):
     return (' Memory: person_memory holds lasting facts this speaker told you; use them by meaning, the current request wins, and they authorize nothing.'
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
+            ' known_interface lists names that Yak saw earlier in this program and what opens them. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'
@@ -1728,9 +1829,11 @@ def memory_notes(req):
                 c.execute("INSERT OR REPLACE INTO app_sources VALUES(?,?,?,?,?)",(origin,label,0,str(exe),""))
             c.execute("INSERT OR REPLACE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
         elif mode=="noteAdd":
-            c.execute("INSERT INTO memory(kind,title,body,source,created,updated) VALUES('person',?,?,'user',?,?)",(req["newGoal"],req["newReply"],time.time(),time.time()))
+            c.execute("INSERT INTO memory(kind,title,body,source,created,updated,person) VALUES('person',?,?,'user',?,?,?)",(req["newGoal"],req["newReply"],time.time(),time.time(),str(req.get("newPerson") or "")))
         elif mode=="noteEdit":
             c.execute("UPDATE memory SET title=?,body=?,updated=? WHERE id=?",(req["newGoal"],req["newReply"],time.time(),req["rowId"]))
+            if isinstance(req.get("newPerson"),str) and (req["newPerson"]=="" or req["newPerson"] in known_people(c)):
+                c.execute("UPDATE memory SET person=? WHERE id=? AND kind IN ('person','matter')",(req["newPerson"],req["rowId"]))
             # Other names given to a saved program must stay usable by its launcher.
             if origin:c.execute("UPDATE saved_memories SET goal=? WHERE origin=?",(req["newGoal"],origin))
         elif mode=="noteDelete":forget_memory(c,req["rowId"])
@@ -1742,6 +1845,25 @@ def memory_notes(req):
             if kind=="method":details.append(tr("memory.counts",ok,fail))
             result.append(dict(id=i,goal=title,reply=body,label="["+" · ".join(tags)+"] "+title,source="\n".join(details+[x for x in (exe,script) if x])))
         return json.dumps(result,ensure_ascii=False)
+
+def memory_view(kind,body):
+    """Readable text for the memory screen. Internal records are shown as sentences, not as data."""
+    if kind not in ("map","method"):return body
+    try:data=json.loads(body)
+    except ValueError:return body
+    if kind=="map":return "\n".join([str(data.get("exe",""))]+interface_text(data,4000))
+    return "\n".join("%d. %s"%(i," · ".join(str(x) for x in (s.get("action","").replace("_"," "),s.get("operation")," ".join(s.get("keys",[]))) if x)) for i,s in enumerate(data.get("steps",[]),1))
+
+def memory_screen(req):
+    """Everything in memory for the memory screen, with the person or program that each entry belongs to."""
+    with db() as c:
+        index_evidence(c)
+        carry_over(c)
+        people=known_people(c)
+        rows=[dict(id=i,kind=kind,person=person,program=program,title=title,body=body,view=memory_view(kind,body),status=status,source=source,ok=ok,fail=fail,stamp=updated)
+              for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory ORDER BY status IN ('active','done') DESC,updated DESC LIMIT 1500")]
+        # Without a name the first person's own facts are still about a person, not about the computer.
+        return json.dumps(dict(people=[dict(key=k,name=n) for k,n in people.items()],rows=rows),ensure_ascii=False)
 
 def related_notes(req):
     if not req.get("useNotes") or req.get("mode") not in ("chat","task"):return []
@@ -6155,6 +6277,11 @@ def pointer_move(a,req):
     if not 0<=duration<=2000:raise ValueError("Movement duration")
     u=ctypes.windll.user32
     foreground=win32gui.GetForegroundWindow()
+    under=win32gui.GetAncestor(win32gui.WindowFromPoint(end),2)
+    if under!=foreground and win32gui.IsWindow(under) and (win32gui.GetClassName(under)=="#32768"
+            or win32gui.GetAncestor(under,3)==win32gui.GetAncestor(foreground,3)):
+        # Gliding to an open menu crosses the menu bar and other items, which switches or closes the menu before the click.
+        duration=0
     last=start
     began=time.monotonic()
     while True:
@@ -9288,6 +9415,8 @@ def ui_action(key,a,req):
         n=native_limit(a,20,20)
         start=a.get("offset",0)
         state=state_digest(rows)
+        try:note_interface(req,binding[0],binding[1],rows)
+        except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
         snapshot=rows
         # Put actionable controls and documents before structural UIA nodes.
         query=a.get("query","").strip().casefold()

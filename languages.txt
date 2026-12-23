@@ -276,6 +276,7 @@ memory.kind.person|About you|О вас
 memory.kind.program|Program|Программа
 memory.kind.method|How to|Способ
 memory.kind.matter|In progress|В процессе
+memory.kind.map|Program map|Карта программы
 memory.status.active|Active|Активно
 memory.status.done|Finished|Завершено
 memory.status.deprecated|Replaced|Заменено
@@ -731,6 +732,32 @@ diag.support|Support ZIP|Архив поддержки
 diag.zip|Technical report (*.zip)¦*.zip|Технический отчёт (*.zip)¦*.zip
 diag.safe|Save technical events for this conversation, including tool names, timings, error types and counters. No chat text, commands, files, audio or screenshots. Nothing is sent automatically.|Сохранить технические события беседы, включая названия инструментов, время, типы ошибок и счётчики. Без переписки, команд, файлов, аудио и снимков экрана. Автоматической отправки нет.
 speed.pid|PID {0}|ИД процесса {0}
+mem.help|What Yak remembers about each person, about this computer and about your programs. You can change or delete everything here.|Что Yak помнит о каждом человеке, об этом компьютере и о ваших программах. Здесь можно всё изменить или удалить.
+mem.add|Add a memory|Добавить запись
+mem.groups|Whose memories to show|Чьи записи показать
+mem.find|Search memories|Поиск по памяти
+mem.all|Everything|Всё
+mem.people|PEOPLE|ЛЮДИ
+mem.shared|SHARED|ОБЩЕЕ
+mem.programs|PROGRAMS|ПРОГРАММЫ
+mem.general|General|Общее
+mem.unnamed|No name yet|Пока без имени
+mem.topic|Topic|Тема
+mem.text|What to remember|Что запомнить
+mem.owner|Belongs to|Кому принадлежит
+mem.empty_fields|Fill in the topic and what to remember.|Заполните тему и текст записи.
+mem.cancel|Cancel|Отмена
+mem.more|Show all|Показать всё
+mem.less|Show less|Свернуть
+mem.edit|Edit|Изменить
+mem.sure|Delete this memory?|Удалить эту запись?
+mem.yes_delete|Yes, delete|Да, удалить
+mem.keep|Keep it|Оставить
+mem.none|Nothing is saved here yet.|Здесь пока ничего не сохранено.
+mem.none_found|No memory matches this search.|По этому запросу ничего не найдено.
+mem.count|Memories shown: {0}|Показано записей: {0}
+mem.saved|Saved.|Сохранено.
+mem.deleted|Deleted.|Удалено.
 notes.use|Remember what I tell you and what worked|Запоминать, что я говорю и что сработало
 notes.title|Manage memories|Управление памятью
 notes.help|What Yak remembers about you, your programs and how things were done. You can edit or delete every entry. Add other names to the title. With result sharing enabled, matching entries can reach your cloud model. Never save secrets. Deleting an entry does not delete chat logs.|Что Yak помнит о вас, ваших программах и способах работы. Любую запись можно изменить или удалить. Добавляйте другие названия в заголовок. При включённой передаче результатов подходящие записи могут отправляться облачной модели. Не храните секреты. Удаление записи не удаляет журналы чата.
