@@ -20,7 +20,9 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.195
+# Hey Yak · Windows companion · 0.1.0-alpha.196
+
+Yak is directed to open every further website directly in a new tab and to close one chosen tab by selecting it and sending the close shortcut, instead of using menus. Physical verification remains pending.
 
 Yak's chat stays visible above the program that it controls. If another window comes forward during a task, Yak returns the needed window itself without another model call, and repeating that step no longer ends the task. A website is confirmed from the browser's address field when it is readable. The latency preference for model servers added in alpha.193 is removed because it raised the cost per call. Physical verification remains pending.
 

@@ -387,3 +387,11 @@ Yak's chat stays visible above the program that it controls. If another window c
 Goal: consecutive requests work without the person bringing windows back. Source base: 43b105d, alpha.194. Files: runtime_yak.py (mcp, ensure_front, own_window_passthrough, cloud), worker.py (run_tools), Companion.cs. Physical alpha.194 results by the owner: a website opened and was confirmed in 24.4 s; replacing its tab stopped after 17.4 s because a second focus request was treated as a repeated action. Measured cost per model call: about USD 0.0004 before alpha.193 and USD 0.0047 after it.
 
 Limits: while an action runs, a mouse click on Yak's chat passes to the program below for that moment; the stop shortcut keeps working. Next action: a short physical test with a time limit, covering a website, a new tab with the earlier one closed, and one program opened and closed.
+
+## Alpha.196 shorter path for tabs
+
+Yak is directed to open every further website directly in a new tab and to close one chosen tab by selecting it and sending the close shortcut, instead of using menus. Physical verification remains pending.
+
+Goal: fewer steps for the same result. Source base: 3a4d1c2, alpha.195. File: worker.py (run_tools guidance). Physical alpha.195 results, one run through Codex compared with Yak's log: a website opened in 15.3 s; a new site opened and only the requested tab closed after 53 s, but the tester stopped the task at 70 s before it answered; Calculator opened in 10.7 s and closed in 6.7 s with correct reports. The tester reported the chat visible throughout.
+
+Next action: repeat only the two website requests and compare the time.
