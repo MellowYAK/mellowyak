@@ -1713,7 +1713,37 @@ def operation_authorization_hash(name,args,req=None):
     """Bind control grants to verified identities; retain exact hashes for other tools."""
     if name!="yak.control_action" or req is None:
         return operation_arguments_hash(name,args)
+    diagnostic_stage="entry"
+    fresh_resolved=False
+    diagnostic_context={}
+    candidate_errors=0
+    first_candidate_error={}
+    initial_error={}
+    def exception_fields(exc):
+        try:
+            import traceback
+            frames=traceback.extract_tb(exc.__traceback__)
+            frame=frames[-1] if frames else None
+            hr=getattr(exc,"hresult",None)
+            return dict(exception_type=type(exc).__name__,
+                        exception_hresult=hr if type(hr) is int else None,
+                        source_function=frame.name if frame else None,
+                        source_line=frame.lineno if frame else None)
+        except Exception:
+            return {}
+    def emit_identity_diagnostic(exc):
+        try:
+            fields=dict(tool=name,diagnostic_stage=diagnostic_stage,
+                        fresh_resolved=fresh_resolved,candidate_errors=candidate_errors,
+                        **diagnostic_context)
+            fields.update({"first_candidate_"+k:v for k,v in first_candidate_error.items()})
+            fields.update({"initial_"+k:v for k,v in initial_error.items()})
+            if exc is not None:fields.update(exception_fields(exc))
+            diagnostic("control_authorization_identity_stage",**fields)
+        except Exception:
+            pass
     def rejected(reason,exc=None):
+        emit_identity_diagnostic(exc)
         fields=dict(tool=name,reason=reason)
         if exc is not None:
             import traceback
@@ -1731,6 +1761,15 @@ def operation_authorization_hash(name,args,req=None):
         if not record:return rejected("observed_record_missing")
         if not target:return rejected("target_identity_mismatch")
         item,scope,binding,row,_,_=record
+        try:
+            diagnostic_context=dict(scope_equals_binding=bool(scope==binding),
+                scope_hwnd=int(scope[0]) if scope and scope[0] else None,
+                binding_hwnd=int(binding[0]) if binding and binding[0] else None,
+                control_role=row.get("role"),
+                physical_only=req.get("_interaction_physical_only") is True,
+                direct_visual_profile=req.get("directVisualProfile") is True)
+        except Exception:
+            pass
         if binding!=target[4]:return rejected("target_identity_mismatch")
         hidden=host.target_is_hidden(req,args["target"])
         host.check_identity(binding,allow_hidden=hidden)
@@ -1739,11 +1778,13 @@ def operation_authorization_hash(name,args,req=None):
         stage="scope_ownership_mismatch"
         if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):return rejected("scope_ownership_mismatch")
         stage="runtime_id_missing"
+        diagnostic_stage="initial_runtime_id"
         el=item.element_info.element
         rid=tuple(el.GetRuntimeId())
         role,label=row["role"],row["label"]
         ref=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
         stage="automation_id_mismatch"
+        diagnostic_stage="initial_automation_id"
         try:
             automation_id=(el.CurrentAutomationId or "")[:160]
         except Exception as exc:
@@ -1752,36 +1793,53 @@ def operation_authorization_hash(name,args,req=None):
             from pywinauto import Desktop
             # Resolve only the original runtime identity within its verified
             # native scope. Transient UIA proxies can fail property access.
+            initial_error=exception_fields(exc)
             stage="automation_id_retrieval_failed"
             host.check_identity(binding,allow_hidden=hidden)
             host.check_identity(scope,allow_hidden=hidden)
+            diagnostic_stage="fallback_root_wrapper"
             root=Desktop(backend="uia").window(handle=scope[0]).wrapper_object()
             fresh=None
+            diagnostic_stage="fallback_descendants"
             for candidate in [root]+root.descendants():
                 try:
+                    diagnostic_stage="candidate_runtime_id"
                     current=candidate.element_info.element
                     if tuple(current.GetRuntimeId())==rid:
                         fresh=candidate
                         break
-                except comtypes.COMError:
+                except comtypes.COMError as candidate_exc:
+                    candidate_errors+=1
+                    if candidate_errors==1:first_candidate_error=exception_fields(candidate_exc)
                     continue
-            if fresh is None:return rejected(stage)
+            if fresh is None:
+                diagnostic_stage="fallback_no_fresh_match"
+                return rejected(stage)
+            fresh_resolved=True
             item=fresh
             el=item.element_info.element
-            if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=label
-                or item.element_info.control_type!=role):
-                return rejected("runtime_id_mismatch")
+            diagnostic_stage="fresh_runtime_id"
+            if tuple(el.GetRuntimeId())!=rid:return rejected("runtime_id_mismatch")
+            diagnostic_stage="fresh_name"
+            if el.CurrentName!=label:return rejected("runtime_id_mismatch")
+            diagnostic_stage="fresh_role"
+            if item.element_info.control_type!=role:return rejected("runtime_id_mismatch")
             host.check_identity(binding,allow_hidden=hidden)
             host.check_identity(scope,allow_hidden=hidden)
             if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):
                 return rejected("scope_ownership_mismatch")
+            diagnostic_stage="second_automation_id"
             automation_id=(el.CurrentAutomationId or "")[:160]
+        diagnostic_stage="final_identity_checks"
         if not rid:return rejected("runtime_id_missing")
         if ref!=args["ref"]:return rejected("runtime_id_mismatch")
+        diagnostic_stage="final_name"
         stage="control_name_mismatch"
         if el.CurrentName!=label:return rejected("control_name_mismatch")
+        diagnostic_stage="final_role"
         stage="control_role_mismatch"
         if item.element_info.control_type!=role:return rejected("control_role_mismatch")
+        diagnostic_stage="final_automation_id"
         if automation_id!=(row.get("automationId") or ""):return rejected("automation_id_mismatch")
         # The exact control identity above is independent of a surface frame.
         # Frame binding and freshness are checked during execution preparation.
