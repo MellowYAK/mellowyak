@@ -8860,11 +8860,13 @@ def application_graceful_exit(a,req,selector,authorization):
             attempts+=1
             choice=selector(observation,deadline,step)
             window_gate()
-            if not isinstance(choice,dict) or set(choice)!={"ref","action","evidence","unambiguous"}:
+            if not isinstance(choice,dict) or set(choice)!={"ref","action","evidence","certainty"}:
                 return outcome("selection_ambiguous")
             row=next((item for item in items if item["ref"]==choice["ref"]),None)
             op=choice["action"]
-            if (choice["unambiguous"] is not True or not row or op not in ("expand","invoke")
+            if not isinstance(op,str):return outcome("selection_ambiguous")
+            required_certainty={"expand":"reasonable_exploration","invoke":"explicit_exit"}.get(op)
+            if (not required_certainty or choice["certainty"]!=required_certainty or not row
                 or op not in row["actions"] or choice["evidence"]!=row["label"]
                 or (op=="expand" and step>=2)):
                 return outcome("selection_ambiguous")
