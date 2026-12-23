@@ -138,6 +138,7 @@ sealed partial class Yak {
             var start=p.StartInfo;
             start.FileName=python; start.Arguments="-I -B -u worker.py";
             start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
+            start.EnvironmentVariables.Remove(DeveloperModeEnv);
             start.UseShellExecute=false; start.CreateNoWindow=true;
             start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
             start.StandardOutputEncoding=Encoding.UTF8;

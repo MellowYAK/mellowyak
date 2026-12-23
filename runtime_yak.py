@@ -17,6 +17,12 @@ class LocalOnly(urllib.request.HTTPRedirectHandler):
 
 strings = {}
 
+_DEVELOPER_MODE_ACTIVE=os.environ.get("HEYYAK_DEVELOPER_MODE")=="1"
+
+def developer_mode_active():
+    """Immutable startup-only Developer Mode state from the core launch environment."""
+    return _DEVELOPER_MODE_ACTIVE
+
 class DesktopInputDisabled(PermissionError):
     pass
 
@@ -2167,7 +2173,7 @@ def pending_operation_authorization(name,args,task=None,session=None,req=None):
         if reviewed==current:return (row[0],)
     return None
 
-def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600,req=None):
+def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600,req=None,developer_mode=False):
     """Record a single-use authorization bound to task, session, exact parameters and the reviewed effect set."""
     if name=="yak.control_action" and not isinstance(req,dict):
         raise NativeActionRejected("identity_mismatch")
@@ -2180,7 +2186,10 @@ def create_operation_authorization(effect_id,name,args,operator,task,session,eff
                   (effect_id or "",name,digest,payload,operator,task,session,now,now+ttl,json.dumps(list(effect_set or []))))
         auth_id=cur.lastrowid
     try:
-        operation_authorization_audit(auth_id,effect_id,"authorized",{"tool":name,"arguments_hash":digest,"task":task,"session":session,"effect_set":list(effect_set or [])})
+        detail={"tool":name,"arguments_hash":digest,"task":task,"session":session,"effect_set":list(effect_set or [])}
+        if developer_mode:
+            detail.update(developer_mode=True,authorization_source="developer_mode")
+        operation_authorization_audit(auth_id,effect_id,"authorized",detail)
         _operation_authorization_id.set(auth_id)
     except BaseException:
         try:expire_operation_authorizations(task,session,"initialization_failed",authorization_id=auth_id)
@@ -9483,6 +9492,28 @@ def policy_decision(category):
     return "ask" if category in HARD_REVIEW else mode
 
 
+DEVELOPER_MODE_LAB_DESKTOP_TOOLS=frozenset("yak."+key for key in """
+    app_find app_open app_open_url list_windows window_present window_focus window_close window_status
+    window_new_document window_save_as control_list control_action target_window_observe
+    surface_observe surface_locate surface_visual_observe surface_visual_target surface_input
+    desktop_observe desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities
+""".split())
+
+def developer_mode_operation_eligible(req,name,args,remote=False):
+    """Shared eligibility for Developer Mode approval elision on owner-authorized lab desktop operations."""
+    if not developer_mode_active() or remote:return False
+    if not isinstance(req,dict) or not isinstance(args,dict):return False
+    if name not in DEVELOPER_MODE_LAB_DESKTOP_TOOLS:return False
+    if req.get("_agent_execution") is not True or not agent_tools_allowed(req):return False
+    if req.get("readOnly") is True or pending_input_markers():return False
+    try:
+        risk=tool_risk(name)
+        if risk in ("send_purchase_credentials","remote"):return False
+        rules=policy_read()
+    except Exception:return False
+    return rules.get(risk) in (None,"allow")
+
+
 def builtin_tools(desktop=False):
     items=[
         spec("yak.list_files","List a directory relative to Yak MCP Workspace.",{"path":"string","offset":"integer"}),
@@ -12471,8 +12502,14 @@ def mcp(req,method,params,emit,read,exit_selector=None):
         else:
             _operation_authorization_id.set(None)
     ask=decision=="ask" or review or skill_write or bool(recovery_reason)
-    diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
-    if ask:
+    developer_bypass=bool(ask and developer_mode_operation_eligible(req,name,args,remote=call is not None))
+    diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation,developer_mode=developer_bypass)
+    if ask and developer_bypass:
+        operation_authorization_audit(None,token,"developer_mode",
+            {"tool":name,"task":task_id,"session":conversation_id(req),"mutation":mutation,"effect":token})
+        trace("event",{"kind":"approval_granted","tool":name,"developer_mode":True},True)
+        diagnostic("developer_mode",tool=name,mutation=mutation,task=task_id)
+    if ask and not developer_bypass:
         detail=json.dumps(args,ensure_ascii=False,indent=2)
         if review:
             displayed_preview=browser_preview
@@ -12568,7 +12605,8 @@ def mcp(req,method,params,emit,read,exit_selector=None):
                     raise NativeActionRejected("identity_mismatch")
                 import getpass
                 created_recovery_grant=create_operation_authorization(
-                    recovery_effects[0],name,args,getpass.getuser(),task_id,conversation_id(req),recovery_effects,req=req)
+                    recovery_effects[0],name,args,getpass.getuser(),task_id,conversation_id(req),recovery_effects,
+                    req=req,developer_mode=developer_bypass)
                 pre_dispatch_grants.append(created_recovery_grant)
                 _operation_authorization_id.set(created_recovery_grant)
             exit_authorization=None
@@ -12623,7 +12661,10 @@ def mcp(req,method,params,emit,read,exit_selector=None):
                 raise NativeActionRejected("authorization_changed")
             log_effect(token,"MCP","unknown",effect_scope(name,args,req),authorized=bool(consumed))
             emit("dispatch",tr("action.MCP"))
-            if consumed:operation_authorization_audit(consumed[0],consumed[1],"dispatched",{"tool":name,"effect":token})
+            if consumed:
+                dispatched_detail={"tool":name,"effect":token}
+                if developer_bypass:dispatched_detail.update(developer_mode=True,authorization_source="developer_mode")
+                operation_authorization_audit(consumed[0],consumed[1],"dispatched",dispatched_detail)
             if _operation_authorization_id.get() in pre_dispatch_grants:
                 _operation_authorization_id.set(None)
         except BaseException:

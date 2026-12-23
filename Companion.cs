@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 using Forms = System.Windows.Forms;
 
 sealed partial class Yak : Window {
+    const string DeveloperModeEnv="HEYYAK_DEVELOPER_MODE";
     static readonly string prefsFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","preferences.txt");
     static int language;
     static readonly System.Collections.Generic.Dictionary<string,string> labels=new System.Collections.Generic.Dictionary<string,string>();
@@ -364,7 +365,7 @@ sealed partial class Yak : Window {
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
-            else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions || item==browserMode || (label!=null && label.Text==L("interaction.mode")))displayGroup.Children.Add(item);
+            else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions || item==browserMode || item==developerMode || item==developerWarning || (label!=null && label.Text==L("interaction.mode")))displayGroup.Children.Add(item);
             else if(item==askCloud || item==askActions || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
             else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
@@ -404,7 +405,7 @@ sealed partial class Yak : Window {
                     var pair=new StackPanel();pair.Children.Add(entry);pair.Children.Add(entries[++e]);cellContent=pair;
                 }
                 var cell=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
-                if(entry!=agentToolsPanel && entry!=desktopInput && entry!=visualContext && entry!=autoApproveActions)busyLockedSettings.Add(cell);
+                if(entry!=agentToolsPanel && entry!=desktopInput && entry!=visualContext && entry!=autoApproveActions && entry!=developerMode && entry!=developerWarning)busyLockedSettings.Add(cell);
                 panel.Children.Add(cell);
             }
             content.Children.Add(panel);
@@ -560,7 +561,8 @@ sealed partial class Yak : Window {
             mood==Mood.Work?"desktop.work":mood==Mood.Ask?"desktop.ask":
             mood==Mood.Happy?"desktop.done":mood==Mood.Sigh?"desktop.error":
             mood==Mood.Halt?"desktop.stop":"desktop.rest";
-        badgeText.Text=L(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
+        string badgeLabel=L(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
+        badgeText.Text=developerMode.IsChecked==true?L("developer.badge")+" · "+badgeLabel:badgeLabel;
         badge.Background=mood==Mood.Ask || mood==Mood.Sigh?Brushes.SaddleBrown:Brushes.DarkSlateGray;
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
@@ -901,6 +903,8 @@ sealed partial class Yak : Window {
             string cancelName="Local\\HeyYakCancel-"+Guid.NewGuid().ToString("N");
             workerCancelEvent=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,cancelName);
             start.EnvironmentVariables["HEYYAK_CANCEL_EVENT"]=cancelName;
+            if(developerMode.IsChecked==true)start.EnvironmentVariables[DeveloperModeEnv]="1";
+            else start.EnvironmentVariables.Remove(DeveloperModeEnv);
             start.FileName=python;
             start.Arguments="-I -B -u worker.py --core"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
             start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;

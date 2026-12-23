@@ -9,6 +9,8 @@ import sys
 import uuid
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+if sys.argv[1:]!=["--core"]:
+    os.environ.pop("HEYYAK_DEVELOPER_MODE",None)
 import runtime_yak as rt
 rt.configure_cancellation_event()
 
@@ -4001,16 +4003,21 @@ def run_tools(req,choice):
                 approved_window=dict(req.get("_approved_window_presentation") or {})
                 effect_set=rt.blocking_effect_set()
                 authorize_token="authorize:"+uuid.uuid4().hex
+                developer_mode=rt.developer_mode_operation_eligible(req,name,call["arguments"])
                 control_review=rt.capture_control_review(name,call["arguments"],req,authorize_token,
                     rt.task_id,rt.conversation_id(req),effect_set)
                 detail=name+"\n"+json.dumps(call["arguments"],ensure_ascii=False,indent=2)
                 try:
-                    emit("commandReview",rt.tr("agent.one_time_authorization")+"\n"+detail,authorize_token)
-                    approved_frame=None
-                    try:approved_frame=read()
-                    except InterruptedError:raise
-                    except Exception:cancelled_before_dispatch=True
-                    authorized=approved_frame=={"approve":authorize_token}
+                    if developer_mode:
+                        authorized=True
+                        rt.check_cancellation()
+                    else:
+                        emit("commandReview",rt.tr("agent.one_time_authorization")+"\n"+detail,authorize_token)
+                        approved_frame=None
+                        try:approved_frame=read()
+                        except InterruptedError:raise
+                        except Exception:cancelled_before_dispatch=True
+                        authorized=approved_frame=={"approve":authorize_token}
                     if authorized and control_review is not None:
                         rt.check_cancellation()
                         call["arguments"]=rt.revalidate_control_review(control_review,req,authorize_token,
@@ -4022,7 +4029,7 @@ def run_tools(req,choice):
                 import getpass
                 if authorized:
                     rt.check_cancellation()
-                    rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set,req=req)
+                    rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set,req=req,developer_mode=developer_mode)
                     if name=="yak.window_present":
                         window=(req.get("_observed_windows") or {}).get(approved_record,{})
                         binding=window.get("binding")

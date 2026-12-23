@@ -73,6 +73,7 @@ sealed partial class Yak {
                 var start=job.StartInfo;
                 start.FileName=PythonPath();start.Arguments="-I -B -u worker.py";
                 start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
+                start.EnvironmentVariables.Remove(DeveloperModeEnv);
                 start.UseShellExecute=false;start.CreateNoWindow=true;
                 start.RedirectStandardInput=true;start.RedirectStandardOutput=true;
                 start.StandardOutputEncoding=System.Text.Encoding.UTF8;
@@ -178,6 +179,10 @@ sealed partial class Yak {
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
+    readonly CheckBox developerMode=new CheckBox {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
+    readonly TextBlock developerWarning=new TextBlock {Text=L("developer.warning"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#925216")};
+    readonly TextBlock developerIndicator=new TextBlock {Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216")};
+    bool appliedDeveloperMode;
     bool syncingDesktopSettings;
     static string DesktopPreferencePath(string name){
         return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"HeyYak",name+".txt");
@@ -203,6 +208,30 @@ sealed partial class Yak {
             agentTools.IsChecked=AgentToolsEnabled();
             agentToolsStatus.Text=L(agentTools.IsChecked==true?"agent.tools_on":"agent.tools_off");
         }finally{syncingDesktopSettings=false;}
+    }
+    void SyncDeveloperModeIndicator(){
+        bool active=developerMode.IsChecked==true;
+        developerIndicator.Text=L("developer.active");
+        developerIndicator.Visibility=active?Visibility.Visible:Visibility.Collapsed;
+        UpdateBadge(false);
+    }
+    void DeveloperModeSettings(){
+        developerMode.IsChecked=false;
+        appliedDeveloperMode=false;
+        alerts.Children.Add(developerIndicator);
+        developerMode.Click+=delegate {
+            bool requested=developerMode.IsChecked==true;
+            if(requested && MessageBox.Show(settingsWindow??this,L("developer.confirm"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
+                developerMode.IsChecked=false;
+                requested=false;
+            }
+            if(requested!=appliedDeveloperMode){
+                appliedDeveloperMode=requested;
+                SyncDeveloperModeIndicator();
+                if(child!=null)Stop(); else RetireWarmCore();
+            } else SyncDeveloperModeIndicator();
+        };
+        SyncDeveloperModeIndicator();
     }
     void DesktopSettings(){
         SyncDesktopSettings();
@@ -353,6 +382,9 @@ sealed partial class Yak {
             SyncDesktopSettings();
             if(child!=null)Stop();
         };
+        settings.Children.Insert(0,developerWarning);
+        settings.Children.Insert(0,developerMode);
+        DeveloperModeSettings();
         settings.Children.Insert(0,autoApproveActions);
         settings.Children.Insert(0,desktopInput);
         settings.Children.Insert(0,directTools);
