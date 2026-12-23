@@ -989,7 +989,9 @@ sealed partial class Yak : Window {
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
-                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)CancelPendingCommand();return;}
+                        // Developer Mode is the owner's advance approval of every task operation: no dialog.
+                        if(developerMode.IsChecked==true)HostLog("developer_mode_approval");
+                        else if(!ReviewCommand(ev.text) || child!=p){if(child==p)CancelPendingCommand();return;}
                         if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                         approved=true;workerPhase="approval";HostLog("run_once");
                         TimeoutAfter(15);State(Mood.Work,L("trace.await"));
@@ -998,7 +1000,7 @@ sealed partial class Yak : Window {
                     case "routine":
                     case "confirm":
                         if(readOnlyMode.IsChecked!=true && !String.IsNullOrEmpty(ev.token) &&
-                           autoApproveActions.IsChecked==true){
+                           (autoApproveActions.IsChecked==true || developerMode.IsChecked==true)){
                             if(activeTarget!=0 && !SetForegroundWindow(new IntPtr(activeTarget))){Finish(Mood.Halt,L("ui.target_changed_refresh"));return;}
                             approved=true;TimeoutAfter(30);State(Mood.Work,L("ui.applying"));
                             await Write(p,new { approve=ev.token });

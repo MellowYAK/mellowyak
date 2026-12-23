@@ -2386,6 +2386,14 @@ def closure_text(state):
         return rt.tr("agent.closure_other_windows" if state.get("visible_windows") else "agent.closure_process_alive")
     return rt.tr("agent.closure_confirmed")
 
+def closure_report(req,closure_checks,observations):
+    """Observed result of the last close, as (text, program ended), when no later action followed it."""
+    state=closure_state(closure_checks,observations)
+    hidden=state.get("state")=="present" and state.get("visible") is False and state.get("process_state")=="alive"
+    if not hidden and state.get("state")!="absent":return None
+    if int(req.get("_desktop_last_action") or 0)>next(iter(closure_checks.values()))["action"]:return None
+    return closure_text(state),state.get("process_state")=="exited"
+
 def closure_background_note(req,closure_checks):
     """Live check: name a closed program that still runs without any window."""
     if len(closure_checks or {})!=1:return None
@@ -2401,6 +2409,13 @@ def closure_background_note(req,closure_checks):
 def closure_guidance(closure_checks,observations):
     """When a valid post-close absence observation already exists, name the typed citation to report."""
     if not closure_checks:return None
+    latest=closure_state(closure_checks,observations)
+    if latest.get("process_state")=="alive" and not latest.get("visible_windows") and not latest.get("visible"):
+        row=next(o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+                 o.get("closure_handle") in closure_checks and not o["failed"])
+        return ("The window is no longer shown and its program is still running; do not repeat the observation. If the user asked to close only the window or to keep the program running, report completion now with evidence "+
+                json.dumps([row["id"]])+" and verification "+json.dumps(dict(observation=row["id"],excerpt='"process_state": "alive"'))+
+                ". If the user asked to end the program, use application_graceful_exit for that exact process.")
     ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
          o.get("closure_handle") in closure_checks and not o["failed"]]
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
@@ -4078,6 +4093,15 @@ def run_tools(req,choice):
                 if choice.get("text") and choice.get("status") in ("incomplete","clarification"):
                     emit("answer",choice["text"][:1800])
                     return
+                if choice.get("text") and choice.get("status")=="complete":
+                    # A finished answer still passes the ordinary completion checks.
+                    failed=False
+                    forced=None
+                    continue
+            report=closure_report(req,closure_checks,observations)
+            if report:
+                emit("answer",report[0],reason="completed" if report[1] else "clarification")
+                return
             emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
             return
         if uncertain and not repeatable:
@@ -4189,6 +4213,7 @@ def run_tools(req,choice):
                     emit_not_dispatched("declined_before_dispatch","declined")
                     return
             if name=="yak.application_graceful_exit":
+                req.setdefault("_exit_requested",set()).add(call["arguments"].get("pid"))
                 result=rt.mcp(req,"call",call,emit,read,
                     exit_selector=lambda observation,deadline,step:select_graceful_exit(req,observation,deadline,step))
             else:
@@ -4548,6 +4573,14 @@ def run_tools(req,choice):
             if binding:
                 req["_unexpected_destroyed_window"]=binding[0]
         if name=="yak.window_status" and automatic_check and req.get("_unexpected_destroyed_window")==call["arguments"].get("handle"):
+            try:state=json.loads(result)
+            except (ValueError,TypeError):state={}
+            if (state.get("state")=="absent" and state.get("process_state")=="exited" and
+                state.get("pid") in req.get("_exit_requested",())):
+                # The task had already requested this exact program's exit, so its end is the expected effect.
+                rt.diagnostic("requested_exit_observed",tool=name)
+                emit("answer",closure_text(state),reason="completed")
+                return
             rt.diagnostic("unexpected_window_disappearance",target_destroyed=True,closure_expected=False)
             emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
             return
