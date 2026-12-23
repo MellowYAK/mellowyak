@@ -1193,3 +1193,8 @@ The unknown-reference recovery was not exercised. Exit remains unverified.
 
 Alpha.173 diagnostic build ad85c4289d46ef7cee8ad35531c822e14b8bc54b, exe SHA256 297B3DF2C771A759E1692A1420B47C832E80DB17F4DE38D3BF5AD50D80F650FC.
 One Yak request to open the Process Explorer File menu and select Exit failed. The original test-owned process remained running. The new identity diagnostic recorded fallback_no_fresh_match, zero candidate COM errors, initial COMError HRESULT -2147220991, matching scope and binding. Yak reported an unknown outcome. Nine model requests, 224.36 s including approvals, 80,077 input tokens, 28,288 cached, 1,187 output, 489 reasoning subset, USD 0.007613648. No manual target activation or termination. Awaiting supervisor review.
+
+### 72e9514 physical verification
+
+Alpha.173 commit 72e95142e6acaf0f92c1057eb57502ea374bcd93, executable SHA256 E73E009C1B1499794DF7FDB3E665A650659B7D611AB556C392BE48AD00E1B4A3.
+One physical Yak request to open Process Explorer File and select Exit. The original test-owned process remained alive. An Exit control was observed and its invoke proposed, but authorization failed with fallback_no_fresh_match then target_identity_mismatch. No stale-control native recovery event was recorded. Yak continued with a repeated visual click proposal; the reviewer declined it and the task ended blocked. No manual target activation, selection or termination. Ten model calls, 326.922 seconds including approvals, 101,274 input tokens (42,752 cached), 1,509 output (513 reasoning subset), USD 0.003196912. The test-owned Yak was closed. Supervisor review required before further changes.
