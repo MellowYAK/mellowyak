@@ -1254,3 +1254,7 @@ Historical observation projection retains declared semantic evidence without exe
 ## Alpha.173 persistent Developer Mode option
 
 The owner can keep Developer Mode on for all sessions. The scope option is preselected; enabling the mode still requires one explicit confirmation, and a new installation starts with it off. The choice is stored per user in developer-mode.txt and is restored at startup. Clearing the option limits the mode to the current session. Approval eligibility, explicit denials, credential rules, external tools and cancellation are unchanged. Files: Interaction.cs, Companion.cs, languages.txt. Next action: install the build and confirm the mode survives a Yak restart. Physical verification remains pending.
+
+## Alpha.173 single running instance
+
+Only one Yak runs per signed-in user session, regardless of folder, build or portable wrapper. A repeated launch brings the running Yak forward and exits. A launch made while the earlier Yak is closing waits up to three seconds and then starts. Builds made before this change do not hold the lock and must be closed once. File: Companion.cs.

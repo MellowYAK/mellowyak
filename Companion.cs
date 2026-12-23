@@ -1095,9 +1095,35 @@ sealed partial class Yak : Window {
         } catch(Exception ex) { if(child==p) HostLog(ex.GetType().Name); if(child==p) Finish(Mood.Sigh,L("ui.check_setup")+ex.GetType().Name); }
         finally { if(warmCore!=p) p.Dispose(); }
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(int process);
+    static bool OwnInstance(System.Threading.Mutex instance,int wait){
+        try{return instance.WaitOne(wait);}
+        catch(System.Threading.AbandonedMutexException){return true;}
+    }
     [STAThread] static void Main() {
-        var yak=new Yak();
-        if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
-        new Application().Run(yak);
+        // One Yak per signed-in user session, whichever folder or build starts it.
+        System.Threading.Mutex instance;System.Threading.EventWaitHandle show;
+        try{
+            instance=new System.Threading.Mutex(false,"Local\\HeyYak-Instance");
+            show=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\HeyYak-Show");
+        }catch(UnauthorizedAccessException){return;} // An elevated Yak already owns the instance.
+        using(instance)using(show){
+            if(!OwnInstance(instance,0)){
+                AllowSetForegroundWindow(-1);
+                show.Set();
+                // Continue only if the earlier Yak was already closing.
+                if(!OwnInstance(instance,3000))return;
+            }
+            try{
+                var yak=new Yak();
+                if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
+                var waiting=System.Threading.ThreadPool.RegisterWaitForSingleObject(show,delegate {
+                    yak.Dispatcher.BeginInvoke(new Action(delegate {yak.Open();}));
+                },null,System.Threading.Timeout.Infinite,false);
+                yak.Closed+=delegate {waiting.Unregister(null);};
+                new Application().Run(yak);
+            }finally{instance.ReleaseMutex();}
+        }
     }
 }
