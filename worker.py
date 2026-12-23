@@ -2874,7 +2874,7 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     text=dict(type="string"),status=dict(type="string",enum=["complete","incomplete","clarification"]),
     evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string",enum=["conversation","evidence"],description="conversation: an answer from the dialogue or general knowledge that claims nothing done or seen on this computer. evidence: a result done or seen on this computer, proven by the cited observations."),verification=dict(type="object"),
     remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
-    ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string"),speaker=dict(type=["object","null"]),chat=dict(type="object")))
+    ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
@@ -3030,12 +3030,12 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
         native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
         # Some models answer only through a function when functions are offered. Without this one they pick a pointless inspection first.
-        native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,advertised=dict(FINAL_RESULT_SCHEMA,required=[*FINAL_RESULT_SCHEMA["required"],"basis"]),
+        native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,advertised=dict(FINAL_RESULT_SCHEMA,required=[*FINAL_RESULT_SCHEMA["required"],"basis","task"]),
             description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format. Never put a search query here.")
         # One search at a time: the next one is offered only after something was tried.
         if req.get("searchMode","auto" if req.get("intentSearch") else "off")!="off" and req.get("_search_settled")!=(req.get("_desktop_last_action") or 0):
             native_tools[WEB_SEARCH]=dict(name=WEB_SEARCH,schema=dict(type="object",required=["search_query"],properties=dict(search_query=dict(type="string"))),
-                description="Search the web when the person asks for it or when the way to do something is unknown. Send only a generic question with the program name, never private data. The found text is returned to you; then carry on with the request.")
+                description="Search the web when the person asks to search or look something up, or when the way to do something is unknown. Use this instead of opening a search engine in a browser, unless the person wants to see the page itself. Send only a generic question with the program name, never private data. The found text is returned to you; then carry on with the request.")
         if rt.memory_enabled(req):
             native_tools[RECALL]=dict(name=RECALL,schema=dict(type="object",properties=dict(recall=dict(type="string"),open_conversation=dict(type="string"))),
                 description="Look in earlier conversations and saved memories: recall takes a few topic words, open_conversation takes the id of a found conversation.")

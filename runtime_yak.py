@@ -3569,19 +3569,35 @@ def search_eligible(value):
     # paths, URLs, email, numbers, quoted data or obvious secret-bearing requests.
     if not 8<=len(value)<=220 or not re.fullmatch(r"[\w\s,.;!?׳’'״-]+",value):
         return False
-    if re.search(r"[\d_]|\b(?:password|passwd|token|secret|credential|api|key|private|address|phone|email|login|пароль|ключ|секрет|адрес|телефон)\b|סיסמ|אסימון|מפתח|כתובת|טלפון|תעודת|אשראי|חשבון",value,re.I):
+    # Versions such as "Windows 11" are part of a question. Longer numbers may be personal.
+    if re.search(r"\d{3,}|_|(?:\d\W*){7,}|\b(?:password|passwd|token|secret|credential|api|key|private|address|phone|email|login|пароль|ключ|секрет|адрес|телефон)\b|סיסמ|אסימון|מפתח|כתובת|טלפון|תעודת|אשראי|חשבון",value,re.I):
         return False
     return True
 
 
+# Searches by itself and is reached through the same account, so it needs no sign-in of its own.
+SECOND_SEARCH_MODEL="perplexity/sonar"
+
 def web_assist(req,value):
     """One documented provider search for a generic question. Only the question is sent, never the conversation. The answer is untrusted text."""
     if req.get("provider")!=3:return {}
-    text=cloud({k:req[k] for k in ("provider","model","apiKey","mode") if k in req}|dict(mode="task",_web_search=True,_usage_phase="web"),[
-        dict(role="system",content="Search the web once for the question. Report in at most 120 words the most direct way described by reliable sources, with exact menu names or shortcuts, and name the source site. If nothing relevant is found, answer only: none."),
-        dict(role="user",content=value)])
-    text=text.strip()[:1500]
-    return {} if len(text)<15 else dict(snippets=[text])
+    rules=("Search the web for the question. Answer in at most 120 words from reliable sources and name the source site. "
+           "For how to do something give the most direct way with exact menu names, shortcuts or commands. If nothing relevant is found, answer only: none.")
+    # A second search in the same task means that the first source was not enough, so it goes to the other one.
+    sources=[None,SECOND_SEARCH_MODEL]
+    if len(req.get("_advisor_queries",[]))>1:sources.reverse()
+    for source in sources:
+        try:
+            ask={k:req[k] for k in ("provider","model","apiKey","mode") if k in req}|dict(mode="task",_usage_phase="web")
+            ask.update(dict(model=source) if source else dict(_web_search=True))
+            text=cloud(ask,[dict(role="system",content=rules),dict(role="user",content=value)]).strip()[:1500]
+        except Exception as exc:
+            check_cancellation()
+            diagnostic("web_source_failed",source=source or "provider_search",type=type(exc).__name__)
+            continue
+        diagnostic("web_source",source=source or "provider_search",found=len(text)>=15)
+        if len(text)>=15:return dict(snippets=[text])
+    return {}
 
 
 @measured("advisor_search")
@@ -7920,6 +7936,23 @@ def same_start_time(first,second):
     """Two floating point conversions of one creation time can differ by a microsecond."""
     return type(first) is int and type(second) is int and abs(first-second)<=2
 
+def hosted_windows(pid):
+    """Top-level windows that Windows shows on behalf of a store app. They belong to a shared host process; only a child window carries the app's own process."""
+    import win32gui,win32process
+    found=[]
+    def child(hwnd,frame):
+        try:
+            if win32process.GetWindowThreadProcessId(hwnd)[1]==pid and frame not in found:found.append(frame)
+        except Exception:pass
+        return True
+    def top(hwnd,_):
+        try:
+            if win32gui.GetClassName(hwnd)=="ApplicationFrameWindow" and win32process.GetWindowThreadProcessId(hwnd)[1]!=pid:win32gui.EnumChildWindows(hwnd,child,hwnd)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(top,None)
+    return found
+
 def identity(pid):
     import psutil
     p=psutil.Process(pid)
@@ -8314,6 +8347,9 @@ def system_action(key,a,req=None):
                             except Exception:pass
                             return True
                         win32gui.EnumWindows(collect_win,None)
+                        if not visible:
+                            for hwnd in hosted_windows(pid):
+                                (visible if win32gui.IsWindowVisible(hwnd) else hidden).append(int(hwnd));unowned.insert(0,int(hwnd))
                         item["visible_windows"]=len(visible)
                         item["hidden_windows"]=len(hidden)
                         item["window_handles"]=unowned[:12]
@@ -8446,6 +8482,7 @@ def system_action(key,a,req=None):
             except Exception:pass
             return True
         win32gui.EnumWindows(collect,None)
+        candidates=hosted_windows(pid) or candidates
         handle=a.get("handle")
         if handle:
             if handle not in candidates:raise ValueError("Handle is not an unowned top-level window of the process")
@@ -8463,7 +8500,8 @@ def system_action(key,a,req=None):
             return dict(bound=False,reason="window_access_denied",pid=pid,started_us=a["started_us"],handle=int(hwnd),
                 title=win32gui.GetWindowText(hwnd)[:160],visible=bool(win32gui.IsWindowVisible(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
                 instruction="This program runs with higher privileges, so Windows does not let Yak control or close it. If the user asked to close it, report status incomplete: it is still open, and Yak can close it when Yak is started as administrator.")
-        if binding[1][0]!=pid or binding[1][1]!=host.process_stamp(pid):
+        owner=binding[3] if binding[3] and binding[3][0]==pid else binding[1]
+        if owner[0]!=pid or owner[1]!=host.process_stamp(pid):
             raise PermissionError("Process identity")
         token=bind_observation_window(binding,req,allow_hidden=True)
         req["_observed_windows"][token]["hidden"]=True
@@ -10443,8 +10481,12 @@ def guard_launch_target(req,hwnd,binding):
         if launch["requested_new"] and not launch["created"]:continue
         if launch.get("binding")==binding:return
         if launch.get("binding") and launch["binding"] in host.window_owner_chain(binding):return
+    # Once this task closed the window it had opened, the other windows of the program are free to use again.
+    import win32gui
+    closed={h:b for h,b in ((req or {}).get("_closed_window_bindings") or {}).items() if not win32gui.IsWindow(h)}
     relevant=[launch for launch in (req or {}).get("_launch_targets",[])
-              if launch_application_matches(launch["application"],hwnd,binding)]
+              if launch_application_matches(launch["application"],hwnd,binding)
+              and not (launch.get("binding") and closed.get(launch["binding"][0])==launch["binding"])]
     if relevant:
         raise NativeExecutionError("launch_target_mismatch","focus_prepare")
 
@@ -11424,7 +11466,7 @@ def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
             req["_window_inventory_refresh_used"]=True
         if snapshot is None:
             inventory=host.window_inventory(req)
-            if filter_pids:inventory=[row for row in inventory if row[1] in filter_pids]
+            if filter_pids:inventory=[row for row in inventory if row[1] in filter_pids or row[4][3] and row[4][3][0] in filter_pids]
             foreground=win32gui.GetForegroundWindow()
             inventory.sort(key=lambda row:row[0]!=foreground)
             evidence=[]
