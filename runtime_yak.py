@@ -9284,9 +9284,47 @@ def window_visible_on_desktop(hwnd):
     hr=ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),14,ctypes.byref(cloaked),ctypes.sizeof(cloaked))
     return hr!=0 or not cloaked.value
 
+def startup_window(hwnd):
+    """A splash screen has neither a title bar nor a resizable frame, and does not fill its monitor."""
+    import win32api,win32gui
+    style=win32gui.GetWindowLong(hwnd,-16)
+    if style&0xC00000==0xC00000 or style&0x40000:return False
+    monitor=win32api.GetMonitorInfo(win32api.MonitorFromWindow(hwnd,2))["Monitor"]
+    left,top,right,bottom=win32gui.GetWindowRect(hwnd)
+    return (right-left)*(bottom-top)<.8*(monitor[2]-monitor[0])*(monitor[3]-monitor[1])
+
+def startup_successor(launch):
+    """The only main window that the exact launched process created after its splash screen."""
+    import __main__ as host,win32gui,win32process
+    original=launch["binding"]
+    owner=original[3] or original[1]
+    found=[]
+    def collect(hwnd,_):
+        try:
+            if (hwnd in launch["before"] or hwnd==original[0] or win32gui.GetWindow(hwnd,4) or
+                    not window_visible_on_desktop(hwnd) or not win32gui.GetWindowText(hwnd) or
+                    win32process.GetWindowThreadProcessId(hwnd)[1]!=original[1][0] or startup_window(hwnd)):return True
+            binding=host.window_identity(hwnd)
+            if (binding[3] or binding[1])[:2]==owner[:2]:found.append(binding)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    return found[0] if len(found)==1 else None
+
+def follow_startup_window(req):
+    """Move a launch from its finished splash screen to the program's main window."""
+    import win32gui
+    for launch in (req or {}).get("_launch_targets",[]):
+        if not launch.get("startup") or win32gui.IsWindow(launch["binding"][0]) and win32gui.IsWindowVisible(launch["binding"][0]):continue
+        successor=startup_successor(launch)
+        if successor:
+            launch.update(binding=successor,startup=False)
+            diagnostic("startup_window_followed",identified=True)
+
 def guard_launch_target(req,hwnd,binding):
     """A different window of the launched app cannot stand in for its target."""
     import __main__ as host
+    follow_startup_window(req)
     for launch in (req or {}).get("_launch_targets",[]):
         if not launch_application_matches(launch["application"],hwnd,binding):continue
         if launch["requested_new"] and not launch["created"]:continue
@@ -9816,7 +9854,23 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 hwnd,pid,binding=selected
                 host.check_identity(binding)
                 created=hwnd not in before
-                launch.update(binding=binding,created=created)
+                launch.update(binding=binding,created=created,before=before,
+                              startup=created and startup_window(hwnd))
+                if launch["startup"]:
+                    # Wait for the main window; the splash screen disappears by itself.
+                    limit=time.monotonic()+25
+                    while launch["startup"] and time.monotonic()<limit:
+                        check_cancellation()
+                        time.sleep(.25)
+                        follow_startup_window(req)
+                    binding=launch["binding"]
+                    hwnd=binding[0]
+                    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+                    if launch["startup"]:info["startup_window"]=True
+                    try:host.check_identity(binding)
+                    except host.DesktopUnavailable:
+                        info.update(window_identified=False,identity_status="launched_unverified")
+                        return info
                 info["creation_verified"]=created
                 try:
                     foreground=(win32gui.GetForegroundWindow()==hwnd if a["new_window"] and not created

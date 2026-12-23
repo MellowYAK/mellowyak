@@ -1442,7 +1442,12 @@ def modal_blocker(req,binding,allow_hidden=False):
     import win32gui
     check_identity(binding,allow_hidden=allow_hidden)
     if win32gui.IsWindowEnabled(binding[0]):return None
-    popup=win32gui.GetLastActivePopup(binding[0])
+    # pywin32 does not expose GetLastActivePopup.
+    import ctypes
+    last_popup=ctypes.windll.user32.GetLastActivePopup
+    last_popup.argtypes=[ctypes.c_void_p]
+    last_popup.restype=ctypes.c_void_p
+    popup=last_popup(binding[0])
     candidates=owned_visible_windows(req,binding)
     match=next((row for row in candidates if row[0]==popup and win32gui.IsWindowEnabled(row[0])),None)
     check_identity(binding,allow_hidden=allow_hidden)
@@ -2313,6 +2318,7 @@ def completion_verification_type(verification):
 def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     launches=req.get("_launch_targets",[])
     if not launches:return True
+    rt.follow_startup_window(req)
     cited={str(e) for e in evidence}
     for launch in launches:
         binding=launch.get("binding")
@@ -4283,7 +4289,7 @@ def run_tools(req,choice):
             # Preparation that failed before any input has no unknown effect of its own,
             # even while an older task still has one. Recover instead of ending the task.
             preparation_failed=(isinstance(exc,rt.NativeExecutionError) and
-                getattr(exc,"stage",None)=="input_prepare" and getattr(exc,"input_not_started",False) is True)
+                getattr(exc,"stage",None) in ("input_prepare","focus_prepare") and getattr(exc,"input_not_started",False) is True)
             if result is None and (req.get("_shell_preflight_failed") or
                     (not rt.effect_access_allowed(name,call["arguments"]) and
                      not surface_preview_not_started and not preparation_failed)):

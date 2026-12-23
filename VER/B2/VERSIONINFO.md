@@ -275,3 +275,11 @@ A control action that fails while it is being prepared, before any input, now re
 Goal: finish the open, detect and close baseline. Source base: 9c1f2c2, alpha.180. Files: worker.py (tool failure handling), runtime_yak.py (control action preparation). Physical alpha.180 results: opening, the window list and closing with process confirmation passed. Closing to the background failed when the model invoked the close button of a window that was not in front: preparation was refused before input, but older unresolved records made the task end as unknown. The mixed-program test was not run because its operator stopped at that notice.
 
 Next action: in the built alpha.181, repeat the baseline and the mixed-program test (Calculator, Paint, VLC, PuTTYgen, System Information, Audacity).
+
+## Alpha.182 programs that start with a splash screen
+
+Opening a program that first shows a splash screen now waits for that exact process to show its main window and continues with it. A window blocked by a dialog can be inspected again, so Yak can name the blocking dialog. A target check that fails before any input returns to planning. Physical verification remains pending.
+
+Goal: open, detect and close any program. Source base: 5dbeb34, alpha.181. Files: runtime_yak.py (`startup_window`, `startup_successor`, `follow_startup_window`, app_open), worker.py (`modal_blocker`, launch evidence, tool failure handling). Physical alpha.181 results, one run each, compared with an independent process and window sampler: the open, close, background and full exit requests of the baseline passed; minimizing was correctly distinguished from closing; Calculator, Paint, VLC, PuTTYgen and System Information opened and closed. Audacity opened, but Yak stayed bound to its splash screen and did not confirm it. No approval dialog appeared.
+
+Limits: a small program window without a title bar or resizable frame is treated as a possible splash screen and delays the result by up to 25 seconds. Next action: in the built alpha.182, test Audacity and further kinds of programs.
