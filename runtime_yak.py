@@ -597,6 +597,7 @@ def method_title(req):
     if len(title)<4 or private_text(title):return None
     typed=" ".join(str(row.get(k,"")) for row in req.get("_steps_done") or [] for k in ("text","url"))
     import re
+    if re.search(r"\w\.[a-z]{2,}\b",title,re.I):return None
     private={w for w in re.findall(r"\w{4,}",typed.casefold())}-{"http","https","html"}
     return None if private&set(re.findall(r"\w{4,}",title.casefold())) else title
 
@@ -692,7 +693,7 @@ def db():
     CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,program TEXT NOT NULL DEFAULT '',title TEXT NOT NULL,body TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'active',replaces INTEGER,source TEXT NOT NULL,ok INTEGER NOT NULL DEFAULT 0,fail INTEGER NOT NULL DEFAULT 0,
         created REAL NOT NULL,updated REAL NOT NULL,used REAL,origin TEXT UNIQUE);
-    CREATE TABLE IF NOT EXISTS conversation_index(conversation TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',tags TEXT NOT NULL DEFAULT '',person TEXT NOT NULL DEFAULT '',updated REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS conversation_index(conversation TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',tags TEXT NOT NULL DEFAULT '',person TEXT NOT NULL DEFAULT '',updated REAL NOT NULL,summary TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS people(name TEXT PRIMARY KEY,main INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
     INSERT OR IGNORE INTO memory_cursor VALUES(1,0);
@@ -720,6 +721,8 @@ def db():
             c.execute("ALTER TABLE turns ADD COLUMN scope TEXT DEFAULT 'legacy'")
         if "person" not in {row[1] for row in c.execute("PRAGMA table_info(memory)")}:
             c.execute("ALTER TABLE memory ADD COLUMN person TEXT NOT NULL DEFAULT ''")
+        if "summary" not in {row[1] for row in c.execute("PRAGMA table_info(conversation_index)")}:
+            c.execute("ALTER TABLE conversation_index ADD COLUMN summary TEXT NOT NULL DEFAULT ''")
         for field,kind in (("task","TEXT"),("step","INTEGER"),("scope","TEXT")):
             if field not in columns:
                 c.execute(f"ALTER TABLE effects ADD COLUMN {field} {kind}")
@@ -1361,11 +1364,14 @@ def carry_over(c):
         c.execute("INSERT OR IGNORE INTO memory(kind,program,title,body,source,created,updated,origin) VALUES(?,?,?,?,?,?,?,?)",(kind,program,title,value,source,stamp,stamp,origin))
 
 def conversation_entry(req):
-    """Title and speaker of the current conversation. An empty speaker is the main person of this computer."""
+    """Title, summary and speaker of the current conversation. An empty speaker is the main person of this computer.
+    A new conversation is assumed to be with whoever spoke last, until someone says otherwise."""
     if "_conversation_entry" not in req:
         conv=conversation_id(req)
-        with db() as c:row=c.execute("SELECT title,person FROM conversation_index WHERE conversation=?",(conv,)).fetchone() if conv else None
-        req["_conversation_entry"]=dict(title=row[0],person=row[1]) if row else dict(title="",person="")
+        with db() as c:
+            row=c.execute("SELECT title,person,summary FROM conversation_index WHERE conversation=?",(conv,)).fetchone() if conv else None
+            last=None if row else c.execute("SELECT person FROM conversation_index ORDER BY updated DESC LIMIT 1").fetchone()
+        req["_conversation_entry"]=dict(title=row[0],person=row[1],summary=row[2]) if row else dict(title="",person=last[0] if last else "",summary="")
     return req["_conversation_entry"]
 
 def known_people(c):
@@ -1381,6 +1387,8 @@ def index_conversation(req):
     title=" ".join(str(chat.get("title") or "").split())[:80]
     tags=[" ".join(str(t).split())[:24] for t in chat.get("tags",[])[:4]] if isinstance(chat.get("tags"),list) else []
     if private_text(title+" "+" ".join(tags)):title,tags="",[]
+    summary=" ".join(str(chat.get("so_far") or "").split())[:320]
+    if private_text(summary):summary=""
     said=req.pop("_speaker_claim",None) or {}
     name=" ".join(str(said.get("name") or "").split())[:40]
     quote=spoken_quote(said.get("quote"),req.get("goal",""))
@@ -1392,9 +1400,10 @@ def index_conversation(req):
             # The first person who introduces themselves is the main person of this computer.
             c.execute("INSERT INTO people VALUES(?,?)",(name,0 if people else 1))
             entry["person"]=name if people else ""
-        c.execute("""INSERT INTO conversation_index VALUES(?,?,?,?,?) ON CONFLICT(conversation) DO UPDATE SET person=excluded.person,updated=excluded.updated,
+        c.execute("""INSERT INTO conversation_index(conversation,title,tags,person,updated,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(conversation) DO UPDATE SET person=excluded.person,updated=excluded.updated,
+            summary=CASE WHEN excluded.summary='' THEN summary ELSE excluded.summary END,
             title=CASE WHEN excluded.title='' THEN title ELSE excluded.title END,tags=CASE WHEN excluded.title='' THEN tags ELSE excluded.tags END""",
-            (conv,title,", ".join(t for t in tags if t),entry["person"],time.time()))
+            (conv,title,", ".join(t for t in tags if t),entry["person"],time.time(),summary))
 
 def recall_conversations(req,wanted):
     """Local lookup without a model. A search returns only titles, tags, methods and facts; one conversation opens as a bounded excerpt.
@@ -1495,9 +1504,18 @@ def mentioned_people(req,c,people):
     return found
 
 def recent_topics(req,c):
-    """Short titles of this person's latest conversations. The model can open one when the title is not enough."""
-    return [dict(id=r[0][:8],title=r[1],date=time.strftime("%Y-%m-%d",time.localtime(r[2]))) for r in
-            c.execute("SELECT conversation,title,updated FROM conversation_index WHERE person=? AND title!='' AND conversation!=? ORDER BY updated DESC LIMIT 3",(conversation_entry(req)["person"],conversation_id(req)))]
+    """This person's latest conversations: the newest with its short summary, older ones by title. The model can open one when that is not enough."""
+    rows=c.execute("SELECT conversation,title,updated,summary FROM conversation_index WHERE person=? AND title!='' AND conversation!=? ORDER BY updated DESC LIMIT 3",(conversation_entry(req)["person"],conversation_id(req) or "")).fetchall()
+    return [dict(id=r[0][:8],title=r[1],when=time.strftime("%Y-%m-%d %H:%M",time.localtime(r[2])))|(dict(summary=r[3][:220]) if i==0 and r[3] else {}) for i,r in enumerate(rows)]
+
+def with_labels(req,envelope):
+    """Speaker and conversation labels are part of the result format; as optional fields the model left them out."""
+    if not memory_enabled(req) or not envelope.endswith("}"):return envelope
+    return envelope[:-1]+',"speaker":{"name":"who says they are speaking","quote":"their exact words"} or null,"chat":{"title":"3-6 words on the topic","tags":["1-4 tags"],"so_far":"at most 40 words"}}'
+
+def label_reminder(req):
+    if not memory_enabled(req):return ""
+    return ' The final result always carries "speaker" (when the message itself says who is speaking, otherwise null; asking about someone is not introducing them) and "chat".'
 
 def search_rules(req):
     mode=req.get("searchMode","auto" if req.get("intentSearch") else "off")
@@ -1512,10 +1530,11 @@ def memory_rules(req):
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
-            ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it; after a yes send the same quote again.'
-            ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. "speaker":{"name":"","quote":"exact words"} when the speaker says who they are, with the spelling from known_people if listed; person_memory then belongs to someone else, so use the facts under that name in mentioned_people.'
+            ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
+            ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. Put the name of a speaker who says who they are in "speaker", not in "remember", with the spelling from known_people if listed; person_memory then belongs to someone else, so use the facts under that name in mentioned_people.'
             ' Each person has a separate profile, but people here may ask about each other: answer from mentioned_people, or return recall with that name for more. In a fact marked with person, "my" means that person.'
-            ' "chat":{"title":"3-6 words","tags":["up to 4"]} when conversation_title is missing or no longer fits.'
+            ' Keep conversation_title as the chat title while it fits. "so_far" carries conversation_so_far on: what the person wanted, what was agreed or done and what is still open; it replaces older messages later. Leave secrets, health and other sensitive matters out of title, tags and so_far.'
+            ' speaker is assumed to be whoever spoke last until the message says otherwise.'
             ' For earlier conversations, methods or facts that are not shown return {"recall":"search words"}; it lists titles and tags. Return {"open_conversation":"id"} only when a title is not enough.')
 
 def spoken_quote(quote,text):
@@ -1531,6 +1550,11 @@ def forget_dialogue(c,conv,body,title):
     # The exact words also leave every other conversation, so that a later search cannot bring them back.
     for ident,payload in c.execute("SELECT id,payload FROM agent_events WHERE kind='user' AND instr(payload,?)>0",(json.dumps(body,ensure_ascii=False)[1:-1],)).fetchall()+c.execute("SELECT id,payload FROM agent_events WHERE kind='user' AND instr(payload,?)>0",(json.dumps(body)[1:-1],)).fetchall():
         c.execute("UPDATE agent_events SET kind='user_forgotten' WHERE id=?",(ident,))
+    # Titles and summaries are written by the model, so the whole label goes when it may repeat the fact.
+    said={w for w in re.findall(r"\w{3,}",body.casefold())}
+    for ident,label in c.execute("SELECT conversation,title||' '||tags||' '||summary FROM conversation_index WHERE title!='' OR summary!=''").fetchall():
+        if ident==conv or len(said&set(re.findall(r"\w{3,}",label.casefold())))>=min(2,len(said)):
+            c.execute("UPDATE conversation_index SET title='',tags='',summary='' WHERE conversation=?",(ident,))
     words={w for w in re.findall(r"\w{4,}",body.casefold())}-set(re.findall(r"\w{4,}",title.casefold()))
     if not conv or not words:return
     rows=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal')",(conv,task_id)).fetchall()
@@ -1558,6 +1582,8 @@ def update_person_memory(req,acted=False):
                 continue
             if quote and item.get("sensitive") is True:
                 trace("memory_question",dict(quote=quote),True)
+                # Nothing about a sensitive matter stays in the labels before the person agrees.
+                c.execute("UPDATE conversation_index SET title='',tags='',summary='' WHERE conversation=?",(conv,))
                 ask=True
                 continue
             body=quote or consent
@@ -2075,7 +2101,7 @@ def session_context(req):
                     "dialogue_private":0,"dialogue_non_dialogue":0,"execution_included":0,
                     "execution_over_budget":0,"execution_truncated":0}
         with db() as c:
-            dialogue_rows=c.execute("SELECT id,turn,kind,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT 16",(conv,task_id)).fetchall()
+            dialogue_rows=c.execute("SELECT id,turn,kind,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT ?",(conv,task_id,10 if memory_enabled(req) and conversation_entry(req)["summary"] else 16)).fetchall()
         candidates=[]
         for event_id,turn,kind,payload in dialogue_rows:
             if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
@@ -3425,6 +3451,7 @@ def goal_context(req):
         try:
             entry=conversation_entry(req)
             if entry["title"]:packet["conversation_title"]=entry["title"]
+            if entry["summary"]:packet["conversation_so_far"]=entry["summary"]
             with db() as c:people=known_people(c)
             if people:
                 packet["speaker"]=entry["person"] or people.get("","")

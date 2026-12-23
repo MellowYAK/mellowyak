@@ -2113,6 +2113,19 @@ def locate_cited_control(verification,observations,last_action):
         if observation_reference_matches(cited,row):return row["id"]
     return None
 
+def verified_control_closure(observations,last_action,evidence):
+    """True when everything this task changed was closing tabs or similar items, and the host itself confirmed each one is gone."""
+    if str(last_action) not in [str(e) for e in evidence]:return False
+    closed=False
+    for row in observations:
+        if row["failed"] or rt.is_observation(row["tool"]) or row["tool"] in ("yak.window_focus","yak.window_present"):continue
+        if row["tool"]!="yak.control_action":return False
+        try:data=json.loads(row["result"])
+        except (ValueError,TypeError):return False
+        if not isinstance(data,dict) or data.get("verified") is not True or not data.get("closed") or data.get("not_closed"):return False
+        closed=True
+    return closed
+
 def verified_program_exit(observations,last_action):
     """True when the last action ended one exact process and that process is still gone."""
     row=next((o for o in observations if str(o["id"])==str(last_action)),None)
@@ -3708,7 +3721,7 @@ def run_tools(req,choice):
     if direct:
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
-    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close one tab in a browser, editor or file manager, select that tab's control, confirm from the window title that it is now the active tab, then send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. A message that only states something, greets, talks with you or asks what you remember is conversation, not a task: do not look at the screen for it and answer at once without calling a function. If neither this conversation nor memory holds what they ask about themselves, say so plainly; if they tell you a secret or a code, say that you do not keep it. For conversation use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.search_rules(req)+rt.memory_rules(req)
+    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close one tab in a browser, editor or file manager, select that tab's control, confirm from the window title that it is now the active tab, then send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. When a close result has verified true and an empty not_closed list, that result is the proof: cite it and finish without looking again. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+rt.with_labels(req,FINAL_RESULT_ENVELOPE)+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. A message that only states something, greets, talks with you or asks what you remember is conversation, not a task: do not look at the screen for it and answer at once without calling a function. If neither this conversation nor memory holds what they ask about themselves, say so plainly; if they tell you a secret or a code, say that you do not keep it. For conversation use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.search_rules(req)+rt.memory_rules(req)
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -3735,7 +3748,7 @@ def run_tools(req,choice):
         choice=agent_json(req,follow+" Choose one valid tool action or a supported final result. Continue until the entire original goal is verified.",
             dict(goal=goal,tool_contracts=contracts,route_hint=req.get("_route_hint"),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
-                 first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."),
+                 first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
         register_delivered_host_context(req,observations)
     forced=None
@@ -3860,6 +3873,12 @@ def run_tools(req,choice):
                         quote_ok=True
                         verification=dict(observation=str(last_action),typed_proof="program_exit")
                 candidate=req.get("_native_completion_candidate")
+                if complete and last_action and valid_evidence and verified_control_closure(observations,last_action,choice["evidence"]):
+                    # What is gone cannot be quoted from the screen; the host's own check of each closed item is the proof.
+                    quote_ok=True
+                    candidate=None
+                    req.pop("_native_completion_candidate",None)
+                    verification=dict(observation=str(last_action),typed_proof="control_closed")
                 fallback_candidate=None
                 # A native tool completion may cite a valid observation with an
                 # invalid citation. Assess the actual current surface against
