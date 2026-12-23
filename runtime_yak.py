@@ -86,6 +86,16 @@ import itertools
 import threading
 
 _span=contextvars.ContextVar("span",default=0)
+
+def installed_version():
+    """The version of this build, from the file that the build writes. A source checkout keeps it one folder higher."""
+    here=Path(__file__).resolve().parent
+    for file in (here/"VERSION.txt",here/"VERSION",here.parent/"VERSION"):
+        try:return file.read_text(encoding="utf-8").split()[0][:60]
+        except (OSError,IndexError,ValueError):continue
+    return "unknown"
+
+APP_VERSION=installed_version()
 _sequence=itertools.count(1)
 _request_tag=""
 _audio_tag=""
@@ -979,7 +989,7 @@ def diagnostic(event,_detail=None,**fields):
         if event=="error" and sys.exc_info()[2]:
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
-                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version="0.1.0-alpha.173",host_run=_request_tag,**fields)
+                 pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version=APP_VERSION,host_run=_request_tag,**fields)
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -1564,7 +1574,7 @@ def recall_conversations(req,wanted):
     with db() as c:
         labels={r[0]:r[1:] for r in c.execute("SELECT conversation,title,tags,person,updated FROM conversation_index")}
         people=known_people(c)
-        def whose(key):return {} if key==person else dict(person=people.get(key) or key or "main person")
+        def whose(key):return {} if key in (person,"*") else dict(person=people.get(key) or key or "main person")
         ident=wanted.get("open_conversation")
         if ident:
             if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{8,32}",ident):return dict(found=False)
@@ -1617,7 +1627,7 @@ def person_memory(req):
     started=time.monotonic()
     with db() as c:
         carry_over(c)
-        rows=c.execute("SELECT id,title,body,COALESCE(used,updated) FROM memory WHERE kind='person' AND status='active' AND person=?",(conversation_entry(req)["person"],)).fetchall()
+        rows=c.execute("SELECT id,title,body,COALESCE(used,updated) FROM memory WHERE kind='person' AND status='active' AND person IN (?,'*')",(conversation_entry(req)["person"],)).fetchall()
         query=recall_keys(req.get("goal",""))
         ranked=sorted(rows,key=lambda r:(len(query&recall_keys(r[1]+" "+r[2])),r[3]),reverse=True)
         chosen=[];size=0
@@ -1914,7 +1924,8 @@ def step_text(step):
 def person_key(c,name):
     """The key of a person by name. A new name is added; the first one ever named is the main person of this computer."""
     name=" ".join(str(name or "").split())[:40]
-    if not name:return ""
+    # "*" is general knowledge of this computer that belongs to nobody.
+    if name in ("","*"):return name
     people=known_people(c)
     for key,known in people.items():
         if known.casefold()==name.casefold():return key
@@ -2713,7 +2724,7 @@ def support_zip(conv,path):
         if not info["terminal"]:info.setdefault("signal","interrupted")
         elif info.get("route")=="answer" and not info["tools"]:info.setdefault("signal","answer_without_tool")
     with zipfile.ZipFile(path,"w",zipfile.ZIP_DEFLATED) as z:
-        z.writestr("summary.json",json.dumps(dict(schema=2,exporter="0.1.0-alpha.173",python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
+        z.writestr("summary.json",json.dumps(dict(schema=2,exporter=APP_VERSION,python=platform.python_version(),partial=partial,turns=list(summary.values())),indent=2))
         z.writestr("timeline.jsonl","".join(json.dumps(row)+"\n" for _,row in timeline))
         z.writestr("usage-summary.json",json.dumps(usage_summary(conv),indent=2))
     return str(path)
@@ -10854,7 +10865,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
         if len(registered)==1:
             launchers=[]
             for candidate in candidates:
-                if candidate["kind"]=="win32" and Path(candidate["path"]).parent.resolve()==system_dir and candidate["display_name"].casefold()==a["name"].casefold():
+                # Its file may have a shorter name than the application; it was found under the requested name.
+                if candidate["kind"]=="win32" and Path(candidate["path"]).parent.resolve()==system_dir:
                     launchers.append(candidate)
             if launchers:
                 # A named application has a registered activation identity.
@@ -13295,7 +13307,7 @@ def connection(entry,alias=""):
             raise ValueError("MCP")
         return reply.get("result",{}),sid
     init,sid=rpc("initialize",dict(protocolVersion="2025-06-18",capabilities={},
-                     clientInfo={"name":"HeyYak","version":"0.1.0-alpha.173"}))
+                     clientInfo={"name":"HeyYak","version":APP_VERSION}))
     if init.get("protocolVersion") not in {"2025-06-18","2025-03-26","2024-11-05"}:
         raise ValueError("MCP version")
     protocol=init["protocolVersion"]
@@ -13653,7 +13665,7 @@ def serve_api(port,connector=None):
             if method=="initialize":
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:version="2025-06-18"
-                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":"0.1.0-alpha.173"}}
+                result={"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":"HeyYak","version":APP_VERSION}}
             elif not connector and method.startswith("tasks/"):result=task_rpc(method,params)
             elif method=="ping":result={}
             elif method=="tools/list":result={"tools":[v for k,v in desktop_external_catalog().items() if not connector or k in scopes]}
@@ -13702,7 +13714,7 @@ def serve_api(port,connector=None):
                 self.respond(200,connector.metadata)
                 return
             if not self.authorized():self.respond(401);return
-            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":"0.1.0-alpha.173"})
+            if self.path=="/health":self.respond(200,{"service":"HeyYak","version":APP_VERSION})
             elif self.path=="/api/tools":self.respond(200,{"tools":list(desktop_external_catalog().values())})
             else:self.respond(405 if self.path=="/mcp" else 404)
         def do_POST(self):
@@ -13761,7 +13773,7 @@ def serve_stdio(desktop=False):
                 version=params.get("protocolVersion")
                 if version not in {"2024-11-05","2025-03-26","2025-06-18"}:
                     version="2025-06-18"
-                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version="0.1.0-alpha.173"))
+                result=dict(protocolVersion=version,capabilities={"tools":{}},serverInfo=dict(name="HeyYak",version=APP_VERSION))
                 initialized=True
                 ready=False
             elif method=="ping":
@@ -15609,7 +15621,7 @@ def cloud(req,messages,emit=None):
     if provider==3 and req.get("mode")=="task" and req.get("directVisualProfile") and planning_tools:
         # Each request selects one observed UI action. Keep action reasoning bounded.
         body["max_tokens"]=2048
-    if provider==3 and req.get("mode")=="task" and req.get("_primary_agent_execution") is True and openrouter_low_effort_supported(model):
+    if provider==3 and req.get("mode")=="task" and (req.get("_primary_agent_execution") is True or req.get("_usage_phase","chat")=="chat") and openrouter_low_effort_supported(model):
         body["reasoning"]={"effort":"low","exclude":True}
     if req.get("_web_search") and provider==3:
         body.pop("response_format",None)

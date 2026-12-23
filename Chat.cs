@@ -487,11 +487,12 @@ sealed partial class Yak {
         var cards=new StackPanel();right.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         MemoryScreen data=null;string group="all";bool filling=false;string launcher="";
         Func<string,string> nameOf=delegate(string key){
+            if(key=="*")return L("mem.general");
             foreach(var person in data.people)if(person.key==(key??""))return person.name;
             return String.IsNullOrEmpty(key)?L("mem.unnamed"):key;
         };
         Func<MemoryRow,bool> personal=delegate(MemoryRow row){return row.kind=="person" || row.kind=="matter";};
-        Func<MemoryRow,string> groupOf=delegate(MemoryRow row){return personal(row)?"person:"+(row.person??""):row.kind=="method" && String.IsNullOrEmpty(row.program)?"general":"program:"+(row.program??"").ToLowerInvariant();};
+        Func<MemoryRow,string> groupOf=delegate(MemoryRow row){return personal(row)?row.person=="*"?"general":"person:"+(row.person??""):row.kind=="method" && String.IsNullOrEmpty(row.program)?"general":"program:"+(row.program??"").ToLowerInvariant();};
         Func<string,string> programName=delegate(string program){return program.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?program.Substring(0,program.Length-4):program;};
         Action draw=null;Func<string,MemoryRow,string,string,string,Task> change=null;
         Action<StackPanel,MemoryRow> edit=delegate(StackPanel host,MemoryRow row){
@@ -501,7 +502,8 @@ sealed partial class Yak {
             var owner=new ComboBox {IsEditable=true,ToolTip=L("mem.owner_hint"),Margin=new Thickness(0,3,0,11),MinWidth=190,HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(7,4,7,4)};
             var keys=new List<string>();foreach(var person in data.people){keys.Add(person.key);owner.Items.Add(person.name);}
             if(!keys.Contains("")){keys.Insert(0,"");owner.Items.Insert(0,L("mem.unnamed"));}
-            string preset=row!=null?row.person??"":group.StartsWith("person:")?group.Substring(7):"";
+            keys.Add("*");owner.Items.Add(L("mem.general"));
+            string preset=row!=null?row.person??"":group.StartsWith("person:")?group.Substring(7):group=="general"?"*":"";
             owner.SelectedIndex=Math.Max(0,keys.IndexOf(preset));
             System.Windows.Automation.AutomationProperties.SetName(title,L("mem.topic"));System.Windows.Automation.AutomationProperties.SetName(body,L("mem.text"));System.Windows.Automation.AutomationProperties.SetName(owner,L("mem.owner"));
             host.Children.Add(new TextBlock {Text=L("mem.topic"),Foreground=Ink("#527481")});host.Children.Add(title);
@@ -510,7 +512,7 @@ sealed partial class Yak {
             var actions=Row();host.Children.Add(actions);
             actions.Children.Add(MemoryButton(L("ui.save"),"#008E83",async delegate {
                 if(title.Text.Trim()=="" || body.Text.Trim()==""){report.Text=L("mem.empty_fields");return;}
-                await change(row==null?"noteAdd":"noteEdit",row,title.Text,body.Text,owner.SelectedIndex>=0 && keys[owner.SelectedIndex]=="" && owner.Text==L("mem.unnamed")?"":owner.Text.Trim());
+                await change(row==null?"noteAdd":"noteEdit",row,title.Text,body.Text,owner.SelectedIndex>=0 && owner.Text==(string)owner.Items[owner.SelectedIndex] && (keys[owner.SelectedIndex]=="" && owner.Text==L("mem.unnamed") || keys[owner.SelectedIndex]=="*")?keys[owner.SelectedIndex]:owner.Text.Trim());
             }));
             actions.Children.Add(MemoryButton(L("mem.cancel"),"#527481",delegate {draw();}));
             title.Focus();
