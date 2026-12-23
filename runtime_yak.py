@@ -767,7 +767,7 @@ def step_start():
     _steps=dict(start=time.monotonic(),model=None,tool=None,rows=[],think=0.0,calls=0,last=time.monotonic(),repeats=0,story=[],server=[],current={})
 
 _STALL_EVENTS={"completion_rejected","repeat_guard","native_recovery","reference_recovery","verification_target_mismatch",
-               "dialog_closed_after_choice","pointer_interrupted","before_effect","window_returned","window_closed_after_input","launch_target_mismatch","observed_exit_reported"}
+               "dialog_closed_after_choice","pointer_interrupted","before_effect","window_returned","own_window_passthrough","address_evidence","window_closed_after_input","launch_target_mismatch","observed_exit_reported"}
 
 def step_server(event,fields):
     """Collect what the model server did for each call: who answered, the wait for the first token and the token counts."""
@@ -13218,8 +13218,70 @@ def canonical_tool_reference(name,catalog):
     return matches[0] if len(matches)==1 else None
 
 
-@measured("mcp")
+def own_window_passthrough(req,enabled):
+    """Yak's chat stays visible above the program. While Yak acts, its input and checks reach the program below."""
+    import win32gui,win32process
+    pid=req.get("host")
+    if type(pid) is not int or pid<=0:return
+    def apply(hwnd,_):
+        try:
+            if win32process.GetWindowThreadProcessId(hwnd)[1]!=pid or not win32gui.IsWindowVisible(hwnd):return True
+            style=win32gui.GetWindowLong(hwnd,-20)
+            if style&0x80000: # Only the layered chat and character window, never a dialog.
+                wanted=style|0x20 if enabled else style&~0x20
+                if wanted!=style:win32gui.SetWindowLong(hwnd,-20,wanted)
+        except Exception:pass
+        return True
+    try:win32gui.EnumWindows(apply,None)
+    except Exception as exc:diagnostic("own_window_passthrough",failed=True,type=type(exc).__name__)
+
+def ensure_front(name,args,req):
+    """Return the window that this task works on to the front without another model decision."""
+    import __main__ as host,win32gui
+    fronts=req.setdefault("_front_windows",set())
+    if name=="yak.window_focus" and type(args.get("handle")) is int:fronts.add(args["handle"])
+    token=args.get("target")
+    record=(req.get("_observed_windows") or {}).get(token) if isinstance(token,str) else None
+    binding=record.get("binding") if record else None
+    if not binding or record.get("hidden"):return
+    if name=="yak.window_present" and args.get("operation")!="minimize":fronts.add(binding[0])
+    if name not in ("yak.surface_observe","yak.surface_input","yak.control_action"):return
+    if name=="yak.surface_observe":
+        # A plain look never changes focus. Only a window that this task already opened or used returns.
+        launched={l["binding"][0] for l in req.get("_launch_targets",[]) if l.get("binding")}
+        if binding[0] not in fronts|launched:return
+    elif not developer_mode_active() and binding[0] not in fronts:return
+    fronts.add(binding[0])
+    foreground=win32gui.GetForegroundWindow()
+    if foreground==binding[0] or win32gui.IsIconic(binding[0]) or req.get("_front_returns",0)>=6:return
+    try:
+        # A menu or dialog of the same program belongs to the task and keeps the focus.
+        if foreground and (host.window_identity(foreground)[1][:2]==binding[1][:2] or
+                           binding in host.window_owner_chain(host.window_identity(foreground))):return
+    except Exception:pass
+    check_cancellation()
+    req["_front_returns"]=req.get("_front_returns",0)+1
+    try:returned=present_user_window(binding[0],binding)
+    except host.DesktopUnavailable:return
+    diagnostic("window_returned",attempt=req["_front_returns"],confirmed=returned)
+
 def mcp(req,method,params,emit,read,exit_selector=None):
+    name=params.get("name") if isinstance(params,dict) else None
+    if method!="call" or not local_desktop_tool(name):
+        return mcp_request(req,method,params,emit,read,exit_selector=exit_selector)
+    def ask():
+        # The person must be able to answer a question in Yak's own window.
+        own_window_passthrough(req,False)
+        try:return read()
+        finally:own_window_passthrough(req,True)
+    own_window_passthrough(req,True)
+    try:
+        ensure_front(name,params.get("arguments") or {},req)
+        return mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
+    finally:own_window_passthrough(req,False)
+
+@measured("mcp")
+def mcp_request(req,method,params,emit,read,exit_selector=None):
     recovery_reason=None
     recovery_effects=None
     if method=="call":req["_native_effect_started"]=False
@@ -14874,9 +14936,6 @@ def cloud(req,messages,emit=None):
                                                           parameters=entry["schema"]))
                        for wire,entry in planning_tools.items()]
         body.update(tool_choice="auto",parallel_tool_calls=False)
-        # The person waits for every step. Prefer the server that currently starts answering soonest;
-        # the others remain available as fallbacks.
-        body["provider"]={"sort":"latency"}
     schema=req.get("_selected_schema")
     if schema and not emit and action_record is None:
         # One already-selected tool. The provider has no direct execution channel.

@@ -379,3 +379,11 @@ Yak now treats every failure that happens before anything is sent to a program a
 Goal: a person who cannot use a mouse or keyboard is never locked by an earlier task, a moving popup or a lost focus. Source base: 1ffa250, alpha.193. Files: runtime_yak.py (before_effect, blocking_effect_scopes, surface, default_browser, open_app_url), worker.py (run_tools), Companion.cs, languages.txt. Observed alpha.193 failures: a key was refused after a capture without focus, then the task ended when other windows took the focus; a popup changed during a capture before a click, and an unknown result from an older task turned that into a full stop. Unknown results still block file, service and remote operations, and the current task. Nothing is replayed automatically.
 
 Limits: while Yak works, its chat may be behind the program that it controls. Next action: the owner asks for a website, then for a second request after a failed one; compare the timing report.
+
+## Alpha.195 visible chat and automatic return to the working window
+
+Yak's chat stays visible above the program that it controls. If another window comes forward during a task, Yak returns the needed window itself without another model call, and repeating that step no longer ends the task. A website is confirmed from the browser's address field when it is readable. The latency preference for model servers added in alpha.193 is removed because it raised the cost per call. Physical verification remains pending.
+
+Goal: consecutive requests work without the person bringing windows back. Source base: 43b105d, alpha.194. Files: runtime_yak.py (mcp, ensure_front, own_window_passthrough, cloud), worker.py (run_tools), Companion.cs. Physical alpha.194 results by the owner: a website opened and was confirmed in 24.4 s; replacing its tab stopped after 17.4 s because a second focus request was treated as a repeated action. Measured cost per model call: about USD 0.0004 before alpha.193 and USD 0.0047 after it.
+
+Limits: while an action runs, a mouse click on Yak's chat passes to the program below for that moment; the stop shortcut keeps working. Next action: a short physical test with a time limit, covering a website, a new tab with the earlier one closed, and one program opened and closed.

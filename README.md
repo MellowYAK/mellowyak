@@ -20,7 +20,9 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.194
+# Hey Yak · Windows companion · 0.1.0-alpha.195
+
+Yak's chat stays visible above the program that it controls. If another window comes forward during a task, Yak returns the needed window itself without another model call, and repeating that step no longer ends the task. A website is confirmed from the browser's address field when it is readable. The latency preference for model servers added in alpha.193 is removed because it raised the cost per call. Physical verification remains pending.
 
 Yak now treats every failure that happens before anything is sent to a program as a step that did not start: it looks again and continues, in any program. An unknown result of an earlier desktop task stays recorded but no longer locks a new request. Websites open in the browser that is open now, or in the browser that Windows uses for links. The timing summary also appears when a task stops. Physical verification remains pending.
 

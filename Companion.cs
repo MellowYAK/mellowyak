@@ -524,9 +524,9 @@ sealed partial class Yak : Window {
         if(reviewButton!=null)reviewButton.IsEnabled=child==null;
         if(detailsButton!=null)detailsButton.IsEnabled=child==null;
         if(desktopPresentation) {
-            bool review=next==Mood.Ask;
-            Topmost=review;
-            // Keep the conversation available while the worker operates.
+            // Keep the conversation visible while the worker operates. The worker lets
+            // its own input pass through this window for the moment of each action.
+            Topmost=true;
             card.Visibility=Visibility.Visible;
         }
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
@@ -817,6 +817,7 @@ sealed partial class Yak : Window {
         if(desktopPresentation){
             desktopPresentation=false;Topmost=true;card.Visibility=Visibility.Visible;
         }
+        AcceptPointer();
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}
         EndPlanning();HostLog("finish_"+next.ToString());
         if(approved && next!=Mood.Happy && mutationUncertain){reviewButton.Visibility=Visibility.Visible;message+=Environment.NewLine+L("ui.outcome_unknown_check_the_window_before_retrying");}
@@ -852,6 +853,17 @@ sealed partial class Yak : Window {
         var stream=p.StandardInput.BaseStream;
         await Task.Run(delegate { stream.Write(line,0,line.Length); stream.Flush(); });
         if(child==p)HostLog("frame_flushed");
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")]
+    static extern int WindowStyleBits(IntPtr window,int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongW")]
+    static extern int SetWindowStyleBits(IntPtr window,int index,int value);
+    void AcceptPointer(){
+        // A worker that was stopped during an action cannot restore this itself.
+        var handle=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if(handle==IntPtr.Zero)return;
+        int bits=WindowStyleBits(handle,-20);
+        if((bits&0x20)!=0)SetWindowStyleBits(handle,-20,bits&~0x20);
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr window);

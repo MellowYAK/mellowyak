@@ -2423,7 +2423,7 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
         if not (readiness.get("identity_stable") is True and readiness.get("visible") is True
                 and readiness.get("minimized") is False and readiness.get("observation_available") is True
                 and readiness.get("interaction_ready") is True):return False
-        if launch.get("url") and not (readiness["visual_ready"] and readiness["technical_ready"]
+        if launch.get("url") and not launch.get("address_match") and not (readiness["visual_ready"] and readiness["technical_ready"]
                 and readiness["title_host_match"] and readiness["identity_evidence"]=="structured_and_visual"):return False
         check=(closure_checks or {}).get(binding[0])
         closed=bool(check and check["action"]>launch.get("step",0) and
@@ -3921,7 +3921,7 @@ def run_tools(req,choice):
                 continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else choice["status"],evidence=choice["evidence"],verification=verification),True)
             if complete:
-                if any(l.get("url") for l in req.get("_launch_targets",[])):
+                if any(l.get("url") and not l.get("address_match") for l in req.get("_launch_targets",[])):
                     choice=dict(choice,text=choice["text"]+"\n"+rt.tr("agent.url_observation_limit"))
                 evidence_row=next((o for o in observations if o["id"]==str(verification.get("observation"))),None)
                 rt.diagnostic("completion_accepted",decision="accepted",
@@ -4024,7 +4024,7 @@ def run_tools(req,choice):
                 if binding and target and target!=binding:continue
                 readiness=launch_observation_evidence(req,launch,observations)
                 ready=(readiness.get("interaction_ready") is True and
-                       (not launch.get("url") or readiness["visual_ready"] and
+                       (not launch.get("url") or launch.get("address_match") or readiness["visual_ready"] and
                         readiness["technical_ready"] and readiness["title_host_match"]))
                 if ready:continue
                 if binding and not launch.get("_readiness_check_requested") and "yak.surface_observe" in catalog:
@@ -4191,6 +4191,10 @@ def run_tools(req,choice):
         repeated=(False if presentation_retry else bool(inventory_repeat) if name=="yak.list_windows" else
             ((fingerprint in seen or repeat_fingerprint in seen) and not observational) or (observational and fingerprint in read_history and fingerprint not in pending_checks) or (repeatable and req.get("_last_inspection")==fingerprint and fingerprint not in pending_checks))
         if scheduled_check is not None and observational:repeated=False
+        if repeated and name in ("yak.window_focus","yak.window_present") and req.get("_focus_repeats",0)<4:
+            # Bringing a window forward again is harmless, and another program may have covered it.
+            req["_focus_repeats"]=req.get("_focus_repeats",0)+1
+            repeated=False
         if repeated:
             cached=(next((o for o in reversed(observations) if o["id"]==
                 inventory_coverage["rows"].get(requested_offset,{}).get("observation",inventory_coverage["last_observation"])),None) if inventory_repeat else
@@ -5082,8 +5086,8 @@ def run_tools(req,choice):
                     if not binding or state.get("hwnd")!=binding[0] or state.get("pid")!=binding[1][0] or state.get("process_stamp")!=binding[1][1]:
                         raise ValueError("identity")
                     check_identity(binding)
-                    choice=dict(name="yak.window_focus")
-                    forced=dict(handle=binding[0],pid=binding[1][0],title=state["title"])
+                    choice=dict(name="yak.window_present")
+                    forced=dict(operation="restore",target=rt.bind_observation_window(binding,req))
                     continue
                 except (ValueError,KeyError,TypeError,DesktopUnavailable):
                     emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
