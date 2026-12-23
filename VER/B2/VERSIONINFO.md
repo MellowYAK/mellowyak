@@ -347,3 +347,11 @@ When Yak has itself confirmed that a program ended, its answer is accepted witho
 Goal: open, detect and close any program without leaving a person who cannot use a mouse or keyboard to finish the step. Source base: 49ebe69, alpha.189. Files: worker.py (`own_integrity`, `verified_program_exit`, window references), runtime_yak.py, languages.txt. Physical alpha.189 results, one run compared with an independent sampler: Audacity was closed with its process ended, but three correct answers were rejected for inexact quotes; Audacity opened with a correct report; the second close ended before any request because the window had been seen only in the process list.
 
 Limits: programs opened by an administrator Yak normally run as administrator too, and Yak disables its shell, terminal, browser tool, SSH and schedules in that mode. A Windows accessibility permission (uiAccess), which needs a trusted signature and an installed location, would avoid starting as administrator; it is not implemented and needs an owner decision. Next action: in the built alpha.190, repeat Audacity, then Steps Recorder with Yak started as administrator.
+
+## Alpha.191 observed results are not lost
+
+If Yak stops a task early although it already observed that the program it acted on has closed and its process has ended, it reports that result instead of a general failure. Physical verification remains pending.
+
+Goal: open, detect and close any program, and never leave the person without a usable answer. Source base: 15bbfef, alpha.190. File: worker.py (`observed_program_exit`, run_tools). Physical alpha.190 results, one run compared with an independent sampler: Audacity closed through its recovery dialog with a correct report, and opened with a correct report. The second close also ended the process, but Yak stopped with a general message.
+
+Next action: in the built alpha.191, repeat Audacity, then test opening a site and filling a form, including a verification control that the present person asks Yak to activate.

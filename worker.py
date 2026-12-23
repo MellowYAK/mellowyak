@@ -2115,6 +2115,20 @@ def verified_program_exit(observations,last_action):
         return type(data.get("started_us")) is int and not rt.same_start_time(started,data["started_us"])
     except Exception:return False
 
+def observed_program_exit(observations,last_action):
+    """True when the window used by the last action is gone and its exact process has ended."""
+    if not last_action:return False
+    if verified_program_exit(observations,last_action):return True
+    try:
+        action=next(o for o in observations if str(o["id"])==str(last_action))
+        hwnd=json.loads(action["result"]).get("hwnd")
+        for row in reversed(observations):
+            if row["failed"] or row["tool"]!="yak.window_status" or not str(row["id"]).isdigit() or int(row["id"])<=int(last_action):continue
+            state=json.loads(row["result"])
+            if state.get("hwnd")==hwnd:return bool(hwnd and state.get("state")=="absent" and state.get("process_state")=="exited")
+    except (StopIteration,ValueError,TypeError,AttributeError):pass
+    return False
+
 def launch_only_result(req,observations,evidence,closure_checks):
     """True when opening programs was the only action and the host verified each opened window."""
     acted={o["tool"] for o in observations if not o.get("host_context") and not rt.is_observation(o["tool"])}
@@ -3562,6 +3576,13 @@ def run_tools(req,choice):
     import hashlib
     seen=set()
     observations=[]
+    host_emit=globals()["emit"]
+    def emit(kind,*values,**details):
+        # A stop must not hide an effect that Yak already observed.
+        if kind=="blocked" and details.get("reason")=="execution_incomplete" and observed_program_exit(observations,req.get("_desktop_last_action")):
+            rt.diagnostic("observed_exit_reported",reason="execution_incomplete")
+            return host_emit("answer",rt.tr("agent.closure_process_exited"),reason="clarification")
+        return host_emit(kind,*values,**details)
     # Per-request execution evidence survives compacting the observation window.
     ledger=[]
     native_call_ids=set()
