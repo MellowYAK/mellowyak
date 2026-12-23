@@ -3435,7 +3435,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For a visual target supply visual_ref and its exact window coordinates.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
+ "surface_input":("system","Foreground only with current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -5464,7 +5464,11 @@ def input_surface(a,req):
                             raise NativeExecutionError("frame_changed","input_prepare")
         return info,binding
     target=req.get("_visual_targets",{}).get(ref)
-    if (not target or a["target"]!=target["target"] or a["frame"]!=target.get("frame") or
+    if not target:
+        error=NativeExecutionError("visual_ref_unknown","pre_dispatch")
+        error.input_not_started=True
+        raise error
+    if (a["target"]!=target["target"] or a["frame"]!=target.get("frame") or
         a.get("coordinate_space","window") not in ("window","image") or
         a.get("operation") not in ("move","hover","click","double","double_primary","right","middle","primary","secondary") or
         (a.get("x"),a.get("y"))!=(target["x"],target["y"])):

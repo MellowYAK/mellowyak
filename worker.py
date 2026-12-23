@@ -3022,6 +3022,14 @@ def observation_recovery(name,args,req,error):
                     next_observation=dict(name="yak.target_window_observe",arguments={"target":args["target"]}),
                     instruction="Inspect the original window and any independently observed blocking or owned windows. Ownership does not authorize input. Do not replay the rejected input.")
     if (name=="yak.surface_input" and not req.get("_physical_input_started") and
+        getattr(error,"category",None)=="visual_ref_unknown" and
+        getattr(error,"stage",None)=="pre_dispatch" and
+        getattr(error,"input_not_started",False) is True and
+        str(args.get("target","")).startswith("window:")):
+        return dict(status="visual_ref_unknown",dispatch_attempted=False,
+                    next_observation=dict(name="yak.surface_observe",arguments={"target":args["target"]}),
+                    instruction="The visual_ref is unknown or expired. Do not replay the rejected input or reuse the old reference. Observe the same window again and choose a fresh target from the returned frame, or supply direct current-frame coordinates without visual_ref.")
+    if (name=="yak.surface_input" and not req.get("_physical_input_started") and
         getattr(error,"category",None)=="frame_changed" and
         getattr(error,"stage",None) in ("input_prepare","native_preview") and
         str(args.get("target","")).startswith("window:")):
@@ -3931,6 +3939,12 @@ def run_tools(req,choice):
             surface_preview_not_started=(name=="yak.surface_input" and not req.get("_physical_input_started")
                 and isinstance(exc,rt.NativeExecutionError) and getattr(exc,"category",None)=="frame_changed"
                 and getattr(exc,"stage",None)=="input_prepare"
+                and getattr(exc,"input_not_started",False) is True)
+            surface_preview_not_started=surface_preview_not_started or (
+                name=="yak.surface_input" and not req.get("_physical_input_started")
+                and isinstance(exc,rt.NativeExecutionError)
+                and getattr(exc,"category",None)=="visual_ref_unknown"
+                and getattr(exc,"stage",None)=="pre_dispatch"
                 and getattr(exc,"input_not_started",False) is True)
             if result is None and (req.get("_shell_preflight_failed") or
                     (not rt.effect_access_allowed(name,call["arguments"]) and not surface_preview_not_started)):
