@@ -19,6 +19,12 @@ sealed partial class Yak : Window {
     static int language;
     static readonly System.Collections.Generic.Dictionary<string,string> labels=new System.Collections.Generic.Dictionary<string,string>();
     static string L(string key) { string value; return labels.TryGetValue(key,out value)?value:"["+key+"]"; }
+    // Built in from the VERSION file, so the display always matches the build.
+    static readonly string appVersion=ReadVersion();
+    static string ReadVersion(){
+        using(var stream=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("VERSION"))
+        using(var reader=new StreamReader(stream))return reader.ReadToEnd().Trim();
+    }
     static Yak() {
         try {
             var prefs=File.ReadAllLines(prefsFile);
@@ -624,7 +630,10 @@ sealed partial class Yak : Window {
         card.MouseMove+=delegate {MarkActive();};
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
         var head=Row();top.Children.Add(head);
-        head.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49"),Width=166,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)});
+        var heading=new StackPanel {Width=166,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};
+        heading.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49")});
+        heading.Children.Add(new TextBlock {Text=appVersion,FontSize=11,Foreground=Ink("#175451"),FlowDirection=FlowDirection.LeftToRight});
+        head.Children.Add(heading);
         toolsButton=Add(head,L("desktop.tools"),delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});
         Icon(toolsButton,"glyph.tools","issue.activity");
         Icon(Add(head,L("ui.history"),Archive),"glyph.history","ui.history");
@@ -696,7 +705,7 @@ sealed partial class Yak : Window {
         clock.Tick+=delegate { Draw(); };
         SystemParameters.StaticPropertyChanged+=MotionChanged;
         deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); if(cancelPending)timeoutPending=true; StopWithReason(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
-        tray.Text=Title; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
+        tray.Text=Title+" "+appVersion; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;
         tray.DoubleClick+=delegate { Open(); };
         tray.ContextMenu=new Forms.ContextMenu(new[]{
             new Forms.MenuItem(L("app.name"),delegate { Open(); }),

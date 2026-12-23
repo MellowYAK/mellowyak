@@ -951,6 +951,8 @@ Developer Mode can be kept on for all sessions in Settings. It is off on a new i
 
 Only one Yak runs at a time. Opening it again brings the running one forward.
 
+The version number appears under the name in the main window and when pointing at the tray icon.
+
 Chat without window sends text and optional recent dialogue to the selected model without UI Automation or a screenshot. If the private environment is absent, choose an existing trusted python.exe in Settings. This choice is saved in AppData only. UI Automation and vision still need their listed dependencies. The standard setup command requires a Python launcher that resolves -3.12.
 
 Run [Update.cmd](tools/YakCompiler/Update.cmd) from a downloaded copy to refresh the external compiler in `D:\YAKCOMPILER\HEYYAK`. The updater clones main, backs up compiler files, preserves output preferences and leaves Builds intact. Open Start.cmd in that directory. Press Enter twice for local ZIP and folder with the default settings. Publishing is a separate explicit choice. See [compiler instructions](tools/YakCompiler/README.md).

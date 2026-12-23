@@ -1258,3 +1258,7 @@ The owner can keep Developer Mode on for all sessions. The scope option is prese
 ## Alpha.173 single running instance
 
 Only one Yak runs per signed-in user session, regardless of folder, build or portable wrapper. A repeated launch brings the running Yak forward and exits. A launch made while the earlier Yak is closing waits up to three seconds and then starts. Builds made before this change do not hold the lock and must be closed once. File: Companion.cs.
+
+## Alpha.173 visible version number
+
+The main window header and the notification-area tooltip show the version. The build embeds the VERSION file, so both follow it without a second value to maintain. Files: Companion.cs, build.cmd. Physical verification remains pending.
