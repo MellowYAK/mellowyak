@@ -1332,3 +1332,11 @@ Opening a program that first shows a splash screen now waits for that exact proc
 Goal: open, detect and close any program. Source base: 5dbeb34, alpha.181. Files: runtime_yak.py (`startup_window`, `startup_successor`, `follow_startup_window`, app_open), worker.py (`modal_blocker`, launch evidence, tool failure handling). Physical alpha.181 results, one run each, compared with an independent process and window sampler: the open, close, background and full exit requests of the baseline passed; minimizing was correctly distinguished from closing; Calculator, Paint, VLC, PuTTYgen and System Information opened and closed. Audacity opened, but Yak stayed bound to its splash screen and did not confirm it. No approval dialog appeared.
 
 Limits: a small program window without a title bar or resizable frame is treated as a possible splash screen and delays the result by up to 25 seconds. Next action: in the built alpha.182, test Audacity and further kinds of programs.
+
+## Alpha.183 dialogs in the way of closing a program
+
+Yak no longer closes a window from under a dialog, which could leave a program running without any window. It reads the dialog, uses only a choice that changes nothing, such as Skip or Close, and then closes the window. It does not install, delete or discard anything, and asks the user about saving work. When a program that the user asked to end has no window left, Yak can stop that exact process, with the usual approval outside Developer Mode. Physical verification remains pending.
+
+Goal: open, detect and close any program, including one that shows dialogs. Source base: 501eea7, alpha.182. Files: runtime_yak.py (window_close, graceful exit result, tool descriptions), worker.py (dialog recovery, repeated close, available tools). Physical alpha.182 results: Audacity opened and was confirmed after its splash screen in 12 seconds. The owner's close request removed its main window while two dialogs were open; the process stayed alive without a window. Yak reported that correctly, but only after 34 seconds spent on repeated checks and helper windows.
+
+Limits: recognizing a neutral choice depends on the model reading the dialog. Next action: in the built alpha.183, open and close Audacity with its dialogs showing.

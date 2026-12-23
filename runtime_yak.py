@@ -1723,7 +1723,7 @@ def support_zip(conv,path):
     technical.update("observation_id image_count image_width image_height control_count".split())
     flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
     allowed.update("verification_consumed verification_structure_invalid verification_target_mismatch".split())
-    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close launch_already_attempted unexpected_window_disappearance".split())
+    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close window_blocked_by_dialog launch_already_attempted unexpected_window_disappearance".split())
     technical.update("action_observation_id".split())
     technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
@@ -3928,7 +3928,7 @@ NATIVE={
  "saved_app":("system","Open, restart if stopped, or close one remembered desktop app or local service. Use memory id and action open or close.","id*:i action*"),
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
- "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
+ "process_stop":("destructive","Forcibly stop precisely the reviewed user process using PID and creation time in microseconds. Unsaved work can be lost: use it only when the user asked to end the program and an ordinary close or exit is unavailable, never to bypass a save question. Verify exit.","pid*:i started_us*:i port:i"),
  "application_graceful_exit":("destructive","Request graceful exit of one exact original application process. Use pid and started_us from process_list. The executor may select up to two observed menu expansions and one explicit graceful exit command. It never terminates the process forcibly or dismisses dialogs. Verify the original process exited; process exit is distinct from closing one window.","pid*:i started_us*:i"),
  "process_close":("destructive","Request graceful close of exactly one reviewed process that has a visible unowned top-level window, using PID and creation time in microseconds. For a hidden or notification-area process use window_bind and control_action instead. No forced termination. Verify process exit, not only a window disappearance.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
@@ -3939,7 +3939,7 @@ NATIVE={
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action; the target does not authorize input.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an observed window using its handle and PID; the schema fields are handle and pid, and no target token is accepted. The runtime resolves its title. A dispatched focus change requires the requested foreground state to be observed.","handle*:i pid*:i title"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation"),
- "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. Verify the original window is absent.","handle*:i pid*:i title"),
+ "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. A window held by a modal dialog is not closed; its dialog is returned to handle first. Verify the original window is absent.","handle*:i pid*:i title"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown, and process_state exited, alive or unknown for the program behind it. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -7617,6 +7617,15 @@ def system_action(key,a,req=None):
             raise ValueError("Changed window")
         if exit_coordinated_target(req,binding[1][0],h):
             raise NativeActionRejected("window_close_ineffective")
+        if not win32gui.IsWindowEnabled(h):
+            # A modal dialog holds this window. Closing it from under the dialog can
+            # leave the program running without any window, so handle the dialog first.
+            try:popup=host.modal_blocker(req,binding)
+            except (ValueError,NativeExecutionError):popup=None
+            if popup:
+                exc=NativeActionRejected("window_blocked_by_dialog")
+                exc.reference_binding=popup[4]
+                raise exc
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         record=((req or {}).get("_exit_windows") or {}).get(h)
         retained="ineffective" in (record or {})
@@ -9415,7 +9424,8 @@ def application_graceful_exit(a,req,selector,authorization):
             gate()
             revealed=reveal_main_window(pid)
             audit("graceful_exit_window_revealed",revealed=revealed is not None)
-            if revealed is None:return outcome("window_unavailable")
+            if revealed is None:
+                return dict(outcome("window_unavailable"),instruction="This program has no main window through which it can exit. Do not search its helper windows. If the user asked to end the program itself, use process_stop for this exact pid and started_us; otherwise report that it is still running.")
             for _ in range(20):
                 gate()
                 if win32gui.IsWindowVisible(revealed):break

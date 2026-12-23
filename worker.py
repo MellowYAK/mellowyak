@@ -2421,7 +2421,7 @@ def closure_guidance(closure_checks,observations):
                  o.get("closure_handle") in closure_checks and not o["failed"])
         return ("The window is no longer shown and its program is still running; do not repeat the observation. If the user asked to close only the window or to keep the program running, report completion now with evidence "+
                 json.dumps([row["id"]])+" and verification "+json.dumps(dict(observation=row["id"],excerpt='"process_state": "alive"'))+
-                ". If the user asked to end the program, use application_graceful_exit for that exact process.")
+                ". If the user asked to end the program, use application_graceful_exit once for that exact process; if it reports window_unavailable, use process_stop for the same process.")
     ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
          o.get("closure_handle") in closure_checks and not o["failed"]]
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
@@ -3177,6 +3177,18 @@ def observation_recovery(name,args,req,error):
                          "find its currently observed parent, request a new authorized expansion if needed, and observe again. "
                          "Select the intended control only from the new observation and request fresh authorization. "
                          "Do not replay the old reference or use its previous coordinates. If the parent cannot be confirmed, report the limitation."))
+    if category=="window_blocked_by_dialog":
+        target=None
+        try:
+            check_identity(error.reference_binding)
+            target=rt.bind_observation_window(error.reference_binding,req)
+        except (AttributeError,DesktopUnavailable):pass
+        return dict(status=category,dispatch_attempted=False,
+            next_observation=dict(name="yak.control_list",arguments={"target":target,"limit":40}) if target
+                else dict(name="yak.list_windows",arguments={}),
+            instruction=("The window was not closed because a dialog is in front of it. Read the dialog, then use the choice that changes nothing: Skip, Later, Not now, Close or OK on information. "
+                "Never choose to install, update, delete, discard, recover, buy or accept terms. If it asks about saving or losing work, or no neutral choice exists, stop and ask the user, quoting its choices. "
+                "If a control does not respond, observe the dialog with surface_observe and click it. Another dialog can follow. When none remains, request the same window close again."))
     if category=="window_close_ineffective":
         target=restored_exit_target(req,handle=args.get("handle"),pid=args.get("pid"))
         return dict(status=category,dispatch_attempted=False,
@@ -3511,7 +3523,7 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","list_windows","target_window_observe",
-                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","window_bind")}
+                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_stop","window_bind")}
         published_auth={name for name,item in catalog.items()
                         if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
                         item[2] in getattr(item[1],"published_tools",set())}
@@ -3519,11 +3531,11 @@ def run_tools(req,choice):
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","list_windows","target_window_observe","window_present",
-               "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","window_bind") if direct else
+               "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_stop","window_bind") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_read","app_find","app_open",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
-              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","window_bind","application_graceful_exit"))
+              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","process_stop","window_bind","application_graceful_exit"))
         published_remote=[name for name,item in catalog.items()
                           if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
                           item[2] in getattr(item[1],"published_tools",set())]
@@ -4248,13 +4260,19 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","window_blocked_by_dialog","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
+                if exc.category=="window_blocked_by_dialog":
+                    # Nothing was dispatched, so the same close is allowed after the dialog is handled.
+                    blocked_closes=req["_blocked_closes"]=req.get("_blocked_closes",0)+1
+                    if blocked_closes<=5:
+                        seen.discard(fingerprint)
+                        seen.discard(repeat_fingerprint)
                 if (req.get("_presentation_reference_recovery") and name=="yak.window_present" and
                     getattr(exc,"category",None)=="observation_changed"):
                     recover_expired_presentation_reference(req,call["arguments"],recovery)
@@ -4569,7 +4587,7 @@ def run_tools(req,choice):
                         + (" The exact original process was verified still running." if process_state=="alive" else
                            " The exact original process was verified exited; application exit is not confirmed." if process_state=="exited" else
                            " The exact original process state is unknown.")
-                        + (" A verified owned blocking dialog remains; do not dismiss it without the user's direction."
+                        + (" A verified owned blocking dialog remains. Read it; only a choice that changes nothing may be used, and a question about saving work belongs to the user."
                            if isinstance(blocking,dict) and blocking.get("verified") is True else "")
                         + " Do not repeat the close operation."
                     )
