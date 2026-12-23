@@ -555,3 +555,7 @@ Physical verification pending.
 ## Alpha.232 instant commands corrected, and waiting for the person
 
 Physical result of alpha.231: the first two short commands were recognised, but the direct route failed before sending anything, once on a duplicate argument name and once because Yak itself was in front; both continued with the model as designed and finished. Source base: alpha.231. File: runtime_yak.py. Both causes are corrected. Zoom in and out are direct commands now, with plus and minus as supported keys. When the person uses the mouse or keyboard during a task, Yak waits until they have paused for 1.5 seconds, for 30 seconds at most, and then looks again; its own input is marked as injected and does not count. Physical verification pending.
+
+## Alpha.233 faster direct commands
+
+Physical results of alpha.232: opening WinRAR took 3.1 seconds without a model (alpha.231 with the model: 10.6 seconds, 3 calls). "Scroll down" took 5.3 seconds without a model (with the model: 13.2 seconds, 3 calls) and was reported as unchanged; the comparison used a picture so small that a list moving by whole rows could look the same. Source base: alpha.232. File: runtime_yak.py. The pictures are compared at full size, the control list and the second picture that only a model needs are skipped, and the pointer goes directly to its place. Physical verification pending.

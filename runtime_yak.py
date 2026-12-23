@@ -841,7 +841,7 @@ def instant_view(hwnd,rect,req):
     try:
         for _,box in foreground_capture_regions(hwnd,rect,req):draw.rectangle([box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]],fill=0)
     except Exception:pass
-    return picture.resize((192,144)).tobytes(),win32gui.GetForegroundWindow(),bool(win32gui.IsIconic(hwnd)),win32gui.GetWindowText(hwnd)
+    return picture,win32gui.GetForegroundWindow(),bool(win32gui.IsIconic(hwnd)),win32gui.GetWindowText(hwnd)
 
 def instant_command(source,emit,read):
     """Carry out a short known command without a model. False means that nothing was sent and the model should take the request."""
@@ -854,7 +854,7 @@ def instant_command(source,emit,read):
     import win32gui,win32process,win32api,ctypes
     import __main__ as host
     # Work on a copy, so that a request that goes on to the model starts clean.
-    req=dict(source);req["_agent_execution"]=True;req["_is_instant"]=True;kind=plan["kind"];times={}
+    req=dict(source);req["_agent_execution"]=True;req["_is_instant"]=True;req["directVisualProfile"]=False;kind=plan["kind"];times={}
     def call(tool,**arguments):return json.loads(mcp(req,"call",{"name":"yak."+tool,"arguments":arguments},emit,read))
     def mark(name):times[name]=round((time.monotonic()-began)*1000)
     sent=False
@@ -887,7 +887,7 @@ def instant_command(source,emit,read):
         seen=call("surface_observe",target=target);mark("look")
         frame=dict(target=target,frame=seen["frame"]);rect=seen["rect"];middle=dict(x=(rect[2]-rect[0])//2,y=(rect[3]-rect[1])//2)
         before=instant_view(handle,rect,req);clip=ctypes.windll.user32.GetClipboardSequenceNumber()
-        if kind=="scroll":actions=[dict(operation="scroll",ticks=max(-10,min(10,plan["ticks"]-done)) if plan["ticks"]>0 else max(-10,plan["ticks"]-done),**middle) for done in range(0,plan["ticks"],10 if plan["ticks"]>0 else -10)][:8]
+        if kind=="scroll":actions=[dict(operation="scroll",ticks=max(-10,min(10,plan["ticks"]-done)) if plan["ticks"]>0 else max(-10,plan["ticks"]-done),duration_ms=0,scroll_interval_ms=10,**middle) for done in range(0,plan["ticks"],10 if plan["ticks"]>0 else -10)][:8]
         elif kind=="pointer":
             x,y=win32api.GetCursorPos()
             if win32gui.GetAncestor(win32gui.WindowFromPoint((x,y)),2)!=handle:return False
@@ -906,7 +906,9 @@ def instant_command(source,emit,read):
             if not win32gui.IsWindow(handle):return True
             now=instant_view(handle,rect,req)
             if now[1:]!=before[1:]:return True
-            return sum(abs(a-b)>10 for a,b in zip(now[0],before[0]))>60
+            # Compared at full size: a list that moves by whole rows looks the same in a small copy. A blinking caret stays below the limit.
+            from PIL import ImageChops
+            return now[0].size!=before[0].size or sum(ImageChops.difference(now[0],before[0]).histogram()[25:])>250
         good=False;until=time.monotonic()+1.5
         while not good and time.monotonic()<until:
             check_cancellation();good=changed()
