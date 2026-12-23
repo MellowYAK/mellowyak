@@ -5566,8 +5566,13 @@ def desktop_click(a,req,dispatch_gate=None):
     send([mouse(down),mouse(up)])
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
+    try:observation=bind_observation_window(target["binding"],req)
+    except host.DesktopUnavailable:
+        disappeared=vanished_window(target["binding"],req,host,win32gui)
+        if disappeared:return disappeared
+        raise
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
-                hwnd=target["binding"][0],observation_target=bind_observation_window(target["binding"],req),requires_inspection=True)
+                hwnd=target["binding"][0],observation_target=observation,requires_inspection=True)
 
 def click_observed_control(item,binding,req,dispatch_gate=None):
     # Bind the UIA control to the existing physical pointer dispatcher.
@@ -7026,6 +7031,10 @@ def native_files(key,a):
     return dict(fingerprint(p),sha256=file_digest(p))
 
 
+def same_start_time(first,second):
+    """Two floating point conversions of one creation time can differ by a microsecond."""
+    return type(first) is int and type(second) is int and abs(first-second)<=2
+
 def identity(pid):
     import psutil
     p=psutil.Process(pid)
@@ -7152,7 +7161,7 @@ def post_close_evidence(binding,record,req=None,observed_absent=None):
     state,started=probe_process()
     evidence["process_started_us"]=started
     expected=(record or {}).get("started_us")
-    if state in ("alive","exited") and expected is not None and started!=expected:
+    if state in ("alive","exited") and expected is not None and not same_start_time(started,expected):
         state="identity_changed"
     if state=="alive":
         evidence["exact_process"]=True
@@ -7686,8 +7695,9 @@ def system_action(key,a,req=None):
                             closed_started=round((created_100ns/10000000.0-11644473600.0)*1000000)
                         else:closed_started=None
                     except Exception:closed_started=None
-                    if closed_started!=record.get("started_us"):
+                    if not same_start_time(closed_started,record.get("started_us")):
                         return dict(closed=False,pending=True)
+                    closed_started=record["started_us"]
                     wait_result = win32event.WaitForSingleObject(handle, 0)
                     deadline = time.monotonic() + 8
                     while (
@@ -7943,6 +7953,15 @@ def record_disappeared_window(binding,req,host,win32gui):
     req.setdefault("_closed_window_bindings",{})[binding[0]]=binding
     return dict(dispatched=True,target_destroyed=True,hwnd=binding[0],
                 requires_inspection=True,status="target_disappeared")
+
+def vanished_window(binding,req,host,win32gui):
+    """After dispatched input, tell a window that is just closing from a changed one."""
+    for _ in range(10):
+        check_cancellation()
+        disappeared=record_disappeared_window(binding,req,host,win32gui)
+        if disappeared:return disappeared
+        time.sleep(.1)
+    return None
 
 def post_action_window(binding,req,host,win32gui):
     """Check the original window after dispatch without authorizing further input."""
@@ -8759,7 +8778,11 @@ def ui_action(key,a,req):
         disappeared=post_action_window(binding,req,host,win32gui)
         if disappeared:return disappeared
         if op=="invoke":
-            after=inspect()[1]
+            try:after=inspect()[1]
+            except host.DesktopUnavailable:
+                disappeared=vanished_window(binding,req,host,win32gui)
+                if disappeared:return disappeared
+                raise
             before_state,after_state=state_digest(rows),state_digest(after)
             if before_state!=after_state:
                 old={r["ref"]:(r["value"],r["focused"]) for r in rows}
@@ -9407,7 +9430,7 @@ def application_graceful_exit(a,req,selector,authorization):
         if not get_times(wintypes.HANDLE(int(handle)),*(ctypes.byref(t) for t in times)):
             return outcome("identity_unavailable")
         created=(times[0].dwHighDateTime<<32)|times[0].dwLowDateTime
-        if round((created/10000000.0-11644473600.0)*1000000)!=started:
+        if not same_start_time(round((created/10000000.0-11644473600.0)*1000000),started):
             return outcome("identity_mismatch")
         windows=[]
         def collect(hwnd,_):
@@ -9444,7 +9467,7 @@ def application_graceful_exit(a,req,selector,authorization):
         gate()
         host.check_identity(binding)
         if not win32gui.IsWindowEnabled(binding[0]) or host.modal_blocker(req,binding):
-            return outcome("unexpected_dialog")
+            return dict(outcome("unexpected_dialog"),instruction="A dialog of this program is open. Request window_close for its main window handle "+str(int(binding[0]))+"; the result names the dialog to handle first. Do not use process_stop.")
         if win32gui.GetForegroundWindow()!=binding[0]:
             audit("graceful_exit_activation_started",expected=dict(hwnd=binding[0],pid=pid,process_stamp=binding[1][1]))
             gate()

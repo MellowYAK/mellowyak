@@ -291,3 +291,11 @@ Yak no longer closes a window from under a dialog, which could leave a program r
 Goal: open, detect and close any program, including one that shows dialogs. Source base: 501eea7, alpha.182. Files: runtime_yak.py (window_close, graceful exit result, tool descriptions), worker.py (dialog recovery, repeated close, available tools). Physical alpha.182 results: Audacity opened and was confirmed after its splash screen in 12 seconds. The owner's close request removed its main window while two dialogs were open; the process stayed alive without a window. Yak reported that correctly, but only after 34 seconds spent on repeated checks and helper windows.
 
 Limits: recognizing a neutral choice depends on the model reading the dialog. Next action: in the built alpha.183, open and close Audacity with its dialogs showing.
+
+## Alpha.184 reliable program exit and closing dialogs
+
+An ordinary program exit no longer fails because two readings of the same process start time differ by a microsecond. A window that closes just after its button is used is reported as closed instead of ending the task with an unknown result, and the task continues after a dialog closes. Physical verification remains pending.
+
+Goal: open, detect and close any program, including one that shows dialogs. Source base: 644a259, alpha.183. Files: runtime_yak.py (`same_start_time`, `vanished_window`, desktop click, control action, graceful exit), worker.py (closed dialogs). Physical alpha.183 results, one run each, compared with an independent sampler: minimized was correctly distinguished from closed (five of five), and opening, closing and closing to the background passed. Two failures: after Yak used the Quit button of a recovery dialog Audacity exited, but a window check during its exit ended the task as unknown; and an ordinary exit of Process Explorer was refused by the start time comparison, so Yak stopped the process forcibly. The other five programs were not tested because the operator stopped after the first failure.
+
+Next action: in the built alpha.184, repeat Audacity, the five remaining programs and the full exit from the background.

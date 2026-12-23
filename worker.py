@@ -3182,11 +3182,13 @@ def observation_recovery(name,args,req,error):
         try:
             check_identity(error.reference_binding)
             target=rt.bind_observation_window(error.reference_binding,req)
+            req.setdefault("_blocking_dialogs",set()).add(error.reference_binding[0])
+            req.setdefault("_exit_requested",set()).add(error.reference_binding[1][0])
         except (AttributeError,DesktopUnavailable):pass
         return dict(status=category,dispatch_attempted=False,
             next_observation=dict(name="yak.control_list",arguments={"target":target,"limit":40}) if target
                 else dict(name="yak.list_windows",arguments={}),
-            instruction=("The window was not closed because a dialog is in front of it. Read the dialog, then use the choice that changes nothing: Skip, Later, Not now, Close or OK on information. "
+            instruction=("The window was not closed because a dialog is in front of it. Read the dialog, then use the choice that changes nothing: Skip, Later, Not now, Close or OK on information. If the user asked to end the program, a button that only quits it is also suitable. "
                 "Never choose to install, update, delete, discard, recover, buy or accept terms. If it asks about saving or losing work, or no neutral choice exists, stop and ask the user, quoting its choices. "
                 "If a control does not respond, observe the dialog with surface_observe and click it. Another dialog can follow. When none remains, request the same window close again."))
     if category=="window_close_ineffective":
@@ -4610,9 +4612,15 @@ def run_tools(req,choice):
                 rt.diagnostic("requested_exit_observed",tool=name)
                 emit("answer",closure_text(state),reason="completed")
                 return
-            rt.diagnostic("unexpected_window_disappearance",target_destroyed=True,closure_expected=False)
-            emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
-            return
+            if (state.get("state")=="absent" and (state.get("window_class")=="#32770" or
+                    state.get("hwnd") in req.get("_blocking_dialogs",()))):
+                # A dialog normally closes when one of its buttons is used. The task continues.
+                rt.diagnostic("dialog_closed_after_choice",target_destroyed=True,closure_expected=True)
+                req.pop("_unexpected_destroyed_window",None)
+            else:
+                rt.diagnostic("unexpected_window_disappearance",target_destroyed=True,closure_expected=False)
+                emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
+                return
         if name=="yak.window_status":
             obs["closure_handle"]=call["arguments"]["handle"]
         if name=="yak.window_save_as" and not failed and receipt.get("verified") is True and receipt.get("path"):
