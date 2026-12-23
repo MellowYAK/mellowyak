@@ -1723,7 +1723,7 @@ def support_zip(conv,path):
     technical.update("observation_id image_count image_width image_height control_count".split())
     flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
     allowed.update("verification_consumed verification_structure_invalid verification_target_mismatch".split())
-    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close window_blocked_by_dialog launch_already_attempted unexpected_window_disappearance".split())
+    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close window_blocked_by_dialog window_access_denied launch_already_attempted unexpected_window_disappearance".split())
     technical.update("action_observation_id".split())
     technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
@@ -3939,7 +3939,7 @@ NATIVE={
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action; the target does not authorize input.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an observed window using its handle and PID; the schema fields are handle and pid, and no target token is accepted. The runtime resolves its title. A dispatched focus change requires the requested foreground state to be observed.","handle*:i pid*:i title"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation"),
- "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. A window held by a modal dialog is not closed; its dialog is returned to handle first. Verify the original window is absent.","handle*:i pid*:i title"),
+ "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This is the same request as the X button, including for a program that then keeps running in the background, so do not look for or click the X. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. A window held by a modal dialog is not closed; its dialog is returned to handle first. Verify the original window is absent.","handle*:i pid*:i title"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown, and process_state exited, alive or unknown for the program behind it. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -7638,7 +7638,12 @@ def system_action(key,a,req=None):
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         record=((req or {}).get("_exit_windows") or {}).get(h)
         retained="ineffective" in (record or {})
-        win32gui.PostMessage(h,16,0,0)
+        try:win32gui.PostMessage(h,16,0,0)
+        except win32gui.error as exc:
+            if exc.winerror!=5:raise
+            # Windows does not let an ordinary program control a more privileged window.
+            req["_closed_window_bindings"].pop(h,None)
+            raise NativeActionRejected("window_access_denied")
         for _ in range(20):
             check_cancellation()
             if not win32gui.IsWindow(h):
@@ -8027,7 +8032,24 @@ def window_close_effect(binding,point=None):
     send.argtypes=(ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,
                    ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t))
     packed=(x&0xffff)|((y&0xffff)<<16)
-    return bool(send(binding[0],0x84,0,packed,2,100,ctypes.byref(result)) and result.value==20)
+    if send(binding[0],0x84,0,packed,2,300,ctypes.byref(result)) and result.value==20:return True
+    return caption_close_contains(binding[0],x,y)
+
+def caption_close_contains(hwnd,x,y):
+    """Windows draws title bar buttons wider than the area that some programs report for them."""
+    import ctypes,win32gui
+    from ctypes import wintypes
+    try:
+        style=win32gui.GetWindowLong(hwnd,-16)
+        if style&0xC00000!=0xC00000 or not style&0x80000:return False
+        bounds=wintypes.RECT()
+        if ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),5,ctypes.byref(bounds),ctypes.sizeof(bounds)):return False
+        left,top,_,_=win32gui.GetWindowRect(hwnd)
+    except Exception:return False
+    if bounds.right<=bounds.left or not bounds.top<=y-top<bounds.bottom or not bounds.left<=x-left<bounds.right:return False
+    width=(bounds.right-bounds.left)/(3 if style&0x30000 else 1)
+    mirrored=win32gui.GetWindowLong(hwnd,-20)&0x400000
+    return x-left<bounds.left+width if mirrored else x-left>=bounds.right-width
 
 def guard_implicit_close(binding,req,point=None,keys=None,row=None):
     close=window_close_effect(binding,point) if point else False
@@ -9316,6 +9338,15 @@ def window_visible_on_desktop(hwnd):
     hr=ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),14,ctypes.byref(cloaked),ctypes.sizeof(cloaked))
     return hr!=0 or not cloaked.value
 
+def launch_through_shell(executable):
+    """Start a program that Windows starts only through its shell; None when it was not started."""
+    from win32com.shell import shell
+    import pywintypes,win32process
+    try:handle=native_invocation("window",shell.ShellExecuteEx,fMask=0x40,lpFile=str(executable),
+                                 lpDirectory=str(executable.parent),nShow=1).get("hProcess")
+    except pywintypes.error:return None
+    return win32process.GetProcessId(handle) if handle else None
+
 def startup_window(hwnd):
     """A splash screen has neither a title bar nor a resizable frame, and does not fill its monitor."""
     import win32api,win32gui
@@ -9823,9 +9854,17 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 return True
             win32gui.EnumWindows(snapshot,None)
             if executable:
-                child=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),
-                    stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-                child_pid=child.pid
+                try:
+                    child_pid=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),
+                        stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).pid
+                except OSError as exc:
+                    # Windows created no process. Error 740 means that this program
+                    # must be started by the shell, which shows any consent prompt itself.
+                    child_pid=launch_through_shell(executable) if exc.winerror==740 else None
+                    if child_pid is None:
+                        return dict(info,dispatched=False,verified=False,window_identified=False,status="launch_failed",
+                                    reason="windows_permission_required" if exc.winerror==740 else "windows_refused_launch",
+                                    instruction="Windows did not start the program and nothing is running from this attempt. Report that to the user; do not retry automatically.")
                 remember_desktop(req,info["path"])
             else:
                 child_pid=activate_packaged(info["aumid"])

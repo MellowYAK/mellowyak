@@ -3177,6 +3177,9 @@ def observation_recovery(name,args,req,error):
                          "find its currently observed parent, request a new authorized expansion if needed, and observe again. "
                          "Select the intended control only from the new observation and request fresh authorization. "
                          "Do not replay the old reference or use its previous coordinates. If the parent cannot be confirmed, report the limitation."))
+    if category=="window_access_denied":
+        return dict(status=category,dispatch_attempted=False,
+            instruction="Windows does not allow Yak to control this program because it runs with higher privileges. Nothing was closed. Do not try input or a forced stop; tell the user that they need to close it themselves.")
     if category=="window_blocked_by_dialog":
         target=None
         try:
@@ -3761,6 +3764,8 @@ def run_tools(req,choice):
                         verification=completion_verification_type(verification),
                         launch=bool(launch_ok),closure=bool(closure_ok),
                         launch_readiness=[l.get("readiness") for l in req.get("_launch_targets",[])])
+                    if reasons==["reference"] and not last_action and not direct:
+                        req["_unquoted_answer"]=choice["text"]
                     if index<max_steps-1 and req.get("_repair_verification",0)<(1 if direct else 2):
                         req["_repair_verification"]=req.get("_repair_verification",0)+1
                         rt.diagnostic("verification_repair")
@@ -4062,6 +4067,10 @@ def run_tools(req,choice):
                 if inventory_repeat:inventory_replans+=1
                 if cached_replans>2 or inventory_replans>1:
                     rt.diagnostic("repeat_guard",tool=name)
+                    if inventory_repeat and req.get("_unquoted_answer") and not req.get("_desktop_last_action"):
+                        # Nothing was changed and the listing was read. Give the answer, marked as unconfirmed.
+                        emit("answer",rt.tr("agent.observed_assessment",req["_unquoted_answer"][:11000]),reason="clarification")
+                        return
                     emit("blocked",rt.tr("agent.no_progress")+
                          (f" Inventory evidence retained for {len(inventory_coverage['rows'])} of {inventory_coverage['available']} available rows." if inventory_repeat else ""),
                          reason="execution_incomplete")
@@ -4262,7 +4271,7 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","window_blocked_by_dialog","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","window_blocked_by_dialog","window_access_denied","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
