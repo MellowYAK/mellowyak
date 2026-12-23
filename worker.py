@@ -4638,6 +4638,8 @@ def run_tools(req,choice):
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
+                        "This action already changed nothing on the screen twice, so it was not sent again. If it was a scroll, the end is reached: finish and say so. Otherwise use a different control or way, or tell the person what does not respond."
+                        if exc.category=="no_visible_effect" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
@@ -5856,6 +5858,7 @@ def dispatch_request(req):
     task_started=time.monotonic()
     rt.step_start()
     rt.start_trace(req)
+    if req.get("mode")=="chat":rt.sample_preparation(req)
     try:
         run(req)
     except rt.ExperimentGuardError:
@@ -5898,6 +5901,7 @@ def dispatch_request(req):
             if rt.usage_summary(conv).get("groups"):
                 parts+=[rt.tr("chat.usage_conversation",rt.usage_totals(conv)),rt.tr("chat.usage_all",rt.usage_totals())]
             if parts:emit("usage","\n".join(parts))
+        req["_prepared"]=True
         try:rt.index_conversation(req)
         except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         rt.diagnostic("task_duration",duration_ms=int((time.monotonic()-task_started)*1000),

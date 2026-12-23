@@ -906,9 +906,7 @@ def instant_command(source,emit,read):
             if not win32gui.IsWindow(handle):return True
             now=instant_view(handle,rect,req)
             if now[1:]!=before[1:]:return True
-            # Compared at full size: a list that moves by whole rows looks the same in a small copy. A blinking caret stays below the limit.
-            from PIL import ImageChops
-            return now[0].size!=before[0].size or sum(ImageChops.difference(now[0],before[0]).histogram()[25:])>250
+            return screen_differs(before,now)
         good=False;until=time.monotonic()+1.5
         while not good and time.monotonic()<until:
             check_cancellation();good=changed()
@@ -1407,6 +1405,23 @@ def record_developer_mode_startup():
 record_developer_mode_startup()
 
 _LOOK_TOOLS=("observe","_list","list_","_status","_find","_inspect","snapshot","path_info","file_read")
+
+def sample_preparation(req):
+    """Name the functions that take the time before the first model call. Only function names are recorded."""
+    import collections,sys
+    main=threading.get_ident();began=time.monotonic()
+    def watch():
+        seen=collections.Counter()
+        while time.monotonic()-began<8 and not (req.get("_planner") or {}).get("calls") and not req.get("_prepared"):
+            frame=sys._current_frames().get(main);names=[]
+            while frame and len(names)<40:
+                if Path(frame.f_code.co_filename).stem in ("worker","runtime_yak"):names.append(frame.f_code.co_name)
+                frame=frame.f_back
+            names=[n for n in names if n not in ("wrapped","wrapper","run","dispatch_request","core_loop","main","<module>")]
+            if names:seen["<".join(names[:4])]+=1
+            time.sleep(.03)
+        diagnostic("preparation",total_ms=round((time.monotonic()-began)*1000),samples=[[n,c*30] for n,c in seen.most_common(8)])
+    threading.Thread(target=watch,daemon=True).start()
 
 def step_start():
     """Begin the timeline of one task: thinking, looking, acting and the gaps between them."""
@@ -14461,6 +14476,53 @@ def note_labels_before(name,args,req):
         try:req["_labels_before"]=(record["binding"][0],visible_labels(record["binding"][0],2400,.8))
         except Exception:req.pop("_labels_before",None)
 
+def screen_differs(before,now):
+    """Compared at full size: a list that moves by whole rows looks the same in a small copy. A blinking caret stays below the limit."""
+    from PIL import ImageChops
+    return now[1:]!=before[1:] or now[0].size!=before[0].size or sum(ImageChops.difference(now[0],before[0]).histogram()[25:])>250
+
+def effect_watch(name,args,req):
+    """Remember the window before a click, key or scroll. The same kind of action that changed nothing twice is not sent a third time."""
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace") or req.get("_is_instant"):return None
+    record=(req.get("_observed_windows") or {}).get(args.get("target")) if isinstance(args.get("target"),str) else None
+    if not record or not record.get("binding"):return None
+    import win32gui
+    handle=record["binding"][0]
+    # Two scrolls in the same direction are the same attempt. A click counts by its place or control.
+    ticks=args.get("ticks")
+    what=(ticks>0) if type(ticks) is int else [args.get(k) for k in ("keys","visual_ref","ref")]+[round(args[k]/12) if type(args.get(k)) is int else None for k in ("x","y")]
+    key=json.dumps([handle,name,args.get("operation"),what])
+    if req.get("_no_effect",{}).get(key,0)>=2:
+        diagnostic("no_effect_guard",operation=args.get("operation"))
+        raise NativeActionRejected("no_visible_effect")
+    try:
+        rect=list(win32gui.GetWindowRect(handle))
+        return dict(key=key,handle=handle,rect=rect,before=instant_view(handle,rect,req))
+    except Exception:return None
+
+def with_visible_effect(watch,req,result):
+    import win32gui
+    changed=None
+    try:
+        until=time.monotonic()+.7
+        while True:
+            check_cancellation()
+            changed=not win32gui.IsWindow(watch["handle"]) or screen_differs(watch["before"],instant_view(watch["handle"],watch["rect"],req))
+            if changed or time.monotonic()>=until:break
+            time.sleep(.05)
+        counts=req.setdefault("_no_effect",{})
+        if changed:counts.clear();return result
+        counts[watch["key"]]=counts.get(watch["key"],0)+1
+        diagnostic("no_visible_effect",count=counts[watch["key"]])
+        data=json.loads(result)
+        if not isinstance(data,dict):return result
+        data["visible_change"]=False
+        data["visible_change_note"]="Nothing changed on the screen after this action. Do not report that it worked and do not simply repeat it. A scroll that changes nothing means that there is nothing more in that direction: finish and say so. Otherwise use a different way."
+        return json.dumps(data,ensure_ascii=False)
+    except Exception as exc:
+        check_cancellation();diagnostic("effect_watch_failed",type=type(exc).__name__)
+        return result
+
 def with_label_change(name,args,req,result):
     """Add to the first look after an action which labels disappeared and which are new."""
     if name not in ("yak.surface_observe","yak.control_list","yak.target_window_observe") or not req.get("_labels_before"):return result
@@ -14493,8 +14555,12 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     try:
         yield_to_person(name,req)
         ensure_front(name,params.get("arguments") or {},req)
-        note_labels_before(name,params.get("arguments") or {},req)
-        return with_label_change(name,params.get("arguments") or {},req,mcp_request(req,method,params,emit,ask,exit_selector=exit_selector))
+        arguments=params.get("arguments") or {}
+        note_labels_before(name,arguments,req)
+        watch=effect_watch(name,arguments,req)
+        result=mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
+        if watch:result=with_visible_effect(watch,req,result)
+        return with_label_change(name,arguments,req,result)
     finally:own_window_passthrough(req,False)
 
 @measured("mcp")

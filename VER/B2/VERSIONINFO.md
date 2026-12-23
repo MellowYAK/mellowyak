@@ -559,3 +559,13 @@ Physical result of alpha.231: the first two short commands were recognised, but 
 ## Alpha.233 faster direct commands
 
 Physical results of alpha.232: opening WinRAR took 3.1 seconds without a model (alpha.231 with the model: 10.6 seconds, 3 calls). "Scroll down" took 5.3 seconds without a model (with the model: 13.2 seconds, 3 calls) and was reported as unchanged; the comparison used a picture so small that a list moving by whole rows could look the same. Source base: alpha.232. File: runtime_yak.py. The pictures are compared at full size, the control list and the second picture that only a model needs are skipped, and the pointer goes directly to its place. Physical verification pending.
+
+## Alpha.234 no repeated actions without effect
+
+Physical results of alpha.233: opening WinRAR without a model took 2.4 seconds. The list of WinRAR fits its window, so "scroll down" had nothing to move and the report "nothing changed" was correct; the suspicion in the alpha.232 record was wrong, and it was the earlier answer of the model, which claimed to have scrolled to the end, that was not true. A following "a little more" was handled by the model, which scrolled the same list at least seven times in 70 seconds. Source base: alpha.233. Files: runtime_yak.py, worker.py.
+
+- After every click, key press and scroll the window is compared for up to 0.7 seconds. An action without a visible change says so in its result.
+- The same kind of action that changed nothing twice is not sent a third time.
+- The diagnostic log names the functions that take the time before the first model call, to find about 1.4 seconds that pass there in every task.
+
+Physical verification pending.
