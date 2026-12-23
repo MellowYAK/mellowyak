@@ -427,7 +427,7 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
     operation=args.get("operation")
     input_operations=("text","keys","click","double","double_primary","right","middle","primary",
                       "secondary","hover","move","drag","minimize","maximize","restore","show")
-    control_operations=("invoke","fill","replace","append","select","toggle","expand","collapse","up","down")
+    control_operations=("invoke","fill","replace","append","select","close","toggle","expand","collapse","up","down")
     operation_present="operation" in args
     operation_category=("input" if operation in input_operations else
                         "control" if operation in control_operations else "unknown")
@@ -1527,7 +1527,7 @@ HISTORICAL_OBSERVATION_FIELDS={
         "process_state":"code","process_alive":"flag","process_verified":"flag","blocking_window":_HISTORICAL_BLOCKER,
         "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
     "yak.control_action":{
-        **_HISTORICAL_INPUT,"characters":"int","selected":"flag","expanded":"flag","state":"int","position":"number",
+        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL]},
     "yak.surface_input":_HISTORICAL_INPUT,
     "yak.desktop_click":_HISTORICAL_INPUT,
@@ -4130,7 +4130,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -5900,6 +5900,7 @@ def control_capabilities(item,role):
             supported.append(op)
         except NoPatternInterfaceError:pass
         except Exception:unknown.append(op)
+    if role=="TabItem" and "select" in supported:supported.append("close")
     if role in ("Edit","Document"):
         try:
             import __main__ as host
@@ -7150,6 +7151,7 @@ def native_specs():
         props=item["inputSchema"]["properties"]
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
         if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
+        if key=="control_action":props["refs"]["items"]={"type":"string"}
         if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore"]
         yield item
 
@@ -8694,6 +8696,56 @@ def physical_fallback_attempt(fallback,req,args,before_state,operation):
     req.setdefault("_physical_fallback_marks",{})[args.get("ref")]=mark
     return result
 
+def close_tabs(req,binding,refs):
+    """Close the listed tabs one after another without a model call. Stop at the first one that cannot be confirmed."""
+    import __main__ as host,win32gui
+    from pywinauto import Desktop
+    window=Desktop(backend="uia").window(handle=binding[0]).wrapper_object()
+    def present():
+        return {tuple(t.element_info.element.GetRuntimeId()) for t in window.descendants(control_type="TabItem")}
+    plan=[]
+    for ref in refs[:30]:
+        record=(req.get("_uia_control_refs") or {}).get(ref)
+        if not record or record[3]["role"]!="TabItem" or record[1]!=binding:
+            raise NativeActionRejected("identity_mismatch")
+        plan.append((record[0],str(record[3]["label"])[:100]))
+    _,key,send=native_input_executor()
+    closed=[]
+    reason=None
+    for item,label in plan:
+        check_cancellation()
+        try:
+            host.check_identity(binding)
+            rid=tuple(item.element_info.element.GetRuntimeId())
+            current=present()
+            if rid not in current:reason="tab_not_found"
+            elif len(current)<2:reason="last_tab_use_window_close"
+            elif win32gui.GetForegroundWindow()!=binding[0]:reason="window_not_in_front"
+            if reason:break
+            item.iface_selection_item.Select()
+            for _ in range(10):
+                if item.iface_selection_item.CurrentIsSelected:break
+                time.sleep(.05)
+            if not item.iface_selection_item.CurrentIsSelected or win32gui.GetForegroundWindow()!=binding[0]:
+                reason="tab_not_selected"
+                break
+            send([key(17),key(87),key(87,True),key(17,True)])
+            for _ in range(20):
+                time.sleep(.1)
+                if rid not in present():break
+            else:
+                reason="tab_still_open"
+                break
+        except Exception:
+            if not closed:raise
+            reason="tab_unavailable"
+            break
+        closed.append(label)
+    result=dict(dispatched=True,verified=not reason,closed=closed,not_closed=[label for _,label in plan[len(closed):]],
+                requires_inspection=bool(reason),hwnd=binding[0])
+    if reason:result["reason"]=reason
+    return result
+
 def ui_action(key,a,req):
     import __main__ as host,win32gui
     from pywinauto import Desktop
@@ -8768,7 +8820,7 @@ def ui_action(key,a,req):
                 valid[token]=(item,scope)
                 actions=({"Edit":["fill","replace","append"],"Document":["fill","replace","append"],
                           "Button":["invoke"],"Hyperlink":["invoke"],"MenuItem":["invoke","expand","collapse"],
-                          "TabItem":["select"],"ListItem":["select"],"RadioButton":["select"],
+                          "TabItem":["select","close"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
                 if role=="Button" and meta.get("bounds_screen"):
                     b=meta["bounds_screen"]
@@ -9025,6 +9077,8 @@ def ui_action(key,a,req):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
             if result is None:raise
             return action_result(result,op)
+    elif op=="close" and role=="TabItem":
+        return close_tabs(req,binding,[ref]+[r for r in a.get("refs") or [] if r!=ref])
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
     elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):

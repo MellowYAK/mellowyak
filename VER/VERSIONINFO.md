@@ -1460,3 +1460,7 @@ Physical alpha.197 result (2026-12-23), one run of the same two requests: PASS. 
 Goal: the same tab task with fewer model decisions, in any program. Source base: alpha.197. File: runtime_yak.py. Tab items lead the first control listing; surface_input declares its allowed operations; a key chord written as one item ("ctrl+w") is accepted. The alpha.197 run showed a rejected input proposal whose value was not logged, so the chord change addresses a likely cause, not a proven one. Status: source change; physical verification pending.
 
 Also in alpha.198: after an input that never started, earlier readings may be repeated. Evidence: a user-run request to close several tabs on alpha.197 closed two, the pointer moved during the third key press, and the repeat guard then ended the task on a cached control listing. File: worker.py (run_tools).
+
+## Alpha.199 close several tabs in one action
+
+Goal: closing tabs without a model call between them, in any program that exposes tab items. Source base: alpha.198. File: runtime_yak.py (close_tabs, control_action). control_action gains operation close with an optional refs list; each tab is selected, checked, closed with Ctrl+W and confirmed gone, and the sequence stops at the first unconfirmed one or the last remaining tab. Limit: programs where Ctrl+W does not close a tab report the tab as still open. Status: source change; physical verification pending.
