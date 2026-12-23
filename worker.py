@@ -2862,6 +2862,13 @@ def decision_contract(native):
         " Choose one status value. Cite only observation IDs actually delivered to you. Use the original goal and prior observations.")
 
 
+FINAL_RESULT="final_result"
+FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],properties=dict(
+    text=dict(type="string"),status=dict(type="string",enum=["complete","incomplete","clarification"]),
+    evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string"),verification=dict(type="object"),
+    remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
+    ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string"),speaker=dict(type=["object","null"]),chat=dict(type="object")))
+
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
@@ -3013,6 +3020,9 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     base_messages=list(messages)
     if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
         native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
+        # Some models answer only through a function when functions are offered. Without this one they pick a pointless inspection first.
+        native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,
+            description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format.")
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
             if not isinstance(value,dict):return value
@@ -3057,7 +3067,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         system=system.replace('Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. ',
             'For a tool action call the provided function with arguments matching its schema. Do not add planning metadata. ')
         messages[0]=dict(role="system",content=system+
-            " Use the provided functions for tool actions, never JSON text. A final answer or clarification must be exactly one JSON object in the specified final result format, with no other text; plain prose is rejected.")
+            " Use the provided functions for tool actions, never JSON text. A final answer or clarification must be exactly one JSON object in the specified final result format, with no other text, or a call of final_result with the same fields; plain prose is rejected.")
         plan_req=dict(plan_req,_native_planning_tools=native_tools,_native_call_meta=native_meta)
     def registered_action(obj):
         # Resolve only an exact wire name advertised in this request.
@@ -3070,7 +3080,12 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         (native_tools or not (visual and route=="primary"))):
         stream_started=time.monotonic()
         def action_record(record):
-            try:action=stream_validate(registered_action(record))
+            try:
+                if record.get("name")==FINAL_RESULT:
+                    # The answer ends the turn. It is not a tool exchange that has to be continued.
+                    native_meta.clear()
+                    action=validate(record["arguments"])
+                else:action=stream_validate(registered_action(record))
             except rt.ActionContractError as exc:
                 stream_rejection[0]=exc
                 raise

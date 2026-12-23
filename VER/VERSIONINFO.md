@@ -1540,3 +1540,7 @@ Physical results of alpha.216: the map of a program was saved after one task (51
 ## Alpha.218 people in the memory screen
 
 Physical results of alpha.217: a known program opened in the first step without a search; the pages of its settings window took 32.5 seconds and 9 calls (alpha.213: failed after 120 seconds and 26 calls). The memory screen showed 26 entries by person, general and program; adding, searching, editing and deleting a sample entry through its own buttons worked. Source base: alpha.217. Files: Chat.cs, runtime_yak.py, languages.txt. In the memory screen an entry can be given to a person by writing a new name; the first name ever given is the main person of the computer. Entries about people come first, the steps of a saved way are written in words with the menu or button they used, and the delete button is less prominent. Physical verification pending.
+
+## Alpha.219 an answer in one step
+
+Physical results of alpha.218: a fact was stored, recalled, forgotten on request and not known in the next conversation (3.3 to 6.4 seconds each); a menu item was reached by its shortcut from the program map without opening the menu. Source base: alpha.218. File: worker.py. A plain statement sometimes started with a pointless inspection, because the model answers only through a function when functions are offered. The final answer is now also available as a function with the same fields and the same checks. Physical verification pending.
