@@ -128,7 +128,7 @@ sealed partial class Yak : Window {
         if(dialog.ShowDialog()==true)RecordOutcome("accept_risk");
     }
     static Button AddRiskButton(WrapPanel row,string caption,Action action){
-        var b=new Button {Content=caption,Margin=new Thickness(2),Padding=new Thickness(6)};
+        var b=new ShownButton {Content=caption,Margin=new Thickness(2),Padding=new Thickness(6)};
         b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
     void ConfirmRevokeRisk(){
@@ -140,7 +140,7 @@ sealed partial class Yak : Window {
     Button accept, send, mic, stop;
     static StackPanel Row() { return new StackPanel { Orientation=Orientation.Horizontal }; }
     static Button Add(StackPanel row,string caption,Action action) {
-        var b=new Button { Content=caption, Margin=new Thickness(2), Padding=new Thickness(6,5,6,5),
+        var b=new ShownButton { Content=caption, Margin=new Thickness(2), Padding=new Thickness(6,5,6,5),
             Background=Brushes.Teal, Foreground=Brushes.White, BorderThickness=new Thickness(0) };
         b.Click+=delegate { action(); }; row.Children.Add(b); return b;
     }
@@ -416,7 +416,7 @@ sealed partial class Yak : Window {
             }
             content.Children.Add(panel);
             }
-            var choice=new Button {Content=L(keys[i]),Margin=new Thickness(5,4,5,4),Padding=new Thickness(12,10,12,10),HorizontalContentAlignment=HorizontalAlignment.Left,BorderThickness=new Thickness(0),Background=i==0?Ink("#008F80"):Brushes.Transparent,Foreground=i==0?Brushes.White:Ink("#143952"),FontWeight=FontWeights.SemiBold};
+            var choice=new ShownButton {Content=L(keys[i]),Margin=new Thickness(5,4,5,4),Padding=new Thickness(12,10,12,10),HorizontalContentAlignment=HorizontalAlignment.Left,BorderThickness=new Thickness(0),Background=i==0?Ink("#008F80"):Brushes.Transparent,Foreground=i==0?Brushes.White:Ink("#143952"),FontWeight=FontWeights.SemiBold};
             choice.Click+=delegate {for(int n=0;n<content.Children.Count;n++)((StackPanel)content.Children[n]).Visibility=n==index?Visibility.Visible:Visibility.Collapsed;foreach(Button b in nav.Children){b.Background=b==choice?Ink("#008F80"):Brushes.Transparent;b.Foreground=b==choice?Brushes.White:Ink("#143952");}scroller.ScrollToTop();};
             nav.Children.Add(choice);
         }

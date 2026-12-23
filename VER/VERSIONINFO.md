@@ -1646,3 +1646,11 @@ Physical results of alpha.236: opening Character Map without a model took 2.3 se
 - The number and program name of the window in use were stored for two hours even with memory switched off. They are now kept only while the worker runs in that case.
 
 Physical verification pending.
+
+## Alpha.238 hidden buttons are no longer announced to assistive tools
+
+The test of alpha.237 was not run: the test tool stopped because it saw buttons such as "Approve" and "It happened" in the Yak window and assumed a pending approval. A direct check of the running window confirmed that 11 buttons that are not shown, including those, were still offered to screen readers and other assistive tools. Source base: alpha.237. Files: Extras.cs, Companion.cs, Chat.cs, build.cmd.
+
+- A button is part of the accessible view only while it is shown, and the view is refreshed when a button appears or disappears.
+
+Physical verification pending.

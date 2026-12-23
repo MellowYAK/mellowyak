@@ -10,6 +10,26 @@ using System.Security.Cryptography;
 using System.Speech.Recognition;
 using System.Collections.Generic;
 
+// WPF reports buttons that are not shown to screen readers and other assistive tools. A person who relies on them
+// would hear "Approve" with nothing to approve, so a button takes part only while it is shown.
+sealed class ShownButton : System.Windows.Controls.Button {
+    public ShownButton(){
+        IsVisibleChanged+=delegate {
+            var peer=System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(this);
+            if(peer==null)return;
+            peer.InvalidatePeer();
+            var parent=peer.GetParent();
+            if(parent!=null)parent.InvalidatePeer();
+        };
+    }
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer(){return new Peer(this);}
+    sealed class Peer : System.Windows.Automation.Peers.ButtonAutomationPeer {
+        public Peer(System.Windows.Controls.Button owner):base(owner){}
+        protected override bool IsControlElementCore(){return Owner.IsVisible && base.IsControlElementCore();}
+        protected override bool IsContentElementCore(){return Owner.IsVisible && base.IsContentElementCore();}
+        protected override System.Collections.Generic.List<System.Windows.Automation.Peers.AutomationPeer> GetChildrenCore(){return Owner.IsVisible?base.GetChildrenCore():null;}
+    }
+}
 sealed partial class Yak {
     readonly CheckBox wakeWord=Option("chat.wake"), autoRest=Option("chat.rest");
     readonly DispatcherTimer presence=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(950)};

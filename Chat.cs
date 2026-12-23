@@ -199,7 +199,7 @@ sealed partial class Yak {
         }catch(Exception){Detach();status.Text=L("chat.badFile");}
     }
     void TurnAction(Panel row,string key,bool user,Action action){
-        var b=new Button {Content=L(key),Margin=new Thickness(0,6,6,0),Padding=new Thickness(8,3,8,3),FontSize=12,
+        var b=new ShownButton {Content=L(key),Margin=new Thickness(0,6,6,0),Padding=new Thickness(8,3,8,3),FontSize=12,
             Background=Brushes.Transparent,Foreground=user?Brushes.White:Ink("#086B67"),BorderThickness=new Thickness(1),BorderBrush=user?Brushes.White:Ink("#086B67")};
         System.Windows.Automation.AutomationProperties.SetName(b,L(key));
         b.Click+=delegate {action();};row.Children.Add(b);
@@ -401,7 +401,7 @@ sealed partial class Yak {
         DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
         var hint=new TextBlock {Text=L("history.open_hint"),Foreground=Ink("#527481"),Margin=new Thickness(2,0,0,12)};
         DockPanel.SetDock(hint,Dock.Top);root.Children.Add(hint);
-        var continueButton=new Button {Content=L("history.continue"),Background=Ink("#008E83"),Foreground=Brushes.White,Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
+        var continueButton=new ShownButton {Content=L("history.continue"),Background=Ink("#008E83"),Foreground=Brushes.White,Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
         DockPanel.SetDock(continueButton,Dock.Bottom);root.Children.Add(continueButton);
         var find=new TextBox {Margin=new Thickness(0,0,0,10),Padding=new Thickness(6),ToolTip=L("history.find")};
         System.Windows.Automation.AutomationProperties.SetName(find,L("history.find"));
@@ -480,7 +480,7 @@ sealed partial class Yak {
     }
     public sealed class MemoryScreen {public MemoryPerson[] people {get;set;} public MemoryRow[] rows {get;set;}}
     static Button MemoryButton(string caption,string color,Action action){
-        var button=new Button {Content=caption,Background=Ink(color),Foreground=Brushes.White,BorderThickness=new Thickness(0),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),MinHeight=34,Cursor=System.Windows.Input.Cursors.Hand};
+        var button=new ShownButton {Content=caption,Background=Ink(color),Foreground=Brushes.White,BorderThickness=new Thickness(0),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),MinHeight=34,Cursor=System.Windows.Input.Cursors.Hand};
         button.Click+=delegate {action();};return button;
     }
     static Border MemoryBadge(string text,string back,string fore){
@@ -568,7 +568,7 @@ sealed partial class Yak {
                     var text=new TextBlock {Text=row.view,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=108,Foreground=Ink("#193747"),Margin=new Thickness(0,0,0,4)};
                     Direction(text,row.view);panel.Children.Add(text);
                     if(row.view.Length>420 || row.view.Split('\n').Length>6){
-                        var more=new Button {Content=L("mem.more"),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Ink("#00766D"),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(0,2,8,4)};
+                        var more=new ShownButton {Content=L("mem.more"),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Ink("#00766D"),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(0,2,8,4)};
                         more.Click+=delegate {bool open=Double.IsInfinity(text.MaxHeight);text.MaxHeight=open?108:Double.PositiveInfinity;more.Content=L(open?"mem.more":"mem.less");};panel.Children.Add(more);
                     }
                 }
@@ -763,7 +763,7 @@ sealed partial class Yak {
         var names=new[]{"brain.main","brain.vision","brain.image","brain.video","brain.story","brain.local"};
         for(int i=0;i<pages.Length;i++){
             int page=i;pages[i]=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed};
-            buttons[i]=new Button {Content=L(names[i]),Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("#008F80"):Ink("#EAF3F5"),Foreground=i==0?Brushes.White:Ink("#143952"),BorderThickness=new Thickness(0)};
+            buttons[i]=new ShownButton {Content=L(names[i]),Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("#008F80"):Ink("#EAF3F5"),Foreground=i==0?Brushes.White:Ink("#143952"),BorderThickness=new Thickness(0)};
             buttons[i].Click+=delegate {for(int n=0;n<pages.Length;n++){pages[n].Visibility=n==page?Visibility.Visible:Visibility.Collapsed;buttons[n].Background=n==page?Ink("#008F80"):Ink("#EAF3F5");buttons[n].Foreground=n==page?Brushes.White:Ink("#143952");}};
             tabs.Children.Add(buttons[i]);
         }
