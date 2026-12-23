@@ -1747,7 +1747,10 @@ def operation_authorization_hash(name,args,req=None):
         if (isinstance(req,dict) and reason=="automation_id_retrieval_failed" and
             diagnostic_stage=="fallback_no_fresh_match" and
             initial_error.get("exception_hresult")==-2147220991):
-            req["_stale_control_authorization"]=(name,args.get("target"),args.get("ref"))
+            req["_stale_control_authorization"]=(name,args.get("target"),args.get("ref"),"stale_control")
+        if (isinstance(req,dict) and isinstance(exc,NativeExecutionError) and
+            exc.category=="observation_changed" and exc.stage=="focus_prepare" and isinstance(args,dict)):
+            req["_stale_control_authorization"]=(name,args.get("target"),args.get("ref"),"stale_control_target")
         emit_identity_diagnostic(exc)
         fields=dict(tool=name,reason=reason)
         if exc is not None:
@@ -1854,6 +1857,23 @@ def operation_authorization_hash(name,args,req=None):
         return "v2:"+hashlib.sha256(encoded.encode("utf-8")).hexdigest()
     except Exception as exc:
         return rejected(stage,exc)
+
+
+def reject_stale_control_authorization(name,args,req):
+    stale=req.pop("_stale_control_authorization",None) if isinstance(req,dict) else None
+    if (name=="yak.control_action" and isinstance(args,dict) and stale and
+        stale[:3]==(name,args.get("target"),args.get("ref")) and
+        not (_invocation_state.get() or {}).get("started")):
+        error=NativeActionRejected(stale[3])
+        error.input_not_started=True
+        raise error
+
+
+def checked_operation_authorization_hash(name,args,req=None):
+    digest=operation_authorization_hash(name,args,req)
+    reject_stale_control_authorization(name,args,req)
+    if digest is None:raise NativeActionRejected("identity_mismatch")
+    return digest
 
 
 def operation_authorization_hashes(name,args,req=None):
@@ -2008,16 +2028,7 @@ def pending_operation_authorization(name,args,task=None,session=None,req=None):
 
 def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600,req=None):
     """Record a single-use authorization bound to task, session, exact parameters and the reviewed effect set."""
-    digest=operation_authorization_hash(name,args,req)
-    stale=req.pop("_stale_control_authorization",None) if isinstance(req,dict) else None
-    if digest is None:
-        if (name=="yak.control_action" and isinstance(args,dict) and
-            stale==(name,args.get("target"),args.get("ref")) and
-            not (_invocation_state.get() or {}).get("started")):
-            error=NativeActionRejected("stale_control")
-            error.input_not_started=True
-            raise error
-        raise NativeActionRejected("identity_mismatch")
+    digest=checked_operation_authorization_hash(name,args,req)
     try:payload=json.dumps(args,ensure_ascii=False,default=str)
     except (TypeError,ValueError):payload=repr(args)
     now=time.time()

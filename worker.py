@@ -2909,17 +2909,18 @@ def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category",None)
     if (name=="yak.control_action" and isinstance(error,rt.NativeActionRejected) and
-        category=="stale_control" and getattr(error,"input_not_started",False) is True):
+        category in ("stale_control","stale_control_target") and getattr(error,"input_not_started",False) is True):
         target=args.get("target")
         binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
         try:
             if not binding:raise DesktopUnavailable("desktop.identity")
             check_identity(binding)
+            target=rt.bind_observation_window(binding,req)
         except DesktopUnavailable:
             return dict(status="stale_control_unavailable",dispatch_attempted=False,
                         instruction="The original window could not be confirmed. Do not replay the action.")
         (req.get("_uia_control_refs") or {}).pop(args.get("ref"),None)
-        return dict(status=category,dispatch_attempted=False,
+        return dict(status="stale_control",dispatch_attempted=False,
             next_observation=dict(name="yak.control_list",arguments={"target":target}),
             instruction="The original control is unavailable and was not invoked. Observe the original window's controls afresh, select the intended control from that observation, and request a new operation. Do not replay the old reference.")
     if category=="window_close_ineffective":
@@ -3862,7 +3863,12 @@ def run_tools(req,choice):
             rt.check_cancellation()
             if req.get("_core"):emit("runningTool",rt.tr("speed.run",name))
             block_reason=rt.effect_block_reason(name,call["arguments"],req)
-            if block_reason and block_reason!="pending_input_markers" and not rt.pending_operation_authorization(name,call["arguments"],rt.task_id,rt.conversation_id(req),req):
+            if name=="yak.control_action":rt.reject_stale_control_authorization(name,call["arguments"],req)
+            pending=None
+            if block_reason and block_reason!="pending_input_markers":
+                pending=rt.pending_operation_authorization(name,call["arguments"],rt.task_id,rt.conversation_id(req),req)
+                if name=="yak.control_action":rt.reject_stale_control_authorization(name,call["arguments"],req)
+            if block_reason and block_reason!="pending_input_markers" and not pending:
                 # Offer a single-use authorization for exactly this operation, bound
                 # to this task, session, parameters and the reviewed blocking effect
                 # set (captured before the dialog). It runs once and then protection
@@ -3932,7 +3938,7 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
