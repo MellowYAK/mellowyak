@@ -174,6 +174,21 @@ def process_stamp(pid):
         k.CloseHandle(h)
 
 
+_own_integrity=None
+
+def own_integrity():
+    """Integrity level of Yak itself; it is higher only when the user started Yak as administrator."""
+    global _own_integrity
+    if _own_integrity is None:
+        import win32api,win32security,win32con
+        token=win32security.OpenProcessToken(win32api.GetCurrentProcess(),win32con.TOKEN_QUERY)
+        try:
+            info=win32security.GetTokenInformation(token,25)
+            sid=info[0] if isinstance(info,(tuple,list)) else info
+            _own_integrity=sid.GetSubAuthority(sid.GetSubAuthorityCount()-1)
+        finally:token.Close()
+    return _own_integrity
+
 def process_identity(pid):
     import psutil
     import win32api,win32security,win32con
@@ -190,7 +205,8 @@ def process_identity(pid):
             token.Close()
     finally:
         handle.Close()
-    if integrity>=0x3000:
+    # Windows refuses control of a program above Yak's own level; system processes stay excluded.
+    if integrity>=0x4000 or integrity>=0x3000 and integrity>own_integrity():
         raise DesktopUnavailable("desktop.integrity")
     if process_stamp(pid)!=stamp:
         raise DesktopUnavailable("desktop.identity")
@@ -2084,6 +2100,21 @@ def locate_cited_control(verification,observations,last_action):
         if observation_reference_matches(cited,row):return row["id"]
     return None
 
+def verified_program_exit(observations,last_action):
+    """True when the last action ended one exact process and that process is still gone."""
+    row=next((o for o in observations if str(o["id"])==str(last_action)),None)
+    if not row or row["failed"] or row["tool"] not in ("yak.application_graceful_exit","yak.process_stop"):return False
+    try:
+        data=json.loads(row["result"])
+        if data.get("verified") is not True:return False
+        pid=data.get("pid") if data.get("closed") is True else data.get("stopped")
+        if type(pid) is not int:return False
+        import psutil
+        try:started=rt.identity(pid)["started_us"]
+        except psutil.NoSuchProcess:return True
+        return type(data.get("started_us")) is int and not rt.same_start_time(started,data["started_us"])
+    except Exception:return False
+
 def launch_only_result(req,observations,evidence,closure_checks):
     """True when opening programs was the only action and the host verified each opened window."""
     acted={o["tool"] for o in observations if not o.get("host_context") and not rt.is_observation(o["tool"])}
@@ -3218,7 +3249,7 @@ def observation_recovery(name,args,req,error):
                          "Do not replay the old reference or use its previous coordinates. If the parent cannot be confirmed, report the limitation."))
     if category=="window_access_denied":
         return dict(status=category,dispatch_attempted=False,
-            instruction="Windows does not allow Yak to control this program because it runs with higher privileges. Nothing was closed. Do not try input or a forced stop; tell the user that they need to close it themselves.")
+            instruction="Windows does not allow Yak to control this program because it runs with higher privileges. Nothing was closed. Do not try input or a forced stop; tell the user that Yak can control it when Yak is started as administrator.")
     if category=="window_blocked_by_dialog":
         target=None
         try:
@@ -3725,6 +3756,10 @@ def run_tools(req,choice):
                                         x.get("_path")==req.get("_saved_document_path") and bool(req.get("_saved_document_path"))) and
                                        int(x["id"])>last_action),None)
                     quote_ok=quote_ok and verified_row is not None
+                    if not quote_ok and valid_evidence and verified_program_exit(observations,last_action):
+                        # The host itself confirmed that the program ended; an inexact quote must not hide that.
+                        quote_ok=True
+                        verification=dict(observation=str(last_action),typed_proof="program_exit")
                 candidate=req.get("_native_completion_candidate")
                 fallback_candidate=None
                 # A native tool completion may cite a valid observation with an
@@ -4012,6 +4047,15 @@ def run_tools(req,choice):
                 if protected:
                     emit("answer",rt.tr("agent.window_protected",protected["title"]),reason="clarification")
                     return
+                pid=call["arguments"].get("pid")
+                if name=="yak.window_close" and type(pid) is int and pid>0 and req.get("_close_reference_checks",0)<2:
+                    # The handle was not observed as a window yet. List that program's windows and continue.
+                    req["_close_reference_checks"]=req.get("_close_reference_checks",0)+1
+                    req.pop("_window_inventory_refresh_used",None)
+                    forced=dict(pids=[pid],refresh=True)
+                    choice=dict(name="yak.list_windows",arguments=forced)
+                    req.pop("_native_pending",None)
+                    continue
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
         if name=="yak.tool_describe":

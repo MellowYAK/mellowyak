@@ -7577,7 +7577,7 @@ def system_action(key,a,req=None):
             if str(exc)!="desktop.integrity":raise
             return dict(bound=False,reason="window_access_denied",pid=pid,started_us=a["started_us"],handle=int(hwnd),
                 title=win32gui.GetWindowText(hwnd)[:160],visible=bool(win32gui.IsWindowVisible(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
-                instruction="This program runs with higher privileges, so Windows does not let Yak control or close it. If the user asked to close it, report status incomplete: it is still open and they need to close it themselves.")
+                instruction="This program runs with higher privileges, so Windows does not let Yak control or close it. If the user asked to close it, report status incomplete: it is still open, and Yak can close it when Yak is started as administrator.")
         if binding[1][0]!=pid or binding[1][1]!=host.process_stamp(pid):
             raise PermissionError("Process identity")
         token=bind_observation_window(binding,req,allow_hidden=True)
@@ -9955,7 +9955,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                         requires_inspection=True)
             if launch.get("protected"):
                 info.update(identity_status="open_not_controllable",windows=protected_windows(child_pid),
-                    instruction="The program is open and its window is shown, but it runs with higher privileges, so Windows does not let Yak control it. Do not use window_bind. Call process_list once with pid "+str(child_pid)+"; its visible_windows value confirms that the window is open. Then report completion citing that observation, and tell the user that Yak cannot control or close this program.")
+                    instruction="The program is open and its window is shown, but it runs with higher privileges, so Windows does not let Yak control it. Do not use window_bind. Call process_list once with pid "+str(child_pid)+"; its visible_windows value confirms that the window is open. Then report completion citing that observation, and tell the user that Yak can control or close this program only when Yak is started as administrator.")
             if selected:
                 hwnd,pid,binding=selected
                 host.check_identity(binding)

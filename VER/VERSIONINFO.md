@@ -1388,3 +1388,11 @@ Closing one window or dialog of a program no longer ends the task while that pro
 Goal: open, detect and close any program. Source base: c49f2f9, alpha.188. File: worker.py (`direct_closure_completion`, `closure_guidance`). Physical alpha.188 results, one run compared with an independent sampler: Process Explorer opened, closed to the background with a correct report, and exited normally; Yak said that Windows does not let it close Steps Recorder. Failure: asked to close Audacity, Yak closed only its recovery dialog and ended the task, although it correctly said that the program was still running.
 
 Next action: in the built alpha.189, repeat closing, opening and closing Audacity.
+
+## Alpha.190 confirmed exits and protected programs
+
+When Yak has itself confirmed that a program ended, its answer is accepted without an exact quote. A close request for a window that Yak has not listed yet now lists that program's windows and continues instead of ending the task. When the user starts Yak as administrator, Yak can also control programs that Windows protects from ordinary programs. Physical verification remains pending.
+
+Goal: open, detect and close any program without leaving a person who cannot use a mouse or keyboard to finish the step. Source base: 49ebe69, alpha.189. Files: worker.py (`own_integrity`, `verified_program_exit`, window references), runtime_yak.py, languages.txt. Physical alpha.189 results, one run compared with an independent sampler: Audacity was closed with its process ended, but three correct answers were rejected for inexact quotes; Audacity opened with a correct report; the second close ended before any request because the window had been seen only in the process list.
+
+Limits: programs opened by an administrator Yak normally run as administrator too, and Yak disables its shell, terminal, browser tool, SSH and schedules in that mode. A Windows accessibility permission (uiAccess), which needs a trusted signature and an installed location, would avoid starting as administrator; it is not implemented and needs an owner decision. Next action: in the built alpha.190, repeat Audacity, then Steps Recorder with Yak started as administrator.
