@@ -539,3 +539,15 @@ Physical result of alpha.228: a browser that was still running without a window 
 ## Alpha.230 a reply to an open message is carried out
 
 Physical results of alpha.229: a browser that kept running without a window opened in 18.1 seconds (alpha.228: not finished after more than 80 seconds). "I am not interested" was then understood as the answer to the open question in that browser, in one call and 5.5 seconds, but Yak only explained which button declines it. Source base: alpha.229. Files: worker.py, runtime_yak.py. Declining or accepting a shown message is now a request to press its button. In the same run Calculator was already in Scientific mode, so opening it was enough, and that incomplete way replaced the full one; fewer of the same steps no longer replace or count. "It worked" was understood but not recorded, and closing a dialog was not kept as a task; both are corrected. When a dialog opens over the observed window, the failed picture now names that dialog. Physical verification pending.
+
+## Alpha.231 commands that need no model, and proof that a message is gone
+
+Physical results of alpha.230: "I am not interested" pressed the declining button in Yandex Browser after 17 seconds, but the task then spent 40 seconds and three rejected answers proving it and ended as not confirmed; a label that disappeared could not be quoted. "It worked" was recorded and corrected that result. Source base: alpha.230. Files: runtime_yak.py, worker.py, languages.txt.
+
+- The first look after a click or key press now lists the labels that disappeared and the new ones, for the planner and for the outcome check.
+- A look at the window that the conversation is using brings it forward, so that it does not fail while Yak itself is in front.
+- Short known commands run without a model, in English, Hebrew and Russian: scroll, tabs, back, forward, reload, copy, paste, undo, save, select all, zoom reset, Windows views and panels, maximize, minimize, press a key or shortcut, type one word or a quoted text, click at the pointer, open a program that is found under exactly one registered name, and "again" within 15 seconds of a scroll. The whole request must match one table entry per language; anything longer goes to the model unchanged. Browser commands need a browser that is registered with Windows. They use the same review, focus and stop path as model actions. The screen is compared for up to 1.5 seconds and an unchanged screen is reported as unchanged. The times for looking, sending and the response are in the diagnostic log.
+- Closing a program that still had a dialog open succeeded and was verified, but was reported as not confirmed because the dialog lacked its own proof. A verified exit now covers all windows of that program.
+- Zoom in and out still go to the model, because their keys are not in the supported set yet.
+
+Physical verification pending.

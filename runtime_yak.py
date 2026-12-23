@@ -706,6 +706,223 @@ def looking_at(req):
         return dict(program=program_key(handle,pid)[0],title=win32gui.GetWindowText(handle)[:120],window_handle=handle)
     except Exception:return None
 
+# Words of the commands that need no model, one table per language. A request counts only when it matches as a whole.
+INSTANT_WORDS={
+ "en":dict(polite=("please","hey yak","yak","can you","could you"),
+  scroll=r"(?:scroll|go|page) (?P<dir>up|down)(?: (?P<much>a little|a bit|a lot|a page|one page|half a page|(?P<n>\d) times|(?P<pages>\d) pages))?",
+  up=("up",),little=("a little","a bit"),half=("half a page",),page=("a page","one page","a lot"),
+  again=("again","more","a little more","a bit more","keep going","once more"),
+  press=r"(?:press|hit)(?: the)?(?: key)? (?P<keys>.+)",type=r"type (?P<text>.+)",
+  open=r"(?:open|launch|start)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
+  joined=(" and "," then "," in "," on "," to "," with "," for "," at "," from "),
+  click=("click","click here"),double=("double click","double click here"),right=("right click","right click here"),
+  do={"copy":("copy","copy this","copy that"),"paste":("paste","paste here"),"cut":("cut","cut this"),"undo":("undo","undo that","undo this"),"redo":("redo","redo that"),
+   "select_all":("select all","select everything"),"save":("save","save this","save it"),"find":("find","search on this page","find on this page","find on page"),"print":("print","print this"),
+   "top":("scroll to the top","go to the top","scroll to top"),"bottom":("scroll to the bottom","go to the bottom","scroll to bottom"),
+   "zoom_in":("zoom in",),"zoom_out":("zoom out",),"zoom_reset":("reset zoom","normal zoom"),"full_screen":("full screen","fullscreen"),
+   "next_tab":("next tab",),"previous_tab":("previous tab","last tab"),"new_tab":("new tab","open a new tab","open new tab"),"close_tab":("close tab","close this tab","close the tab"),
+   "reopen_tab":("reopen tab","reopen closed tab","reopen the closed tab"),"back":("back","go back"),"forward":("forward","go forward"),"reload":("reload","refresh","reload page","refresh the page","reload the page"),
+   "address":("address bar","go to the address bar"),"downloads":("show downloads","open downloads"),"history":("show history","browser history"),
+   "desktop":("show desktop","show the desktop"),"explorer":("open file explorer","file explorer"),"task_manager":("open task manager","task manager"),"start":("open start menu","start menu","open the start menu"),
+   "run":("open run","run dialog"),"snip":("take a screenshot","screenshot"),"windows_settings":("open windows settings","windows settings"),"clipboard":("clipboard history","show clipboard history"),
+   "quick":("quick settings","open quick settings"),"notifications":("show notifications","open notifications"),"task_view":("task view","show all windows"),
+   "snap_left":("snap left","window to the left"),"snap_right":("snap right","window to the right"),"emoji":("emoji","open emoji"),
+   "maximize":("maximize","maximize window","maximize this window"),"minimize":("minimize","minimize window","minimize this window")},
+  keys={"control":"ctrl","page up":"pageup","page down":"pagedown","arrow":"","key":"","return":"enter","esc":"escape","del":"delete","windows":"win"},apps={},unclear=("settings","options","menu","file","window","tab","browser","it","this","that")),
+ "he":dict(polite=("בבקשה","היי יאק","הי יאק","יאק"),
+  scroll=r"(?:(?:ת?גלול|תגלגל|גלגל|תרד|תעלה|לגלול|גלילה)(?: עוד)?)(?: (?P<dir>למטה|למעלה))(?: (?P<much>קצת|הרבה|עמוד|עמוד אחד|חצי עמוד|(?P<n>\d) פעמים|(?P<pages>\d) עמודים))?",
+  up=("למעלה",),little=("קצת",),half=("חצי עמוד",),page=("עמוד","עמוד אחד","הרבה"),
+  again=("שוב","עוד","עוד קצת","עוד פעם","תמשיך"),
+  press=r"(?:לחץ|תלחץ|ללחוץ)(?: על)?(?: מקש)? (?P<keys>.+)",type=r"(?:הקלד|תקליד|להקליד) (?P<text>.+)",
+  open=r"(?:פתח|תפתח|לפתוח|הפעל|תפעיל)(?: לי)?(?: את)?(?: (?:תוכנת|התוכנה|אפליקציית))? (?P<name>.+)",
+  joined=(" ו"," ואז "," אז "," עם "," בתוך "," אצל "," של "," ל"," ב"," מ"),
+  click=("לחץ","תלחץ","קליק","לחץ כאן","תלחץ כאן"),double=("לחיצה כפולה","דאבל קליק"),right=("קליק ימני","לחיצה ימנית"),
+  do={"copy":("העתק","תעתיק","תעתיק את זה"),"paste":("הדבק","תדביק","תדביק כאן"),"cut":("גזור","תגזור"),"undo":("בטל פעולה אחרונה","תבטל את הפעולה האחרונה"),"redo":("בצע שוב את הפעולה",),
+   "select_all":("בחר הכל","תבחר הכל","סמן הכל","תסמן הכל"),"save":("שמור","תשמור","תשמור את זה"),"find":("חפש בדף","תחפש בדף"),"print":("הדפס","תדפיס"),
+   "top":("גלול להתחלה","תגלול להתחלה","תעלה להתחלה"),"bottom":("גלול לסוף","תגלול לסוף","תרד לסוף"),
+   "zoom_in":("הגדל תצוגה","תגדיל תצוגה","זום פנימה"),"zoom_out":("הקטן תצוגה","תקטין תצוגה","זום החוצה"),"zoom_reset":("זום רגיל",),"full_screen":("מסך מלא",),
+   "next_tab":("הטאב הבא","טאב הבא","הלשונית הבאה","לשונית הבאה","הכרטיסייה הבאה","תעבור לטאב הבא"),"previous_tab":("הטאב הקודם","טאב הקודם","טאב קודם","הלשונית הקודמת","הכרטיסייה הקודמת","תעבור לטאב הקודם"),
+   "new_tab":("טאב חדש","לשונית חדשה","כרטיסייה חדשה","פתח טאב חדש","תפתח טאב חדש"),"close_tab":("סגור טאב","תסגור טאב","תסגור את הטאב","סגור את הטאב","תסגור את הלשונית"),
+   "reopen_tab":("פתח שוב את הטאב שנסגר","תחזיר את הטאב שנסגר"),"back":("אחורה","חזור אחורה","תחזור אחורה"),"forward":("קדימה",),"reload":("רענן","תרענן","תרענן את הדף","רענן את הדף"),
+   "address":("שורת הכתובת",),"downloads":("הצג הורדות","תראה הורדות"),"history":("היסטוריית הדפדפן",),
+   "desktop":("שולחן העבודה","הצג את שולחן העבודה","תראה את שולחן העבודה"),"explorer":("סייר הקבצים","פתח את סייר הקבצים","תפתח את סייר הקבצים"),"task_manager":("מנהל המשימות","תפתח את מנהל המשימות"),
+   "start":("תפריט התחל","תפתח את תפריט התחל"),"run":("חלון הפעלה",),"snip":("צילום מסך","תצלם מסך","צלם מסך"),"windows_settings":("הגדרות windows","תפתח הגדרות windows","הגדרות ווינדוס","תפתח הגדרות ווינדוס"),
+   "clipboard":("היסטוריית הלוח",),"quick":("הגדרות מהירות",),"notifications":("תראה התראות","הצג התראות"),"task_view":("תראה את כל החלונות","הצג את כל החלונות"),
+   "snap_left":("חלון לצד שמאל",),"snap_right":("חלון לצד ימין",),"emoji":("אימוג'י",),"maximize":("הגדל חלון","תגדיל חלון","תגדיל את החלון"),"minimize":("מזער","תמזער","תמזער את החלון","מזער חלון")},
+  keys={"אנטר":"enter","אנתר":"enter","קונטרול":"ctrl","קונטרל":"ctrl","אלט":"alt","שיפט":"shift","אסקייפ":"escape","טאב":"tab","רווח":"space","דליט":"delete","חץ למעלה":"up","חץ למטה":"down","חץ ימינה":"right","חץ שמאלה":"left","ווינדוס":"win"},
+  apps={"כרום":"Chrome","אדג'":"Microsoft Edge","מחשבון":"Calculator","המחשבון":"Calculator","פנקס רשימות":"Notepad","פנקס הרשימות":"Notepad","צייר":"Paint","וורד":"Word","אקסל":"Excel"},unclear=("הגדרות","ההגדרות","אפשרויות","תפריט","התפריט","קובץ","הקובץ","חלון","החלון","דפדפן","הדפדפן","אותו","זה","את זה")),
+ "ru":dict(polite=("пожалуйста","эй як","як"),
+  scroll=r"(?:прокрути|прокрутить|пролистай|листай)(?: (?P<dir>вниз|вверх))(?: (?P<much>немного|чуть-чуть|сильно|на страницу|страницу|на полстраницы|(?P<n>\d) раза?|на (?P<pages>\d) страниц[ыу]?))?",
+  up=("вверх",),little=("немного","чуть-чуть"),half=("на полстраницы",),page=("на страницу","страницу","сильно"),
+  again=("ещё","еще","ещё раз","еще раз","ещё немного","еще немного"),
+  press=r"(?:нажми|нажать)(?: на)?(?: клавишу)? (?P<keys>.+)",type=r"(?:напечатай|введи текст) (?P<text>.+)",
+  open=r"(?:открой|открыть|запусти)(?: (?:программу|приложение))? (?P<name>.+)",
+  joined=(" и "," затем "," потом "," в "," во "," на "," с "," для "," из "),
+  click=("щёлкни","щелкни","кликни"),double=("двойной щелчок","двойной клик"),right=("правый клик","щелчок правой кнопкой"),
+  do={"copy":("копировать","скопируй"),"paste":("вставить","вставь"),"cut":("вырезать","вырежи"),"undo":("отмени действие","отменить действие"),"redo":("повтори действие",),
+   "select_all":("выделить всё","выделить все","выдели всё","выдели все"),"save":("сохранить","сохрани"),"find":("найти на странице",),"print":("печать",),
+   "top":("прокрути в начало",),"bottom":("прокрути в конец",),"zoom_in":("увеличь масштаб",),"zoom_out":("уменьши масштаб",),"zoom_reset":("обычный масштаб",),"full_screen":("полный экран","на весь экран"),
+   "next_tab":("следующая вкладка",),"previous_tab":("предыдущая вкладка",),"new_tab":("новая вкладка","открой новую вкладку"),"close_tab":("закрой вкладку",),"reopen_tab":("верни закрытую вкладку",),
+   "back":("назад",),"forward":("вперёд","вперед"),"reload":("обнови страницу","обновить страницу"),"address":("адресная строка",),"downloads":("покажи загрузки",),"history":("история браузера",),
+   "desktop":("покажи рабочий стол","рабочий стол"),"explorer":("открой проводник","проводник"),"task_manager":("диспетчер задач","открой диспетчер задач"),"start":("меню пуск","открой меню пуск"),
+   "run":("окно выполнить",),"snip":("снимок экрана","сделай снимок экрана"),"windows_settings":("параметры windows","открой параметры windows"),"clipboard":("журнал буфера обмена",),"quick":("быстрые настройки",),
+   "notifications":("покажи уведомления",),"task_view":("покажи все окна",),"snap_left":("окно влево",),"snap_right":("окно вправо",),"emoji":("эмодзи",),"maximize":("разверни окно",),"minimize":("сверни окно","сверни")},
+  keys={"энтер":"enter","ввод":"enter","контрол":"ctrl","альт":"alt","шифт":"shift","эскейп":"escape","пробел":"space"},
+  apps={"хром":"Chrome","калькулятор":"Calculator","блокнот":"Notepad","ворд":"Word","эксель":"Excel"},unclear=("настройки","параметры","меню","файл","окно","браузер","его","это"))}
+INSTANT_KEYS=dict(copy="ctrl c",paste="ctrl v",cut="ctrl x",undo="ctrl z",redo="ctrl y",select_all="ctrl a",save="ctrl s",find="ctrl f",print="ctrl p",top="ctrl home",bottom="ctrl end",
+ zoom_reset="ctrl 0",full_screen="f11",next_tab="ctrl tab",previous_tab="ctrl shift tab",new_tab="ctrl t",close_tab="ctrl w",reopen_tab="ctrl shift t",back="alt left",forward="alt right",
+ reload="f5",address="ctrl l",downloads="ctrl j",history="ctrl h",desktop="win d",explorer="win e",task_manager="ctrl shift escape",start="ctrl escape",run="win r",snip="win shift s",
+ windows_settings="win i",clipboard="win v",quick="win a",notifications="win n",task_view="win tab",snap_left="win left",snap_right="win right")
+INSTANT_BROWSER={"next_tab","previous_tab","new_tab","close_tab","reopen_tab","back","forward","reload","address","downloads","history","zoom_reset"}
+_last_scroll=None
+
+def instant_parse(goal):
+    """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
+    import re
+    said=" ".join(re.sub("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]","",str(goal)).split())
+    said=re.sub(r"[.!]+$","",said).strip()
+    if not said or len(said)>120:return None
+    for words in INSTANT_WORDS.values():
+        whole=said
+        for word in words["polite"]:
+            if whole.casefold().startswith(word+" "):whole=whole[len(word):].strip()
+            if whole.casefold().endswith(" "+word):whole=whole[:-len(word)].strip()
+        low=whole.casefold()
+        if low in words["again"]:return dict(kind="again")
+        for name,phrases in words["do"].items():
+            if low in phrases:return dict(kind=name)
+        for name in ("click","double","right"):
+            if low in words[name]:return dict(kind="pointer",operation=name)
+        found=re.fullmatch(words["scroll"],low)
+        if found:
+            much=found["much"] or "";times=int(found["n"] or 0);pages=int(found["pages"] or 0)
+            ticks=times*4 if times else pages*8 if pages else 2 if much in words["little"] else 4 if much in words["half"] else 8 if much in words["page"] else 5
+            return dict(kind="scroll",ticks=ticks*(1 if found["dir"] in words["up"] else -1)) if ticks else None
+        found=re.fullmatch(words["press"],low)
+        if found:
+            keys=found["keys"]
+            for word,key in words["keys"].items():keys=re.sub(r"(?<!\w)"+re.escape(word)+r"(?!\w)",key,keys)
+            keys=[k for k in re.split(r"[\s+]+",keys) if k]
+            allowed={"ctrl","shift","alt","win"}
+            named=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape apps".split())|{"f"+str(i) for i in range(1,13)}
+            if 1<=len(keys)<=4 and all(k in allowed for k in keys[:-1]) and (keys[-1] in named or len(keys)>1 and re.fullmatch("[a-z0-9]",keys[-1])):return dict(kind="keys",keys=keys)
+            return None
+        found=re.fullmatch(words["type"],whole,flags=re.I)
+        if found:
+            text=found["text"];quoted=len(text)>2 and text[0] in "\"'" and text[-1]==text[0]
+            if quoted:return dict(kind="type",text=text[1:-1])
+            return dict(kind="type",text=text) if len(text.split())==1 and re.fullmatch(r"[\w-]+",text) else None
+        found=re.fullmatch(words["open"],whole,flags=re.I)
+        if found:
+            name=words["apps"].get(found["name"].casefold(),found["name"])
+            if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name) or any(j in " "+name.casefold()+" " for j in words["joined"]):return None
+            return dict(kind="open",name=name)
+    return None
+
+def is_browser(exe):
+    """Programs that registered with Windows as an internet browser."""
+    import winreg
+    for hive in (winreg.HKEY_LOCAL_MACHINE,winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive,r"SOFTWARE\Clients\StartMenuInternet") as root:
+                for i in range(winreg.QueryInfoKey(root)[0]):
+                    try:command=winreg.QueryValue(root,winreg.EnumKey(root,i)+r"\shell\open\command")
+                    except OSError:continue
+                    if Path(command.strip().strip('"')).name.casefold()==exe.casefold():return True
+        except OSError:continue
+    return False
+
+def instant_view(hwnd,rect,req):
+    """A small grey picture of the window without the parts that other windows cover, kept in memory only."""
+    import win32gui
+    from PIL import ImageGrab,ImageDraw
+    picture=ImageGrab.grab(tuple(rect),all_screens=True).convert("L")
+    draw=ImageDraw.Draw(picture)
+    try:
+        for _,box in foreground_capture_regions(hwnd,rect,req):draw.rectangle([box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]],fill=0)
+    except Exception:pass
+    return picture.resize((192,144)).tobytes(),win32gui.GetForegroundWindow(),bool(win32gui.IsIconic(hwnd)),win32gui.GetWindowText(hwnd)
+
+def instant_command(source,emit,read):
+    """Carry out a short known command without a model. False means that nothing was sent and the model should take the request."""
+    global _last_scroll
+    began=time.monotonic();plan=instant_parse(source.get("goal",""))
+    if not plan:return False
+    if plan["kind"]=="again":
+        if not _last_scroll or time.monotonic()-_last_scroll[0]>15:return False
+        plan=dict(_last_scroll[1])
+    import win32gui,win32process,win32api,ctypes
+    import __main__ as host
+    # Work on a copy, so that a request that goes on to the model starts clean.
+    req=dict(source);req["_agent_execution"]=True;req["_is_instant"]=True;kind=plan["kind"];times={}
+    def call(name,**arguments):return json.loads(mcp(req,"call",{"name":"yak."+name,"arguments":arguments},emit,read))
+    def mark(name):times[name]=round((time.monotonic()-began)*1000)
+    sent=False
+    try:
+        set_agent_guard(req)
+        if kind=="open":
+            found=call("app_find",name=plan["name"]);mark("look")
+            choices=found.get("candidates") or []
+            if len(choices)!=1 or choices[0].get("match_evidence") not in ("registered_exact_name","registered_display_name","start_menu_shortcut","known_program"):return False
+            sent=True
+            result=call("app_open",discovery_ref=choices[0]["discovery_ref"],new_window=False);mark("response")
+            note_program(req,dict(result=json.dumps(result)))
+            shown=result.get("window_identified") is True and (result.get("foreground_verified") is True or win32gui.GetForegroundWindow()==result.get("hwnd"))
+            diagnostic("instant_command",kind=kind,verified=shown,**times)
+            if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
+            emit("answer",tr("instant.opened",plan["name"]));return True
+        handle=source.get("externalWindow") or 0
+        if not (handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle)):return False
+        pid=win32process.GetWindowThreadProcessId(handle)[1]
+        if pid!=source.get("externalPid"):return False
+        exe=program_key(handle,pid)[0]
+        if kind in INSTANT_BROWSER and not is_browser(exe):return False
+        binding=host.window_identity(handle);target=bind_observation_window(binding,req)
+        if kind in ("maximize","minimize"):
+            sent=True;result=call("window_present",target=target,operation=kind);mark("response")
+            done=result.get("minimized" if kind=="minimize" else "maximized") is True
+            diagnostic("instant_command",kind=kind,verified=done,program=exe,**times)
+            emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
+        seen=call("surface_observe",target=target);mark("look")
+        frame=dict(target=target,frame=seen["frame"]);rect=seen["rect"];middle=dict(x=(rect[2]-rect[0])//2,y=(rect[3]-rect[1])//2)
+        before=instant_view(handle,rect,req);clip=ctypes.windll.user32.GetClipboardSequenceNumber()
+        if kind=="scroll":actions=[dict(operation="scroll",ticks=max(-10,min(10,plan["ticks"]-done)) if plan["ticks"]>0 else max(-10,plan["ticks"]-done),**middle) for done in range(0,plan["ticks"],10 if plan["ticks"]>0 else -10)][:8]
+        elif kind=="pointer":
+            x,y=win32api.GetCursorPos()
+            if win32gui.GetAncestor(win32gui.WindowFromPoint((x,y)),2)!=handle:return False
+            actions=[dict(operation=plan["operation"],x=x,y=y,coordinate_space="screen")]
+        elif kind=="type":actions=[dict(operation="text",text=plan["text"])]
+        elif kind in ("zoom_in","zoom_out"):return False
+        elif kind=="keys":actions=[dict(operation="keys",keys=plan["keys"])]
+        elif kind in INSTANT_KEYS:actions=[dict(operation="keys",keys=INSTANT_KEYS[kind].split())]
+        else:return False
+        for action in actions:
+            result=call("surface_input",**frame,**action)
+            sent=True
+            if action is actions[0]:mark("sent")
+            if action is not actions[-1]:frame["frame"]=call("surface_observe",target=target)["frame"]
+        def changed():
+            if kind=="copy" or kind=="cut":return ctypes.windll.user32.GetClipboardSequenceNumber()!=clip
+            if not win32gui.IsWindow(handle):return True
+            now=instant_view(handle,rect,req)
+            if now[1:]!=before[1:]:return True
+            return sum(abs(a-b)>10 for a,b in zip(now[0],before[0]))>60
+        good=False;until=time.monotonic()+1.5
+        while not good and time.monotonic()<until:
+            check_cancellation();good=changed()
+            if not good:time.sleep(.05)
+        mark("response")
+        if kind=="scroll":_last_scroll=(time.monotonic(),plan)
+        diagnostic("instant_command",kind=kind,verified=good,program=exe,**times)
+        emit("answer",tr("instant.done" if good else "instant.unchanged",source["goal"]))
+        return True
+    except Exception as exc:
+        check_cancellation()
+        sent=sent or bool(req.get("_physical_input_started"))
+        diagnostic("instant_command_failed",kind=kind,type=type(exc).__name__,category=getattr(exc,"category",None),sent=sent,duration_ms=round((time.monotonic()-began)*1000))
+        if not sent:return False
+        emit("providerError",tr("instant.unknown",source["goal"]));return True
+
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
     try:
@@ -3901,6 +4118,7 @@ def goal_context(req):
             labels=visible_labels(current["window_handle"])
             if labels:current["visible_now"]=labels
         packet["program_in_use"]=current
+        req["_in_use_window"]=current["window_handle"]
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
@@ -14202,7 +14420,7 @@ def ensure_front(name,args,req):
     if name not in ("yak.surface_observe","yak.surface_input","yak.control_action"):return
     if name=="yak.surface_observe":
         # A plain look never changes focus. Only a window that this task already opened or used returns.
-        launched={l["binding"][0] for l in req.get("_launch_targets",[]) if l.get("binding")}
+        launched={l["binding"][0] for l in req.get("_launch_targets",[]) if l.get("binding")}|{req.get("_in_use_window")}
         if binding[0] not in fronts|launched:return
     elif not developer_mode_active() and binding[0] not in fronts:return
     fronts.add(binding[0])
@@ -14219,6 +14437,33 @@ def ensure_front(name,args,req):
     except host.DesktopUnavailable:return
     diagnostic("window_returned",attempt=req["_front_returns"],confirmed=returned)
 
+def note_labels_before(name,args,req):
+    """Remember the visible labels before an action. A message that disappears cannot be quoted afterwards."""
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","scroll","scroll_horizontal","move","hover") or req.get("_is_instant"):return
+    record=(req.get("_observed_windows") or {}).get(args.get("target")) if isinstance(args.get("target"),str) else None
+    if record and record.get("binding"):
+        try:req["_labels_before"]=(record["binding"][0],visible_labels(record["binding"][0],2400,.8))
+        except Exception:req.pop("_labels_before",None)
+
+def with_label_change(name,args,req,result):
+    """Add to the first look after an action which labels disappeared and which are new."""
+    if name not in ("yak.surface_observe","yak.control_list","yak.target_window_observe") or not req.get("_labels_before"):return result
+    try:
+        data=json.loads(result);record=(req.get("_observed_windows") or {}).get(data.get("window_target") or data.get("target") or args.get("target"))
+        handle,before=req["_labels_before"]
+        if not record or record["binding"][0]!=handle or not before:return result
+        req.pop("_labels_before")
+        after=visible_labels(handle,2400,.8)
+        if not after:return result
+        change=dict(gone=[x for x in before if x not in after][:8],new=[x for x in after if x not in before][:8])
+        req["_label_change"]=change
+        if not any(change.values()):return result
+        data["since_last_action"]=change
+        return json.dumps(data,ensure_ascii=False)
+    except Exception as exc:
+        check_cancellation();diagnostic("label_change_failed",type=type(exc).__name__)
+        return result
+
 def mcp(req,method,params,emit,read,exit_selector=None):
     name=params.get("name") if isinstance(params,dict) else None
     if method!="call" or not local_desktop_tool(name):
@@ -14231,7 +14476,8 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     own_window_passthrough(req,True)
     try:
         ensure_front(name,params.get("arguments") or {},req)
-        return mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
+        note_labels_before(name,params.get("arguments") or {},req)
+        return with_label_change(name,params.get("arguments") or {},req,mcp_request(req,method,params,emit,ask,exit_selector=exit_selector))
     finally:own_window_passthrough(req,False)
 
 @measured("mcp")
