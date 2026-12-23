@@ -498,7 +498,7 @@ sealed partial class Yak {
             host.Children.Clear();
             var title=new TextBox {Text=row==null?"":row.title,MaxLength=200,Padding=new Thickness(7,5,7,5),Margin=new Thickness(0,3,0,9)};
             var body=new TextBox {Text=row==null?"":row.body,MaxLength=5000,MinHeight=70,MaxHeight=220,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(7,5,7,5),Margin=new Thickness(0,3,0,9)};
-            var owner=new ComboBox {Margin=new Thickness(0,3,0,11),MinWidth=190,HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(7,4,7,4)};
+            var owner=new ComboBox {IsEditable=true,ToolTip=L("mem.owner_hint"),Margin=new Thickness(0,3,0,11),MinWidth=190,HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(7,4,7,4)};
             var keys=new List<string>();foreach(var person in data.people){keys.Add(person.key);owner.Items.Add(person.name);}
             if(!keys.Contains("")){keys.Insert(0,"");owner.Items.Insert(0,L("mem.unnamed"));}
             string preset=row!=null?row.person??"":group.StartsWith("person:")?group.Substring(7):"";
@@ -506,11 +506,11 @@ sealed partial class Yak {
             System.Windows.Automation.AutomationProperties.SetName(title,L("mem.topic"));System.Windows.Automation.AutomationProperties.SetName(body,L("mem.text"));System.Windows.Automation.AutomationProperties.SetName(owner,L("mem.owner"));
             host.Children.Add(new TextBlock {Text=L("mem.topic"),Foreground=Ink("#527481")});host.Children.Add(title);
             host.Children.Add(new TextBlock {Text=L("mem.text"),Foreground=Ink("#527481")});host.Children.Add(body);
-            if(row==null || personal(row)){host.Children.Add(new TextBlock {Text=L("mem.owner"),Foreground=Ink("#527481")});host.Children.Add(owner);}
+            if(row==null || personal(row)){host.Children.Add(new TextBlock {Text=L("mem.owner")+" · "+L("mem.owner_hint"),Foreground=Ink("#527481"),TextWrapping=TextWrapping.Wrap});host.Children.Add(owner);}
             var actions=Row();host.Children.Add(actions);
             actions.Children.Add(MemoryButton(L("ui.save"),"#008E83",async delegate {
                 if(title.Text.Trim()=="" || body.Text.Trim()==""){report.Text=L("mem.empty_fields");return;}
-                await change(row==null?"noteAdd":"noteEdit",row,title.Text,body.Text,keys[Math.Max(0,owner.SelectedIndex)]);
+                await change(row==null?"noteAdd":"noteEdit",row,title.Text,body.Text,owner.SelectedIndex>=0 && keys[owner.SelectedIndex]=="" && owner.Text==L("mem.unnamed")?"":owner.Text.Trim());
             }));
             actions.Children.Add(MemoryButton(L("mem.cancel"),"#527481",delegate {draw();}));
             title.Focus();
@@ -555,14 +555,15 @@ sealed partial class Yak {
                 if(row.kind=="program")actions.Children.Add(MemoryButton(L("gen.bind"),"#527481",async delegate {
                     var picker=new Microsoft.Win32.OpenFileDialog {Filter=L("gen.exe")+"|*.exe",CheckFileExists=true};
                     if(picker.ShowDialog(win)!=true)return;
-                    launcher=picker.FileName;await change("noteBind",row,row.title,row.body,row.person);launcher="";
+                    launcher=picker.FileName;await change("noteBind",row,row.title,row.body,"");launcher="";
                 }));
                 var remove=MemoryButton(L("chat.delete"),"#A54615",delegate {
                     actions.Children.Clear();
                     actions.Children.Add(new TextBlock {Text=L("mem.sure"),VerticalAlignment=VerticalAlignment.Center,Foreground=Ink("#A54615"),FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,10,0)});
-                    actions.Children.Add(MemoryButton(L("mem.yes_delete"),"#A54615",async delegate {await change("noteDelete",row,row.title,row.body,row.person);}));
+                    actions.Children.Add(MemoryButton(L("mem.yes_delete"),"#A54615",async delegate {await change("noteDelete",row,row.title,row.body,"");}));
                     var keep=MemoryButton(L("mem.keep"),"#527481",delegate {draw();});actions.Children.Add(keep);keep.Focus();
                 });
+                remove.Background=Brushes.White;remove.Foreground=Ink("#A54615");remove.BorderBrush=Ink("#D9A58C");remove.BorderThickness=new Thickness(1);
                 System.Windows.Automation.AutomationProperties.SetName(remove,L("chat.delete")+" "+row.title);actions.Children.Add(remove);
             }
             if(shown==0)cards.Children.Add(new TextBlock {Text=L(words.Length>0?"mem.none_found":"mem.none"),Foreground=Ink("#527481"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});

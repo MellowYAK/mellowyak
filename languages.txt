@@ -745,6 +745,18 @@ mem.unnamed|No name yet|Пока без имени
 mem.topic|Topic|Тема
 mem.text|What to remember|Что запомнить
 mem.owner|Belongs to|Кому принадлежит
+mem.owner_hint|choose a person or write a new name|выберите человека или впишите новое имя
+mem.step.app_open|Open the program|Открыть программу
+mem.step.app_open_url|Open a website|Открыть сайт
+mem.step.app_find|Find the program|Найти программу
+mem.step.surface_input|Mouse or keyboard|Мышь или клавиатура
+mem.step.control_action|Use a button or menu|Нажать кнопку или меню
+mem.step.window_close|Close a window|Закрыть окно
+mem.step.window_present|Bring a window forward|Показать окно
+mem.step.application_graceful_exit|Exit the program|Выйти из программы
+mem.step.folder_create|Create a folder|Создать папку
+mem.step.file_create|Create a file|Создать файл
+mem.step.media_control|Control playback|Управление воспроизведением
 mem.empty_fields|Fill in the topic and what to remember.|Заполните тему и текст записи.
 mem.cancel|Cancel|Отмена
 mem.more|Show all|Показать всё

@@ -487,3 +487,7 @@ Physical results of alpha.215: the pages of a program's settings window were fou
 ## Alpha.217 shortcuts in program maps
 
 Physical results of alpha.216: the map of a program was saved after one task (51 names, with the menu that opens each) and used in the next task. Source base: alpha.216. File: runtime_yak.py. The map now keeps the keyboard shortcut that a menu shows beside an item, so the next task can reach it in one step. Menus are listed before the contents of dialogs. A program name with capital letters inside it is recognised in the request, so its map and location arrive with the first step. Physical verification pending.
+
+## Alpha.218 people in the memory screen
+
+Physical results of alpha.217: a known program opened in the first step without a search; the pages of its settings window took 32.5 seconds and 9 calls (alpha.213: failed after 120 seconds and 26 calls). The memory screen showed 26 entries by person, general and program; adding, searching, editing and deleting a sample entry through its own buttons worked. Source base: alpha.217. Files: Chat.cs, runtime_yak.py, languages.txt. In the memory screen an entry can be given to a person by writing a new name; the first name ever given is the main person of the computer. Entries about people come first, the steps of a saved way are written in words with the menu or button they used, and the delete button is less prominent. Physical verification pending.

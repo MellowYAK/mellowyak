@@ -1860,11 +1860,11 @@ def memory_notes(req):
                 c.execute("INSERT OR REPLACE INTO app_sources VALUES(?,?,?,?,?)",(origin,label,0,str(exe),""))
             c.execute("INSERT OR REPLACE INTO launch_profiles VALUES(?,?)",(origin,json.dumps(recipe)))
         elif mode=="noteAdd":
-            c.execute("INSERT INTO memory(kind,title,body,source,created,updated,person) VALUES('person',?,?,'user',?,?,?)",(req["newGoal"],req["newReply"],time.time(),time.time(),str(req.get("newPerson") or "")))
+            c.execute("INSERT INTO memory(kind,title,body,source,created,updated,person) VALUES('person',?,?,'user',?,?,?)",(req["newGoal"],req["newReply"],time.time(),time.time(),person_key(c,req.get("newPerson"))))
         elif mode=="noteEdit":
             c.execute("UPDATE memory SET title=?,body=?,updated=? WHERE id=?",(req["newGoal"],req["newReply"],time.time(),req["rowId"]))
-            if isinstance(req.get("newPerson"),str) and (req["newPerson"]=="" or req["newPerson"] in known_people(c)):
-                c.execute("UPDATE memory SET person=? WHERE id=? AND kind IN ('person','matter')",(req["newPerson"],req["rowId"]))
+            if isinstance(req.get("newPerson"),str):
+                c.execute("UPDATE memory SET person=? WHERE id=? AND kind IN ('person','matter')",(person_key(c,req["newPerson"]),req["rowId"]))
             # Other names given to a saved program must stay usable by its launcher.
             if origin:c.execute("UPDATE saved_memories SET goal=? WHERE origin=?",(req["newGoal"],origin))
         elif mode=="noteDelete":forget_memory(c,req["rowId"])
@@ -1883,7 +1883,27 @@ def memory_view(kind,body):
     try:data=json.loads(body)
     except ValueError:return body
     if kind=="map":return "\n".join([str(data.get("exe",""))]+interface_text(data,4000))
-    return "\n".join("%d. %s"%(i," · ".join(str(x) for x in (s.get("action","").replace("_"," "),s.get("operation")," ".join(s.get("keys",[]))) if x)) for i,s in enumerate(data.get("steps",[]),1))
+    return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
+
+STEP_NAMES=("app_open","app_open_url","app_find","surface_input","control_action","window_close","window_present","application_graceful_exit","folder_create","file_create","media_control")
+
+def step_text(step):
+    """One step of a saved way in the person's language, with the menu or button it used."""
+    action=step.get("action","")
+    name=tr("mem.step."+action) if action in STEP_NAMES else action.replace("_"," ")
+    details=[step.get("control"),"+".join(step.get("keys",[])),step.get("operation") if not step.get("control") and not step.get("keys") and action in ("surface_input","control_action") else ""]
+    return " · ".join(str(x) for x in (name,*details) if x)
+
+def person_key(c,name):
+    """The key of a person by name. A new name is added; the first one ever named is the main person of this computer."""
+    name=" ".join(str(name or "").split())[:40]
+    if not name:return ""
+    people=known_people(c)
+    for key,known in people.items():
+        if known.casefold()==name.casefold():return key
+    if private_text(name):raise ValueError("Memory text")
+    c.execute("INSERT INTO people VALUES(?,?)",(name,0 if people else 1))
+    return name if people else ""
 
 def memory_screen(req):
     """Everything in memory for the memory screen, with the person or program that each entry belongs to."""
@@ -1892,7 +1912,7 @@ def memory_screen(req):
         carry_over(c)
         people=known_people(c)
         rows=[dict(id=i,kind=kind,person=person,program=program,title=title,body=body,view=memory_view(kind,body),status=status,source=source,ok=ok,fail=fail,stamp=updated)
-              for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory ORDER BY status IN ('active','done') DESC,updated DESC LIMIT 1500")]
+              for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory ORDER BY kind IN ('person','matter') DESC,status IN ('active','done') DESC,updated DESC LIMIT 1500")]
         # Without a name the first person's own facts are still about a person, not about the computer.
         return json.dumps(dict(people=[dict(key=k,name=n) for k,n in people.items()],rows=rows),ensure_ascii=False)
 
