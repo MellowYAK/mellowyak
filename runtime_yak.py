@@ -280,6 +280,7 @@ class NativeActionRejected(NativeExecutionError):
         super().__init__(category,"pre_dispatch")
 
 _invocation_state=contextvars.ContextVar("native_invocation",default=None)
+_operation_authorization_id=contextvars.ContextVar("operation_authorization_id",default=None)
 
 def native_invocation(kind,fn,*args,**kwargs):
     state=_invocation_state.get()
@@ -2085,20 +2086,28 @@ def operation_authorization_audit(auth_id,effect_id,event,detail):
     diagnostic("operation_authorization",auth_event=event,auth_id=auth_id,effect_id=effect_id or "")
 
 def pending_operation_authorization(name,args,task=None,session=None,req=None):
-    """A pending authorization for exactly this operation, task, session and still-unresolved effect."""
+    """A pending authorization for exactly this operation, task, session and blocking effect set."""
     if not name or not isinstance(args,dict):return None
     digests=operation_authorization_hashes(name,args,req)
     if not digests:return None
     digest,legacy=digests[0],digests[-1]
     now=time.time()
+    current=blocking_effect_set()
     with db() as c:
-        return c.execute("""SELECT a.id FROM operation_authorizations a JOIN effects e ON e.id=a.effect_id
+        rows=c.execute("""SELECT a.id,a.effect_set FROM operation_authorizations a JOIN effects e ON e.id=a.effect_id
             WHERE a.tool=? AND a.arguments_hash IN (?,?) AND a.state='pending' AND a.task IS ? AND a.session IS ?
               AND (a.expires_at IS NULL OR a.expires_at>?) AND e.status='unknown'
-            ORDER BY a.id DESC LIMIT 1""",(name,digest,legacy,task,session,now)).fetchone()
+            ORDER BY a.id DESC""",(name,digest,legacy,task,session,now)).fetchall()
+    for row in rows:
+        try:reviewed=tuple(json.loads(row[1] or "[]"))
+        except (TypeError,ValueError):continue
+        if reviewed==current:return (row[0],)
+    return None
 
 def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600,req=None):
     """Record a single-use authorization bound to task, session, exact parameters and the reviewed effect set."""
+    if name=="yak.control_action" and not isinstance(req,dict):
+        raise NativeActionRejected("identity_mismatch")
     digest=checked_operation_authorization_hash(name,args,req)
     try:payload=json.dumps(args,ensure_ascii=False,default=str)
     except (TypeError,ValueError):payload=repr(args)
@@ -2107,45 +2116,74 @@ def create_operation_authorization(effect_id,name,args,operator,task,session,eff
         cur=c.execute("INSERT INTO operation_authorizations(effect_id,tool,arguments_hash,arguments,operator,task,session,created_at,expires_at,effect_set,state) VALUES(?,?,?,?,?,?,?,?,?,?,'pending')",
                   (effect_id or "",name,digest,payload,operator,task,session,now,now+ttl,json.dumps(list(effect_set or []))))
         auth_id=cur.lastrowid
-    operation_authorization_audit(auth_id,effect_id,"authorized",{"tool":name,"arguments_hash":digest,"task":task,"session":session,"effect_set":list(effect_set or [])})
+    try:
+        operation_authorization_audit(auth_id,effect_id,"authorized",{"tool":name,"arguments_hash":digest,"task":task,"session":session,"effect_set":list(effect_set or [])})
+        _operation_authorization_id.set(auth_id)
+    except BaseException:
+        try:expire_operation_authorizations(task,session,"initialization_failed",authorization_id=auth_id)
+        except Exception:pass
+        raise
     return auth_id
 
 def record_operation_rejection(effect_id,name,args,task,session):
     """Record an explicit rejection; no authorization exists, so nothing can dispatch."""
     operation_authorization_audit(None,effect_id,"rejected",{"tool":name,"task":task,"session":session})
 
-def consume_operation_authorization(name,args,task,session,token,req=None):
+def consume_operation_authorization(name,args,task,session,token,req=None,authorization_id=None,strict=False):
     """Atomically validate (args, task, session, expiry, reviewed effect set) and consume exactly once."""
     if not name or not isinstance(args,dict):return None
+    if pending_input_markers():return None
     digests=operation_authorization_hashes(name,args,req)
     if not digests:return None
     digest,legacy=digests[0],digests[-1]
+    accepted=(digest,) if strict else (digest,legacy)
     now=time.time()
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
+        if pending_input_markers():return None
         current=tuple(sorted(row[0] for row in c.execute("SELECT e.id FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL ORDER BY e.id").fetchall()))
-        rows=c.execute("SELECT id,effect_id,effect_set FROM operation_authorizations WHERE tool=? AND arguments_hash IN (?,?) AND state='pending' AND task IS ? AND session IS ? AND (expires_at IS NULL OR expires_at>?)",
-                       (name,digest,legacy,task,session,now)).fetchall()
-        row=next((r for r in rows if tuple(json.loads(r[2] or "[]"))==current),None)
+        placeholders=",".join("?" for _ in accepted)
+        query="SELECT id,effect_id,effect_set FROM operation_authorizations WHERE tool=? AND arguments_hash IN ("+placeholders+") AND state='pending' AND task IS ? AND session IS ? AND (expires_at IS NULL OR expires_at>?)"
+        params=[name,*accepted,task,session,now]
+        if authorization_id is not None:
+            query+=" AND id=?";params.append(authorization_id)
+        query+=" ORDER BY id DESC"
+        rows=c.execute(query,params).fetchall()
+        row=None
+        for candidate in rows:
+            try:reviewed=tuple(json.loads(candidate[2] or "[]"))
+            except (TypeError,ValueError):continue
+            if reviewed==current:
+                row=candidate
+                break
         if not row:return None
         changed=c.execute("UPDATE operation_authorizations SET state='consumed',consumed_at=?,consumed_task=?,execution=? WHERE id=? AND state='pending'",
                           (now,task,token,row[0])).rowcount
     if not changed:return None
+    if _operation_authorization_id.get()==row[0]:_operation_authorization_id.set(None)
     operation_authorization_audit(row[0],row[1],"consumed",{"tool":name,"task":task,"session":session})
     return (row[0],row[1])
 
-def expire_operation_authorizations(task=None,session=None,reason="expired"):
+def expire_operation_authorizations(task=None,session=None,reason="expired",authorization_id=None):
     """Expire pending authorizations on cancellation, abandonment or session end."""
     clauses=[];params=[]
-    if task is not None:clauses.append("task IS ?");params.append(task)
-    if session is not None:clauses.append("session IS ?");params.append(session)
-    if not clauses:return 0
-    where="("+" OR ".join(clauses)+")"
+    if authorization_id is not None:
+        clauses.append("id=?");params.append(authorization_id)
+        if task is not None:clauses.append("task IS ?");params.append(task)
+        if session is not None:clauses.append("session IS ?");params.append(session)
+        where=" AND ".join(clauses)
+    else:
+        if task is not None:clauses.append("task IS ?");params.append(task)
+        if session is not None:clauses.append("session IS ?");params.append(session)
+        if not clauses:return 0
+        where="("+" OR ".join(clauses)+")"
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         rows=c.execute("SELECT id,effect_id,tool FROM operation_authorizations WHERE state='pending' AND "+where,params).fetchall()
         if rows:
             c.execute("UPDATE operation_authorizations SET state='expired',consumed_at=? WHERE state='pending' AND "+where,[time.time()]+params)
+    expired={row[0] for row in rows}
+    if _operation_authorization_id.get() in expired:_operation_authorization_id.set(None)
     for _id,effect_id,tool in rows:
         operation_authorization_audit(_id,effect_id,"expired",{"tool":tool,"reason":reason,"task":task,"session":session})
     return len(rows)
@@ -11206,11 +11244,21 @@ def canonical_tool_reference(name,catalog):
 
 @measured("mcp")
 def mcp(req,method,params,emit,read,exit_selector=None):
+    recovery_reason=None
+    recovery_effects=None
     if method=="call" and params.get("name") in ("yak.window_close","yak.window_focus"):
         params=dict(params,arguments=canonical_observed_window(params.get("arguments") or {},req,validate_title=True))
     if method=="call":
         block_reason=effect_block_reason(params.get("name",""),params.get("arguments") or {},req)
-        if block_reason:
+        # A blocked native operation may request a fresh, single-use review.
+        # This only defers the gate to the normal policy and approval path.
+        if (block_reason in ("unclassifiable_legacy_effect","target_identity_match","target_identity_unprovable")
+            and params.get("name") in builtin_tools(True)
+            and params.get("name") not in ("yak.policy_set","yak.skill_run","yak.skill_save","yak.skill_learn")
+            and not pending_input_markers()):
+            recovery_reason=block_reason
+            recovery_effects=blocking_effect_set()
+        elif block_reason:
             blocked_name=params.get("name","")
             markers=pending_input_markers()
             with db() as c:
@@ -11389,7 +11437,17 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     skill_write=name in ("yak.skill_run","yak.skill_save","yak.skill_learn")
     observe_only=OBSERVATION_TOOLS
     mutation=bool(call or (review and risk!="read" and name not in observe_only and not scoped_desktop_observation) or skill_write or name in ("yak.create_file","yak.save_media","yak.model"))
-    ask=decision=="ask" or review or skill_write
+    if recovery_reason and (not mutation or call is not None):
+        raise NativeActionRejected("unresolved_effect")
+    pending_grant_id=None
+    if mutation:
+        pending_auth=None if recovery_reason else pending_operation_authorization(name,args,task_id,conversation_id(req),req)
+        if pending_auth:
+            pending_grant_id=pending_auth[0]
+            _operation_authorization_id.set(pending_grant_id)
+        else:
+            _operation_authorization_id.set(None)
+    ask=decision=="ask" or review or skill_write or bool(recovery_reason)
     diagnostic("policy",risk=risk,review=bool(ask),mutation=mutation)
     if ask:
         detail=json.dumps(args,ensure_ascii=False,indent=2)
@@ -11438,55 +11496,120 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             from urllib.parse import urlsplit,urljoin
             href=urljoin(browser_preview.get("url",""),control.get("href") or "")
             routine_desktop=control.get("tag")=="a" and bool(control.get("href")) and not browser_preview.get("form") and urlsplit(href).scheme in ("http","https")
+        if recovery_reason:
+            detail=tr("review.operation_recovery",len(recovery_effects))+"\n"+name+"\n"+detail
         reviewed_exit_effects=blocking_effect_set() if name=="yak.application_graceful_exit" else None
-        emit("confirm" if routine_desktop else "commandReview",detail,token)
+        if recovery_reason and reviewed_exit_effects is not None and reviewed_exit_effects!=recovery_effects:
+            raise NativeActionRejected("authorization_changed")
+        emit("confirm" if routine_desktop and not recovery_reason else "commandReview",detail,token)
         waiting=time.monotonic()
-        approved_frame=read()
+        try:
+            approved_frame=read()
+        except BaseException:
+            if pending_grant_id is not None:
+                try:expire_operation_authorizations(task_id,None,"pre_dispatch_failed",authorization_id=pending_grant_id)
+                except Exception:pass
+            raise
         diagnostic("approval_wait",duration_ms=int((time.monotonic()-waiting)*1000),approved=approved_frame=={"approve":token})
         if approved_frame!={"approve":token}:
+            if pending_grant_id is not None:
+                try:expire_operation_authorizations(task_id,None,"approval_rejected",authorization_id=pending_grant_id)
+                except Exception:pass
             trace("event",{"kind":"approval_rejected","tool":name})
             raise ValueError("Approval")
         emit("approvalAck","")
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        if name=="yak.control_action":
-            try:
-                args=refresh_control_execution_frame(args,req)
-                prepare_control_operation(args,req)
-                if browser_preview is not None and native_preview(name,args,req)!=browser_preview:
+        pre_dispatch_grants=[]
+        if pending_grant_id is not None:
+            pre_dispatch_grants.append(pending_grant_id)
+        try:
+            if name=="yak.control_action":
+                try:
+                    args=refresh_control_execution_frame(args,req)
+                    prepare_control_operation(args,req)
+                    if browser_preview is not None and native_preview(name,args,req)!=browser_preview:
+                        raise NativeActionRejected("authorization_changed")
+                except NativeExecutionError as exc:
+                    exc.input_not_started=True
+                    native_failure(exc,name,"input_prepare",args,input_started=False)
+                    raise
+                check_cancellation()
+            created_recovery_grant=None
+            if recovery_reason and name!="yak.application_graceful_exit":
+                if (not ask or pending_input_markers() or blocking_effect_set()!=recovery_effects
+                    or effect_block_reason(name,args,req)!=recovery_reason or not recovery_effects):
                     raise NativeActionRejected("authorization_changed")
-            except NativeExecutionError as exc:
-                exc.input_not_started=True
-                native_failure(exc,name,"input_prepare",args,input_started=False)
-                raise
-            check_cancellation()
-        exit_authorization=None
-        created_exit_grant=None
-        if name=="yak.application_graceful_exit":
-            if not ask or reviewed_exit_effects!=blocking_effect_set():
-                raise NativeActionRejected("authorization_changed")
-            if not pending_operation_authorization(name,args,task_id,conversation_id(req),req):
-                if effect_block_reason(name,args,req) is not None:
-                    raise NativeActionRejected("authorization_changed")
+                if name=="yak.control_action" and operation_authorization_hash(name,args,req) is None:
+                    raise NativeActionRejected("identity_mismatch")
                 import getpass
-                created_exit_grant=create_operation_authorization(token,name,args,getpass.getuser(),
-                    task_id,conversation_id(req),reviewed_exit_effects,req=req)
-        pending=pending_operation_authorization(name,args,task_id,conversation_id(req),req)
-        consumed=consume_operation_authorization(name,args,task_id,conversation_id(req),token,req)
-        if name=="yak.application_graceful_exit":
-            if not consumed:
-                if created_exit_grant is not None:
-                    with db() as c:
-                        c.execute("UPDATE operation_authorizations SET state='expired' WHERE id=? AND state='pending'",(created_exit_grant,))
-                    operation_authorization_audit(created_exit_grant,token,"expired",{"reason":"consumption_failed"})
+                created_recovery_grant=create_operation_authorization(
+                    recovery_effects[0],name,args,getpass.getuser(),task_id,conversation_id(req),recovery_effects,req=req)
+                pre_dispatch_grants.append(created_recovery_grant)
+                _operation_authorization_id.set(created_recovery_grant)
+            exit_authorization=None
+            created_exit_grant=None
+            exit_grant_id=None
+            pending=None
+            if name=="yak.application_graceful_exit":
+                if not ask or reviewed_exit_effects!=blocking_effect_set():
+                    raise NativeActionRejected("authorization_changed")
+                pending_exit=pending_operation_authorization(name,args,task_id,conversation_id(req),req)
+                if pending_exit:
+                    pending=pending_exit
+                    exit_grant_id=pending_exit[0]
+                    pre_dispatch_grants.append(exit_grant_id)
+                    _operation_authorization_id.set(exit_grant_id)
+                else:
+                    if recovery_reason:
+                        if (not ask or pending_input_markers() or blocking_effect_set()!=recovery_effects
+                            or effect_block_reason(name,args,req)!=recovery_reason or not recovery_effects):
+                            raise NativeActionRejected("authorization_changed")
+                    elif effect_block_reason(name,args,req) is not None:
+                        raise NativeActionRejected("authorization_changed")
+                    import getpass
+                    created_exit_grant=create_operation_authorization(token,name,args,getpass.getuser(),
+                        task_id,conversation_id(req),reviewed_exit_effects,req=req)
+                    exit_grant_id=created_exit_grant
+                    pre_dispatch_grants.append(created_exit_grant)
+                    _operation_authorization_id.set(created_exit_grant)
+            if pending is None and created_recovery_grant is None and created_exit_grant is None:
+                pending=pending_operation_authorization(name,args,task_id,conversation_id(req),req)
+            target_grant=created_recovery_grant or created_exit_grant or exit_grant_id or (pending[0] if pending else None)
+            if target_grant is not None and target_grant not in pre_dispatch_grants:
+                pre_dispatch_grants.append(target_grant)
+            strict=bool(created_recovery_grant is not None or created_exit_grant is not None)
+            check_cancellation()
+            consumed=consume_operation_authorization(name,args,task_id,conversation_id(req),token,req,
+                authorization_id=target_grant,strict=strict)
+            if name=="yak.application_graceful_exit":
+                if not consumed:
+                    if target_grant is not None:
+                        expire_operation_authorizations(task_id,conversation_id(req),"consumption_failed",authorization_id=target_grant)
+                    raise NativeActionRejected("authorization_changed")
+                exit_authorization=consumed_exit_authorization(consumed,args,req,token,reviewed_exit_effects)
+            if not consumed and created_recovery_grant is not None:
+                expire_operation_authorizations(task_id,conversation_id(req),"consumption_failed",authorization_id=created_recovery_grant)
                 raise NativeActionRejected("authorization_changed")
-            exit_authorization=consumed_exit_authorization(consumed,args,req,token,reviewed_exit_effects)
-        if not consumed and (pending or effect_block_reason(name,args,req) is not None):
-            raise NativeActionRejected("authorization_changed")
-        log_effect(token,"MCP","unknown",effect_scope(name,args,req),authorized=bool(consumed))
-        emit("dispatch",tr("action.MCP"))
-        if consumed:operation_authorization_audit(consumed[0],consumed[1],"dispatched",{"tool":name,"effect":token})
+            if not consumed and (pending or effect_block_reason(name,args,req) is not None):
+                if target_grant is not None:
+                    expire_operation_authorizations(task_id,conversation_id(req),"consumption_failed",authorization_id=target_grant)
+                raise NativeActionRejected("authorization_changed")
+            if pending_input_markers():
+                raise NativeActionRejected("authorization_changed")
+            log_effect(token,"MCP","unknown",effect_scope(name,args,req),authorized=bool(consumed))
+            emit("dispatch",tr("action.MCP"))
+            if consumed:operation_authorization_audit(consumed[0],consumed[1],"dispatched",{"tool":name,"effect":token})
+            if _operation_authorization_id.get() in pre_dispatch_grants:
+                _operation_authorization_id.set(None)
+        except BaseException:
+            for grant_id in pre_dispatch_grants:
+                try:expire_operation_authorizations(task_id,conversation_id(req),"pre_dispatch_failed",authorization_id=grant_id)
+                except Exception:pass
+            if _operation_authorization_id.get() in pre_dispatch_grants:
+                _operation_authorization_id.set(None)
+            raise
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
     elif name=="yak.skill_learn":
