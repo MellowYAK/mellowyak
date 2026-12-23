@@ -2526,6 +2526,7 @@ Use a single action. Coordinates are absolute in the Qwen2.5-VL smart-resized im
             dict(type="text",text=json.dumps(context,ensure_ascii=False)),
             dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+visual["data"]))])]
         record=req.get("_surface_observations",{}).get(capture.get("frame"))
+        retain_visual_diagnostic(req,messages,visual,observation)
         raw=planned_chat(dict(req,_visual_diagnostic=visual_request_metadata(req,visual,observation)),messages)
         if record and record.get("encoded_frame") and req.get("_visual_route")=="primary":
             record["delivered_frame"]=dict(record["encoded_frame"])
