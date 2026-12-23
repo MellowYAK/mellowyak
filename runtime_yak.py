@@ -742,6 +742,7 @@ INSTANT_WORDS={
   up=("up",),little=("a little","a bit"),half=("half a page",),page=("a page","one page","a lot"),
   again=("again","more","a little more","a bit more","keep going","once more"),
   press=r"(?:press|hit)(?: the)?(?: key)? (?P<keys>.+)",type=r"type (?P<text>.+)",
+  close=r"(?:close|quit|exit)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
   open=r"(?:open|launch|start)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
   joined=(" and "," then "," in "," on "," to "," with "," for "," at "," from "),
   click=("click","click here"),double=("double click","double click here"),right=("right click","right click here"),
@@ -763,6 +764,7 @@ INSTANT_WORDS={
   up=("למעלה",),little=("קצת",),half=("חצי עמוד",),page=("עמוד","עמוד אחד","הרבה"),
   again=("שוב","עוד","עוד קצת","עוד פעם","תמשיך"),
   press=r"(?:לחץ|תלחץ|ללחוץ)(?: על)?(?: מקש)? (?P<keys>.+)",type=r"(?:הקלד|תקליד|להקליד) (?P<text>.+)",
+  close=r"(?:תסגור|סגור|תסגרי|סגרי)(?: לי)?(?: את)?(?: (?:התוכנה|תוכנת|היישום|האפליקציה))? (?P<name>.+)",
   open=r"(?:פתח|תפתח|לפתוח|הפעל|תפעיל)(?: לי)?(?: את)?(?: (?:תוכנת|התוכנה|אפליקציית))? (?P<name>.+)",
   joined=(" ו"," ואז "," אז "," עם "," בתוך "," אצל "," של "," ל"," ב"," מ"),
   click=("לחץ","תלחץ","קליק","לחץ כאן","תלחץ כאן"),double=("לחיצה כפולה","דאבל קליק"),right=("קליק ימני","לחיצה ימנית"),
@@ -785,6 +787,7 @@ INSTANT_WORDS={
   up=("вверх",),little=("немного","чуть-чуть"),half=("на полстраницы",),page=("на страницу","страницу","сильно"),
   again=("ещё","еще","ещё раз","еще раз","ещё немного","еще немного"),
   press=r"(?:нажми|нажать)(?: на)?(?: клавишу)? (?P<keys>.+)",type=r"(?:напечатай|введи текст) (?P<text>.+)",
+  close=r"(?:закрой|закрыть)(?: (?:программу|приложение))? (?P<name>.+)",
   open=r"(?:открой|открыть|запусти)(?: (?:программу|приложение))? (?P<name>.+)",
   joined=(" и "," затем "," потом "," в "," во "," на "," с "," для "," из "),
   click=("щёлкни","щелкни","кликни"),double=("двойной щелчок","двойной клик"),right=("правый клик","щелчок правой кнопкой"),
@@ -835,17 +838,21 @@ def instant_parse(goal):
             allowed={"ctrl","shift","alt","win"}
             named=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape apps".split())|{"f"+str(i) for i in range(1,13)}
             if 1<=len(keys)<=4 and all(k in allowed for k in keys[:-1]) and (keys[-1] in named or len(keys)>1 and re.fullmatch("[a-z0-9]",keys[-1])):return dict(kind="keys",keys=keys)
+            # Not a key: perhaps the name of a button. Whether exactly one such control is there is checked in the window.
+            label=whole[found.start("keys"):].strip(" \"'")
+            if low==whole.casefold() and 0<len(label)<=40 and len(label.split())<=3 and not any(j in " "+label.casefold()+" " for j in words["joined"]):return dict(kind="named",name=label)
             return None
         found=re.fullmatch(words["type"],whole,flags=re.I)
         if found:
             text=found["text"];quoted=len(text)>2 and text[0] in "\"'" and text[-1]==text[0]
             if quoted:return dict(kind="type",text=text[1:-1])
             return dict(kind="type",text=text) if len(text.split())==1 and re.fullmatch(r"[\w-]+",text) else None
-        found=re.fullmatch(words["open"],whole,flags=re.I)
-        if found:
+        for kind in ("close","open"):
+          found=re.fullmatch(words[kind],whole,flags=re.I)
+          if found:
             name=words["apps"].get(found["name"].casefold(),found["name"])
             if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name) or any(j in " "+name.casefold()+" " for j in words["joined"]):return None
-            return dict(kind="open",name=name)
+            return dict(kind=kind,name=name)
     return None
 
 def is_browser(exe):
@@ -881,7 +888,7 @@ def instant_command(source,emit,read):
     if plan["kind"]=="again":
         if not last or time.monotonic()-last[0]>60:return False
         plan=dict(last[1])
-    import win32gui,win32process,win32api,ctypes
+    import win32gui,win32process,win32api,ctypes,re
     import __main__ as host
     # Work on a copy, so that a request that goes on to the model starts clean.
     req=dict(source);req["_agent_execution"]=True;req["_is_instant"]=True;req["directVisualProfile"]=False;kind=plan["kind"];times={}
@@ -901,6 +908,26 @@ def instant_command(source,emit,read):
             diagnostic("instant_command",kind=kind,verified=shown,**times)
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
+        if kind=="close":
+            wanted=plan["name"].casefold();fits=[]
+            for row in call("list_windows").get("items",[]):
+                title=str(row.get("title","")).casefold()
+                if row.get("user_view")=="overlay" or not row.get("visible"):continue
+                if title==wanted or re.search(r" [-\u2013\u2014] "+re.escape(wanted)+"$",title) or Path(str(row.get("app",""))).stem.casefold()==wanted:fits.append(row)
+            mark("look")
+            if len(fits)!=1:return False
+            window=fits[0]["window_handle"];title=win32gui.GetWindowText(window)
+            call("window_close",handle=window,pid=win32process.GetWindowThreadProcessId(window)[1],title=title);mark("sent")
+            sent=True;until=time.monotonic()+3
+            while True:
+                check_cancellation();state=call("window_status",handle=window)
+                if state.get("state")=="absent" and state.get("process_state")=="exited" or time.monotonic()>=until:break
+                time.sleep(.2)
+            mark("response");gone=state.get("state")=="absent"
+            diagnostic("instant_command",kind=kind,verified=gone,process=state.get("process_state"),**times)
+            # A window that stays, for example with a question about unsaved work, is for the model and the person.
+            if not gone:return False
+            emit("answer",host.closure_text(state));return True
         handle=source.get("externalWindow") or 0
         if not (handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle)):return False
         pid=win32process.GetWindowThreadProcessId(handle)[1]
@@ -914,6 +941,22 @@ def instant_command(source,emit,read):
             done=result.get("minimized" if kind=="minimize" else "maximized") is True
             diagnostic("instant_command",kind=kind,verified=done,program=exe,**times)
             emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
+        if kind=="named":
+            wanted=plan["name"].casefold()
+            page=call("control_list",target=target,query=plan["name"],limit=40);mark("look")
+            same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
+                  and x.get("role") in ("Button","MenuItem","TabItem","SplitButton") and "invoke" in (x.get("actions") or [])]
+            if len(same)==1 and page.get("next_offset") is None:
+                rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
+                sent=True;call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation="invoke");mark("sent")
+                good=False;until=time.monotonic()+1.5
+                while not good and time.monotonic()<until:
+                    check_cancellation();good=not win32gui.IsWindow(handle) or screen_differs(before,instant_view(handle,rect,req))
+                    if not good:time.sleep(.05)
+                mark("response");diagnostic("instant_command",kind=kind,verified=good,program=exe,**times)
+                emit("answer",tr("instant.done" if good else "instant.unchanged",source["goal"]));return True
+            if same or not (len(wanted)==1 and wanted in "0123456789"):return False
+            kind="keys";plan=dict(kind=kind,keys=[wanted])
         try:seen=call("surface_observe",target=target)
         except host.DesktopUnavailable:
             # A window that was just brought back may not have drawn itself yet. Looking twice changes nothing.
@@ -14594,10 +14637,30 @@ def with_label_change(name,args,req,result):
         check_cancellation();diagnostic("label_change_failed",type=type(exc).__name__)
         return result
 
+def settled_target(args,req):
+    """A window named by its number or program, when this task already saw exactly one such window, becomes the reference for it.
+    The tools still check the identity of that window."""
+    said=args.get("target")
+    if not isinstance(said,str) or not said or said.startswith("window:") or said=="foreground":return args
+    found={}
+    for token,record in (req.get("_observed_windows") or {}).items():
+        try:
+            handle=record["binding"][0]
+            if said.isdigit():match=int(said)==handle
+            else:
+                import win32process
+                match=program_key(handle,win32process.GetWindowThreadProcessId(handle)[1])[0].removesuffix(".exe")==said.casefold().removesuffix(".exe")
+            if match:found[handle]=token
+        except Exception:continue
+    if len(found)!=1:return args
+    diagnostic("target_settled",by="number" if said.isdigit() else "program")
+    return dict(args,target=next(iter(found.values())))
+
 def mcp(req,method,params,emit,read,exit_selector=None):
     name=params.get("name") if isinstance(params,dict) else None
     if method!="call" or not local_desktop_tool(name):
         return mcp_request(req,method,params,emit,read,exit_selector=exit_selector)
+    if isinstance(params.get("arguments"),dict):params=dict(params,arguments=settled_target(params["arguments"],req))
     def ask():
         # The person must be able to answer a question in Yak's own window.
         own_window_passthrough(req,False)

@@ -615,3 +615,13 @@ Physical results of alpha.238: the running window offered no hidden buttons to a
 - An orange ring appears around the pointer for a moment where Yak clicks, drags or scrolls. It takes no clicks or focus and is left out of screen pictures.
 
 Physical verification pending.
+
+## Alpha.240 close a program and press a named button without a model
+
+Physical results of alpha.239, 12 of 12 requests finished: without a model, opening Character Map took 2.3 seconds, opening Calculator 2.7, "a little more" 4.6 (30.7 before; the second look was needed and worked), new tab 2.6, next tab 2.8 and close tab 2.5, all with zero model calls and the tab actions verified on the screen. Through the model, closing Character Map took 6.4 seconds, closing Calculator 13.1, opening Yandex Browser by its Hebrew name 6.0, "press 5" 17.9 and reading the Calculator display 7.2. The early look was used in every request that went to the model. Opening a connection to the model provider takes about 0.04 seconds, so it is not kept open. Source base: alpha.239. File: runtime_yak.py.
+
+- "Close ..." finds the one visible window with that title or program, closes it and reports only what the window and its process show. No match, several matches or a window that stays open go to the model.
+- "Press ..." invokes a button, tab or menu item when exactly one with that name is in the window. A single digit without such a button is sent as a key.
+- A window that the model names by its number or program is replaced by its reference when this task already saw exactly one such window.
+
+Physical verification pending.
