@@ -4011,7 +4011,10 @@ def run_tools(req,choice):
                 approved_window=dict(req.get("_approved_window_presentation") or {})
                 effect_set=rt.blocking_effect_set()
                 authorize_token="authorize:"+uuid.uuid4().hex
-                developer_mode=rt.developer_mode_operation_eligible(req,name,call["arguments"])
+                # No action ID exists yet: correlate by step and reviewed effects, never by the live approval token.
+                developer_mode=rt.developer_mode_operation_eligible(req,name,call["arguments"],
+                    correlation=dict(site="recovery",step=index+1,effect_ids=list(effect_set or [])[:8],
+                                     effect_count=len(effect_set or [])))
                 control_review=rt.capture_control_review(name,call["arguments"],req,authorize_token,
                     rt.task_id,rt.conversation_id(req),effect_set)
                 detail=name+"\n"+json.dumps(call["arguments"],ensure_ascii=False,indent=2)

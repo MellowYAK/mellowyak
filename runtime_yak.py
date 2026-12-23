@@ -709,6 +709,16 @@ def diagnostic(event,_detail=None,**fields):
     except Exception:
         pass
 
+def record_developer_mode_startup():
+    """Record the effective startup state once per worker process, not on a plain import."""
+    try:
+        import sys
+        if Path(sys.argv[0]).name=="worker.py":
+            diagnostic("developer_mode_startup",active=_DEVELOPER_MODE_ACTIVE,core=sys.argv[1:]==["--core"])
+    except Exception:pass  # Logging must never interrupt startup.
+
+record_developer_mode_startup()
+
 def trace(kind,payload,essential=False):
     meta={}
     if isinstance(payload,dict):
@@ -9794,19 +9804,40 @@ DEVELOPER_MODE_LAB_DESKTOP_TOOLS=frozenset("yak."+key for key in """
     desktop_observe desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities
 """.split())
 
-def developer_mode_operation_eligible(req,name,args,remote=False):
-    """Shared eligibility for Developer Mode approval elision on owner-authorized lab desktop operations."""
-    if not developer_mode_active() or remote:return False
-    if not isinstance(req,dict) or not isinstance(args,dict):return False
-    if name not in DEVELOPER_MODE_LAB_DESKTOP_TOOLS:return False
-    if req.get("_agent_execution") is not True or not agent_tools_allowed(req):return False
-    if req.get("readOnly") is True or pending_input_markers():return False
+def developer_mode_operation_eligible(req,name,args,remote=False,correlation=None):
+    """Shared eligibility for Developer Mode approval elision on owner-authorized lab desktop operations.
+
+    Predicates run in a fixed short-circuit order. The diagnostic names only the first one that
+    failed and never causes a later one to be evaluated. A caller that runs before an action ID is
+    assigned supplies its own correlation, because the request still holds the previous action ID.
+    """
+    def decided(eligible,failed=None):
+        try:
+            fields=correlation
+            if fields is None:
+                fields=dict(site="dispatch",action_id=req.get("_action_id") if isinstance(req,dict) else None)
+            if isinstance(name,str) and name.startswith("yak.") and len(name)<80:fields=dict(fields,tool=name)
+            diagnostic("developer_mode_eligibility",eligible=eligible,failed_predicate=failed,task=task_id,**fields)
+        except Exception:pass  # Logging must never change the decision.
+        return eligible
+    if not developer_mode_active():return decided(False,"developer_mode_active")
+    if remote:return decided(False,"local_operation")
+    if not isinstance(req,dict):return decided(False,"request_object")
+    if not isinstance(args,dict):return decided(False,"arguments_object")
+    if name not in DEVELOPER_MODE_LAB_DESKTOP_TOOLS:return decided(False,"lab_desktop_tool")
+    if req.get("_agent_execution") is not True:return decided(False,"agent_execution")
+    if not agent_tools_allowed(req):return decided(False,"agent_tools_allowed")
+    if req.get("readOnly") is True:return decided(False,"request_writable")
+    if pending_input_markers():return decided(False,"no_pending_input")
+    stage="risk_lookup"
     try:
         risk=tool_risk(name)
-        if risk in ("send_purchase_credentials","remote"):return False
+        if risk in ("send_purchase_credentials","remote"):return decided(False,"risk_class")
+        stage="policy_readable"
         rules=policy_read()
-    except Exception:return False
-    return rules.get(risk) in (None,"allow")
+    except Exception:return decided(False,stage)
+    if rules.get(risk) in (None,"allow"):return decided(True)
+    return decided(False,"policy_allows_risk")
 
 
 def builtin_tools(desktop=False):
