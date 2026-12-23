@@ -1246,3 +1246,7 @@ One explicit graceful-exit request selected the typed operation. Authorization c
 
 Alpha.173 commit 0335655, executable SHA256 876DA8AFA66299F9C388C9B0BE48FB12601F63A7447BCF71E0469DDCA01DEC48.
 One explicit graceful-exit request selected the typed operation, consumed authorization and activated the exact window. Selectors 265 and 291 nominated the same File ref for reasonable exploration. Native Expand returned at 276 and 302. Selector 317 nominated File again; the bounded executor rejected a third expansion. No final Exit was invoked. A later separate control_action proposal was declined. Original PID 34876 and unrelated PID 35532 remained alive. Native return alone did not establish a changed menu. Ten model calls, 97.922 s, 43514 input (25600 cached), 1577 output (1424 reasoning subset), USD 0.001085379. Test-owned Yak closed. Supervisor review required.
+
+## Alpha.173 Assignment 14C — source accepted
+
+Historical observation projection retains declared semantic evidence without executable references. Structured budget reduction records incomplete coverage and omits observations that cannot fit the allocation. The accepted worker correction distinguishes missing and expired references. Source review approved compilation; physical acceptance remains pending.

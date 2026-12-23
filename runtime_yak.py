@@ -1179,6 +1179,277 @@ def window_entity_context(entity):
           "provenance","origin_turn","origin_action","step","observed_at","validity")
     return {k:entity[k] for k in keys if entity.get(k) is not None}
 
+# Historical observations are evidence, not capabilities. Each schema names the
+# only fields that may leave a stored result: a dict is an object, a one-item
+# list is a homogeneous list, a ("json", schema) pair is a serialized receipt,
+# and a string is a scalar kind or "excluded". Order is priority; reduction removes the last
+# fields first. References, frames, state digests, click coordinates and
+# recovery arguments are deliberately absent.
+# Deliberate exclusions: live references, frames, click geometry, state digests,
+# paging and expiry, stale affordances, and recovery guidance. Any other field
+# that a schema does not declare is counted as lost evidence. A schema marks a
+# field "excluded" when the name is only redundant or task-bound for that tool.
+HISTORICAL_EXCLUDED_FIELDS=frozenset("""
+    target ref frame discovery_ref window_target observation_target control_window_target blocking_visual_ref
+    focused_ref focus owned_overlays snapshot_id action_id revision launch_arguments next_observation
+    x y box screen target_screen point_screen bounds bounds_screen bounds_image bounds_normalized
+    window_rect physical_rect dpi width height origin image image_size original_size coordinate_space
+    display_topology displays monitors state_before state_after limit next_offset expires_seconds
+    actions unknown_actions vision_profiles observation_ready physical_input_ready target_available frame_required
+    authorization relationship_is_authorization instruction hint
+""".split())
+HISTORICAL_OBSERVATION_OUTCOMES={
+    "status":"code","category":"code","outcome":"code","reason":"code","rejection_category":"code",
+    "dispatch_outcome":"code","dispatched":"flag","dispatch_attempted":"flag","effect_uncertain":"flag",
+    "requires_inspection":"flag"}
+_HISTORICAL_CONTROL={
+    "role":"code","label":"text","name":"text","value":"value","enabled":"flag","focused":"flag",
+    "automationId":"text","editable":"code","menu":"flag","window_close":"flag",
+    "parent":{"role":"code","label":"text","automationId":"text"},
+    "physical_fallback":{"dispatched":"flag","operation":"code","physical_operation":"code"}}
+_HISTORICAL_WINDOW_ROW={
+    "title":"text","app":"text","pid":"int","window_handle":"int","window_class":"text","process_stamp":"int",
+    "input_owner_pid":"int","foreground":"flag","visible":"flag","minimized":"flag","rect":"rect","thread_id":"excluded"}
+_HISTORICAL_WINDOW_STATE={
+    "category":"code","exists":"flag","identity_matches":"flag","visible":"flag","minimized":"flag",
+    "foreground":"flag","cloaked":"flag","process_identity_match":"flag","window_class_match":"flag",
+    "hosted_identity_match":"flag","effect_verified":"flag"}
+_HISTORICAL_BLOCKER={
+    "title":"text","hwnd":"int","pid":"int","process_stamp":"int","class_name":"text","foreground":"flag",
+    "owned":"flag","enabled":"flag","verified":"flag","dismissed":"flag"}
+_HISTORICAL_CLOSE_EVIDENCE={
+    "outcome":"code","reason":"code","hwnd":"int","pid":"int","process_stamp":"int","process_started_us":"int",
+    "original_window_absent":"flag","bound_window_absent":"flag","window_exists":"flag","window_visible":"flag",
+    "window_minimized":"flag","window_identity_matches":"flag","process_state":"code","process_alive":"flag",
+    "exact_process":"flag","process_reason":"code","other_visible":"flag","other_hidden":"flag",
+    "blocking_window":_HISTORICAL_BLOCKER,
+    "other_windows":[{"title":"text","hwnd":"int","class_name":"text","visible":"flag","minimized":"flag"}]}
+_HISTORICAL_CLOSE_RECEIPT={
+    "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
+    "verification":"code"}
+_HISTORICAL_INPUT={
+    "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
+    "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
+    "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
+_HISTORICAL_SURFACE={
+    "hwnd":"int","pid":"int","started_us":"int","window_title":"text","foreground_hwnd":"int",
+    "input_owner_pid":"int","rect":"rect","controls_scope":"code","controls_complete":"flag",
+    "blocking_window":_HISTORICAL_BLOCKER,"blocking_window_unavailable":"flag",
+    "cursor":{"screen":"point","within_capture":"flag","over_target":"flag","stable_during_capture":"flag"},
+    "capture":{"mode":"code","isolated_window":"flag","backend":"excluded"},"owner_handles":["int"],"controls":[_HISTORICAL_CONTROL]}
+_HISTORICAL_DESKTOP_OBSERVE={
+    "window_title":"text","control":{"role":"code","name":"text"},"cursor_screen":"point"}
+_HISTORICAL_VISUAL_TARGET={
+    "window_title":"text","description":"text","source":"code","uncertain":"flag","requires_user_instruction":"flag"}
+_HISTORICAL_WINDOW_STATUS={
+    "state":"code","authority":"code","hwnd":"int","pid":"int","process_stamp":"int","window_class":"text",
+    "visible":"flag","minimized":"flag"}
+_HISTORICAL_BOUND_WINDOW={
+    "handle":"int","class_name":"text","title":"text","visible":"flag","minimized":"flag"}
+_HISTORICAL_PROCESS_ROW={
+    "pid":"int","started_us":"int","name":"text","app":"text","port":"int","product":"text","description":"text",
+    "visible_windows":"int","hidden_windows":"int","identity_unavailable":"flag","window_handles":["int"]}
+_HISTORICAL_APPLICATION={
+    "kind":"code","display_name":"text","match_evidence":"code","path":"text","aumid":"text",
+    "launch_preference":"code","system_launcher_count":"int","sha256":"digest"}
+HISTORICAL_OBSERVATION_FIELDS={
+    "yak.target_window_observe":{
+        "title":"text","hwnd":"int","pid":"int","process_stamp":"int","started_us":"int","window_class":"text",
+        "foreground":"flag","visible":"flag","minimized":"flag","maximized":"flag","association_verified":"flag",
+        "blocking_window":_HISTORICAL_BLOCKER,"blocking_window_unavailable":"flag","rect":"rect",
+        "owner_handles":["int"],"owned_windows":[_HISTORICAL_BLOCKER],
+        "window_handle":"excluded","owned_by_linked_window":"excluded"},
+    "yak.list_windows":{
+        "total":"int","available":"int","truncated":"flag","offset":"int","has_more":"flag","pids":["int"],
+        "redirected_from":"excluded","items":[_HISTORICAL_WINDOW_ROW]},
+    "yak.control_list":{"total":"int","offset":"int","state":"excluded","items":[_HISTORICAL_CONTROL]},
+    "yak.surface_observe":_HISTORICAL_SURFACE,
+    # Primary vision returns a surface; other routes return a visual candidate.
+    "yak.surface_visual_observe":{
+        "found":"flag","stale":"flag","occluded":"flag","uncertain":"flag","description":"text",**_HISTORICAL_SURFACE,
+        "source":"code","scope":"code","blocking_window":"code","blocking_window_title":"text",
+        "blocking_visual_ref_unavailable":"flag","blocking_observation":_HISTORICAL_DESKTOP_OBSERVE},
+    "yak.surface_visual_target":_HISTORICAL_VISUAL_TARGET,
+    "yak.blocking_visual_target":_HISTORICAL_VISUAL_TARGET,
+    "yak.surface_locate":{"found":"flag","stale":"flag","confidence":"number"},
+    "yak.desktop_observe":_HISTORICAL_DESKTOP_OBSERVE,
+    "yak.desktop_find":{
+        "windows_scanned":"int","coverage_incomplete":"flag","hit_testable":"flag",
+        "matches":[{"name":"text","role":"code","window_title":"text"}]},
+    "yak.desktop_snapshot":{
+        "matching_windows":"int","coverage_incomplete":"flag","method":"code","visual_image":"flag",
+        "cursor_screen":"point",
+        "windows":[{"title":"text","foreground":"flag","control_limit":"int","verification_detection_complete":"flag",
+            "verification_indicators":[{"name":"text","role":"code","source":"code"}],
+            "controls":[{"role":"code","name":"text","enabled":"flag"}]}]},
+    "yak.window_bind":{
+        "bound":"flag","pid":"int","started_us":"int","hidden":"flag",**_HISTORICAL_BOUND_WINDOW,
+        "candidates":[_HISTORICAL_BOUND_WINDOW]},
+    "yak.window_status":_HISTORICAL_WINDOW_STATUS,
+    "yak.window_inspect":[{"handle":"int","title":"text","pid":"int","window_class":"text"}],
+    "yak.pending_verification_observe":{
+        "pending":"flag","state":"code","description":"text","requires_fresh_observation":"flag","title":"text",
+        "rect":"rect"},
+    "yak.app_find":{"requested_name":"text","candidate_count":"int","candidates":[_HISTORICAL_APPLICATION]},
+    "yak.app_open":{
+        "launch_effect":"code","identity_status":"code","window_identified":"flag","new_window_observed":"flag",
+        "creation_verified":"flag","foreground_verified":"flag","dispatch_confirmed":"flag","window_title":"text",
+        "hwnd":"int","window_pid":"int","started_us":"int","pid":"int","visible":"flag","foreground":"flag",
+        "identity_stable":"flag","observation_available":"flag","interaction_ready":"flag","kind":"code",
+        "path":"text","aumid":"text","sha256":"digest"},
+    "yak.app_open_url":{
+        "launch_effect":"code","application":"text","window_identified":"flag","requested_new":"flag",
+        "new_window_observed":"flag","window_title":"text","hwnd":"int","window_pid":"int","pid":"int",
+        "foreground":"flag","maximized":"flag"},
+    "yak.window_focus":{"focused":"flag","hwnd":"int","pid":"int","process_stamp":"int"},
+    "yak.window_present":{
+        "operation":"code","verification_status":"code","hwnd":"int","visible":"flag","minimized":"flag",
+        "maximized":"flag","foreground":"flag","hidden":"flag","restored_hidden":"flag","accessible":"flag",
+        "association_verified":"flag"},
+    "yak.window_close":{
+        **_HISTORICAL_CLOSE_RECEIPT,"original_result":("json",_HISTORICAL_CLOSE_RECEIPT),
+        "application_exit_confirmed":"flag","original_window_absent":"flag","bound_window_absent":"flag",
+        "process_state":"code","process_alive":"flag","process_verified":"flag","blocking_window":_HISTORICAL_BLOCKER,
+        "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
+    "yak.control_action":{
+        **_HISTORICAL_INPUT,"characters":"int","selected":"flag","expanded":"flag","state":"int","position":"number",
+        "more_changes":"int","changes":[_HISTORICAL_CONTROL]},
+    "yak.surface_input":_HISTORICAL_INPUT,
+    "yak.desktop_click":_HISTORICAL_INPUT,
+    "yak.pointer_move":{"verified":"flag","cursor_screen":"point"},
+    "yak.process_stop":{"verified":"flag","stopped":"int","port_free":"flag","inspection_error":"code"},
+    "yak.process_close":{
+        "verified":"flag","closed":"flag","pending":"flag","pid":"int","windows":"int","inspection_error":"code"},
+    "yak.application_graceful_exit":{
+        "verified":"flag","closed":"flag","pid":"int","started_us":"int","activation_attempted":"flag",
+        "selection_calls":"int","inspection_error":"code"},
+    "yak.process_list":{"total":"int","items":[_HISTORICAL_PROCESS_ROW]},
+    "yak.port_list":{"total":"int","items":[_HISTORICAL_PROCESS_ROW]},
+}
+HISTORICAL_RECORD_OUTCOMES=("verified","executed_unverified","observed","unknown","stale_or_unavailable","failed")
+_HISTORICAL_OMIT=object()
+
+def project_historical_value(schema,value,losses):
+    """Copy only values matching a declared schema and count the evidence that was lost."""
+    import re
+    if isinstance(schema,tuple):
+        if not isinstance(value,str):return _HISTORICAL_OMIT
+        try:value=json.loads(value)
+        except (ValueError,RecursionError):return _HISTORICAL_OMIT
+        return project_historical_value(schema[1],value,losses)
+    if isinstance(schema,dict):
+        if not isinstance(value,dict):return _HISTORICAL_OMIT
+        projected={}
+        for key,child in schema.items():
+            # A null means the producer had no value; only flags give it meaning.
+            if key not in value or child=="excluded" or value[key] is None and child!="flag":continue
+            item=project_historical_value(child,value[key],losses)
+            if item is _HISTORICAL_OMIT:losses["rejected_fields"]+=1
+            elif item!={}:projected[key]=item
+        losses["undeclared_fields"]+=sum(key not in schema and key not in HISTORICAL_EXCLUDED_FIELDS and
+            item is not None and item not in ("",[],{}) for key,item in value.items())
+        return projected
+    if isinstance(schema,list):
+        if not isinstance(value,list):return _HISTORICAL_OMIT
+        nested=dict.fromkeys(losses,0)
+        rows=[project_historical_value(schema[0],row,nested) for row in value]
+        # A partly malformed list must not look like a shorter complete one.
+        if any(row is _HISTORICAL_OMIT or row=={} for row in rows):
+            losses["rejected_entries"]+=len(value)
+            return _HISTORICAL_OMIT
+        for key,count in nested.items():losses[key]+=count
+        return rows
+    text=isinstance(value,str) and len(value)<=2000
+    number=type(value) in (int,float) and abs(value)<1e15
+    if schema=="flag":valid=value is None or type(value) is bool
+    elif schema=="int":valid=type(value) is int
+    elif schema=="number":valid=number
+    elif schema=="text":valid=text
+    elif schema=="value":valid=type(value) is bool or number or text
+    elif schema=="code":
+        # Status words only. Opaque hexadecimal tokens are not outcomes.
+        valid=text and re.fullmatch(r"(?![0-9a-fA-F]{24,}\Z)[A-Za-z][A-Za-z0-9_]{0,63}",value) is not None
+    elif schema=="digest":valid=text and re.fullmatch(r"[0-9a-f]{64}",value) is not None
+    elif schema in ("point","rect"):
+        valid=isinstance(value,list) and len(value)==(2 if schema=="point" else 4) and all(type(v) is int for v in value)
+        if valid:value=list(value)
+    else:valid=False
+    return value if valid else _HISTORICAL_OMIT
+
+def historical_observation_context(record):
+    """Project a stored observation to outcomes and identity without live references."""
+    source=record if isinstance(record,dict) else {}
+    tool=source.get("tool") if isinstance(source.get("tool"),str) else ""
+    failed=source.get("failed") is True
+    outcome=source.get("outcome")
+    losses=dict(rejected_fields=0,rejected_entries=0,undeclared_fields=0)
+    if outcome not in HISTORICAL_RECORD_OUTCOMES:
+        if outcome is not None:losses["rejected_fields"]+=1
+        # Without a recorded outcome, only a read is known to have been observed.
+        outcome="failed" if failed else "observed" if source.get("failed") is False and is_observation(tool) else "unknown"
+    elif failed and outcome in ("verified","executed_unverified","observed"):outcome="failed"
+    projected=dict(tool=tool,failed=failed,outcome=outcome,authorization=False,requires_fresh_lookup=True)
+    data=source.get("result")
+    if isinstance(data,str):
+        try:data=json.loads(data)
+        except (ValueError,RecursionError):data=None
+    fields=HISTORICAL_OBSERVATION_FIELDS.get(tool)
+    if tool=="yak.window_inspect" and isinstance(data,dict):
+        # An absent bound window returns its identity status instead of rows.
+        fields=_HISTORICAL_WINDOW_STATUS
+    schema=fields if isinstance(fields,list) else {**HISTORICAL_OBSERVATION_OUTCOMES,**(fields or {})}
+    result=project_historical_value(schema,data,losses)
+    if result is not _HISTORICAL_OMIT and result!={}:projected["result"]=result
+    # Only lost evidence is reported. Deliberately excluded capabilities are not
+    # a loss, and an absent coverage entry makes no claim of completeness.
+    projection={key:count for key,count in losses.items() if count}
+    if fields is None:projection["schema_unknown"]=True
+    if result is _HISTORICAL_OMIT:projection["result_unavailable"]=True
+    if projection:projected["coverage"]=dict(complete=False,projection=projection)
+    return projected
+
+def reduce_historical_observation(record,limit):
+    """Fit a projected observation by removing whole entries and fields, never text slices.
+
+    Return None when even the smallest truthful record exceeds the limit.
+    """
+    size=lambda value:len(json.dumps(value,ensure_ascii=False))
+    if size(record)<=limit:return record
+    reduced=json.loads(json.dumps(record))
+    result=reduced.pop("result",None)
+    prior=reduced.pop("coverage",{})
+    budget=prior.get("budget",{})
+    entries,fields=budget.get("omitted_entries",0),budget.get("omitted_fields",0)
+    removed=result is not None or budget.get("result_omitted") is True
+    def row_lists(value):
+        for child in value.values() if isinstance(value,dict) else value if isinstance(value,list) else ():
+            if isinstance(child,list) and child and all(isinstance(row,dict) for row in child):yield child
+            yield from row_lists(child)
+    def row_count(value):return sum(len(rows) for rows in row_lists({"value":value}))
+    def coverage(**state):
+        # Projection losses stay separate from entries removed for the budget.
+        counts={key:count for key,count in dict(omitted_entries=entries,omitted_fields=fields,**state).items() if count}
+        return {**prior,"complete":False,**({"budget":counts} if counts else {})}
+    while result:
+        candidate=dict(reduced,result=result,coverage=coverage())
+        if size(candidate)<=limit:return candidate
+        rows=[found for found in row_lists({"result":result}) if len(found)>1]
+        if rows:
+            entries+=1+row_count(max(rows,key=size).pop())
+        elif isinstance(result,dict):
+            entries+=row_count(result.popitem()[1])
+            fields+=1
+        else:
+            entries+=row_count(result)
+            result=None
+    # Keep the detailed counts when they fit, then the bare incomplete marker.
+    for detail in (coverage(result_omitted=removed),
+                   dict(complete=False,**({"budget":{"result_omitted":True}} if removed else {})),
+                   dict(complete=False)):
+        candidate=dict(reduced,coverage=detail)
+        if size(candidate)<=limit:return candidate
+    return None
+
 def allocate_context_channels(dialogue,entities,budget,execution_need):
     """Reserve measured recent dialogue and distinct windows, then share spare capacity."""
     size=lambda x:len(json.dumps(x,ensure_ascii=False))
@@ -1314,8 +1585,15 @@ def session_context(req):
                 # question for the user, and evidence may repeat UI instructions.
                 record={k:record[k] for k in ("goal","status","step","tool","failed","verification") if k in record}
             cap=min(budget, max(220,min(1000,budget//3)))
-            if len(json.dumps(record,ensure_ascii=False))>cap and isinstance(record,dict):
-                field="result" if kind=="observation" else "text" if kind in ("terminal","user") else "goal"
+            if kind=="observation":
+                projected=historical_observation_context(record)
+                record=reduce_historical_observation(projected,cap)
+                if record is None:
+                    allocation["execution_over_budget"]+=1
+                    continue
+                if record is not projected:allocation["execution_truncated"]+=1
+            elif len(json.dumps(record,ensure_ascii=False))>cap and isinstance(record,dict):
+                field="text" if kind in ("terminal","user") else "goal"
                 value=str(record.get(field,""))
                 record={k:record[k] for k in ("tool","status","failed","step","kind") if k in record}
                 record[field]=value[:cap//2]+" … "+value[-cap//2:] if len(value)>cap else value

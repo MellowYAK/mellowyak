@@ -328,3 +328,7 @@ Classify proven pre-dispatch control validation rejections as cancelled and
 retain unknown outcomes when input may have started. Stop repeated blocked
 mutations with a review request and export filtered block diagnostics.
 Physical browser verification remains pending.
+
+## Alpha.173 Assignment 14C — source accepted
+
+Historical observation projection retains declared semantic evidence without executable references. Structured budget reduction records incomplete coverage and omits observations that cannot fit the allocation. The accepted worker correction distinguishes missing and expired references. Source review approved compilation; physical acceptance remains pending.

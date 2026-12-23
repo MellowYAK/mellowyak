@@ -1464,7 +1464,11 @@ def resolve_target(req,hint):
     if selection.startswith("window:"):
         import win32gui,win32process
         record=req.get("_observed_windows",{}).get(selection)
-        if not record or time.monotonic()>record["expires"]:
+        if not record:
+            error=rt.NativeExecutionError("observation_changed","focus_prepare")
+            error.reference_missing=True
+            raise error
+        if time.monotonic()>record["expires"]:
             raise rt.NativeExecutionError("observation_changed","focus_prepare")
         binding=record["binding"]
         check_identity(binding,allow_hidden=bool(record.get("hidden")))
@@ -3174,6 +3178,10 @@ def observation_recovery(name,args,req,error):
         and getattr(error,"category",None)=="observation_changed"
         and getattr(error,"stage",None)=="focus_prepare"
         and str(args.get("target","")).startswith("window:")):
+        if getattr(error,"reference_missing",False):
+            return dict(status="observation_changed",dispatch_attempted=False,
+                        next_observation=dict(name="yak.list_windows",arguments={}),
+                        instruction="The window reference is unavailable in this task. Select the intended window from a fresh window inventory and use its returned target. Do not repeat input.")
         return dict(status="observation_changed",dispatch_attempted=False,
                     next_observation=dict(name="yak.target_window_observe",arguments={"target":args["target"]}),
                     instruction="The window observation expired before input. Reobserve the same identity and use the returned fresh target. Do not repeat input.")
