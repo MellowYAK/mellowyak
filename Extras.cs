@@ -31,6 +31,36 @@ sealed class ShownButton : System.Windows.Controls.Button {
     }
 }
 sealed partial class Yak {
+    // A ring around the pointer shows where Yak acts. It takes no clicks or focus and is left out of screen pictures.
+    System.Windows.Window actionRing;
+    System.Windows.Threading.DispatcherTimer actionRingTimer;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowDisplayAffinity(IntPtr window,uint affinity);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowPos")]
+    static extern bool PlaceActionRing(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+    void ShowActionRing(){
+        try{
+            const int size=56;
+            var at=System.Windows.Forms.Cursor.Position;
+            if(actionRing==null){
+                var ring=new System.Windows.Window {WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Background=System.Windows.Media.Brushes.Transparent,
+                    ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,Width=size,Height=size,Left=-4000,Top=-4000,ResizeMode=System.Windows.ResizeMode.NoResize,
+                    Content=new System.Windows.Shapes.Ellipse {Stroke=Ink("#FF7A00"),StrokeThickness=5,Margin=new System.Windows.Thickness(2)}};
+                var handle=new System.Windows.Interop.WindowInteropHelper(ring).EnsureHandle();
+                // Transparent for the mouse, no activation, no entry in the window switcher.
+                SetWindowStyleBits(handle,-20,WindowStyleBits(handle,-20)|0x20|0x80|0x8000000);
+                // Without this the ring would hide part of the next picture, so it is not shown at all then.
+                if(!SetWindowDisplayAffinity(handle,0x11)){ring.Close();return;}
+                actionRing=ring;
+                actionRingTimer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(700)};
+                actionRingTimer.Tick+=delegate {actionRingTimer.Stop();actionRing.Hide();};
+                Closed+=delegate {actionRing.Close();};
+            }
+            actionRing.Show();
+            PlaceActionRing(new System.Windows.Interop.WindowInteropHelper(actionRing).Handle,new IntPtr(-1),at.X-size/2,at.Y-size/2,size,size,0x10);
+            actionRingTimer.Stop();actionRingTimer.Start();
+        }catch(Exception ex){HostLog(ex.GetType().Name);}
+    }
     readonly CheckBox wakeWord=Option("chat.wake"), autoRest=Option("chat.rest");
     readonly DispatcherTimer presence=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(950)};
     SpeechRecognitionEngine listener;

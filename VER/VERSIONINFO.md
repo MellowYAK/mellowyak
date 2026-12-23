@@ -1654,3 +1654,13 @@ The test of alpha.237 was not run: the test tool stopped because it saw buttons 
 - A button is part of the accessible view only while it is shown, and the view is refreshed when a button appears or disappears.
 
 Physical verification pending.
+
+## Alpha.239 a ring shows where Yak acts
+
+Physical results of alpha.238: the running window offered no hidden buttons to assistive tools any more, and the test tool followed the state of Yak correctly. The time before the first model call fell from about 2.0 to 0.9 seconds, and the early look was used. Without a model, opening took 2.3 seconds and minimizing 0.8. "A little more" was recognised, but the picture of the window that had just come back failed once, so the model took over and needed 30.7 seconds; one of its actions was reported as without visible change although the tool had read a change. Source base: alpha.238. Files: runtime_yak.py, Companion.cs, Extras.cs.
+
+- A command without a model looks a second time when the first picture of a returning window fails.
+- An action counts as effective when the tool itself read a change.
+- An orange ring appears around the pointer for a moment where Yak clicks, drags or scrolls. It takes no clicks or focus and is left out of screen pictures.
+
+Physical verification pending.

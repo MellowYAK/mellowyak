@@ -914,7 +914,12 @@ def instant_command(source,emit,read):
             done=result.get("minimized" if kind=="minimize" else "maximized") is True
             diagnostic("instant_command",kind=kind,verified=done,program=exe,**times)
             emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
-        seen=call("surface_observe",target=target);mark("look")
+        try:seen=call("surface_observe",target=target)
+        except host.DesktopUnavailable:
+            # A window that was just brought back may not have drawn itself yet. Looking twice changes nothing.
+            check_cancellation();time.sleep(.3);times["looks"]=2
+            seen=call("surface_observe",target=target)
+        mark("look")
         frame=dict(target=target,frame=seen["frame"]);rect=seen["rect"];middle=dict(x=(rect[2]-rect[0])//2,y=(rect[3]-rect[1])//2)
         before=instant_view(handle,rect,req);clip=ctypes.windll.user32.GetClipboardSequenceNumber()
         if kind=="scroll":actions=[dict(operation="scroll",ticks=max(-10,min(10,plan["ticks"]-done)) if plan["ticks"]>0 else max(-10,plan["ticks"]-done),duration_ms=0,scroll_interval_ms=10,**middle) for done in range(0,plan["ticks"],10 if plan["ticks"]>0 else -10)][:8]
@@ -7576,6 +7581,8 @@ def physical_input(a,req):
         move_to(start,duration)
         guard()
         point(x,y)
+        if op not in ("move","move_relative","hover") and req.get("_surface_review"):
+            req["_surface_review"][0]("mouse","") # The person sees a ring where Yak acts.
         if a.get("visual_ref"):input_surface(a,req)
         if op=="press":
             down,up,vk=buttons[drag_button]
@@ -14553,6 +14560,9 @@ def with_visible_effect(watch,req,result):
             if changed or time.monotonic()>=until:break
             time.sleep(.05)
         counts=req.setdefault("_no_effect",{})
+        # The tool may have read a change, such as another status text, that is too small for the picture.
+        try:changed=changed or json.loads(result).get("changed") is True
+        except (ValueError,AttributeError):pass
         if changed:counts.clear();return result
         counts[watch["key"]]=counts.get(watch["key"],0)+1
         diagnostic("no_visible_effect",count=counts[watch["key"]])

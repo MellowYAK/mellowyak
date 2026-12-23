@@ -1016,7 +1016,7 @@ sealed partial class Yak : Window {
                         break;
                     case "usage": if(mode=="chat")usage=ev.text;break;
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
-                    case "mouse": clickAt=motionTime.ElapsedMilliseconds; break;
+                    case "mouse": clickAt=motionTime.ElapsedMilliseconds; ShowActionRing(); break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
                     case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
