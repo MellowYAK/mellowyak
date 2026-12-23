@@ -13021,6 +13021,10 @@ def mcp(req,method,params,emit,read,exit_selector=None):
         try:
             if name=="yak.control_action":
                 try:
+                    # A title bar close button is a window close, with its own checks and evidence.
+                    record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+                    if record and record[3].get("window_close"):
+                        raise NativeActionRejected("use_window_close")
                     args=refresh_control_execution_frame(args,req)
                     prepare_control_operation(args,req)
                     if browser_preview is not None and native_preview(name,args,req)!=browser_preview:

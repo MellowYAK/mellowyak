@@ -267,3 +267,11 @@ When the owner has turned on Developer Mode, every operation of a task runs with
 Goal: finish the open, detect and close baseline and let the owner test capabilities without approval dialogs, as the owner explicitly requested. Source base: 95b461d, alpha.179. Files: Companion.cs (commandReview and confirm handling), languages.txt (Developer Mode texts), worker.py (`closure_report`, `closure_guidance`, repeated-check handling, requested exit), runtime_yak.py (menu recognition, window inventory description). Physical alpha.179 results: open, close with process confirmation, showing a program that starts hidden, and background state passed; no approval dialog appeared. Close to background and full exit both took effect, confirmed by an independent process sampler, but Yak did not confirm them.
 
 Limits: in Developer Mode, misleading text from a page or file could lead to an unreviewed command, and forced termination can lose unsaved work. Next action: repeat the baseline in the built alpha.180, then check other kinds of programs.
+
+## Alpha.181 recovery before input and title bar close buttons
+
+A control action that fails while it is being prepared, before any input, now returns to planning instead of ending the task as an unknown result. Choosing a title bar close button is directed to the identity-checked window close. Genuine unknown results, authorization and the limit on repeated failures are unchanged. Physical verification remains pending.
+
+Goal: finish the open, detect and close baseline. Source base: 9c1f2c2, alpha.180. Files: worker.py (tool failure handling), runtime_yak.py (control action preparation). Physical alpha.180 results: opening, the window list and closing with process confirmation passed. Closing to the background failed when the model invoked the close button of a window that was not in front: preparation was refused before input, but older unresolved records made the task end as unknown. The mixed-program test was not run because its operator stopped at that notice.
+
+Next action: in the built alpha.181, repeat the baseline and the mixed-program test (Calculator, Paint, VLC, PuTTYgen, System Information, Audacity).

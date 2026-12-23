@@ -4280,8 +4280,13 @@ def run_tools(req,choice):
                 and getattr(exc,"category",None)=="visual_ref_unknown"
                 and getattr(exc,"stage",None)=="pre_dispatch"
                 and getattr(exc,"input_not_started",False) is True)
+            # Preparation that failed before any input has no unknown effect of its own,
+            # even while an older task still has one. Recover instead of ending the task.
+            preparation_failed=(isinstance(exc,rt.NativeExecutionError) and
+                getattr(exc,"stage",None)=="input_prepare" and getattr(exc,"input_not_started",False) is True)
             if result is None and (req.get("_shell_preflight_failed") or
-                    (not rt.effect_access_allowed(name,call["arguments"]) and not surface_preview_not_started)):
+                    (not rt.effect_access_allowed(name,call["arguments"]) and
+                     not surface_preview_not_started and not preparation_failed)):
                 raise
             mcp_pre_dispatch=(isinstance(exc,rt.McpRejection) and
                 getattr(exc,"dispatch_attempted",None) is False)
