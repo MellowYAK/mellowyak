@@ -1,3 +1,7 @@
+## Alpha.173 interactive CLI integration a089d7a
+
+Build SHA256 5AF2328A4E931E44A916D31DE82D362C748407C8A397D1B363E23C36A3719D48. CLI call now supplies the existing bounded graceful-exit selector using the existing provider configuration and process-local credential. Normal operation authorization remains required. Physical verification was not started because no process-local API credential was available. GUI credentials were not extracted. Acceptance remains open.
+
 ## Alpha.173 graceful exit verification ca0e7a6
 
 Build SHA256 C15F2D3D5BB3BA31214CA1E3B4C426EE2AFC1DF1F162EC6CA2114AF08505B5C0. One physical request to exit the test-owned Process Explorer instance took 117.141 seconds and four model calls. The model selected generic control_action expand. Its input preparation stopped with foreground_mismatch before native dispatch. Both the target and unrelated instance remained running. The new graceful exit executor and physical fallback were not exercised. Acceptance remains open.
