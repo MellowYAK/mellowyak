@@ -9923,7 +9923,7 @@ def contract_diagnostic(exc):
                expected=expected,field=exc.field if exc.field in safe else None,
                dispatch_attempted=False,native_executed=False)
 
-def contract_feedback(exc):
+def contract_feedback(exc,contract=None):
     item=exc.item or {}
     schema=item.get("inputSchema",{})
     fields={k:{p:v[p] for p in ("type","enum","items","minimum","maximum") if p in v}
@@ -9932,7 +9932,7 @@ def contract_feedback(exc):
         missing=list(exc.missing),unexpected=[k for k in exc.unexpected if k in contract_field_names()],
         unexpected_count=len(exc.unexpected),field=exc.field,
         required=schema.get("required",[]),properties=fields,
-        contract='Return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types. Use the original goal and prior observations.'),
+        contract=contract or 'Return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types. Use the original goal and prior observations.'),
         ensure_ascii=True)
 
 @measured("validate_args")

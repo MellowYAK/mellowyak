@@ -1266,3 +1266,11 @@ The main window header and the notification-area tooltip show the version. The b
 ## Alpha.174 distinguishable build
 
 The owner approved advancing the version on 2026-12-23. Alpha.174 collects the persistent Developer Mode option, the single running instance and the visible version number, previously built under alpha.173. No other source change. Repeated launches kept one instance on the host; Developer Mode after a restart and the on-screen version remain to be confirmed. Next action: install alpha.174 and confirm both.
+
+## Alpha.175 action format consistency
+
+When a model writes a tool action as text, the exact function name offered in that request now resolves to its registered tool. Correction messages match the active action format and include the full final result format. Plain prose is still not accepted as a result, and argument validation, evidence checks, permissions and cancellation are unchanged. Physical verification remains pending.
+
+Goal: stop a finished request from ending as contract_failed because of contradictory correction instructions. Source base: 5a13683, alpha.174. Files: worker.py (`FINAL_RESULT_ENVELOPE`, `decision_contract`, `registered_action` in `agent_json`, native prompt suffix, `follow`), runtime_yak.py (`contract_feedback` optional contract text). `action_contract`, `next_valid`, `structured_object` and the two-attempt limit are unchanged.
+
+Limits: a JSON action embedded in prose was already accepted under its canonical name and is now also accepted under an offered function name. Argument feedback still names the canonical tool. The model may still ignore the correction. Next action: repeat the open Notepad request once in the built alpha.175 and confirm it reports completion.

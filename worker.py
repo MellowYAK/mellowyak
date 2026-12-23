@@ -2571,6 +2571,16 @@ def visual_request_metadata(req,visual,observation):
                 control_count=len(controls),focused_control_role=focused)
 
 
+FINAL_RESULT_ENVELOPE='{"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}'
+
+def decision_contract(native):
+    action=("For a tool action call the provided function; do not write the action as text." if native else
+            'For a tool action return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types.')
+    return (action+" For a final result return exactly one JSON object and no other text: "+FINAL_RESULT_ENVELOPE+
+        '. For a scoped image use verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}.'
+        " Choose one status value. Cite only observation IDs actually delivered to you. Use the original goal and prior observations.")
+
+
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
@@ -2763,15 +2773,20 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         system=system.replace('Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. ',
             'For a tool action call the provided function with arguments matching its schema. Do not add planning metadata. ')
         messages[0]=dict(role="system",content=system+
-            " Use the provided functions for tool actions. Return the specified JSON object only for a final answer or clarification, not for tool actions.")
+            " Use the provided functions for tool actions, never JSON text. A final answer or clarification must be exactly one JSON object in the specified final result format, with no other text; plain prose is rejected.")
         plan_req=dict(plan_req,_native_planning_tools=native_tools,_native_call_meta=native_meta)
+    def registered_action(obj):
+        # Resolve only an exact wire name advertised in this request.
+        key="name" if "name" in obj else "tool"
+        entry=native_tools.get(obj[key]) if isinstance(obj.get(key),str) else None
+        return dict(obj,**{key:entry["name"]}) if entry else obj
     stream_rejection=[None]
     if (stream_validate is not None and plan_req.get("provider")==3 and
         (native_tools or not req.get("directVisualProfile")) and
         (native_tools or not (visual and route=="primary"))):
         stream_started=time.monotonic()
         def action_record(record):
-            try:action=stream_validate(record)
+            try:action=stream_validate(registered_action(record))
             except rt.ActionContractError as exc:
                 stream_rejection[0]=exc
                 raise
@@ -2829,7 +2844,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                 "Do not invent input or repeat a previous mutation merely to correct the rejected proposal. "
                 if stream_validate is not None and not packet.get("tool") else
                 "Correct the rejected action using this schema feedback. ")
-            messages.append(dict(role="user",content=instruction+rt.contract_feedback(exc)))
+            messages.append(dict(role="user",content=instruction+rt.contract_feedback(exc,
+                decision_contract(bool(native_tools)) if stream_validate is not None and not packet.get("tool") else None)))
             emit("toolStep",rt.tr("agent.route_retry"))
             continue
         finally:
@@ -2838,7 +2854,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         try:
             if stream_rejection[0] is not None:raise stream_rejection[0]
             parsed=structured_object(raw)
-            return validate(parsed)
+            return validate(registered_action(parsed))
         except (ValueError,KeyError,TypeError) as exc:
             if not isinstance(exc,rt.ActionContractError):
                 exc=rt.ActionContractError("invalid_json" if isinstance(exc,json.JSONDecodeError) else "invalid_decision","envelope")
@@ -2852,7 +2868,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                 "Do not invent input or repeat a previous mutation merely to correct the rejected proposal. "
                 if stream_validate is not None and not packet.get("tool") else
                 "Correct the rejected action using this schema feedback. ")
-            messages.append(dict(role="user",content=instruction+rt.contract_feedback(exc)))
+            messages.append(dict(role="user",content=instruction+rt.contract_feedback(exc,
+                decision_contract(bool(native_tools)) if stream_validate is not None and not packet.get("tool") else None)))
             emit("toolStep",rt.tr("agent.route_retry"))
 
 
@@ -3413,7 +3430,7 @@ def run_tools(req,choice):
     if direct:
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
-    follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use {"text":"concise result","status":"complete|incomplete|clarification","evidence":["observation ID"],"verification":{"observation":"ID","ref":"observed control ref"} or {"observation":"ID","excerpt":"exact observed postcondition"}}. Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available."""
+    follow=persona(req)+rules+""" Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available."""
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj

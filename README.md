@@ -20,7 +20,7 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.173
+# Hey Yak · Windows companion · 0.1.0-alpha.175
 
 The direct visual profile checks proposed completion against a fresh scoped
 observation and accessible readback when available. Visual assessments remain
@@ -1207,3 +1207,6 @@ Window listings expose offsets and continuation metadata. Bounded model
 observations preserve complete rows and update the continuation offset.
 Physical verification remains pending.
 
+## Alpha.175 action format consistency
+
+When a model writes a tool action as text, the exact function name offered in that request now resolves to its registered tool. Correction messages match the active action format and include the full final result format. Plain prose is still not accepted as a result, and argument validation, evidence checks, permissions and cancellation are unchanged. Physical verification remains pending.
