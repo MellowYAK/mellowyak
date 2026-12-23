@@ -2061,6 +2061,31 @@ def launch_citation_ids(req,observations):
                 break
     return list(dict.fromkeys(ids))
 
+def normalized_result(obj):
+    """Unwrap equivalent spellings of the final result. Its evidence is still checked in full."""
+    inner=obj.get("answer")
+    if isinstance(inner,dict) and isinstance(inner.get("text"),str):obj=inner
+    if not isinstance(obj.get("text"),str) or not isinstance(obj.get("evidence"),list):return obj
+    status=obj.get("status")
+    if status is None and obj.get("kind")=="answer":status=obj.get("reason")
+    return dict(obj,status="complete") if status=="completed" else obj
+
+def locate_cited_control(verification,observations,last_action):
+    """Find the observation that really holds a cited control reference when its number is wrong."""
+    if not isinstance(verification,dict) or not isinstance(verification.get("ref"),str) or not verification["ref"]:return None
+    cited=dict(ref=verification["ref"])
+    for row in reversed(observations):
+        if (row["failed"] or not str(row["id"]).isdigit() or int(row["id"])<=int(last_action or 0) or
+                row["tool"] not in ("yak.control_list","yak.surface_observe") or not row.get("binding",{}).get("current",True)):continue
+        if observation_reference_matches(cited,row):return row["id"]
+    return None
+
+def launch_only_result(req,observations,evidence,closure_checks):
+    """True when opening programs was the only action and the host verified each opened window."""
+    acted={o["tool"] for o in observations if not o.get("host_context") and not rt.is_observation(o["tool"])}
+    return bool(acted=={"yak.app_open"} and req.get("_launch_targets") and
+                launch_evidence_valid(req,observations,evidence,closure_checks))
+
 def observation_reference_matches(verification, row):
     if not isinstance(verification,dict):return False
     if observation_excerpt_matches(verification.get("excerpt"),row["result"]):return True
@@ -2321,6 +2346,13 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     rt.follow_startup_window(req)
     cited={str(e) for e in evidence}
     for launch in launches:
+        protected=launch.get("protected")
+        if protected:
+            # Windows allows only looking at this program; confirm the same process still shows a window.
+            try:
+                if rt.identity(protected["pid"])["started_us"]!=protected["started_us"] or not rt.protected_windows(protected["pid"]):return False
+            except Exception:return False
+            continue
         binding=launch.get("binding")
         if not binding or (launch["requested_new"] and not launch["created"]):return False
         readiness=launch_observation_evidence(req,launch,observations,evidence)
@@ -3578,6 +3610,7 @@ def run_tools(req,choice):
             return rt.action_contract(obj,catalog)
         if isinstance(obj.get("search_query"),str) and obj["search_query"].strip():
             return {"search_query":obj["search_query"]}
+        obj=normalized_result(obj)
         if isinstance(obj.get("text"),str) and obj.get("status") in {"complete","incomplete","clarification"} and isinstance(obj.get("evidence"),list):
             return obj
         recovered=recover_completion(obj,closure_checks,observations)
@@ -3647,6 +3680,12 @@ def run_tools(req,choice):
                     rt.save_pending_verification(req,choice["pending_verification"],scope)
                     pending_saved=True
                 verification=choice.get("verification")
+                if complete and isinstance(verification,dict) and verification.get("ref") and not any(
+                        x["id"]==str(verification.get("observation")) and observation_reference_matches(verification,x) for x in observations):
+                    located=locate_cited_control(verification,observations,req.get("_desktop_last_action"))
+                    if located:
+                        verification=dict(verification,observation=located)
+                        choice=dict(choice,verification=verification,evidence=list(dict.fromkeys([*map(str,choice["evidence"]),located])))
                 host_verification=isinstance(verification,dict) and str(verification.get("observation")) in host_ids
                 host_other_evidence=any(str(e) not in host_ids for e in choice.get("evidence",[]))
                 host_claim_blocked=(complete and bool(host_evidence) and
@@ -3729,7 +3768,10 @@ def run_tools(req,choice):
                     row=next((x for x in observations if x["id"]==candidate),None)
                     assessment=native_completion_assessment(req,row,goal) if row else None
                     if assessment:
-                        choice=dict(choice,text=rt.tr("agent.observed_assessment",assessment["observed"]))
+                        # The assessment sees one window. For a verified launch it must not replace
+                        # the answer with a claim about windows that it could not see.
+                        if not launch_only_result(req,observations,choice["evidence"],closure_checks):
+                            choice=dict(choice,text=rt.tr("agent.observed_assessment",assessment["observed"]))
                         if fallback_candidate:
                             verification=dict(observation=fallback_candidate,visual=True,assessed=True)
                             choice=dict(choice,verification=verification,
@@ -4258,6 +4300,10 @@ def run_tools(req,choice):
                     return
             rt.check_cancellation()
             rt.trace("error",{"where":"tool","name":name,"type":type(exc).__name__})
+            if (isinstance(exc,DesktopUnavailable) and str(exc)=="desktop.integrity" and
+                    name in ("yak.window_close","yak.window_focus","yak.window_present","yak.application_graceful_exit")):
+                # The window was refused while it was being identified, before any request was sent.
+                exc=rt.NativeActionRejected("window_access_denied")
             if isinstance(exc,rt.NativeActionRejected):
                 if exc.category=="unresolved_effect":
                     blocked=dict(status="blocked_by_unresolved_effect",dispatch_attempted=False,

@@ -7572,7 +7572,12 @@ def system_action(key,a,req=None):
                 candidates=[dict(handle=int(h),class_name=win32gui.GetClassName(h),title=win32gui.GetWindowText(h)[:160],
                     visible=bool(win32gui.IsWindowVisible(h)),minimized=bool(win32gui.IsIconic(h))) for h in candidates[:12]])
         hwnd=candidates[0]
-        binding=host.read_window_identity(hwnd,require_visible=False)
+        try:binding=host.read_window_identity(hwnd,require_visible=False)
+        except host.DesktopUnavailable as exc:
+            if str(exc)!="desktop.integrity":raise
+            return dict(bound=False,reason="window_access_denied",pid=pid,started_us=a["started_us"],handle=int(hwnd),
+                title=win32gui.GetWindowText(hwnd)[:160],visible=bool(win32gui.IsWindowVisible(hwnd)),minimized=bool(win32gui.IsIconic(hwnd)),
+                instruction="This program runs with higher privileges, so Windows does not let Yak control or close it. If the user asked to close it, report status incomplete: it is still open and they need to close it themselves.")
         if binding[1][0]!=pid or binding[1][1]!=host.process_stamp(pid):
             raise PermissionError("Process identity")
         token=bind_observation_window(binding,req,allow_hidden=True)
@@ -9347,6 +9352,29 @@ def launch_through_shell(executable):
     except pywintypes.error:return None
     return win32process.GetProcessId(handle) if handle else None
 
+def protected_windows(pid=None):
+    """Titled visible windows that Windows lets Yak see but not control."""
+    import __main__ as host,win32gui,win32process
+    rows=[]
+    denied={}
+    def collect(hwnd,_):
+        try:
+            title=win32gui.GetWindowText(hwnd)
+            if not title or not win32gui.IsWindowVisible(hwnd):return True
+            owner=win32process.GetWindowThreadProcessId(hwnd)[1]
+            if pid is not None and owner!=pid:return True
+            if owner not in denied:
+                denied[owner]=False
+                try:host.process_identity(owner)
+                except host.DesktopUnavailable as exc:denied[owner]=str(exc)=="desktop.integrity"
+            if denied[owner]:
+                rows.append(dict(title=title[:160],pid=owner,window_handle=int(hwnd),visible=not win32gui.IsIconic(hwnd),
+                                 minimized=bool(win32gui.IsIconic(hwnd)),user_view=window_user_view(hwnd),control="denied_by_windows"))
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    return rows[:20]
+
 def startup_window(hwnd):
     """A splash screen has neither a title bar nor a resizable frame, and does not fill its monitor."""
     import win32api,win32gui
@@ -9914,6 +9942,9 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                         selected=candidate
                         break
                     except Exception:pass
+                if executable and not matches and protected_windows(child_pid):
+                    launch["protected"]=dict(pid=child_pid,started_us=identity(child_pid)["started_us"])
+                    break
                 time.sleep(.2)
             diagnostic("launch_correlation",matching_count=len(matches),new_count=len(fresh),
                        correlated_count=len(correlated),identified=selected is not None)
@@ -9922,6 +9953,9 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                         observation_available=None,interaction_ready=None,
                         identity_status="verified" if selected else "launched_unverified",
                         requires_inspection=True)
+            if launch.get("protected"):
+                info.update(identity_status="open_not_controllable",windows=protected_windows(child_pid),
+                    instruction="The program is open and its window is shown, but it runs with higher privileges, so Windows does not let Yak control it. Do not use window_bind. Call process_list once with pid "+str(child_pid)+"; its visible_windows value confirms that the window is open. Then report completion citing that observation, and tell the user that Yak cannot control or close this program.")
             if selected:
                 hwnd,pid,binding=selected
                 host.check_identity(binding)
@@ -10416,6 +10450,10 @@ def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
             available=available,truncated=snapshot["total"]>available,offset=offset,limit=limit,
             has_more=has_more,next_offset=offset+len(items) if has_more else None)
         if filter_pids:result["pids"]=sorted(filter_pids)
+        if not offset:
+            # The user sees these windows too, although Yak cannot control them.
+            restricted=[row for row in protected_windows() if not filter_pids or row["pid"] in filter_pids]
+            if restricted:result["restricted_windows"]=restricted
         return text_result(result)
     if name=="yak.inspect_accessibility":
         from pywinauto import Desktop
