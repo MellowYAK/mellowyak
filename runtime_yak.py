@@ -1686,7 +1686,7 @@ def effect_block_reason(name,args,req=None):
     # A single-use authorization bound to exactly this operation permits one
     # execution despite the unresolved effect. Pending input is never bypassed,
     # and once consumed the authorization no longer applies.
-    if pending_operation_authorization(name,args,task_id,conversation_id(req) if req else None):return None
+    if pending_operation_authorization(name,args,task_id,conversation_id(req) if req else None,req):return None
     with db() as c:
         rows=blocking_effect_scopes(c)
     if not rows or is_observation(name):return None
@@ -1708,6 +1708,107 @@ def operation_arguments_hash(name,args):
     except (TypeError,ValueError):payload=repr(args)
     return hashlib.sha256((str(name)+"\n"+payload).encode("utf-8")).hexdigest()
 
+
+def operation_authorization_hash(name,args,req=None):
+    """Bind control grants to verified identities; retain exact hashes for other tools."""
+    if name!="yak.control_action" or req is None:
+        return operation_arguments_hash(name,args)
+    if not isinstance(args,dict):return None
+    try:
+        import __main__ as host
+        target=host.resolve_target(req,args["target"])
+        record=(req.get("_uia_control_refs") or {}).get(args["ref"])
+        if not target or not record:return None
+        item,scope,binding,row,_,_=record
+        if binding!=target[4]:return None
+        hidden=host.target_is_hidden(req,args["target"])
+        host.check_identity(binding,allow_hidden=hidden)
+        host.check_identity(scope,allow_hidden=hidden)
+        if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):return None
+        el=item.element_info.element
+        rid=tuple(el.GetRuntimeId())
+        role,label=row["role"],row["label"]
+        ref=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
+        automation_id=(el.CurrentAutomationId or "")[:160]
+        if (not rid or ref!=args["ref"] or el.CurrentName!=label or item.element_info.control_type!=role
+                or automation_id!=(row.get("automationId") or "")):return None
+        frame=args.get("frame")
+        if frame:
+            observed=(req.get("_surface_observations") or {}).get(frame)
+            if not observed or observed.get("binding")!=binding:return None
+        effect_args={k:v for k,v in args.items() if k not in ("target","ref","frame")}
+        payload=("control-intent-v2",name,binding,scope,rid,role,label,automation_id,effect_args)
+        encoded=json.dumps(payload,sort_keys=True,ensure_ascii=False,separators=(",",":"),default=str)
+        return "v2:"+hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    except Exception:
+        return None
+
+
+def operation_authorization_hashes(name,args,req=None):
+    digest=operation_authorization_hash(name,args,req)
+    if digest is None:return ()
+    legacy=operation_arguments_hash(name,args)
+    return (digest,) if digest==legacy else (digest,legacy)
+
+
+def prepare_control_operation(args,req):
+    """Read-only preflight. Focus changes require their own authorized operation."""
+    import __main__ as host,win32gui
+    host.session_gate()
+    if operation_authorization_hash("yak.control_action",args,req) is None:
+        raise NativeExecutionError("identity_mismatch","input_prepare")
+    target=host.resolve_target(req,args["target"])
+    binding=target[4]
+    hidden=host.target_is_hidden(req,args["target"])
+    record=req["_uia_control_refs"][args["ref"]]
+    item,scope,_,row,_,observed_at=record
+    host.check_identity(scope,allow_hidden=hidden)
+    if not hidden and win32gui.GetForegroundWindow()!=binding[0]:
+        raise NativeExecutionError("foreground_mismatch","input_prepare")
+    frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
+    if frame and isinstance(frame.get("focus"),dict) and frame["focus"]:
+        if observe_focus(binding,req)!=frame["focus"]:
+            raise NativeExecutionError("frame_changed","input_prepare")
+    if req.get("directVisualProfile") is True and not hidden:
+        if not frame or frame.get("binding")!=binding or args["ref"] not in frame.get("control_refs",set()):
+            raise NativeExecutionError("frame_changed","input_prepare")
+    restored=(req.get("_restored_windows") or {}).get(binding[0])
+    if restored is not None and (not frame or frame.get("binding")!=binding or
+            frame["captured_at"]<restored or time.monotonic()-frame["captured_at"]>120 or observed_at<restored):
+        raise NativeExecutionError("frame_changed","input_prepare")
+    if host.modal_blocker(req,scope,allow_hidden=hidden):
+        raise NativeActionRejected("element_disabled")
+    el=item.element_info.element
+    if el.CurrentIsPassword:raise PermissionError("Protected control")
+    if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+        raise NativeExecutionError("target_unavailable","input_prepare")
+    if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
+        raise NativeActionRejected("operation_unavailable")
+    rect=item.rectangle()
+    if rect.right<=rect.left or rect.bottom<=rect.top:
+        raise NativeExecutionError("frame_changed","input_prepare")
+    bounds=row.get("bounds_screen")
+    if bounds and list(bounds)!=[rect.left,rect.top,rect.right,rect.bottom]:
+        raise NativeExecutionError("frame_changed","input_prepare")
+    if physical_preferred(req) or args.get("operation") not in row.get("actions",[]):
+        if desktop_mode(req)==1:raise NativeActionRejected("physical_fallback_unavailable")
+        from pywinauto import Desktop
+        from pywinauto.uia_defines import IUIA
+        foreground=win32gui.GetForegroundWindow()
+        if foreground!=scope[0] and not any(w[0]==foreground for w in host.window_owner_chain(scope)):
+            raise NativeExecutionError("foreground_mismatch","input_prepare")
+        point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+        guard_implicit_close(scope,req,point=point)
+        hit=Desktop(backend="uia").from_point(*point).element_info.element
+        walker=IUIA().iuia.ControlViewWalker
+        expected=tuple(el.GetRuntimeId())
+        for _ in range(8):
+            if not hit:break
+            if tuple(hit.GetRuntimeId())==expected:break
+            hit=walker.GetParentElement(hit)
+        else:hit=None
+        if not hit:raise NativeExecutionError("frame_changed","input_prepare")
+
 def blocking_effect_set():
     """The set of unresolved blocking effect ids an approval is bound to."""
     with db() as c:
@@ -1725,20 +1826,23 @@ def operation_authorization_audit(auth_id,effect_id,event,detail):
                   (effect_id or "",event,time.time(),"",scope))
     diagnostic("operation_authorization",auth_event=event,auth_id=auth_id,effect_id=effect_id or "")
 
-def pending_operation_authorization(name,args,task=None,session=None):
+def pending_operation_authorization(name,args,task=None,session=None,req=None):
     """A pending authorization for exactly this operation, task, session and still-unresolved effect."""
     if not name or not isinstance(args,dict):return None
-    digest=operation_arguments_hash(name,args)
+    digests=operation_authorization_hashes(name,args,req)
+    if not digests:return None
+    digest,legacy=digests[0],digests[-1]
     now=time.time()
     with db() as c:
         return c.execute("""SELECT a.id FROM operation_authorizations a JOIN effects e ON e.id=a.effect_id
-            WHERE a.tool=? AND a.arguments_hash=? AND a.state='pending' AND a.task IS ? AND a.session IS ?
+            WHERE a.tool=? AND a.arguments_hash IN (?,?) AND a.state='pending' AND a.task IS ? AND a.session IS ?
               AND (a.expires_at IS NULL OR a.expires_at>?) AND e.status='unknown'
-            ORDER BY a.id DESC LIMIT 1""",(name,digest,task,session,now)).fetchone()
+            ORDER BY a.id DESC LIMIT 1""",(name,digest,legacy,task,session,now)).fetchone()
 
-def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600):
+def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600,req=None):
     """Record a single-use authorization bound to task, session, exact parameters and the reviewed effect set."""
-    digest=operation_arguments_hash(name,args)
+    digest=operation_authorization_hash(name,args,req)
+    if digest is None:raise NativeActionRejected("identity_mismatch")
     try:payload=json.dumps(args,ensure_ascii=False,default=str)
     except (TypeError,ValueError):payload=repr(args)
     now=time.time()
@@ -1753,16 +1857,18 @@ def record_operation_rejection(effect_id,name,args,task,session):
     """Record an explicit rejection; no authorization exists, so nothing can dispatch."""
     operation_authorization_audit(None,effect_id,"rejected",{"tool":name,"task":task,"session":session})
 
-def consume_operation_authorization(name,args,task,session,token):
+def consume_operation_authorization(name,args,task,session,token,req=None):
     """Atomically validate (args, task, session, expiry, reviewed effect set) and consume exactly once."""
     if not name or not isinstance(args,dict):return None
-    digest=operation_arguments_hash(name,args)
+    digests=operation_authorization_hashes(name,args,req)
+    if not digests:return None
+    digest,legacy=digests[0],digests[-1]
     now=time.time()
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         current=tuple(sorted(row[0] for row in c.execute("SELECT e.id FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL ORDER BY e.id").fetchall()))
-        rows=c.execute("SELECT id,effect_id,effect_set FROM operation_authorizations WHERE tool=? AND arguments_hash=? AND state='pending' AND task IS ? AND session IS ? AND (expires_at IS NULL OR expires_at>?)",
-                       (name,digest,task,session,now)).fetchall()
+        rows=c.execute("SELECT id,effect_id,effect_set FROM operation_authorizations WHERE tool=? AND arguments_hash IN (?,?) AND state='pending' AND task IS ? AND session IS ? AND (expires_at IS NULL OR expires_at>?)",
+                       (name,digest,legacy,task,session,now)).fetchall()
         row=next((r for r in rows if tuple(json.loads(r[2] or "[]"))==current),None)
         if not row:return None
         changed=c.execute("UPDATE operation_authorizations SET state='consumed',consumed_at=?,consumed_task=?,execution=? WHERE id=? AND state='pending'",
@@ -7290,6 +7396,9 @@ def ui_action(key,a,req):
     ref=a["ref"]
     row=next((r for r in rows if r["ref"]==ref),None)
     if ref not in valid:
+        if key=="control_action":
+            # An action must never substitute a similarly named recreated control.
+            raise validation_error("identity_mismatch","Control changed; refresh the control list")
         saved=refs.get(ref)
         if not saved or saved[2]!=binding:
             raise validation_error("ref_expired","Control reference is stale; refresh the control list")
@@ -10417,7 +10526,17 @@ def mcp(req,method,params,emit,read):
         trace("event",{"kind":"approval_granted","tool":name},True)
     check_cancellation()
     if mutation:
-        consumed=consume_operation_authorization(name,args,task_id,conversation_id(req),token)
+        if name=="yak.control_action":
+            try:prepare_control_operation(args,req)
+            except NativeExecutionError as exc:
+                exc.input_not_started=True
+                native_failure(exc,name,"input_prepare",args,input_started=False)
+                raise
+            check_cancellation()
+        pending=pending_operation_authorization(name,args,task_id,conversation_id(req),req)
+        consumed=consume_operation_authorization(name,args,task_id,conversation_id(req),token,req)
+        if not consumed and (pending or effect_block_reason(name,args,req) is not None):
+            raise NativeActionRejected("authorization_changed")
         log_effect(token,"MCP","unknown",effect_scope(name,args,req),authorized=bool(consumed))
         emit("dispatch",tr("action.MCP"))
         if consumed:operation_authorization_audit(consumed[0],consumed[1],"dispatched",{"tool":name,"effect":token})

@@ -2940,6 +2940,14 @@ def observation_recovery(name,args,req,error):
                     next_observation=dict(name="yak.target_window_observe",arguments={"target":target})
                     if target else dict(name="yak.list_windows",arguments={}),
                     instruction="No input started. Observe the originally bound launch window and choose a fresh target. Do not replay the rejected action.")
+    if (name=="yak.control_action" and getattr(error,"input_not_started",False) is True and
+        getattr(error,"category",None)=="foreground_mismatch" and
+        getattr(error,"stage",None)=="input_prepare" and
+        str(args.get("target","")).startswith("window:") and
+        req.get("_observed_windows",{}).get(args["target"],{}).get("binding")):
+        return dict(status="foreground_mismatch",dispatch_attempted=False,
+                    next_observation=dict(name="yak.target_window_observe",arguments={"target":args["target"]}),
+                    instruction="No input started. Inspect the bound window; request separately authorized focus if needed, then observe the control again.")
     if (name=="yak.surface_input" and req.get("_physical_input_started") is False and
         getattr(error,"category",None)=="foreground_mismatch" and
         getattr(error,"stage",None) in ("surface","input_prepare") and
@@ -3760,7 +3768,7 @@ def run_tools(req,choice):
             rt.check_cancellation()
             if req.get("_core"):emit("runningTool",rt.tr("speed.run",name))
             block_reason=rt.effect_block_reason(name,call["arguments"],req)
-            if block_reason and block_reason!="pending_input_markers" and not rt.pending_operation_authorization(name,call["arguments"],rt.task_id,rt.conversation_id(req)):
+            if block_reason and block_reason!="pending_input_markers" and not rt.pending_operation_authorization(name,call["arguments"],rt.task_id,rt.conversation_id(req),req):
                 # Offer a single-use authorization for exactly this operation, bound
                 # to this task, session, parameters and the reviewed blocking effect
                 # set (captured before the dialog). It runs once and then protection
@@ -3781,7 +3789,7 @@ def run_tools(req,choice):
                 effect_id=rows[0][0] if rows else ""
                 import getpass
                 if authorized:
-                    rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set)
+                    rt.create_operation_authorization(effect_id,name,call["arguments"],getpass.getuser(),rt.task_id,rt.conversation_id(req),effect_set,req=req)
                     if name=="yak.window_present":
                         window=(req.get("_observed_windows") or {}).get(approved_record,{})
                         binding=window.get("binding")
