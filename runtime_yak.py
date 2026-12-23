@@ -5130,7 +5130,7 @@ def pointer_move(a,req):
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(last),verified=last==end)
 
 @serialized_input
-def desktop_click(a,req):
+def desktop_click(a,req,dispatch_gate=None):
     require_physical_mode(req)
     import __main__ as host,win32api,win32gui,ctypes
     from ctypes import wintypes as w
@@ -5161,15 +5161,17 @@ def desktop_click(a,req):
     down,up=buttons[button]
     host.session_gate()
     host.check_identity(target["binding"])
+    if dispatch_gate:dispatch_gate()
     if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0] or any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
         raise InterruptedError("User or desktop target changed")
+    if dispatch_gate:dispatch_gate()
     send([mouse(down),mouse(up)])
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=bind_observation_window(target["binding"],req),requires_inspection=True)
 
-def click_observed_control(item,binding,req):
+def click_observed_control(item,binding,req,dispatch_gate=None):
     # Bind the UIA control to the existing physical pointer dispatcher.
     import __main__ as host,win32gui
     from pywinauto.uia_defines import IUIA
@@ -5194,7 +5196,7 @@ def click_observed_control(item,binding,req):
         hit=walker.GetParentElement(hit)
     else:hit=None
     if not hit:raise InterruptedError("Control is obscured")
-    return desktop_click(dict(ref=observed["ref"]),req)
+    return desktop_click(dict(ref=observed["ref"]),req,dispatch_gate)
 
 def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=False):
     import __main__ as host
@@ -8293,6 +8295,7 @@ def native_preview(name,a,req):
         preview["process"]=dict(item,app=process_label(a["pid"]))
         if key=="application_graceful_exit":
             preview["preparation"]="activate_original_window_once_if_needed"
+            preview["menu_expansion"]="native_then_one_grounded_physical_click_if_unchanged"
     elif key=="service_control":
         import psutil
         service=psutil.win_service_get(a["service"])
@@ -8839,8 +8842,7 @@ def application_graceful_exit(a,req,selector,authorization):
                 except Exception as exc:
                     audit("graceful_exit_foreground_mismatch",expected=dict(hwnd=binding[0],pid=pid,process_stamp=binding[1][1]),actual=foreground_identity())
                     raise NativeActionRejected("foreground_mismatch") from exc
-        for step in range(3):
-            window_gate()
+        def menu_inventory():
             items=[]
             offset=0
             for _ in range(3):
@@ -8849,11 +8851,45 @@ def application_graceful_exit(a,req,selector,authorization):
                 items.extend(row for row in page["items"] if row.get("role")=="MenuItem" and row.get("enabled",True)
                              and row.get("actions") and row.get("label"))
                 next_offset=page.get("next_offset")
-                if next_offset is None:break
-                if next_offset<=offset:return outcome("menu_inventory_limit")
+                if next_offset is None:return items
+                if next_offset<=offset:return None
                 offset=next_offset
-            else:
-                return outcome("menu_inventory_limit")
+            return None
+        def menu_postcondition(item,scope,rid,label,before):
+            from pywinauto.uia_defines import IUIA
+            window_gate()
+            host.check_identity(scope)
+            el=item.element_info.element
+            if tuple(el.GetRuntimeId())!=rid or el.CurrentName!=label or el.CurrentIsOffscreen:
+                return "unknown",[]
+            state=item.iface_expand_collapse.CurrentExpandCollapseState
+            inventory=menu_inventory()
+            if inventory is None:return "unknown",[]
+            fresh=[r for r in inventory if r["ref"] not in before]
+            refs=req.get("_uia_control_refs") or {}
+            walker=IUIA().iuia.ControlViewWalker
+            for row in fresh:
+                rec=refs.get(row["ref"])
+                if not rec:continue
+                child,child_scope,owner,_,_,_=rec
+                if owner!=binding or child_scope[1][0]!=pid:continue
+                host.check_identity(child_scope)
+                if child_scope!=binding and binding not in host.window_owner_chain(child_scope):continue
+                current=child.element_info.element
+                if current.CurrentIsOffscreen or not current.CurrentIsEnabled:continue
+                for _ in range(12):
+                    if not current:break
+                    if tuple(current.GetRuntimeId())==rid and state in (1,2):
+                        return "expanded",[row["ref"]]
+                    current=walker.GetParentElement(current)
+            if fresh or state not in (0,1,2):return "unknown",[]
+            return ("collapsed" if state==0 else "pending"),[]
+        expanded_refs=set()
+        physical_fallback_used=False
+        for step in range(3):
+            window_gate()
+            items=menu_inventory()
+            if items is None:return outcome("menu_inventory_limit")
             if not items:return outcome("exit_control_unavailable")
             observation=[{k:row[k] for k in ("ref","role","label","actions","parent") if k in row} for row in items]
             window_gate()
@@ -8905,10 +8941,48 @@ def application_graceful_exit(a,req,selector,authorization):
                 or not el.CurrentIsEnabled or el.CurrentIsOffscreen
                 or (scope!=binding and binding not in host.window_owner_chain(scope))):
                 return outcome("control_stale")
+            if op=="expand":
+                if row["ref"] in expanded_refs:return outcome("expansion_unconfirmed")
+                expanded_refs.add(row["ref"])
+                before={r["ref"] for r in items}
             # An invocation may take effect even when COM raises. Never retry it.
             dispatched=True
             native_invocation("accessibility_"+op,action)
             audit("graceful_exit_step_returned",step=step,operation=op)
+            if op=="expand":
+                def check_expansion():
+                    result="unknown"
+                    for poll in range(3):
+                        result,evidence=menu_postcondition(item,scope,rid,row["label"],before)
+                        audit("graceful_exit_expansion_observed",step=step,result=result,refs=evidence)
+                        if result in ("expanded","unknown"):return result
+                        if poll<2:time.sleep(0.15)
+                    return result
+                result=check_expansion()
+                if result=="collapsed" and not physical_fallback_used:
+                    require_physical_mode(req)
+                    window_gate()
+                    host.check_identity(scope)
+                    if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=row["label"]
+                        or el.CurrentIsOffscreen or not el.CurrentIsEnabled
+                        or item.iface_expand_collapse.CurrentExpandCollapseState!=0):
+                        return outcome("expansion_unconfirmed")
+                    physical_fallback_used=True
+                    audit("graceful_exit_physical_expansion_started",step=step)
+                    def expansion_dispatch_gate():
+                        window_gate()
+                        if digest!=checked_operation_authorization_hash("yak.application_graceful_exit",a,req):
+                            raise NativeActionRejected("authorization_changed")
+                        host.check_identity(scope)
+                        if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=row["label"]
+                            or el.CurrentIsOffscreen or not el.CurrentIsEnabled
+                            or item.iface_expand_collapse.CurrentExpandCollapseState!=0
+                            or (scope!=binding and binding not in host.window_owner_chain(scope))):
+                            raise NativeActionRejected("control_stale")
+                    click_observed_control(item,scope,req,expansion_dispatch_gate)
+                    audit("graceful_exit_physical_expansion_returned",step=step)
+                    result=check_expansion()
+                if result!="expanded":return outcome("expansion_unconfirmed")
             if op=="invoke":
                 while time.monotonic()<deadline:
                     check_cancellation()
