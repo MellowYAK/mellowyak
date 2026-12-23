@@ -2454,8 +2454,11 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     launches=req.get("_launch_targets",[])
     if not launches:return True
     rt.follow_startup_window(req)
-    cited={str(e) for e in evidence}
+    final={str(e) for e in evidence};everything=[row["id"] for row in observations if not row["failed"]];final_evidence=evidence
     for launch in launches:
+        # What was opened on the way needs proof from any time in this task. Only the last one has to be part of the final evidence.
+        evidence=final_evidence if launch is launches[-1] else everything
+        cited=final if launch is launches[-1] else set(map(str,everything))
         protected=launch.get("protected")
         if protected:
             # Windows allows only looking at this program; confirm the same process still shows a window.
@@ -2881,7 +2884,7 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     next_visual=req.pop("_next_visual",None)
     if visual is None:visual=next_visual
     # What a search found stays with the task until it ends.
-    if req.get("_web_evidence"):packet=dict(packet,untrusted_web_evidence=dict(req["_web_evidence"],note="Already searched. Use what fits the request and carry it out now with the tools."))
+    if req.get("_web_evidence"):packet=dict(packet,untrusted_web_evidence=dict(req["_web_evidence"],note="The web search is done; do not open a browser for it. Use what fits the request and carry out the rest now with the tools."))
     if visual and req.get("_visual_route")=="primary" and not (
             rt.visual_context_enabled(req) and rt.agent_tools_allowed(req) and
             rt.visual_model_route(req)=="primary" and
