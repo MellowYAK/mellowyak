@@ -331,3 +331,11 @@ After a window closes while its program keeps running, Yak now asks for the fina
 Goal: open, detect and close any program. Source base: f5e5091, alpha.187. Files: worker.py (repeat guard, window references), languages.txt. Cause found in alpha.187: the follow-up request after a verified close contained only the short closing guidance and not the answer format, so the model answered in a different shape each time. Physical alpha.187 results: Process Explorer closed to the background and exited normally, but the first of these was not reported; a close request for Steps Recorder ended without explaining that Windows denies it.
 
 Next action: in the built alpha.188, repeat closing Process Explorer to the background, Steps Recorder and Audacity.
+
+## Alpha.189 closing programs with several windows
+
+Closing one window or dialog of a program no longer ends the task while that program still has other open windows. If the user asked to close the program, Yak continues with the remaining windows. Physical verification remains pending.
+
+Goal: open, detect and close any program. Source base: c49f2f9, alpha.188. File: worker.py (`direct_closure_completion`, `closure_guidance`). Physical alpha.188 results, one run compared with an independent sampler: Process Explorer opened, closed to the background with a correct report, and exited normally; Yak said that Windows does not let it close Steps Recorder. Failure: asked to close Audacity, Yak closed only its recovery dialog and ended the task, although it correctly said that the program was still running.
+
+Next action: in the built alpha.189, repeat closing, opening and closing Audacity.

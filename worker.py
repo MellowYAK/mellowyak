@@ -2463,6 +2463,8 @@ def closure_guidance(closure_checks,observations):
     if not ids or not closure_evidence_valid(closure_checks,observations,ids):return None
     state=closure_state(closure_checks,observations)
     if state.get("process_state")=="alive" and not state.get("visible_windows"):return None
+    if state.get("process_state")=="alive":
+        return ("That window is closed, but its program is still running and has other open windows; do not repeat the observation. If the user asked to close the program, continue: list its windows with list_windows for that pid and close each remaining one with window_close, dialogs first, until the process has ended. If the user asked to close only that window, report completion now with verification "+json.dumps(dict(observation=ids[-1],typed_proof="window_absence"))+".")
     return ("A fresh window_status observation already establishes that each closed window is absent. Report completion now with verification "+json.dumps(dict(observation=ids[-1],typed_proof="window_absence"))+" and do not repeat the observation.")
 
 def host_snapshot_claim_requires_tool_evidence(*texts):
@@ -2493,7 +2495,8 @@ def direct_closure_completion(req,closure_checks,observations):
     if req.get("_pending_effect_verification"):return None
     state=closure_state(closure_checks,observations)
     # A program left without windows may or may not be what the user asked for.
-    if state.get("process_state")=="alive" and not state.get("visible_windows"):return None
+    # With other windows still open, the closed one may have been only a dialog of that program.
+    if state.get("process_state")=="alive":return None
     return dict(text=closure_text(state),status="complete",evidence=ids,
                 verification=dict(observation=ids[-1],typed_proof="window_absence"))
 
