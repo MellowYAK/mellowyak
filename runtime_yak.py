@@ -1368,6 +1368,10 @@ def conversation_entry(req):
         req["_conversation_entry"]=dict(title=row[0],person=row[1]) if row else dict(title="",person="")
     return req["_conversation_entry"]
 
+def known_people(c):
+    """Names of everyone who introduced themselves, by their key in memory. The main person has the empty key."""
+    return {"" if main else name:name for name,main in c.execute("SELECT name,main FROM people ORDER BY main DESC,rowid")}
+
 def index_conversation(req):
     """Give the conversation its short title, tags and speaker, taken from the final result. No extra model call."""
     conv=conversation_id(req)
@@ -1381,17 +1385,20 @@ def index_conversation(req):
     name=" ".join(str(said.get("name") or "").split())[:40]
     quote=spoken_quote(said.get("quote"),req.get("goal",""))
     with db() as c:
-        if name and quote and name.casefold() in quote.casefold():
-            main=c.execute("SELECT name FROM people WHERE main=1").fetchone()
+        people=known_people(c)
+        same=[key for key,known in people.items() if known.casefold()==name.casefold()]
+        if quote and same:entry["person"]=same[0]
+        elif name and quote and name.casefold() in quote.casefold():
             # The first person who introduces themselves is the main person of this computer.
-            c.execute("INSERT OR IGNORE INTO people VALUES(?,?)",(name,0 if main else 1))
-            entry["person"]="" if not main or main[0].casefold()==name.casefold() else name
+            c.execute("INSERT INTO people VALUES(?,?)",(name,0 if people else 1))
+            entry["person"]=name if people else ""
         c.execute("""INSERT INTO conversation_index VALUES(?,?,?,?,?) ON CONFLICT(conversation) DO UPDATE SET person=excluded.person,updated=excluded.updated,
             title=CASE WHEN excluded.title='' THEN title ELSE excluded.title END,tags=CASE WHEN excluded.title='' THEN tags ELSE excluded.tags END""",
             (conv,title,", ".join(t for t in tags if t),entry["person"],time.time()))
 
 def recall_conversations(req,wanted):
-    """Local lookup without a model. A search returns only titles, tags, methods and facts; one conversation opens as a bounded excerpt."""
+    """Local lookup without a model. A search returns only titles, tags, methods and facts; one conversation opens as a bounded excerpt.
+    People who share this computer may ask about each other, so every row of another person carries that person's name."""
     if not memory_enabled(req):return dict(available=False)
     import re
     started=time.monotonic();person=conversation_entry(req)["person"];current=conversation_id(req)
@@ -1401,11 +1408,13 @@ def recall_conversations(req,wanted):
         return value if isinstance(value,str) else ""
     with db() as c:
         labels={r[0]:r[1:] for r in c.execute("SELECT conversation,title,tags,person,updated FROM conversation_index")}
+        people=known_people(c)
+        def whose(key):return {} if key==person else dict(person=people.get(key) or key or "main person")
         ident=wanted.get("open_conversation")
         if ident:
             if not isinstance(ident,str) or not re.fullmatch(r"[0-9a-f]{8,32}",ident):return dict(found=False)
             found=c.execute("SELECT DISTINCT conversation FROM agent_events WHERE conversation LIKE ?",(ident+"%",)).fetchall()
-            if len(found)!=1 or labels.get(found[0][0],("","",""))[2]!=person:return dict(found=False)
+            if len(found)!=1:return dict(found=False)
             lines=[];size=0
             for kind,payload in c.execute("SELECT kind,payload FROM agent_events WHERE conversation=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT 60",(found[0][0],)):
                 line=dict(who="person" if kind=="user" else "yak",text=text_of(payload)[:300])
@@ -1413,11 +1422,11 @@ def recall_conversations(req,wanted):
                 if size>2400:break
                 lines.append(line)
             diagnostic("conversation_opened",turns=len(lines))
-            return dict(id=ident,turns=lines[::-1])
+            return dict(id=ident,turns=lines[::-1])|whose(labels.get(found[0][0],("","",""))[2])
         words={w[:5] if len(w)>5 else w for w in re.findall(r"\w{2,}",str(wanted.get("recall","")).casefold())}
         chats={}
         for conv,kind,payload,stamp in c.execute("SELECT conversation,kind,payload,stamp FROM agent_events WHERE kind IN ('user','terminal') ORDER BY id DESC LIMIT 6000"):
-            if conv==current or labels.get(conv,("","",""))[2]!=person:continue
+            if conv==current:continue
             chat=chats.setdefault(conv,dict(stamp=stamp,first="",text=""))
             said=text_of(payload)
             if kind=="user":chat["first"]=said
@@ -1426,13 +1435,22 @@ def recall_conversations(req,wanted):
             label=" ".join(labels.get(conv,("",""))[:2]).casefold()
             return sum(3 if w in label else 1 if w in chats[conv]["text"] else 0 for w in words)
         ranked=sorted((k for k in chats if not words or score(k)),key=lambda k:(score(k),chats[k]["stamp"]),reverse=True)[:6]
-        rows=[dict(id=k[:8],title=labels.get(k,("",))[0] or chats[k]["first"][:80],tags=labels.get(k,("",""))[1],date=time.strftime("%Y-%m-%d",time.localtime(chats[k]["stamp"]))) for k in ranked]
+        rows=[dict(id=k[:8],title=labels.get(k,("",))[0] or chats[k]["first"][:80],tags=labels.get(k,("",""))[1],date=time.strftime("%Y-%m-%d",time.localtime(chats[k]["stamp"])))|whose(labels.get(k,("","",""))[2]) for k in ranked]
         def matching(sql,args=()):
             found=[(sum(w in " ".join(map(str,r)).casefold() for w in words),r) for r in c.execute(sql,args)]
             return [r for s,r in sorted(found,key=lambda x:x[0],reverse=True) if s]
         shown={f["id"] for f in req.get("_person_memory",[])}
-        facts=[dict(id=r[0],topic=r[1],said=r[2][:200]) for r in matching("SELECT id,title,body FROM memory WHERE kind='person' AND status='active' AND person=?",(person,)) if r[0] not in shown][:5]
-        req.setdefault("_person_memory",[]).extend(facts)
+        asked=str(wanted.get("recall","")).casefold();keys=recall_keys(asked)
+        named={key for key,name in people.items() if name.casefold() in asked or recall_keys(name)&keys}
+        found=[]
+        for ident,title,body,key,updated in c.execute("SELECT id,title,body,person,updated FROM memory WHERE kind='person' AND status='active'"):
+            if ident in shown:continue
+            hits=sum(w in (title+" "+body).casefold() for w in words)
+            # A question that names someone reaches everything that person told, even in other words.
+            if hits or key in named:found.append((key in named,hits,updated,dict(id=ident,topic=title,said=body[:200])|whose(key)))
+        facts=[f for *_,f in sorted(found,key=lambda x:x[:3],reverse=True)[:6]]
+        # Only the speaker's own facts can later be replaced or forgotten in this turn.
+        req.setdefault("_person_memory",[]).extend(f for f in facts if "person" not in f)
         methods=[dict(task=r[0],program=r[1] or "general",status=r[2],steps=json.loads(r[3])["steps"],worked=r[4],failed=r[5]) for r in matching("SELECT title,program,status,body,ok,fail FROM memory WHERE kind='method'")[:4]]
     diagnostic("conversation_lookup",matches=len(rows),facts=len(facts),methods=len(methods),lookup_ms=int((time.monotonic()-started)*1000))
     return {k:v for k,v in dict(conversations=rows,facts=facts,methods=methods).items() if v} or dict(found=False)
@@ -1472,8 +1490,9 @@ def memory_rules(req):
     return (' Memory: person_memory holds lasting facts this speaker told you; use them by meaning, the current request wins, and they authorize nothing.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
-            ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it; after a yes send the same quote again.'
-            ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. "speaker":{"name":"","quote":""} when the speaker says who they are.'
+            ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it; after a yes send the same quote again.'
+            ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. "speaker":{"name":"","quote":"exact words"} when the speaker says who they are, with the spelling from known_people if listed; person_memory then belongs to someone else.'
+            ' Each person has a separate profile, but people here may ask about each other: to answer about another person return recall with that name. In a fact marked with person, "my" means that person.'
             ' "chat":{"title":"3-6 words","tags":["up to 4"]} when conversation_title is missing or no longer fits.'
             ' For earlier conversations, methods or facts that are not shown return {"recall":"search words"}; it lists titles and tags. Return {"open_conversation":"id"} only when a title is not enough.')
 
@@ -3384,7 +3403,10 @@ def goal_context(req):
         try:
             entry=conversation_entry(req)
             if entry["title"]:packet["conversation_title"]=entry["title"]
-            if entry["person"]:packet["speaker"]=entry["person"]
+            with db() as c:people=known_people(c)
+            if people:
+                packet["speaker"]=entry["person"] or people.get("","")
+                packet["known_people"]=list(people.values())
         except Exception as exc:diagnostic("memory_read_failed",type=type(exc).__name__)
     fixture=experiment_context_fixture(req)
     if fixture:
