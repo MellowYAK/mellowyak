@@ -1744,7 +1744,38 @@ def operation_authorization_hash(name,args,req=None):
         role,label=row["role"],row["label"]
         ref=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
         stage="automation_id_mismatch"
-        automation_id=(el.CurrentAutomationId or "")[:160]
+        try:
+            automation_id=(el.CurrentAutomationId or "")[:160]
+        except Exception as exc:
+            import comtypes
+            if not isinstance(exc,comtypes.COMError):raise
+            from pywinauto import Desktop
+            # Resolve only the original runtime identity within its verified
+            # native scope. Transient UIA proxies can fail property access.
+            stage="automation_id_retrieval_failed"
+            host.check_identity(binding,allow_hidden=hidden)
+            host.check_identity(scope,allow_hidden=hidden)
+            root=Desktop(backend="uia").window(handle=scope[0]).wrapper_object()
+            fresh=None
+            for candidate in [root]+root.descendants():
+                try:
+                    current=candidate.element_info.element
+                    if tuple(current.GetRuntimeId())==rid:
+                        fresh=candidate
+                        break
+                except comtypes.COMError:
+                    continue
+            if fresh is None:return rejected(stage)
+            item=fresh
+            el=item.element_info.element
+            if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=label
+                or item.element_info.control_type!=role):
+                return rejected("runtime_id_mismatch")
+            host.check_identity(binding,allow_hidden=hidden)
+            host.check_identity(scope,allow_hidden=hidden)
+            if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):
+                return rejected("scope_ownership_mismatch")
+            automation_id=(el.CurrentAutomationId or "")[:160]
         if not rid:return rejected("runtime_id_missing")
         if ref!=args["ref"]:return rejected("runtime_id_mismatch")
         stage="control_name_mismatch"
