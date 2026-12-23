@@ -284,6 +284,14 @@ memory.status.failed|Failed|Не сработало
 memory.source.user|You said it|Сказали вы
 memory.source.observed|Yak saw it work|Проверено Yak
 memory.source.web|Found on the web and verified|Найдено в сети и проверено
+memory.confidence|Confidence: {0}%|Уверенность: {0}%
+rate.question|Did it work?|Получилось?
+rate.worked|It worked|Получилось
+rate.failed|It did not work|Не получилось
+rate.saving|Saving...|Сохраняю...
+rate.thanks_worked|Thank you. Yak will do it this way again.|Спасибо. Як снова сделает так же.
+rate.thanks_failed|Thank you. Yak will look for another way next time.|Спасибо. В следующий раз Як поищет другой способ.
+rate.not_saved|The answer was not saved. Try again.|Ответ не сохранён. Попробуйте ещё раз.
 memory.counts|Worked: {0} · Failed: {1}|Успешно: {0} · Неудачно: {1}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
 goal.open_typed|Opened the requested application and verified the text.|Приложение открыто, введённый текст проверен.

@@ -23,7 +23,7 @@ sealed partial class Yak {
     readonly Popup bubble=new Popup {Placement=PlacementMode.Top,AllowsTransparency=true};
     readonly DispatcherTimer dismiss=new DispatcherTimer {Interval=TimeSpan.FromSeconds(9)};
     TextBlock pendingText;
-    string document="",photo="",usage="",conversation=Guid.NewGuid().ToString("N");
+    string document="",photo="",usage="",ratingTurn="",conversation=Guid.NewGuid().ToString("N");
     bool resumedChat;
     string KeyPath(int id){return Path.Combine(home,"provider-"+id+".bin");}
     byte[] Entropy(int id){return Encoding.UTF8.GetBytes("HeyYak/provider/"+id);}
@@ -228,6 +228,31 @@ sealed partial class Yak {
         while(thread.Children.Count>60)thread.Children.RemoveAt(0);
         feed.ScrollToEnd();return line;
     }
+    /// <summary>After a task that did something, the person can say whether it worked. The verdict strengthens or weakens the remembered way.</summary>
+    void AskIfWorked(TextBlock line){
+        string turn=ratingTurn;ratingTurn="";
+        var stack=line==null?null:line.Parent as StackPanel;
+        if(turn=="" || stack==null)return;
+        var row=new WrapPanel();stack.Children.Add(row);
+        Action<string> show=delegate(string key){
+            var note=new TextBlock {Text=L(key),FontSize=12,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#527481"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,6,8,0)};
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(note,System.Windows.Automation.AutomationLiveSetting.Polite);AutoDirection(note);row.Children.Add(note);
+        };
+        Action ask=null;
+        Action<bool> give=async delegate(bool worked){
+            if(setupProcess!=null){status.Text=L("task.wait");return;}
+            row.Children.Clear();show("rate.saving");string result="";
+            try{result=await SetupJob(PythonPath(),new {strings=labels,apiKey="",mode="taskFeedback",turn=turn,worked=worked},new TextBlock());}catch(Exception){}
+            row.Children.Clear();
+            if(result=="saved")show(worked?"rate.thanks_worked":"rate.thanks_failed");
+            else{show("rate.not_saved");ask();}
+        };
+        ask=delegate {
+            TurnAction(row,"rate.worked",false,delegate {give(true);});
+            TurnAction(row,"rate.failed",false,delegate {give(false);});
+        };
+        show("rate.question");ask();
+    }
     static readonly string[] launchIds={"explorer","downloads","documents","pictures","desktop","notepad","calculator","paint","settings","taskmanager"};
     static bool KnownLaunch(string action){return Array.IndexOf(launchIds,action)>=0;}
     static string DirectLaunch(string text){
@@ -303,13 +328,14 @@ sealed partial class Yak {
     void BeginChat(){
         beforeChat=WindowSet();
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
-        usage="";bubble.IsOpen=false;
+        usage="";ratingTurn="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
         pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
     }
     void EndChat(string answer){
         if(pendingText==null)return;
         pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):DisplayMessage(answer)+(usage==""?"":Environment.NewLine+usage);
+        AskIfWorked(pendingText);
         pendingText=null;feed.ScrollToEnd();
         if(answer==null)return;
         if(sceneChat && !sceneProduced && !String.IsNullOrWhiteSpace(currentGoal)){
@@ -547,7 +573,7 @@ sealed partial class Yak {
                     }
                 }
                 string origin=L("memory.source."+row.source)+" · "+new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("d");
-                if(row.kind=="method")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail);
+                if(row.kind=="method")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail)+" · "+String.Format(L("memory.confidence"),(row.ok+1)*100/(row.ok+row.fail+2));
                 panel.Children.Add(new TextBlock {Text=origin,FontSize=11,Foreground=Ink("#527481"),Margin=new Thickness(0,2,0,8)});
                 var actions=Row();panel.Children.Add(actions);
                 if(row.kind!="map" && row.kind!="method"){

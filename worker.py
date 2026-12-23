@@ -1736,6 +1736,7 @@ def tool_turn(req,choice):
     req["_agent_execution"]=True
     rt.set_agent_guard(req)
     rt.execution_state(req,"agent","continue",remaining=True,definitions=True)
+    rating_started=time.monotonic()
     try:
         run_tools(req,choice)
         if terminal_buffer and terminal_buffer[-1]["kind"]=="answer":
@@ -1749,6 +1750,10 @@ def tool_turn(req,choice):
         if terminal_buffer and terminal_buffer[-1]["kind"] in ("blocked","limit") and terminal_buffer[-1].get("reason")=="execution_incomplete":
             try:rt.method_failed(req)
             except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
+        try:
+            rt.rate_previous_task(req)
+            if terminal_buffer and rt.keep_task_result(req,terminal_buffer[-1]["kind"],terminal_buffer[-1].get("reason"),rating_started):emit("taskRating",rt.task_id)
+        except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
     except (HTTPError,rt.PlanningExpired,rt.ExperimentGuardError):
         raise
     except rt.StreamProtocolError:
@@ -2479,7 +2484,9 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
         launch["readiness"]=readiness
         if not (readiness.get("identity_stable") is True and readiness.get("visible") is True
                 and readiness.get("minimized") is False and readiness.get("observation_available") is True
-                and readiness.get("interaction_ready") is True):return False
+                and (readiness.get("interaction_ready") is True
+                     # Another window may have come in front meanwhile. A window that was seen in a delivered picture and is still shown is open.
+                     or launch is launches[-1] and readiness["visual_ready"] and readiness["technical_ready"])):return False
         if launch.get("url") and not launch.get("address_match") and not (readiness["visual_ready"] and readiness["technical_ready"]
                 and readiness["title_host_match"] and readiness["identity_evidence"]=="structured_and_visual"):return False
         if not closed:
@@ -2876,7 +2883,7 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     text=dict(type="string"),status=dict(type="string",enum=["complete","incomplete","clarification"]),
     evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string",enum=["conversation","evidence"],description="conversation: an answer from the dialogue or general knowledge that claims nothing done or seen on this computer. evidence: a result done or seen on this computer, proven by the cited observations."),verification=dict(type="object"),
     remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
-    ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
+    ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
@@ -5980,6 +5987,9 @@ def run(req):
                     emit("answer",rt.tr("verification.cancelled"))
                 else:emit("answer",rt.tr("verification.repeat",pending["description"]))
                 return
+    if req["mode"]=="taskFeedback":
+        emit("utility","saved" if isinstance(req.get("turn"),str) and isinstance(req.get("worked"),bool) and rt.rate_task(req["turn"],req["worked"]) else "missing")
+        return
     if req["mode"]=="memoryScreen":
         emit("utility",rt.memory_screen(req))
         return

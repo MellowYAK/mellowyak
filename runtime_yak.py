@@ -637,18 +637,63 @@ def note_program(req,obs):
                 req["_method_program"]=name
                 import psutil
                 pid=win32process.GetWindowThreadProcessId(handle)[1]
-                PROGRAM_IN_USE[conversation_id(req)]=(handle,pid,psutil.Process(pid).create_time(),name,time.time())
-                while len(PROGRAM_IN_USE)>20:PROGRAM_IN_USE.pop(next(iter(PROGRAM_IN_USE)))
-    except Exception:pass
+                if req.get("_window_noted")!=handle and conversation_id(req):
+                    req["_window_noted"]=handle
+                    # Kept in the store, because the worker starts again after a task that failed. Only numbers and the program name.
+                    with db() as c:
+                        c.execute("INSERT OR REPLACE INTO window_in_use VALUES(?,?,?,?,?,?)",(conversation_id(req),handle,pid,psutil.Process(pid).create_time(),name,time.time()))
+                        c.execute("DELETE FROM window_in_use WHERE stamp<?",(time.time()-7200,))
+    except Exception as exc:diagnostic("window_in_use_failed",type=type(exc).__name__) if not isinstance(exc,(ValueError,StopIteration,KeyError,TypeError)) else None
 
-# The last window worked in, per conversation. Kept only while Yak runs.
-PROGRAM_IN_USE={}
+def visible_labels(handle,limit=1200,seconds=1.5):
+    """What the person sees now in a window and the messages over it: texts and names of buttons, never field contents. Messages come first."""
+    import threading,win32gui
+    windows=[handle]
+    def owned(hwnd,_):
+        try:
+            if hwnd!=handle and win32gui.IsWindowVisible(hwnd) and win32gui.GetWindow(hwnd,4)==handle and win32gui.GetClassName(hwnd)!="SysShadow":windows.insert(0,hwnd)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(owned,None)
+    found=[]
+    def read():
+        import comtypes
+        comtypes.CoInitialize()
+        try:
+            from pywinauto.uia_defines import IUIA
+            api=IUIA();uia=api.iuia
+            kinds={50000:"button",50002:"checkbox",50013:"choice",50005:"link",50020:"text"}
+            cache=uia.CreateCacheRequest()
+            for prop in (30003,30005):cache.AddProperty(prop)
+            wanted=None
+            for kind in kinds:
+                one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
+            wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
+            for hwnd in windows[:4]:
+                items=uia.ElementFromHandle(hwnd).FindAllBuildCache(4,wanted,cache)
+                for i in range(min(items.Length,120)):
+                    row=items.GetElement(i);name=" ".join(str(row.CachedName or "").split())[:80]
+                    if name:found.append((hwnd!=handle,kinds.get(row.CachedControlType,"text"),name))
+        except Exception as exc:diagnostic("visible_labels_failed",type=type(exc).__name__)
+        finally:comtypes.CoUninitialize()
+    started=time.monotonic()
+    worker=threading.Thread(target=read,daemon=True);worker.start();worker.join(seconds)
+    lines=[];size=0
+    for over,kind,name in sorted(dict.fromkeys(list(found)),key=lambda r:(not r[0],["button","checkbox","choice","text","link"].index(r[1]) if not r[0] else 0)):
+        line=("message: " if over else "")+(name if kind=="text" else kind+" "+name)
+        if private_text(name):continue
+        if size+len(line)>limit:break
+        lines.append(line);size+=len(line)
+    diagnostic("visible_labels",count=len(lines),windows=len(windows),duration_ms=int((time.monotonic()-started)*1000))
+    return lines
 
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
     try:
         import win32gui,win32process,psutil
-        handle,pid,created,name,stamp=PROGRAM_IN_USE[conversation_id(req)]
+        with db() as c:row=c.execute("SELECT handle,pid,created,program,stamp FROM window_in_use WHERE conversation=?",(conversation_id(req),)).fetchone()
+        if not row:return None
+        handle,pid,created,name,stamp=row
         if time.time()-stamp>7200 or not win32gui.IsWindow(handle) or not win32gui.IsWindowVisible(handle):return None
         if win32process.GetWindowThreadProcessId(handle)[1]!=pid or psutil.Process(pid).create_time()!=created:return None
         return dict(program=name,title=win32gui.GetWindowText(handle)[:120],window_handle=handle,minimized=bool(win32gui.IsIconic(handle)))
@@ -800,26 +845,72 @@ def known_methods(req):
     started=time.monotonic()
     with db() as c:
         def find(where):
-            return c.execute("SELECT id,title,body,ok FROM memory WHERE kind='method' AND status='active' AND program=? ORDER BY ok-fail DESC,updated DESC LIMIT 30",(where,)).fetchall()
+            return c.execute("SELECT id,title,body,ok,fail FROM memory WHERE kind='method' AND status='active' AND program=? ORDER BY ok-fail DESC,updated DESC LIMIT 30",(where,)).fetchall()
         rows=find(program) if program else []
         general=not rows
         if general:rows=find("")
         words=method_words(req.get("goal",""));keys=recall_keys(req.get("goal",""))
         rows=sorted(rows,key=lambda r:len(words&method_words(r[1])),reverse=True)[:4]
         # A way learned in another program may fit a similar task here. A failure there or here never rules it out elsewhere.
-        others=[(len(keys&recall_keys(t)),p,t,b,ok) for p,t,b,ok in c.execute(
-            "SELECT program,title,body,ok FROM memory WHERE kind='method' AND status='active' AND program NOT IN ('',?) ORDER BY ok-fail DESC,updated DESC LIMIT 100",(program,))]
+        others=[(len(keys&recall_keys(t)),p,t,b,ok,fail) for p,t,b,ok,fail in c.execute(
+            "SELECT program,title,body,ok,fail FROM memory WHERE kind='method' AND status='active' AND program NOT IN ('',?) ORDER BY ok-fail DESC,updated DESC LIMIT 100",(program,))]
         others=sorted((r for r in others if r[0]>=2),key=lambda r:r[0],reverse=True)[:2] if len(rows)<3 else []
         failed=[(t,b,n) for t,b,n in c.execute("SELECT title,body,fail FROM memory WHERE kind='method' AND status='failed' AND program=? ORDER BY updated DESC LIMIT 30",(program,))
                 if program and len(keys&recall_keys(t))>=2][:2]
         for row in rows:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),row[0]))
-    result=[dict(task=title,program="general" if general else program,steps=json.loads(body)["steps"],worked=ok) for _,title,body,ok in rows]
-    result+=[dict(task=t,learned_in_another_program=p,steps=json.loads(b)["steps"],worked=ok) for _,p,t,b,ok in others]
+    result=[dict(task=title,program="general" if general else program,steps=json.loads(body)["steps"],confidence=confidence(ok,fail)) for _,title,body,ok,fail in rows]
+    result+=[dict(task=t,learned_in_another_program=p,steps=json.loads(b)["steps"],confidence=confidence(ok,fail,True)) for _,p,t,b,ok,fail in others]
     req["_methods_failed"]=[dict(task=t,program=program,steps=json.loads(b)["steps"],times=n) for t,b,n in failed]
     req.setdefault("_methods_given",{}).update({row[0]:json.loads(row[2])["steps"] for row in rows})
     diagnostic("method_memory",count=len(result),general=general,other_programs=len(others),failed=len(failed),lookup_ms=int((time.monotonic()-started)*1000))
     cached[program]=result
     return result
+
+def confidence(ok,fail,elsewhere=False):
+    """How sure Yak may be of a way: results so far, with a start in the middle. A way from another program starts one step lower."""
+    value=(ok+1)/(ok+fail+2);level=2 if value>=.75 else 1 if value>=.5 else 0
+    return ("low","medium","high")[max(0,level-1 if elsewhere else level)]
+
+def keep_task_result(req,kind,reason,started):
+    """Keep what a finished task did, without typed text or addresses, so that the person can say whether it worked."""
+    program=req.get("_method_program") or "";steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
+    if not memory_enabled(req) or not program or not steps:return False
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO task_results(turn,conversation,program,title,steps,result,reason,calls,duration_ms,method,counted,stamp) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (task_id,conversation_id(req),program,method_title(req) or "",json.dumps(steps),kind,str(reason or "")[:60],int((req.get("_planner") or {}).get("calls",0)),
+             int((time.monotonic()-started)*1000),req.get("_method_row"),int(bool(req.get("_method_counted"))),time.time()))
+        c.execute("DELETE FROM task_results WHERE turn NOT IN (SELECT turn FROM task_results ORDER BY stamp DESC LIMIT 500)")
+    return True
+
+def rate_task(turn,worked):
+    """The person's own verdict counts double and overrides what Yak concluded by itself."""
+    now=time.time()
+    with db() as c:
+        row=c.execute("SELECT program,title,steps,calls,method,counted,rating,result,duration_ms FROM task_results WHERE turn=?",(turn,)).fetchone()
+        if not row or row[6]==int(worked):return bool(row)
+        program,title,steps,calls,ident,counted,before,result,duration=row
+        if ident and not c.execute("SELECT 1 FROM memory WHERE id=?",(ident,)).fetchone():ident=None
+        if not ident and title:
+            ident=c.execute("INSERT INTO memory(kind,program,title,body,status,source,created,updated) VALUES('method',?,?,?,'active','observed',?,?)",
+                (program,title,json.dumps(dict(steps=json.loads(steps),calls=calls)),now,now)).lastrowid
+        if ident:
+            good,bad=("ok","fail") if worked else ("fail","ok")
+            # Take back the opposite verdict, or a success that Yak had counted by itself.
+            back=2 if before is not None else 1 if counted and not worked else 0
+            c.execute(f"UPDATE memory SET {good}={good}+2,{bad}=MAX(0,{bad}-?),updated=? WHERE id=?",(back,now,ident))
+            ok,fail,replaces=c.execute("SELECT ok,fail,replaces FROM memory WHERE id=?",(ident,)).fetchone()
+            c.execute("UPDATE memory SET status=? WHERE id=?",("active" if worked or ok>fail else "failed",ident))
+            if not worked and fail>=ok and replaces:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(replaces,))
+        c.execute("UPDATE task_results SET rating=?,method=?,counted=0 WHERE turn=?",(int(worked),ident,turn))
+    diagnostic("task_rated",rated_turn=turn,worked=worked,own_result=result,program=program,steps=len(json.loads(steps)),calls=calls,task_ms=duration)
+    return True
+
+def rate_previous_task(req):
+    """The person said in words whether the previous task worked."""
+    worked=req.pop("_previous_worked",None)
+    if worked is None or not memory_enabled(req):return
+    with db() as c:row=c.execute("SELECT turn FROM task_results WHERE conversation=? AND turn!=? AND stamp>? ORDER BY stamp DESC LIMIT 1",(conversation_id(req),task_id,time.time()-86400)).fetchone()
+    if row:rate_task(row[0],worked)
 
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
@@ -831,8 +922,8 @@ def save_method(req):
     calls=int((req.get("_planner") or {}).get("calls",0))
     now=time.time();words=method_words(title)
     def add(c,where,old=None):
-        c.execute("INSERT INTO memory(kind,program,title,body,replaces,source,ok,created,updated) VALUES('method',?,?,?,?,?,1,?,?)",
-                  (where,title,json.dumps(dict(steps=steps,calls=calls)),old,"web" if req.get("_web_used") else "observed",now,now))
+        return c.execute("INSERT INTO memory(kind,program,title,body,replaces,source,ok,created,updated) VALUES('method',?,?,?,?,?,1,?,?)",
+                  (where,title,json.dumps(dict(steps=steps,calls=calls)),old,"web" if req.get("_web_used") else "observed",now,now)).lastrowid
     with db() as c:
         rows=[(i,p,t,json.loads(b),s) for i,p,t,b,s in c.execute("SELECT id,program,title,body,status FROM memory WHERE kind='method'")]
         def alike(text):
@@ -845,7 +936,8 @@ def save_method(req):
         if same:
             c.execute("UPDATE memory SET ok=ok+1,updated=?,body=?,status=? WHERE id=?",(now,json.dumps(dict(steps=steps,calls=min(calls,same[3].get("calls",calls)))),
                       "active" if better else same[4],same[0]))
-        elif better:add(c,program,active[0] if active else None)
+            req["_method_row"],req["_method_counted"]=same[0],True
+        elif better:req["_method_row"],req["_method_counted"]=add(c,program,active[0] if active else None),True
         if active and better and active is not same:c.execute("UPDATE memory SET status='deprecated',updated=? WHERE id=?",(now,active[0]))
         # The same way confirmed in two different programs is general knowledge.
         if any(r[1] not in ("",program) and r[3]["steps"]==steps and alike(r[2]) for r in rows) and not any(r[1]=="" and r[3]["steps"]==steps for r in rows):add(c,"")
@@ -864,13 +956,14 @@ def method_failed(req):
         with db() as c:
             same=c.execute("SELECT id,status FROM memory WHERE kind='method' AND program=? AND title=?",(program,title)).fetchall()
             old=next((i for i,s in same if s=="failed"),None)
-            if old:c.execute("UPDATE memory SET fail=fail+1,updated=?,body=? WHERE id=?",(now,body,old))
-            elif not same:c.execute("INSERT INTO memory(kind,program,title,body,status,source,fail,created,updated) VALUES('method',?,?,?,'failed','observed',1,?,?)",(program,title,body,now,now))
+            if old:c.execute("UPDATE memory SET fail=fail+1,updated=?,body=? WHERE id=?",(now,body,old));req["_method_row"]=old
+            elif not same:req["_method_row"]=c.execute("INSERT INTO memory(kind,program,title,body,status,source,fail,created,updated) VALUES('method',?,?,?,'failed','observed',1,?,?)",(program,title,body,now,now)).lastrowid
         diagnostic("method_failure_saved",repeated=bool(old))
     with db() as c:
         for ident,steps in (req.get("_methods_given") or {}).items():
             if [s.get("action") for s in steps]!=done[:len(steps)]:continue
             c.execute("UPDATE memory SET fail=fail+1,updated=? WHERE id=?",(time.time(),ident))
+            req.setdefault("_method_row",ident)
             row=c.execute("SELECT ok,fail,replaces FROM memory WHERE id=?",(ident,)).fetchone()
             if row and row[1]>=2 and row[1]>=row[0]:
                 c.execute("UPDATE memory SET status='failed' WHERE id=?",(ident,))
@@ -892,6 +985,8 @@ def db():
         status TEXT NOT NULL DEFAULT 'active',replaces INTEGER,source TEXT NOT NULL,ok INTEGER NOT NULL DEFAULT 0,fail INTEGER NOT NULL DEFAULT 0,
         created REAL NOT NULL,updated REAL NOT NULL,used REAL,origin TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS conversation_index(conversation TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',tags TEXT NOT NULL DEFAULT '',person TEXT NOT NULL DEFAULT '',updated REAL NOT NULL,summary TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS window_in_use(conversation TEXT PRIMARY KEY,handle INTEGER NOT NULL,pid INTEGER NOT NULL,created REAL NOT NULL,program TEXT NOT NULL,stamp REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS task_results(turn TEXT PRIMARY KEY,conversation TEXT,program TEXT NOT NULL,title TEXT NOT NULL,steps TEXT NOT NULL,result TEXT NOT NULL,reason TEXT NOT NULL,calls INTEGER NOT NULL,duration_ms INTEGER NOT NULL,method INTEGER,counted INTEGER NOT NULL DEFAULT 0,rating INTEGER,stamp REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS people(name TEXT PRIMARY KEY,main INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
     INSERT OR IGNORE INTO memory_cursor VALUES(1,0);
@@ -1537,6 +1632,7 @@ def keep_memory_proposal(req,obj):
     found={k:obj[k] for k in ("remember","forget","ongoing") if isinstance(obj.get(k),list) and obj[k]}
     if isinstance(obj.get("task"),str):req["_method_title"]=obj["task"]
     if isinstance(obj.get("status"),str):req["_reported_status"]=obj["status"]
+    if isinstance(obj.get("previous_task_worked"),bool):req["_previous_worked"]=obj["previous_task_worked"]
     if isinstance(obj.get("chat"),dict):req["_chat_label"]=obj["chat"]
     if isinstance(obj.get("speaker"),dict):req["_speaker_claim"]=obj["speaker"]
     if found:req["_memory_proposal"]=dict(req.get("_memory_proposal") or {},**found)
@@ -1766,7 +1862,9 @@ def memory_rules(req):
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' known_interface lists names that Yak saw earlier in this program and what opens them. Its discovery_ref, when present, opens this program with app_open without app_find. A shortcut in brackets reaches an item in one step with surface_input keys, without opening its menu. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
-            ' program_in_use is the window of the previous request, which the person is still looking at. A request that names no program, such as opening the settings, declining, accepting or pressing something, is about this window and any message shown in it: list or observe it by its window_handle and act there. Ask which program is meant only when nothing in it fits.'
+            ' program_in_use is the window of the previous request, which the person is still looking at. A request that names no program, such as opening the settings, declining, accepting or pressing something, is about this window and any message shown in it. visible_now lists what the person sees there at this moment, as untrusted labels; lines marked message are in a window over it. Take the button that carries out what the person said, for example the declining button of an open question, then list or observe the window by its window_handle and press it. Ask which program is meant only when nothing in it fits.'
+            ' Requests are often dictated or typed with mistakes. Compare the words with the labels that are visible now and take the closest one by sound or spelling, in any language, before treating them as text to type or search for. When a button or message that you pressed is gone afterwards, the press worked: report it and do nothing more.'
+            ' The confidence of a method comes from earlier results and from what the person said about them. high: follow its steps directly and check the result. medium: also check after each change. low: look first and prefer another way that is visible.'
             ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
@@ -3772,7 +3870,12 @@ def goal_context(req):
         diagnostic("memory_read_failed",type=type(exc).__name__)
     if facts:packet["person_memory"]=facts
     current=program_in_use(req)
-    if current:packet["program_in_use"]=current
+    if current:
+        # A short follow-up is usually about what is on the screen, so its labels go with the request.
+        if len(req["goal"].split())<=8 and not current["minimized"]:
+            labels=visible_labels(current["window_handle"])
+            if labels:current["visible_now"]=labels
+        packet["program_in_use"]=current
     if memory_enabled(req):
         try:
             entry=conversation_entry(req)

@@ -845,7 +845,7 @@ sealed partial class Yak : Window {
         } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
         if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
-            pendingText.Text=DisplayMessage(message)+(usage==""?"":Environment.NewLine+usage);pendingText=null;feed.ScrollToEnd();
+            pendingText.Text=DisplayMessage(message)+(usage==""?"":Environment.NewLine+usage);AskIfWorked(pendingText);pendingText=null;feed.ScrollToEnd();
         }
         if(warmCore==null && workerCancelEvent!=null){workerCancelEvent.Dispose();workerCancelEvent=null;}
         if(!coreReady || (next!=Mood.Happy && next!=Mood.Rest))terminalActive=false;
@@ -966,7 +966,7 @@ sealed partial class Yak : Window {
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
                     workerPhase=ev.kind;if(ev.mutationUncertain.HasValue)mutationUncertain=ev.mutationUncertain.Value;HostLog("received");
                 }
-                if(ev.kind!="planning" && ev.kind!="usage")EndPlanning();
+                if(ev.kind!="planning" && ev.kind!="usage" && ev.kind!="taskRating")EndPlanning();
                 switch(ev.kind) {
                     case "sceneStart":newScenePending=true;break;
                     case "scenePrompt":
@@ -1001,6 +1001,7 @@ sealed partial class Yak : Window {
                         if(mode=="chat" && pendingText!=null){pendingText.Text=DisplayMessage(ev.text);feed.ScrollToEnd();}
                         break;
                     case "usage": if(mode=="chat")usage=ev.text;break;
+                    case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
                     case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
