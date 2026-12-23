@@ -6999,7 +6999,7 @@ def physical_fallback_attempt(fallback,req,args,before_state,operation):
     return result
 
 def ui_action(key,a,req):
-    import __main__ as host
+    import __main__ as host,win32gui
     from pywinauto import Desktop
     def validation_error(category,message):
         if key=="control_action":
@@ -7355,7 +7355,6 @@ def ui_action(key,a,req):
         time.sleep(.15)
         # Invoking a control may legitimately destroy its owning window.
         # Record the original identity for an independent absence observation.
-        import win32gui
         disappeared=post_action_window(binding,req,host,win32gui)
         if disappeared:return disappeared
         if op=="invoke":
