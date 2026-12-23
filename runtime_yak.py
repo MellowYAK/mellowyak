@@ -1,6 +1,7 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
 """Local adapters. Window captures are saved only through the reviewed capture tool."""
 import base64
+import contextlib
 import io
 import json
 import os
@@ -99,6 +100,23 @@ class ExperimentGuardError(PermissionError):
 
 class NativeToolProtocolError(StreamProtocolError):
     """Native planning failed before any action was dispatched."""
+
+MCP_REJECTION_CATEGORIES=("mutex_busy","unresolved_effect","authorization_denied","transport_failure")
+
+class McpRejection(RuntimeError):
+    """A fixed rejection category plus a separately tracked dispatch state.
+
+    dispatch_attempted is False only when rejection before dispatch is
+    established. None means the dispatch state is unknown; True means the
+    request may have been submitted and its effect remains uncertain.
+    """
+    def __init__(self,category,dispatch_attempted=None):
+        if category not in MCP_REJECTION_CATEGORIES:raise ValueError("MCP rejection category")
+        if dispatch_attempted is not None and type(dispatch_attempted) is not bool:
+            raise ValueError("MCP dispatch state")
+        self.category=category
+        self.dispatch_attempted=dispatch_attempted
+        super().__init__(category)
 
 _native_support={}
 _reasoning_support={}
@@ -278,6 +296,51 @@ class NativeActionRejected(NativeExecutionError):
     """A specific operation rejected before any mutating invocation."""
     def __init__(self,category):
         super().__init__(category,"pre_dispatch")
+
+def mcp_rejection_category(exc):
+    if isinstance(exc,McpRejection):return exc.category
+    category=getattr(exc,"category",None)
+    if isinstance(exc,NativeExecutionError) and category in MCP_REJECTION_CATEGORIES:return category
+    if isinstance(exc,PermissionError) or type(exc).__name__=="AgentToolsDisabled":return "authorization_denied"
+    text=str(exc) if isinstance(exc,Exception) else ""
+    if isinstance(exc,ValueError) and text in ("Approval","Denied","authorization_denied"):return "authorization_denied"
+    if isinstance(exc,RuntimeError) and text in ("Another action is running","Task busy"):return "mutex_busy"
+    if isinstance(exc,RuntimeError) and text.startswith("Unresolved prior action"):return "unresolved_effect"
+    if isinstance(exc,(TimeoutError,ConnectionError,EOFError)) or type(exc).__name__ in (
+            "TransportError","ConnectError","ReadError","WriteError","RemoteProtocolError","ProxyError","URLError","HTTPError"):
+        return "transport_failure"
+    return None
+
+def mcp_error_payload(exc):
+    category=mcp_rejection_category(exc)
+    if category not in MCP_REJECTION_CATEGORIES:return None
+    payload=dict(status="rejected",category=category)
+    state=getattr(exc,"dispatch_attempted",None)
+    if state is False:
+        payload["dispatch_attempted"]=False
+    else:
+        if state is True:payload["dispatch_attempted"]=True
+        payload["dispatch_outcome"]="uncertain"
+    return payload
+
+def mcp_error_result(exc):
+    category=mcp_rejection_category(exc) or "tool_error"
+    payload=mcp_error_payload(exc) or dict(status="rejected",category=category)
+    return dict(isError=True,content=[dict(type="text",text=category)],structuredContent=payload)
+
+def mcp_error_data(exc):
+    return mcp_error_payload(exc)
+
+def mcp_result_rejection(result):
+    # Diagnostic categories do not prove dispatch. External structured
+    # rejections never establish local pre-dispatch state, so dispatch remains
+    # unknown regardless of any supplied dispatch fields.
+    if not isinstance(result,dict) or result.get("isError") is not True:return None
+    data=result.get("structuredContent")
+    if not isinstance(data,dict) or data.get("status")!="rejected":return None
+    category=data.get("category")
+    if not isinstance(category,str) or category not in MCP_REJECTION_CATEGORIES:return None
+    return McpRejection(category,None)
 
 _invocation_state=contextvars.ContextVar("native_invocation",default=None)
 _operation_authorization_id=contextvars.ContextVar("operation_authorization_id",default=None)
@@ -3544,42 +3607,42 @@ def policy_write(category,mode):
 # Native desktop adapters migrated from the MellowCodex skill families.
 # Fields marked with * are required. Desktop-only paths never enter workspace MCP.
 NATIVE={
- "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch.","name*"),
- "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
+ "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch. An open request is state-changing: discovery alone does not launch anything.","name*"),
+ "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation; observing or activating a window does not satisfy an open request. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
  "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
- "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Use next_offset to continue.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect after dispatch.","target* ref* operation* text frame"),
+ "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, toggle, expand, collapse, up, down. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
- "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in.","path* pattern recursive:b offset:i limit:i"),
- "file_read":("read","Read a bounded local text page and digest. Encoding defaults to UTF-8.","path* encoding offset:i limit:i"),
- "file_create":("write_reversible","Create a new text file using the selected encoding.","path* text* encoding"),
- "file_replace":("write_reversible","Patch exactly one occurrence in a file matching the supplied SHA-256.","path* sha256* before* after* encoding"),
+ "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
+ "file_read":("read","Read a bounded local text page and digest. Encoding defaults to UTF-8. Use next_offset for further content; an omitted remainder is not evidence of absence. Read back created or changed content to verify it.","path* encoding offset:i limit:i"),
+ "file_create":("write_reversible","Create a new text file using the selected encoding at an explicit path; existing files are never overwritten. Preserve an explicitly supplied filename, or choose a meaningful unique one, then read back to verify content.","path* text* encoding"),
+ "file_replace":("write_reversible","Patch exactly one occurrence in a file matching the supplied SHA-256. Never overwrite an existing file without the current digest and appropriate authorization; read back to verify the result.","path* sha256* before* after* encoding"),
  "file_copy":("write_reversible","Copy a local file without replacing an existing file and verify the digest.","path* destination*"),
  "file_move":("write_reversible","Move or rename a file or directory on one volume without replacement.","path* destination*"),
- "folder_create":("write_reversible","Create a single directory under an existing parent.","path*"),
+ "folder_create":("write_reversible","Create a single directory under an observed existing parent. Inspect the parent first; preserve existing directories and do not create unrelated paths.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
- "process_list":("read","Look up running process identity by PID, executable name, or application display name, including background and notification-area processes without a window. Reports visible_windows, hidden_windows and unowned top-level window handles.","pid:i query limit:i"),
+ "process_list":("read","Look up running process identity by PID, executable name, or application display name, including background and notification-area processes without a window. Reports visible_windows, hidden_windows and unowned top-level window handles. Process state is distinct from window state: a running process can have zero windows, and a closed window does not prove the process stopped. Use exact pid and started_us for process actions.","pid:i query limit:i"),
  "saved_app":("system","Open, restart if stopped, or close one remembered desktop app or local service. Use memory id and action open or close.","id*:i action*"),
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
- "application_graceful_exit":("destructive","Request graceful exit of one exact original application process. Use pid and started_us from process_list. The executor may select up to two observed menu expansions and one explicit graceful exit command. It never terminates the process forcibly or dismisses dialogs. Verify the original process exited.","pid*:i started_us*:i"),
- "process_close":("destructive","Request graceful close of exactly one reviewed process that has a visible unowned top-level window, using PID and creation time in microseconds. For a hidden or notification-area process use window_bind and control_action instead. No forced termination. Verify process exit.","pid*:i started_us*:i port:i"),
+ "application_graceful_exit":("destructive","Request graceful exit of one exact original application process. Use pid and started_us from process_list. The executor may select up to two observed menu expansions and one explicit graceful exit command. It never terminates the process forcibly or dismisses dialogs. Verify the original process exited; process exit is distinct from closing one window.","pid*:i started_us*:i"),
+ "process_close":("destructive","Request graceful close of exactly one reviewed process that has a visible unowned top-level window, using PID and creation time in microseconds. For a hidden or notification-area process use window_bind and control_action instead. No forced termination. Verify process exit, not only a window disappearance.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
  "service_control":("system","Start or stop a named service and verify its state.","service* operation*"),
  "drive_list":("read","List local fixed drives and space use.",""),
  "app_inventory":("read","Search installed software by display name in Windows uninstall registries.","query limit:i"),
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
- "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action.","pid*:i started_us*:i handle:i"),
- "window_focus":("system","Focus an observed window using its handle and PID. The runtime resolves its title.","handle*:i pid*:i title"),
- "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
- "window_close":("destructive","Request graceful close of one observed window. Use the observed handle and PID. The runtime resolves its title. Do not dismiss save dialogs.","handle*:i pid*:i title"),
+ "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action; the target does not authorize input.","pid*:i started_us*:i handle:i"),
+ "window_focus":("system","Focus an observed window using its handle and PID; the schema fields are handle and pid, and no target token is accepted. The runtime resolves its title. A dispatched focus change requires the requested foreground state to be observed.","handle*:i pid*:i title"),
+ "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation"),
+ "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. Verify the original window is absent.","handle*:i pid*:i title"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -3614,9 +3677,9 @@ EXTRA={
  "service_bundle_status":("system","Read configured service group state via its local manager. Target standard, extended, all or service ID.","bundle* target"),
  "service_bundle_control":("system","Start, stop or restart a named configured service group and inspect status.","bundle* operation* target"),
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
- "surface_visual_observe":("system","Observe the selected window for the described target. With primary vision, returns a fresh scoped image and frame for your interpretation and surface_input. Other configured vision routes return a candidate only.","target* frame* query*"),
+ "surface_visual_observe":("system","Observe the selected window for the described target. With primary vision, returns a fresh scoped image and frame for your interpretation and surface_input. Other configured vision routes return a candidate only. Use only a fresh frame and target for input; never perform input from an expired or obscured observation.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
- "target_window_observe":("system","Bind a named window, foreground, linked_popup, or desktop observation ref to an expiring window target. linked_popup requires exactly one visible owned window of the linked target. Observation does not authorize input.","target ref"),
+ "target_window_observe":("system","Bind a named window, foreground, linked_popup, or desktop observation ref to an expiring window target. linked_popup requires exactly one visible owned window of the linked target. Observation does not authorize input; use current dispatcher authorization for any action.","target ref"),
  "pending_verification_observe":("system","Read the pending verification and, if its original window identity still matches, create a fresh window observation. Does not authorize input.",""),
  "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
  "portable_manifest":("read","Hash an owner-built portable Hey Yak folder before an owner-controlled version switch.","folder*"),
@@ -3624,14 +3687,14 @@ EXTRA={
  "driver_packages":("read","Inspect Windows driver store using PnPUtil.",""),
  "driver_install":("system","Submit a reviewed local INF and SHA256 to Windows PnPUtil. OS signatures and permissions apply.","path* sha256*"),
  "driver_remove":("destructive","Request removal of an exact published OEM INF via PnPUtil. Never force or reboot.","inf*"),
- "surface_observe":("system","Observe a bound window in memory. Returns frame and coordinate metadata. When visual assistance and sharing are enabled, the scoped image is supplied to the model. No file is created.","target*"),
+ "surface_observe":("system","Observe a bound window in memory. Returns frame, window geometry and coordinate metadata. When visual assistance and sharing are enabled, the scoped image is supplied to the model. The frame binds the image and control refs to that window; use only a fresh frame for input. No file is created.","target*"),
  "pointer_move":("system","Move the real desktop pointer only. Use dx and dy for movement relative to its current position, or x and y for absolute physical screen pixels. Returns the measured final position. Does not click. duration_ms is optional (0-2000).","dx:i dy:i x:i y:i duration_ms:i"),
  "desktop_observe":("system","Observe the accessible control at a screen point or the pointer. Supply a bound window target to limit observation to that window. Unscoped desktop observation requires separate review. Password controls are excluded.","target x:i y:i"),
  "desktop_find":("system","Search visible desktop windows for accessible controls whose names contain query. Returns bounded matches and a click ref only when one scanned match is uniquely hit-testable. Coverage can be incomplete; no visual-only recognition.","query*"),
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
+ "surface_input":("system","Foreground only with a current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -3648,7 +3711,7 @@ EXTRA={
  "conversation_history":("read","List recent user turns with source IDs for this conversation.","offset:i"),
  "tools_enable":("read","Prioritize matching tool groups for this task without changing access.","groups*:a"),
  "session_status":("read","Report interactive input availability and monitor geometry.",""),
- "window_new_document":("system","Create one tab using the fresh control_list button ref and verify text in a new empty edit.","target* button* text*"),
+ "window_new_document":("system","Create one tab using the fresh control_list button ref and verify text in a new empty edit; a dispatched action alone does not establish the edit.","target* button* text*"),
  "window_save_as":("system","Save the linked document through its menus to a new text file. Supply an absolute path or legacy folder and filename. Never overwrite.","target* path folder filename"),
  "desktop_shortcut":("system","Create or inspect a named user Desktop shortcut. Never overwrite.","action* name* target arguments working_directory"),
  "browser_extensions":("system","Inspect managed browser extension workers or manage local reviewed MV3 bundles for next startup.","action* path id"),
@@ -9453,7 +9516,7 @@ def builtin_tools(desktop=False):
           spec("yak.policy_set","Change one capability policy (ask, allow, deny) with explicit owner review.",{"category":"string","mode":"string"},["category","mode"]),
           spec("yak.tool_search","Find relevant tools from the full registry by words, including upstream MCP tools.",{"query":"string"},["query"]),
           spec("yak.tool_describe","Load the complete input schema of a named tool.",{"name":"string"},["name"]),
-          spec("yak.list_windows","List application windows locally. Optionally filter to top-level windows owned by the given process IDs. Pages share a snapshot. Use next_offset for further pages. Set refresh only when a fresh inventory is needed after an observed change. Truncation is reported explicitly.",{"pids":"array","offset":"integer","limit":"integer","refresh":"boolean"}),
+          spec("yak.list_windows","List application windows locally. Optionally filter to top-level windows owned by the given process IDs. Pages share a snapshot; use offset with next_offset for further pages. inventory_evidence reports cumulative delivered rows and omitted_ranges or next_omitted for rows not delivered to the model; omitted or truncated rows are not evidence of absence, and a partial inventory never establishes a complete list. Set refresh only when a fresh inventory is needed after an observed change. Windows are not processes: use yak.process_list for process state.",{"pids":"array","offset":"integer","limit":"integer","refresh":"boolean"}),
           spec("yak.system_resources","Inspect current CPU, RAM and top processes by working set; read-only.",{"limit":"integer"}),
           spec("yak.inspect_accessibility","Inspect visible controls in one uniquely named window.",{"target":"string"},["target"]),
           spec("yak.run_shell","Run a reviewed PowerShell, cmd or Python script (shell: powershell, cmd, python). No elevation. General Windows work; report actual postconditions.",{"shell":"string","command":"string","timeout":"integer","cwd":"string"},["shell","command"]),
@@ -9635,10 +9698,19 @@ def bridges():
     if not isinstance(configs,dict) or len(configs)>16:
         raise ValueError("Servers")
     for alias,entry in configs.items():
-        if not re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,30}",alias) or alias=="yak" or ("command" not in entry and not 1<=int(entry["port"])<=65535):
+        if not isinstance(entry,dict) or not re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,30}",alias) or alias=="yak":
             raise ValueError("Server")
-        if not isinstance(entry.get("publish",[]),list):
+        if not isinstance(entry.get("publish",[]),list) or not all(isinstance(name,str) for name in entry.get("publish",[])):
             raise ValueError("Published tools")
+        if "url" in entry:
+            if "command" in entry or "port" in entry:raise ValueError("Server")
+            config=mcp_oauth_config(entry)
+            if not entry.get("publish"):raise ValueError("Published tools")
+            if any(not allowed_name(name) for name in entry["publish"]):raise ValueError("Published tools")
+        elif "command" in entry:
+            if "port" in entry:raise ValueError("Server")
+        elif not (str(entry.get("port","")).isdigit() and 1<=int(entry["port"])<=65535):
+            raise ValueError("Server")
     return configs
 
 
@@ -10690,6 +10762,825 @@ def run_command(args,req):
 
 
 
+def _mcp_loopback_host(hostname):
+    return isinstance(hostname,str) and hostname.lower() in ("127.0.0.1","::1")
+
+def _mcp_loopback_http(value):
+    from urllib.parse import urlsplit
+    try:parsed=urlsplit(value)
+    except (TypeError,ValueError):return False
+    return parsed.scheme=="http" and _mcp_loopback_host(parsed.hostname) and parsed.port is not None
+
+def _mcp_https_url(value,label,allow_loopback_http=False):
+    from urllib.parse import urlsplit
+    if (not isinstance(value,str) or not value.isascii() or len(value)>2048 or
+        any(ord(c)<33 or ord(c)==127 for c in value)):
+        raise ValueError(label)
+    try:parsed=urlsplit(value)
+    except ValueError:raise ValueError(label)
+    scheme=parsed.scheme.lower()
+    if scheme not in ("https","http"):
+        raise ValueError(label)
+    if scheme=="http" and not (allow_loopback_http and _mcp_loopback_host(parsed.hostname)):
+        raise ValueError(label)
+    try:port=parsed.port
+    except ValueError:raise ValueError(label)
+    if (not parsed.hostname or parsed.username or parsed.password or
+        parsed.query or parsed.fragment):
+        raise ValueError(label)
+    if scheme=="http" and port is None:
+        raise ValueError(label)
+    return value
+
+def _mcp_origin(value):
+    from urllib.parse import urlsplit
+    parsed=urlsplit(value)
+    return parsed.scheme.lower(),parsed.hostname.lower(),parsed.port or (443 if parsed.scheme.lower()=="https" else 80)
+
+def mcp_oauth_config(entry):
+    import re
+    from urllib.parse import urlsplit
+    raw=entry.get("oauth") if isinstance(entry,dict) else None
+    if not isinstance(raw,dict):raise ValueError("OAuth")
+    url=_mcp_https_url(entry.get("url"),"MCP URL",allow_loopback_http=True)
+    issuer=_mcp_https_url(raw.get("issuer"),"OAuth issuer",allow_loopback_http=True)
+    resource=_mcp_https_url(raw.get("resource"),"OAuth resource",allow_loopback_http=True)
+    if resource!=url:raise ValueError("OAuth resource")
+    if _mcp_loopback_http(url):
+        if not _mcp_loopback_http(issuer) or _mcp_origin(issuer)!=_mcp_origin(url):
+            raise ValueError("OAuth issuer")
+    else:
+        if urlsplit(issuer).scheme.lower()!="https":
+            raise ValueError("OAuth issuer")
+    client_id=raw.get("client_id")
+    if (not isinstance(client_id,str) or not 1<=len(client_id)<=256 or not client_id.isascii()
+        or any(c.isspace() or not c.isprintable() for c in client_id)):
+        raise ValueError("OAuth client")
+    scopes=raw.get("scopes",raw.get("scope"))
+    if isinstance(scopes,str):scopes=scopes.split()
+    if (not isinstance(scopes,list) or not 1<=len(scopes)<=32 or
+        any(not isinstance(s,str) or not re.fullmatch(r"[\x21-\x7e]{1,128}",s) for s in scopes) or
+        len(set(scopes))!=len(scopes)):
+        raise ValueError("OAuth scopes")
+    redirect=raw.get("redirect_uri")
+    if (not isinstance(redirect,str) or not redirect.isascii() or len(redirect)>2048 or
+        any(ord(c)<33 or ord(c)==127 for c in redirect)):
+        raise ValueError("OAuth redirect")
+    try:parsed=urlsplit(redirect)
+    except ValueError:raise ValueError("OAuth redirect")
+    loopback_redirect=(parsed.scheme=="http" and parsed.hostname in ("127.0.0.1","::1","localhost"))
+    if (parsed.fragment or parsed.query or not parsed.hostname or parsed.username or parsed.password or
+        (parsed.scheme!="https" and not loopback_redirect)):
+        raise ValueError("OAuth redirect")
+    if loopback_redirect:
+        try:port=parsed.port
+        except ValueError:raise ValueError("OAuth redirect")
+        if port is None:raise ValueError("OAuth redirect")
+    return dict(url=url,issuer=issuer,resource=resource,client_id=client_id,
+                scopes=list(scopes),redirect_uri=redirect)
+
+def _mcp_oauth_key(alias,config):
+    import hashlib
+    raw=json.dumps([alias,config["issuer"],config["resource"],config["client_id"]],
+                   ensure_ascii=True,separators=(",",":"))
+    return hashlib.sha256(raw.encode("ascii")).hexdigest()
+
+def _mcp_oauth_root():
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"MCP"/"OAuth"
+    if not root.is_absolute() or root.resolve()!=root:raise ValueError("OAuth storage")
+    root.mkdir(parents=True,exist_ok=True)
+    return root
+
+def _mcp_dpapi_write(path,value,description,limit=65536):
+    import win32crypt
+    raw=json.dumps(value,ensure_ascii=True,separators=(",",":")).encode("utf-8")
+    if len(raw)>limit:raise ValueError("OAuth storage")
+    blob=win32crypt.CryptProtectData(raw,description,b"HeyYak/mcp-oauth/v1",None,None,1)
+    if len(blob)>limit*2:raise ValueError("OAuth storage")
+    tmp=path.with_name(path.name+"."+uuid.uuid4().hex+".tmp")
+    try:
+        with tmp.open("xb") as out:out.write(blob)
+        tmp.replace(path)
+    finally:
+        try:tmp.unlink()
+        except OSError:pass
+
+def _mcp_dpapi_read(path):
+    import win32crypt
+    if not path.is_file() or path.resolve()!=path or path.stat().st_size>131072:
+        raise ValueError("OAuth storage")
+    if getattr(path.stat(),"st_file_attributes",0)&0x400:
+        raise ValueError("OAuth storage")
+    _,payload=win32crypt.CryptUnprotectData(path.read_bytes(),b"HeyYak/mcp-oauth/v1",None,None,1)
+    if len(payload)>65536:raise ValueError("OAuth storage")
+    data=json.loads(payload.decode("utf-8"))
+    if not isinstance(data,dict):raise ValueError("OAuth storage")
+    return data
+
+def _mcp_oauth_scope_set(raw):
+    if isinstance(raw,str):values=raw.split()
+    elif isinstance(raw,list):values=raw
+    else:return None
+    if not all(isinstance(v,str) and v and all(33<=ord(c)<127 for c in v) and len(v)<=128 for v in values):
+        return None
+    return set(values)
+
+def _mcp_validate_token_record(record,config):
+    if not isinstance(record,dict):raise McpRejection("authorization_denied",False)
+    for key in ("issuer","resource","client_id"):
+        if record.get(key)!=config[key]:raise McpRejection("authorization_denied",False)
+    access=record.get("access_token")
+    if (not isinstance(access,str) or not 1<=len(access)<=8192 or
+        any(ord(c)<33 or ord(c)>126 for c in access)):
+        raise McpRejection("authorization_denied",False)
+    if str(record.get("token_type","")).casefold()!="bearer":raise McpRejection("authorization_denied",False)
+    expires=record.get("expires_at")
+    if isinstance(expires,bool) or not isinstance(expires,(int,float)) or expires<=0:
+        raise McpRejection("authorization_denied",False)
+    if _mcp_oauth_scope_set(record.get("scope"))!=set(config["scopes"]):
+        raise McpRejection("authorization_denied",False)
+    refresh=record.get("refresh_token")
+    if refresh is not None and (not isinstance(refresh,str) or not 1<=len(refresh)<=8192 or
+        any(ord(c)<33 or ord(c)>126 for c in refresh)):
+        raise McpRejection("authorization_denied",False)
+    return dict(record,scope=sorted(config["scopes"]))
+
+_mcp_oauth_metadata_cache={}
+
+def _mcp_oauth_get_json(url,timeout=8,limit=65536,allow404=False):
+    import urllib.request
+    from urllib.error import HTTPError
+    check_cancellation()
+    request=urllib.request.Request(url,headers={"Accept":"application/json","User-Agent":"HeyYak"})
+    try:
+        with http.open(request,timeout=timeout) as response:
+            if response.status!=200:raise McpRejection("transport_failure",False)
+            raw=response.read(limit+1)
+    except InterruptedError:raise
+    except McpRejection:raise
+    except HTTPError as exc:
+        if exc.code==404 and allow404:return None
+        if 300<=exc.code<400:raise McpRejection("authorization_denied",False) from exc
+        raise McpRejection("transport_failure",False) from exc
+    except Exception as exc:raise McpRejection("transport_failure",False) from exc
+    if len(raw)>limit:raise McpRejection("authorization_denied",False)
+    try:value=json.loads(raw)
+    except (ValueError,UnicodeError) as exc:raise McpRejection("authorization_denied",False) from exc
+    if not isinstance(value,dict):raise McpRejection("authorization_denied",False)
+    return value
+
+def mcp_oauth_metadata(config):
+    key=(config["resource"],config["issuer"],tuple(config["scopes"]))
+    cached=_mcp_oauth_metadata_cache.get(key)
+    if cached and 0<=time.time()-cached[0]<600:return dict(cached[1])
+    from urllib.parse import urlsplit
+    resource=config["resource"]
+    rp=urlsplit(resource)
+    origin=rp.scheme+"://"+rp.netloc
+    resource_path=rp.path.rstrip("/")
+    candidates=[]
+    if resource_path:candidates.append(origin+"/.well-known/oauth-protected-resource"+resource_path)
+    candidates.append(origin+"/.well-known/oauth-protected-resource")
+    protected=None
+    last_error=None
+    for url in candidates:
+        try:candidate=_mcp_oauth_get_json(url,allow404=True)
+        except McpRejection as exc:
+            last_error=exc
+            continue
+        if candidate is None:continue
+        protected=candidate
+        break
+    if protected is None:
+        raise last_error or McpRejection("authorization_denied",False)
+    if protected.get("resource")!=resource:raise McpRejection("authorization_denied",False)
+    servers=protected.get("authorization_servers")
+    if (not isinstance(servers,list) or not 1<=len(servers)<=8 or
+        not all(isinstance(s,str) and s for s in servers)):
+        raise McpRejection("authorization_denied",False)
+    loopback=_mcp_loopback_http(resource)
+    for server in servers:
+        try:_mcp_https_url(server,"Authorization server",allow_loopback_http=loopback)
+        except ValueError as exc:raise McpRejection("authorization_denied",False) from exc
+        if _mcp_loopback_http(server)!=loopback:
+            raise McpRejection("authorization_denied",False)
+    if config["issuer"] not in servers:raise McpRejection("authorization_denied",False)
+    bearer=protected.get("bearer_methods_supported")
+    if bearer is not None and (not isinstance(bearer,list) or "header" not in bearer):
+        raise McpRejection("authorization_denied",False)
+    supported=protected.get("scopes_supported")
+    if isinstance(supported,list) and not set(config["scopes"])<=set(supported):
+        raise McpRejection("authorization_denied",False)
+    parsed=urlsplit(config["issuer"])
+    issuer_path=parsed.path.rstrip("/")
+    url=parsed.scheme+"://"+parsed.netloc+"/.well-known/oauth-authorization-server"+(issuer_path if issuer_path not in ("","/") else "")
+    data=_mcp_oauth_get_json(url)
+    if data.get("issuer")!=config["issuer"]:raise McpRejection("authorization_denied",False)
+    try:
+        authorization=_mcp_https_url(data.get("authorization_endpoint"),"Authorization endpoint",allow_loopback_http=loopback)
+        token=_mcp_https_url(data.get("token_endpoint"),"Token endpoint",allow_loopback_http=loopback)
+    except ValueError as exc:raise McpRejection("authorization_denied",False) from exc
+    authority=_mcp_origin(config["issuer"])
+    if _mcp_origin(authorization)!=authority or _mcp_origin(token)!=authority:
+        raise McpRejection("authorization_denied",False)
+    supported=data.get("scopes_supported")
+    if isinstance(supported,list) and not set(config["scopes"])<=set(supported):
+        raise McpRejection("authorization_denied",False)
+    methods=data.get("code_challenge_methods_supported")
+    if methods is not None and (not isinstance(methods,list) or "S256" not in methods):
+        raise McpRejection("authorization_denied",False)
+    iss_response=data.get("authorization_response_iss_parameter_supported")
+    if iss_response is not None and type(iss_response) is not bool:
+        raise McpRejection("authorization_denied",False)
+    metadata=dict(issuer=config["issuer"],resource=resource,
+                  authorization_endpoint=authorization,token_endpoint=token,
+                  authorization_response_iss_parameter_supported=bool(iss_response))
+    _mcp_oauth_metadata_cache[key]=(time.time(),metadata)
+    return dict(metadata)
+
+def _mcp_oauth_token_request(config,metadata,form):
+    import urllib.parse
+    from urllib.error import HTTPError
+    data=urllib.parse.urlencode(form).encode("ascii")
+    request=urllib.request.Request(metadata["token_endpoint"],data,
+        {"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded","User-Agent":"HeyYak"})
+    try:
+        check_cancellation()
+        with http.open(request,timeout=12) as response:
+            if response.status!=200:raise McpRejection("authorization_denied",False)
+            payload=response.read(131073)
+    except InterruptedError:raise
+    except McpRejection:raise
+    except HTTPError as exc:
+        if 300<=exc.code<400:raise McpRejection("authorization_denied",False) from exc
+        if exc.code in (400,401,403):raise McpRejection("authorization_denied",False) from exc
+        raise McpRejection("transport_failure",False) from exc
+    except Exception as exc:raise McpRejection("transport_failure",False) from exc
+    if len(payload)>131072:raise McpRejection("authorization_denied",False)
+    try:value=json.loads(payload)
+    except (ValueError,UnicodeError) as exc:raise McpRejection("transport_failure",False) from exc
+    if not isinstance(value,dict):raise McpRejection("transport_failure",False)
+    return value
+
+def _mcp_oauth_record(config,payload,previous=None):
+    token_type=payload.get("token_type")
+    access=payload.get("access_token")
+    if str(token_type).casefold()!="bearer" or (not isinstance(access,str) or not 1<=len(access)<=8192 or
+        any(ord(c)<33 or ord(c)>126 for c in access)):
+        raise McpRejection("authorization_denied",False)
+    expires=payload.get("expires_in")
+    if isinstance(expires,bool) or not isinstance(expires,(int,float)) or not 0<expires<=31536000:
+        raise McpRejection("authorization_denied",False)
+    raw_scope=payload.get("scope")
+    if raw_scope in (None,""):
+        granted=set(config["scopes"])
+    else:
+        granted=_mcp_oauth_scope_set(raw_scope)
+        if granted is None or granted!=set(config["scopes"]):
+            raise McpRejection("authorization_denied",False)
+    refresh=payload.get("refresh_token",previous.get("refresh_token") if previous else None)
+    if refresh is not None and (not isinstance(refresh,str) or not 1<=len(refresh)<=8192 or
+        any(ord(c)<33 or ord(c)>126 for c in refresh)):
+        raise McpRejection("authorization_denied",False)
+    return dict(issuer=config["issuer"],resource=config["resource"],client_id=config["client_id"],
+                access_token=access,token_type="Bearer",scope=sorted(granted),
+                expires_at=round(time.time()+float(expires),3),refresh_token=refresh)
+
+@contextlib.contextmanager
+def _mcp_oauth_file_lock(key):
+    import msvcrt
+    path=_mcp_oauth_root()/(key+".lock")
+    fd=os.open(str(path),os.O_RDWR|os.O_CREAT,0o600)
+    deadline=time.monotonic()+20
+    try:
+        if os.fstat(fd).st_size==0:
+            os.write(fd,b"0")
+        while True:
+            check_cancellation()
+            try:
+                os.lseek(fd,0,os.SEEK_SET)
+                msvcrt.locking(fd,msvcrt.LK_NBLCK,1)
+                break
+            except OSError:
+                if time.monotonic()>=deadline:
+                    raise McpRejection("mutex_busy",False)
+                time.sleep(.05)
+        try:yield
+        finally:
+            try:
+                os.lseek(fd,0,os.SEEK_SET)
+                msvcrt.locking(fd,msvcrt.LK_UNLCK,1)
+            except OSError:pass
+    finally:os.close(fd)
+
+_mcp_oauth_sdk_cache=None
+_mcp_oauth_provider_cache=None
+
+def _mcp_oauth_sdk():
+    global _mcp_oauth_sdk_cache
+    if _mcp_oauth_sdk_cache is None:
+        from mcp.client.auth import OAuthClientProvider
+        from mcp.shared.auth import OAuthClientInformationFull,OAuthClientMetadata,OAuthMetadata,OAuthToken
+        _mcp_oauth_sdk_cache=(OAuthClientProvider,OAuthClientMetadata,OAuthClientInformationFull,OAuthMetadata,OAuthToken)
+    return _mcp_oauth_sdk_cache
+
+def _mcp_token_from_record(record):
+    OAuthToken=_mcp_oauth_sdk()[4]
+    return OAuthToken.model_validate(dict(
+        access_token=record["access_token"],token_type=record["token_type"],
+        expires_in=max(1,min(31536000,int(record["expires_at"]-time.time()))),
+        refresh_token=record.get("refresh_token"),scope=" ".join(record["scope"])))
+
+class _McpTokenStorage:
+    def __init__(self,alias,config):
+        self.alias=alias
+        self.config=config
+        self.key=_mcp_oauth_key(alias,config)
+        self.token_path=_mcp_oauth_root()/(self.key+".token.bin")
+        self.expires_at=None
+        self._current_record=None
+
+    def read_record(self):
+        if not self.token_path.is_file():return None
+        try:raw=_mcp_dpapi_read(self.token_path)
+        except McpRejection:raise
+        except Exception as exc:raise McpRejection("authorization_denied",False) from exc
+        record=_mcp_validate_token_record(raw,self.config)
+        self._current_record=record
+        self.expires_at=record["expires_at"]
+        return record
+
+    async def get_tokens(self):
+        record=self.read_record()
+        if record is None:return None
+        return _mcp_token_from_record(record)
+
+    async def set_tokens(self,tokens):
+        payload=tokens.model_dump(mode="json",by_alias=True,exclude_none=True) if hasattr(tokens,"model_dump") else dict(tokens)
+        if not isinstance(payload.get("expires_in"),(int,float)) or isinstance(payload.get("expires_in"),bool):
+            raise McpRejection("authorization_denied",False)
+        payload=dict(payload,expires_in=max(1,min(31536000,int(payload["expires_in"]))))
+        record=_mcp_oauth_record(self.config,payload,self._current_record)
+        try:_mcp_dpapi_write(self.token_path,record,"HeyYak MCP OAuth token")
+        except InterruptedError:raise
+        except Exception as exc:raise McpRejection("transport_failure",False) from exc
+        self._current_record=record
+        self.expires_at=record["expires_at"]
+
+    async def get_client_info(self):
+        OAuthClientInformationFull=_mcp_oauth_sdk()[2]
+        return OAuthClientInformationFull.model_validate(dict(
+            client_id=self.config["client_id"],client_name="HeyYak",
+            redirect_uris=[self.config["redirect_uri"]],grant_types=["authorization_code","refresh_token"],
+            response_types=["code"],token_endpoint_auth_method="none",
+            scope=" ".join(self.config["scopes"])))
+
+    async def set_client_info(self,client_info):
+        raise McpRejection("authorization_denied",False)
+
+def _mcp_oauth_provider_class():
+    global _mcp_oauth_provider_cache
+    if _mcp_oauth_provider_cache is not None:return _mcp_oauth_provider_cache
+    OAuthClientProvider,OAuthClientMetadata,OAuthClientInformationFull,OAuthMetadata,OAuthToken=_mcp_oauth_sdk()
+    class YakOAuthClient(OAuthClientProvider):
+        def __init__(self,alias,config,metadata,storage,redirect_handler,callback_handler,interactive):
+            client_metadata=OAuthClientMetadata.model_validate(dict(
+                client_name="HeyYak",redirect_uris=[config["redirect_uri"]],
+                grant_types=["authorization_code","refresh_token"],response_types=["code"],
+                token_endpoint_auth_method="none",scope=" ".join(config["scopes"])))
+            super().__init__(server_url=config["resource"],client_metadata=client_metadata,storage=storage,
+                redirect_handler=redirect_handler,callback_handler=callback_handler,timeout=600.0)
+            self._yak_alias=alias
+            self._yak_config=config
+            self._yak_key=_mcp_oauth_key(alias,config)
+            self._yak_interactive=interactive
+            self._yak_metadata=metadata
+            self._metadata=OAuthMetadata.model_validate(dict(
+                issuer=metadata["issuer"],authorization_endpoint=metadata["authorization_endpoint"],
+                token_endpoint=metadata["token_endpoint"]))
+
+        async def initialize(self):
+            await super().initialize()
+            self._token_expiry_time=getattr(self.storage,"expires_at",None)
+
+        def _has_valid_token(self):
+            if not self._current_tokens or not self._current_tokens.access_token:return False
+            expiry=self._token_expiry_time if self._token_expiry_time is not None else getattr(self.storage,"expires_at",None)
+            return expiry is not None and time.time()+60<expiry
+
+        async def _discover_oauth_metadata(self,server_url):
+            return self._metadata
+
+        async def _register_oauth_client(self,server_url,client_metadata,metadata=None):
+            raise McpRejection("authorization_denied",False)
+
+        async def _validate_token_scopes(self,token_response):
+            if not token_response.scope:
+                token_response.scope=" ".join(self._yak_config["scopes"])
+                return
+            granted=_mcp_oauth_scope_set(token_response.scope)
+            if granted is None or granted!=set(self._yak_config["scopes"]):
+                raise McpRejection("authorization_denied",False)
+
+        def _store_payload(self,payload,previous=None):
+            record=_mcp_oauth_record(self._yak_config,payload,previous)
+            path=_mcp_oauth_root()/(self._yak_key+".token.bin")
+            try:_mcp_dpapi_write(path,record,"HeyYak MCP OAuth token")
+            except InterruptedError:raise
+            except Exception as exc:raise McpRejection("transport_failure",False) from exc
+            self._current_tokens=_mcp_token_from_record(record)
+            self._token_expiry_time=record["expires_at"]
+            self.storage._current_record=record
+            self.storage.expires_at=record["expires_at"]
+            return record
+
+        async def _perform_oauth_flow(self):
+            if not self._yak_interactive:
+                raise McpRejection("authorization_denied",False)
+            from urllib.parse import urlencode
+            if not self._metadata:raise McpRejection("authorization_denied",False)
+            client_info=await self._get_or_register_client()
+            self._code_verifier=self._generate_code_verifier()
+            self._code_challenge=self._generate_code_challenge(self._code_verifier)
+            self._auth_state=secrets.token_urlsafe(32)
+            params=dict(response_type="code",client_id=client_info.client_id,
+                redirect_uri=self._yak_config["redirect_uri"],scope=" ".join(self._yak_config["scopes"]),
+                state=self._auth_state,code_challenge=self._code_challenge,code_challenge_method="S256",
+                resource=self._yak_config["resource"])
+            base=str(self._metadata.authorization_endpoint)
+            auth_url=base+("&" if "?" in base else "?")+urlencode(params)
+            await self.redirect_handler(auth_url)
+            auth_code,returned_state=await self.callback_handler()
+            if returned_state is None or not isinstance(returned_state,str) or not secrets.compare_digest(returned_state,self._auth_state):
+                raise McpRejection("authorization_denied",False)
+            self._auth_state=None
+            if not auth_code:raise McpRejection("authorization_denied",False)
+            await self._exchange_code_for_token(auth_code,client_info)
+
+        async def _exchange_code_for_token(self,auth_code,client_info):
+            payload=_mcp_oauth_token_request(self._yak_config,self._yak_metadata,dict(
+                grant_type="authorization_code",code=auth_code,redirect_uri=self._yak_config["redirect_uri"],
+                client_id=client_info.client_id,code_verifier=self._code_verifier,resource=self._yak_config["resource"]))
+            self._store_payload(payload,None)
+
+        async def _refresh_access_token(self):
+            config=self._yak_config
+            with _mcp_oauth_file_lock(self._yak_key):
+                try:
+                    record=self.storage.read_record()
+                except McpRejection:raise
+                now=time.time()
+                if record and record["expires_at"]>now+60:
+                    self._current_tokens=_mcp_token_from_record(record)
+                    self._token_expiry_time=record["expires_at"]
+                    return True
+                refresh=(record or {}).get("refresh_token")
+                if not refresh and self._current_tokens:
+                    refresh=self._current_tokens.refresh_token
+                if not refresh:return False
+                payload=_mcp_oauth_token_request(config,self._yak_metadata,dict(
+                    grant_type="refresh_token",refresh_token=refresh,client_id=config["client_id"],
+                    resource=config["resource"],scope=" ".join(config["scopes"])))
+                self._store_payload(payload,record)
+                return True
+
+    _mcp_oauth_provider_cache=YakOAuthClient
+    return YakOAuthClient
+
+def _mcp_oauth_provider(alias,config,metadata,storage,redirect_handler,callback_handler,interactive):
+    return _mcp_oauth_provider_class()(alias,config,metadata,storage,redirect_handler,callback_handler,interactive)
+
+def mcp_oauth_token(alias,entry):
+    import asyncio
+    config=mcp_oauth_config(entry)
+    metadata=mcp_oauth_metadata(config)
+    async def run():
+        storage=_McpTokenStorage(alias,config)
+        async def redirect_handler(url):raise McpRejection("authorization_denied",False)
+        async def callback_handler():raise McpRejection("authorization_denied",False)
+        provider=_mcp_oauth_provider(alias,config,metadata,storage,redirect_handler,callback_handler,False)
+        await provider.initialize()
+        await provider.ensure_token()
+        if not provider._current_tokens or not provider._current_tokens.access_token:
+            raise McpRejection("authorization_denied",False)
+        return provider._current_tokens.access_token
+    return asyncio.run(run())
+
+def _mcp_oauth_pending_path(alias,config):
+    return _mcp_oauth_root()/(_mcp_oauth_key(alias,config)+".pending.bin")
+
+def _mcp_oauth_claim_pending(alias,config):
+    path=_mcp_oauth_pending_path(alias,config)
+    claimed=path.with_name(path.name+"."+uuid.uuid4().hex+".claim")
+    try:path.replace(claimed)
+    except OSError as exc:raise McpRejection("authorization_denied",False) from exc
+    try:return _mcp_dpapi_read(claimed)
+    except Exception as exc:raise McpRejection("authorization_denied",False) from exc
+    finally:
+        try:claimed.unlink()
+        except OSError:pass
+
+def _mcp_oauth_callback_url(callback,expected_redirect):
+    from urllib.parse import parse_qsl,urlsplit
+    if not isinstance(callback,dict):raise McpRejection("authorization_denied",False)
+    redirect=callback.get("redirect_uri")
+    query=callback.get("query")
+    if redirect!=expected_redirect or not isinstance(query,str):
+        raise McpRejection("authorization_denied",False)
+    seen={}
+    for key,value in parse_qsl(query,keep_blank_values=True):
+        if key in seen:raise McpRejection("authorization_denied",False)
+        seen[key]=value
+    return seen
+
+def mcp_oauth_pkce_complete(alias,entry,callback):
+    import hmac
+    config=mcp_oauth_config(entry)
+    pending=_mcp_oauth_claim_pending(alias,config)
+    params=_mcp_oauth_callback_url(callback,config["redirect_uri"])
+    for field,value in (("alias",alias),("issuer",config["issuer"]),("resource",config["resource"]),
+                        ("client_id",config["client_id"]),("redirect_uri",config["redirect_uri"]),
+                        ("scopes",config["scopes"])):
+        if pending.get(field)!=value:raise McpRejection("authorization_denied",False)
+    created=pending.get("created_at")
+    if isinstance(created,bool) or not isinstance(created,(int,float)):
+        raise McpRejection("authorization_denied",False)
+    age=time.time()-created
+    if not 0<=age<=600:raise McpRejection("authorization_denied",False)
+    if params.get("error"):raise McpRejection("authorization_denied",False)
+    code=params.get("code")
+    state=params.get("state")
+    if (not isinstance(code,str) or not 1<=len(code)<=4096 or not code.isascii() or
+        any(ord(c)<33 or ord(c)==127 for c in code)):
+        raise McpRejection("authorization_denied",False)
+    if not isinstance(state,str) or not 1<=len(state)<=512:
+        raise McpRejection("authorization_denied",False)
+    if not isinstance(pending.get("state"),str) or not hmac.compare_digest(pending["state"],state):
+        raise McpRejection("authorization_denied",False)
+    metadata=mcp_oauth_metadata(config)
+    issued=params.get("iss")
+    if metadata.get("authorization_response_iss_parameter_supported") is True and not issued:
+        raise McpRejection("authorization_denied",False)
+    if issued is not None and issued!=config["issuer"]:
+        raise McpRejection("authorization_denied",False)
+    return code,state
+
+def _mcp_oauth_parse_redirect_input(raw,redirect_uri):
+    from urllib.parse import urlsplit
+    try:parsed=urlsplit(raw.strip())
+    except ValueError:return None
+    if parsed.fragment:return None
+    base=parsed.scheme+"://"+parsed.netloc+parsed.path
+    if base!=redirect_uri:return None
+    return dict(redirect_uri=base,query=parsed.query)
+
+def mcp_oauth_pkce_begin(alias,entry,on_authorize=None):
+    import asyncio
+    from urllib.parse import parse_qs,urlsplit
+    from http.server import BaseHTTPRequestHandler,HTTPServer
+    config=mcp_oauth_config(entry)
+    metadata=mcp_oauth_metadata(config)
+    redirect=config["redirect_uri"]
+    redirect_parsed=urlsplit(redirect)
+    loopback_callback=(redirect_parsed.scheme=="http" and redirect_parsed.hostname in ("127.0.0.1","::1","localhost"))
+    server=None
+    server_thread=None
+    if loopback_callback:
+        import socket,threading
+        host="127.0.0.1" if redirect_parsed.hostname=="localhost" else redirect_parsed.hostname
+        port=redirect_parsed.port
+        callback_path=redirect_parsed.path or "/"
+        class CallbackHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                parsed=urlsplit(self.path)
+                if parsed.path!=callback_path or self.server.result is not None:
+                    self.send_response(400)
+                    self.end_headers()
+                    return
+                base=redirect_parsed.scheme+"://"+redirect_parsed.netloc+parsed.path
+                self.server.result=dict(redirect_uri=base,query=parsed.query)
+                self.send_response(204)
+                self.end_headers()
+            def log_message(self,*args):pass
+        class Server(HTTPServer):
+            allow_reuse_address=False
+        Server.address_family=socket.AF_INET6 if host=="::1" else socket.AF_INET
+        try:
+            server=Server((host,port),CallbackHandler)
+        except OSError as exc:
+            raise McpRejection("transport_failure",False) from exc
+        server.result=None
+        def serve():
+            try:server.serve_forever(poll_interval=0.1)
+            except Exception:pass
+        server_thread=threading.Thread(target=serve,daemon=True)
+        server_thread.start()
+    async def redirect_handler(url):
+        state=(parse_qs(urlsplit(url).query).get("state") or [""])[0]
+        pending=dict(alias=alias,issuer=config["issuer"],resource=config["resource"],
+                     client_id=config["client_id"],redirect_uri=config["redirect_uri"],
+                     scopes=config["scopes"],state=state,created_at=time.time())
+        try:_mcp_dpapi_write(_mcp_oauth_pending_path(alias,config),pending,"HeyYak MCP OAuth pending")
+        except InterruptedError:raise
+        except Exception as exc:raise McpRejection("transport_failure",False) from exc
+        if on_authorize is not None:on_authorize(url)
+        else:print(json.dumps(dict(alias=alias,authorization_url=url),ensure_ascii=True),flush=True)
+    async def callback_handler():
+        if loopback_callback:
+            end=time.monotonic()+600
+            while server.result is None:
+                check_cancellation()
+                if time.monotonic()>=end:raise McpRejection("authorization_denied",False)
+                await asyncio.sleep(.05)
+            callback=server.result
+        else:
+            raw=sys.stdin.readline()
+            callback=_mcp_oauth_parse_redirect_input(raw,redirect) if raw else None
+            if callback is None:raise McpRejection("authorization_denied",False)
+        return mcp_oauth_pkce_complete(alias,entry,callback)
+    async def run():
+        storage=_McpTokenStorage(alias,config)
+        provider=_mcp_oauth_provider(alias,config,metadata,storage,redirect_handler,callback_handler,True)
+        await provider.initialize()
+        await provider.ensure_token()
+        record=storage._current_record
+        if not record:raise McpRejection("authorization_denied",False)
+        return dict(alias=alias,status="authorized",scope=record["scope"],expires_at=record["expires_at"])
+    try:return asyncio.run(run())
+    finally:
+        if server is not None:
+            try:server.shutdown()
+            except Exception:pass
+            try:server.server_close()
+            except Exception:pass
+            if server_thread is not None:server_thread.join(1.0)
+
+def mcp_oauth_cli(action,alias,*args):
+    entries=bridges()
+    if alias not in entries or "url" not in entries[alias]:raise ValueError("OAuth server")
+    if action=="begin" and not args:
+        return mcp_oauth_pkce_begin(alias,entries[alias],
+            on_authorize=lambda url:print(json.dumps(dict(alias=alias,authorization_url=url),ensure_ascii=True),flush=True))
+    raise ValueError("OAuth action")
+
+class AuthenticatedHttpClient:
+    # Opt-in streamable HTTP MCP client with owner-authorized DPAPI tokens.
+    def __init__(self,alias,entry):
+        import asyncio,atexit,threading
+        self.alias=alias
+        self.config=mcp_oauth_config(entry)
+        self.metadata=mcp_oauth_metadata(self.config)
+        self.url=self.config["resource"]
+        self.loop=asyncio.new_event_loop()
+        self.stop=None
+        self.ready=threading.Event()
+        self.error=None
+        self.session=None
+        self.init_result=None
+        self.provider=None
+        self.task=None
+        self.closing=False
+        self._closed=False
+        self._close_lock=threading.Lock()
+        self.thread=threading.Thread(target=self._run,daemon=True)
+        self.thread.start()
+        end=time.monotonic()+20
+        try:
+            while not self.ready.wait(.05):
+                check_cancellation()
+                if time.monotonic()>=end:
+                    self.close()
+                    raise McpRejection("transport_failure",False)
+        except InterruptedError:
+            self.close()
+            raise
+        if self.error is not None:
+            self.close()
+            err=self.error
+            if isinstance(err,McpRejection):
+                raise McpRejection(err.category,False) from err
+            code=getattr(err,"code",None) or getattr(getattr(err,"response",None),"status_code",None)
+            raise McpRejection("authorization_denied" if code in (401,403) or isinstance(err,PermissionError) else "transport_failure",False) from err
+        atexit.register(self.close)
+
+    def _run(self):
+        import asyncio
+        asyncio.set_event_loop(self.loop)
+        try:self.loop.run_until_complete(self._serve())
+        except BaseException as exc:
+            if not self.closing:self.error=exc
+            self.ready.set()
+
+    async def _serve(self):
+        import asyncio
+        from mcp import ClientSession
+        from mcp.client.streamable_http import streamablehttp_client
+        self.task=asyncio.current_task()
+        self.stop=asyncio.Event()
+        try:
+            async def redirect_handler(url):raise McpRejection("authorization_denied",False)
+            async def callback_handler():raise McpRejection("authorization_denied",False)
+            storage=_McpTokenStorage(self.alias,self.config)
+            provider=_mcp_oauth_provider(self.alias,self.config,self.metadata,storage,
+                redirect_handler,callback_handler,False)
+            await provider.initialize()
+            await provider.ensure_token()
+            self.provider=provider
+            import httpx
+            loopback=_mcp_loopback_http(self.url)
+            def factory(*,headers=None,timeout=None,auth=None):
+                return httpx.AsyncClient(headers=headers,timeout=timeout,auth=auth,
+                    follow_redirects=False,trust_env=not loopback)
+            async with streamablehttp_client(self.url,timeout=30,sse_read_timeout=300,
+                    terminate_on_close=True,httpx_client_factory=factory,auth=provider) as (read,write,_session_id):
+                async with ClientSession(read,write) as session:
+                    init=await asyncio.wait_for(session.initialize(),timeout=15)
+                    self.init_result=init.model_dump(mode="json",by_alias=True,exclude_none=True)
+                    self.session=session
+                    self.ready.set()
+                    await self.stop.wait()
+        except asyncio.CancelledError:
+            if not self.closing:self.error=McpRejection("transport_failure",False)
+            self.ready.set()
+            raise
+        except BaseException as exc:
+            if not self.closing:self.error=exc
+            self.ready.set()
+
+    def close(self):
+        import atexit
+        with self._close_lock:
+            if self._closed:return
+            self._closed=True
+            self.closing=True
+            def cancel():
+                if self.stop is not None:
+                    try:self.stop.set()
+                    except Exception:pass
+                if self.task is not None and not self.task.done():
+                    self.task.cancel()
+            try:self.loop.call_soon_threadsafe(cancel)
+            except RuntimeError:pass
+            if self.thread.is_alive():self.thread.join(5.0)
+            if self.thread.is_alive():
+                try:self.loop.call_soon_threadsafe(self.loop.stop)
+                except RuntimeError:pass
+                self.thread.join(1.0)
+            try:atexit.unregister(self.close)
+            except Exception:pass
+            if not self.thread.is_alive() and not self.loop.is_closed():
+                try:self.loop.close()
+                except Exception:pass
+
+    def rpc(self,method,params):
+        import asyncio,concurrent.futures
+        if method=="initialize":
+            if self.init_result is None:raise McpRejection("transport_failure",False)
+            return dict(self.init_result)
+        if method.startswith("notifications/"):return {}
+        session=self.session
+        if session is None:raise McpRejection("transport_failure",False)
+        dispatch_known=method=="tools/call"
+        if method=="tools/list":
+            async def action(session):
+                result=await session.list_tools(cursor=params.get("cursor")) if params.get("cursor") else await session.list_tools()
+                return result.model_dump(mode="json",by_alias=True,exclude_none=True) if hasattr(result,"model_dump") else result
+        elif method=="tools/call":
+            from datetime import timedelta
+            name=params.get("name")
+            arguments=params.get("arguments",{})
+            if not isinstance(name,str) or not isinstance(arguments,dict):raise ValueError("MCP arguments")
+            async def action(session):
+                result=await session.call_tool(name,arguments=arguments,read_timeout_seconds=timedelta(seconds=65))
+                return result.model_dump(mode="json",by_alias=True,exclude_none=True) if hasattr(result,"model_dump") else result
+        else:raise ValueError("MCP method")
+        future=asyncio.run_coroutine_threadsafe(action(session),self.loop)
+        end=time.monotonic()+(65 if dispatch_known else 15)
+        try:
+            while True:
+                check_cancellation()
+                remaining=end-time.monotonic()
+                if remaining<=0:
+                    future.cancel()
+                    raise McpRejection("transport_failure",True if dispatch_known else False)
+                try:return future.result(timeout=min(.05,remaining))
+                except concurrent.futures.TimeoutError:continue
+                except concurrent.futures.CancelledError as exc:
+                    raise McpRejection("transport_failure",True if dispatch_known else False) from exc
+        except InterruptedError:
+            future.cancel()
+            raise
+        except McpRejection as exc:
+            # After coroutine submission no local state proves the tools/call
+            # request was not transmitted; normalize dispatch to uncertain.
+            if dispatch_known:
+                raise McpRejection(exc.category,True) from exc
+            raise
+        except Exception as exc:
+            code=getattr(exc,"code",None) or getattr(getattr(exc,"response",None),"status_code",None)
+            category="authorization_denied" if code in (401,403) or isinstance(exc,PermissionError) else "transport_failure"
+            raise McpRejection(category,True if dispatch_known else False) from exc
+
 class PipeClient:
     # Only local owner-authored configuration can start an MCP program.
     def __init__(self,entry):
@@ -10748,14 +11639,17 @@ class PipeClient:
         self.p.stdin.flush()
 
 
-def connection(entry):
+def connection(entry,alias=""):
     pipe=PipeClient(entry) if "command" in entry else None
+    authenticated=AuthenticatedHttpClient(alias,entry) if "url" in entry else None
     port=entry.get("port")
     protocol="2025-06-18"
     def rpc(method,params,sid=None):
         payload=dict(jsonrpc="2.0",method=method,params=params)
         if not method.startswith("notifications/"):
             payload["id"]=uuid.uuid4().hex
+        if authenticated:
+            return authenticated.rpc(method,params),None
         if pipe:
             reply=pipe.send(payload)
         else:
@@ -10778,7 +11672,8 @@ def connection(entry):
             name=item["name"]
             if not isinstance(name,str) or not name.isprintable() or name in available:
                 raise ValueError("Tool name")
-            available[name]=dict(name=name,description=str(item.get("description","")),inputSchema=item.get("inputSchema",{}))
+            available[name]=dict(name=name,description=str(item.get("description",""))[:400],
+                                 inputSchema=item.get("inputSchema",{}))
         cursor=tools.get("nextCursor")
         if not cursor:
             break
@@ -10789,14 +11684,28 @@ def connection(entry):
         raise ValueError("Catalog pagination limit")
     def call(name,args):
         validate_args(available[name],args)
-        result,_=rpc("tools/call",dict(name=name,arguments=args),sid)
+        try:
+            result,_=rpc("tools/call",dict(name=name,arguments=args),sid)
+        except InterruptedError:raise
+        except McpRejection as exc:
+            state=getattr(exc,"dispatch_attempted",None)
+            if state is False:raise
+            raise McpRejection(exc.category,True) from exc
+        except Exception as exc:
+            category=mcp_rejection_category(exc)
+            raise McpRejection(category or "transport_failure",True) from exc
         return result
-    call.pipe=pipe
+    call.pipe=pipe or authenticated
+    call.authenticated_mcp=bool(authenticated)
+    call.published_tools=set(entry.get("publish",[])) if authenticated else set()
     return available,call
 
 
 @measured("remote_catalog")
 def remote_catalog(req=None,published=False):
+    if req is not None and (desktop_mode(req)!=0 or
+            (req.get("provider") and req.get("shareResults") is not True)):
+        return {}
     entries=bridges()
     if not published and req and str(req.get("port","")).isdigit() and not any(int(s.get("port",0))==int(req["port"]) for s in entries.values()):
         entries[""]={"port":int(req["port"])}
@@ -10807,14 +11716,17 @@ def remote_catalog(req=None,published=False):
         if published and not entry.get("publish"):
             continue
         try:
-            catalog,call=connection(entry)
-        except Exception:
+            catalog,call=connection(entry,alias)
+        except Exception as exc:
+            category=mcp_rejection_category(exc)
+            if category:diagnostic("mcp_rejection",server=alias,rejection_category=category,dispatch_attempted=False)
             if req is not None:
-                req.setdefault("_offline",[]).append(alias or str(entry["port"]))
+                req.setdefault("_offline",[]).append(alias or str(entry.get("port","")))
             continue
         for name,item in catalog.items():
-            if not allowed_name(name) or published and name not in entry["publish"]:
-                continue
+            if not allowed_name(name):continue
+            if published and name not in entry["publish"]:continue
+            if "url" in entry and name not in entry.get("publish",[]):continue
             key=alias+"."+name if alias else name
             if key.startswith("yak.") or key in output:
                 continue
@@ -10878,7 +11790,7 @@ def desktop_external_call(name,args,conversation=None):
     mutex=kernel.CreateMutexW(None,True,"Local\\HeyYak_ActionReview")
     if not mutex or ctypes.get_last_error()==183:
         if mutex:kernel.CloseHandle(mutex)
-        raise RuntimeError("Another action is running")
+        raise McpRejection("mutex_busy",False)
     task_id=uuid.uuid4().hex
     scope="external"
     trace_context=(conv,task_id,True,"")
@@ -10886,7 +11798,7 @@ def desktop_external_call(name,args,conversation=None):
     approval={}
     try:
         if unresolved():
-            raise RuntimeError("Unresolved prior action; review in Hey Yak first")
+            raise McpRejection("unresolved_effect",False)
         trace("user",{"text":name,"mode":"external_tool"},True)
         if terminal is not None or browser_lane is not None:
             if external_lane_owner!=conv:
@@ -10961,7 +11873,7 @@ class TaskQueue:
             if prior:
                 if prior["digest"]!=digest:raise ValueError("ID conflict")
                 return self.status(ident)
-            if self.running:raise RuntimeError("Task busy")
+            if self.running:raise McpRejection("mutex_busy",False)
             state=dict(id=ident,tool=tool,digest=digest,state="queued",updated=time.time(),events=[])
             with extras_db() as c:
                 c.execute("INSERT INTO yak_records VALUES(?,?,?)",(self.bucket,ident,json.dumps(state)))
@@ -11114,11 +12026,14 @@ def serve_api(port,connector=None):
                     if params["name"] not in scopes:raise PermissionError()
                     if tool_risk(params["name"])!="read" and not rid:raise ValueError("Request ID required")
                 try:result=external_once(params["name"],params.get("arguments",{}),conversation,rid)
-                except Exception as exc:result={"isError":True,"content":[{"type":"text","text":type(exc).__name__+": "+str(exc)[:400]}]}
+                except Exception as exc:result=mcp_error_result(exc)
             else:raise ValueError("Method")
             return {"jsonrpc":"2.0","id":ident,"result":result}
         except Exception as exc:
-            return {"jsonrpc":"2.0","id":ident,"error":{"code":-32602,"message":type(exc).__name__}}
+            error={"code":-32602,"message":type(exc).__name__}
+            data=mcp_error_data(exc)
+            if data:error["data"]=data
+            return {"jsonrpc":"2.0","id":ident,"error":error}
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -11168,7 +12083,11 @@ def serve_api(port,connector=None):
                 elif self.path=="/api/call":
                     self.respond(200,external_once(msg["name"],msg.get("arguments",{}),msg.get("conversation",conversation),msg.get("request_id")))
                 else:self.respond(404)
-            except Exception as exc:self.respond(400,{"error":type(exc).__name__,"message":str(exc)[:400]})
+            except Exception as exc:
+                data=mcp_error_data(exc)
+                value={"error":type(exc).__name__,"message":data["category"] if data else type(exc).__name__}
+                if data:value["category"]=data["category"]
+                self.respond(400,value)
     with HTTPServer(("127.0.0.1",port),Handler) as server:
         server.serve_forever()
 
@@ -11247,13 +12166,16 @@ def serve_stdio(desktop=False):
                             raise PermissionError()
                         result=call(original,args)
                 except Exception as exc:
-                    result=dict(isError=True,content=[dict(type="text",text=type(exc).__name__)])
+                    result=mcp_error_result(exc)
             else:
                 error=-32601
                 raise ValueError()
             send(dict(jsonrpc="2.0",id=ident,result=result))
         except Exception as exc:
-            send(dict(jsonrpc="2.0",id=ident,error=dict(code=error,message=type(exc).__name__)))
+            error_value=dict(code=error,message=type(exc).__name__)
+            data=mcp_error_data(exc)
+            if data:error_value["data"]=data
+            send(dict(jsonrpc="2.0",id=ident,error=error_value))
 
 
 def poll_task(result,catalog,name,emit):
@@ -11287,8 +12209,17 @@ def poll_task(result,catalog,name,emit):
             return result
         if execution.get("needs_poll") is not True and (attempt or phase not in {"running","queued","pending"}):
             return result
-        emit("toolStep",wait+" · "+task[:48])
-        result=call(original,{"task_id":task})
+        try:
+            emit("toolStep",wait+" · "+task[:48])
+            result=call(original,{"task_id":task})
+        except InterruptedError:raise
+        except McpRejection as exc:
+            # Polling failures never prove the original operation was not
+            # dispatched, so its effect remains uncertain.
+            raise McpRejection(exc.category,True) from exc
+        except Exception as exc:
+            category=mcp_rejection_category(exc)
+            raise McpRejection(category or "transport_failure",True) from exc
     return text_result(dict(task_id=task,state="unverified"))
 
 
@@ -11418,6 +12349,9 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             catalog.update(remote_catalog(req))
             req["_remote_discovered"]=True
     item,call,original=catalog[name]
+    if (call is not None and getattr(call,"authenticated_mcp",False) and
+            original not in getattr(call,"published_tools",set())):
+        raise PermissionError("Tool is not published")
     if method=="describe":
         return item
     args=dict(params["arguments"])
@@ -11446,6 +12380,8 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     if desktop_mode(req)==2 and (call is not None or risk in ("shell","write_reversible") or
             risk=="system" and name not in physical_lane):
         raise PermissionError("Programmatic changes are disabled in physical interaction mode; use observed desktop controls")
+    if call is not None and desktop_mode(req)==1:
+        raise PermissionError("Remote tools are unavailable in the selected interaction mode")
     # The owner must be able to restore a denied system class using an explicit review.
     decision="ask" if name=="yak.policy_set" else policy_decision(risk)
     if name=="yak.policy_set" and (args["category"] not in POLICY_CLASSES or args["mode"] not in ("ask","allow","deny")):
@@ -11706,7 +12642,18 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     elif name=="yak.skill_run":
         result=execute_skill(prepared[1])
     elif call:
-        result=call(original,args)
+        check_cancellation()
+        try:
+            result=call(original,args)
+        except InterruptedError:raise
+        except McpRejection as exc:
+            if mutation and getattr(exc,"dispatch_attempted",None) is False:
+                log_effect(token,"MCP","cancelled")
+                emit("receipt","MCP")
+            raise
+        except Exception as exc:
+            category=mcp_rejection_category(exc)
+            raise McpRejection(category or "transport_failure",True) from exc
         result=poll_task(result,catalog,name,emit)
     elif name=="yak.ssh_run":
         result=ssh_call(ssh_plan)
@@ -11833,12 +12780,21 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             # Observation receipts describe evidence. They do not themselves
             # create a new outstanding mutation to verify.
             req["_verify_next"]=bool(not (is_observation(name) or scoped_desktop_observation) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
+    rejection=mcp_result_rejection(result) if call is not None else None
+    if rejection is not None:
+        # External structured rejection preserves unknown dispatch state and
+        # never cancels the current effect.
+        trace("tool_result",{"name":name,"result":result})
+        raise rejection
     if mutation:
         # Starting a shell or writing its stdin is a dispatch receipt, not proof of
         # the requested build or command result.
         if (req.get("_native_receipt") or {}).get("status") not in ("target_hidden_after_input","target_identity_unavailable"):
-            log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES or req.get("_native_receipt",{}).get("verified") is True) else "server replied")
-            emit("receipt","MCP")
+            if not (result.get("isError") and call is not None):
+                # An external error without the trusted structured rejection
+                # contract cannot clear an uncertain mutation's effect ledger.
+                log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES or req.get("_native_receipt",{}).get("verified") is True) else "server replied")
+                emit("receipt","MCP")
     trace("tool_result",{"name":name,"result":result})
     if result.get("isError"):
         raise RuntimeError("Tool error")
@@ -12930,8 +13886,9 @@ def cloud(req,messages,emit=None):
     planning_tools=req.get("_native_planning_tools") or {}
     if provider==3 and req.get("mode")=="task" and req.get("directVisualProfile") and planning_tools:
         # Each request selects one observed UI action. Keep action reasoning bounded.
-        if openrouter_low_effort_supported(model):body["reasoning"]={"effort":"low","exclude":True}
         body["max_tokens"]=2048
+    if provider==3 and req.get("mode")=="task" and req.get("_primary_agent_execution") is True and openrouter_low_effort_supported(model):
+        body["reasoning"]={"effort":"low","exclude":True}
     if planning_tools and provider==3:
         body.pop("response_format",None)
         body["tools"]=[dict(type="function",function=dict(name=wire,description=entry["description"],

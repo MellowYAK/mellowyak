@@ -105,7 +105,7 @@ try {
  & "$basePy\python.exe" @run install --no-warn-script-location --no-compile --only-binary=:all: --no-index --find-links $wheels --target "$basePy\Lib\site-packages" -r "$src\requirements.txt"
  if($LASTEXITCODE){throw $msg.pip}
  [IO.Compression.ZipFile]::CreateFromDirectory($basePy,"$work\ready.zip")
- & "$basePy\python.exe" -I -B -c "import psutil,win32api;from PIL import Image;from pywinauto import Desktop"
+ & "$basePy\python.exe" -I -B -c "import psutil,win32api;from PIL import Image;from pywinauto import Desktop;from mcp import ClientSession;from mcp.client.streamable_http import streamablehttp_client"
  if($LASTEXITCODE){throw $msg.runtime}
  Copy-Item -LiteralPath "$work\ready.zip" -Destination $bundle -Force
  (Get-FileHash -LiteralPath $bundle).Hash | Set-Content -LiteralPath $stamp -Encoding Ascii

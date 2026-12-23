@@ -313,3 +313,34 @@ Export conversation from settings or companion context menu. Save Markdown dialo
 No MellowCodex process or MCP server is required. The companion, CLI, desktop MCP and authenticated loopback API call the same native tool registry. The existing `--mcp` remains the narrower workspace profile; `--desktop-mcp` explicitly exposes the native desktop tools (except changing policy) to an external agent, without connecting upstream. In the companion use **Copy desktop MCP connection**. The external process must run as the standard Windows interactive user. Shell, network and other hard-review tools display the native owner approval dialog; local policy and unresolved-effect fencing are enforced across processes. Closing the external MCP process ends its owned child job. Neither guard nor self-development endpoints are exposed.
 
 Direct launch: `python -I -B -u worker.py --desktop-mcp`. CLI: `python -I -B -u worker.py --cli`; JSON stdin, event stdout. The optional API is explicitly started with `python -I -B -u worker.py --api 8898` and requires a random `HEY_YAK_API_TOKEN` environment variable (at least 32 printable ASCII characters), sent as an Authorization Bearer header. Set `HEY_YAK_LOCALE=ru` for Russian dialogs. It binds only to 127.0.0.1; authenticated GET /health and /api/tools, POST /api/call with name/arguments/conversation UUID, and POST /mcp with standard JSON-RPC initialize, tools/list and tools/call. Localhost is not a public ChatGPT connector endpoint; Internet access needs an explicitly authorized secure gateway and client registration, not included in this source checkpoint. Do not expose the local token or forward this port publicly without an appropriate authenticated gateway. No external model or local LLM is needed for tool calls.
+
+### Optional authenticated upstream MCP
+
+`MCP/servers.json` entries can use an authenticated streamable HTTP endpoint with owner-controlled OAuth instead of `command` (stdio) or loopback `port`. Existing stdio and unauthenticated loopback entries remain unchanged. An authenticated entry is opt-in and must explicitly list the only upstream tools exposed, for example:
+
+```json
+{
+  "servers": {
+    "mellowcodex": {
+      "url": "http://127.0.0.1:8897/mcp",
+      "publish": ["search"],
+      "oauth": {
+        "issuer": "http://127.0.0.1:8897",
+        "resource": "http://127.0.0.1:8897/mcp",
+        "client_id": "owner-registered-public-client",
+        "redirect_uri": "http://127.0.0.1:53682/callback",
+        "scopes": ["agent"]
+      }
+    }
+  }
+}
+```
+
+HTTPS is mandatory for every non-loopback endpoint, issuer, resource and OAuth endpoint. HTTP is permitted only for an explicitly configured literal loopback endpoint (`127.0.0.1` or `::1`) whose issuer is the same loopback origin, matching the local gateway contract where the gateway's public origin is that loopback origin and its protected-resource metadata lists that issuer. A public OAuth resource is never rewritten into a local resource, and tokens for different issuers/resources/client IDs are not interchangeable. The endpoint and resource must match exactly. The protected-resource metadata at the resource origin must name the configured resource, authorize the configured issuer, and advertise header bearer tokens and the configured scopes. The issuer metadata must match the configured issuer and origin, advertise S256 PKCE and the configured scopes when advertised, and keep authorization and token endpoints on the issuer origin. Credential-bearing MCP and token requests reject redirects. Loopback MCP transport disables environment proxy routing. No dynamic client registration, automatic browser launch, unauthenticated fallback or cross-origin credential forwarding is performed. Tokens are obtained only through an owner-run PKCE flow using the pinned MCP SDK `OAuthClientProvider` interfaces (`OAuthClientProvider`, `TokenStorage` protocol, `OAuthClientMetadata`, `OAuthClientInformationFull`, `OAuthMetadata`, `OAuthToken`), with strict local validation of pending configuration, resource, redirect URI, authorization response `iss` when required or present, and single-use atomic pending consumption. Tokens are stored separately under Windows DPAPI in the user's local application data; remote ChatGPT connector credentials are never read or reused.
+
+```powershell
+python -I -B -u worker.py --mcp-oauth-begin mellowcodex
+```
+
+For a loopback HTTP `redirect_uri`, the command prints the `authorization_url` JSON line, binds an owner-controlled loopback callback server, and completes token exchange after the owner consents in the browser. Complete consent in the owner's browser. For an HTTPS `redirect_uri`, paste the full redirected URL from the browser into standard input; `code` and `state` are never accepted as process arguments. Pending authorization expires after ten minutes and is consumed atomically on first callback. Authorization codes and tokens are never printed or logged. An omitted token-response `scope` is treated according to OAuth 2.1 as the requested scope, never as a broader grant; a returned scope must equal the configured scopes. Refresh operations are serialized across processes to prevent refresh-token rotation races. Access tokens are scoped to the configured resource and scopes, refreshed only through the validated issuer token endpoint, and never printed. Tool calls expose only exact `publish` names in the automatic interaction mode with result sharing enabled, require the existing remote risk and owner authorization checks, and are unavailable in programmatic or physical interaction modes. Remote descriptions are bounded without shortening native tool contracts, and upstream descriptions or annotations are never treated as authority. MCP rejections use safe structured categories `mutex_busy`, `unresolved_effect`, `authorization_denied` and `transport_failure` without internal exception text; rejection category is separate from dispatch state. `dispatch_attempted: false` is reported only when rejection before dispatch is established. Timeouts, cancellation, transport loss or exceptions after submission retain an uncertain outcome and unknown effect; they are never retried automatically. Existing guards and historical unknown-effect fences remain in force. The compatible MCP Python SDK (`mcp==1.9.4`) is pinned in `requirements.txt` and packaged by the existing compiler dependency bundle.
+
