@@ -6256,16 +6256,90 @@ def exit_coordinated_target(req,pid,handle=None):
     return False
 
 
+def post_close_evidence(binding,record):
+    """Read-only inspection of the exact bound process and its surviving frames."""
+    import win32gui,win32process
+    check_cancellation()
+    hwnd,owner,cls,hosted=binding
+    evidence=dict(outcome="ambiguous",hwnd=hwnd,pid=owner[0],process_stamp=owner[1],
+                  window_exists=None,window_visible=None,window_minimized=None,
+                  other_windows=[])
+    try:
+        started=identity(owner[0])["started_us"]
+    except Exception:
+        evidence["process_started_us"]=None
+        evidence["reason"]="process_identity_unavailable"
+        return evidence
+    evidence["process_started_us"]=started
+    expected=(record or {}).get("started_us")
+    if started is None or (expected is not None and started!=expected):
+        evidence["reason"]="process_identity_changed"
+        return evidence
+    evidence["exact_process"]=True
+    evidence["window_exists"]=bool(win32gui.IsWindow(hwnd))
+    if evidence["window_exists"]:
+        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+        if pid==owner[0] and win32gui.GetClassName(hwnd)==cls:
+            evidence["window_identity_matches"]=True
+            evidence["window_visible"]=bool(win32gui.IsWindowVisible(hwnd))
+            evidence["window_minimized"]=bool(win32gui.IsIconic(hwnd))
+            evidence["outcome"]="visible" if evidence["window_visible"] and not evidence["window_minimized"] else "hidden"
+            evidence["reason"]="same_visible_window" if evidence["outcome"]=="visible" else "same_hidden_window"
+            return evidence
+        evidence["window_identity_matches"]=False
+        evidence["reason"]="handle_recycled_or_changed"
+        return evidence
+    response=[]
+    def collect(h,_):
+        try:
+            if win32process.GetWindowThreadProcessId(h)[1]==owner[0] and win32gui.GetWindow(h,4)==0 and win32gui.GetParent(h)==0:
+                response.append(dict(hwnd=h,visible=bool(win32gui.IsWindowVisible(h)),
+                                   minimized=bool(win32gui.IsIconic(h)),
+                                   class_name=win32gui.GetClassName(h),title=win32gui.GetWindowText(h)[:120]))
+        except Exception:
+            evidence["reason"]="window_inventory_unavailable"
+        return True
+    win32gui.EnumWindows(collect,None)
+    check_cancellation()
+    evidence["other_windows"]=response[:64]
+    visible=[item for item in response if item["visible"] and not item["minimized"]]
+    hidden=[item for item in response if not item["visible"] or item["minimized"]]
+    evidence["other_visible"]=bool(visible)
+    evidence["other_hidden"]=bool(hidden)
+    if visible:
+        evidence["outcome"]="visible"; evidence["reason"]="other_visible_window"
+    elif hidden:
+        evidence["outcome"]="hidden"; evidence["reason"]="other_hidden_window"
+    elif not response and not evidence.get("reason"):
+        evidence["outcome"]="ambiguous"; evidence["reason"]="process_alive_without_windows"
+    elif not evidence.get("reason"):
+        evidence["reason"]="window_inventory_ambiguous"
+    return evidence
+
+
+def native_close_recovery(req,binding,handle,record,closed_started=None):
+    evidence=post_close_evidence(binding,record)
+    if record is not None and record.get("pid")==binding[1][0] and (
+            closed_started is None or record.get("started_us")==closed_started):
+        record["recovery_evidence"]=evidence
+    record_store=(req.get("_exit_windows") or {}).get(handle)
+    if record_store is not None and record_store.get("pid")==binding[1][0]:
+        record_store["recovery_evidence"]=evidence
+    return evidence
+
+
 def mark_exit_close_ineffective(req,pid,started_us,handle=None):
     # Retain authoritative evidence that an equivalent graceful close was
     # attempted for this exact process start and left the exit-coordinated
     # target in place. Only this observed ineffectiveness authorizes rejecting a
     # repeated equivalent close.
-    if req is None:return
+    if req is None:return False
     for hwnd,record in (req.get("_exit_windows") or {}).items():
         if handle is not None and hwnd!=handle:continue
         if record.get("pid")==pid and record.get("started_us")==started_us:
             record["ineffective"]=True
+            return True
+    return False
 
 
 @measured("system_action")
@@ -6530,6 +6604,8 @@ def system_action(key,a,req=None):
         if exit_coordinated_target(req,binding[1][0],h):
             raise NativeActionRejected("window_close_ineffective")
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
+        record=((req or {}).get("_exit_windows") or {}).get(h)
+        retained="ineffective" in (record or {})
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):
             if not win32gui.IsWindow(h):
@@ -6542,10 +6618,20 @@ def system_action(key,a,req=None):
                 # exit and stays unconfirmed.
                 record=((req or {}).get("_exit_windows") or {}).get(h)
                 if record is None:
+                    evidence=post_close_evidence(binding,record or {})
+                    (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
+                    if evidence.get("outcome") in ("visible","hidden"):
+                        return dict(closed=False,pending=True,requires_inspection=True,verified=False,
+                                    outcome="window_close_unverified",verification=evidence.get("outcome"),
+                                    recovery_evidence=evidence)
                     return dict(closed=True)
                 import win32api,win32event
                 if record.get("pid")!=binding[1][0] or record.get("started_us") is None:
-                    return dict(closed=False,pending=True)
+                    evidence=post_close_evidence(binding,record)
+                    (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
+                    return dict(closed=False,pending=True,requires_inspection=True,verified=False,
+                                outcome="window_close_unverified",verification=evidence.get("outcome","ambiguous"),
+                                recovery_evidence=evidence)
                 try:handle=win32api.OpenProcess(0x100000|0x1000,False,binding[1][0])
                 except Exception:
                     return dict(closed=False,pending=True)
@@ -6588,8 +6674,14 @@ def system_action(key,a,req=None):
                 # The exact original process survived the bounded verification.
                 # Retain that evidence and leave recovery to the existing
                 # exit-coordinated path instead of reporting application exit.
-                mark_exit_close_ineffective(req,binding[1][0],closed_started,handle=h)
-                return dict(closed=False,pending=True,outcome="window_close_ineffective")
+                if retained:
+                    mark_exit_close_ineffective(req,binding[1][0],closed_started,handle=h)
+                    return dict(closed=False,pending=True,outcome="window_close_ineffective")
+                evidence=native_close_recovery(req,binding,h,record or {},closed_started)
+                (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
+                return dict(closed=False,pending=True,requires_inspection=True,
+                            verified=False,outcome="window_close_unverified",
+                            verification=evidence.get("outcome","ambiguous"),recovery_evidence=evidence)
             time.sleep(.1)
         try:closed_started=identity(binding[1][0])["started_us"]
         except Exception:closed_started=None
@@ -6599,6 +6691,7 @@ def system_action(key,a,req=None):
             and closed_started is not None
             and record.get("pid")==binding[1][0]
             and record.get("started_us")==closed_started
+            and record.get("ineffective") is True
         ):
             mark_exit_close_ineffective(
                 req,binding[1][0],closed_started,handle=h
@@ -6608,7 +6701,17 @@ def system_action(key,a,req=None):
                 pending=True,
                 outcome="window_close_ineffective"
             )
-        return dict(closed=False,pending=True)
+        evidence=native_close_recovery(req,binding,h,record,closed_started)
+        (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
+        if record is not None and closed_started is not None and record.get("started_us")==closed_started:
+            record.update(recovery_evidence=evidence)
+        if record is not None and evidence.get("outcome") in ("visible","hidden"):
+            return dict(closed=False,pending=True,requires_inspection=True,verified=False,
+                        outcome="window_close_ineffective" if evidence.get("outcome")=="hidden" else "window_close_unverified",
+                        verification=evidence.get("outcome"),recovery_evidence=evidence)
+        return dict(closed=False,pending=True,requires_inspection=True,verified=False,
+                    outcome="window_close_unverified",verification=evidence.get("outcome","ambiguous"),
+                    recovery_evidence=evidence)
     raise ValueError("Operation")
 
 

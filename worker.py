@@ -4081,21 +4081,30 @@ def run_tools(req,choice):
             if (
                 receipt.get("closed") is False
                 and receipt.get("pending") is True
-                and receipt.get("outcome") == "window_close_ineffective"
+                and receipt.get("outcome") in ("window_close_ineffective","window_close_unverified")
             ):
+                evidence=(req.get("_exit_windows") or {}).get(call["arguments"]["handle"],{}).get("recovery_evidence") or (req.get("_post_close_evidence") or {}).get(call["arguments"]["handle"]) or receipt.get("recovery_evidence") or {}
+                (req.setdefault("_exit_windows",{}).setdefault(call["arguments"]["handle"],{})).setdefault("recovery_evidence",evidence)
+                verification=evidence.get("outcome","ambiguous")
                 obs["result"] = json.dumps({
                     "original_result": obs["result"],
                     "application_exit_confirmed": False,
+                    "verification": verification,
+                    "retained_evidence": evidence,
                     "instruction": (
                         "The window-close operation was dispatched, "
-                        "but the original application process remains running. "
-                        "Do not repeat the ineffective close operation. "
-                        "Inspect the original process and its current windows, "
-                        "obtain a fresh observation of an available target, "
-                        "and discover an alternative graceful application-exit "
-                        "control. Verify exit of the original process."
+                        + ("the original process exited." if verification=="process_exited" else
+                           "the exact original process and its window remain " + verification + "."
+                           if verification in ("visible","hidden") else
+                           "the original window state is ambiguous.")
+                        + " Do not repeat the close operation."
                     )
                 }, ensure_ascii=False)
+        if name=="yak.window_status":
+            evidence=(req.get("_exit_windows") or {}).get(call["arguments"]["handle"],{}).get("recovery_evidence") or (req.get("_post_close_evidence") or {}).get(call["arguments"]["handle"])
+            if isinstance(evidence,dict):
+                obs["recovery_evidence"]=evidence
+                obs["verification"]=evidence.get("outcome","ambiguous")
         if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and not failed and receipt.get("target_destroyed") is True:
             binding=(req.get("_closed_window_bindings") or {}).get(receipt.get("hwnd"))
             if binding:
@@ -4432,7 +4441,7 @@ def run_tools(req,choice):
                 a=dict(a,_expected_hwnd=a["handle"],_expected_process_stamp=(req.get("_native_receipt") or {}).get("process_stamp"))
             elif name=="yak.window_close":
                 receipt=req.get("_native_receipt") or {}
-                if receipt.get("closed") is False and receipt.get("pending") is True and receipt.get("outcome")=="window_close_ineffective":
+                if receipt.get("closed") is False and receipt.get("pending") is True and receipt.get("outcome") in ("window_close_ineffective","window_close_unverified"):
                     check=None
                 else:
                     check=("yak.window_status",{"handle":a["handle"]})
