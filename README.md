@@ -20,7 +20,9 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.196
+# Hey Yak · Windows companion · 0.1.0-alpha.197
+
+During a task Yak keeps a short list of every action it already carried out and shows it to the model at each decision, so a finished part of a longer task is not repeated. Physical verification remains pending.
 
 Yak is directed to open every further website directly in a new tab and to close one chosen tab by selecting it and sending the close shortcut, instead of using menus. Physical verification remains pending.
 

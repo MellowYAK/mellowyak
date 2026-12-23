@@ -3186,6 +3186,26 @@ def inventory_context(req,observations,coverage,focus=None):
     return compact_observations(req,observations,reserved),projected
 
 
+def remember_step(req,name,args,obs):
+    """Keep one short line for every action of this task. Older observations leave the model's view, but actions must not."""
+    if obs.get("failed") or rt.is_observation(name):return
+    step=dict(action=name.removeprefix("yak."))
+    for key in ("url","operation","keys","name"):
+        if args.get(key):step[key]=args[key] if isinstance(args[key],list) else str(args[key])[:300]
+    if args.get("text"):step["text"]=str(args["text"])[:120]
+    record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+    try:
+        if record and record[3].get("label"):step["control"]=str(record[3]["label"])[:100]
+    except (IndexError,AttributeError,TypeError):pass
+    try:
+        import win32gui
+        handle=json.loads(obs["result"]).get("hwnd")
+        if type(handle) is int and win32gui.IsWindow(handle):step["window_title_after"]=win32gui.GetWindowText(handle)[:120]
+    except Exception:pass
+    steps=req.setdefault("_steps_done",[])
+    steps.append(step)
+    del steps[:-20]
+
 def compact_observations(req,observations,reserved=0):
     # Keep actual evidence in the event store; inference sees bounded excerpts.
     try: budget=max(700,min(6500,int(req.get("context",8192))//2))
@@ -4976,6 +4996,7 @@ def run_tools(req,choice):
                 req.setdefault("_native_tool_history",[]).append(batch_group)
                 batch_group=None
         observations.append(obs)
+        remember_step(req,name,call["arguments"],obs)
         # A successful dispatch can leave the relevant surface unchanged. Compare
         # actual scoped pixels even when successive coordinates differ.
         pending_progress=req.get("_native_surface_progress")
@@ -5225,6 +5246,10 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         packet=dict(goal=goal,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
+        if req.get("_steps_done"):
+            packet["steps_already_done"]=list(req["_steps_done"])
+            packet["steps_instruction"]=("These actions of this task were already carried out, oldest first. Compare them with the goal, "
+                "do only what is still missing, and never carry out a finished part again. If nothing is missing, check once and finish.")
         if projected:packet["inventory_evidence"]=projected
         progress=None if direct else desktop_progress_evidence(req,observations)
         if progress:

@@ -395,3 +395,11 @@ Yak is directed to open every further website directly in a new tab and to close
 Goal: fewer steps for the same result. Source base: 3a4d1c2, alpha.195. File: worker.py (run_tools guidance). Physical alpha.195 results, one run through Codex compared with Yak's log: a website opened in 15.3 s; a new site opened and only the requested tab closed after 53 s, but the tester stopped the task at 70 s before it answered; Calculator opened in 10.7 s and closed in 6.7 s with correct reports. The tester reported the chat visible throughout.
 
 Next action: repeat only the two website requests and compare the time.
+
+## Alpha.197 memory of finished steps
+
+During a task Yak keeps a short list of every action it already carried out and shows it to the model at each decision, so a finished part of a longer task is not repeated. Physical verification remains pending.
+
+Goal: tasks with several parts finish without repeated work. Source base: e132ad1, alpha.196. File: worker.py (remember_step, run_tools). Physical alpha.196 results, one run: a website opened in 8.0 s; opening a second site and closing the first tab closed the right tab but opened the second site again and ended without an answer after 116 s, because older observations had left the model's view. Cost per model call returned to about USD 0.0005.
+
+Next action: repeat the same two website requests and compare the time and the number of opened tabs.
