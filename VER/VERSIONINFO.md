@@ -1700,3 +1700,11 @@ Physical results of alpha.242 with memory switched off, 6 of 6 requests finished
 - The model is told when memory is switched off, so that it says so and does not claim to have saved anything.
 
 Physical verification pending.
+
+## Alpha.244 naming one memory leaves the others alone
+
+Physical results of alpha.243: with memory off, Yak said that it knows the fact only during this conversation, that memory is off and that it can be switched on in the settings. In the memory window, adding, editing, searching and deleting an entry worked, and nothing looked cut off. One defect: typing a new name as the owner of one entry gave that person all entries without a name. The stored entries themselves were not changed, and the test person was removed again. Commands without a model show no "Did it work?" line, because they leave no method to rate. Source base: alpha.243. File: runtime_yak.py.
+
+- A name typed for one memory moves only that memory. The main person of the computer is only someone who introduces themselves in a conversation.
+
+Physical verification pending.

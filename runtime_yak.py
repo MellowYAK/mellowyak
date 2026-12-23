@@ -2045,8 +2045,9 @@ def index_conversation(req):
         if quote and same:entry["person"]=same[0]
         elif name and quote and name.casefold() in quote.casefold():
             # The first person who introduces themselves is the main person of this computer.
-            c.execute("INSERT INTO people VALUES(?,?)",(name,0 if people else 1))
-            entry["person"]=name if people else ""
+            main="" not in people
+            c.execute("INSERT INTO people VALUES(?,?)",(name,int(main)))
+            entry["person"]="" if main else name
         c.execute("""INSERT INTO conversation_index(conversation,title,tags,person,updated,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(conversation) DO UPDATE SET person=excluded.person,updated=excluded.updated,
             summary=CASE WHEN excluded.summary='' THEN summary ELSE excluded.summary END,
             title=CASE WHEN excluded.title='' THEN title ELSE excluded.title END,tags=CASE WHEN excluded.title='' THEN tags ELSE excluded.tags END""",
@@ -2417,7 +2418,8 @@ def step_text(step):
     return " · ".join(str(x) for x in (name,*details) if x)
 
 def person_key(c,name):
-    """The key of a person by name. A new name is added; the first one ever named is the main person of this computer."""
+    """The key of a person by name. A name that is typed for one memory never takes over the memories without a name;
+    only a person who introduces themselves becomes the main person of this computer."""
     name=" ".join(str(name or "").split())[:40]
     # "*" is general knowledge of this computer that belongs to nobody.
     if name in ("","*"):return name
@@ -2425,8 +2427,8 @@ def person_key(c,name):
     for key,known in people.items():
         if known.casefold()==name.casefold():return key
     if private_text(name):raise ValueError("Memory text")
-    c.execute("INSERT INTO people VALUES(?,?)",(name,0 if people else 1))
-    return name if people else ""
+    c.execute("INSERT INTO people VALUES(?,0)",(name,))
+    return name
 
 def memory_screen(req):
     """Everything in memory for the memory screen, with the person or program that each entry belongs to."""
