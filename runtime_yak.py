@@ -1751,6 +1751,42 @@ def operation_authorization_hashes(name,args,req=None):
     return (digest,) if digest==legacy else (digest,legacy)
 
 
+def refresh_control_execution_frame(args,req):
+    """Refresh execution evidence for the same authorized control, when required."""
+    import __main__ as host,win32gui
+    target=host.resolve_target(req,args["target"])
+    if not target:raise NativeActionRejected("identity_mismatch")
+    binding=target[4]
+    if host.target_is_hidden(req,args["target"]):return args
+    if win32gui.GetForegroundWindow()!=binding[0]:
+        raise NativeExecutionError("foreground_mismatch","input_prepare")
+    frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
+    restored=(req.get("_restored_windows") or {}).get(binding[0])
+    needs_frame=(req.get("directVisualProfile") is True or restored is not None or bool(args.get("frame")))
+    fresh=bool(frame and frame.get("binding")==binding and time.monotonic()-frame["captured_at"]<=120
+               and (restored is None or frame["captured_at"]>=restored)
+               and (req.get("directVisualProfile") is not True or args["ref"] in frame.get("control_refs",set()))
+               and (not frame.get("focus") or observe_focus(binding,req)==frame["focus"]))
+    if not needs_frame or fresh:return args
+    original=operation_authorization_hash("yak.control_action",args,req)
+    if original is None:raise NativeActionRejected("identity_mismatch")
+    info,captured_binding=surface(dict(target=args["target"]),req,True)
+    if captured_binding!=binding:raise NativeActionRejected("identity_mismatch")
+    record=(req.get("_uia_control_refs") or {}).get(args["ref"])
+    if not record:raise NativeActionRejected("identity_mismatch")
+    bounds=record[3].get("bounds_screen")
+    l,t,r,b=info["rect"]
+    if not bounds or not (l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b):
+        raise NativeExecutionError("frame_changed","input_prepare")
+    observed=req["_surface_observations"][info["frame"]]
+    observed["control_refs"]={args["ref"]}
+    updated=dict(args,frame=info["frame"])
+    if operation_authorization_hash("yak.control_action",updated,req)!=original:
+        raise NativeActionRejected("identity_mismatch")
+    diagnostic("control_execution_frame",refreshed=True,identity_matches=True)
+    return updated
+
+
 def prepare_control_operation(args,req):
     """Read-only preflight. Focus changes require their own authorized operation."""
     import __main__ as host,win32gui
@@ -10548,7 +10584,9 @@ def mcp(req,method,params,emit,read):
     check_cancellation()
     if mutation:
         if name=="yak.control_action":
-            try:prepare_control_operation(args,req)
+            try:
+                args=refresh_control_execution_frame(args,req)
+                prepare_control_operation(args,req)
             except NativeExecutionError as exc:
                 exc.input_not_started=True
                 native_failure(exc,name,"input_prepare",args,input_started=False)
