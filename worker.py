@@ -5036,6 +5036,10 @@ def run_tools(req,choice):
             alternative=recovery["next_observation"]
             if recovery.get("dispatch_attempted") is False:
                 req["_recoveries"]=req.get("_recoveries",0)+1
+                if not observational:
+                    # Input that never started, for example because the person moved the mouse, makes earlier readings stale.
+                    read_history.clear()
+                    read_cache.clear()
                 if req["_recoveries"]>12:
                     emit("blocked",rt.tr("agent.cannot_continue",rt.tr("agent.obstacle_foreground" if recovery["status"]=="foreground_mismatch" else "agent.obstacle_changing")),
                          reason="execution_incomplete")

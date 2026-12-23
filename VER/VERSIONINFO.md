@@ -1454,3 +1454,9 @@ Goal: tasks with several parts finish without repeated work. Source base: e132ad
 Next action: repeat the same two website requests and compare the time and the number of opened tabs.
 
 Physical alpha.197 result (2026-12-23), one run of the same two requests: PASS. The first finished in 16.5 s (4 model calls), the second in 38.6 s (14 model calls; 116 s without an answer in alpha.196). One open call was sent for the second site; the tab count went from 12 before closing to 11 and only the example page tab was gone. The test harness was stopped before it saw the second answer, so the result rests on the private log and a tab listing. Slow parts of the second request: two repeated observations served from cache, one input proposal rejected for an invalid operation value, then a pointer move on an expired frame, and tab items reachable only on the second page of the control list. Next action: shorten that path globally (tab items visible in the first control listing, fewer wasted decisions).
+
+## Alpha.198 shorter path to tabs and keys
+
+Goal: the same tab task with fewer model decisions, in any program. Source base: alpha.197. File: runtime_yak.py. Tab items lead the first control listing; surface_input declares its allowed operations; a key chord written as one item ("ctrl+w") is accepted. The alpha.197 run showed a rejected input proposal whose value was not logged, so the chord change addresses a likely cause, not a proven one. Status: source change; physical verification pending.
+
+Also in alpha.198: after an input that never started, earlier readings may be repeated. Evidence: a user-run request to close several tabs on alpha.197 closed two, the pointer moved during the third key press, and the repeat guard then ended the task on a cached control listing. File: worker.py (run_tools).

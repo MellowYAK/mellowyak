@@ -6230,7 +6230,8 @@ def prepare_surface_arguments(a):
         aliases={"esc":"escape","return":"enter","control":"ctrl"}
         keys=a.get("keys")
         if not isinstance(keys,list) or any(not isinstance(k,str) for k in keys):raise NativeActionRejected("operation_unavailable")
-        keys=[aliases.get(k.lower(),k.lower()) for k in keys]
+        # A chord written as one item, such as "ctrl+w", means the same as separate keys.
+        keys=[aliases.get(p.strip(),p.strip()) for k in keys for p in (k.lower().split("+") if len(k)>1 else [k.lower()])]
         modifiers={"ctrl","shift","alt","win"}
         supported=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape printscreen apps numlock".split())|set("abcdefghijklmnopqrstuvwxyz0123456789")|{"f"+str(i) for i in range(1,25)}
         if not 1<=len(keys)<=4 or len(set(keys))!=len(keys) or any(k not in modifiers for k in keys[:-1]) or keys[-1] not in supported:
@@ -7148,6 +7149,7 @@ def native_specs():
         item=spec("yak."+key,description,types,required)
         props=item["inputSchema"]["properties"]
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
+        if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
         if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore"]
         yield item
 
@@ -8828,6 +8830,8 @@ def ui_action(key,a,req):
             rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
                   row.get("focused") and row["role"] in ("Edit","Document"))
                   and (row.get("parent") or {}).get("automationId")!="TitleBar"]
+            # Tabs come first in any program, so switching or closing one needs no further page.
+            rows.sort(key=lambda row:row["role"]!="TabItem")
         if a.get("_surface_rect"):
             l,t,r,b=a["_surface_rect"]
             def within_surface(row):
