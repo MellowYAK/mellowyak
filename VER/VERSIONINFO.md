@@ -1156,3 +1156,20 @@ the visible File menu area. The operator cancelled before dispatch. Exit was
 not reached and the original process remained running. No autonomous exit
 acceptance is claimed. Diagnostic retention was disabled. No source changes
 or rebuild were made for this attempt.
+
+## M1-B — 6fec543 pre-dispatch visual recovery verification
+
+Built and pushed 6fec543. HeyYak.exe SHA256
+3DE2E048264C98D87B8240B58AB76B58E6D1AF9ECE8C4B1F90CE15C069A898C5.
+The approved runtime and worker changes mark a confirmed preview-time
+frame_changed as non-started and admit it to existing read-only recovery.
+The owner-modified AGENTS.md was preserved.
+
+One physical Process Explorer attempt took 76.016 seconds and five model
+calls. Focus and scoped visual observation succeeded. The proposed File click
+reached native_preview but raised ValueError at input_surface line 5471
+(Visual target changed), before input dispatch. Authorization 113 remained
+unconsumed and expired at task end. The original Process Explorer process
+(PID 35532) remained running. No manual target input was performed.
+The new frame_changed recovery was not exercised by this different error.
+Visual Exit and M1 acceptance remain unverified. No second attempt was made.
