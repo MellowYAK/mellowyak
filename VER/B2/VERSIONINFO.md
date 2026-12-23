@@ -569,3 +569,13 @@ Physical results of alpha.233: opening WinRAR without a model took 2.4 seconds. 
 - The diagnostic log names the functions that take the time before the first model call, to find about 1.4 seconds that pass there in every task.
 
 Physical verification pending.
+
+## Alpha.235 shorter preparation and a usable window reference
+
+Physical results of alpha.234: opening Character Map without a model took 2.7 seconds. "A little more", sent 87 seconds after a scroll, went to the model, which received a bare window number that the tools do not accept, spent its steps on finding the window again and stopped after 10.6 seconds. The new diagnostic showed where the time before the first model call goes: the database was opened several times for every observation tool. The test run ended early because of an error in the test script, so the remaining requests were not tested. Source base: alpha.234. File: runtime_yak.py.
+
+- An observation tool is no longer checked against the unresolved effects, whose result never applied to it. Unfinished input still blocks it, and tools that change something keep the full check.
+- The window of the previous request and the window the person looks at carry the reference that the tools accept.
+- "A little more" continues a scroll for one minute, and only when the scroll was the previous request.
+
+Physical verification pending.

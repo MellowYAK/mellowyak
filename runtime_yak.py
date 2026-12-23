@@ -846,11 +846,12 @@ def instant_view(hwnd,rect,req):
 def instant_command(source,emit,read):
     """Carry out a short known command without a model. False means that nothing was sent and the model should take the request."""
     global _last_scroll
-    began=time.monotonic();plan=instant_parse(source.get("goal",""))
+    # "A little more" continues a scroll only when that was the previous request. People who type slowly get a minute.
+    began=time.monotonic();plan=instant_parse(source.get("goal",""));last,_last_scroll=_last_scroll,None
     if not plan:return False
     if plan["kind"]=="again":
-        if not _last_scroll or time.monotonic()-_last_scroll[0]>15:return False
-        plan=dict(_last_scroll[1])
+        if not last or time.monotonic()-last[0]>60:return False
+        plan=dict(last[1])
     import win32gui,win32process,win32api,ctypes
     import __main__ as host
     # Work on a copy, so that a request that goes on to the model starts clean.
@@ -934,6 +935,14 @@ def program_in_use(req):
         if win32process.GetWindowThreadProcessId(handle)[1]!=pid or psutil.Process(pid).create_time()!=created:return None
         return dict(program=name,title=win32gui.GetWindowText(handle)[:120],window_handle=handle,minimized=bool(win32gui.IsIconic(handle)))
     except Exception:return None
+
+def with_window_target(req,window):
+    """Give the model the reference that the tools accept, so that it need not list the windows to find this one again."""
+    try:
+        import __main__ as host
+        window["target"]=bind_observation_window(host.window_identity(window["window_handle"]),req)
+    except Exception as exc:diagnostic("window_target_failed",type=type(exc).__name__)
+    return window
 
 INTERFACE_ROLES={"MenuItem","Button","SplitButton","CheckBox","RadioButton","ComboBox","TabItem"}
 
@@ -3296,13 +3305,15 @@ def effect_block_reason(name,args,req=None):
     # non-observation operation until it is resolved or the owner explicitly
     # accepts the risk. Pending input remains a global block.
     if pending_input_markers():return "pending_input_markers"
+    # Looking is never blocked by an unresolved effect, so the database is not asked for each observation tool.
+    if is_observation(name):return None
     # A single-use authorization bound to exactly this operation permits one
     # execution despite the unresolved effect. Pending input is never bypassed,
     # and once consumed the authorization no longer applies.
     if pending_operation_authorization(name,args,task_id,conversation_id(req) if req else None,req):return None
     with db() as c:
         rows=blocking_effect_scopes(c,local_desktop_tool(name))
-    if not rows or is_observation(name):return None
+    if not rows:return None
     if any(not effect_scope_classified(row[0]) for row in rows):return "unclassifiable_legacy_effect"
     scope=effect_scope(name,args,req)
     if not effect_scope_classified(scope):return "no_current_target_identity"
@@ -4134,14 +4145,14 @@ def goal_context(req):
         if len(req["goal"].split())<=8 and not current["minimized"]:
             labels=visible_labels(current["window_handle"])
             if labels:current["visible_now"]=labels
-        packet["program_in_use"]=current
+        packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
             labels=visible_labels(seen["window_handle"])
             if labels:seen["visible_now"]=labels
-        packet["looking_at"]=seen
+        packet["looking_at"]=with_window_target(req,seen)
     if memory_enabled(req):
         try:
             entry=conversation_entry(req)
