@@ -551,3 +551,7 @@ Physical results of alpha.230: "I am not interested" pressed the declining butto
 - Zoom in and out still go to the model, because their keys are not in the supported set yet.
 
 Physical verification pending.
+
+## Alpha.232 instant commands corrected, and waiting for the person
+
+Physical result of alpha.231: the first two short commands were recognised, but the direct route failed before sending anything, once on a duplicate argument name and once because Yak itself was in front; both continued with the model as designed and finished. Source base: alpha.231. File: runtime_yak.py. Both causes are corrected. Zoom in and out are direct commands now, with plus and minus as supported keys. When the person uses the mouse or keyboard during a task, Yak waits until they have paused for 1.5 seconds, for 30 seconds at most, and then looks again; its own input is marked as injected and does not count. Physical verification pending.

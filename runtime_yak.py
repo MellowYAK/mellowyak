@@ -770,7 +770,7 @@ INSTANT_WORDS={
   keys={"энтер":"enter","ввод":"enter","контрол":"ctrl","альт":"alt","шифт":"shift","эскейп":"escape","пробел":"space"},
   apps={"хром":"Chrome","калькулятор":"Calculator","блокнот":"Notepad","ворд":"Word","эксель":"Excel"},unclear=("настройки","параметры","меню","файл","окно","браузер","его","это"))}
 INSTANT_KEYS=dict(copy="ctrl c",paste="ctrl v",cut="ctrl x",undo="ctrl z",redo="ctrl y",select_all="ctrl a",save="ctrl s",find="ctrl f",print="ctrl p",top="ctrl home",bottom="ctrl end",
- zoom_reset="ctrl 0",full_screen="f11",next_tab="ctrl tab",previous_tab="ctrl shift tab",new_tab="ctrl t",close_tab="ctrl w",reopen_tab="ctrl shift t",back="alt left",forward="alt right",
+ zoom_in="ctrl plus",zoom_out="ctrl minus",zoom_reset="ctrl 0",full_screen="f11",next_tab="ctrl tab",previous_tab="ctrl shift tab",new_tab="ctrl t",close_tab="ctrl w",reopen_tab="ctrl shift t",back="alt left",forward="alt right",
  reload="f5",address="ctrl l",downloads="ctrl j",history="ctrl h",desktop="win d",explorer="win e",task_manager="ctrl shift escape",start="ctrl escape",run="win r",snip="win shift s",
  windows_settings="win i",clipboard="win v",quick="win a",notifications="win n",task_view="win tab",snap_left="win left",snap_right="win right")
 INSTANT_BROWSER={"next_tab","previous_tab","new_tab","close_tab","reopen_tab","back","forward","reload","address","downloads","history","zoom_reset"}
@@ -855,7 +855,7 @@ def instant_command(source,emit,read):
     import __main__ as host
     # Work on a copy, so that a request that goes on to the model starts clean.
     req=dict(source);req["_agent_execution"]=True;req["_is_instant"]=True;kind=plan["kind"];times={}
-    def call(name,**arguments):return json.loads(mcp(req,"call",{"name":"yak."+name,"arguments":arguments},emit,read))
+    def call(tool,**arguments):return json.loads(mcp(req,"call",{"name":"yak."+tool,"arguments":arguments},emit,read))
     def mark(name):times[name]=round((time.monotonic()-began)*1000)
     sent=False
     try:
@@ -878,6 +878,7 @@ def instant_command(source,emit,read):
         exe=program_key(handle,pid)[0]
         if kind in INSTANT_BROWSER and not is_browser(exe):return False
         binding=host.window_identity(handle);target=bind_observation_window(binding,req)
+        req["_in_use_window"]=handle # Yak itself is in front now. The look below brings this window back first.
         if kind in ("maximize","minimize"):
             sent=True;result=call("window_present",target=target,operation=kind);mark("response")
             done=result.get("minimized" if kind=="minimize" else "maximized") is True
@@ -892,7 +893,6 @@ def instant_command(source,emit,read):
             if win32gui.GetAncestor(win32gui.WindowFromPoint((x,y)),2)!=handle:return False
             actions=[dict(operation=plan["operation"],x=x,y=y,coordinate_space="screen")]
         elif kind=="type":actions=[dict(operation="text",text=plan["text"])]
-        elif kind in ("zoom_in","zoom_out"):return False
         elif kind=="keys":actions=[dict(operation="keys",keys=plan["keys"])]
         elif kind in INSTANT_KEYS:actions=[dict(operation="keys",keys=INSTANT_KEYS[kind].split())]
         else:return False
@@ -6318,6 +6318,7 @@ class PhysicalInputMonitor:
     # Unknown hook state prevents injection and prevents speculative releases.
     def __init__(self):
         self.down=set()
+        self.touched=0
         self.lock=threading.Lock()
         self.ready=threading.Event()
         self.error=None
@@ -6354,6 +6355,7 @@ class PhysicalInputMonitor:
         def keyboard(n,msg,ptr):
             if n>=0:
                 event=ctypes.cast(ptr,ctypes.POINTER(Keyboard)).contents
+                if not event.flags & 0x10:self.touched=time.monotonic()
                 if not event.flags & 0x10 and msg in (0x100,0x101,0x104,0x105):
                     change(event.vk,msg in (0x100,0x104))
             return u.CallNextHookEx(None,n,msg,ptr)
@@ -6363,6 +6365,7 @@ class PhysicalInputMonitor:
                 event=ctypes.cast(ptr,ctypes.POINTER(Mouse)).contents
                 pairs={0x201:(1,True),0x202:(1,False),0x204:(2,True),0x205:(2,False),
                        0x207:(4,True),0x208:(4,False)}
+                if not event.flags & 1:self.touched=time.monotonic()
                 if not event.flags & 1 and msg in pairs:change(*pairs[msg])
             return u.CallNextHookEx(None,n,msg,ptr)
         hooks=[]
@@ -7282,7 +7285,7 @@ def prepare_surface_arguments(a):
         # A chord written as one item, such as "ctrl+w", means the same as separate keys.
         keys=[aliases.get(p.strip(),p.strip()) for k in keys for p in (k.lower().split("+") if len(k)>1 else [k.lower()])]
         modifiers={"ctrl","shift","alt","win"}
-        supported=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape printscreen apps numlock".split())|set("abcdefghijklmnopqrstuvwxyz0123456789")|{"f"+str(i) for i in range(1,25)}
+        supported=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape printscreen apps numlock plus minus".split())|set("abcdefghijklmnopqrstuvwxyz0123456789")|{"f"+str(i) for i in range(1,25)}
         if not 1<=len(keys)<=4 or len(set(keys))!=len(keys) or any(k not in modifiers for k in keys[:-1]) or keys[-1] not in supported:
             raise NativeActionRejected("operation_unavailable")
         a["keys"]=keys
@@ -7472,7 +7475,7 @@ def physical_input(a,req):
                         text_integrity="verified" if inserted else "mismatch"
             except Exception:pass
         else:
-            codes=dict(ctrl=17,shift=16,alt=18,win=91,enter=13,tab=9,space=32,backspace=8,delete=46,insert=45,home=36,end=35,pageup=33,pagedown=34,left=37,right=39,up=38,down=40,escape=27,printscreen=44,apps=93,numlock=144)
+            codes=dict(ctrl=17,shift=16,alt=18,win=91,enter=13,tab=9,space=32,backspace=8,delete=46,insert=45,home=36,end=35,pageup=33,pagedown=34,left=37,right=39,up=38,down=40,escape=27,printscreen=44,apps=93,numlock=144,plus=187,minus=189)
             codes.update({chr(i).lower():i for i in list(range(65,91))+list(range(48,58))})
             codes.update({"f"+str(i):111+i for i in range(1,25)})
             keys=[codes[k.lower()] for k in a["keys"]]
@@ -14437,6 +14440,17 @@ def ensure_front(name,args,req):
     except host.DesktopUnavailable:return
     diagnostic("window_returned",attempt=req["_front_returns"],confirmed=returned)
 
+def yield_to_person(name,req):
+    """When the person uses the mouse or keyboard during a task, wait until they pause. Yak's own input is marked as injected and does not count."""
+    if name not in ("yak.surface_input","yak.control_action","yak.pointer_move","yak.desktop_click") or req.get("_is_instant"):return
+    try:monitor=ensure_input_monitor()
+    except OSError:return
+    began=time.monotonic();since=req.setdefault("_person_watch",began)+.3
+    while monitor.touched>since and time.monotonic()-monitor.touched<1.5 and time.monotonic()-began<30:
+        check_cancellation();time.sleep(.1)
+    waited=time.monotonic()-began
+    if waited>.09:diagnostic("yielded_to_person",waited_ms=round(waited*1000))
+
 def note_labels_before(name,args,req):
     """Remember the visible labels before an action. A message that disappears cannot be quoted afterwards."""
     if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","scroll","scroll_horizontal","move","hover") or req.get("_is_instant"):return
@@ -14475,6 +14489,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
         finally:own_window_passthrough(req,True)
     own_window_passthrough(req,True)
     try:
+        yield_to_person(name,req)
         ensure_front(name,params.get("arguments") or {},req)
         note_labels_before(name,params.get("arguments") or {},req)
         return with_label_change(name,params.get("arguments") or {},req,mcp_request(req,method,params,emit,ask,exit_selector=exit_selector))
