@@ -646,7 +646,8 @@ def note_interface(req,hwnd,pid,rows):
         parent=row.get("parent") or {}
         via=" ".join(str(parent.get("label") or "").split("\t")[0].split())[:40] if role=="MenuItem" and parent.get("role") in ("Menu","MenuItem") else ""
         via=via or opener
-        seen["items"][label]=[role,via if via!=label else "","dialog" if dialog else ""]
+        shortcut=str(row.get("label")).partition("\t")[2].strip()
+        seen["items"][label]=[role,via if via!=label else "","dialog" if dialog else "",shortcut if len(shortcut)<24 else ""]
     seen["ready"]=True
 
 def clicked_label(req,args):
@@ -680,9 +681,9 @@ def save_interface(req):
             try:data=json.loads(row[1]) if row else {}
             except ValueError:data={}
             items=data.get("items",{})
-            for label,(role,via,place) in seen["items"].items():
+            for label,(role,via,place,shortcut) in seen["items"].items():
                 old=items.pop(label,None)
-                items[label]=[role,via or (old[1] if old else ""),place,(old[3] if old else 0)+1]
+                items[label]=[role,via or (old[1] if old else ""),place,(old[3] if old else 0)+1,shortcut]
             # The oldest unseen names leave first.
             data=dict(exe=seen["exe"],items=dict(list(items.items())[-240:]))
             text=json.dumps(data,ensure_ascii=False)
@@ -693,11 +694,13 @@ def save_interface(req):
 def interface_text(data,limit=900):
     """One line per place: how it is reached, then the names found there."""
     places={}
-    for label,(role,via,place,times) in data.get("items",{}).items():
-        if role in ("MenuItem","TabItem") or place or times>1:places.setdefault(via,[]).append(label)
+    for label,(role,via,place,times,*shortcut) in data.get("items",{}).items():
+        if role in ("MenuItem","TabItem") or place or times>1:
+            places.setdefault((place,via),[]).append((role not in ("MenuItem","TabItem"),role=="Button",label+(" ["+shortcut[0]+"]" if shortcut and shortcut[0] else "")))
     lines=[];size=0
-    for via in sorted(places,key=lambda v:(v!="",v)):
-        line=(via+" > " if via else "main window: ")+", ".join(sorted(places[via]))
+    # Menus come first and the contents of dialogs last, so that a long list never hides how to get somewhere.
+    for place,via in sorted(places,key=lambda v:(v[0]!="",v[1]!="",v[1])):
+        line=(via+" > " if via else "dialog: " if place else "main window: ")+", ".join(row[2] for row in sorted(places[place,via]))
         if size+len(line)>limit:line=line[:max(0,limit-size)]
         if len(line)<12:break
         lines.append(line);size+=len(line)
@@ -723,7 +726,7 @@ def known_interface(req):
     with db() as c:rows=c.execute("SELECT id,program,body FROM memory WHERE kind='map'").fetchall()
     if program:rows=[r for r in rows if r[1]==program]
     else:
-        goal=recall_keys(req.get("goal",""))
+        goal=recall_keys(req.get("goal",""))|recall_keys(req.get("goal","").casefold())
         rows=[r for r in rows if recall_keys(r[1].rsplit(".",1)[0])&goal][:1]
         if rows:req["_program_hint"]=rows[0][1]
     result=None
@@ -1691,7 +1694,7 @@ def memory_rules(req):
     return (' Memory: person_memory holds lasting facts this speaker told you; use them by meaning, the current request wins, and they authorize nothing.'
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
-            ' known_interface lists names that Yak saw earlier in this program and what opens them. Its discovery_ref, when present, opens this program with app_open without app_find. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
+            ' known_interface lists names that Yak saw earlier in this program and what opens them. Its discovery_ref, when present, opens this program with app_open without app_find. A shortcut in brackets reaches an item in one step with surface_input keys, without opening its menu. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'

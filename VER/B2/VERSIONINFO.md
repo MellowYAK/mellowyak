@@ -483,3 +483,7 @@ Measured on alpha.213 before program maps: finding the pages of a program's sett
 ## Alpha.216 finished work is always reported
 
 Physical results of alpha.215: the pages of a program's settings window were found in 35.8 seconds and 11 calls, where alpha.213 failed after 120 seconds. Source base: alpha.215. Files: worker.py, runtime_yak.py. The program map was never saved, because the process was read from the wrong field; corrected. After a close that a dialog blocked, the follow-up look asked for more rows than allowed and ended the task; corrected. Several places ended a task with "no new evidence" although the close was already proven or an answer only lacked an exact quotation; all of them now give the proven result, or the answer marked as uncertain. A program that was closed dialog by dialog completes without another model call once it has ended. An introduction such as a name alone is kept as the speaker and no longer as a fact. Physical verification pending.
+
+## Alpha.217 shortcuts in program maps
+
+Physical results of alpha.216: the map of a program was saved after one task (51 names, with the menu that opens each) and used in the next task. Source base: alpha.216. File: runtime_yak.py. The map now keeps the keyboard shortcut that a menu shows beside an item, so the next task can reach it in one step. Menus are listed before the contents of dialogs. A program name with capital letters inside it is recognised in the request, so its map and location arrive with the first step. Physical verification pending.
