@@ -964,6 +964,8 @@ def instant_command(source,emit,read):
             seen=call("surface_observe",target=target)
         mark("look")
         frame=dict(target=target,frame=seen["frame"]);rect=seen["rect"];middle=dict(x=(rect[2]-rect[0])//2,y=(rect[3]-rect[1])//2)
+        # A single digit or word is too small for the comparison of pictures, so the shown texts are compared as well.
+        texts=visible_labels(handle,2400,.8)
         before=instant_view(handle,rect,req);clip=ctypes.windll.user32.GetClipboardSequenceNumber()
         if kind=="scroll":actions=[dict(operation="scroll",ticks=max(-10,min(10,plan["ticks"]-done)) if plan["ticks"]>0 else max(-10,plan["ticks"]-done),duration_ms=0,scroll_interval_ms=10,**middle) for done in range(0,plan["ticks"],10 if plan["ticks"]>0 else -10)][:8]
         elif kind=="pointer":
@@ -989,6 +991,8 @@ def instant_command(source,emit,read):
         while not good and time.monotonic()<until:
             check_cancellation();good=changed()
             if not good:time.sleep(.05)
+            if not good and texts and kind not in ("copy","cut"):
+                now=visible_labels(handle,2400,.8);good=bool(now) and now!=texts
         mark("response")
         if kind=="scroll":_last_scroll=(time.monotonic(),plan)
         diagnostic("instant_command",kind=kind,verified=good,program=exe,**times)
@@ -4232,6 +4236,9 @@ def goal_context(req):
             labels=labels_for_request(seen["window_handle"])
             if labels:seen["visible_now"]=labels
         packet["looking_at"]=with_window_target(req,seen)
+        # After a dialog was closed no window is in use any more. The one the person was just looking at takes its place,
+        # so that it comes back to the front when the task looks at it.
+        if not current:req["_in_use_window"]=seen["window_handle"]
     if memory_enabled(req):
         try:
             entry=conversation_entry(req)
@@ -14599,7 +14606,7 @@ def effect_watch(name,args,req):
         raise NativeActionRejected("no_visible_effect")
     try:
         rect=list(win32gui.GetWindowRect(handle))
-        return dict(key=key,handle=handle,rect=rect,before=instant_view(handle,rect,req))
+        return dict(key=key,handle=handle,rect=rect,texts=visible_labels(handle,2400,.8),before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
@@ -14612,6 +14619,8 @@ def with_visible_effect(watch,req,result):
             changed=not win32gui.IsWindow(watch["handle"]) or screen_differs(watch["before"],instant_view(watch["handle"],watch["rect"],req))
             if changed or time.monotonic()>=until:break
             time.sleep(.05)
+        if not changed and watch["texts"]:
+            now=visible_labels(watch["handle"],2400,.8);changed=bool(now) and now!=watch["texts"]
         counts=req.setdefault("_no_effect",{})
         # The tool may have read a change, such as another status text, that is too small for the picture.
         try:changed=changed or json.loads(result).get("changed") is True

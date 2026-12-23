@@ -634,3 +634,12 @@ Physical results of alpha.240: closing WinRAR, Character Map and Calculator with
 - The product names of program files are read once per file and again only when the file changes. Searching the running programs took 4.3 seconds in the alpha.239 test and about 0.9 in a separate measurement now; most of the rest is spent in Windows on protected processes.
 
 Physical verification pending.
+
+## Alpha.242 small changes on the screen are noticed
+
+Physical results of alpha.241: "press Seven" pressed the button without a model in 2.5 seconds. "Press 5" reached the Calculator, whose display showed the digit, but Yak answered that nothing visible had changed, because one digit is smaller than the limit of the picture comparison. Opening the settings of WinRAR took 12.3 seconds and 4 model calls (60.0 seconds and 11 calls in alpha.230): the task used a keyboard shortcut, and this shorter method replaced the stored one. "Not interested, close this window without changing anything" closed only the settings window in 16.7 seconds. Closing Calculator again took 1.0 second with its process ended. Source base: alpha.241. File: runtime_yak.py.
+
+- When the pictures before and after an action look the same, the shown texts are compared too, both for commands without a model and for actions of the model.
+- After a dialog was closed, the window the person was looking at counts as the window in use. Listing the Tools menu of WinRAR after a closed dialog gave the right nine entries, but took 45.2 seconds, five steps of them to bring that window back.
+
+Physical verification pending.
