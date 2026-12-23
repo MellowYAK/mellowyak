@@ -332,3 +332,7 @@ Physical browser verification remains pending.
 ## Alpha.173 Assignment 14C — source accepted
 
 Historical observation projection retains declared semantic evidence without executable references. Structured budget reduction records incomplete coverage and omits observations that cannot fit the allocation. The accepted worker correction distinguishes missing and expired references. Source review approved compilation; physical acceptance remains pending.
+
+## Alpha.174 distinguishable build
+
+The owner approved advancing the version on 2026-12-23. Alpha.174 collects the persistent Developer Mode option, the single running instance and the visible version number, previously built under alpha.173. No other source change. Repeated launches kept one instance on the host; Developer Mode after a restart and the on-screen version remain to be confirmed. Next action: install alpha.174 and confirm both.
