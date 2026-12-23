@@ -415,3 +415,7 @@ Also in alpha.198: after an input that never started, earlier readings may be re
 ## Alpha.199 close several tabs in one action
 
 Goal: closing tabs without a model call between them, in any program that exposes tab items. Source base: alpha.198. File: runtime_yak.py (close_tabs, control_action). control_action gains operation close with an optional refs list; each tab is selected, checked, closed with Ctrl+W and confirmed gone, and the sequence stops at the first unconfirmed one or the last remaining tab. Limit: programs where Ctrl+W does not close a tab report the tab as still open. Status: source change; physical verification pending.
+
+## Alpha.200 tab closing no longer locks itself; restore keeps window size
+
+Source base: alpha.199. File: runtime_yak.py. One user-run alpha.199 test failed: the new close closed one tab, its input marker stayed armed so every later tool was blocked, and a restore call shrank a maximized window. close_tabs now runs inside the serialized input lifetime, restore leaves an on-screen window at its size (unmaximize added for an explicit request), and control listings with several tabs point to the multi-tab form. Status: source change; physical verification pending.

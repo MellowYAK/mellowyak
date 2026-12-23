@@ -7152,7 +7152,7 @@ def native_specs():
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
         if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
         if key=="control_action":props["refs"]["items"]={"type":"string"}
-        if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore"]
+        if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore","unmaximize"]
         yield item
 
 
@@ -8696,6 +8696,7 @@ def physical_fallback_attempt(fallback,req,args,before_state,operation):
     req.setdefault("_physical_fallback_marks",{})[args.get("ref")]=mark
     return result
 
+@serialized_input
 def close_tabs(req,binding,refs):
     """Close the listed tabs one after another without a model call. Stop at the first one that cannot be confirmed."""
     import __main__ as host,win32gui
@@ -8925,6 +8926,8 @@ def ui_action(key,a,req):
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
+        if sum(r["role"]=="TabItem" for r in rows)>1:
+            result["tabs_hint"]="To close several tabs, make one control_action close call with the first tab in ref and all the other tabs to close in refs."
         if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
             # Date and time parts expose no fill action, but accept typed digits like a person would enter them.
             result["input_hint"]="A Spinner without actions is one part of a date or time field. Do not open its picker. Use surface_observe, click the first part with surface_input, type its two digits with operation text, then observe: focus may already have moved to the next part. Type the next part the same way and check the shown value."
@@ -10139,8 +10142,10 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
         guard_launch_target(req,target[0],target[4])
         operation=a.get("operation","maximize" if a.get("maximize") else "show")
         diagnostic("window_presentation_dispatch",stage="intent",operation=operation)
-        command={"minimize":win32con.SW_MINIMIZE,"maximize":win32con.SW_MAXIMIZE,
+        command={"minimize":win32con.SW_MINIMIZE,"maximize":win32con.SW_MAXIMIZE,"unmaximize":win32con.SW_RESTORE,
                  "restore":win32con.SW_RESTORE,"show":win32con.SW_SHOW}[operation]
+        # restore brings a minimized window back. On a window already on screen it must not shrink it.
+        if operation=="restore" and not win32gui.IsIconic(target[0]):command=win32con.SW_SHOW
         previous=native_invocation("window",win32gui.ShowWindow,target[0],command)
         diagnostic("window_presentation_dispatch",stage="returned",previous_visible=bool(previous) if previous is not None else None)
         receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=True)
