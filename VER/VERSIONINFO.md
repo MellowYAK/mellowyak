@@ -1124,3 +1124,21 @@ Window listings expose offsets and continuation metadata. Bounded model
 observations preserve complete rows and update the continuation offset.
 Physical verification remains pending.
 
+
+## Alpha.173 M1-B physical verification — 2026-12-23
+
+Build 5e25d0f restored the original test-owned Process Explorer window through
+Hey Yak. The original process had no main window handle before restoration and
+the same handle was visible afterward. Executable SHA256
+654E22A4AFE70782D6912DC0FADDC22938E66F984B74F303CAA2B3ED5B2F1D5A.
+
+The isolated Exit attempt showed that activating Yak dismissed the manually
+opened File menu before submission. No Exit authorization or native Exit
+dispatch occurred. The subsequent focus request was cancelled. The original
+process remained running. Autonomous application exit remains unaccepted.
+
+On a9b5b12 the mouse invocation and verified receipt belonged to File expansion
+only. Exit authorization was rejected before native dispatch. Its exact identity
+check remains unknown. 5cdd21f added safe identity diagnostics, but the next
+run reached a different hidden-scope precondition. 5e25d0f corrected
+presentation-only handling of a bound hidden window. Supervisor review pending.
