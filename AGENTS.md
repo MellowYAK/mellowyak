@@ -14,6 +14,7 @@ Codex is pre-authorized to perform every step below in sequence, autonomously:
 - Write, edit, commit, and push code that advances the objective.
 - Build, compile, package, push, and deploy to the host.
 - Physically test the built product on the host by operating the built Yak UI: run the sequence, execute the scenario, observe the outcome, report.
+- Test physically only, on the real built product. Do not run unnecessary tests, dry runs, synthetic or simulated tests, or similar substitutes. The compiler's own build checks remain.
 - Operate the built UI on the owner's behalf, including its consent dialogues, review actions, risk-acceptance flows, and other product mechanisms, exercising them per their design.
 - Iterate in build → test → fix → rebuild → retest cycles.
 - Fix defects within the technical framework, rebuild, re-verify.
