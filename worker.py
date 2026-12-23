@@ -431,11 +431,18 @@ def recover_expired_presentation_reference(req,args,recovery):
     recovery["instruction"]="The reference expired before dispatch and fresh read-only evidence confirmed the same approved window and operation. Reassess this evidence and use the fresh reference only if the approved action is still necessary."
 
 
+def presentation_allows_hidden(record):
+    # Presentation can restore an exactly bound hidden window. This does not
+    # authorize hidden control input through resolve_target.
+    state=record.get("presentation_state") or {}
+    return bool(record.get("hidden") or state.get("visible") is False)
+
+
 def resolve_presentation_target(req,hint):
     try:
         target=_resolve_presentation_target(req,hint)
         record=req.get("_observed_windows",{}).get(hint,{}) if isinstance(hint,str) else {}
-        allow_hidden=bool(record.get("hidden"))
+        allow_hidden=presentation_allows_hidden(record)
         if target:presentation_identity(target[4],record.get("title") or target[2],require_association=True,allow_hidden=allow_hidden)
         return target
     except DesktopUnavailable as exc:
@@ -3824,7 +3831,7 @@ def run_tools(req,choice):
                         binding=window.get("binding")
                         try:
                             before=presentation_identity(binding,window.get("title"),require_association=True,
-                                                         allow_hidden=bool(window.get("hidden"))) if binding else None
+                                                         allow_hidden=presentation_allows_hidden(window)) if binding else None
                         except DesktopUnavailable:before=None
                         if not before and not approved_window:req.pop("_window_presentation_recheck",None)
                         req["_approved_window_presentation"]=dict(approved_window,approved_tool=name,
