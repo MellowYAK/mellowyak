@@ -3569,10 +3569,10 @@ def run_tools(req,choice):
                 first_divergence=divergence,
                 ref_in_current_frame=bool(ref and ref in frame.get("control_refs",set())),
                 target_matches_launch=bool(launch and target==launch),image_in_outgoing_payload=bool(frame.get("delivered_frame")))
-        if name=="yak.window_close":
-            try:call["arguments"]=rt.canonical_window_close(call["arguments"],req)
+        if name in ("yak.window_close","yak.window_focus"):
+            try:call["arguments"]=rt.canonical_observed_window(call["arguments"],req)
             except rt.NativeExecutionError:
-                rt.diagnostic("window_close_reference",category="identity_mismatch",dispatch_attempted=False)
+                rt.diagnostic("window_reference",tool=name,category="identity_mismatch",dispatch_attempted=False)
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
         if name=="yak.tool_describe":

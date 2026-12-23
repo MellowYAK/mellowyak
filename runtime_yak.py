@@ -3277,7 +3277,7 @@ NATIVE={
  "app_inventory":("read","Search installed software by display name in Windows uninstall registries.","query limit:i"),
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action.","pid*:i started_us*:i handle:i"),
- "window_focus":("system","Focus an exact window after checking its handle, PID and title.","handle*:i pid*:i title*"),
+ "window_focus":("system","Focus an observed window using its handle and PID. The runtime resolves its title.","handle*:i pid*:i title"),
  "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore.","target* maximize:b operation"),
  "window_close":("destructive","Request graceful close of one observed window. Use the observed handle and PID. The runtime resolves its title. Do not dismiss save dialogs.","handle*:i pid*:i title"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown. Hidden and minimized windows remain present.","handle*:i"),
@@ -7635,7 +7635,7 @@ def ui_action(key,a,req):
     return result
 
 
-def canonical_window_close(args,req):
+def canonical_observed_window(args,req,validate_title=False):
     """Resolve an observed window without relying on model-serialized titles."""
     import __main__ as host,win32gui
     hwnd,pid=args.get("handle"),args.get("pid")
@@ -7649,7 +7649,7 @@ def canonical_window_close(args,req):
         binding=record["binding"]
         host.check_identity(binding)
         title=win32gui.GetWindowText(hwnd)
-        if title==record["title"]:
+        if title==record["title"] and (not validate_title or "title" not in args or args["title"]==title):
             return dict(handle=hwnd,pid=pid,title=title)
     raise NativeActionRejected("identity_mismatch")
 
@@ -10308,8 +10308,8 @@ def canonical_tool_reference(name,catalog):
 
 @measured("mcp")
 def mcp(req,method,params,emit,read):
-    if method=="call" and params.get("name")=="yak.window_close":
-        params=dict(params,arguments=canonical_window_close(params.get("arguments") or {},req))
+    if method=="call" and params.get("name") in ("yak.window_close","yak.window_focus"):
+        params=dict(params,arguments=canonical_observed_window(params.get("arguments") or {},req,validate_title=True))
     if method=="call":
         block_reason=effect_block_reason(params.get("name",""),params.get("arguments") or {},req)
         if block_reason:
