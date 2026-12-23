@@ -1717,13 +1717,16 @@ def desktop_action(req,call):
 
 
 def memory_question(req,answer,acted):
-    """Save what the person said about themselves; True when a private fact still needs their consent and the answer did not ask."""
+    """Save what the person said about themselves. Returns what the answer must add: a consent question, or that a detail was not kept."""
     try:
         rt.index_conversation(req)
-        return rt.update_person_memory(req,acted) and "?" not in answer
+        asked=rt.update_person_memory(req,acted)
     except Exception as exc:
         rt.diagnostic("memory_write_failed",type=type(exc).__name__)
-        return False
+        return "\n"+rt.tr("memory.not_kept") if answer else ""
+    if asked:return "" if "?" in answer else "\n"+rt.tr("memory.ask")
+    # The answer was written before the host checked the proposal, so it may claim a save that did not happen.
+    return "\n"+rt.tr("memory.not_kept") if req.pop("_memory_refused",0) else ""
 
 def tool_turn(req,choice):
     if not rt.agent_tools_allowed(req):
@@ -4020,7 +4023,7 @@ def run_tools(req,choice):
             if background and background not in answer:answer+="\n"+background
             rt.execution_state(req,"agent","completed" if complete or conversational else "clarification",
                                remaining=not (complete or conversational),definitions=True)
-            if memory_question(req,answer,any(not o.get("host_context") for o in observations)):answer+="\n"+rt.tr("memory.ask")
+            answer+=memory_question(req,answer,any(not o.get("host_context") for o in observations))
             if pending_saved:answer+="\n"+rt.tr("verification.help")
             if req.get("_visual_unavailable"):answer+="\n"+rt.tr("visual.unavailable")
             emit("answer",answer,reason="completed" if complete or conversational else "clarification")
@@ -5660,7 +5663,7 @@ You are the conversation model. A separate renderer can create media. Only for a
         if intent=="answer" and isinstance(obj.get("text"),str) and obj["text"].strip():
             if req.get("memory"):
                 rt.remember(req["goal"],obj["text"][:5000],[])
-            emit("answer",obj["text"][:16000]+("\n"+rt.tr("memory.ask") if memory_question(req,obj["text"],False) else ""))
+            emit("answer",obj["text"][:16000]+memory_question(req,obj["text"],False))
             return
         if intent in ("agent","open","operate","focus","desktop","tool","files"):
             req["_route_hint"]="tool"

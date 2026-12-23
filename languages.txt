@@ -271,6 +271,7 @@ lab.split|Optional GPU weights in device order, e.g. 2,1. Leave blank for automa
 lab.invalid|Enter 2–16 whole numbers from 1 to 10000 separated by commas, without spaces.|Введите 2–16 целых чисел от 1 до 10000 через запятую без пробелов.
 memory.removed|Matching records removed: {0}|Удалено записей: {0}
 memory.ask|This is a private matter. Shall I remember it?|Это личное. Запомнить?
+memory.not_kept|A detail from this message was not saved in memory.|Одна деталь из этого сообщения не сохранена в памяти.
 memory.kind.person|About you|О вас
 memory.kind.program|Program|Программа
 memory.kind.method|How to|Способ

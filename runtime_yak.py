@@ -1511,7 +1511,8 @@ def recent_topics(req,c):
 def with_labels(req,envelope):
     """Speaker and conversation labels are part of the result format; as optional fields the model left them out."""
     if not memory_enabled(req) or not envelope.endswith("}"):return envelope
-    return envelope[:-1]+',"speaker":{"name":"who says they are speaking","quote":"their exact words"} or null,"chat":{"title":"3-6 words on the topic","tags":["1-4 tags"],"so_far":"at most 40 words"}}'
+    label='"so_far":"at most 25 words"' if conversation_entry(req)["title"] else '"title":"3-6 words on the topic","tags":["1-4 tags"],"so_far":"at most 25 words"'
+    return envelope[:-1]+',"speaker":{"name":"who says they are speaking","quote":"their exact words"} or null,"chat":{'+label+'}}'
 
 def label_reminder(req):
     if not memory_enabled(req):return ""
@@ -1533,7 +1534,7 @@ def memory_rules(req):
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. Put the name of a speaker who says who they are in "speaker", not in "remember", with the spelling from known_people if listed; person_memory then belongs to someone else, so use the facts under that name in mentioned_people.'
             ' Each person has a separate profile, but people here may ask about each other: answer from mentioned_people, or return recall with that name for more. In a fact marked with person, "my" means that person.'
-            ' Keep conversation_title as the chat title while it fits. "so_far" carries conversation_so_far on: what the person wanted, what was agreed or done and what is still open; it replaces older messages later. Leave secrets, health and other sensitive matters out of title, tags and so_far.'
+            ' Add a new title and tags to chat only when conversation_title is missing or no longer fits. "so_far" carries conversation_so_far on: what the person wanted, what was agreed or done and what is still open; it replaces older messages later. Leave secrets, health and other sensitive matters out of title, tags and so_far.'
             ' speaker is assumed to be whoever spoke last until the message says otherwise.'
             ' For earlier conversations, methods or facts that are not shown return {"recall":"search words"}; it lists titles and tags. Return {"open_conversation":"id"} only when a title is not enough.')
 
@@ -1575,7 +1576,9 @@ def update_person_memory(req,acted=False):
         for item in (proposal.get("remember") or [])[:4]:
             if not isinstance(item,dict):continue
             quote=spoken_quote(item.get("quote"),req.get("goal",""))
-            consent=None if quote else spoken_quote(item.get("quote"),pending)
+            again=" ".join(str(item.get("quote") or "").split()).casefold();waiting=" ".join(str(pending or "").split()).casefold()
+            # The quote may come back longer or shorter; what is kept is the exact part that the person was asked about.
+            consent=pending if not quote and waiting and len(again)>=4 and (waiting in again or again in waiting) else None
             title=" ".join(str(item.get("topic") or "").split())[:60]
             if not (quote or consent) or not title or private_text(quote or consent) or private_text(title):
                 refused+=1
@@ -1601,6 +1604,7 @@ def update_person_memory(req,acted=False):
             forget_memory(c,ident)
             forget_dialogue(c,conv,body,title)
             forgotten+=1
+    req["_memory_refused"]=refused
     diagnostic("memory_update",stored=stored,forgotten=forgotten,refused=refused,asked=ask)
     return ask
 
