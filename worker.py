@@ -3836,6 +3836,7 @@ def run_tools(req,choice):
         choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
             dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
                  **(dict(methods_that_worked_before=earlier) if earlier else {}),
+                 **(dict(ways_that_failed_here=req["_methods_failed"]) if req.get("_methods_failed") else {}),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
                  first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
@@ -3868,6 +3869,7 @@ def run_tools(req,choice):
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
             return
         if earlier:packet["methods_that_worked_before"]=earlier
+        if req.get("_methods_failed"):packet["ways_that_failed_here"]=req["_methods_failed"]
         interface=rt.known_interface(req)
         if interface:packet["known_interface"]=interface
     for index in range(max_steps):
@@ -4423,8 +4425,8 @@ def run_tools(req,choice):
                 batch_group=batch_current=None
                 batch_queue=[]
             rt.diagnostic("repeat_guard",tool=name)
-            if not req.get("_repeat_replanned"):
-                req["_repeat_replanned"]=True
+            if req.get("_repeat_replanned",0)<3:
+                req["_repeat_replanned"]=req.get("_repeat_replanned",0)+1
                 packet=dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,blocked_tool=name)
                 guidance=closure_guidance(closure_checks,observations)
                 try:choice=agent_json(req,follow+" "+(guidance or "The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question."),packet,next_valid)

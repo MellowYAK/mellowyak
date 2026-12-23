@@ -633,8 +633,26 @@ def note_program(req,obs):
         import win32gui,win32process
         if win32gui.IsWindow(handle):
             name=program_key(handle,win32process.GetWindowThreadProcessId(handle)[1])[0]
-            if name!="heyyak.exe":req["_method_program"]=name
+            if name!="heyyak.exe":
+                req["_method_program"]=name
+                import psutil
+                pid=win32process.GetWindowThreadProcessId(handle)[1]
+                PROGRAM_IN_USE[conversation_id(req)]=(handle,pid,psutil.Process(pid).create_time(),name,time.time())
+                while len(PROGRAM_IN_USE)>20:PROGRAM_IN_USE.pop(next(iter(PROGRAM_IN_USE)))
     except Exception:pass
+
+# The last window worked in, per conversation. Kept only while Yak runs.
+PROGRAM_IN_USE={}
+
+def program_in_use(req):
+    """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
+    try:
+        import win32gui,win32process,psutil
+        handle,pid,created,name,stamp=PROGRAM_IN_USE[conversation_id(req)]
+        if time.time()-stamp>7200 or not win32gui.IsWindow(handle) or not win32gui.IsWindowVisible(handle):return None
+        if win32process.GetWindowThreadProcessId(handle)[1]!=pid or psutil.Process(pid).create_time()!=created:return None
+        return dict(program=name,title=win32gui.GetWindowText(handle)[:120],window_handle=handle,minimized=bool(win32gui.IsIconic(handle)))
+    except Exception:return None
 
 INTERFACE_ROLES={"MenuItem","Button","SplitButton","CheckBox","RadioButton","ComboBox","TabItem"}
 
@@ -756,6 +774,10 @@ def known_interface(req):
             with db() as c:done=c.execute("SELECT program,title FROM memory WHERE kind='method' AND status='active' AND program!=''").fetchall()
             best=max(((len(recall_keys(t)&goal),p) for p,t in done),default=(0,""))
             if best[0]>=3:named=[r for r in rows if r[1]==best[1]]
+        if not named and len(req.get("goal","").split())<=8:
+            # A short request without a program name continues in the window that is in use.
+            current=program_in_use(req)
+            if current:named=[r for r in rows if r[1]==current["program"]]
         rows=named
         if rows:req["_program_hint"]=rows[0][1]
     result=None
@@ -782,12 +804,20 @@ def known_methods(req):
         rows=find(program) if program else []
         general=not rows
         if general:rows=find("")
-        words=method_words(req.get("goal",""))
+        words=method_words(req.get("goal",""));keys=recall_keys(req.get("goal",""))
         rows=sorted(rows,key=lambda r:len(words&method_words(r[1])),reverse=True)[:4]
+        # A way learned in another program may fit a similar task here. A failure there or here never rules it out elsewhere.
+        others=[(len(keys&recall_keys(t)),p,t,b,ok) for p,t,b,ok in c.execute(
+            "SELECT program,title,body,ok FROM memory WHERE kind='method' AND status='active' AND program NOT IN ('',?) ORDER BY ok-fail DESC,updated DESC LIMIT 100",(program,))]
+        others=sorted((r for r in others if r[0]>=2),key=lambda r:r[0],reverse=True)[:2] if len(rows)<3 else []
+        failed=[(t,b,n) for t,b,n in c.execute("SELECT title,body,fail FROM memory WHERE kind='method' AND status='failed' AND program=? ORDER BY updated DESC LIMIT 30",(program,))
+                if program and len(keys&recall_keys(t))>=2][:2]
         for row in rows:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),row[0]))
     result=[dict(task=title,program="general" if general else program,steps=json.loads(body)["steps"],worked=ok) for _,title,body,ok in rows]
+    result+=[dict(task=t,learned_in_another_program=p,steps=json.loads(b)["steps"],worked=ok) for _,p,t,b,ok in others]
+    req["_methods_failed"]=[dict(task=t,program=program,steps=json.loads(b)["steps"],times=n) for t,b,n in failed]
     req.setdefault("_methods_given",{}).update({row[0]:json.loads(row[2])["steps"] for row in rows})
-    diagnostic("method_memory",count=len(result),general=general,lookup_ms=int((time.monotonic()-started)*1000))
+    diagnostic("method_memory",count=len(result),general=general,other_programs=len(others),failed=len(failed),lookup_ms=int((time.monotonic()-started)*1000))
     cached[program]=result
     return result
 
@@ -824,8 +854,19 @@ def save_method(req):
 
 def method_failed(req):
     """Count a failure for a remembered way that this unsuccessful task followed; after two, fall back to the earlier way."""
-    done=[s.get("action") for s in method_steps(req.get("_steps_done") or [])]
-    if not done:return
+    steps_done=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
+    done=[s.get("action") for s in steps_done]
+    # A result that was reached but could not be proven says nothing about the way.
+    if not done or req.get("_reported_status")=="complete":return
+    title=method_title(req);program=req.get("_method_program") or ""
+    if memory_enabled(req) and title and program and req.get("_reported_status"):
+        body=json.dumps(dict(steps=steps_done));now=time.time()
+        with db() as c:
+            same=c.execute("SELECT id,status FROM memory WHERE kind='method' AND program=? AND title=?",(program,title)).fetchall()
+            old=next((i for i,s in same if s=="failed"),None)
+            if old:c.execute("UPDATE memory SET fail=fail+1,updated=?,body=? WHERE id=?",(now,body,old))
+            elif not same:c.execute("INSERT INTO memory(kind,program,title,body,status,source,fail,created,updated) VALUES('method',?,?,?,'failed','observed',1,?,?)",(program,title,body,now,now))
+        diagnostic("method_failure_saved",repeated=bool(old))
     with db() as c:
         for ident,steps in (req.get("_methods_given") or {}).items():
             if [s.get("action") for s in steps]!=done[:len(steps)]:continue
@@ -1495,6 +1536,7 @@ def keep_memory_proposal(req,obj):
     if not isinstance(obj,dict):return
     found={k:obj[k] for k in ("remember","forget","ongoing") if isinstance(obj.get(k),list) and obj[k]}
     if isinstance(obj.get("task"),str):req["_method_title"]=obj["task"]
+    if isinstance(obj.get("status"),str):req["_reported_status"]=obj["status"]
     if isinstance(obj.get("chat"),dict):req["_chat_label"]=obj["chat"]
     if isinstance(obj.get("speaker"),dict):req["_speaker_claim"]=obj["speaker"]
     if found:req["_memory_proposal"]=dict(req.get("_memory_proposal") or {},**found)
@@ -1724,6 +1766,8 @@ def memory_rules(req):
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' known_interface lists names that Yak saw earlier in this program and what opens them. Its discovery_ref, when present, opens this program with app_open without app_find. A shortcut in brackets reaches an item in one step with surface_input keys, without opening its menu. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
+            ' program_in_use is the window of the previous request, which the person is still looking at. A request that names no program, such as opening the settings, declining, accepting or pressing something, is about this window and any message shown in it: list or observe it by its window_handle and act there. Ask which program is meant only when nothing in it fits.'
+            ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'
@@ -3203,7 +3247,7 @@ def refresh_control_execution_frame(args,req):
 
 
 def prepare_control_operation(args,req):
-    """Read-only preflight. Focus changes require their own authorized operation."""
+    """Preflight. The window of an authorized control is brought forward when another one covers it; every check below still applies afterwards."""
     import __main__ as host,win32gui
     host.session_gate()
     if operation_authorization_hash("yak.control_action",args,req) is None:
@@ -3215,7 +3259,9 @@ def prepare_control_operation(args,req):
     item,scope,_,row,_,observed_at=record
     host.check_identity(scope,allow_hidden=hidden)
     if not hidden and win32gui.GetForegroundWindow()!=binding[0]:
-        raise NativeExecutionError("foreground_mismatch","input_prepare")
+        try:shown=win32gui.IsWindowEnabled(binding[0]) and present_user_window(binding[0],binding)
+        except (host.DesktopUnavailable,OSError):shown=False
+        if not shown:raise NativeExecutionError("foreground_mismatch","input_prepare")
     frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
     if args.get("frame") and (not frame or frame.get("binding")!=binding
             or time.monotonic()-frame["captured_at"]>120):
@@ -3725,6 +3771,8 @@ def goal_context(req):
         facts=[]
         diagnostic("memory_read_failed",type=type(exc).__name__)
     if facts:packet["person_memory"]=facts
+    current=program_in_use(req)
+    if current:packet["program_in_use"]=current
     if memory_enabled(req):
         try:
             entry=conversation_entry(req)
