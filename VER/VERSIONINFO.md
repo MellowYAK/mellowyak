@@ -1173,3 +1173,18 @@ unconsumed and expired at task end. The original Process Explorer process
 (PID 35532) remained running. No manual target input was performed.
 The new frame_changed recovery was not exercised by this different error.
 Visual Exit and M1 acceptance remain unverified. No second attempt was made.
+
+## M1-B — 8a050c6 visual reference contract verification
+
+Built 8a050c6. HeyYak.exe SHA256
+549FE58F669C3FCE6F23C9581A9EF6E72534597009B222FA38511317E990CD27.
+The tool contract now distinguishes direct frame coordinates from issued
+visual target tokens. Unknown tokens are rejected with non-start evidence
+and routed to fresh scoped observation.
+
+One physical attempt took 134.063 seconds and eight model calls. The model
+proposed a direct vision_image click without visual_ref. The proposed point
+(18,14) was on the title bar in the independently observed Process Explorer
+window, outside the File menu. The operator cancelled before click dispatch.
+Process 35532 remained running. No target input was performed manually.
+The unknown-reference recovery was not exercised. Exit remains unverified.
