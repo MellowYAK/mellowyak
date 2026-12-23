@@ -785,13 +785,14 @@ sealed partial class Yak : Window {
     async void StopWithReason(Mood next,string message) {
         if(cooperativeStopping)return;
         HostLog("stop");
+        bool wasListening=microphoneCancel!=null && child==null;
         coreReady=false;
         RetireWarmCore();
         wakeWord.IsChecked=false;StopWake();
         CancelSetupJob();
         if(managedStarting)StopManaged();
         Silence();
-        if(loading) UnloadNative(); ++voiceId; openingMic=false;if(microphoneCancel!=null)microphoneCancel.Cancel();
+        if(loading) UnloadNative(); ++voiceId; openingMic=false;if(microphoneCancel!=null){microphoneCancel.Cancel();microphoneCancel=null;}
         var rec=speech; speech=null;
         if(rec!=null) Task.Run(delegate { try { rec.RecognizeAsyncCancel(); rec.Dispose(); } catch {} });
         var stopping=child;
@@ -802,7 +803,12 @@ sealed partial class Yak : Window {
             finally { if(!timeoutPending)cooperativeStopping=false; }
         }
         // A same-run terminal already presented is authoritative over a timeout.
-        if(authoritativeTerminal)return;
+        if(authoritativeTerminal){
+            // The earlier task is already finished, but a recording that was just cancelled must
+            // release the listening state, or the microphone and the text box stay locked.
+            if(wasListening && child==null){HostLog("audio_cancelled");State(Mood.Rest,message);}
+            return;
+        }
         Finish(next,message);
     }
     void Finish(Mood next,string message) {

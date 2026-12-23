@@ -467,6 +467,14 @@ sealed partial class Yak {
         try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
     }
     void ExportConversation(){ExportReport(false);}
+    void ShowTaskTiming(){
+        try{
+            var folder=Path.Combine(home,"Logs","Private");string latest=null;
+            if(Directory.Exists(folder))foreach(var file in Directory.GetFiles(folder,"Task-*.txt"))if(latest==null || String.CompareOrdinal(file,latest)>0)latest=file;
+            if(latest==null){status.Text=L("timing.none");return;}
+            System.Diagnostics.Process.Start("notepad.exe","\""+latest+"\"");
+        }catch(Exception){status.Text=L("timing.none");}
+    }
     async void ShowUsage(){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
         showingSetup=true;
@@ -751,6 +759,7 @@ sealed partial class Yak {
         Add(settings,L("diag.support"),delegate {ExportReport(true);});
         Add(settings,L("diag.export"),ExportConversation);
         Add(settings,L("chat.usage_title"),ShowUsage);
+        Add(settings,L("timing.open"),ShowTaskTiming);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});
         Add(vault,L("chat.remove"),delegate {Vault(true);});
@@ -785,6 +794,7 @@ sealed partial class Yak {
         MenuAction(menu,"diag.support",delegate {ExportReport(true);});
         MenuAction(menu,"diag.export",ExportConversation);
         MenuAction(menu,"chat.usage_title",ShowUsage);
+        MenuAction(menu,"timing.open",ShowTaskTiming);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
         MenuAction(menu,"chat.capture",delegate {Open();ShowTools(true);targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
         MenuAction(menu,"chat.tasks",delegate {Open();ShowTools(true);planPanel.IsExpanded=true;planPanel.BringIntoView();});

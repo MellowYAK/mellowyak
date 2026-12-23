@@ -20,7 +20,7 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.192
+# Hey Yak · Windows companion · 0.1.0-alpha.193
 
 The direct visual profile checks proposed completion against a fresh scoped
 observation and accessible readback when available. Visual assessments remain
@@ -1214,6 +1214,10 @@ When a model writes a tool action as text, the exact function name offered in th
 ## Alpha.176 read-only capture recovery keeps focus
 
 When a window cannot be captured because another window is in front, the recovery now reads its structured state and returns to planning without automatically changing window focus. Recovery after a rejected input, launch identity checks, authorization, cancellation and the limit on repeated failures are unchanged. Physical verification remains pending.
+
+## Alpha.193 task timing and reliable Stop while listening
+
+Every task that uses tools reports its total time, its slowest step and the thinking, looking, acting and transition time of each action. Model calls also show the answering server, the wait for the first token, cached input and hidden thinking, and Yak asks OpenRouter to prefer the server with the lowest current latency. With detailed diagnostics enabled, a private local report also shows what was sent to the model, what it answered and where the task was delayed. "Last task timing report" opens it. Yak no longer offers an identical capture immediately after taking one. A mouse movement by the person before Yak presses a button no longer ends the task with an unknown result, and a window that closed in the meantime leads to a fresh window list. Yak is directed to open websites in a new tab of an open browser, or in a new browser window when none is open. Stop now releases a recording that starts after a finished task, and steady background noise is less likely to keep a recording open. Physical verification remains pending.
 
 ## Alpha.192 continue through choosers and time fields
 

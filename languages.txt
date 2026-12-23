@@ -366,6 +366,21 @@ chat.usage_partial|{0} (missing {1} reports)|{0} (нет данных для {1}
 chat.usage_totals|Calls {0} · input {1} · output {2} · cost {3}|Запросы {0} · вход {1} · выход {2} · стоимость {3}
 chat.usage_conversation|This conversation · {0}|Этот диалог · {0}
 chat.usage_all|All conversations · {0}|Все диалоги · {0}
+timing.total|Time {0} s · thinking {1} · looking {2} · acting {3} · between steps {4}|Время {0} с · обдумывание {1} · осмотр {2} · действия {3} · переходы {4}
+timing.step|{0}. {1}: {2} s (thinking {3} · looking {4} · acting {5} · between {6})|{0}. {1}: {2} с (обдумывание {3} · осмотр {4} · действие {5} · переходы {6})
+timing.more|{0} more steps: {1} s|Ещё шагов: {0}, {1} с
+timing.finish|Final check and answer|Итоговая проверка и ответ
+timing.bottleneck|Slowest step: {0}, {1} s ({2}% of the task) · repeated model calls {3}|Самый долгий шаг: {0}, {1} с ({2}% задачи) · повторных обращений к модели {3}
+timing.sent|Sent to the model|Отправлено модели
+timing.decided|The model answered|Ответ модели
+timing.did|Action|Действие
+timing.result|Result|Результат
+timing.stalled|Delay or obstacle|Задержка или препятствие
+timing.server|Model server: {0} calls · waiting for the first token {1} s in total, typically {2} s, longest {3} s ({4}) · server changes {5} · input from cache {6}% · hidden thinking tokens {7}|Сервер модели: обращений {0} · ожидание первого токена всего {1} с, обычно {2} с, максимум {3} с ({4}) · смен сервера {5} · ввод из кэша {6}% · токенов скрытых рассуждений {7}
+timing.server_call|{0} · first token after {1} s · input tokens {2}, cached {3} · output {4}, hidden thinking {5}|{0} · первый токен через {1} с · токенов на входе {2}, из кэша {3} · на выходе {4}, скрытые рассуждения {5}
+timing.server_title|Model server|Сервер модели
+timing.open|Last task timing report|Отчёт о времени последней задачи
+timing.none|There is no task timing report yet.|Отчёта о времени задачи пока нет.
 chat.usage_title|Token and cost usage|Использование токенов и стоимость
 chat.usage_notice|Totals cover recorded provider reports. Missing values are shown separately.|Итоги основаны на сохранённых отчётах провайдера. Отсутствующие данные указаны отдельно.
 chat.wake|Listen for “Hey Yak” this session|Слушать «Hey Yak» в этом сеансе

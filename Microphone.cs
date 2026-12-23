@@ -60,7 +60,7 @@ static class MicrophoneCapture {
                 if(waveInStart(input)!=0)throw new IOException("microphone_start");
                 if(started!=null)started();
                 var end=DateTime.UtcNow.AddMilliseconds(milliseconds);
-                bool heard=false;DateTime lastVoice=DateTime.UtcNow;
+                bool heard=false;double loudest=0;DateTime lastVoice=DateTime.UtcNow;
                 while(DateTime.UtcNow<end && !cancel.IsCancellationRequested){
                     signal.WaitOne(80);
                     for(int i=0;i<buffers.Length;i++){
@@ -73,7 +73,9 @@ static class MicrophoneCapture {
                             for(int p=0;p<count;p+=2){int sample=(short)(block[p]|block[p+1]<<8);sample=(int)Math.Max(-32768,Math.Min(32767,sample*gain));sum+=sample*sample;block[p]=(byte)sample;block[p+1]=(byte)(sample>>8);}
                             double rms=Math.Sqrt(sum/(count/2));
                             samples.Write(block,0,count);if(level!=null)level(Math.Min(1,rms/12000));
-                            if(rms>450){heard=true;lastVoice=DateTime.UtcNow;}
+                            // Steady background noise is quieter than the voice and must not keep the recording open.
+                            loudest=Math.Max(loudest,rms);
+                            if(rms>Math.Max(450,loudest*0.12)){heard=true;lastVoice=DateTime.UtcNow;}
                         }
                         waveInUnprepareHeader(input,buffers[i],size);
                         Marshal.StructureToPtr(new Header {data=data[i],length=3200},buffers[i],false);

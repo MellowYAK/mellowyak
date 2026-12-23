@@ -403,6 +403,7 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
     if operation_category=="unknown":operation=None
     last_successful_tool=(last_successful_tool if isinstance(last_successful_tool,str)
         and last_successful_tool.startswith("yak.") and last_successful_tool[4:] in NATIVE else None)
+    step_mark("tool_failed")
     diagnostic("native_failure",tool=name if name.startswith("yak.") and name[4:] in NATIVE else "external",
                stage=exc.stage if isinstance(exc,NativeExecutionError) else stage,category=category,
                type=type(exc).__name__,identifier_type=kind,operation=operation,
@@ -663,8 +664,16 @@ def safe_record(value,secret=""):
 _log_day=None
 _log_start=time.monotonic()
 
+_steps=None
+_STALL_EVENTS=set()
+
 def diagnostic(event,_detail=None,**fields):
     # Public worker records contain metadata only. Private traces are isolated below.
+    if _steps is not None:
+        try:
+            if event in ("model_served","stream_first_event","usage"):step_server(event,fields)
+            elif event in _STALL_EVENTS or event=="native_failure":step_story(event,fields)
+        except Exception:pass
     global _log_day
     try:
         import datetime,sys,traceback
@@ -719,7 +728,172 @@ def record_developer_mode_startup():
 
 record_developer_mode_startup()
 
+_LOOK_TOOLS=("observe","_list","list_","_status","_find","_inspect","snapshot","path_info","file_read")
+
+def step_start():
+    """Begin the timeline of one task: thinking, looking, acting and the gaps between them."""
+    global _steps
+    _steps=dict(start=time.monotonic(),model=None,tool=None,rows=[],think=0.0,calls=0,last=time.monotonic(),repeats=0,story=[],server=[],current={})
+
+_STALL_EVENTS={"completion_rejected","repeat_guard","native_recovery","reference_recovery","verification_target_mismatch",
+               "dialog_closed_after_choice","pointer_interrupted","window_closed_after_input","launch_target_mismatch","observed_exit_reported"}
+
+def step_server(event,fields):
+    """Collect what the model server did for each call: who answered, the wait for the first token and the token counts."""
+    call=_steps["current"]
+    if event=="model_served":call["provider"]=fields.get("upstream_provider") or call.get("provider")
+    elif event=="stream_first_event":call["first"]=fields.get("elapsed_ms_call")
+    elif event=="usage":
+        call.update({k:fields.get(k) or 0 for k in ("input_tokens","cached_tokens","output_tokens","reasoning_tokens")})
+        call.setdefault("provider",None)
+        _steps["server"].append(call);_steps["current"]={}
+        if trace_context and trace_context[2] and len(_steps["story"])<600:
+            _steps["story"].append((time.monotonic()-_steps["start"],"server",step_server_text(call)))
+
+def step_server_text(call):
+    return tr("timing.server_call",call.get("provider") or "?","%.1f"%((call.get("first") or 0)/1000),
+              call["input_tokens"],call["cached_tokens"],call["output_tokens"],call["reasoning_tokens"])
+
+def step_server_summary(calls):
+    if not calls:return ""
+    waits=sorted(c["first"] for c in calls if type(c.get("first")) is int)
+    sent=sum(c["input_tokens"] for c in calls)
+    slow=max(calls,key=lambda c:c.get("first") or 0)
+    return tr("timing.server",len(calls),"%.1f"%(sum(waits)/1000),"%.1f"%(waits[len(waits)//2]/1000 if waits else 0),
+              "%.1f"%((slow.get("first") or 0)/1000),slow.get("provider") or "?",
+              sum(a.get("provider")!=b.get("provider") for a,b in zip(calls,calls[1:])),
+              int(100*sum(c["cached_tokens"] for c in calls)/max(1,sent)),sum(c["reasoning_tokens"] for c in calls))
+
+def step_story(kind,payload):
+    """Keep what was sent, what the model decided and why a task stalled. Written only to the private report."""
+    if _steps is None or len(_steps["story"])>=600:return
+    if not trace_context or not trace_context[2]:return
+    clean=lambda value,limit:(lambda text:text if len(text)<=limit else text[:limit]+" ...")(
+        value if isinstance(value,str) else json.dumps(value,ensure_ascii=False,default=str))
+    payload=safe_record(payload,trace_context[3])
+    text=""
+    if kind=="model_request":
+        body=payload.get("body") if isinstance(payload,dict) else None
+        messages=body.get("messages") if isinstance(body,dict) else None
+        if isinstance(messages,list) and messages:
+            parts=[]
+            for message in messages:
+                content=message.get("content") if isinstance(message,dict) else None
+                if isinstance(content,list):
+                    content=" ".join(p["text"] if isinstance(p,dict) and isinstance(p.get("text"),str) else "[image]" for p in content)
+                parts.append((message.get("role","") if isinstance(message,dict) else "",content if isinstance(content,str) else ""))
+            system=next((content for role,content in parts if role=="system"),"")
+            if system and system!=_steps.get("system"):
+                _steps["system"]=system
+                text="[system] "+clean(system,12000)+"\n"
+            user=next((content for role,content in reversed(parts) if role=="user"),"")
+            text+="[%d messages, %d characters] "%(len(parts),sum(len(c) for _,c in parts))+clean(user,6000)
+    elif kind=="model_response":
+        text=clean(payload.get("stream_text") or "",4000) if isinstance(payload,dict) else ""
+    elif kind=="tool_call":text=payload.get("name","")+" "+clean(payload.get("arguments") or {},1500)
+    elif kind=="tool_result":text=clean(payload.get("result"),1500)
+    else:text=clean(payload,1000)
+    _steps["story"].append((time.monotonic()-_steps["start"],kind,text))
+
+def step_report(lines):
+    """Write one readable file per task beside the private log."""
+    import datetime
+    folder=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"Private"
+    folder.mkdir(parents=True,exist_ok=True)
+    for old in folder.glob("Task-*.txt"):
+        try:
+            if old.stat().st_mtime<time.time()-14*86400:old.unlink()
+        except OSError:pass
+    names={"model_request":"timing.sent","model_response":"timing.decided","tool_call":"timing.did","tool_result":"timing.result","server":"timing.server_title"}
+    out=list(lines)+[""]
+    for at,kind,text in _steps_story:
+        if text:out+=["[%.1f] %s"%(at,tr(names[kind]) if kind in names else tr("timing.stalled")+": "+kind),text,""]
+    (folder/("Task-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")).write_text("\n".join(out),encoding="utf-8-sig")
+
+_steps_story=[]
+
+def step_mark(kind,tool=None,operation=None):
+    if _steps is None:return
+    now=time.monotonic();s=_steps
+    def close(failed):
+        row=s["tool"];s["tool"]=None
+        row.update(run=now-row.pop("at"),failed=failed)
+        s["last"]=now
+        diagnostic("step_timing",step=len(s["rows"]),tool=row["tool"],operation=row["operation"],look=row["look"],failed=failed,
+                   **{k+"_ms":int(row[k]*1000) for k in ("think","gap","run")},model_calls=row["calls"])
+    if kind=="model_request":
+        # A request that ended without a response still cost the user this time.
+        if s["model"] is not None:s["think"]+=now-s["model"];s["calls"]+=1
+        s["model"]=now
+    elif kind in ("model_response","model_failed"):
+        if s["model"] is not None:
+            s["think"]+=now-s["model"];s["model"]=None;s["calls"]+=1
+    elif kind=="tool_call":
+        if s["tool"]:close(True)
+        row=dict(tool=tool or "external",operation=operation,label="",look=any(part in (tool or "") for part in _LOOK_TOOLS),
+                 think=s["think"],gap=max(0.0,now-s["last"]-s["think"]),calls=s["calls"],at=now)
+        s["repeats"]+=max(0,s["calls"]-1)
+        s["rows"].append(row);s.update(tool=row,think=0.0,calls=0)
+    elif kind in ("tool_result","tool_failed") and s["tool"]:close(kind=="tool_failed")
+
+def step_label(label):
+    """Name the latest step after the control it used. Labels stay in the answer and the private trace."""
+    if _steps and _steps["rows"] and label:_steps["rows"][-1]["label"]=" ".join(str(label).split())[:48]
+
+def step_summary():
+    """Return readable timing lines. Looking and thinking count toward the action they prepared."""
+    global _steps,_steps_story
+    s,_steps=_steps,None
+    if not s or not s["rows"]:return ""
+    _steps_story=s["story"]
+    now=time.monotonic();rows=s["rows"]
+    if s["tool"]:s["tool"].update(run=now-s["tool"].pop("at"),failed=True);s["last"]=now
+    tail=dict(think=s["think"],gap=max(0.0,now-s["last"]-s["think"]))
+    sums=dict(think=sum(r["think"] for r in rows)+tail["think"],act=sum(r["run"] for r in rows if not r["look"]),
+              look=sum(r["run"] for r in rows if r["look"]),gap=sum(r["gap"] for r in rows)+tail["gap"])
+    groups=[];new=lambda:dict(name="",think=0.0,act=0.0,look=0.0,gap=0.0)
+    group=new()
+    for r in rows:
+        group["think"]+=r["think"];group["gap"]+=r["gap"];group["look" if r["look"] else "act"]+=r["run"]
+        if not r["look"]:
+            tool=r["tool"].replace("yak.","")
+            group["name"]=(r["label"] or tool)+(" ("+r["operation"]+")" if r["operation"] else "")
+            groups.append(group);group=new()
+    group["think"]+=tail["think"];group["gap"]+=tail["gap"]
+    group["name"]=tr("timing.finish");groups.append(group)
+    total=lambda g:g["think"]+g["act"]+g["look"]+g["gap"]
+    f=lambda v:"%.1f"%v
+    calls=sum(r["calls"] for r in rows)+s["calls"]
+    trace("task_timing",dict(total_ms=int((now-s["start"])*1000),model_calls=calls,
+        totals={k:int(v*1000) for k,v in sums.items()},
+        steps=[dict(name=g["name"],**{k:int(g[k]*1000) for k in ("think","look","act","gap")}) for g in groups]))
+    diagnostic("task_timing_total",total_ms=int((now-s["start"])*1000),model_calls=calls,**{k+"_ms":int(v*1000) for k,v in sums.items()})
+    slow=max(groups,key=total)
+    lines=[tr("timing.total",f(now-s["start"]),f(sums["think"]),f(sums["look"]),f(sums["act"]),f(sums["gap"])),
+           tr("timing.bottleneck",slow["name"],f(total(slow)),int(100*total(slow)/max(.001,now-s["start"])),s["repeats"])]
+    server=step_server_summary(s["server"])
+    if server:lines.append(server)
+    head=len(lines)
+    for number,g in enumerate(groups[:20],1):
+        lines.append(tr("timing.step",number,g["name"],f(total(g)),f(g["think"]),f(g["look"]),f(g["act"]),f(g["gap"])))
+    if trace_context and trace_context[2]:
+        try:step_report(lines[:head]+[tr("timing.step",n,g["name"],f(total(g)),f(g["think"]),f(g["look"]),f(g["act"]),f(g["gap"])) for n,g in enumerate(groups,1)])
+        except Exception as exc:diagnostic("step_report_failed",type=type(exc).__name__)
+    _steps_story=[]
+    if len(groups)>20:lines.append(tr("timing.more",len(groups)-20,f(sum(total(g) for g in groups[20:]))))
+    return "\n".join(lines)
+
 def trace(kind,payload,essential=False):
+    if kind in ("model_request","model_response","tool_call","tool_result"):
+        try:
+            details=payload if isinstance(payload,dict) else {}
+            arguments=details.get("arguments") if isinstance(details.get("arguments"),dict) else {}
+            operation=arguments.get("operation")
+            name=details.get("name")
+            step_mark(kind,name if isinstance(name,str) and name.startswith("yak.") else None,
+                      operation if isinstance(operation,str) and operation.replace("_","").isalpha() and len(operation)<24 else None)
+            step_story(kind,details)
+        except Exception:pass
     meta={}
     if isinstance(payload,dict):
         for key in ("kind","status","step","failed","where","type","shareResults","requires_inspection"):
@@ -5529,6 +5703,27 @@ def pointer_move(a,req):
 
 @serialized_input
 def desktop_click(a,req,dispatch_gate=None):
+    """Click once. A hand on the mouse before the press is not an unknown effect: wait briefly and aim again."""
+    import win32gui
+    target=req.get("_desktop_targets",{}).get(a["ref"])
+    state=_invocation_state.get()
+    started=state["started"] if state else False
+    for attempt in range(3):
+        progress={"pressed":False}
+        try:return desktop_click_once(a,req,dispatch_gate,progress)
+        except InterruptedError as exc:
+            check_cancellation()
+            if progress["pressed"]:raise
+            # Only the pointer moved. No button was pressed, so nothing in the application changed.
+            if state:state["started"]=started
+            foreground=bool(target) and win32gui.GetForegroundWindow()==target["binding"][0]
+            diagnostic("pointer_interrupted",attempt=attempt+1,foreground=foreground,pressed=False)
+            if attempt==2 or not foreground:
+                raise NativeExecutionError("frame_changed" if foreground else "foreground_mismatch","input_prepare") from exc
+            time.sleep(.4)
+            req.setdefault("_desktop_targets",{})[a["ref"]]=target
+
+def desktop_click_once(a,req,dispatch_gate,progress):
     require_physical_mode(req)
     import __main__ as host,win32api,win32gui,ctypes
     from ctypes import wintypes as w
@@ -5563,6 +5758,7 @@ def desktop_click(a,req,dispatch_gate=None):
     if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0] or any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):
         raise InterruptedError("User or desktop target changed")
     if dispatch_gate:dispatch_gate()
+    progress["pressed"]=True
     send([mouse(down),mouse(up)])
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
@@ -14541,6 +14737,9 @@ def cloud(req,messages,emit=None):
                                                           parameters=entry["schema"]))
                        for wire,entry in planning_tools.items()]
         body.update(tool_choice="auto",parallel_tool_calls=False)
+        # The person waits for every step. Prefer the server that currently starts answering soonest;
+        # the others remain available as fallbacks.
+        body["provider"]={"sort":"latency"}
     schema=req.get("_selected_schema")
     if schema and not emit and action_record is None:
         # One already-selected tool. The provider has no direct execution channel.
