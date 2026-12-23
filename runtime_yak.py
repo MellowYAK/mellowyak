@@ -8291,6 +8291,8 @@ def native_preview(name,a,req):
         if item["started_us"]!=a["started_us"]:
             raise ValueError("PID reused")
         preview["process"]=dict(item,app=process_label(a["pid"]))
+        if key=="application_graceful_exit":
+            preview["preparation"]="activate_original_window_once_if_needed"
     elif key=="service_control":
         import psutil
         service=psutil.win_service_get(a["service"])
@@ -8735,6 +8737,7 @@ def application_graceful_exit(a,req,selector,authorization):
     pid,started=a["pid"],a["started_us"]
     attempts=0
     dispatched=False
+    activation_attempted=False
     def gate():
         check_cancellation()
         host.session_gate()
@@ -8747,7 +8750,7 @@ def application_graceful_exit(a,req,selector,authorization):
     def outcome(reason,verified=False):
         return dict(closed=verified,verified=verified,pid=pid,started_us=started,
                     outcome="application_exited" if verified else reason,
-                    dispatched=dispatched,selection_calls=attempts)
+                    dispatched=dispatched,activation_attempted=activation_attempted,selection_calls=attempts)
     def audit(event,**fields):
         operation_authorization_audit(None,action_id,event,dict(tool="yak.application_graceful_exit",**fields))
     if selector is None or not action_id:return outcome("selector_unavailable")
@@ -8784,6 +8787,35 @@ def application_graceful_exit(a,req,selector,authorization):
         binding=host.read_window_identity(windows[0],require_visible=True)
         if binding[1][0]!=pid:return outcome("identity_mismatch")
         target=bind_observation_window(binding,req)
+        def foreground_identity():
+            hwnd=win32gui.GetForegroundWindow()
+            try:
+                current=host.read_window_identity(hwnd,require_visible=True)
+                return dict(hwnd=hwnd,pid=current[1][0],process_stamp=current[1][1])
+            except Exception:return dict(hwnd=hwnd or 0)
+        gate()
+        host.check_identity(binding)
+        if not win32gui.IsWindowEnabled(binding[0]) or host.modal_blocker(req,binding):
+            return outcome("unexpected_dialog")
+        if win32gui.GetForegroundWindow()!=binding[0]:
+            audit("graceful_exit_activation_started",expected=dict(hwnd=binding[0],pid=pid,process_stamp=binding[1][1]))
+            gate()
+            host.check_identity(binding)
+            if not win32gui.IsWindowEnabled(binding[0]) or host.modal_blocker(req,binding):
+                return outcome("unexpected_dialog")
+            activation_attempted=True
+            focused=False
+            try:
+                focused=present_user_window(binding[0],binding)
+            finally:
+                actual=foreground_identity()
+                invocation=_invocation_state.get() or {}
+                audit("graceful_exit_activation_returned",focused=bool(focused),actual=actual,
+                      native_started=bool(invocation.get("started")))
+            gate()
+            host.check_identity(binding)
+            if not focused or actual.get("hwnd")!=binding[0] or actual.get("pid")!=pid or actual.get("process_stamp")!=binding[1][1]:
+                return outcome("foreground_mismatch")
         def window_gate():
             gate()
             host.check_identity(binding)
@@ -8805,6 +8837,7 @@ def application_graceful_exit(a,req,selector,authorization):
                         if role not in ("Menu","MenuBar"):raise ValueError("role")
                     host.check_identity(popup)
                 except Exception as exc:
+                    audit("graceful_exit_foreground_mismatch",expected=dict(hwnd=binding[0],pid=pid,process_stamp=binding[1][1]),actual=foreground_identity())
                     raise NativeActionRejected("foreground_mismatch") from exc
         for step in range(3):
             window_gate()
