@@ -2908,6 +2908,20 @@ def desktop_progress_evidence(req,observations):
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category",None)
+    if (name=="yak.control_action" and isinstance(error,rt.NativeActionRejected) and
+        category=="stale_control" and getattr(error,"input_not_started",False) is True):
+        target=args.get("target")
+        binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
+        try:
+            if not binding:raise DesktopUnavailable("desktop.identity")
+            check_identity(binding)
+        except DesktopUnavailable:
+            return dict(status="stale_control_unavailable",dispatch_attempted=False,
+                        instruction="The original window could not be confirmed. Do not replay the action.")
+        (req.get("_uia_control_refs") or {}).pop(args.get("ref"),None)
+        return dict(status=category,dispatch_attempted=False,
+            next_observation=dict(name="yak.control_list",arguments={"target":target}),
+            instruction="The original control is unavailable and was not invoked. Observe the original window's controls afresh, select the intended control from that observation, and request a new operation. Do not replay the old reference.")
     if category=="window_close_ineffective":
         target=restored_exit_target(req,handle=args.get("handle"),pid=args.get("pid"))
         return dict(status=category,dispatch_attempted=False,
@@ -3918,7 +3932,7 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
@@ -4428,6 +4442,17 @@ def run_tools(req,choice):
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
             key=(name,alternative["name"],recovery["status"],alternative.get("arguments",{}).get("target"))
+            if recovery["status"]=="stale_control":
+                target=alternative["arguments"].get("target")
+                binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
+                key=("stale_control",repr(binding))
+                if key in recovery_attempts:
+                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    return
+                fresh_fingerprint=hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest()
+                read_history.discard(fresh_fingerprint)
+                read_cache.pop(fresh_fingerprint,None)
+                if req.get("_last_inspection")==fresh_fingerprint:req.pop("_last_inspection",None)
             if recovery["status"]=="control_scope_hidden":
                 target=alternative.get("arguments",{}).get("target")
                 binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")

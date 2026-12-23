@@ -1711,6 +1711,7 @@ def operation_arguments_hash(name,args):
 
 def operation_authorization_hash(name,args,req=None):
     """Bind control grants to verified identities; retain exact hashes for other tools."""
+    if isinstance(req,dict):req.pop("_stale_control_authorization",None)
     if name!="yak.control_action" or req is None:
         return operation_arguments_hash(name,args)
     diagnostic_stage="entry"
@@ -1743,6 +1744,10 @@ def operation_authorization_hash(name,args,req=None):
         except Exception:
             pass
     def rejected(reason,exc=None):
+        if (isinstance(req,dict) and reason=="automation_id_retrieval_failed" and
+            diagnostic_stage=="fallback_no_fresh_match" and
+            initial_error.get("exception_hresult")==-2147220991):
+            req["_stale_control_authorization"]=(name,args.get("target"),args.get("ref"))
         emit_identity_diagnostic(exc)
         fields=dict(tool=name,reason=reason)
         if exc is not None:
@@ -2004,7 +2009,15 @@ def pending_operation_authorization(name,args,task=None,session=None,req=None):
 def create_operation_authorization(effect_id,name,args,operator,task,session,effect_set,ttl=600,req=None):
     """Record a single-use authorization bound to task, session, exact parameters and the reviewed effect set."""
     digest=operation_authorization_hash(name,args,req)
-    if digest is None:raise NativeActionRejected("identity_mismatch")
+    stale=req.pop("_stale_control_authorization",None) if isinstance(req,dict) else None
+    if digest is None:
+        if (name=="yak.control_action" and isinstance(args,dict) and
+            stale==(name,args.get("target"),args.get("ref")) and
+            not (_invocation_state.get() or {}).get("started")):
+            error=NativeActionRejected("stale_control")
+            error.input_not_started=True
+            raise error
+        raise NativeActionRejected("identity_mismatch")
     try:payload=json.dumps(args,ensure_ascii=False,default=str)
     except (TypeError,ValueError):payload=repr(args)
     now=time.time()
