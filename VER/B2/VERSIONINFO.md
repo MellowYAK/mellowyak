@@ -315,3 +315,11 @@ Programs that Windows lets Yak see but not control are now reported as open, app
 Goal: open, detect and close any program. Source base: 4ecb7a4, alpha.185. Files: runtime_yak.py (`protected_windows`, app_open, window_bind, list_windows), worker.py (`normalized_result`, `locate_cited_control`, `launch_only_result`). Physical alpha.185 results, one run each, compared with an independent sampler: Character Map and WinRAR opened and closed, the window list was answered, and Process Explorer opened, was confirmed in the background and exited normally. Failures: closing Process Explorer to the background worked but two correct answers were rejected for their format; Steps Recorder opened through the shell but was not reported, because Windows denies control of it; Audacity opened but the answer wrongly said that its main window was not shown.
 
 Limit: Windows does not let Yak close a program that runs with higher privileges. Next action: in the built alpha.186, repeat the baseline, Audacity, Steps Recorder and WinRAR.
+
+## Alpha.187 final answers without a status field
+
+A final answer that names its evidence and proof but omits the status field is now checked against that evidence instead of being discarded. Physical verification remains pending.
+
+Goal: open, detect and close any program. Source base: c1e69ce, alpha.186. File: worker.py (`normalized_result`). Physical alpha.186 baseline, one run compared with an independent sampler: opening and closing Character Map, opening Process Explorer, confirming it in the background and exiting it normally succeeded; closing its window to the background worked, but two correct answers without a status field were rejected. The other alpha.186 changes were not tested yet.
+
+Next action: in the built alpha.187, repeat Audacity, Steps Recorder, WinRAR and the baseline.

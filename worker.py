@@ -2065,9 +2065,13 @@ def normalized_result(obj):
     """Unwrap equivalent spellings of the final result. Its evidence is still checked in full."""
     inner=obj.get("answer")
     if isinstance(inner,dict) and isinstance(inner.get("text"),str):obj=inner
-    if not isinstance(obj.get("text"),str) or not isinstance(obj.get("evidence"),list):return obj
+    if "text" not in obj and isinstance(obj.get("message"),str):obj=dict(obj,text=obj["message"])
+    if not isinstance(obj.get("text"),str) or not obj["text"].strip() or not isinstance(obj.get("evidence"),list):return obj
     status=obj.get("status")
-    if status is None and obj.get("kind")=="answer":status=obj.get("reason")
+    if status is None:
+        # A missing status is a completion claim only when it names its proof.
+        proof=obj.get("verification")
+        if obj["evidence"] and isinstance(proof,dict) and proof.get("observation"):status="completed"
     return dict(obj,status="complete") if status=="completed" else obj
 
 def locate_cited_control(verification,observations,last_action):
