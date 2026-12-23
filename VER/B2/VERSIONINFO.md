@@ -589,3 +589,11 @@ Physical result of alpha.235: opening Character Map without a model took 2.2 sec
 - Limit: the first request after a start, or after a stopped task, has no waiting worker and therefore no early look.
 
 Physical verification pending.
+
+## Alpha.237 the window in use stays off disk when memory is off
+
+Physical results of alpha.236: opening Character Map without a model took 2.3 seconds. The early look read 15 labels in 47 milliseconds before the request was sent. "Scroll down" had nothing to move and said so after 4.4 seconds. The remaining requests were not sent, because the test tool kept reading an old view of the Yak window. Source base: alpha.236. File: runtime_yak.py.
+
+- The number and program name of the window in use were stored for two hours even with memory switched off. They are now kept only while the worker runs in that case.
+
+Physical verification pending.

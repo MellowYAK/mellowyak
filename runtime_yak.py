@@ -625,6 +625,7 @@ def program_key(hwnd,pid):
     if name=="applicationframehost.exe":name=aumid.split("_")[0].rsplit(".",1)[-1].casefold()
     return name,"app:"+aumid
 
+_windows_in_use={}
 def note_program(req,obs):
     """Remember which program this task works in, from the window that the tool result names."""
     try:
@@ -640,8 +641,12 @@ def note_program(req,obs):
                 if req.get("_window_noted")!=handle and conversation_id(req):
                     req["_window_noted"]=handle
                     # Kept in the store, because the worker starts again after a task that failed. Only numbers and the program name.
-                    with db() as c:
-                        c.execute("INSERT OR REPLACE INTO window_in_use VALUES(?,?,?,?,?,?)",(conversation_id(req),handle,pid,psutil.Process(pid).create_time(),name,time.time()))
+                    row=(conversation_id(req),handle,pid,psutil.Process(pid).create_time(),name,time.time())
+                    _windows_in_use[row[0]]=row[1:]
+                    # With memory switched off it is known only while this worker runs.
+                    if memory_enabled(req):
+                      with db() as c:
+                        c.execute("INSERT OR REPLACE INTO window_in_use VALUES(?,?,?,?,?,?)",row)
                         c.execute("DELETE FROM window_in_use WHERE stamp<?",(time.time()-7200,))
     except Exception as exc:diagnostic("window_in_use_failed",type=type(exc).__name__) if not isinstance(exc,(ValueError,StopIteration,KeyError,TypeError)) else None
 
@@ -952,7 +957,9 @@ def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
     try:
         import win32gui,win32process,psutil
-        with db() as c:row=c.execute("SELECT handle,pid,created,program,stamp FROM window_in_use WHERE conversation=?",(conversation_id(req),)).fetchone()
+        row=_windows_in_use.get(conversation_id(req))
+        if not row and memory_enabled(req):
+            with db() as c:row=c.execute("SELECT handle,pid,created,program,stamp FROM window_in_use WHERE conversation=?",(conversation_id(req),)).fetchone()
         if not row:return None
         handle,pid,created,name,stamp=row
         if time.time()-stamp>7200 or not win32gui.IsWindow(handle) or not win32gui.IsWindowVisible(handle):return None
