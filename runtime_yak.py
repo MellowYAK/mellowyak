@@ -3914,7 +3914,26 @@ def record_occlusion_geometry(hwnd,rect,regions,candidates,req):
                 target_area=width*height,remaining_area=remaining,masked_area=width*height-remaining)
     diagnostic("visual_occlusion",_detail=json.dumps(detail),scope="window",masked_regions=len(regions))
 
-def foreground_capture_regions(hwnd,rect,req):
+def surface_owned_overlays(binding,rect):
+    """Identify visible native windows owned by the observed window."""
+    import __main__ as host,win32gui
+    overlays={}
+    def collect(hwnd,_):
+        try:
+            if hwnd==binding[0] or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):return True
+            l,t,r,b=win32gui.GetWindowRect(hwnd)
+            if max(l,rect[0])>=min(r,rect[2]) or max(t,rect[1])>=min(b,rect[3]):return True
+            candidate=host.window_identity(hwnd)
+            if binding in host.window_owner_chain(candidate):
+                overlays[int(hwnd)]=candidate
+        except Exception:pass
+        return True
+    host.check_identity(binding)
+    win32gui.EnumWindows(collect,None)
+    host.check_identity(binding)
+    return overlays
+
+def foreground_capture_regions(hwnd,rect,req,owned=()):
     # Identify higher windows before reading screen pixels. Their content is never sent.
     import ctypes,win32gui,win32process
     if not win32gui.IsWindow(hwnd) or not window_visible_on_desktop(hwnd) or win32gui.IsIconic(hwnd):
@@ -3949,19 +3968,19 @@ def foreground_capture_regions(hwnd,rect,req):
                 # DWM-cloaked windows and confirmed zero-alpha layered windows have no visible pixels.
                 applied=state["cloaked"] is not True and state["alpha"]!=0
                 candidates.append(dict(hwnd=int(current),rect=[l,t,r,b],intersection=list(clipped),state=state,applied=applied))
-                if applied:regions.append((int(current),clipped))
+                if applied and current not in owned:regions.append((int(current),clipped))
         current=win32gui.GetWindow(current,2)
     raise NativeExecutionError("occlusion","surface")
 
-def scoped_screen_capture(hwnd,rect,req):
+def scoped_screen_capture(hwnd,rect,req,owned=()):
     import __main__ as host,win32gui
     from PIL import ImageGrab,ImageDraw
     if not visual_context_enabled(req) or (req.get("provider") and req.get("shareResults") is not True):
         raise PermissionError("Visual capture is disabled")
-    regions=foreground_capture_regions(hwnd,rect,req)
+    regions=foreground_capture_regions(hwnd,rect,req,owned)
     try:frame=ImageGrab.grab(bbox=rect,all_screens=True).convert("RGB")
     except (OSError,ValueError) as exc:raise NativeExecutionError("capture_backend_unavailable","surface") from exc
-    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or regions!=foreground_capture_regions(hwnd,rect,req):
+    if frame.size!=(rect[2]-rect[0],rect[3]-rect[1]) or regions!=foreground_capture_regions(hwnd,rect,req,owned):
         raise NativeExecutionError("geometry_changed","surface")
     draw=ImageDraw.Draw(frame)
     masked=[]
@@ -4172,6 +4191,7 @@ def surface(a,req,save=False,pixels=False):
     pointer_before=desktop_pointer_state(req)
     topology=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()])
     window_rect,visible_rect=window_capture_bounds(hwnd)
+    owned=surface_owned_overlays(t[4],visible_rect)
     masked=[]
     capture_mode="window"
     regions=[]
@@ -4181,7 +4201,7 @@ def surface(a,req,save=False,pixels=False):
     rect=None
     # Capture only the authorized foreground window. The compositor supplies its
     # pixels independently of desktop overlays. Input still checks the live hit target.
-    if visual_context_enabled(req) and (not req.get("provider") or req.get("shareResults") is True):
+    if not owned and visual_context_enabled(req) and (not req.get("provider") or req.get("shareResults") is True):
         import ctypes,win32gui
         if (win32gui.GetForegroundWindow()==hwnd and window_visible_on_desktop(hwnd)
             and not win32gui.IsIconic(hwnd)):
@@ -4196,7 +4216,7 @@ def surface(a,req,save=False,pixels=False):
                 if rect is not None:capture_mode="windows_graphics_capture"
             except (OSError,AttributeError,ImportError) as exc:
                 diagnostic("visual_capture",scope="window",backend="windows_graphics_capture",failed=True,type=type(exc).__name__)
-    if capture_mode!="windows_graphics_capture":
+    if capture_mode!="windows_graphics_capture" and not owned:
         frame=None
         regions=foreground_capture_regions(hwnd,visible_rect,req)
         if not regions and window_rect==visible_rect and fully_visible:
@@ -4205,12 +4225,14 @@ def surface(a,req,save=False,pixels=False):
         rect=next((r for r in (window_rect,visible_rect) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
     if rect is None or frame is None or not frame.getbbox():
         rect=visible_rect
-        frame,masked=scoped_screen_capture(hwnd,rect,req)
+        frame,masked=scoped_screen_capture(hwnd,rect,req,owned)
         capture_mode="screen_region"
+    if owned!=surface_owned_overlays(t[4],visible_rect):
+        raise NativeExecutionError("geometry_changed","surface")
     diagnostic("visual_capture",scope="window",backend=capture_mode,masked_regions=len(masked),available=True)
     host.check_identity(t[4])
     if (window_rect,visible_rect)!=window_capture_bounds(hwnd) or topology!=sorted([list(r) for _,_,r in win32api.EnumDisplayMonitors()]):raise NativeExecutionError("geometry_changed","surface")
-    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology,masked_regions=masked)
+    info=dict(hwnd=hwnd,pid=t[1],started_us=identity(t[1])["started_us"],rect=list(rect),window_rect=list(window_rect),dpi=ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)),display_topology=topology,masked_regions=masked,owned_overlays=repr(sorted(owned.items())))
     info["frame"]=hashlib.sha256(json.dumps(info,sort_keys=True).encode()+frame.tobytes()).hexdigest()
     pointer=desktop_pointer_state(req)
     cursor=pointer["screen"]
@@ -4237,7 +4259,7 @@ def surface(a,req,save=False,pixels=False):
             except (OSError,ValueError) as exc:raise NativeExecutionError("image_encoding_failed","surface") from exc
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
                                              window_rect=info["window_rect"],displays=topology,dpi=info["dpi"],masked=masked,png=buf.getvalue(),captured_at=time.monotonic(),
-                                             owners=host.window_owner_chain(t[4]))
+                                             owners=host.window_owner_chain(t[4]),owned_overlays=owned)
         info.update(window_title=win32gui.GetWindowText(hwnd)[:200],width=frame.width,height=frame.height,
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
@@ -5352,6 +5374,9 @@ def input_surface(a,req):
     ref=a.get("visual_ref")
     if not ref:
         info,binding,frame=surface(a,req,pixels=True)
+        observed=req.get("_surface_observations",{}).get(a["frame"])
+        if not observed or observed.get("owned_overlays",{})!=surface_owned_overlays(binding,info["rect"]):
+            raise NativeExecutionError("frame_changed","input_prepare")
         if info["frame"]!=a["frame"]:
             observed=req.get("_surface_observations",{}).get(a["frame"])
             if (not observed or observed["binding"]!=binding or observed["rect"]!=info["rect"] or
@@ -5422,7 +5447,13 @@ def physical_input(a,req):
             raise NativeExecutionError("frame_changed","input_prepare")
         if any(l<=x<r and t<=y<b for l,t,r,b in info["capture"].get("masked_regions",[])):
             raise NativeExecutionError("frame_changed","input_prepare")
-        if win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)!=hwnd:raise ValueError("Occluded point")
+        hit=win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)
+        if hit!=hwnd:
+            observed=req.get("_surface_observations",{}).get(a.get("frame"),{})
+            overlay=observed.get("owned_overlays",{}).get(hit)
+            if not overlay:raise ValueError("Occluded point")
+            host.check_identity(overlay)
+            if binding not in host.window_owner_chain(overlay):raise ValueError("Popup ownership changed")
         return pos
     def coordinates(x,y):
         space=a.get("coordinate_space","window")
