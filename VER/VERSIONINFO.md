@@ -1468,3 +1468,7 @@ Goal: closing tabs without a model call between them, in any program that expose
 ## Alpha.200 tab closing no longer locks itself; restore keeps window size
 
 Source base: alpha.199. File: runtime_yak.py. One user-run alpha.199 test failed: the new close closed one tab, its input marker stayed armed so every later tool was blocked, and a restore call shrank a maximized window. close_tabs now runs inside the serialized input lifetime, restore leaves an on-screen window at its size (unmaximize added for an explicit request), and control listings with several tabs point to the multi-tab form. Status: source change; physical verification pending.
+
+## Alpha.201 copy and send again in the chat
+
+Owner request: every chat message can be copied, and a message the person sent can be sent again. Source base: alpha.200. Files: Chat.cs, languages.txt. A user-run alpha.200 request closed five tabs in one action in about 3 s; the task then went on checking other windows. Status of the buttons: source change; physical verification pending.

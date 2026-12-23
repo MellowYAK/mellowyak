@@ -196,12 +196,30 @@ sealed partial class Yak {
             fileLabel.Text=info.Name; windows.SelectedIndex=-1;status.Text=L("chat.attached");
         }catch(Exception){Detach();status.Text=L("chat.badFile");}
     }
-    TextBlock Turn(string name,string text,bool user){
+    void TurnAction(Panel row,string key,bool user,Action action){
+        var b=new Button {Content=L(key),Margin=new Thickness(0,6,6,0),Padding=new Thickness(8,3,8,3),FontSize=12,
+            Background=Brushes.Transparent,Foreground=user?Brushes.White:Ink("#086B67"),BorderThickness=new Thickness(1),BorderBrush=user?Brushes.White:Ink("#086B67")};
+        System.Windows.Automation.AutomationProperties.SetName(b,L(key));
+        b.Click+=delegate {action();};row.Children.Add(b);
+    }
+    TextBlock Turn(string name,string text,bool user,string again=null){
         var line=new TextBlock {Text=DisplayMessage(text),TextWrapping=TextWrapping.Wrap,Foreground=user?Brushes.White:Ink("#173B40")};
         AutoDirection(line);line.FontSize=15;
         var stack=new StackPanel();
         stack.Children.Add(new TextBlock {Text=name,FontWeight=FontWeights.Bold,TextWrapping=TextWrapping.Wrap,Foreground=line.Foreground,Margin=new Thickness(0,0,0,4)});
         stack.Children.Add(line);
+        var actions=new WrapPanel();
+        TurnAction(actions,"chat.copy",user,delegate {
+            try{Clipboard.SetText(line.Text);status.Text=L("chat.copied");}catch(Exception){status.Text=L("chat.failed");}
+        });
+        if(user){
+            string request=again??line.Text;
+            TurnAction(actions,"chat.resend",user,delegate {
+                if(child!=null || speech!=null || openingMic || !send.IsEnabled)return;
+                input.Text=request;Run();
+            });
+        }
+        stack.Children.Add(actions);
         thread.Children.Add(new Border {Child=stack,CornerRadius=new CornerRadius(14),Padding=new Thickness(12,8,12,8),
             Margin=new Thickness(3),MaxWidth=310,HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left,
             Background=user?Ink("#007F77"):Brushes.White});
@@ -284,7 +302,7 @@ sealed partial class Yak {
         beforeChat=WindowSet();
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";bubble.IsOpen=false;
-        Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true);
+        Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
         pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
     }
     void EndChat(string answer){

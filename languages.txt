@@ -352,6 +352,9 @@ chat.chatOnly|Use chat for attachments. Images require OpenAI, Claude or OpenRou
 chat.you|You|Вы
 chat.interrupted|Interrupted · incomplete reply|Прервано · неполный ответ
 chat.new|New chat|Новый чат
+chat.copy|Copy|Копировать
+chat.resend|Send again|Отправить снова
+chat.copied|Copied|Скопировано
 chat.attach|Attach|Файл
 chat.detach|×|×
 chat.files|Text, images and audio|Текст, изображения и аудио
