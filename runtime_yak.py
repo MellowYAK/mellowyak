@@ -7907,16 +7907,22 @@ def native_call(key,a,req):
             except Exception:accessible=False
             receipt.update(state,observation_target=host.bind_presentation_window(target[4],req,target[2],allow_hidden=True),
                            maximized=bool(window_is_maximized(target[0])),visible=visible,accessible=accessible)
-            if (req.get("_observed_windows") or {}).get(a["target"],{}).get("hidden"):
+            windows=req.get("_observed_windows") or {}
+            source=windows.get(a["target"])
+            presentation=windows[receipt["observation_target"]]
+            confirmed=bool(state["visible"] and not state["minimized"])
+            presentation_state={k:state[k] for k in ("minimized","visible","foreground")}
+            presentation["presentation_state"]=presentation_state
+            presentation["hidden"]=not confirmed
+            was_hidden=bool((req.get("_observed_windows") or {}).get(a["target"],{}).get("hidden"))
+            if source:
+                source["hidden"]=not confirmed
+            if was_hidden and confirmed:
                 now=time.monotonic()
-                source=req["_observed_windows"].get(a["target"])
-                if source:
-                    source["hidden"]=False
-                    source["restored_at"]=now
-                    source["exit_pid"]=target[1]
-                presentation=req["_observed_windows"][receipt["observation_target"]]
-                presentation["exit_pid"]=target[1]
+                source["restored_at"]=now
+                source["exit_pid"]=target[1]
                 presentation["restored_at"]=now
+                presentation["exit_pid"]=target[1]
                 req.setdefault("_restored_windows",{})[target[0]]=now
                 try:exit_started=identity(target[1])["started_us"]
                 except Exception:exit_started=None
@@ -7927,6 +7933,7 @@ def native_call(key,a,req):
                 records[target[0]]=dict(pid=target[1],started_us=exit_started,handle=target[0],ineffective=ineffective)
                 receipt["restored_hidden"]=True
                 receipt["frame_required"]="surface_observe"
+            receipt["hidden"]=presentation["hidden"]
             if operation!="minimize" and state["association_verified"]:
                 try:native_invocation("window",win32gui.SetForegroundWindow,target[0])
                 except Exception:pass
