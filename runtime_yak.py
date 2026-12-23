@@ -943,7 +943,7 @@ def instant_command(source,emit,read):
             emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
         if kind=="named":
             wanted=plan["name"].casefold()
-            page=call("control_list",target=target,query=plan["name"],limit=40);mark("look")
+            page=call("control_list",target=target,query=plan["name"],limit=20);mark("look")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
                   and x.get("role") in ("Button","MenuItem","TabItem","SplitButton") and "invoke" in (x.get("actions") or [])]
             if len(same)==1 and page.get("next_offset") is None:
@@ -8478,11 +8478,21 @@ def identity(pid):
     return dict(pid=pid,name=p.name(),started_us=round(p.create_time()*1000000))
 
 
+_file_titles={}
 def process_titles(pid):
     # Return bounded Windows product and description labels for identification only.
+    # Many processes run from the same file, so each file is read once until it changes.
     import psutil
     try:
-        path=str(psutil.Process(pid).exe())
+        path=str(psutil.Process(pid).exe());key=(path,os.stat(path).st_mtime_ns)
+        if key not in _file_titles:
+            if len(_file_titles)>2000:_file_titles.clear()
+            _file_titles[key]=file_titles(path)
+        return _file_titles[key]
+    except (psutil.Error,OSError,ValueError,TypeError):return "",""
+
+def file_titles(path):
+    try:
         from win32api import GetFileVersionInfo
         product=description=""
         try:translations=GetFileVersionInfo(path,r"\VarFileInfo\Translation") or ()
@@ -8499,7 +8509,7 @@ def process_titles(pid):
                 else:description=value
             if product and description:break
         return product,description
-    except (psutil.Error,OSError,ValueError,TypeError):return "",""
+    except (OSError,ValueError,TypeError):return "",""
 
 
 def process_name_match(query,*parts):

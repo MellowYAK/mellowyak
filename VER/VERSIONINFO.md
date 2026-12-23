@@ -1674,3 +1674,12 @@ Physical results of alpha.239, 12 of 12 requests finished: without a model, open
 - A window that the model names by its number or program is replaced by its reference when this task already saw exactly one such window.
 
 Physical verification pending.
+
+## Alpha.241 corrected press command and faster process list
+
+Physical results of alpha.240: closing WinRAR, Character Map and Calculator without a model took 1.0 second each (20 to 36, 6.4 and 13.1 before). Each close was confirmed from the window and from its process, which had ended. "Press 5" and "press Seven" were recognised but asked for more rows than the control list allows, so the model carried them out in 12.4 and 11.2 seconds, correctly. Reading the display through the model took 6.0 seconds. Source base: alpha.240. File: runtime_yak.py.
+
+- The press command stays within the limit of the control list.
+- The product names of program files are read once per file and again only when the file changes. Searching the running programs took 4.3 seconds in the alpha.239 test and about 0.9 in a separate measurement now; most of the rest is spent in Windows on protected processes.
+
+Physical verification pending.
