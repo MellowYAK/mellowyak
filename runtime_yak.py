@@ -7804,6 +7804,18 @@ def hybrid_authorize_surface_input(req,args):
     return _surface_review_pipeline(req,args)
 
 def _surface_review_pipeline(req,args):
+    if policy_read().get(tool_risk("yak.surface_input"))=="deny":
+        raise PermissionError("Capability denied")
+    if developer_mode_operation_eligible(req,"yak.surface_input",args):
+        check_cancellation()
+        token="surface:"+uuid.uuid4().hex
+        operation_authorization_audit(None,token,"developer_mode",
+            {"tool":"yak.surface_input","task":task_id,"session":conversation_id(req),
+             "mutation":True,"effect":token})
+        trace("event",{"kind":"approval_granted","tool":"yak.surface_input","developer_mode":True},True)
+        diagnostic("developer_mode",tool="yak.surface_input",mutation=True,task=task_id)
+        req["_surface_input_approved"]=dict(args)
+        return True
     review=req.get("_surface_review")
     if not (isinstance(review,tuple) and len(review)==2 and callable(review[0]) and callable(review[1])):
         if not (callable(req.get("_surface_emit")) and callable(req.get("_surface_read"))):
@@ -7837,6 +7849,11 @@ def hybrid_authorize_physical(req,grounding):
         raise
     except NativeActionRejected:
         raise
+    except PermissionError:
+        raise
+    except ValueError as exc:
+        if str(exc)=="Approval":raise
+        authorized=False
     except Exception:
         authorized=False
     finally:
