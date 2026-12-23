@@ -1250,3 +1250,7 @@ One explicit graceful-exit request selected the typed operation, consumed author
 ## Alpha.173 Assignment 14C — source accepted
 
 Historical observation projection retains declared semantic evidence without executable references. Structured budget reduction records incomplete coverage and omits observations that cannot fit the allocation. The accepted worker correction distinguishes missing and expired references. Source review approved compilation; physical acceptance remains pending.
+
+## Alpha.173 persistent Developer Mode option
+
+The owner can keep Developer Mode on for all sessions. The scope option is preselected; enabling the mode still requires one explicit confirmation, and a new installation starts with it off. The choice is stored per user in developer-mode.txt and is restored at startup. Clearing the option limits the mode to the current session. Approval eligibility, explicit denials, credential rules, external tools and cancellation are unchanged. Files: Interaction.cs, Companion.cs, languages.txt. Next action: install the build and confirm the mode survives a Yak restart. Physical verification remains pending.

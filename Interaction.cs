@@ -180,6 +180,7 @@ sealed partial class Yak {
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new CheckBox {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
+    readonly CheckBox developerPersist=new CheckBox {Content=L("developer.persist"),Margin=new Thickness(5),IsChecked=true};
     readonly TextBlock developerWarning=new TextBlock {Text=L("developer.warning"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#925216")};
     readonly TextBlock developerIndicator=new TextBlock {Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216")};
     bool appliedDeveloperMode;
@@ -211,25 +212,50 @@ sealed partial class Yak {
     }
     void SyncDeveloperModeIndicator(){
         bool active=developerMode.IsChecked==true;
-        developerIndicator.Text=L("developer.active");
+        developerIndicator.Text=L(developerPersist.IsChecked==true?"developer.active_all":"developer.active");
         developerIndicator.Visibility=active?Visibility.Visible:Visibility.Collapsed;
         UpdateBadge(false);
     }
+    // One owner-controlled record: "1" on for every session, "0" off, "session" not persisted.
+    static string ReadDeveloperMode(){
+        try{var p=DesktopPreferencePath("developer-mode");return System.IO.File.Exists(p)?System.IO.File.ReadAllText(p).Trim():"0";}
+        catch(Exception){return "0";}
+    }
+    bool SaveDeveloperMode(){
+        try{
+            var p=DesktopPreferencePath("developer-mode");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+            System.IO.File.WriteAllText(p,developerPersist.IsChecked!=true?"session":developerMode.IsChecked==true?"1":"0",System.Text.Encoding.ASCII);
+            return true;
+        }catch(Exception){status.Text=L("ui.cannot_save_preferences");return false;}
+    }
+    bool ConfirmDeveloperMode(){
+        return MessageBox.Show(settingsWindow??this,L(developerPersist.IsChecked==true?"developer.confirm_all":"developer.confirm"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes;
+    }
     void DeveloperModeSettings(){
-        developerMode.IsChecked=false;
-        appliedDeveloperMode=false;
+        var stored=ReadDeveloperMode();
+        developerPersist.IsChecked=stored!="session";
+        developerMode.IsChecked=stored=="1";
+        appliedDeveloperMode=developerMode.IsChecked==true;
         alerts.Children.Add(developerIndicator);
         developerMode.Click+=delegate {
             bool requested=developerMode.IsChecked==true;
-            if(requested && MessageBox.Show(settingsWindow??this,L("developer.confirm"),Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
+            if(requested && !ConfirmDeveloperMode()){
                 developerMode.IsChecked=false;
                 requested=false;
             }
             if(requested!=appliedDeveloperMode){
                 appliedDeveloperMode=requested;
+                if(!SaveDeveloperMode() && requested)developerPersist.IsChecked=false;
                 SyncDeveloperModeIndicator();
                 if(child!=null)Stop(); else RetireWarmCore();
             } else SyncDeveloperModeIndicator();
+        };
+        developerPersist.Click+=delegate {
+            // Extending an active session to every session needs its own confirmation.
+            if(developerPersist.IsChecked==true && developerMode.IsChecked==true && !ConfirmDeveloperMode())developerPersist.IsChecked=false;
+            else if(!SaveDeveloperMode())developerPersist.IsChecked=developerPersist.IsChecked!=true;
+            SyncDeveloperModeIndicator();
         };
         SyncDeveloperModeIndicator();
     }
@@ -383,6 +409,7 @@ sealed partial class Yak {
             if(child!=null)Stop();
         };
         settings.Children.Insert(0,developerWarning);
+        settings.Children.Insert(0,developerPersist);
         settings.Children.Insert(0,developerMode);
         DeveloperModeSettings();
         settings.Children.Insert(0,autoApproveActions);

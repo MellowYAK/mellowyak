@@ -365,7 +365,7 @@ sealed partial class Yak : Window {
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
             else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
-            else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions || item==browserMode || item==developerMode || item==developerWarning || (label!=null && label.Text==L("interaction.mode")))displayGroup.Children.Add(item);
+            else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions || item==browserMode || item==developerMode || item==developerPersist || item==developerWarning || (label!=null && label.Text==L("interaction.mode")))displayGroup.Children.Add(item);
             else if(item==askCloud || item==askActions || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
             else if(item==memory || item==useNotes || item is StackPanel && ((StackPanel)item).Children.Contains(memory) || (button!=null && (Object.Equals(button.Content,L("notes.title")) || Object.Equals(button.Content,L("chat.archive")) || Object.Equals(button.Content,L("memory.forget")) || Object.Equals(button.Content,L("diag.export"))))) {
@@ -405,7 +405,7 @@ sealed partial class Yak : Window {
                     var pair=new StackPanel();pair.Children.Add(entry);pair.Children.Add(entries[++e]);cellContent=pair;
                 }
                 var cell=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
-                if(entry!=agentToolsPanel && entry!=desktopInput && entry!=visualContext && entry!=autoApproveActions && entry!=developerMode && entry!=developerWarning)busyLockedSettings.Add(cell);
+                if(entry!=agentToolsPanel && entry!=desktopInput && entry!=visualContext && entry!=autoApproveActions && entry!=developerMode && entry!=developerPersist && entry!=developerWarning)busyLockedSettings.Add(cell);
                 panel.Children.Add(cell);
             }
             content.Children.Add(panel);
