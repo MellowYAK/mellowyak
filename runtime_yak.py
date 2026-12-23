@@ -1713,35 +1713,56 @@ def operation_authorization_hash(name,args,req=None):
     """Bind control grants to verified identities; retain exact hashes for other tools."""
     if name!="yak.control_action" or req is None:
         return operation_arguments_hash(name,args)
-    if not isinstance(args,dict):return None
+    def rejected(reason,exc=None):
+        fields=dict(tool=name,reason=reason)
+        if exc is not None:
+            import traceback
+            frame=traceback.extract_tb(exc.__traceback__)[-1]
+            fields.update(exception_type=type(exc).__name__,source_function=frame.name,
+                          source_file=Path(frame.filename).name,source_line=frame.lineno)
+        diagnostic("control_authorization_identity_rejected",**fields)
+        return None
+    if not isinstance(args,dict):return rejected("observed_record_missing")
+    stage="target_identity_mismatch"
     try:
         import __main__ as host
         target=host.resolve_target(req,args["target"])
         record=(req.get("_uia_control_refs") or {}).get(args["ref"])
-        if not target or not record:return None
+        if not record:return rejected("observed_record_missing")
+        if not target:return rejected("target_identity_mismatch")
         item,scope,binding,row,_,_=record
-        if binding!=target[4]:return None
+        if binding!=target[4]:return rejected("target_identity_mismatch")
         hidden=host.target_is_hidden(req,args["target"])
         host.check_identity(binding,allow_hidden=hidden)
+        stage="scope_unavailable"
         host.check_identity(scope,allow_hidden=hidden)
-        if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):return None
+        stage="scope_ownership_mismatch"
+        if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):return rejected("scope_ownership_mismatch")
+        stage="runtime_id_missing"
         el=item.element_info.element
         rid=tuple(el.GetRuntimeId())
         role,label=row["role"],row["label"]
         ref=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
+        stage="automation_id_mismatch"
         automation_id=(el.CurrentAutomationId or "")[:160]
-        if (not rid or ref!=args["ref"] or el.CurrentName!=label or item.element_info.control_type!=role
-                or automation_id!=(row.get("automationId") or "")):return None
+        if not rid:return rejected("runtime_id_missing")
+        if ref!=args["ref"]:return rejected("runtime_id_mismatch")
+        stage="control_name_mismatch"
+        if el.CurrentName!=label:return rejected("control_name_mismatch")
+        stage="control_role_mismatch"
+        if item.element_info.control_type!=role:return rejected("control_role_mismatch")
+        if automation_id!=(row.get("automationId") or ""):return rejected("automation_id_mismatch")
         frame=args.get("frame")
         if frame:
             observed=(req.get("_surface_observations") or {}).get(frame)
-            if not observed or observed.get("binding")!=binding:return None
+            if not observed:return rejected("frame_binding_missing")
+            if observed.get("binding")!=binding:return rejected("frame_binding_mismatch")
         effect_args={k:v for k,v in args.items() if k not in ("target","ref","frame")}
         payload=("control-intent-v2",name,binding,scope,rid,role,label,automation_id,effect_args)
         encoded=json.dumps(payload,sort_keys=True,ensure_ascii=False,separators=(",",":"),default=str)
         return "v2:"+hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-    except Exception:
-        return None
+    except Exception as exc:
+        return rejected(stage,exc)
 
 
 def operation_authorization_hashes(name,args,req=None):
