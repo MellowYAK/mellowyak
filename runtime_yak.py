@@ -7815,6 +7815,13 @@ def native_preview(name,a,req):
         preview["sources"]=[fingerprint(native_path(p)) for p in a["sources"]]
     elif key=="control_action":
         preview["control"]=ui_action("control_preview",a,req)
+        # A refreshed frame is execution evidence, not a different operation.
+        # Bind the preview to the canonical control identity and all effect
+        # parameters, while the frame is independently checked at preparation.
+        identity_hash=operation_authorization_hash(name,a,req)
+        if identity_hash is None:raise NativeActionRejected("identity_mismatch")
+        preview["arguments"]={k:v for k,v in a.items() if k!="frame"}
+        preview["control_identity"]=identity_hash
     elif key=="window_capture":
         import __main__
         target=__main__.resolve_target(req,a["target"])
@@ -10655,6 +10662,8 @@ def mcp(req,method,params,emit,read):
             try:
                 args=refresh_control_execution_frame(args,req)
                 prepare_control_operation(args,req)
+                if browser_preview is not None and native_preview(name,args,req)!=browser_preview:
+                    raise NativeActionRejected("authorization_changed")
             except NativeExecutionError as exc:
                 exc.input_not_started=True
                 native_failure(exc,name,"input_prepare",args,input_started=False)
