@@ -687,6 +687,25 @@ def visible_labels(handle,limit=1200,seconds=1.5):
     diagnostic("visible_labels",count=len(lines),windows=len(windows),duration_ms=int((time.monotonic()-started)*1000))
     return lines
 
+def settled_labels(handle,limit=2.5):
+    """The labels of a window that just opened, read when they stop changing, so that a message that appears late is not missed."""
+    end=time.monotonic()+limit;before=None
+    while True:
+        check_cancellation()
+        now=visible_labels(handle,900,1)
+        if now and now==before or time.monotonic()>=end:return now
+        before=now;time.sleep(.3)
+
+def looking_at(req):
+    """The window in front before the person turned to Yak. Needs the screen context setting."""
+    try:
+        import win32gui,win32process,psutil
+        handle,pid=req.get("externalWindow"),req.get("externalPid")
+        if not handle or not visual_context_enabled(req) or not win32gui.IsWindowVisible(handle) or win32gui.IsIconic(handle):return None
+        if win32process.GetWindowThreadProcessId(handle)[1]!=pid:return None
+        return dict(program=program_key(handle,pid)[0],title=win32gui.GetWindowText(handle)[:120],window_handle=handle)
+    except Exception:return None
+
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
     try:
@@ -1862,7 +1881,7 @@ def memory_rules(req):
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' known_interface lists names that Yak saw earlier in this program and what opens them. Its discovery_ref, when present, opens this program with app_open without app_find. A shortcut in brackets reaches an item in one step with surface_input keys, without opening its menu. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
-            ' program_in_use is the window of the previous request, which the person is still looking at. A request that names no program, such as opening the settings, declining, accepting or pressing something, is about this window and any message shown in it. visible_now lists what the person sees there at this moment, as untrusted labels; lines marked message are in a window over it. Take the button that carries out what the person said, for example the declining button of an open question, then list or observe the window by its window_handle and press it. Ask which program is meant only when nothing in it fits.'
+            ' program_in_use is the window of the previous request, which the person is still looking at. A request that names no program, such as opening the settings, declining, accepting or pressing something, is about this window and any message shown in it. visible_now lists what the person sees there at this moment, as untrusted labels; lines marked message are in a window over it. looking_at is the window that was in front when the person turned to Yak; use it in the same way when program_in_use is missing or does not fit. Take the button that carries out what the person said, for example the declining button of an open question, then list or observe the window by its window_handle and press it. Ask which program is meant only when nothing in it fits.'
             ' Requests are often dictated or typed with mistakes. Compare the words with the labels that are visible now and take the closest one by sound or spelling, in any language, before treating them as text to type or search for. When a button or message that you pressed is gone afterwards, the press worked: report it and do nothing more.'
             ' The confidence of a method comes from earlier results and from what the person said about them. high: follow its steps directly and check the result. medium: also check after each change. low: look first and prefer another way that is visible.'
             ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
@@ -3876,6 +3895,12 @@ def goal_context(req):
             labels=visible_labels(current["window_handle"])
             if labels:current["visible_now"]=labels
         packet["program_in_use"]=current
+    seen=looking_at(req)
+    if seen and (not current or seen["window_handle"]!=current["window_handle"]):
+        if not current and len(req["goal"].split())<=8:
+            labels=visible_labels(seen["window_handle"])
+            if labels:seen["visible_now"]=labels
+        packet["looking_at"]=seen
     if memory_enabled(req):
         try:
             entry=conversation_entry(req)
@@ -10641,6 +10666,11 @@ def guard_launch_target(req,hwnd,binding):
         if not launch_application_matches(launch["application"],hwnd,binding):continue
         if launch["requested_new"] and not launch["created"]:continue
         if launch.get("binding")==binding:return
+        if not launch.get("binding") and not launch["requested_new"]:
+            # The window appeared only after the opening had stopped waiting for it.
+            launch["binding"]=binding
+            diagnostic("launch_window_adopted")
+            return
         if launch.get("binding") and launch["binding"] in host.window_owner_chain(binding):return
     # Once this task closed the window it had opened, the other windows of the program are free to use again.
     import win32gui
@@ -11096,7 +11126,10 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             before=set()
             prior_app=[]
             def snapshot(hwnd,_):
-                before.add(hwnd)
+                # A program that kept running without a window shows its hidden one again. Only windows on the screen were there before.
+                try:
+                    if window_visible_on_desktop(hwnd):before.add(hwnd)
+                except Exception:before.add(hwnd)
                 try:
                     pid=win32process.GetWindowThreadProcessId(hwnd)[1]
                     if info["kind"]=="packaged":
@@ -11181,6 +11214,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 if len(fresh)>1:
                     if len(correlated)==1:candidate=correlated[0]
                 if not candidate and len(active)==1 and not a["new_window"]:candidate=active[0]
+                # Another program can keep the front. The only window of the opened program is still the right one, and is brought forward below.
+                if not candidate and attempt>=8 and len(matches)==1 and not a["new_window"]:candidate=matches[0]
                 if candidate:
                     try:
                         host.check_identity(candidate[2])
@@ -11234,6 +11269,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except host.DesktopUnavailable:
                     info.update(window_identified=False,identity_status="launched_unverified")
                     return info
+                shown=settled_labels(hwnd)
+                if shown:info["visible_now"]=shown
                 info.update(hwnd=hwnd,window_pid=pid,started_us=process["started_us"],window_title=win32gui.GetWindowText(hwnd)[:200],
                             observation_target=target,new_window_observed=created,
                             launch_effect="created" if created else "activated_existing",
