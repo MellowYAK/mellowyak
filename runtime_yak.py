@@ -357,6 +357,8 @@ def native_invocation(kind,fn,*args,**kwargs):
     if state is not None:
         state.setdefault("dispatch_kinds",set()).add(kind)
         state["started"]=True
+        # Moving the pointer changes nothing in an application.
+        if kind!="mouse":state["effect"]=True
         state["returned"]=False
         state["kind"]=kind
         if first:diagnostic("native_invocation",stage="started",input_kind=kind)
@@ -365,6 +367,35 @@ def native_invocation(kind,fn,*args,**kwargs):
         state["returned"]=True
         if first:diagnostic("native_invocation",stage="returned",input_kind=kind)
     return result
+
+BEFORE_EFFECT_TOOLS=frozenset("yak."+key for key in """
+    app_open app_open_url list_windows window_present window_focus window_status target_window_observe
+    surface_observe surface_input control_list control_action desktop_click pointer_move
+""".split())
+
+def before_effect(exc,name,req):
+    """One rule for every program: a failure before anything was sent is known to have changed nothing."""
+    if name not in BEFORE_EFFECT_TOOLS or req.get("_native_effect_started") is not False:return exc
+    if (isinstance(exc,(PermissionError,McpRejection,NativeActionRejected,AgentToolsDisabled)) or
+            str(exc)=="Approval"):return exc
+    import __main__ as host
+    category=None
+    if isinstance(exc,InterruptedError):
+        # A real stop still stops. Anything else means that the screen or focus moved first.
+        try:check_cancellation()
+        except BaseException:return exc
+        category="frame_changed"
+    elif isinstance(exc,host.DesktopUnavailable):
+        if str(exc)!="desktop.identity":return exc
+        category="target_unavailable"
+    elif not isinstance(exc,(ValueError,OSError)):return exc
+    if category:
+        converted=NativeExecutionError(category,"input_prepare")
+        converted.__cause__=exc
+        exc=converted
+    exc.input_not_started=True
+    diagnostic("before_effect",tool=name,category=getattr(exc,"category","native_error"),dispatch_attempted=False)
+    return exc
 
 def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None,input_started=None):
     # Only fixed categories are exported. Exception messages can contain paths
@@ -736,7 +767,7 @@ def step_start():
     _steps=dict(start=time.monotonic(),model=None,tool=None,rows=[],think=0.0,calls=0,last=time.monotonic(),repeats=0,story=[],server=[],current={})
 
 _STALL_EVENTS={"completion_rejected","repeat_guard","native_recovery","reference_recovery","verification_target_mismatch",
-               "dialog_closed_after_choice","pointer_interrupted","window_closed_after_input","launch_target_mismatch","observed_exit_reported"}
+               "dialog_closed_after_choice","pointer_interrupted","before_effect","window_returned","window_closed_after_input","launch_target_mismatch","observed_exit_reported"}
 
 def step_server(event,fields):
     """Collect what the model server did for each call: who answered, the wait for the first token and the token counts."""
@@ -2204,8 +2235,20 @@ def effect_scope_classified(raw):
     except (ValueError,TypeError,KeyError,OSError):pass
     return False
 
-def blocking_effect_scopes(c):
-    return c.execute("SELECT e.scope FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL").fetchall()
+def blocking_effect_scopes(c,local=False):
+    rows=c.execute("SELECT e.scope,e.task FROM effects e LEFT JOIN risk_acceptances r ON r.effect_id=e.id AND r.revoked_at IS NULL WHERE e.status='unknown' AND r.effect_id IS NULL").fetchall()
+    # A new request comes from the person, so an unknown desktop result of an earlier task
+    # stays recorded as unknown but does not lock the desktop. Files, services, messages
+    # and remote operations keep the full guard, and so does the current task.
+    return [(scope,) for scope,task in rows if not (local and task!=task_id and local_effect_scope(scope))]
+
+def local_effect_scope(scope):
+    try:return json.loads(scope).get("kind") in ("desktop","application","process")
+    except (ValueError,TypeError,AttributeError):return False
+
+def local_desktop_tool(name):
+    return isinstance(name,str) and name.startswith("yak.") and (name[4:] in DESKTOP_AGENT_TOOLS or
+        name in ("yak.process_stop","yak.process_close"))
 
 def effect_block_reason(name,args,req=None):
     # A historical target identity does not establish an effect's scope, so
@@ -2220,7 +2263,7 @@ def effect_block_reason(name,args,req=None):
     # and once consumed the authorization no longer applies.
     if pending_operation_authorization(name,args,task_id,conversation_id(req) if req else None,req):return None
     with db() as c:
-        rows=blocking_effect_scopes(c)
+        rows=blocking_effect_scopes(c,local_desktop_tool(name))
     if not rows or is_observation(name):return None
     if any(not effect_scope_classified(row[0]) for row in rows):return "unclassifiable_legacy_effect"
     scope=effect_scope(name,args,req)
@@ -2731,7 +2774,7 @@ def log_effect(key,action,status,scope=None,authorized=False):
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         if status=="unknown":
-            existing=blocking_effect_scopes(c)
+            existing=blocking_effect_scopes(c,local_effect_scope(scope))
             # An authorized single-use operation is registered even though an
             # unresolved effect exists; every other registration stays guarded.
             if existing and not authorized and not all(disjoint_effect_scope(scope,r[0]) for r in existing):raise RuntimeError()
@@ -4080,7 +4123,7 @@ def policy_write(category,mode):
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch. An open request is state-changing: discovery alone does not launch anything.","name*"),
  "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation; observing or activating a window does not satisfy an open request. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
- "app_open_url":("system","Open an HTTP(S) URL in the explicitly requested installed application using its normal user profile. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
+ "app_open_url":("system","Open a website. Give the full HTTP(S) URL. Set name to default unless the person named a browser: it uses the browser that is open now, in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
@@ -4913,6 +4956,23 @@ def desktop_context(req,host,encode=False):
     return context
 
 def surface(a,req,save=False,pixels=False):
+    """Capture a window. Popups, animations and a moment without focus are normal: look again briefly."""
+    for attempt in range(4):
+        last=attempt==3
+        try:result=surface_once(a,req,save,pixels)
+        except NativeExecutionError as exc:
+            if exc.category!="geometry_changed" or last:raise
+        else:
+            info=result[0]
+            if not save or last or info["focus"] is not None or info["foreground_hwnd"]==info["hwnd"]:return result
+            import win32gui
+            foreground=win32gui.GetForegroundWindow()
+            # Another program is really in front, so waiting would not help.
+            if attempt and foreground and foreground!=info["hwnd"]:return result
+        check_cancellation()
+        time.sleep(.15)
+
+def surface_once(a,req,save=False,pixels=False):
     import __main__ as host,win32gui,win32api,win32process,ctypes
     from PIL import ImageGrab
     host.session_gate()
@@ -9213,9 +9273,53 @@ def native_preview(name,a,req):
     return preview
 
 
+_browser_choice=[0,None]
+
+def registered_browsers():
+    """Browsers registered with Windows on this computer, whatever they are."""
+    import winreg,shlex
+    found=[]
+    for hive in (winreg.HKEY_CURRENT_USER,winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY,winreg.KEY_WOW64_32KEY):
+            try:root=winreg.OpenKey(hive,r"SOFTWARE\Clients\StartMenuInternet",0,winreg.KEY_READ|view)
+            except OSError:continue
+            with root:
+                for i in range(winreg.QueryInfoKey(root)[0]):
+                    try:
+                        command=winreg.QueryValue(root,winreg.EnumKey(root,i)+r"\shell\open\command")
+                        path=Path(shlex.split(command,posix=False)[0].strip('"'))
+                        if path.is_file() and path.name.casefold()!="iexplore.exe" and path not in found:found.append(path)
+                    except (OSError,ValueError,IndexError):continue
+    return found
+
+def default_browser():
+    """The browser window nearest to the front, otherwise the browser that Windows opens links with."""
+    import ctypes,psutil,win32gui,win32process
+    if _browser_choice[1] and time.monotonic()-_browser_choice[0]<30:return _browser_choice[1]
+    known={str(p.resolve()).casefold():p for p in registered_browsers()}
+    selected=None
+    current=win32gui.GetTopWindow(0)
+    for _ in range(1024):
+        if not current or selected:break
+        try:
+            if window_visible_on_desktop(current) and win32gui.GetWindowText(current):
+                selected=known.get(str(Path(psutil.Process(win32process.GetWindowThreadProcessId(current)[1]).exe()).resolve()).casefold())
+        except Exception:pass
+        try:current=win32gui.GetWindow(current,2)
+        except Exception:break
+    if not selected:
+        size=ctypes.c_ulong(2048);buffer=ctypes.create_unicode_buffer(2048)
+        # ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE: respects the choice made in Windows settings.
+        if ctypes.windll.shlwapi.AssocQueryStringW(0x1000,2,"https","open",buffer,ctypes.byref(size))==0 and Path(buffer.value).is_file():
+            selected=Path(buffer.value)
+        elif known:selected=next(iter(known.values()))
+    if not selected:raise NativeExecutionError("target_unavailable","launch_prepare")
+    _browser_choice[:]=[time.monotonic(),selected.resolve()]
+    return _browser_choice[1]
+
 def app_path(a):
     import __main__ as host
-    p=native_path(host.installed(a["name"],a["name"]))
+    p=native_path(default_browser() if a["name"]=="default" else host.installed(a["name"],a["name"]))
     digest=file_digest(p)
     if a.get("sha256",digest)!=digest:
         raise NativeExecutionError("application_changed","launch_prepare")
@@ -9380,6 +9484,7 @@ def authorize_app_name(name,req):
     import re
     goal=str(req.get("goal","")).casefold()
     name=name.casefold().strip()
+    if name=="default":return
     aliases={"chrome":("chrome","כרום","хром"),"msedge":("edge","אדג'","אדג׳","эдж"),"firefox":("firefox","פיירפוקס","файрфокс"),"brave":("brave","ברייב","брейв"),"browser":("yandex","יאנדקס","ינדקס","яндекс")}
     words=aliases.get(name,(name,))
     if not name or not any(re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
@@ -9395,6 +9500,31 @@ def url_title_evidence(url,title):
                     re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",title.casefold()))
     except (ValueError,TypeError):return False
 
+def page_address_evidence(binding,url):
+    """Read the address field of the bound window. It can show the site when the title is in another language."""
+    from urllib.parse import urlsplit
+    from pywinauto.uia_defines import IUIA
+    try:
+        expected=(urlsplit(url).hostname or "").casefold().removeprefix("www.")
+        walker=IUIA().iuia.ControlViewWalker
+        pending=[(IUIA().iuia.ElementFromHandle(binding[0]),0)]
+        for _ in range(400):
+            if not pending:break
+            element,depth=pending.pop(0)
+            kind=element.CurrentControlType
+            if kind==50030:continue # Page contents are not evidence of the address.
+            if kind==50004 and not element.CurrentIsPassword:
+                value=str(element.GetCurrentPropertyValue(30045) or "").strip().casefold()
+                shown=(urlsplit(value if "://" in value else "https://"+value).hostname or "").removeprefix("www.")
+                if expected and "." in shown and (shown==expected or shown.endswith("."+expected) or expected.endswith("."+shown)):return True
+            if depth<12:
+                child=walker.GetFirstChildElement(element)
+                while child and len(pending)<400:
+                    pending.append((child,depth+1))
+                    child=walker.GetNextSiblingElement(child)
+    except Exception as exc:diagnostic("address_evidence",failed=True,type=type(exc).__name__)
+    return False
+
 def open_app_url(a,req):
     import __main__ as host,subprocess,psutil,win32gui,win32process,win32con
     host.session_gate()
@@ -9407,7 +9537,7 @@ def open_app_url(a,req):
     executable=Path(info["path"])
     launches=req.setdefault("_launch_targets",[])
     fields=("kind","path","sha256","aumid")
-    if any(all(l["application"].get(k)==info.get(k) for k in fields) for l in launches) and not a.get("additional_window"):
+    if any(l.get("url")==a["url"] and all(l["application"].get(k)==info.get(k) for k in fields) for l in launches) and not a.get("additional_window"):
         raise NativeActionRejected("launch_already_attempted")
     before={}
     def existing(h,_):
@@ -9431,7 +9561,7 @@ def open_app_url(a,req):
                 url=a["url"],launch_effect="unknown")
     launches.append(launch)
     matches=[];selected=None
-    for _ in range(40):
+    for attempt in range(40):
         host.session_gate()
         matches=[]
         def collect(h,_):
@@ -9451,6 +9581,11 @@ def open_app_url(a,req):
                  m[3]!=before[m[0]][1] and url_title_evidence(a["url"],m[3])]
         if len(fresh)==1 and len(correlated)==1:selected=correlated[0]
         elif not fresh and len(changed)==1 and not launch["requested_new"]:selected=changed[0]
+        elif not fresh and not launch["requested_new"] and attempt>=4:
+            # The page title may be in another language. Use the window whose address shows the site.
+            shown=[m for m in matches if m[0] in before and page_address_evidence(m[2],a["url"])]
+            front=[m for m in shown if m[0]==foreground]
+            if len(front)==1 or len(shown)==1:selected=(front or shown)[0]
         if selected:break
         time.sleep(.2)
     result=dict(dispatched=True,pid=child.pid,application=a["name"],window_identified=bool(selected),
@@ -9463,10 +9598,10 @@ def open_app_url(a,req):
         launch.update(binding=binding,created=created,launch_effect=effect)
         if created:
             native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
-            try:native_invocation("window",win32gui.SetForegroundWindow,hwnd)
-            except Exception:pass
+        if win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,binding)
+        launch["address_match"]=page_address_evidence(binding,a["url"])
         host.check_identity(binding)
-        result.update(hwnd=hwnd,observation_target=bind_observation_window(binding,req),
+        result.update(hwnd=hwnd,address_shows_site=launch["address_match"],observation_target=bind_observation_window(binding,req),
                       window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,
                       new_window_observed=created,launch_effect=effect,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
         remember_desktop(req,executable)
@@ -13087,6 +13222,7 @@ def canonical_tool_reference(name,catalog):
 def mcp(req,method,params,emit,read,exit_selector=None):
     recovery_reason=None
     recovery_effects=None
+    if method=="call":req["_native_effect_started"]=False
     if method=="call" and params.get("name") in ("yak.window_close","yak.window_focus"):
         params=dict(params,arguments=canonical_observed_window(params.get("arguments") or {},req,validate_title=True))
     if method=="call":
@@ -13536,6 +13672,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
         try:
             result=desktop_tool(req,name,args,exit_selector,exit_authorization) if name=="yak.application_graceful_exit" else desktop_tool(req,name,args)
         except Exception as exc:
+            if not invocation.get("effect"):invocation["started"]=False
             if (name=="yak.surface_input" and not invocation["started"] and
                 isinstance(exc,(ValueError,KeyError,TypeError)) and not isinstance(exc,NativeExecutionError)):
                 if mutation:
@@ -13556,8 +13693,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             if isinstance(exc,NativeActionRejected):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
             if (mutation and not invocation["started"] and isinstance(exc,NativeExecutionError)
-                    and exc.stage in ("focus_prepare","launch_prepare","input_prepare")
-                    and not (name=="yak.surface_input" and exc.stage=="input_prepare")):
+                    and (name in BEFORE_EFFECT_TOOLS or exc.stage in ("focus_prepare","launch_prepare","input_prepare"))):
                 # Identity or frame preparation failed before any native invocation
                 # or physical input was attempted.
                 exc.input_not_started=True
@@ -13586,6 +13722,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             raise
         finally:
             if name=="yak.surface_input":req["_physical_input_started"]=invocation["started"]
+            req["_native_effect_started"]=bool(invocation.get("effect"))
             if mutation:
                 try:record_effect_dispatch(token,invocation)
                 except (sqlite3.Error,OSError,ValueError):diagnostic("effect_dispatch_record_unavailable")

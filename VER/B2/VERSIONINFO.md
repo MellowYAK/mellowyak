@@ -371,3 +371,11 @@ Every task that uses tools reports its total time, its slowest step and the thin
 Goal: find the bottleneck of any task from measurements, and never leave a person locked in the listening state. Source base: bd3731d, alpha.192. Files: runtime_yak.py (step_* functions, trace), worker.py (run_tools, dispatch_request), Companion.cs (StopWithReason), Microphone.cs, Chat.cs, languages.txt. Evidence from alpha.191: a form task took 127 s, of which about 71 s was model time, 20 s actions, 19 s captures and 17 s transitions, with 11 repeated model calls. Stop was pressed 22 times during one recording without releasing it. The alpha.192 web test was stopped by the user after its first request, which was rejected because the cited excerpt was not literal text from the observation; that defect remains open.
 
 Next action: wait for the owner before running another Codex test. Then compare the timing of the same form task, test Stop while listening, and correct the rejected page-reading answer.
+
+## Alpha.194 one recovery rule for every program
+
+Yak now treats every failure that happens before anything is sent to a program as a step that did not start: it looks again and continues, in any program. An unknown result of an earlier desktop task stays recorded but no longer locks a new request. Websites open in the browser that is open now, or in the browser that Windows uses for links. The timing summary also appears when a task stops. Physical verification remains pending.
+
+Goal: a person who cannot use a mouse or keyboard is never locked by an earlier task, a moving popup or a lost focus. Source base: 1ffa250, alpha.193. Files: runtime_yak.py (before_effect, blocking_effect_scopes, surface, default_browser, open_app_url), worker.py (run_tools), Companion.cs, languages.txt. Observed alpha.193 failures: a key was refused after a capture without focus, then the task ended when other windows took the focus; a popup changed during a capture before a click, and an unknown result from an older task turned that into a full stop. Unknown results still block file, service and remote operations, and the current task. Nothing is replayed automatically.
+
+Limits: while Yak works, its chat may be behind the program that it controls. Next action: the owner asks for a website, then for a second request after a failed one; compare the timing report.

@@ -649,6 +649,9 @@ diag.filters|Private chat (*.md)¦*.md¦Private diagnostics (*.json)¦*.json|Л�
 diag.saved|Export saved|Экспорт сохранён
 diag.failed|Export failed|Ошибка экспорта
 agent.next|Planning the next action…|Планирую следующее действие…
+agent.cannot_continue|I could not finish this. What got in the way: {0} Nothing was sent in the last step. You can ask me to try again, or tell me another way to do it.|Мне не удалось закончить. Что помешало: {0} На последнем шаге ничего не отправлено. Можно попросить меня попробовать ещё раз или предложить другой способ.
+agent.obstacle_foreground|another window keeps coming to the front.|другое окно постоянно выходит на передний план.
+agent.obstacle_changing|the window keeps changing before I can act.|окно меняется раньше, чем я успеваю действовать.
 agent.no_progress|Stopped: no new evidence or action limit reached. Task not confirmed complete.|Остановлено: нет новых данных или достигнут лимит. Завершение не подтверждено.
 agent.unverified|Action result does not establish that the requested goal was achieved.|Результат действия не подтверждает достижение цели.
 agent.observed_assessment|Observed result, based on the available evidence (may be uncertain).\n{0}|Наблюдаемый результат по доступным данным (возможна неопределённость).\n{0}

@@ -835,7 +835,7 @@ sealed partial class Yak : Window {
         } catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) { message=L("ui.could_not_stop_worker_check_the_target"); next=Mood.Sigh; }
         if(pendingText!=null && (next==Mood.Halt || next==Mood.Sigh)){
-            pendingText.Text=DisplayMessage(message);pendingText=null;feed.ScrollToEnd();
+            pendingText.Text=DisplayMessage(message)+(usage==""?"":Environment.NewLine+usage);pendingText=null;feed.ScrollToEnd();
         }
         if(warmCore==null && workerCancelEvent!=null){workerCancelEvent.Dispose();workerCancelEvent=null;}
         if(!coreReady || (next!=Mood.Happy && next!=Mood.Rest))terminalActive=false;

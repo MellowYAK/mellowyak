@@ -2382,7 +2382,7 @@ def launch_observation_evidence(req,launch,observations,evidence=None):
             readiness=current
             title=data.get("window_title") or data.get("title")
             technical=technical or isinstance(title,str) and bool(title.strip())
-            title_match=title_match or bool(launch.get("url") and rt.url_title_evidence(launch["url"],title))
+            title_match=title_match or bool(launch.get("url") and (launch.get("address_match") or rt.url_title_evidence(launch["url"],title)))
             delivered=row.get("_delivered_visual") or {}
             if (delivered.get("frame")==data.get("frame") and frame.get("binding")==expected
                 and 0<=time.monotonic()-delivered.get("captured_at",0)<=60):
@@ -3632,7 +3632,7 @@ def run_tools(req,choice):
         req["_visual_route"]="primary"
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
-        allowed={"yak."+n for n in ("app_find","app_open","list_windows","target_window_observe",
+        allowed={"yak."+n for n in ("app_find","app_open","app_open_url","list_windows","target_window_observe",
                     "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_stop","window_bind")}
         published_auth={name for name,item in catalog.items()
                         if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
@@ -3640,10 +3640,10 @@ def run_tools(req,choice):
         catalog={name:item for name,item in catalog.items() if name in allowed or name in published_auth}
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
-        core=(("app_find","app_open","list_windows","target_window_observe","window_present",
+        core=(("app_find","app_open","app_open_url","list_windows","target_window_observe","window_present",
                "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_stop","window_bind") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
-              "folder_create","file_create","file_read","app_find","app_open",
+              "folder_create","file_create","file_read","app_find","app_open","app_open_url",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
               "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","process_stop","window_bind","application_graceful_exit"))
         published_remote=[name for name,item in catalog.items()
@@ -3672,7 +3672,7 @@ def run_tools(req,choice):
     if direct:
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
-    follow=persona(req)+rules+""" To open a website, use a browser window that is open now: open a new tab with ctrl+t and enter the address there, so the person's existing pages stay intact. If no browser window is open, open a browser. A window from an earlier task may be closed by now; never depend on it. Ask whether to use a new tab or a new window only when the choice would really matter to the person. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available."""
+    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it keeps the person's existing pages. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available."""
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -4387,6 +4387,7 @@ def run_tools(req,choice):
             else:
                 result=rt.mcp(req,"call",call,emit,read)
         except Exception as exc:
+            exc=rt.before_effect(exc,name,req)
             # A cancelled operation with no effect from this run is known not to
             # have dispatched; retain the unknown-effect path otherwise.
             if isinstance(exc,InterruptedError):
@@ -4460,8 +4461,7 @@ def run_tools(req,choice):
                 and getattr(exc,"input_not_started",False) is True)
             # Preparation that failed before any input has no unknown effect of its own,
             # even while an older task still has one. Recover instead of ending the task.
-            preparation_failed=(isinstance(exc,rt.NativeExecutionError) and
-                getattr(exc,"stage",None) in ("input_prepare","focus_prepare") and getattr(exc,"input_not_started",False) is True)
+            preparation_failed=getattr(exc,"input_not_started",False) is True
             if result is None and (req.get("_shell_preflight_failed") or
                     (not rt.effect_access_allowed(name,call["arguments"]) and
                      not surface_preview_not_started and not preparation_failed)):
@@ -4469,13 +4469,22 @@ def run_tools(req,choice):
             mcp_pre_dispatch=(isinstance(exc,rt.McpRejection) and
                 getattr(exc,"dispatch_attempted",None) is False)
             if result is None and not mcp_pre_dispatch and not repeatable and not observational and not (
-                isinstance(exc,rt.NativeExecutionError) and getattr(exc,"input_not_started",False) is True) and not account_presentation_retry:
+                getattr(exc,"input_not_started",False) is True) and not account_presentation_retry:
                 # Dispatch may have reached the target. Inspect before allowing any
                 # further mutation, and retain the original fingerprint in seen.
                 uncertain=dict(tool=name,arguments=call["arguments"])
             if result is None and isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
                 exc=rt.NativeExecutionError("native_error","native_dispatch")
             if result is None and recovery is None:recovery=observation_recovery(name,call["arguments"],req,exc)
+            if result is None and recovery is None and preparation_failed:
+                token=call["arguments"].get("target")
+                known=(isinstance(token,str) and name!="yak.target_window_observe" and
+                       (req.get("_observed_windows") or {}).get(token,{}).get("binding"))
+                if not known:req.pop("_window_inventory_refresh_used",None)
+                recovery=dict(status="not_started",dispatch_attempted=False,
+                    next_observation=(dict(name="yak.target_window_observe",arguments={"target":token}) if known else
+                                      dict(name="yak.list_windows",arguments={"refresh":True})),
+                    instruction="Nothing was sent, so nothing changed. Look at what is on the screen now, understand what is different, and continue in a way that fits it.")
             if recovery and recovery.get("status") in ("observation_ref_missing","observation_ref_expired",
                 "observation_ref_wrong_kind","observation_ref_identity_changed","observation_ref_position_changed"):
                 binding=req.pop("_reference_recovery_binding",None)
@@ -5000,14 +5009,17 @@ def run_tools(req,choice):
             read_cache[fingerprint]=obs
         if recovery and recovery.get("next_observation"):
             alternative=recovery["next_observation"]
+            if recovery.get("dispatch_attempted") is False:
+                req["_recoveries"]=req.get("_recoveries",0)+1
+                if req["_recoveries"]>12:
+                    emit("blocked",rt.tr("agent.cannot_continue",rt.tr("agent.obstacle_foreground" if recovery["status"]=="foreground_mismatch" else "agent.obstacle_changing")),
+                         reason="execution_incomplete")
+                    return
             key=(name,alternative["name"],recovery["status"],alternative.get("arguments",{}).get("target"))
             if recovery["status"]=="stale_control":
                 target=alternative["arguments"].get("target")
                 binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
                 key=("stale_control",repr(binding))
-                if key in recovery_attempts:
-                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
-                    return
                 fresh_fingerprint=hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest()
                 read_history.discard(fresh_fingerprint)
                 read_cache.pop(fresh_fingerprint,None)
@@ -5016,16 +5028,26 @@ def run_tools(req,choice):
                 target=alternative.get("arguments",{}).get("target")
                 binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
                 key=(name,"control_scope_hidden",repr(binding))
-                if key in recovery_attempts:
-                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
-                    return
             if recovery["status"]=="foreground_mismatch":
                 target=alternative["arguments"]["target"]
                 binding=req.get("_observed_windows",{}).get(target,{}).get("binding")
                 key=(name,"foreground_mismatch",repr(binding))
                 if key in recovery_attempts:
-                    emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
-                    return
+                    # The task needs this window, but another one keeps the focus. Bring it back.
+                    returned=req.get("_window_returns",0)
+                    token=None
+                    if binding and returned<3 and "yak.window_present" in catalog:
+                        try:token=rt.bind_observation_window(binding,req)
+                        except DesktopUnavailable:pass
+                    if token:
+                        req["_window_returns"]=returned+1
+                        rt.diagnostic("window_returned",attempt=returned+1)
+                        choice=dict(name="yak.window_present")
+                        forced=dict(operation="restore",target=token)
+                        continue
+                    if binding:
+                        emit("blocked",rt.tr("agent.cannot_continue",rt.tr("agent.obstacle_foreground")),reason="execution_incomplete")
+                        return
             if key not in recovery_attempts and alternative["name"] in catalog:
                 recovery_attempts.add(key)
                 if recovery["status"]=="foreground_mismatch":
