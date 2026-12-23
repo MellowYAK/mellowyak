@@ -1142,3 +1142,7 @@ only. Exit authorization was rejected before native dispatch. Its exact identity
 check remains unknown. 5cdd21f added safe identity diagnostics, but the next
 run reached a different hidden-scope precondition. 5e25d0f corrected
 presentation-only handling of a bound hidden window. Supervisor review pending.
+
+### M1-B — visual input execution evidence
+
+Build 0d0fe13 exposes verified owned overlays in the scoped visual capture and binds physical input to the observed frame and ownership. The model was explicitly asked to use visual mouse input for the Process Explorer File > Exit sequence. It selected a separately authorized surface_input click for File. Native mouse invocation returned and the File menu was visibly open. Subsequent surface_observe calls failed with occlusion at scoped_screen_capture, where the visibility mask covered the entire capture. The original process remained running. Yak accurately reported incomplete execution. The attempt took 58.8 seconds, 19 model calls and displayed $0.010099. Exit was never dispatched. The cause of the full occlusion mask remains unconfirmed. Autonomous exit and release acceptance remain open.
