@@ -2521,12 +2521,15 @@ def closure_evidence_valid(checks,observations,evidence,allow_background=False):
     return True
 
 def closure_state(closure_checks,observations):
-    """Latest observed state of the single closed window, or an empty mapping."""
-    if len(closure_checks or {})!=1:return {}
-    row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
-              o.get("closure_handle") in closure_checks and not o["failed"]),None)
-    try:return json.loads(row["result"]) if row else {}
-    except (ValueError,TypeError):return {}
+    """Latest observed state of the closed window, or an empty mapping. Several closed windows count only when all are gone and belonged to one program."""
+    rows=[next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
+                o.get("closure_handle")==handle and not o["failed"]),None) for handle in closure_checks or {}]
+    if not rows or None in rows:return {}
+    try:
+        states=[json.loads(row["result"]) for row in sorted(rows,key=lambda o:int(o["id"]))]
+        if len(states)>1 and (any(s.get("state")!="absent" for s in states) or len({(s.get("pid"),s.get("process_stamp")) for s in states})!=1):return {}
+        return states[-1]
+    except (ValueError,TypeError,AttributeError):return {}
 
 def closure_text(state):
     """State only what was observed about the window and its process."""
@@ -2540,8 +2543,17 @@ def closure_report(req,closure_checks,observations):
     state=closure_state(closure_checks,observations)
     hidden=state.get("state")=="present" and state.get("visible") is False and state.get("process_state")=="alive"
     if not hidden and state.get("state")!="absent":return None
-    if int(req.get("_desktop_last_action") or 0)>next(iter(closure_checks.values()))["action"]:return None
+    if int(req.get("_desktop_last_action") or 0)>max(check["action"] for check in closure_checks.values()):return None
     return closure_text(state),state.get("process_state")=="exited"
+
+def stopped(req,closure_checks,observations,detail=""):
+    """End a task that cannot go on. A proven close or an answer that only lacked an exact quotation still reaches the person."""
+    report=closure_report(req,closure_checks,observations) if closure_checks else None
+    unquoted=req.get("_unquoted_answer")
+    if report:emit("answer",report[0],reason="completed" if report[1] else "clarification")
+    elif unquoted and unquoted[1]==int(req.get("_desktop_last_action") or 0):
+        emit("answer",rt.tr("agent.observed_assessment",unquoted[0][:11000]),reason="clarification")
+    else:emit("blocked",rt.tr("agent.no_progress")+detail,reason="execution_incomplete")
 
 def closure_background_note(req,closure_checks):
     """Live check: name a closed program that still runs without any window."""
@@ -2591,9 +2603,12 @@ def host_snapshot_claim_requires_tool_evidence(*texts):
 
 def direct_closure_completion(req,closure_checks,observations):
     """Complete a fully-verified, unambiguous single-operation window-close request directly."""
-    if not closure_checks or len(closure_checks)!=1:return None
+    if not closure_checks:return None
+    # A program that was closed dialog by dialog is finished when it has ended.
+    if len(closure_checks)>1 and closure_state(closure_checks,observations).get("process_state")!="exited":return None
     # Only a window close may have been performed; never auto-complete a multi-step task.
-    extra={o["tool"] for o in observations if not o.get("host_context") and o["tool"] not in ("yak.window_close","yak.window_status") and not rt.is_observation(o["tool"])}
+    extra={o["tool"] for o in observations if not o.get("host_context") and o["tool"] not in ("yak.window_close","yak.window_status") and not rt.is_observation(o["tool"])
+           and not (o["failed"] and o["tool"]=="yak.application_graceful_exit")}
     if extra:return None
     ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
          o.get("closure_handle") in closure_checks and not o["failed"]]
@@ -3367,7 +3382,7 @@ def observation_recovery(name,args,req,error):
             req.setdefault("_exit_requested",set()).add(error.reference_binding[1][0])
         except (AttributeError,DesktopUnavailable):pass
         return dict(status=category,dispatch_attempted=False,
-            next_observation=dict(name="yak.control_list",arguments={"target":target,"limit":40}) if target
+            next_observation=dict(name="yak.control_list",arguments={"target":target,"limit":20}) if target
                 else dict(name="yak.list_windows",arguments={}),
             instruction=("The window was not closed because a dialog is in front of it. Read the dialog, then use the choice that changes nothing: Skip, Later, Not now, Close or OK on information. If the user asked to end the program, a button that only quits it is also suitable. "
                 "Never choose to install, update, delete, discard, recover, buy or accept terms. If it asks about saving or losing work, or no neutral choice exists, stop and ask the user, quoting its choices. "
@@ -4006,8 +4021,8 @@ def run_tools(req,choice):
                         verification=completion_verification_type(verification),
                         launch=bool(launch_ok),closure=bool(closure_ok),
                         launch_readiness=[l.get("readiness") for l in req.get("_launch_targets",[])])
-                    if reasons==["reference"] and not last_action and not direct:
-                        req["_unquoted_answer"]=choice["text"]
+                    if reasons==["reference"] and not direct:
+                        req["_unquoted_answer"]=(choice["text"],int(req.get("_desktop_last_action") or 0))
                     if index<max_steps-1 and req.get("_repair_verification",0)<(1 if direct else 2):
                         req["_repair_verification"]=req.get("_repair_verification",0)+1
                         rt.diagnostic("verification_repair")
@@ -4330,13 +4345,8 @@ def run_tools(req,choice):
                 if inventory_repeat:inventory_replans+=1
                 if cached_replans>2 or inventory_replans>1:
                     rt.diagnostic("repeat_guard",tool=name)
-                    if inventory_repeat and req.get("_unquoted_answer") and not req.get("_desktop_last_action"):
-                        # Nothing was changed and the listing was read. Give the answer, marked as unconfirmed.
-                        emit("answer",rt.tr("agent.observed_assessment",req["_unquoted_answer"][:11000]),reason="clarification")
-                        return
-                    emit("blocked",rt.tr("agent.no_progress")+
-                         (f" Inventory evidence retained for {len(inventory_coverage['rows'])} of {inventory_coverage['available']} available rows." if inventory_repeat else ""),
-                         reason="execution_incomplete")
+                    stopped(req,closure_checks,observations,
+                         (f" Inventory evidence retained for {len(inventory_coverage['rows'])} of {inventory_coverage['available']} available rows." if inventory_repeat else ""))
                     return
                 if batch_group is not None:
                     for c in batch_group:
@@ -4400,7 +4410,7 @@ def run_tools(req,choice):
             if report:
                 emit("answer",report[0],reason="completed" if report[1] else "clarification")
                 return
-            emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+            stopped(req,closure_checks,observations)
             return
         if uncertain and not repeatable:
             emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
@@ -4625,7 +4635,7 @@ def run_tools(req,choice):
                 rt.diagnostic("reference_recovery",tool=name,category=recovery["status"],
                               recovery_attempt=count,progress_generation=len(progress_signatures))
                 if count>=3:
-                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    stopped(req,closure_checks,observations)
                     return
                 if count==2 and binding:
                     target=recovery["next_observation"]["arguments"].get("target")
@@ -4641,14 +4651,14 @@ def run_tools(req,choice):
                 rt.diagnostic("reference_recovery",tool=name,category=recovery["status"],
                               recovery_attempt=count)
                 if count>=3:
-                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    stopped(req,closure_checks,observations)
                     return
             if recovery and recovery.get("status") in ("launch_already_attempted","use_window_close","window_close_ineffective","process_close_ineffective"):
                 key=(name,recovery["status"],len(progress_signatures))
                 count=reference_failures.get(key,0)+1
                 reference_failures[key]=count
                 if count>=3:
-                    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                    stopped(req,closure_checks,observations)
                     return
             if (recovery and recovery.get("status") in ("frame_changed","foreground_mismatch") and
                 recovery.get("dispatch_attempted") is False and uncertain and uncertain["tool"]==name):
@@ -5117,7 +5127,7 @@ def run_tools(req,choice):
             req["_native_unchanged_surface"]=(pending_progress["binding"],count)
             rt.diagnostic("native_surface_progress",changed=changed,unchanged_count=count)
             if count>=2:
-                emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+                stopped(req,closure_checks,observations)
                 return
         if (direct and name=="yak.surface_input" and not failed and
             receipt.get("dispatched") is True and call["arguments"].get("operation") not in
@@ -5500,7 +5510,7 @@ def run_tools(req,choice):
                     choice=query
             except (ValueError,TypeError,KeyError):
                 pass
-    emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
+    stopped(req,closure_checks,observations)
 
 
 @rt.measured("media_turn")

@@ -1517,6 +1517,7 @@ def index_conversation(req):
     said=req.pop("_speaker_claim",None) or {}
     name=" ".join(str(said.get("name") or "").split())[:40]
     quote=spoken_quote(said.get("quote"),req.get("goal",""))
+    if quote:req["_introduced"]=name.casefold()
     with db() as c:
         people=known_people(c)
         same=[key for key,known in people.items() if known.casefold()==name.casefold()]
@@ -1759,6 +1760,9 @@ def update_person_memory(req,acted=False):
                 ask=True
                 continue
             body=quote or consent
+            name=req.get("_introduced","")
+            # Who is speaking is kept as the speaker. The introduction by itself is not a fact.
+            if name and name in body.casefold() and len(body.casefold().replace(name," ").split())<=3:continue
             now=time.time()
             old=item.get("replaces") if type(item.get("replaces")) is int and item.get("replaces") in known else None
             same=c.execute("SELECT id FROM memory WHERE kind='person' AND status='active' AND body=? AND person=?",(body,conversation_entry(req)["person"])).fetchone()
@@ -9439,7 +9443,7 @@ def ui_action(key,a,req):
         n=native_limit(a,20,20)
         start=a.get("offset",0)
         state=state_digest(rows)
-        try:note_interface(req,binding[0],binding[1],rows)
+        try:note_interface(req,binding[0],binding[1][0],rows)
         except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
         snapshot=rows
         # Put actionable controls and documents before structural UIA nodes.
