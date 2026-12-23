@@ -1851,10 +1851,7 @@ def operation_authorization_hash(name,args,req=None):
         if automation_id!=(row.get("automationId") or ""):return rejected("automation_id_mismatch")
         # The exact control identity above is independent of a surface frame.
         # Frame binding and freshness are checked during execution preparation.
-        effect_args={k:v for k,v in args.items() if k not in ("target","ref","frame")}
-        payload=("control-intent-v2",name,binding,scope,rid,role,label,automation_id,effect_args)
-        encoded=json.dumps(payload,sort_keys=True,ensure_ascii=False,separators=(",",":"),default=str)
-        return "v2:"+hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        return control_identity_digest(name,args,binding,scope,rid,role,label,automation_id)
     except Exception as exc:
         return rejected(stage,exc)
 
@@ -1874,6 +1871,80 @@ def checked_operation_authorization_hash(name,args,req=None):
     reject_stale_control_authorization(name,args,req)
     if digest is None:raise NativeActionRejected("identity_mismatch")
     return digest
+
+
+def control_identity_digest(name,args,binding,scope,rid,role,label,automation_id):
+    effect_args={k:v for k,v in args.items() if k not in ("target","ref","frame")}
+    payload=("control-intent-v2",name,binding,scope,rid,role,label,automation_id,effect_args)
+    encoded=json.dumps(payload,sort_keys=True,ensure_ascii=False,separators=(",",":"),default=str)
+    return "v2:"+hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def capture_control_review(name,args,req,review,task,session,effects):
+    """Capture the exact verified control for one pending review."""
+    if name!="yak.control_action":return None
+    digest=checked_operation_authorization_hash(name,args,req)
+    record=(req.get("_uia_control_refs") or {}).get(args["ref"])
+    if not record:raise NativeActionRejected("identity_mismatch")
+    item,scope,binding,row,_,_=record
+    rid=tuple(item.element_info.element.GetRuntimeId())
+    ref=hashlib.sha256(repr((scope,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
+    if ref!=args["ref"]:raise NativeActionRejected("identity_mismatch")
+    if control_identity_digest(name,args,binding,scope,rid,row["role"],row["label"],
+                               row.get("automationId") or "")!=digest:
+        raise NativeActionRejected("identity_mismatch")
+    import __main__ as host
+    return (review,task,session,tuple(effects),binding,scope,rid,row["role"],row["label"],
+            row.get("automationId") or "",ref,digest,
+            host.target_is_hidden(req,args["target"]),json.dumps(args,sort_keys=True,ensure_ascii=False))
+
+
+def revalidate_control_review(snapshot,req,review,task,session,effects):
+    """Reobserve only the original identity after the matching review."""
+    (saved_review,saved_task,saved_session,saved_effects,binding,scope,rid,role,label,
+     automation_id,ref,digest,hidden,arguments)=snapshot
+    if ((review,task,session,tuple(effects))!=(saved_review,saved_task,saved_session,saved_effects)
+        or blocking_effect_set()!=saved_effects):
+        raise NativeActionRejected("authorization_changed")
+    check_cancellation()
+    import __main__ as host
+    try:
+        host.check_identity(binding,allow_hidden=hidden)
+        host.check_identity(scope,allow_hidden=hidden)
+        if scope!=binding and binding not in host.window_owner_chain(scope,allow_hidden=hidden):
+            raise NativeActionRejected("identity_mismatch")
+        target=bind_observation_window(binding,req,allow_hidden=hidden)
+        if hidden:req["_observed_windows"][target]["hidden"]=True
+        # Query only narrows the inventory. The exact original reference and
+        # full native identity below determine whether the control is usable.
+        list_args=dict(target=target,query=label,offset=0,limit=20)
+        check_cancellation()
+        host.session_gate()
+        if req.get("_agent_execution") and not agent_tools_allowed(req):
+            raise PermissionError("agent_tools_denied")
+        if effect_block_reason("yak.control_list",list_args,req):
+            raise NativeActionRejected("unresolved_effect")
+        page=ui_action("control_list",list_args,req)
+        check_cancellation()
+        if not any(row.get("ref")==ref for row in page["items"]):
+            raise NativeActionRejected("identity_mismatch")
+        record=(req.get("_uia_control_refs") or {}).get(ref)
+        if not record:raise NativeActionRejected("identity_mismatch")
+        item,current_scope,current_binding,row,_,_=record
+        el=item.element_info.element
+        if (current_scope!=scope or current_binding!=binding or tuple(el.GetRuntimeId())!=rid or
+            item.element_info.control_type!=role or el.CurrentName!=label or
+            (el.CurrentAutomationId or "")[:160]!=automation_id):
+            raise NativeActionRejected("identity_mismatch")
+        host.check_identity(binding,allow_hidden=hidden)
+        host.check_identity(scope,allow_hidden=hidden)
+        args=json.loads(arguments)
+        args["target"]=target
+        if checked_operation_authorization_hash("yak.control_action",args,req)!=digest:
+            raise NativeActionRejected("identity_mismatch")
+        return args
+    except (NativeExecutionError,InterruptedError,PermissionError):raise
+    except Exception as exc:raise NativeActionRejected("identity_mismatch") from exc
 
 
 def operation_authorization_hashes(name,args,req=None):
