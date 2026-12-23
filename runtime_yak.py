@@ -11759,7 +11759,16 @@ def utility(req,emit,read):
         return mcp(req,"list",{},emit,read)
     if mode=="call":
         obj=json.loads(req["goal"])
-        return mcp(req,"call",dict(name=obj["name"],arguments=obj.get("arguments",{})),emit,read)
+        call=dict(name=obj["name"],arguments=obj.get("arguments",{}))
+        if req.get("_cli") and call["name"]=="yak.application_graceful_exit":
+            import __main__ as host
+            selector=getattr(host,"select_graceful_exit",None)
+            if (not callable(selector) or req.get("provider") not in (1,2,3,4,5)
+                or not req.get("model") or not req.get("apiKey")):
+                raise ValueError("selector_configuration_unavailable")
+            return mcp(req,"call",call,emit,read,
+                       exit_selector=lambda observation,deadline,step:selector(req,observation,deadline,step))
+        return mcp(req,"call",call,emit,read)
     raise ValueError("mode")
 
 
