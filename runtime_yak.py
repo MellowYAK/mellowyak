@@ -5372,6 +5372,15 @@ def drag_points(points):
 
 def prepare_surface_arguments(a):
     """Canonicalize supported keys and reject malformed input before dispatch."""
+    if type(a) is not dict:raise NativeActionRejected("operation_unavailable")
+    if _surface_authorization_pending.get() and a.get("operation")=="click":
+        raise NativeExecutionError("frame_changed","input_prepare")
+    if _surface_authorization_verified.get() and a.get("operation")=="click":
+        approved=a.pop("_surface_input_approved",None)
+        if approved!=a:
+            raise NativeExecutionError("frame_changed","input_prepare")
+    elif a.get("_surface_input_approved") is not None:
+        raise NativeExecutionError("frame_changed","input_prepare")
     a=dict(a)
     op=a.get("operation")
     if a.get("coordinate_space","window") not in ("window","image","screen","normalized_10000","vision_image","qwen_1000"):
@@ -7275,6 +7284,247 @@ def guard_implicit_close(binding,req,point=None,keys=None,row=None):
 _CONTROL_ACTION_PHYSICAL_FALLBACK={"invoke":"click","expand":"click","collapse":"click","select":"click"}
 PHYSICAL_FALLBACK_BUDGET=2
 PHYSICAL_FALLBACK_STEPS=4
+_surface_authorization_pending=contextvars.ContextVar("surface_authorization_pending",default=False)
+_surface_authorization_verified=contextvars.ContextVar("surface_authorization_verified",default=False)
+
+def ground_clickable_point(item):
+    element=item.element_info.element
+    point,found=element.GetClickablePoint()
+    if not found:return None
+    return (int(point.x),int(point.y))
+
+def hybrid_control_grounding(req,args,row,item,scope_binding,receipt=None):
+    # Translate only a verified semantic UIA target into an independently
+    # authorized screen point. This never edits the UIA ref or its identity.
+    import __main__ as host,win32gui
+    if (not isinstance(args,dict) or args.get("operation")!="invoke"
+            or row.get("role") not in ("Button","Hyperlink","MenuItem")):
+        return None
+    if not (req.get("directVisualProfile") is True or req.get("_interaction_physical_only") is True):
+        return None
+    try:
+        from pywinauto import Desktop
+        from pywinauto.uia_defines import IUIA
+        host.session_gate()
+        host.check_identity(scope_binding,allow_hidden=False)
+        frame=req.get("_surface_observations",{}).get(args.get("frame"))
+        if (not frame or frame.get("binding")!=scope_binding
+                or args.get("ref") not in frame.get("control_refs",set())
+                or time.monotonic()-frame.get("captured_at",0)>120):
+            return None
+        restored_at=(req.get("_restored_windows") or {}).get(scope_binding[0])
+        if restored_at is not None and frame.get("captured_at",0)<restored_at:return None
+        focus=observe_focus(scope_binding,req)
+        if not isinstance(frame.get("focus"),dict) or frame.get("focus")!=focus:return None
+        if host.modal_blocker(req,scope_binding):return None
+        el=item.element_info.element
+        if el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:return None
+        if row.get("window_close"):raise NativeActionRejected("use_window_close")
+        rect=item.rectangle()
+        bounds=(int(rect.left),int(rect.top),int(rect.right),int(rect.bottom))
+        if bounds[2]<=bounds[0] or bounds[3]<=bounds[1]:return None
+        point=None
+        try:
+            point=ground_clickable_point(item)
+        except Exception:
+            point=None
+        if point is None:
+            # Geometry alone is insufficient without a fresh clickable point;
+            # leave the route to the visual surface_input path instead.
+            return None
+        import win32api
+        monitors=[list(r) for _,_,r in win32api.EnumDisplayMonitors()]
+        frame_rect=frame.get("rect") or [0,0,0,0]
+        window_rect=frame.get("window_rect") or [0,0,0,0]
+        geometries=(frame_rect,window_rect)
+        if (monitors!=frame.get("displays")
+                or not any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in monitors)
+                or not any(g[0]<=point[0]<g[2] and g[1]<=point[1]<g[3] for g in geometries)):
+            return None
+        if any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in frame.get("masked",[])):return None
+        foreground=win32gui.GetForegroundWindow()
+        if foreground!=scope_binding[0] and scope_binding[0] not in {row[0] for row in host.window_owner_chain(scope_binding)}:
+            return None
+        hit=Desktop(backend="uia").from_point(*point).element_info.element
+        expected=tuple(el.GetRuntimeId())
+        walker=IUIA().iuia.ControlViewWalker
+        matched=False
+        current=hit
+        for _ in range(10):
+            if current is None:break
+            try:
+                if tuple(current.GetRuntimeId())==expected:matched=True;break
+                current=walker.GetParentElement(current)
+            except Exception:break
+        if not matched:return None
+        hwnd=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
+        overlay=False
+        if hwnd!=scope_binding[0]:
+            overlay=frame.get("owned_overlays",{}).get(hwnd)
+            if not overlay or scope_binding not in host.window_owner_chain(overlay):return None
+        guard_implicit_close(scope_binding,req,point=point,row=row)
+        return dict(scope_binding=scope_binding,point=point,row=row,item=item,hidden=False,
+                    target=args.get("target"),frame=args.get("frame"),focus=focus,
+                    bounds=bounds,overlay=hwnd if overlay else None,runtime_id=expected,
+                    args=args,scope=scope_binding)
+    except NativeActionRejected:
+        raise
+    except InterruptedError:
+        raise
+    except Exception:
+        return None
+
+def hybrid_revalidate_physical(req,grounding):
+    # Revalidate the exact grounded point against its verified semantic UIA
+    # control. A mismatch rejects instead of retargeting.
+    if not grounding:return None
+    import __main__ as host,win32api,win32gui
+    binding=grounding["scope_binding"]
+    try:
+        host.session_gate()
+        host.check_identity(binding)
+        frame=req.get("_surface_observations",{}).get(grounding["frame"])
+        if (not frame or frame.get("binding")!=binding
+                or time.monotonic()-frame.get("captured_at",0)>120):
+            return None
+        restored_at=(req.get("_restored_windows") or {}).get(binding[0])
+        if restored_at is not None and frame.get("captured_at",0)<restored_at:return None
+        if host.modal_blocker(req,binding):return None
+        el=grounding["item"].element_info.element
+        if el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:return None
+        if tuple(el.GetRuntimeId())!=grounding.get("runtime_id",()):return None
+        if observe_focus(binding,req)!=grounding.get("focus"):return None
+        rect=grounding["item"].rectangle()
+        bounds=(int(rect.left),int(rect.top),int(rect.right),int(rect.bottom))
+        if bounds!=grounding.get("bounds"):return None
+        point=grounding.get("point")
+        if point is None or not (bounds[0]<=point[0]<bounds[2] and bounds[1]<=point[1]<bounds[3]):return None
+        if ground_clickable_point(grounding["item"])!=point:return None
+        foreground=win32gui.GetForegroundWindow()
+        if foreground!=binding[0] and binding[0] not in {row[0] for row in host.window_owner_chain(binding)}:return None
+        monitors=[list(r) for _,_,r in win32api.EnumDisplayMonitors()]
+        frame_rect=frame.get("rect") or [0,0,0,0]
+        window_rect=frame.get("window_rect") or [0,0,0,0]
+        geometries=(frame_rect,window_rect)
+        if (monitors!=frame.get("displays")
+                or not any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in monitors)
+                or not any(g[0]<=point[0]<g[2] and g[1]<=point[1]<g[3] for g in geometries)):
+            return None
+        if any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in frame.get("masked",[])):return None
+        hwnd=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
+        if hwnd!=binding[0]:
+            overlay=frame.get("owned_overlays",{}).get(hwnd)
+            if not overlay or binding not in host.window_owner_chain(overlay):return None
+        guard_implicit_close(binding,req,point=point,row=grounding.get("row"))
+        from pywinauto import Desktop
+        from pywinauto.uia_defines import IUIA
+        hit=Desktop(backend="uia").from_point(*point).element_info.element
+        walker=IUIA().iuia.ControlViewWalker
+        current=hit
+        matched=False
+        for _ in range(10):
+            if current is None:break
+            if tuple(current.GetRuntimeId())==grounding.get("runtime_id",()):matched=True;break
+            try:current=walker.GetParentElement(current)
+            except Exception:break
+        if not matched:return None
+    except Exception:
+        return None
+    return grounding
+
+def hybrid_authorize_surface_input(req,args):
+    """Request separate user review for the exact physical click."""
+    if not isinstance(args,dict) or args.get("operation")!="click" or args.get("coordinate_space")!="screen":
+        return False
+    if (type(args.get("x")) is not int or type(args.get("y")) is not int or
+            args.get("button","left") not in ("left","right","middle","primary","secondary") or
+            type(args.get("duration_ms",0)) is not int or not 0<=args.get("duration_ms",0)<=2000):
+        return False
+    return _surface_review_pipeline(req,args)
+
+def _surface_review_pipeline(req,args):
+    review=req.get("_surface_review")
+    if not (isinstance(review,tuple) and len(review)==2 and callable(review[0]) and callable(review[1])):
+        if not (callable(req.get("_surface_emit")) and callable(req.get("_surface_read"))):
+            return False
+        review=(req["_surface_emit"],req["_surface_read"])
+    emit,read=review
+    token="surface:"+uuid.uuid4().hex
+    detail="yak.surface_input\n"+json.dumps(args,ensure_ascii=False,indent=2)
+    emit("commandReview",detail,token)
+    if read()!={"approve":token}:
+        trace("event",{"kind":"approval_rejected","tool":"yak.surface_input"})
+        raise ValueError("Approval")
+    emit("approvalAck","")
+    trace("event",{"kind":"approval_granted","tool":"yak.surface_input"},True)
+    req["_surface_input_approved"]=dict(args)
+    return True
+
+def hybrid_authorize_physical(req,grounding):
+    # Separate user-facing authorization for the exact yak.surface_input click
+    # parameters derived from the verified semantic UIA control.
+    if not grounding:return None
+    if (type(grounding.get("point")) is not tuple or len(grounding["point"])!=2 or
+            any(type(value) is not int for value in grounding["point"])):
+        return None
+    if not hybrid_revalidate_physical(req,grounding):return None
+    arguments=hybrid_surface_input_arguments(grounding)
+    token=_surface_authorization_pending.set(True)
+    try:
+        authorized=hybrid_authorize_surface_input(req,arguments)
+    except InterruptedError:
+        raise
+    except NativeActionRejected:
+        raise
+    except Exception:
+        authorized=False
+    finally:
+        _surface_authorization_pending.reset(token)
+    if not authorized:return None
+    grounding["authorized"]=True
+    grounding["authorized_for"]=hybrid_authorization_binding(grounding)
+    grounding["authorization_policy"]="physical_coordinates_independently_authorized"
+    return grounding
+
+def hybrid_surface_input_arguments(grounding):
+    point=grounding["point"]
+    return {"target":grounding["target"],"frame":grounding["frame"],
+            "operation":"click","coordinate_space":"screen","x":point[0],"y":point[1],
+            "button":grounding.get("button","primary"),
+            "duration_ms":grounding.get("duration_ms",0)}
+
+def hybrid_authorization_binding(grounding):
+    arguments=hybrid_surface_input_arguments(grounding)
+    return (grounding.get("target"),grounding.get("frame"),
+            grounding.get("runtime_id"),grounding.get("point"),
+            arguments["x"],arguments["y"],arguments["button"],arguments["duration_ms"])
+
+def hybrid_physical_dispatch(req,grounding):
+    # Revalidate and recheck the separate physical-coordinate authorization
+    # immediately before dispatch.
+    if not grounding or grounding.get("authorized") is not True:return None
+    if grounding.get("authorized_for")!=hybrid_authorization_binding(grounding):
+        raise NativeExecutionError("frame_changed","input_prepare")
+    if type(grounding.get("point")) is not tuple or len(grounding["point"])!=2:
+        return None
+    fresh=hybrid_control_grounding(req,grounding["args"],grounding["row"],grounding["item"],
+                                  grounding["scope_binding"])
+    if not fresh or fresh.get("point")!=grounding.get("point") or fresh.get("bounds")!=grounding.get("bounds"):
+        raise NativeExecutionError("frame_changed","input_prepare")
+    if ground_clickable_point(grounding["item"])!=grounding.get("point"):
+        raise NativeExecutionError("frame_changed","input_prepare")
+    if hybrid_revalidate_physical(req,grounding) is None:
+        raise NativeExecutionError("frame_changed","input_prepare")
+    arguments=hybrid_surface_input_arguments(grounding)
+    if req.get("_surface_input_approved")!=arguments:
+        raise NativeExecutionError("frame_changed","input_prepare")
+    token=_surface_authorization_verified.set(True)
+    try:
+        physical_input(arguments,req)
+    finally:
+        _surface_authorization_verified.reset(token)
+    return dict(dispatched=True,physical_grounding=True,operation="invoke",physical_operation="click",
+                physical_fallback_verified=False,requires_inspection=True)
 
 def control_action_physical_fallback(req,args,row,item,scope_binding,receipt=None):
     # Keep the fallback bound to the verified UIA item and its physical target.
@@ -7288,7 +7538,6 @@ def control_action_physical_fallback(req,args,row,item,scope_binding,receipt=Non
         host.check_identity(scope_binding,allow_hidden=False)
         frame=req.get("_surface_observations",{}).get(args.get("frame"))
         if not frame or frame.get("binding")!=scope_binding or args.get("ref") not in frame.get("control_refs",set()):return None
-        if a.get("operation") not in _CONTROL_ACTION_PHYSICAL_FALLBACK:return None
         if time.monotonic()-frame.get("captured_at",0)>120:return None
         if not isinstance(frame.get("focus"),dict) or frame.get("focus")!=observe_focus(scope_binding,req):return None
         restored_at=(req.get("_restored_windows") or {}).get(scope_binding[0])
@@ -7645,6 +7894,12 @@ def ui_action(key,a,req):
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
         guard_implicit_close(binding,req,point=point,row=row)
         fallback=control_action_physical_fallback(req,a,row,item,binding)
+        grounding=hybrid_control_grounding(req,a,row,item,binding)
+        if grounding is not None:
+            grounding=hybrid_authorize_physical(req,grounding)
+            if grounding is not None:
+                result=hybrid_physical_dispatch(req,grounding)
+                if result is not None:return action_result(result,op)
         try:
             activate_observed_control(item,binding,req,allow_hidden=allow_hidden)
         except NativeActionRejected as exc:

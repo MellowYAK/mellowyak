@@ -4996,6 +4996,7 @@ def press_observed(req,plan,refs,check_window,revision):
 
 @rt.measured("dispatch_request")
 def dispatch_request(req):
+    if isinstance(req,dict):req["_surface_review"]=(emit,read)
     task_started=time.monotonic()
     rt.start_trace(req)
     try:
@@ -5065,6 +5066,7 @@ def core_loop():
             if not isinstance(req,dict) or "mode" not in req or "strings" not in req:
                 raise ValueError()
             req["_core"]=True
+            req["_surface_review"]=(emit,read)
             rt.task_id=uuid.uuid4().hex
             rt._request_tag=req.get("hostRun","")
             rt.scope="legacy"
