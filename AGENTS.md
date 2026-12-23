@@ -34,6 +34,7 @@ For every code change:
 - All user-facing text uses translation keys: one stable key per row in `languages.txt`, format `key|English|Russian`. Preserve placeholders and spacing. Resolve with `L`/`Option` in WPF and `tr` in the worker. Localize application messages, errors, confirmations, and speech prompts. Keep technical IDs, input data, provider responses, and protocol fields separate.
 - Put the translation policy comment on line one of every source and script file. Developer tool messages belong in `build.en.json` or `tools/YakCompiler/en.json`.
 - Run `CheckLanguages.ps1` via `build.cmd`. Review new display paths manually as well.
+- Never commit private data, API keys, credentials, screenshots, build products, or local model paths. Keep user paths, local settings, models, and memory outside Git.
 - Read `PROJECT_HANDOFF.md` before editing. Keep compiler settings separate from user preferences.
 - Maintain `VER/VERSIONINFO.md` and the relevant `VER/<stage ID>/VERSIONINFO.md` using the established roadmap identifiers. Distinguish published source, Windows build, installation, verification, and customer acceptance. Update the existing record rather than restarting completed work.
 
@@ -77,6 +78,8 @@ Hey Yak is a Windows personal assistant for people who may be unable to use a mo
 For every change, consider the end-to-end experience: starting and stopping listening, speech recognition and correction, independently controlling the requested application using general Windows accessibility and visual mechanisms where available, reporting progress and results, and recovering without unnecessary repeated steps. Respect explicit user choices across restarts and updates.
 
 Diagnose failures from actual evidence. Identify whether a failure arises in Yak, dependencies, the application, or Windows, and design a usable path forward. Treat every reported accessibility blocker as a product defect to investigate and document — cause, correction, remaining limits, next concrete action — in the existing handoff and stage records.
+
+Do not silently replay uncertain actions or claim an action succeeded when its outcome is unknown. Never claim universal support or verified success without evidence.
 
 ## Accessible user-directed verification
 
