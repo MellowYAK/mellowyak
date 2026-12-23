@@ -1783,11 +1783,8 @@ def operation_authorization_hash(name,args,req=None):
         stage="control_role_mismatch"
         if item.element_info.control_type!=role:return rejected("control_role_mismatch")
         if automation_id!=(row.get("automationId") or ""):return rejected("automation_id_mismatch")
-        frame=args.get("frame")
-        if frame:
-            observed=(req.get("_surface_observations") or {}).get(frame)
-            if not observed:return rejected("frame_binding_missing")
-            if observed.get("binding")!=binding:return rejected("frame_binding_mismatch")
+        # The exact control identity above is independent of a surface frame.
+        # Frame binding and freshness are checked during execution preparation.
         effect_args={k:v for k,v in args.items() if k not in ("target","ref","frame")}
         payload=("control-intent-v2",name,binding,scope,rid,role,label,automation_id,effect_args)
         encoded=json.dumps(payload,sort_keys=True,ensure_ascii=False,separators=(",",":"),default=str)
@@ -1854,6 +1851,9 @@ def prepare_control_operation(args,req):
     if not hidden and win32gui.GetForegroundWindow()!=binding[0]:
         raise NativeExecutionError("foreground_mismatch","input_prepare")
     frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
+    if args.get("frame") and (not frame or frame.get("binding")!=binding
+            or time.monotonic()-frame["captured_at"]>120):
+        raise NativeExecutionError("frame_changed","input_prepare")
     if frame and isinstance(frame.get("focus"),dict) and frame["focus"]:
         if observe_focus(binding,req)!=frame["focus"]:
             raise NativeExecutionError("frame_changed","input_prepare")
