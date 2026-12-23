@@ -423,3 +423,7 @@ Source base: alpha.199. File: runtime_yak.py. One user-run alpha.199 test failed
 ## Alpha.201 copy and send again in the chat
 
 Owner request: every chat message can be copied, and a message the person sent can be sent again. Source base: alpha.200. Files: Chat.cs, languages.txt. A user-run alpha.200 request closed five tabs in one action in about 3 s; the task then went on checking other windows. Status of the buttons: source change; physical verification pending.
+
+## Alpha.202 first step of method memory
+
+Owner requirement: remember how actions were done, generally and per program, so the next time is faster. Source base: alpha.201. Files: runtime_yak.py, worker.py. After a confirmed task, action names, operations and keys are stored per program in the local memory database when memory notes are on; typed text, addresses, titles and control labels are not stored. A similar request receives up to three such methods; one seen in two programs is marked general. Not yet: web research for unknown methods, marking a stored method as failing, a way to view or erase methods in the interface. Status: source change; physical verification pending.

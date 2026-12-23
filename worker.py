@@ -3200,7 +3200,10 @@ def remember_step(req,name,args,obs):
     try:
         import win32gui
         handle=json.loads(obs["result"]).get("hwnd")
-        if type(handle) is int and win32gui.IsWindow(handle):step["window_title_after"]=win32gui.GetWindowText(handle)[:120]
+        if type(handle) is int and win32gui.IsWindow(handle):
+            step["window_title_after"]=win32gui.GetWindowText(handle)[:120]
+            import psutil,win32process
+            step["program"]=psutil.Process(win32process.GetWindowThreadProcessId(handle)[1]).name().casefold()
     except Exception:pass
     steps=req.setdefault("_steps_done",[])
     steps.append(step)
@@ -3738,6 +3741,11 @@ def run_tools(req,choice):
     failed=False
     name=None
     packet=dict(goal=goal,tool_contracts=contracts)
+    try:earlier=rt.known_methods(req,goal)
+    except Exception:earlier=[]
+    if earlier:
+        packet["methods_that_worked_before"]=earlier
+        rt.diagnostic("method_memory",count=len(earlier))
     for index in range(max_steps):
         rt.check_cancellation()
         direct=direct_closure_completion(req,closure_checks,observations)
@@ -3948,6 +3956,8 @@ def run_tools(req,choice):
                     evidence_ids=[str(e) for e in choice.get("evidence",[])],
                     verification=completion_verification_type(verification),
                     launch=bool(launch_ok),closure=bool(closure_ok))
+                try:rt.save_method(req,req["goal"])
+                except Exception:pass
                 rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
                               verified_ms=int((time.monotonic()-started)*1000))
             answer=choice["text"][:12000]

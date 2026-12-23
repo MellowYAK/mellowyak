@@ -577,6 +577,37 @@ def request(port, route, data=None, session=None, timeout=65, protocol="2025-06-
             trace("model_response",{"status":res.status,"body":obj})
         return obj,sid
 
+def method_words(text):
+    import re
+    return {w[:5] for w in re.findall(r"\w{3,}",str(text).casefold())}
+
+def save_method(req,goal):
+    """Keep how a confirmed task was done: action names and keys only, never typed text, addresses, titles or control labels."""
+    if not req.get("useNotes"):return
+    steps={}
+    for row in req.get("_steps_done") or []:
+        step={k:row[k] for k in ("action","operation","keys") if row.get(k)}
+        program=row.get("program") or ""
+        if program and step and step not in steps.setdefault(program,[]):steps[program].append(step)
+    with db() as c:
+        for program,done in steps.items():
+            c.execute("""INSERT INTO methods VALUES(?,?,?,1,?) ON CONFLICT(program,steps)
+                DO UPDATE SET uses=uses+1,request=excluded.request,stamp=excluded.stamp""",
+                (program,json.dumps(done[:12]),str(goal)[:200],time.time()))
+        c.execute("DELETE FROM methods WHERE rowid NOT IN (SELECT rowid FROM methods ORDER BY stamp DESC LIMIT 200)")
+
+def known_methods(req,goal):
+    """Methods of earlier confirmed tasks that resemble this request. A method seen in two programs counts as general."""
+    if not req.get("useNotes"):return []
+    words=method_words(goal)
+    with db() as c:
+        rows=c.execute("SELECT program,steps,request,uses FROM methods ORDER BY stamp DESC").fetchall()
+    spread={}
+    for program,steps,_,_ in rows:spread.setdefault(steps,set()).add(program)
+    scored=sorted(((len(words&method_words(request)),uses,program,steps,request) for program,steps,request,uses in rows),reverse=True)
+    return [dict(scope="general" if len(spread[steps])>1 else "program",program=program,earlier_request=request,steps=json.loads(steps))
+            for score,uses,program,steps,request in scored[:3] if score>=2]
+
 def db():
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
     if not root.is_absolute() or root.resolve()!=root:
@@ -589,6 +620,7 @@ def db():
     CREATE TRIGGER IF NOT EXISTS forget_launch AFTER DELETE ON saved_memories BEGIN DELETE FROM launch_profiles WHERE origin=OLD.origin; END;
     CREATE TABLE IF NOT EXISTS app_sources(origin TEXT PRIMARY KEY,app TEXT,port INTEGER,exe TEXT,script TEXT);
     CREATE TRIGGER IF NOT EXISTS forget_source AFTER DELETE ON saved_memories BEGIN DELETE FROM app_sources WHERE origin=OLD.origin; END;
+    CREATE TABLE IF NOT EXISTS methods(program TEXT,steps TEXT,request TEXT,uses INTEGER,stamp REAL,PRIMARY KEY(program,steps));
     CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
     INSERT OR IGNORE INTO memory_cursor VALUES(1,0);
     CREATE TABLE IF NOT EXISTS previous(model TEXT PRIMARY KEY,options TEXT);
