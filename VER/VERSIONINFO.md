@@ -1692,3 +1692,11 @@ Physical results of alpha.241: "press Seven" pressed the button without a model 
 - After a dialog was closed, the window the person was looking at counts as the window in use. Listing the Tools menu of WinRAR after a closed dialog gave the right nine entries, but took 45.2 seconds, five steps of them to bring that window back.
 
 Physical verification pending.
+
+## Alpha.243 no promise to remember while memory is off
+
+Physical results of alpha.242 with memory switched off, 6 of 6 requests finished: the number of stored memories, people, conversations, task results and windows in use did not change, and a new conversation did not know the fact from the one before. "Press 5" without a model took 3.2 seconds and its change was recognised. Opening Calculator took 2.8 seconds and closing it 1.0. One defect: asked to remember something, Yak answered that it had remembered it, although memory was off. Source base: alpha.242. File: runtime_yak.py.
+
+- The model is told when memory is switched off, so that it says so and does not claim to have saved anything.
+
+Physical verification pending.

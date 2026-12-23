@@ -4239,6 +4239,9 @@ def goal_context(req):
         # After a dialog was closed no window is in use any more. The one the person was just looking at takes its place,
         # so that it comes back to the front when the task looks at it.
         if not current:req["_in_use_window"]=seen["window_handle"]
+    if not req.get("useNotes"):
+        packet["memory"]=("Switched off by the person. Nothing said here is kept after this conversation. If they ask to remember something, say that "
+                          "memory is off, that you know it only during this conversation, and that memory can be switched on in the settings. Never claim that it was saved.")
     if memory_enabled(req):
         try:
             entry=conversation_entry(req)
