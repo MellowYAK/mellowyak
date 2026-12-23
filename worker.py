@@ -3928,8 +3928,12 @@ def run_tools(req,choice):
                 rt.diagnostic("action_outcome",stage="authorization",category="permission_denied",tool=name)
                 emit("blocked",rt.tr("agent.unverified"),reason="permission_denied")
                 return
+            surface_preview_not_started=(name=="yak.surface_input" and not req.get("_physical_input_started")
+                and isinstance(exc,rt.NativeExecutionError) and getattr(exc,"category",None)=="frame_changed"
+                and getattr(exc,"stage",None)=="input_prepare"
+                and getattr(exc,"input_not_started",False) is True)
             if result is None and (req.get("_shell_preflight_failed") or
-                    not rt.effect_access_allowed(name,call["arguments"])):
+                    (not rt.effect_access_allowed(name,call["arguments"]) and not surface_preview_not_started)):
                 raise
             if result is None and not repeatable and not observational and not (
                 isinstance(exc,rt.NativeExecutionError) and getattr(exc,"input_not_started",False) is True) and not account_presentation_retry:

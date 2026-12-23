@@ -10912,6 +10912,10 @@ def mcp(req,method,params,emit,read):
                     dispatch_attempted=False
                 )
                 raise NativeActionRejected(category) from exc
+            if (name=="yak.surface_input" and isinstance(exc,NativeExecutionError)
+                    and exc.stage=="input_prepare" and exc.category=="frame_changed"):
+                # Preview has not dispatched input. Preserve the failure for fresh observation.
+                exc.input_not_started=True
             category=native_failure(exc,name,"native_preview",args)
             if category!="native_error" and not isinstance(exc,NativeExecutionError):
                 raise NativeExecutionError(category,"native_preview") from exc
