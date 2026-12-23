@@ -1213,3 +1213,8 @@ One physical Process Explorer Exit request. Stale control at 835 triggered recov
 
 Alpha.173 commit 0f0a4dd, executable SHA256 B6DCD4FB733AEB2BE4D9DE147E41588DA7BEFAC67DF5F6BAAC6711B11A654179.
 One physical request to open Process Explorer File and select Exit. Yak focused the test window and reached File and Exit. Fresh control discovery after review rejected the original Exit reference before dispatch at runtime_yak.py:1930. A transient menu closing during review is a hypothesis. Yak proposed an identical surface click twice; the duplicate was cancelled. UI reported worker timeout at commandReview, outcome unknown. Original test PID 34876 and unrelated PID 35532 remained alive. No manual target input or termination. Fourteen model calls, 272.592 s through last logged event, 154430 input (58752 cached), 2347 output (873 reasoning subset), USD 0.005099952. Test-owned Yak closed. Supervisor review required.
+
+### 6516a67 physical verification
+
+Alpha.173 commit 6516a67e, executable SHA256 485B88370E611084E34DAC25717EC8473CF5A61995D40641D695189A659DD791.
+One physical request "Close Process Explorer." Yak focused the original test PID 34876, then proposed window_close. The operator declined the repeated route per supervisor instruction. No graceful application exit executor was selected or invoked. Both test PID 34876 and unrelated PID 35532 remained alive. UI reported worker timeout at commandReview, outcome unknown. Four model calls, 65.047 s, 22082 input (5504 cached), 603 output (255 reasoning subset), USD 0.00194512. Actual model requests lacked the new tool. The desktop core contracts and desktop tool set omit it. Test-owned Yak closed. Supervisor review required.
