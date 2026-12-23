@@ -323,3 +323,11 @@ A final answer that names its evidence and proof but omits the status field is n
 Goal: open, detect and close any program. Source base: c1e69ce, alpha.186. File: worker.py (`normalized_result`). Physical alpha.186 baseline, one run compared with an independent sampler: opening and closing Character Map, opening Process Explorer, confirming it in the background and exiting it normally succeeded; closing its window to the background worked, but two correct answers without a status field were rejected. The other alpha.186 changes were not tested yet.
 
 Next action: in the built alpha.187, repeat Audacity, Steps Recorder, WinRAR and the baseline.
+
+## Alpha.188 closing to the background and protected programs
+
+After a window closes while its program keeps running, Yak now asks for the final answer with the full answer format, and states the verified result itself if that answer is unusable. When Windows does not let Yak close a program, Yak says that it is still open and that the user has to close it. Physical verification remains pending.
+
+Goal: open, detect and close any program. Source base: f5e5091, alpha.187. Files: worker.py (repeat guard, window references), languages.txt. Cause found in alpha.187: the follow-up request after a verified close contained only the short closing guidance and not the answer format, so the model answered in a different shape each time. Physical alpha.187 results: Process Explorer closed to the background and exited normally, but the first of these was not reported; a close request for Steps Recorder ended without explaining that Windows denies it.
+
+Next action: in the built alpha.188, repeat closing Process Explorer to the background, Steps Recorder and Audacity.

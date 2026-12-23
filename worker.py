@@ -4005,6 +4005,10 @@ def run_tools(req,choice):
             try:call["arguments"]=rt.canonical_observed_window(call["arguments"],req)
             except rt.NativeExecutionError:
                 rt.diagnostic("window_reference",tool=name,category="identity_mismatch",dispatch_attempted=False)
+                protected=next((w for w in rt.protected_windows() if w["window_handle"]==call["arguments"].get("handle")),None)
+                if protected:
+                    emit("answer",rt.tr("agent.window_protected",protected["title"]),reason="clarification")
+                    return
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")
                 return
         if name=="yak.tool_describe":
@@ -4159,7 +4163,13 @@ def run_tools(req,choice):
                 req["_repeat_replanned"]=True
                 packet=dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,blocked_tool=name)
                 guidance=closure_guidance(closure_checks,observations)
-                choice=agent_json(req,guidance or follow+" The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question.",packet,next_valid)
+                try:choice=agent_json(req,follow+" "+(guidance or "The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question."),packet,next_valid)
+                except rt.ActionContractError:
+                    # The close was already verified. State that observation instead of losing it with the answer.
+                    report=closure_report(req,closure_checks,observations)
+                    if not report:raise
+                    emit("answer",report[0],reason="completed" if report[1] else "clarification")
+                    return
                 if choice.get("name"):
                     proposed=choice.get("arguments")
                     if choice["name"]!=name or (isinstance(proposed,dict) and proposed!=call["arguments"]):
