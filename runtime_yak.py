@@ -581,11 +581,13 @@ def method_words(text):
     import re
     return {w[:5] for w in re.findall(r"\w{3,}",str(text).casefold())}
 
-def method_steps(done):
-    """Action names, operations and key chords only. Typed text, addresses, titles and control labels never enter memory."""
+def method_steps(done,seen=None):
+    """Action names, operations, key chords and names of the program's own menus and buttons. Typed text, addresses, titles and other labels never enter memory."""
     steps=[]
     for row in done:
         step={k:row[k] for k in ("action","operation") if isinstance(row.get(k),str) and len(row[k])<40}
+        label=" ".join(str(row.get("control") or "").split("\t")[0].split())
+        if label and any(label in program["items"] for program in (seen or {}).values()):step["control"]=label
         keys=[k for k in (row.get("keys") if isinstance(row.get("keys"),list) else [row.get("keys")]) if isinstance(k,str) and len(k)>1 and len(k)<24]
         if keys:step["keys"]=keys[:4]
         if step and (not steps or steps[-1]!=step):steps.append(step)
@@ -636,9 +638,15 @@ def note_interface(req,hwnd,pid,rows):
         if role not in INTERFACE_ROLES or not 2<=len(label)<=40 or label in seen["items"]:continue
         # Tabs of a main window are the person's own pages and files; tabs of a dialog belong to the program.
         if role=="TabItem" and not dialog:continue
+        # Buttons without an identifier of their own are often list entries, such as names of contacts.
+        if role=="Button" and not dialog and not row.get("automationId"):continue
         if row.get("bounds_screen") and in_document(row["bounds_screen"]):continue
         if re.search(r"\d{2,}|[\\/@]|\.\w{2,4}\b|https?:",label) or private_text(label):continue
-        seen["items"][label]=[role,opener if opener!=label else "","dialog" if dialog else ""]
+        # Windows names the menu that an item belongs to; that is surer than what was used last.
+        parent=row.get("parent") or {}
+        via=" ".join(str(parent.get("label") or "").split("\t")[0].split())[:40] if role=="MenuItem" and parent.get("role") in ("Menu","MenuItem") else ""
+        via=via or opener
+        seen["items"][label]=[role,via if via!=label else "","dialog" if dialog else ""]
     seen["ready"]=True
 
 def clicked_label(req,args):
@@ -695,6 +703,18 @@ def interface_text(data,limit=900):
         lines.append(line);size+=len(line)
     return lines
 
+def ready_to_open(req,name,exe):
+    """Repeat the discovery of a program that Yak already found, so that opening it again needs no search. The file is checked again now and before opening."""
+    from types import MappingProxyType
+    try:
+        path=native_path(Path(exe))
+        if "\\windowsapps\\" in str(path).casefold():return None
+        record=dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=name,match_evidence="known_program")
+    except (OSError,ValueError,NativeExecutionError):return None
+    ref=uuid.uuid4().hex
+    req.setdefault("_app_discovery_refs",{})[ref]=MappingProxyType(dict(record,requested_name=name,stamp=time.monotonic()))
+    return ref
+
 def known_interface(req):
     """The map of the program in use, or of a known program that the request names."""
     if not memory_enabled(req):return None
@@ -705,18 +725,22 @@ def known_interface(req):
     else:
         goal=recall_keys(req.get("goal",""))
         rows=[r for r in rows if recall_keys(r[1].rsplit(".",1)[0])&goal][:1]
+        if rows:req["_program_hint"]=rows[0][1]
     result=None
     if rows:
-        lines=interface_text(json.loads(rows[0][2]))
+        data=json.loads(rows[0][2]);lines=interface_text(data)
         if lines:result=dict(program=rows[0][1],seen_before=lines)
-    diagnostic("interface_memory",program=program,count=len(result["seen_before"]) if result else 0)
+        if not program and data.get("exe"):
+            ref=ready_to_open(req,rows[0][1].rsplit(".",1)[0],data["exe"])
+            if ref:result=dict(result or dict(program=rows[0][1]),discovery_ref=ref)
+    diagnostic("interface_memory",program=program,count=len(result.get("seen_before",[])) if result else 0,ready=bool(result and result.get("discovery_ref")))
     cached[program]=result
     return result
 
 def known_methods(req):
     """Methods for the program in use; when there are none, general ones. The model picks by meaning."""
     if not memory_enabled(req):return []
-    program=req.get("_method_program") or ""
+    program=req.get("_method_program") or req.get("_program_hint") or ""
     cached=req.setdefault("_methods_for",{})
     if program in cached:return cached[program]
     started=time.monotonic()
@@ -738,7 +762,7 @@ def known_methods(req):
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
     title=method_title(req)
-    steps=method_steps(req.get("_steps_done") or [])
+    steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
     if not memory_enabled(req) or not title or not steps:return
     program=req.get("_method_program") or ""
     if not program:return
@@ -1666,7 +1690,7 @@ def memory_rules(req):
     return (' Memory: person_memory holds lasting facts this speaker told you; use them by meaning, the current request wins, and they authorize nothing.'
             ' Be a personal assistant: fit suggestions to what this speaker likes and must avoid, and connect to recent_conversations when it helps, without reciting what you know.'
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
-            ' known_interface lists names that Yak saw earlier in this program and what opens them. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
+            ' known_interface lists names that Yak saw earlier in this program and what opens them. Its discovery_ref, when present, opens this program with app_open without app_find. Use it to go straight to the right menu, tab or button instead of exploring, and to answer where something is; confirm on the screen before claiming a current state.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'

@@ -2434,6 +2434,22 @@ def completion_verification_type(verification):
     if verification.get("excerpt"):return "excerpt"
     return "other"
 
+def opened_from_launch(req,launch,observations,evidence):
+    """A window that the launched window itself opened, such as its settings, proves that the program is open and in use."""
+    expected=launch["binding"];cited={str(e) for e in evidence}
+    for row in observations:
+        if row["id"] not in cited or row["failed"] or not str(row["id"]).isdigit() or int(row["id"])<=launch.get("step",0):continue
+        try:
+            data=json.loads(row["result"])
+            token=data.get("window_target") or data.get("target") or data.get("observation_target")
+            actual=(req.get("_surface_observations",{}).get(data.get("frame"),{}).get("binding")
+                    or req.get("_observed_windows",{}).get(token,{}).get("binding"))
+            if actual and actual!=expected and actual[1]==expected[1] and expected in window_owner_chain(actual):return True
+        except Exception:
+            rt.check_cancellation()
+            continue
+    return False
+
 def launch_evidence_valid(req,observations,evidence,closure_checks=None):
     launches=req.get("_launch_targets",[])
     if not launches:return True
@@ -2449,6 +2465,7 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
             continue
         binding=launch.get("binding")
         if not binding or (launch["requested_new"] and not launch["created"]):return False
+        if not launch.get("url") and opened_from_launch(req,launch,observations,evidence):continue
         readiness=launch_observation_evidence(req,launch,observations,evidence)
         launch["readiness"]=readiness
         if not (readiness.get("identity_stable") is True and readiness.get("visible") is True
@@ -3759,12 +3776,15 @@ def run_tools(req,choice):
         if not isinstance(obj.get("name") or obj.get("tool"),str):return None
         return next_valid(obj)
     if choice is None:
-        try:interface=rt.known_interface(req)
+        try:
+            interface=rt.known_interface(req)
+            earlier=rt.known_methods(req) if req.get("_program_hint") else []
         except Exception as exc:
-            interface=None
+            interface,earlier=None,[]
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
         choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
             dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
+                 **(dict(methods_that_worked_before=earlier) if earlier else {}),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
                  first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
