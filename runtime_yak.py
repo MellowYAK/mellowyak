@@ -604,14 +604,23 @@ def method_title(req):
     private={w for w in re.findall(r"\w{4,}",typed.casefold())}-{"http","https","html"}
     return None if private&set(re.findall(r"\w{4,}",title.casefold())) else title
 
+def program_key(hwnd,pid):
+    """Name of the program that a window belongs to and where to start it. Apps from the store share one Windows host process, so their registered identity counts."""
+    import psutil
+    process=psutil.Process(pid);name=process.name().casefold();exe=process.exe()
+    aumid=frame_aumid(hwnd) if name=="applicationframehost.exe" else process_aumid(pid)
+    if "!" not in aumid:return name,exe
+    if name=="applicationframehost.exe":name=aumid.split("_")[0].rsplit(".",1)[-1].casefold()
+    return name,"app:"+aumid
+
 def note_program(req,obs):
     """Remember which program this task works in, from the window that the tool result names."""
     try:
         data=json.loads(obs["result"])
         handle=next(data[k] for k in ("hwnd","window_handle") if type(data.get(k)) is int)
-        import psutil,win32gui,win32process
+        import win32gui,win32process
         if win32gui.IsWindow(handle):
-            name=psutil.Process(win32process.GetWindowThreadProcessId(handle)[1]).name().casefold()
+            name=program_key(handle,win32process.GetWindowThreadProcessId(handle)[1])[0]
             if name!="heyyak.exe":req["_method_program"]=name
     except Exception:pass
 
@@ -621,9 +630,9 @@ def note_interface(req,hwnd,pid,rows):
     """Keep the names of menus, tabs and buttons that are on screen anyway, and what opened them. No extra observation and no model call.
     Page and document content, window titles, values and coordinates are left out."""
     if not memory_enabled(req):return
-    import re,psutil,win32gui
+    import re,win32gui
     try:
-        process=psutil.Process(pid);name=process.name().casefold();exe=process.exe()
+        name,exe=program_key(hwnd,pid)
         dialog=bool(win32gui.GetWindow(hwnd,4)) or win32gui.GetClassName(hwnd)=="#32770"
     except Exception:return
     if name=="heyyak.exe":return
@@ -710,9 +719,11 @@ def ready_to_open(req,name,exe):
     """Repeat the discovery of a program that Yak already found, so that opening it again needs no search. The file is checked again now and before opening."""
     from types import MappingProxyType
     try:
-        path=native_path(Path(exe))
-        if "\\windowsapps\\" in str(path).casefold():return None
-        record=dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=name,match_evidence="known_program")
+        if exe.startswith("app:"):record=dict(kind="packaged",aumid=exe[4:],display_name=name,match_evidence="known_program")
+        else:
+            path=native_path(Path(exe))
+            if "\\windowsapps\\" in str(path).casefold():return None
+            record=dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=name,match_evidence="known_program")
     except (OSError,ValueError,NativeExecutionError):return None
     ref=uuid.uuid4().hex
     req.setdefault("_app_discovery_refs",{})[ref]=MappingProxyType(dict(record,requested_name=name,stamp=time.monotonic()))
@@ -727,7 +738,13 @@ def known_interface(req):
     if program:rows=[r for r in rows if r[1]==program]
     else:
         goal=recall_keys(req.get("goal",""))|recall_keys(req.get("goal","").casefold())
-        rows=[r for r in rows if recall_keys(r[1].rsplit(".",1)[0])&goal][:1]
+        named=[r for r in rows if recall_keys(r[1].rsplit(".",1)[0])&goal][:1]
+        if not named:
+            # The person may use another name for the program. A task done before with much the same words shows which one is meant.
+            with db() as c:done=c.execute("SELECT program,title FROM memory WHERE kind='method' AND status='active' AND program!=''").fetchall()
+            best=max(((len(recall_keys(t)&goal),p) for p,t in done),default=(0,""))
+            if best[0]>=3:named=[r for r in rows if r[1]==best[1]]
+        rows=named
         if rows:req["_program_hint"]=rows[0][1]
     result=None
     if rows:
@@ -1882,7 +1899,7 @@ def memory_view(kind,body):
     if kind not in ("map","method"):return body
     try:data=json.loads(body)
     except ValueError:return body
-    if kind=="map":return "\n".join([str(data.get("exe",""))]+interface_text(data,4000))
+    if kind=="map":return "\n".join([str(data.get("exe","")).removeprefix("app:")]+interface_text(data,4000))
     return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
 
 STEP_NAMES=("app_open","app_open_url","app_find","surface_input","control_action","window_close","window_present","application_graceful_exit","folder_create","file_create","media_control")
@@ -1911,7 +1928,11 @@ def memory_screen(req):
         index_evidence(c)
         carry_over(c)
         people=known_people(c)
-        rows=[dict(id=i,kind=kind,person=person,program=program,title=title,body=body,view=memory_view(kind,body),status=status,source=source,ok=ok,fail=fail,stamp=updated)
+        def shown(kind,program,body):
+            # One program, one entry in the list, whatever its file calls itself.
+            name=body if kind=="program" and body.casefold().endswith(".exe") and len(body)<80 else program
+            return name[:-4] if name.casefold().endswith(".exe") else name
+        rows=[dict(id=i,kind=kind,person=person,program=shown(kind,program,body).casefold(),title=title,body=body,view=memory_view(kind,body),status=status,source=source,ok=ok,fail=fail,stamp=updated)
               for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory ORDER BY kind IN ('person','matter') DESC,status IN ('active','done') DESC,updated DESC LIMIT 1500")]
         # Without a name the first person's own facts are still about a person, not about the computer.
         return json.dumps(dict(people=[dict(key=k,name=n) for k,n in people.items()],rows=rows),ensure_ascii=False)

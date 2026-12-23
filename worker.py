@@ -2466,6 +2466,12 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
         binding=launch.get("binding")
         if not binding or (launch["requested_new"] and not launch["created"]):return False
         if not launch.get("url") and opened_from_launch(req,launch,observations,evidence):continue
+        check=(closure_checks or {}).get(binding[0])
+        closed=bool(check and check["action"]>launch.get("step",0) and
+            check["identity"]==dict(hwnd=binding[0],pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2]) and
+            closure_evidence_valid({binding[0]:check},observations,evidence))
+        # A program that this task opened, used and closed again has no window left to look at. Its proven closing takes that place.
+        if closed and not launch.get("url"):continue
         readiness=launch_observation_evidence(req,launch,observations,evidence)
         launch["readiness"]=readiness
         if not (readiness.get("identity_stable") is True and readiness.get("visible") is True
@@ -2473,10 +2479,6 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
                 and readiness.get("interaction_ready") is True):return False
         if launch.get("url") and not launch.get("address_match") and not (readiness["visual_ready"] and readiness["technical_ready"]
                 and readiness["title_host_match"] and readiness["identity_evidence"]=="structured_and_visual"):return False
-        check=(closure_checks or {}).get(binding[0])
-        closed=bool(check and check["action"]>launch.get("step",0) and
-            check["identity"]==dict(hwnd=binding[0],pid=binding[1][0],process_stamp=binding[1][1],window_class=binding[2]) and
-            closure_evidence_valid({binding[0]:check},observations,evidence))
         if not closed:
             try:presentation_identity(binding, next((r.get("title") for r in req.get("_observed_windows",{}).values()
                                                      if r.get("binding")==binding),""))
@@ -2863,6 +2865,8 @@ def decision_contract(native):
 
 
 FINAL_RESULT="final_result"
+WEB_SEARCH="web_search"
+RECALL="recall_memory"
 FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],properties=dict(
     text=dict(type="string"),status=dict(type="string",enum=["complete","incomplete","clarification"]),
     evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string",enum=["conversation","evidence"],description="conversation: an answer from the dialogue or general knowledge that claims nothing done or seen on this computer. evidence: a result done or seen on this computer, proven by the cited observations."),verification=dict(type="object"),
@@ -3022,7 +3026,13 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
         # Some models answer only through a function when functions are offered. Without this one they pick a pointless inspection first.
         native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,advertised=dict(FINAL_RESULT_SCHEMA,required=[*FINAL_RESULT_SCHEMA["required"],"basis"]),
-            description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format.")
+            description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format. Never put a search query here.")
+        if req.get("searchMode","auto" if req.get("intentSearch") else "off")!="off":
+            native_tools[WEB_SEARCH]=dict(name=WEB_SEARCH,schema=dict(type="object",required=["search_query"],properties=dict(search_query=dict(type="string"))),
+                description="Search the web when the person asks for it or when the way to do something is unknown. Send only a generic question with the program name, never private data. The found text is returned to you; then carry on with the request.")
+        if rt.memory_enabled(req):
+            native_tools[RECALL]=dict(name=RECALL,schema=dict(type="object",properties=dict(recall=dict(type="string"),open_conversation=dict(type="string"))),
+                description="Look in earlier conversations and saved memories: recall takes a few topic words, open_conversation takes the id of a found conversation.")
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
             if not isinstance(value,dict):return value
@@ -3067,7 +3077,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         system=system.replace('Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. ',
             'For a tool action call the provided function with arguments matching its schema. Do not add planning metadata. ')
         messages[0]=dict(role="system",content=system+
-            " Use the provided functions for tool actions, never JSON text. A final answer or clarification must be exactly one JSON object in the specified final result format, with no other text, or a call of final_result with the same fields; plain prose is rejected.")
+            " Use the provided functions for tool actions, never JSON text. A final answer or clarification must be exactly one JSON object in the specified final result format, with no other text, or a call of final_result with the same fields; plain prose is rejected. Search the web and look in earlier conversations through web_search and recall_memory when they are provided.")
         plan_req=dict(plan_req,_native_planning_tools=native_tools,_native_call_meta=native_meta)
     def registered_action(obj):
         # Resolve only an exact wire name advertised in this request.
@@ -3085,6 +3095,9 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                     # The answer ends the turn. It is not a tool exchange that has to be continued.
                     native_meta.clear()
                     action=validate(record["arguments"])
+                elif record.get("name") in (WEB_SEARCH,RECALL):
+                    native_meta.clear()
+                    action=validate({k:v for k,v in record["arguments"].items() if isinstance(v,str) and v.strip()})
                 else:action=stream_validate(registered_action(record))
             except rt.ActionContractError as exc:
                 stream_rejection[0]=exc
