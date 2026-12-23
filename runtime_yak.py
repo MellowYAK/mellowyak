@@ -1590,7 +1590,7 @@ def effect_scope(name,args,req=None):
             info=app_record(args,req) if name=="yak.app_open" else dict(app_path(args),kind="win32")
             return json.dumps(dict(kind="application",application={k:info[k] for k in
                 ("kind","path","aumid","sha256") if k in info}))
-        if name in ("yak.process_stop","yak.process_close") and type(args.get("pid")) is int and type(args.get("started_us")) is int:
+        if name in ("yak.process_stop","yak.process_close","yak.application_graceful_exit") and type(args.get("pid")) is int and type(args.get("started_us")) is int:
             return json.dumps(dict(kind="process",pid=args["pid"],started_us=args["started_us"]))
         if name=="yak.service_control" and isinstance(args.get("service"),str) and args["service"].strip():
             return json.dumps(dict(kind="service",service=args["service"].casefold()))
@@ -2227,6 +2227,10 @@ class PlanningExpired(TimeoutError):
     pass
 
 def model_timeout(req,default=65):
+    deadline=req.get("_exit_selector_deadline")
+    if deadline is not None:
+        default=min(default,deadline-time.monotonic())
+        if default<.5:raise PlanningExpired()
     budget=req.get("_planner")
     if budget is None:return default
     left=budget["remaining"]-(time.monotonic()-budget["start"])
@@ -3527,6 +3531,7 @@ NATIVE={
  "saved_web_open":("system","Open a remembered local web app by memory id after checking current listener, executable and HTTP status.","id*:i"),
  "port_list":("read","Inspect TCP owners. Use prefix for incomplete port numbers, port for exact match. Includes app labels and review references.","port:i prefix query limit:i"),
  "process_stop":("destructive","Stop precisely the reviewed user process using PID and creation time in microseconds. Verify exit.","pid*:i started_us*:i port:i"),
+ "application_graceful_exit":("destructive","Request graceful exit of one exact original application process. Use pid and started_us from process_list. The executor may select up to two observed menu expansions and one explicit graceful exit command. It never terminates the process forcibly or dismisses dialogs. Verify the original process exited.","pid*:i started_us*:i"),
  "process_close":("destructive","Request graceful close of exactly one reviewed process that has a visible unowned top-level window, using PID and creation time in microseconds. For a hidden or notification-area process use window_bind and control_action instead. No forced termination. Verify process exit.","pid*:i started_us*:i port:i"),
  "service_list":("read","Inspect Windows service names and running state.","query limit:i"),
  "service_control":("system","Start or stop a named service and verify its state.","service* operation*"),
@@ -6285,12 +6290,12 @@ def verify_native(key,a,row):
                 ok=ok and digest==expected
                 row["sha256"]=digest
             row["verified"]=ok
-        elif key in {"process_stop","process_close"}:
+        elif key in {"process_stop","process_close","application_graceful_exit"}:
             import psutil
             try:gone=identity(a["pid"])["started_us"]!=a["started_us"]
             except psutil.NoSuchProcess:gone=True
             if "port" in a:row["port_free"]=not local_listeners(a["port"])
-            row["verified"]=gone and row.get("port_free",True)
+            row["verified"]=gone and row.get("port_free",True) and (key!="application_graceful_exit" or row.get("closed") is True)
         elif key=="service_control":
             import psutil
             row["verified"]=psutil.win_service_get(a["service"]).status()=={"start":"running","stop":"stopped"}[a["operation"]]
@@ -8281,7 +8286,7 @@ def native_preview(name,a,req):
         preview["endpoint"]=saved_endpoint(a,req)
     if key=="app_open":
         preview["executable"]=bound_app_path(a,req)
-    elif key in {"process_stop","process_close"}:
+    elif key in {"process_stop","process_close","application_graceful_exit"}:
         item=identity(a["pid"])
         if item["started_us"]!=a["started_us"]:
             raise ValueError("PID reused")
@@ -8702,13 +8707,198 @@ def guard_launch_target(req,hwnd,binding):
     if relevant:
         raise NativeExecutionError("launch_target_mismatch","focus_prepare")
 
+def consumed_exit_authorization(consumed,args,req,token,reviewed_effects):
+    """Recover only the exact grant already consumed for this dispatch."""
+    if not consumed:return None
+    digest=checked_operation_authorization_hash("yak.application_graceful_exit",args,req)
+    with db() as c:
+        row=c.execute("""SELECT arguments_hash,task,session,effect_set FROM operation_authorizations
+            WHERE id=? AND state='consumed' AND execution=? AND consumed_task=? AND tool=?""",
+            (consumed[0],token,task_id,"yak.application_graceful_exit")).fetchone()
+    if (not row or row[0]!=digest or row[1]!=task_id or row[2]!=conversation_id(req)
+        or tuple(json.loads(row[3] or "[]"))!=reviewed_effects):
+        raise NativeActionRejected("authorization_changed")
+    return (row[1],row[2],digest,reviewed_effects,token)
+
+
+def application_graceful_exit(a,req,selector,authorization):
+    """One reviewed process, at most two UIA expansions and one invocation."""
+    import __main__ as host
+    import win32api,win32event,win32gui,win32process,psutil
+    deadline=time.monotonic()+30
+    if not authorization:return dict(closed=False,verified=False,outcome="authorization_unavailable")
+    task,session,digest,effects,action_id=authorization
+    if (task!=task_id or session!=conversation_id(req)
+        or digest!=checked_operation_authorization_hash("yak.application_graceful_exit",a,req)):
+        raise NativeActionRejected("authorization_changed")
+    expected_effects=tuple(sorted((*effects,action_id)))
+    pid,started=a["pid"],a["started_us"]
+    attempts=0
+    dispatched=False
+    def gate():
+        check_cancellation()
+        host.session_gate()
+        require_desktop_input(req)
+        if time.monotonic()>=deadline:raise NativeActionRejected("operation_expired")
+        if pending_input_markers() or blocking_effect_set()!=expected_effects:
+            raise NativeActionRejected("authorization_changed")
+        if identity(pid)["started_us"]!=started:
+            raise NativeActionRejected("identity_mismatch")
+    def outcome(reason,verified=False):
+        return dict(closed=verified,verified=verified,pid=pid,started_us=started,
+                    outcome="application_exited" if verified else reason,
+                    dispatched=dispatched,selection_calls=attempts)
+    def audit(event,**fields):
+        operation_authorization_audit(None,action_id,event,dict(tool="yak.application_graceful_exit",**fields))
+    if selector is None or not action_id:return outcome("selector_unavailable")
+    gate()
+    proc=psutil.Process(pid)
+    if (pid<=4 or pid==os.getpid() or pid in {p.pid for p in psutil.Process().parents()}
+        or proc.username()!=psutil.Process().username()
+        or proc.name().lower() in {"explorer.exe","winlogon.exe","csrss.exe","lsass.exe","services.exe","wininit.exe","svchost.exe"}):
+        return outcome("protected_process")
+    handle=win32api.OpenProcess(0x100000|0x1000,False,pid)
+    try:
+        # Pin the process object and compare its creation time before any UI work.
+        import ctypes
+        from ctypes import wintypes
+        times=[wintypes.FILETIME() for _ in range(4)]
+        get_times=ctypes.windll.kernel32.GetProcessTimes
+        get_times.argtypes=(wintypes.HANDLE,)+(ctypes.POINTER(wintypes.FILETIME),)*4
+        get_times.restype=wintypes.BOOL
+        if not get_times(wintypes.HANDLE(int(handle)),*(ctypes.byref(t) for t in times)):
+            return outcome("identity_unavailable")
+        created=(times[0].dwHighDateTime<<32)|times[0].dwLowDateTime
+        if round((created/10000000.0-11644473600.0)*1000000)!=started:
+            return outcome("identity_mismatch")
+        windows=[]
+        def collect(hwnd,_):
+            try:
+                if (win32process.GetWindowThreadProcessId(hwnd)[1]==pid and win32gui.IsWindowVisible(hwnd)
+                    and win32gui.GetWindow(hwnd,4)==0 and win32gui.GetParent(hwnd)==0):
+                    windows.append(hwnd)
+            except Exception:pass
+            return True
+        win32gui.EnumWindows(collect,None)
+        if len(windows)!=1:return outcome("window_ambiguous")
+        binding=host.read_window_identity(windows[0],require_visible=True)
+        if binding[1][0]!=pid:return outcome("identity_mismatch")
+        target=bind_observation_window(binding,req)
+        def window_gate():
+            gate()
+            host.check_identity(binding)
+            if win32event.WaitForSingleObject(handle,0)!=258:
+                raise NativeActionRejected("process_already_exited")
+            if not win32gui.IsWindowEnabled(binding[0]) or host.modal_blocker(req,binding):
+                raise NativeActionRejected("unexpected_dialog")
+            foreground=win32gui.GetForegroundWindow()
+            if foreground!=binding[0]:
+                # A native menu can itself become foreground after expansion.
+                # Accept only a verified owned menu of this exact process.
+                try:
+                    popup=host.read_window_identity(foreground,require_visible=True)
+                    if popup[1][0]!=pid or binding not in host.window_owner_chain(popup):
+                        raise ValueError("owner")
+                    if popup[2]!="#32768":
+                        from pywinauto import Desktop
+                        role=Desktop(backend="uia").window(handle=foreground).wrapper_object().element_info.control_type
+                        if role not in ("Menu","MenuBar"):raise ValueError("role")
+                    host.check_identity(popup)
+                except Exception as exc:
+                    raise NativeActionRejected("foreground_mismatch") from exc
+        for step in range(3):
+            window_gate()
+            items=[]
+            offset=0
+            for _ in range(3):
+                window_gate()
+                page=ui_action("control_list",dict(target=target,query="MenuItem",offset=offset,limit=20),req)
+                items.extend(row for row in page["items"] if row.get("role")=="MenuItem" and row.get("enabled",True)
+                             and row.get("actions") and row.get("label"))
+                next_offset=page.get("next_offset")
+                if next_offset is None:break
+                if next_offset<=offset:return outcome("menu_inventory_limit")
+                offset=next_offset
+            else:
+                return outcome("menu_inventory_limit")
+            if not items:return outcome("exit_control_unavailable")
+            observation=[{k:row[k] for k in ("ref","role","label","actions","parent") if k in row} for row in items]
+            window_gate()
+            attempts+=1
+            choice=selector(observation,deadline,step)
+            window_gate()
+            if not isinstance(choice,dict) or set(choice)!={"ref","action","evidence","unambiguous"}:
+                return outcome("selection_ambiguous")
+            row=next((item for item in items if item["ref"]==choice["ref"]),None)
+            op=choice["action"]
+            if (choice["unambiguous"] is not True or not row or op not in ("expand","invoke")
+                or op not in row["actions"] or choice["evidence"]!=row["label"]
+                or (op=="expand" and step>=2)):
+                return outcome("selection_ambiguous")
+            record=(req.get("_uia_control_refs") or {}).get(row["ref"])
+            if not record:return outcome("control_stale")
+            item,scope,owner,stored,_,_=record
+            host.check_identity(scope)
+            if (owner!=binding or scope[1][0]!=pid or
+                (scope!=binding and binding not in host.window_owner_chain(scope))):
+                return outcome("control_scope_changed")
+            el=item.element_info.element
+            rid=tuple(el.GetRuntimeId())
+            ref=hashlib.sha256(repr((scope,rid,"MenuItem",row["label"])).encode()).hexdigest()[:24]
+            if (ref!=row["ref"] or item.element_info.control_type!="MenuItem"
+                or el.CurrentName!=row["label"] or el.CurrentIsPassword
+                or not el.CurrentIsEnabled or el.CurrentIsOffscreen):
+                return outcome("control_stale")
+            try:
+                if op=="expand":
+                    pattern=item.iface_expand_collapse
+                    if pattern.CurrentExpandCollapseState!=0:return outcome("control_state_changed")
+                    action=pattern.Expand
+                else:
+                    try:state=item.iface_expand_collapse.CurrentExpandCollapseState
+                    except Exception:state=None
+                    if state==0:return outcome("control_state_changed")
+                    action=item.iface_invoke.Invoke
+            except Exception:
+                return outcome("pattern_unavailable")
+            window_gate()
+            host.check_identity(scope)
+            audit("graceful_exit_step_started",step=step,operation=op)
+            window_gate()
+            host.check_identity(scope)
+            if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=row["label"]
+                or not el.CurrentIsEnabled or el.CurrentIsOffscreen
+                or (scope!=binding and binding not in host.window_owner_chain(scope))):
+                return outcome("control_stale")
+            # An invocation may take effect even when COM raises. Never retry it.
+            dispatched=True
+            native_invocation("accessibility_"+op,action)
+            audit("graceful_exit_step_returned",step=step,operation=op)
+            if op=="invoke":
+                while time.monotonic()<deadline:
+                    check_cancellation()
+                    if blocking_effect_set()!=expected_effects or pending_input_markers():
+                        return outcome("authorization_changed")
+                    state=win32event.WaitForSingleObject(handle,100)
+                    if state==0:return outcome("application_exited",True)
+                    if state!=258:return outcome("process_state_unknown")
+                    if win32gui.IsWindow(binding[0]) and not win32gui.IsWindowEnabled(binding[0]):
+                        return outcome("unexpected_dialog")
+                return outcome("exit_unconfirmed")
+        return outcome("selection_limit")
+    finally:
+        handle.Close()
+
+
 @measured("native_call")
-def native_call(key,a,req):
+def native_call(key,a,req,exit_selector=None,exit_authorization=None):
     if (req or {}).get("_launch_targets") and key in ("control_action","surface_input","window_new_document","window_save_as"):
         import __main__ as host
         target=host.resolve_target(req,a["target"])
         if not target:raise NativeExecutionError("target_unavailable","target_prepare")
         guard_launch_target(req,target[0],target[4])
+    if key=="application_graceful_exit":
+        return application_graceful_exit(a,req,exit_selector,exit_authorization)
     if key=="window_save_as":return save_window_as(a,req)
     if key=="app_open_url":return open_app_url(a,req)
     if key=="window_present":
@@ -9226,7 +9416,11 @@ def allowed_name(name):
 
 
 @measured("desktop_tool")
-def desktop_tool(req,name,args):
+def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
+    if name=="yak.application_graceful_exit":
+        value=native_call("application_graceful_exit",args,req,exit_selector,exit_authorization)
+        verify_native("application_graceful_exit",args,value)
+        return text_result(value)
     if name.startswith("yak.") and name[4:] in NATIVE and (not name.startswith("yak.browser_") or name=="yak.browser_extensions"):
         value=native_call(name[4:],args,req)
         verify_native(name[4:],args,value)
@@ -10902,7 +11096,7 @@ def canonical_tool_reference(name,catalog):
 
 
 @measured("mcp")
-def mcp(req,method,params,emit,read):
+def mcp(req,method,params,emit,read,exit_selector=None):
     if method=="call" and params.get("name") in ("yak.window_close","yak.window_focus"):
         params=dict(params,arguments=canonical_observed_window(params.get("arguments") or {},req,validate_title=True))
     if method=="call":
@@ -11135,6 +11329,7 @@ def mcp(req,method,params,emit,read):
             from urllib.parse import urlsplit,urljoin
             href=urljoin(browser_preview.get("url",""),control.get("href") or "")
             routine_desktop=control.get("tag")=="a" and bool(control.get("href")) and not browser_preview.get("form") and urlsplit(href).scheme in ("http","https")
+        reviewed_exit_effects=blocking_effect_set() if name=="yak.application_graceful_exit" else None
         emit("confirm" if routine_desktop else "commandReview",detail,token)
         waiting=time.monotonic()
         approved_frame=read()
@@ -11157,8 +11352,27 @@ def mcp(req,method,params,emit,read):
                 native_failure(exc,name,"input_prepare",args,input_started=False)
                 raise
             check_cancellation()
+        exit_authorization=None
+        created_exit_grant=None
+        if name=="yak.application_graceful_exit":
+            if not ask or reviewed_exit_effects!=blocking_effect_set():
+                raise NativeActionRejected("authorization_changed")
+            if not pending_operation_authorization(name,args,task_id,conversation_id(req),req):
+                if effect_block_reason(name,args,req) is not None:
+                    raise NativeActionRejected("authorization_changed")
+                import getpass
+                created_exit_grant=create_operation_authorization(token,name,args,getpass.getuser(),
+                    task_id,conversation_id(req),reviewed_exit_effects,req=req)
         pending=pending_operation_authorization(name,args,task_id,conversation_id(req),req)
         consumed=consume_operation_authorization(name,args,task_id,conversation_id(req),token,req)
+        if name=="yak.application_graceful_exit":
+            if not consumed:
+                if created_exit_grant is not None:
+                    with db() as c:
+                        c.execute("UPDATE operation_authorizations SET state='expired' WHERE id=? AND state='pending'",(created_exit_grant,))
+                    operation_authorization_audit(created_exit_grant,token,"expired",{"reason":"consumption_failed"})
+                raise NativeActionRejected("authorization_changed")
+            exit_authorization=consumed_exit_authorization(consumed,args,req,token,reviewed_exit_effects)
         if not consumed and (pending or effect_block_reason(name,args,req) is not None):
             raise NativeActionRejected("authorization_changed")
         log_effect(token,"MCP","unknown",effect_scope(name,args,req),authorized=bool(consumed))
@@ -11212,7 +11426,7 @@ def mcp(req,method,params,emit,read):
             control_role=control_ref[3].get("role") if control_ref else None,started=invocation["started_at"])
         invocation_token=_invocation_state.set(invocation)
         try:
-            result=desktop_tool(req,name,args)
+            result=desktop_tool(req,name,args,exit_selector,exit_authorization) if name=="yak.application_graceful_exit" else desktop_tool(req,name,args)
         except Exception as exc:
             if (name=="yak.surface_input" and not invocation["started"] and
                 isinstance(exc,(ValueError,KeyError,TypeError)) and not isinstance(exc,NativeExecutionError)):
