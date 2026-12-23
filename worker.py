@@ -3319,6 +3319,13 @@ def remember_step(req,name,args,obs):
             label=rt.clicked_label(req,args)
             if label:step["control"]=str(label)[:100]
     except (KeyError,TypeError,ValueError):pass
+    if not req.get("_method_program") and type(args.get("pid")) is int:
+        # A window that was just closed can no longer be asked which program it belonged to. Its process can.
+        try:
+            import psutil
+            owner=psutil.Process(args["pid"]).name().casefold()
+            if owner not in ("applicationframehost.exe","heyyak.exe"):req["_method_program"]=owner
+        except Exception:pass
     rt.note_opener(req,step.get("program") or req.get("_method_program"),step.get("control"))
     steps=req.setdefault("_steps_done",[])
     steps.append(step)
@@ -3601,6 +3608,15 @@ def observation_recovery(name,args,req,error):
     if name=="yak.surface_observe" and category=="foreground_mismatch":
         target=args.get("target")
         if isinstance(target,str) and req.get("_observed_windows",{}).get(target,{}).get("binding"):
+            try:
+                import win32gui
+                front=win32gui.GetForegroundWindow()
+                over=front if win32gui.GetWindow(front,4)==req["_observed_windows"][target]["binding"][0] else 0
+            except Exception:over=0
+            if over:
+                return dict(status="message_window_in_front",dispatch_attempted=False,window_handle=over,title=win32gui.GetWindowText(over)[:120],
+                    next_observation=dict(name="yak.list_windows",arguments={"refresh":True}),
+                    instruction="A window of the same program opened over this one, usually because of the last action. Continue in that window, named by window_handle here. Do not restore or focus the covered one.")
             return dict(status=category,dispatch_attempted=False,
                 next_observation=dict(name="yak.target_window_observe",arguments={"target":target}),
                 instruction="Visual capture is unavailable while this window is not foreground. Use target_window_observe or list_windows for its structured state. For a state question, answer from that evidence without changing window focus. If visual content was requested, report the capture limitation.")
@@ -3845,7 +3861,7 @@ def run_tools(req,choice):
                  **(dict(methods_that_worked_before=earlier) if earlier else {}),
                  **(dict(ways_that_failed_here=req["_methods_failed"]) if req.get("_methods_failed") else {}),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
-                 first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning."+rt.label_reminder(req)),
+                 first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. Declining, accepting or answering a question or message listed in visible_now is such a request: the person wants that button pressed, so press it now instead of explaining that it could be pressed. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning. When the person says that the previous task worked or did not work, also set previous_task_worked to true or false in that result."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
         register_delivered_host_context(req,observations)
     forced=None
