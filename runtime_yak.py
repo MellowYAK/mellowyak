@@ -598,7 +598,9 @@ def method_steps(done,seen=None):
         step={k:row[k] for k in ("action","operation") if isinstance(row.get(k),str) and len(row[k])<40}
         label=" ".join(str(row.get("control") or "").split("\t")[0].split())
         if label and any(label in program["items"] for program in (seen or {}).values()):step["control"]=label
-        keys=[k for k in (row.get("keys") if isinstance(row.get("keys"),list) else [row.get("keys")]) if isinstance(k,str) and len(k)>1 and len(k)<24]
+        keys=[k for k in (row.get("keys") if isinstance(row.get("keys"),list) else [row.get("keys")]) if isinstance(k,str) and 0<len(k)<24]
+        # A single character is part of a shortcut only together with Ctrl, Alt or the Windows key. Otherwise it is typed text.
+        if not any(k.casefold() in ("ctrl","control","alt","win","windows") for k in keys):keys=[k for k in keys if len(k)>1]
         if keys:step["keys"]=keys[:4]
         if step and (not steps or steps[-1]!=step):steps.append(step)
     return steps[:12]
@@ -8480,7 +8482,8 @@ def system_action(key,a,req=None):
         pid=a["pid"]
         item=identity(pid)
         if item["started_us"]!=a["started_us"]:
-            raise PermissionError("Process identity")
+            # A wrongly copied number is not a refused permission. The task looks again and continues.
+            raise host.DesktopUnavailable("desktop.identity")
         candidates=[]
         def collect(hwnd,_):
             try:
@@ -10955,7 +10958,24 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except Exception:pass
                 return True
             win32gui.EnumWindows(snapshot,None)
-            if executable:
+            existing=[]
+            def open_already(hwnd,_):
+                # Starting some programs again gives a second window. Without a request for a new one, the window in use is shown.
+                try:
+                    if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowText(hwnd) or win32gui.GetWindow(hwnd,4):return True
+                    if not win32gui.IsIconic(hwnd) and not window_visible_on_desktop(hwnd):return True
+                    binding=host.window_identity(hwnd)
+                    if launch_application_matches(info,hwnd,binding):existing.append((hwnd,(binding[3] or binding[1])[0]))
+                except Exception:pass
+                return True
+            if not a["new_window"] and not a.get("additional_window"):win32gui.EnumWindows(open_already,None)
+            if existing:
+                child_pid=existing[0][1]
+                if win32gui.IsIconic(existing[0][0]):native_invocation("window",win32gui.ShowWindow,existing[0][0],win32con.SW_RESTORE)
+                try:present_user_window(existing[0][0],host.window_identity(existing[0][0]))
+                except Exception as exc:diagnostic("window_presentation_failed",type=type(exc).__name__)
+                diagnostic("open_window_reused",count=len(existing))
+            elif executable:
                 try:
                     child_pid=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),
                         stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).pid

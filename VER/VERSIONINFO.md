@@ -1568,3 +1568,7 @@ Physical results of alpha.223: the way to change a mode was found on the web, us
 ## Alpha.225 nothing to close, several windows closed
 
 Source base: alpha.224. Files: worker.py, runtime_yak.py. A request to close a program that was not open repeated the same lookups for 46.5 seconds; the empty process list now says what it means. After closing two windows of one program the answer was refused, because only one of them was cited; the program's own checks of the other closed windows are now added and validated. A web question with ordinary punctuation was refused without a reason and repeated until the task stopped; such marks are now dropped, and after an empty search the task continues without it. Physical verification pending.
+
+## Alpha.226 open windows are reused, learned shortcuts are kept whole
+
+Physical results of alpha.225: closing a program that was not open was answered in 12.3 seconds (alpha.224: stopped after 46.5 seconds). A question for a web search was answered in 15.2 seconds without a browser. A shortcut found on the web worked, but was remembered without its letter or digit. Source base: alpha.225. File: runtime_yak.py. Shortcuts with Ctrl, Alt or the Windows key are now remembered whole; single characters without them are still treated as typed text and never stored. Opening a program without asking for a new window shows the window that is already open instead of starting a second one. A wrongly copied process number no longer ends a task as a refused permission. Physical verification pending.
