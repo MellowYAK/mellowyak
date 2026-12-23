@@ -1628,3 +1628,13 @@ Physical results of alpha.234: opening Character Map without a model took 2.7 se
 - "A little more" continues a scroll for one minute, and only when the scroll was the previous request.
 
 Physical verification pending.
+
+## Alpha.236 early look at the window in use
+
+Physical result of alpha.235: opening Character Map without a model took 2.2 seconds. The rest of that run was not tested, because the test script asked for too many steps in one call. Source base: alpha.235. Files: Companion.cs, worker.py, runtime_yak.py.
+
+- When the person begins to write or speak, the waiting worker reads the labels of the window they were using, before the request is sent. Names of buttons and shown texts only, never the contents of fields. Nothing is stored on disk and no model is called. It needs the existing screen context settings.
+- The request uses that look when it is less than 20 seconds old and the window still has the same title. Otherwise the window is read again.
+- Limit: the first request after a start, or after a stopped task, has no waiting worker and therefore no early look.
+
+Physical verification pending.

@@ -492,7 +492,8 @@ sealed partial class Yak : Window {
         input.BorderThickness=new Thickness(0);input.Padding=new Thickness(5,4,5,4);input.FontSize=15;
         input.ToolTip=L("compose.hint");
         input.TextChanged+=delegate {
-            if(input.Text.Length==0)manualDirection=false;
+            if(input.Text.Length==0){manualDirection=false;lookedEarly=false;}
+            else EarlyLook();
             if(!manualDirection)Direction(input,input.Text);
         };
         Icon(Add(footer,L("issue.direction"),SwitchDirection),"glyph.direction","issue.direction");
@@ -746,6 +747,7 @@ sealed partial class Yak : Window {
         Silence();
         if(!mic.IsEnabled || microphoneCancel!=null) return;
         audioTag=Guid.NewGuid().ToString("N");HostLog("audio_open");
+        lookedEarly=false;EarlyLook();
         int id=++voiceId; openingMic=true; State(Mood.Think,L("ui.starting_microphone"));
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
         if(device==null){openingMic=false;State(Mood.Sigh,L("speech.no_microphone"));return;}
@@ -770,6 +772,18 @@ sealed partial class Yak : Window {
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
         else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
+    }
+    bool lookedEarly;
+    // Once per request, when the person begins to write or speak, the waiting worker reads the window they were using.
+    void EarlyLook(){
+        if(lookedEarly || child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return;
+        lookedEarly=true;
+        try{
+            if(warmCore.HasExited)return;
+            byte[] line=Encoding.UTF8.GetBytes("{\"mode\":\"look\",\"window\":"+externalWindow+",\"pid\":"+externalPid+"}\n");
+            var stream=warmCore.StandardInput.BaseStream;stream.Write(line,0,line.Length);stream.Flush();
+            HostLog("early_look");
+        }catch(Exception ex){HostLog(ex.GetType().Name);}
     }
     void RetireWarmCore(){
         var idle=warmCore;warmCore=null;warmPython="";terminalActive=false;

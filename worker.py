@@ -5926,6 +5926,12 @@ def core_loop():
         except InterruptedError:return
         if not line or len(line)>8388608:
             return
+        if line.startswith('{"mode":"look"'):
+            # Not a request: nothing is answered and nothing is sent to a model.
+            try:
+                look=json.loads(line);rt.early_look(look.get("window"),look.get("pid"))
+            except (ValueError,TypeError,AttributeError):pass
+            continue
         terminal_buffer=[]
         req={}
         clean=False

@@ -687,6 +687,30 @@ def visible_labels(handle,limit=1200,seconds=1.5):
     diagnostic("visible_labels",count=len(lines),windows=len(windows),duration_ms=int((time.monotonic()-started)*1000))
     return lines
 
+_early_look=None
+def early_look(handle,pid):
+    """The person began to write or speak: read what their window shows now, before the request arrives. Nothing is stored on disk."""
+    global _early_look
+    _early_look=None;began=time.monotonic()
+    try:
+        import win32gui,win32process
+        if type(handle) is not int or not win32gui.IsWindowVisible(handle) or win32gui.IsIconic(handle) or win32process.GetWindowThreadProcessId(handle)[1]!=pid:return
+        title=win32gui.GetWindowText(handle);labels=visible_labels(handle)
+        if labels:_early_look=(time.monotonic(),handle,pid,title,labels)
+        diagnostic("early_look",labels=len(labels),duration_ms=round((time.monotonic()-began)*1000))
+    except Exception as exc:diagnostic("early_look_failed",type=type(exc).__name__)
+
+def labels_for_request(handle):
+    """The early look when it is recent and the window still has the same title, otherwise a new one."""
+    global _early_look
+    look,_early_look=_early_look,None
+    if look and look[1]==handle and time.monotonic()-look[0]<20:
+        import win32gui,win32process
+        if win32process.GetWindowThreadProcessId(handle)[1]==look[2] and win32gui.GetWindowText(handle)==look[3]:
+            diagnostic("early_look_used",age_ms=round((time.monotonic()-look[0])*1000))
+            return look[4]
+    return visible_labels(handle)
+
 def settled_labels(handle,limit=2.5):
     """The labels of a window that just opened, read when they stop changing, so that a message that appears late is not missed."""
     end=time.monotonic()+limit;before=None
@@ -4143,14 +4167,14 @@ def goal_context(req):
     if current:
         # A short follow-up is usually about what is on the screen, so its labels go with the request.
         if len(req["goal"].split())<=8 and not current["minimized"]:
-            labels=visible_labels(current["window_handle"])
+            labels=labels_for_request(current["window_handle"])
             if labels:current["visible_now"]=labels
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
-            labels=visible_labels(seen["window_handle"])
+            labels=labels_for_request(seen["window_handle"])
             if labels:seen["visible_now"]=labels
         packet["looking_at"]=with_window_target(req,seen)
     if memory_enabled(req):
