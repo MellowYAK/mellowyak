@@ -3607,7 +3607,12 @@ def advisor_search(req,query,emit,asked=False):
     import re
     if mode=="manual" and not asked and not re.search(r"(?i)\b(search|google|look up|найди|поищи|гугл)\b|חפש|תחפש|גוגל",req.get("goal","")):
         return {}
-    if mode not in ("manual","auto","research") or not isinstance(query,str) or not search_eligible(query):
+    if mode not in ("manual","auto","research") or not isinstance(query,str):
+        return {}
+    # Ordinary punctuation is dropped. Addresses, paths and mail addresses keep their marks and are refused below.
+    query=" ".join(re.sub(r"(?<!\S)[/+&]|[()\[\]\"“”„:+&*]|/(?=\s)","  ",query).split()) if not re.search(r"://|\b[a-z]:[\\/]",query,re.I) else query
+    if not search_eligible(query):
+        diagnostic("web_query_refused",length=len(query))
         return {}
     seen=req.setdefault("_advisor_queries",[])
     if len(seen)>=3 or query.casefold() in seen:
@@ -8358,6 +8363,8 @@ def system_action(key,a,req=None):
                 rows.append(dict(item,port=port))
             except psutil.Error:
                 if key=="port_list":rows.append(dict(port=port,pid=pid,identity_unavailable=True))
+        if key=="process_list" and query and not rows:
+            return dict(total=0,items=[],note="No running process has this name. If list_windows shows no such window either, the program is not open. A request to close it is then already satisfied: finish now, say that it was not open, and cite this result with the excerpt \"total\": 0. Do not look it up again.")
         return dict(total=len(rows),items=rows[:limit])
     if key=="process_stop":
         import win32api,win32event

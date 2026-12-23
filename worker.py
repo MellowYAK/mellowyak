@@ -2653,16 +2653,18 @@ def cited_closure_proof(checks,observations,evidence,verification):
 def expand_closure_citation(checks,observations,evidence,last_action):
     """Attach independently verified status to a cited bound action."""
     if not checks or not last_action:return None
+    evidence_ids={str(e) for e in evidence}
     expanded=[str(e) for e in evidence]
-    latest=None
+    latest=None;named=False
     for handle,check in checks.items():
         row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and
                   o.get("closure_handle")==handle),None)
-        if not row or (str(check["action"]) not in expanded and row["id"] not in expanded):return None
-        if int(row["id"])<=check["action"]:return None
+        if not row or int(row["id"])<=check["action"]:return None
+        # One cited closing is enough; the checks of the other closed windows are added here and validated below.
+        named=named or str(check["action"]) in evidence_ids or row["id"] in evidence_ids
         if row["id"] not in expanded:expanded.append(row["id"])
         if latest is None or int(row["id"])>int(latest["id"]):latest=row
-    if not closure_evidence_valid(checks,observations,expanded):return None
+    if not named or not closure_evidence_valid(checks,observations,expanded):return None
     return expanded,dict(observation=latest["id"],typed_proof="window_absence")
 
 def cited_window_proof(observations,proof,evidence):
@@ -3884,6 +3886,7 @@ def run_tools(req,choice):
                 # A repeated question returns nothing new and must not erase what was found.
                 if found:req["_web_evidence"]=found
                 packet["search_available"]=bool(found)
+                if not found:packet["search_note"]="Nothing was returned. Do not search again now. Carry out the request with what you know and what you can observe, or tell the person what is missing."
                 req["_search_settled"]=req.get("_desktop_last_action") or 0
             else:packet["earlier_conversations"]=rt.recall_conversations(req,choice)
             choice=agent_json(req,follow+" The lookup result is included. Continue with it; look up again only for something different.",packet,next_valid,stream_validate=stream_next)
