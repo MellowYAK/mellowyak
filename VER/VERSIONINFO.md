@@ -1203,3 +1203,8 @@ One physical Yak request to open Process Explorer File and select Exit. The orig
 
 Alpha.173 commit c92e2cee8631502028b53097cc1ffa60cedfeb88, executable SHA256 66A5AA4F7937C41643FED5BD5AD95046D923CBC1E3C1FA2AB4123F605F5481D8.
 One physical Process Explorer Exit request. Stale control detected at 1002–1003; recovery 1010 forced native control_list at 1024, observed at 1059. A fresh independently authorized Exit was not dispatched. Yak proposed a visual click after the menu was no longer visible; reviewer declined it. Original PID remained running, terminal blocked. Ten model calls, 243.860 s including approvals, 85,368 input (36,352 cached), 1,703 output (782 reasoning subset), USD 0.003651597. No manual target activation, menu selection or termination. Test-owned Yak closed. Supervisor review required.
+
+### 3f23567 physical verification
+
+Alpha.173 commit 3f23567874386fd2205592ac34f82ac9e16c138b, executable SHA256 1B57F1CB8D4B89A98FF8159071B30C546FA8EB0902CAA261535F374DBD874D5D.
+One physical Process Explorer Exit request. Stale control at 835 triggered recovery 843. Yak selected a fresh File expansion and independently requested a new Exit invocation. The second expansion mouse input returned at 1151; the subsequent authorization failed at target resolution 1374–1375. No native Exit dispatch occurred. Original PID remained alive, terminal blocked. Ten calls, 268.890 s including approvals, 106,092 input (38,528 cached), 1,637 output (776 reasoning subset), USD 0.003684053. Test-owned Yak closed. No manual target activation or termination. Supervisor review required.
