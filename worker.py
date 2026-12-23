@@ -1718,7 +1718,9 @@ def desktop_action(req,call):
 
 def memory_question(req,answer,acted):
     """Save what the person said about themselves; True when a private fact still needs their consent and the answer did not ask."""
-    try:return rt.update_person_memory(req,acted) and "?" not in answer
+    try:
+        rt.index_conversation(req)
+        return rt.update_person_memory(req,acted) and "?" not in answer
     except Exception as exc:
         rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         return False
@@ -3706,7 +3708,7 @@ def run_tools(req,choice):
     if direct:
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
-    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close one tab in a browser, editor or file manager, select that tab's control, confirm from the window title that it is now the active tab, then send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. When the person only talks with you or asks what you remember, and nothing has to be done or observed, answer at once without calling a function: use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.memory_rules(req)
+    follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close one tab in a browser, editor or file manager, select that tab's control, confirm from the window title that it is now the active tab, then send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+FINAL_RESULT_ENVELOPE+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. A message that only states something, greets, talks with you or asks what you remember is conversation, not a task: do not look at the screen for it and answer at once without calling a function. If neither this conversation nor memory holds what they ask about themselves, say so plainly; if they tell you a secret or a code, say that you do not keep it. For conversation use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.search_rules(req)+rt.memory_rules(req)
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj
@@ -3717,6 +3719,8 @@ def run_tools(req,choice):
             return rt.action_contract(obj,catalog)
         if isinstance(obj.get("search_query"),str) and obj["search_query"].strip():
             return {"search_query":obj["search_query"]}
+        for key in ("recall","open_conversation"):
+            if isinstance(obj.get(key),str) and "text" not in obj:return {key:obj[key]}
         obj=normalized_result(obj)
         rt.keep_memory_proposal(req,obj)
         if isinstance(obj.get("text"),str) and obj.get("status") in {"complete","incomplete","clarification"} and isinstance(obj.get("evidence"),list):
@@ -3767,6 +3771,15 @@ def run_tools(req,choice):
             rt.diagnostic("direct_verified_completion",tool="yak.window_close",evidence=direct["evidence"])
             emit("answer",direct["text"][:12000])
             return
+        if any(k in choice for k in ("recall","open_conversation","search_query")):
+            req["_lookups"]=req.get("_lookups",0)+1
+            if req["_lookups"]>4:break
+            if "search_query" in choice:
+                packet["untrusted_web_evidence"]=rt.advisor_search(req,choice["search_query"],emit,asked=True)
+                packet["search_available"]=bool(packet["untrusted_web_evidence"])
+            else:packet["earlier_conversations"]=rt.recall_conversations(req,choice)
+            choice=agent_json(req,follow+" The lookup result is included. Continue with it; look up again only for something different.",packet,next_valid,stream_validate=stream_next)
+            continue
         if "text" in choice:
             conversational=(choice.get("basis")=="conversation" and not choice["evidence"] and not req.get("_desktop_last_action") and
                             all(o.get("host_context") or rt.is_observation(o["tool"]) for o in observations))
@@ -5425,14 +5438,6 @@ def run_tools(req,choice):
                     choice=query
             except (ValueError,TypeError,KeyError):
                 pass
-        if "search_query" in choice:
-            evidence=rt.advisor_search(req,choice["search_query"],emit)
-            packet["untrusted_web_evidence"]=evidence
-            packet["search_available"]=bool(evidence)
-            choice=agent_json(req,follow+" Do not request another search now; select a tool or report the limitation.",packet,next_valid)
-            if "search_query" in choice:
-                emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
-                return
     emit("blocked",rt.tr("agent.no_progress"),reason="execution_incomplete")
 
 
@@ -5740,6 +5745,8 @@ def dispatch_request(req):
             if rt.usage_summary(conv).get("groups"):
                 parts+=[rt.tr("chat.usage_conversation",rt.usage_totals(conv)),rt.tr("chat.usage_all",rt.usage_totals())]
             if parts:emit("usage","\n".join(parts))
+        try:rt.index_conversation(req)
+        except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         rt.diagnostic("task_duration",duration_ms=int((time.monotonic()-task_started)*1000),
                       model_calls=req.get("_planner",{}).get("calls",0))
         if req.get("_desktop_context_ready"):

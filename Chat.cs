@@ -347,6 +347,7 @@ sealed partial class Yak {
         public string id {get;set;}
         public string title {get;set;}
         public string preview {get;set;}
+        public string tags {get;set;}
         public double stamp {get;set;}
         public HistoryEntry[] entries {get;set;}
     }
@@ -374,6 +375,11 @@ sealed partial class Yak {
         DockPanel.SetDock(hint,Dock.Top);root.Children.Add(hint);
         var continueButton=new Button {Content=L("history.continue"),Background=Ink("#008E83"),Foreground=Brushes.White,Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
         DockPanel.SetDock(continueButton,Dock.Bottom);root.Children.Add(continueButton);
+        var find=new TextBox {Margin=new Thickness(0,0,0,10),Padding=new Thickness(6),ToolTip=L("history.find")};
+        System.Windows.Automation.AutomationProperties.SetName(find,L("history.find"));
+        DockPanel.SetDock(find,Dock.Top);root.Children.Add(find);
+        var findLabel=new TextBlock {Text=L("history.find"),Foreground=Ink("#527481"),Margin=new Thickness(2,0,0,4)};
+        DockPanel.SetDock(findLabel,Dock.Top);root.Children.Insert(root.Children.IndexOf(find),findLabel);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(270)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});root.Children.Add(columns);
         var list=new ListBox {Background=Brushes.Transparent,BorderThickness=new Thickness(0),Margin=new Thickness(0,0,12,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
         Grid.SetColumn(list,0);columns.Children.Add(list);
@@ -399,6 +405,17 @@ sealed partial class Yak {
             foreach(ListBoxItem row in list.Items){var frame=row.Content as Border;if(frame==null)continue;frame.BorderBrush=Ink(row==item?"#008E83":"#D4E4E9");frame.BorderThickness=new Thickness(row==item?2:1);frame.Background=Ink(row==item?"#E7F5F2":"#FFFFFF");}
             show(item==null?null:item.Tag as HistoryConversation);
         };
+        find.TextChanged+=delegate {
+            var words=find.Text.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
+            foreach(ListBoxItem row in list.Items){
+                var chat=row.Tag as HistoryConversation;if(chat==null)continue;
+                var text=new StringBuilder(chat.title+" "+chat.tags);
+                foreach(var entry in chat.entries ?? new HistoryEntry[0])text.Append(' ').Append(entry.text);
+                var all=text.ToString();bool match=true;
+                foreach(var word in words)if(all.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0)match=false;
+                row.Visibility=match?Visibility.Visible:Visibility.Collapsed;
+            }
+        };
         Action continueSelected=delegate {var item=list.SelectedItem as ListBoxItem;if(item==null)return;resume=item.Tag as HistoryConversation;win.Close();};
         continueButton.Click+=delegate {continueSelected();};
         list.MouseDoubleClick+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){
@@ -417,6 +434,7 @@ sealed partial class Yak {
                     var card=new StackPanel {Margin=new Thickness(10)};
                     card.Children.Add(new TextBlock {Text=row.title,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=42,Foreground=Ink("#143952")});
                     card.Children.Add(new TextBlock {Text=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("g"),FontSize=11,Foreground=Ink("#527481"),Margin=new Thickness(0,5,0,3)});
+                    if(!String.IsNullOrEmpty(row.tags))card.Children.Add(new TextBlock {Text=row.tags,TextWrapping=TextWrapping.Wrap,FontSize=11,Foreground=Ink("#075B55"),Margin=new Thickness(0,0,0,3)});
                     card.Children.Add(new TextBlock {Text=row.preview,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=36,Foreground=Ink("#3F5862")});
                     list.Items.Add(new ListBoxItem {Content=new Border {Child=card,Background=Brushes.White,BorderBrush=Ink("#D4E4E9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,8)},Tag=row,Padding=new Thickness(0),BorderThickness=new Thickness(0),Background=Brushes.Transparent});
                 }
@@ -763,6 +781,10 @@ sealed partial class Yak {
         fileWatch.AddValueChanged(fileLabel,updateFile);
         Closed+=delegate {fileWatch.RemoveValueChanged(fileLabel,updateFile);};
         intentSearch.ToolTip=L("intent.search_notice");
+        var searchFile=Path.Combine(home,"search-mode.txt");int searchChoice=1;
+        try{if(File.Exists(searchFile) && (!Int32.TryParse(File.ReadAllText(searchFile).Trim(),out searchChoice) || searchChoice<0 || searchChoice>3))searchChoice=1;}catch(Exception){searchChoice=1;}
+        intentSearch.SelectedIndex=searchChoice;
+        intentSearch.SelectionChanged+=delegate {try{Directory.CreateDirectory(home);File.WriteAllText(searchFile,intentSearch.SelectedIndex.ToString());}catch(Exception){status.Text=L("chat.failed");}};
         var advisorRow=Row();advisorRow.Children.Add(new TextBlock {Text=L("intent.search_mode"),VerticalAlignment=VerticalAlignment.Center});
         advisorRow.Children.Add(intentSearch);settings.Children.Add(advisorRow);
         diagnosticCapture.IsChecked=true;diagnosticCapture.ToolTip=L("diag.notice");

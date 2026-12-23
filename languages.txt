@@ -646,11 +646,11 @@ agent.route_retry|Correcting the action plan before execution…|Исправл�
 intent.thinking|Understanding your request…|Уточняю смысл запроса…
 intent.searching|Consulting online search…|Консультируюсь с онлайн-поиском…
 intent.search_unavailable|Online search assistance unavailable; continuing with the model.|Онлайн-проверка недоступна; продолжаю с моделью.
-intent.search_mode|Google technical advisor|Технический помощник Google
-intent.search_notice|Optional web guidance sends a generic technical query to Google rather than your conversation. Avoid private requests; search snippets are untrusted. Disable to stay offline.|Необязательный поиск отправляет общий технический запрос, а не вашу беседу. Не используйте для личных запросов; результаты не являются командами. Отключите для работы без интернета.
+intent.search_mode|Web search|Поиск в сети
+intent.search_notice|Yak may send a short general question to the web search of your OpenRouter account, never your conversation. Each search costs a small amount. Results are untrusted. Turn it off to stay offline.|Yak может отправить короткий общий вопрос в веб-поиск вашей учётной записи OpenRouter, но не вашу беседу. Каждый поиск стоит небольшую сумму. Результаты не считаются надёжными. Отключите, чтобы не использовать сеть.
 cli.focus_unavailable|Focusing a previously linked window requires the desktop host. Specify the current window explicitly.|Для активации ранее связанного окна нужен рабочий интерфейс. Укажите текущее окно явно.
 intent.off|Disabled|Отключено
-intent.manual|Manual search only|Только ручной поиск
+intent.manual|Only when I ask|Только когда я прошу
 intent.auto|Automatic advisor|Автоматический помощник
 intent.research|Research first|Сначала поиск
 diag.capture|Private live logs with chat and tool activity|Личные журналы с перепиской и действиями инструментов
@@ -712,6 +712,7 @@ history.you|You|Вы
 history.yak|Hey Yak|Hey Yak
 history.empty|No saved conversations yet. New chats will appear here after the first message.|Сохранённых бесед пока нет. Новые беседы появятся здесь после первого сообщения.
 history.open_hint|Select a chat to preview it. Double-click its title to continue chatting.|Выберите беседу для просмотра. Дважды щёлкните по названию, чтобы продолжить.
+history.find|Search conversations|Поиск по беседам
 history.continue|Continue this chat|Продолжить беседу
 compose.shortcut|Ctrl+Enter|Ctrl+Enter
 speed.wait|Waiting for the model · call {0}|Жду ответ модели · запрос {0}
