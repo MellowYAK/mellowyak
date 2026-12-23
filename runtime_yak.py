@@ -15597,7 +15597,7 @@ def cloud(req,messages,emit=None):
     if planning_tools and provider==3:
         body.pop("response_format",None)
         body["tools"]=[dict(type="function",function=dict(name=wire,description=entry["description"],
-                                                          parameters=entry["schema"]))
+                                                          parameters=entry.get("advertised",entry["schema"])))
                        for wire,entry in planning_tools.items()]
         body.update(tool_choice="auto",parallel_tool_calls=False)
     schema=req.get("_selected_schema")

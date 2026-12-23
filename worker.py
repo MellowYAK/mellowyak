@@ -2865,7 +2865,7 @@ def decision_contract(native):
 FINAL_RESULT="final_result"
 FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],properties=dict(
     text=dict(type="string"),status=dict(type="string",enum=["complete","incomplete","clarification"]),
-    evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string"),verification=dict(type="object"),
+    evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string",enum=["conversation","evidence"],description="conversation: an answer from the dialogue or general knowledge that claims nothing done or seen on this computer. evidence: a result done or seen on this computer, proven by the cited observations."),verification=dict(type="object"),
     remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
     ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string"),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
@@ -3021,7 +3021,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
         native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
         # Some models answer only through a function when functions are offered. Without this one they pick a pointless inspection first.
-        native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,
+        native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,advertised=dict(FINAL_RESULT_SCHEMA,required=[*FINAL_RESULT_SCHEMA["required"],"basis"]),
             description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format.")
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
@@ -3867,9 +3867,10 @@ def run_tools(req,choice):
             choice=agent_json(req,follow+" The lookup result is included. Continue with it; look up again only for something different.",packet,next_valid,stream_validate=stream_next)
             continue
         if "text" in choice:
-            conversational=(choice.get("basis")=="conversation" and not choice["evidence"] and not req.get("_desktop_last_action") and
-                            all(o.get("host_context") or rt.is_observation(o["tool"]) for o in observations))
             while True:
+                # A repaired answer is judged anew.
+                conversational=(choice.get("basis")=="conversation" and not choice["evidence"] and not req.get("_desktop_last_action") and
+                                all(o.get("host_context") or rt.is_observation(o["tool"]) for o in observations))
                 complete=choice["status"]=="complete" and not conversational
                 if conversational:
                     # Plain conversation has no effect to prove. It is never recorded as a completed task.
@@ -4049,7 +4050,7 @@ def run_tools(req,choice):
                         if "prior" not in repair_packet and "observations" not in repair_packet:
                             repair_packet["observations"]=compact_observations(req,observations)
                         if not observations:
-                            repair_instruction=" The completion claim lacks current delivered host evidence. Choose a relevant read-only observation tool to collect current host evidence; do not answer from memory, partial inventory or an unobserved mutation. Never replay uncertain input."
+                            repair_instruction=" The completion claim lacks current delivered host evidence. Choose a relevant read-only observation tool to collect current host evidence; do not answer from memory, partial inventory or an unobserved mutation. Never replay uncertain input. If the answer claims nothing done or seen on this computer, return it with evidence [] and basis conversation."
                         elif all(o.get("host_context") for o in observations):
                             repair_instruction=" The only delivered host evidence is host_context_observation, a partial visible-window snapshot. It may support an established read-only current fact with no preceding mutation, but it never establishes a complete window or process inventory, absence of minimized windows, or process termination. Choose a relevant normal observation tool such as yak.list_windows, yak.window_status, yak.process_list, or yak.control_list when normal evidence is required. Never replay uncertain input."
                         else:

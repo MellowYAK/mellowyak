@@ -495,3 +495,7 @@ Physical results of alpha.217: a known program opened in the first step without 
 ## Alpha.219 an answer in one step
 
 Physical results of alpha.218: a fact was stored, recalled, forgotten on request and not known in the next conversation (3.3 to 6.4 seconds each); a menu item was reached by its shortcut from the program map without opening the menu. Source base: alpha.218. File: worker.py. A plain statement sometimes started with a pointless inspection, because the model answers only through a function when functions are offered. The final answer is now also available as a function with the same fields and the same checks. Physical verification pending.
+
+## Alpha.220 conversation answers are not treated as unproven actions
+
+Physical results of alpha.219: twelve consecutive messages in one conversation; eleven were answered in one model call each, 3.4 to 7.2 seconds; the request grew from 6599 to 10320 tokens. One plain remark was refused as an unproven action after 19.3 seconds. Source base: alpha.219. Files: worker.py, runtime_yak.py. The answer omitted the field that marks conversation, and a corrected answer was not judged anew. The field is now requested in the answer function and every repaired answer is judged again. Physical verification pending.
