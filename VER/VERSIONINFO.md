@@ -1188,3 +1188,8 @@ proposed a direct vision_image click without visual_ref. The proposed point
 window, outside the File menu. The operator cancelled before click dispatch.
 Process 35532 remained running. No target input was performed manually.
 The unknown-reference recovery was not exercised. Exit remains unverified.
+
+### ad85c42 physical verification
+
+Alpha.173 diagnostic build ad85c4289d46ef7cee8ad35531c822e14b8bc54b, exe SHA256 297B3DF2C771A759E1692A1420B47C832E80DB17F4DE38D3BF5AD50D80F650FC.
+One Yak request to open the Process Explorer File menu and select Exit failed. The original test-owned process remained running. The new identity diagnostic recorded fallback_no_fresh_match, zero candidate COM errors, initial COMError HRESULT -2147220991, matching scope and binding. Yak reported an unknown outcome. Nine model requests, 224.36 s including approvals, 80,077 input tokens, 28,288 cached, 1,187 output, 489 reasoning subset, USD 0.007613648. No manual target activation or termination. Awaiting supervisor review.
