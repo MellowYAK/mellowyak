@@ -6749,69 +6749,147 @@ def exit_coordinated_target(req,pid,handle=None):
     return False
 
 
-def post_close_evidence(binding,record):
+def post_close_evidence(binding,record,req=None,observed_absent=None):
     """Read-only inspection of the exact bound process and its surviving frames."""
-    import win32gui,win32process
+    import ctypes,win32api,win32event,win32gui,win32process
+    from ctypes import wintypes
     check_cancellation()
     hwnd,owner,cls,hosted=binding
     evidence=dict(outcome="ambiguous",hwnd=hwnd,pid=owner[0],process_stamp=owner[1],
                   window_exists=None,window_visible=None,window_minimized=None,
-                  other_windows=[])
+                  original_window_absent=observed_absent,bound_window_absent=None,
+                  process_state="unknown",process_alive=None,process_reason=None,
+                  blocking_window=None,other_windows=[],other_visible=None,other_hidden=None)
     try:
-        started=identity(owner[0])["started_us"]
+        import __main__ as host
     except Exception:
-        evidence["process_started_us"]=None
-        evidence["reason"]="process_identity_unavailable"
-        return evidence
+        host=None
+    def probe_process():
+        # process_stamp is raw GetProcessTimes FILETIME (high<<32|low),
+        # matching worker.process_identity()'s (pid,stamp,exe) tuple.
+        try:
+            handle=win32api.OpenProcess(0x100000|0x1000,False,owner[0])
+        except Exception:
+            return "unknown",None
+        try:
+            created=wintypes.FILETIME();exited_ft=wintypes.FILETIME()
+            kernel=wintypes.FILETIME();user=wintypes.FILETIME()
+            get_times=ctypes.windll.kernel32.GetProcessTimes
+            get_times.argtypes=(wintypes.HANDLE,ctypes.POINTER(wintypes.FILETIME),ctypes.POINTER(wintypes.FILETIME),ctypes.POINTER(wintypes.FILETIME),ctypes.POINTER(wintypes.FILETIME))
+            get_times.restype=wintypes.BOOL
+            if not get_times(wintypes.HANDLE(int(handle)),ctypes.byref(created),ctypes.byref(exited_ft),ctypes.byref(kernel),ctypes.byref(user)):
+                return "unknown",None
+            stamp=(created.dwHighDateTime<<32)|created.dwLowDateTime
+            started=round((stamp/10000000.0-11644473600.0)*1000000)
+            if stamp!=owner[1]:
+                return "identity_changed",started
+            state=win32event.WaitForSingleObject(handle,0)
+            if state==0:return "exited",started
+            if state==258:return "alive",started
+            return "unknown",started
+        finally:
+            handle.Close()
+    state,started=probe_process()
     evidence["process_started_us"]=started
     expected=(record or {}).get("started_us")
-    if started is None or (expected is not None and started!=expected):
-        evidence["reason"]="process_identity_changed"
-        return evidence
-    evidence["exact_process"]=True
+    if state in ("alive","exited") and expected is not None and started!=expected:
+        state="identity_changed"
+    if state=="alive":
+        evidence["exact_process"]=True
+        evidence["process_state"]="alive";evidence["process_alive"]=True
+    elif state=="exited":
+        evidence["exact_process"]=True
+        evidence["process_state"]="exited";evidence["process_alive"]=False
+    elif state=="identity_changed":
+        evidence["exact_process"]=False
+        evidence["process_reason"]="process_identity_changed"
+    else:
+        evidence["exact_process"]=False
+        evidence["process_reason"]="process_state_unknown"
     evidence["window_exists"]=bool(win32gui.IsWindow(hwnd))
-    if evidence["window_exists"]:
-        pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-        if pid==owner[0] and win32gui.GetClassName(hwnd)==cls:
-            evidence["window_identity_matches"]=True
+    if observed_absent is True:
+        evidence["bound_window_absent"]=True
+        evidence["outcome"]="absent";evidence["reason"]="bound_window_absent"
+    elif not evidence["window_exists"]:
+        evidence["bound_window_absent"]=True
+    if evidence["window_exists"] and observed_absent is not True:
+        try:
+            current=host.read_window_identity(hwnd,require_visible=False) if host is not None else None
+            identity_matches=current==binding if current is not None else None
+        except InterruptedError:raise
+        except Exception:identity_matches=None
+        evidence["window_identity_matches"]=identity_matches
+        if identity_matches is True:
+            evidence["bound_window_absent"]=False
             evidence["window_visible"]=bool(win32gui.IsWindowVisible(hwnd))
             evidence["window_minimized"]=bool(win32gui.IsIconic(hwnd))
             evidence["outcome"]="visible" if evidence["window_visible"] and not evidence["window_minimized"] else "hidden"
             evidence["reason"]="same_visible_window" if evidence["outcome"]=="visible" else "same_hidden_window"
+            if req is not None and host is not None:
+                try:
+                    match=host.modal_blocker(req,binding,allow_hidden=not evidence["window_visible"])
+                except InterruptedError:raise
+                except Exception:match=None
+                if match:
+                    row_binding=match[4]
+                    evidence["blocking_window"]=dict(hwnd=int(match[0]),pid=match[1],title=match[2],
+                        class_name=row_binding[2],process_stamp=row_binding[1][1],
+                        owned=True,enabled=True,verified=True,dismissed=False)
             return evidence
-        evidence["window_identity_matches"]=False
-        evidence["reason"]="handle_recycled_or_changed"
+        evidence["bound_window_absent"]=None
+        evidence["reason"]="handle_recycled_or_changed" if identity_matches is False else "window_identity_unavailable"
         return evidence
-    response=[]
-    def collect(h,_):
-        try:
-            if win32process.GetWindowThreadProcessId(h)[1]==owner[0] and win32gui.GetWindow(h,4)==0 and win32gui.GetParent(h)==0:
-                response.append(dict(hwnd=h,visible=bool(win32gui.IsWindowVisible(h)),
-                                   minimized=bool(win32gui.IsIconic(h)),
-                                   class_name=win32gui.GetClassName(h),title=win32gui.GetWindowText(h)[:120]))
-        except Exception:
+    if evidence.get("exact_process") is True and evidence.get("process_state")=="alive":
+        response=[]
+        inventory_failed=[False]
+        def collect(h,_):
+            try:
+                if win32process.GetWindowThreadProcessId(h)[1]==owner[0] and win32gui.GetWindow(h,4)==0 and win32gui.GetParent(h)==0:
+                    response.append(dict(hwnd=h,visible=bool(win32gui.IsWindowVisible(h)),
+                                       minimized=bool(win32gui.IsIconic(h)),
+                                       class_name=win32gui.GetClassName(h),title=win32gui.GetWindowText(h)[:120]))
+            except Exception:
+                inventory_failed[0]=True
+            return True
+        win32gui.EnumWindows(collect,None)
+        check_cancellation()
+        after,_=probe_process()
+        if after=="alive" and not inventory_failed[0]:
+            evidence["other_windows"]=response[:64]
+            visible=[item for item in response if item["visible"] and not item["minimized"]]
+            hidden=[item for item in response if not item["visible"] or item["minimized"]]
+            evidence["other_visible"]=bool(visible)
+            evidence["other_hidden"]=bool(hidden)
+            if observed_absent is not True:
+                if visible:
+                    evidence["outcome"]="visible";evidence["reason"]="other_visible_window"
+                elif hidden:
+                    evidence["outcome"]="hidden";evidence["reason"]="other_hidden_window"
+                elif not response:
+                    evidence["outcome"]="ambiguous";evidence["reason"]="process_alive_without_windows"
+        elif after=="exited":
+            evidence["exact_process"]=True
+            evidence["process_state"]="exited";evidence["process_alive"]=False
+            if observed_absent is not True:evidence["reason"]="other_window_state_unknown"
+        elif after=="identity_changed":
+            evidence["exact_process"]=False
+            evidence["process_state"]="unknown";evidence["process_alive"]=None
+            evidence["process_reason"]="process_identity_changed_around_inventory"
+            if observed_absent is not True:evidence["reason"]="other_window_state_unknown"
+        else:
+            evidence["exact_process"]=False
+            evidence["process_state"]="unknown";evidence["process_alive"]=None
+            evidence["process_reason"]="process_state_unknown"
+            if observed_absent is not True:evidence["reason"]="other_window_state_unknown"
+        if inventory_failed[0] and after=="alive" and observed_absent is not True:
             evidence["reason"]="window_inventory_unavailable"
-        return True
-    win32gui.EnumWindows(collect,None)
-    check_cancellation()
-    evidence["other_windows"]=response[:64]
-    visible=[item for item in response if item["visible"] and not item["minimized"]]
-    hidden=[item for item in response if not item["visible"] or item["minimized"]]
-    evidence["other_visible"]=bool(visible)
-    evidence["other_hidden"]=bool(hidden)
-    if visible:
-        evidence["outcome"]="visible"; evidence["reason"]="other_visible_window"
-    elif hidden:
-        evidence["outcome"]="hidden"; evidence["reason"]="other_hidden_window"
-    elif not response and not evidence.get("reason"):
-        evidence["outcome"]="ambiguous"; evidence["reason"]="process_alive_without_windows"
-    elif not evidence.get("reason"):
-        evidence["reason"]="window_inventory_ambiguous"
+    if not evidence.get("reason"):
+        evidence["reason"]="bound_window_absent" if evidence["bound_window_absent"] is True else "window_inventory_ambiguous"
     return evidence
 
 
 def native_close_recovery(req,binding,handle,record,closed_started=None):
-    evidence=post_close_evidence(binding,record)
+    evidence=post_close_evidence(binding,record,req)
     if record is not None and record.get("pid")==binding[1][0] and (
             closed_started is None or record.get("started_us")==closed_started):
         record["recovery_evidence"]=evidence
@@ -7101,6 +7179,7 @@ def system_action(key,a,req=None):
         retained="ineffective" in (record or {})
         win32gui.PostMessage(h,16,0,0)
         for _ in range(20):
+            check_cancellation()
             if not win32gui.IsWindow(h):
                 # WM_CLOSE has already been dispatched. An ordinary window
                 # closure is unchanged. An explicitly exit-coordinated target,
@@ -7111,16 +7190,24 @@ def system_action(key,a,req=None):
                 # exit and stays unconfirmed.
                 record=((req or {}).get("_exit_windows") or {}).get(h)
                 if record is None:
-                    evidence=post_close_evidence(binding,record or {})
+                    # The bound handle was present before dispatch and is now
+                    # absent. Ordinary window close succeeds regardless of
+                    # other windows or supplementary process observations.
+                    try:
+                        evidence=post_close_evidence(binding,record or {},req,True)
+                    except InterruptedError:raise
+                    except Exception:
+                        evidence=dict(outcome="absent",hwnd=binding[0],pid=binding[1][0],
+                                      process_stamp=binding[1][1],window_exists=False,
+                                      original_window_absent=True,bound_window_absent=True,
+                                      process_state="unknown",process_alive=None,
+                                      other_windows=[],other_visible=None,other_hidden=None,
+                                      reason="closure_evidence_unavailable")
                     (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
-                    if evidence.get("outcome") in ("visible","hidden"):
-                        return dict(closed=False,pending=True,requires_inspection=True,verified=False,
-                                    outcome="window_close_unverified",verification=evidence.get("outcome"),
-                                    recovery_evidence=evidence)
-                    return dict(closed=True)
+                    return dict(closed=True,verified=True,recovery_evidence=evidence)
                 import win32api,win32event
                 if record.get("pid")!=binding[1][0] or record.get("started_us") is None:
-                    evidence=post_close_evidence(binding,record)
+                    evidence=post_close_evidence(binding,record,req)
                     (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
                     return dict(closed=False,pending=True,requires_inspection=True,verified=False,
                                 outcome="window_close_unverified",verification=evidence.get("outcome","ambiguous"),

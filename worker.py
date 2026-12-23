@@ -4251,17 +4251,33 @@ def run_tools(req,choice):
                 evidence=(req.get("_exit_windows") or {}).get(call["arguments"]["handle"],{}).get("recovery_evidence") or (req.get("_post_close_evidence") or {}).get(call["arguments"]["handle"]) or receipt.get("recovery_evidence") or {}
                 (req.setdefault("_exit_windows",{}).setdefault(call["arguments"]["handle"],{})).setdefault("recovery_evidence",evidence)
                 verification=evidence.get("outcome","ambiguous")
+                bound_absent=evidence.get("bound_window_absent")
+                process_state=evidence.get("process_state","unknown")
+                blocking=evidence.get("blocking_window")
                 obs["result"] = json.dumps({
                     "original_result": obs["result"],
                     "application_exit_confirmed": False,
                     "verification": verification,
+                    "original_window_absent": evidence.get("original_window_absent"),
+                    "bound_window_absent": bound_absent,
+                    "process_state": process_state,
+                    "process_alive": evidence.get("process_alive"),
+                    "process_verified": evidence.get("exact_process") is True,
+                    "blocking_window": blocking,
                     "retained_evidence": evidence,
                     "instruction": (
                         "The window-close operation was dispatched, "
-                        + ("the original process exited." if verification=="process_exited" else
+                        + ("the original bound window is absent; other windows remain " + verification + "."
+                           if bound_absent is True and verification in ("visible","hidden") else
+                           "the original bound window is absent." if bound_absent is True else
                            "the exact original process and its window remain " + verification + "."
-                           if verification in ("visible","hidden") else
+                           if bound_absent is False and verification in ("visible","hidden") else
                            "the original window state is ambiguous.")
+                        + (" The exact original process was verified still running." if process_state=="alive" else
+                           " The exact original process was verified exited; application exit is not confirmed." if process_state=="exited" else
+                           " The exact original process state is unknown.")
+                        + (" A verified owned blocking dialog remains; do not dismiss it without the user's direction."
+                           if isinstance(blocking,dict) and blocking.get("verified") is True else "")
                         + " Do not repeat the close operation."
                     )
                 }, ensure_ascii=False)
