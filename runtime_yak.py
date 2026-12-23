@@ -3632,7 +3632,7 @@ EXTRA={
  "host_health":("read","Inspect boot time, system, CPU, RAM and disk space.",""),
 }
 NATIVE.update(EXTRA)
-DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus window_close window_status
+DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus window_close window_status application_graceful_exit
 window_new_document window_save_as window_capture control_list control_action control_preview target_window_observe
 surface_observe surface_visual_observe surface_visual_target surface_locate surface_input desktop_observe
 desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities""".split())

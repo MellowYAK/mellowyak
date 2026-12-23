@@ -3281,16 +3281,16 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","list_windows","target_window_observe",
-                    "window_present","window_focus","window_close","window_status","surface_observe","surface_input","control_action","control_list","process_list","window_bind")}
+                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","window_bind")}
         catalog={name:item for name,item in catalog.items() if name in allowed}
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","list_windows","target_window_observe","window_present",
-               "window_focus","window_close","window_status","surface_observe","surface_input","control_action","control_list","process_list","window_bind") if direct else
+               "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","window_bind") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_read","app_find","app_open",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
-              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","window_bind"))
+              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","window_bind","application_graceful_exit"))
         names=dict.fromkeys(["yak."+name for name in core]+list(extra))
         return [dict(name=name,description=catalog[name][0].get("description","")[:400],
                      arguments_schema=catalog[name][0]["inputSchema"]) for name in names if name in catalog]
