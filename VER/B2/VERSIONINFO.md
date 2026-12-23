@@ -355,3 +355,11 @@ If Yak stops a task early although it already observed that the program it acted
 Goal: open, detect and close any program, and never leave the person without a usable answer. Source base: 15bbfef, alpha.190. File: worker.py (`observed_program_exit`, run_tools). Physical alpha.190 results, one run compared with an independent sampler: Audacity closed through its recovery dialog with a correct report, and opened with a correct report. The second close also ended the process, but Yak stopped with a general message.
 
 Next action: in the built alpha.191, repeat Audacity, then test opening a site and filling a form, including a verification control that the present person asks Yak to activate.
+
+## Alpha.192 continue through choosers and time fields
+
+When a chooser window closes after Yak's selection, the task continues with the windows that are open now instead of stopping. Yak also receives directions for typing into date and time parts that expose no fill action. Physical verification remains pending.
+
+Goal: open a site and fill a form for a person who cannot use a mouse or keyboard. Source base: 460f9ec, alpha.191. Files: worker.py (run_tools), runtime_yak.py (control_list). Physical alpha.191 results, one run: Audacity and WinRAR opened and closed with correct reports, matched by an independent sampler. Opening the practice form stopped after the browser's profile chooser closed. Filling name, telephone and email returned verified values. A following request filled the remaining fields without submitting, but took 127 seconds, much of it on the time field.
+
+Next action: in the built alpha.192, repeat opening the form, filling it with a time value, reading it back and closing the browser. A verification control follows, activated only when the present person asks.

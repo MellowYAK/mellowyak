@@ -4754,6 +4754,15 @@ def run_tools(req,choice):
                 # A dialog normally closes when one of its buttons is used. The task continues.
                 rt.diagnostic("dialog_closed_after_choice",target_destroyed=True,closure_expected=True)
                 req.pop("_unexpected_destroyed_window",None)
+            elif state.get("state")=="absent" and req.get("_continued_disappearances",0)<3:
+                # Choosers, sign-in pickers and splash windows close after a choice and another
+                # window takes over. Look at what is open now; the input itself is never repeated.
+                req["_continued_disappearances"]=req.get("_continued_disappearances",0)+1
+                rt.diagnostic("window_closed_after_input",target_destroyed=True,closure_expected=False)
+                req.pop("_unexpected_destroyed_window",None)
+                req.pop("_window_inventory_refresh_used",None)
+                req.pop("_window_inventory_snapshot",None)
+                obs["result"]=json.dumps(dict(state,instruction="The window closed after your input. That can be normal, for example when a chooser opens the next window. Do not repeat the input. Use list_windows to see what is open now, then continue the user's goal from there, or report plainly what happened."))
             else:
                 rt.diagnostic("unexpected_window_disappearance",target_destroyed=True,closure_expected=False)
                 emit("blocked",rt.tr("agent.unverified"),reason="execution_incomplete")

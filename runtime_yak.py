@@ -8613,6 +8613,9 @@ def ui_action(key,a,req):
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
+        if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
+            # Date and time parts expose no fill action, but accept typed digits like a person would enter them.
+            result["input_hint"]="A Spinner without actions is one part of a date or time field. Do not open its picker. Use surface_observe, click the first part with surface_input, type its two digits with operation text, then observe: focus may already have moved to the next part. Type the next part the same way and check the shown value."
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
                    length=len(json.dumps(result,ensure_ascii=False)))
