@@ -1223,3 +1223,8 @@ One physical request "Close Process Explorer." Yak focused the original test PID
 
 Alpha.173 commit 3d8c41b0, executable SHA256 ADDFB74F570593CD5703C1A799AA25808F798B09C2407F413681919BC85C6240.
 One physical request "Close Process Explorer." All five model requests exposed application_graceful_exit and window_close. The model selected window_close after discovery and focus. The operator declined the repeated window-only route under assignment 83422. The new executor and selector were never invoked. Original PID 34876 and unrelated PID 35532 remained alive. UI reported timeout at commandReview and unknown outcome. Five model calls, 62.453 s, 32127 input (17920 cached), 559 output (232 reasoning subset), USD 0.001423542. Test-owned Yak closed. Supervisor review required.
+
+### 3d8c41b isolated graceful-exit verification
+
+Alpha.173 commit 3d8c41b, executable SHA256 ADDFB74F570593CD5703C1A799AA25808F798B09C2407F413681919BC85C6240.
+The explicit diagnostic request selected application_graceful_exit for original PID 34876, creation 1797998434867773. Authorization was created, consumed and dispatched. The native foreground gate rejected at trace 247, before any UIA inventory, semantic selection or native menu invocation. Exact foreground HWND was not captured. Both original PID 34876 and unrelated PID 35532 remained alive. The operator cancelled a subsequent repeated focus proposal. The task reported failure and later timeout/unknown. Four model calls, 135.093 s including approvals/cancellation, 21394 input (8192 cached), 641 output (420 reasoning subset), USD 0.00129761. No source changes or build. Test-owned Yak closed. Supervisor review required.
