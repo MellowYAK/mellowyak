@@ -2922,7 +2922,11 @@ def observation_recovery(name,args,req,error):
         (req.get("_uia_control_refs") or {}).pop(args.get("ref"),None)
         return dict(status="stale_control",dispatch_attempted=False,
             next_observation=dict(name="yak.control_list",arguments={"target":target}),
-            instruction="The original control is unavailable and was not invoked. Observe the original window's controls afresh, select the intended control from that observation, and request a new operation. Do not replay the old reference.")
+            instruction=("The original control is unavailable and was not invoked. Observe the original window afresh. "
+                         "If the intended control is absent and was exposed by a temporary menu or other expandable interface, "
+                         "find its currently observed parent, request a new authorized expansion if needed, and observe again. "
+                         "Select the intended control only from the new observation and request fresh authorization. "
+                         "Do not replay the old reference or use its previous coordinates. If the parent cannot be confirmed, report the limitation."))
     if category=="window_close_ineffective":
         target=restored_exit_target(req,handle=args.get("handle"),pid=args.get("pid"))
         return dict(status=category,dispatch_attempted=False,
