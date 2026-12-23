@@ -4689,7 +4689,10 @@ def run_tools(req,choice):
             if key not in recovery_attempts and alternative["name"] in catalog:
                 recovery_attempts.add(key)
                 if recovery["status"]=="foreground_mismatch":
-                    foreground_recovery_target=alternative["arguments"]["target"]
+                    # A failed read never justifies changing window focus. Only a
+                    # rejected input may arm the automatic focus recovery.
+                    foreground_recovery_target=(None if name=="yak.surface_observe" else
+                                                alternative["arguments"]["target"])
                     fresh_fingerprint=hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest()
                     read_history.discard(fresh_fingerprint)
                     read_cache.pop(fresh_fingerprint,None)

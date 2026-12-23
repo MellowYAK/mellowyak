@@ -1274,3 +1274,11 @@ When a model writes a tool action as text, the exact function name offered in th
 Goal: stop a finished request from ending as contract_failed because of contradictory correction instructions. Source base: 5a13683, alpha.174. Files: worker.py (`FINAL_RESULT_ENVELOPE`, `decision_contract`, `registered_action` in `agent_json`, native prompt suffix, `follow`), runtime_yak.py (`contract_feedback` optional contract text). `action_contract`, `next_valid`, `structured_object` and the two-attempt limit are unchanged.
 
 Limits: a JSON action embedded in prose was already accepted under its canonical name and is now also accepted under an offered function name. Argument feedback still names the canonical tool. The model may still ignore the correction. Next action: repeat the open Notepad request once in the built alpha.175 and confirm it reports completion.
+
+## Alpha.176 read-only capture recovery keeps focus
+
+When a window cannot be captured because another window is in front, the recovery now reads its structured state and returns to planning without automatically changing window focus. Recovery after a rejected input, launch identity checks, authorization, cancellation and the limit on repeated failures are unchanged. Physical verification remains pending.
+
+Goal: allow a request that opens an additional window to finish from evidence that both windows are open. Source base: e976862, alpha.175. File: worker.py (foreground recovery in the agent loop). Cause: a failed read-only capture of the earlier window led the runtime to request focus on it, and the launch identity guard correctly rejected that request and ended the task.
+
+Limits: if the launched window itself loses the foreground during a capture, the planner must now request focus explicitly. An explicit request to focus an earlier window of the same application after a launch in the same task is still rejected by the launch guard. Next action: in the built alpha.176, open Notepad, then request a second separate Notepad window while keeping the first, and confirm the task reports completion.
