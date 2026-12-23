@@ -1337,7 +1337,7 @@ def memory_enabled(req):
 def keep_memory_proposal(req,obj):
     """Hold a proposal until the turn ends, also when the answer itself still needs repair."""
     if not isinstance(obj,dict):return
-    found={k:obj[k] for k in ("remember","forget") if isinstance(obj.get(k),list) and obj[k]}
+    found={k:obj[k] for k in ("remember","forget","ongoing") if isinstance(obj.get(k),list) and obj[k]}
     if isinstance(obj.get("task"),str):req["_method_title"]=obj["task"]
     if isinstance(obj.get("chat"),dict):req["_chat_label"]=obj["chat"]
     if isinstance(obj.get("speaker"),dict):req["_speaker_claim"]=obj["speaker"]
@@ -1453,8 +1453,8 @@ def recall_conversations(req,wanted):
         asked=str(wanted.get("recall","")).casefold();keys=recall_keys(asked)
         named={key for key,name in people.items() if name.casefold() in asked or recall_keys(name)&keys}
         found=[]
-        for ident,title,body,key,updated in c.execute("SELECT id,title,body,person,updated FROM memory WHERE kind='person' AND status='active'"):
-            if ident in shown:continue
+        for ident,title,body,key,updated in c.execute("SELECT id,title,CASE WHEN status='done' THEN '(done) '||body ELSE body END,person,updated FROM memory WHERE kind='person' AND status='active' OR kind='matter'"):
+            if ident in shown or ident in req.get("_ongoing_ids",[]):continue
             hits=sum(w in (title+" "+body).casefold() for w in words)
             # A question that names someone reaches everything that person told, even in other words.
             if hits or key in named:found.append((key in named,hits,updated,dict(id=ident,topic=title,said=body[:200])|whose(key)))
@@ -1504,6 +1504,41 @@ def mentioned_people(req,c,people):
         if len(found)==2:break
     return found
 
+def ongoing_matters(req,c):
+    """What this person has in progress, with their own dated words, newest state last. A finished matter stays visible for two weeks."""
+    rows=c.execute("SELECT id,title,body,status FROM memory WHERE kind='matter' AND person=? AND (status='active' OR status='done' AND updated>?) ORDER BY status='active' DESC,updated DESC LIMIT 5",
+        (conversation_entry(req)["person"],time.time()-14*86400)).fetchall()
+    chosen=[];size=0
+    for ident,title,body,status in rows:
+        row=dict(id=ident,topic=title,state="done" if status=="done" else "open",said=[line[:160] for line in body.split("\n")[-3:]])
+        size+=len(json.dumps(row,ensure_ascii=False))
+        if size>700:break
+        chosen.append(row)
+    req["_ongoing_ids"]=[r["id"] for r in chosen]
+    return sorted(chosen,key=lambda r:r["id"])
+
+def update_ongoing(req,c,items):
+    """Follow a matter only through the person's own words: a new one, a new development, or its end."""
+    now=time.time();person=conversation_entry(req)["person"];changed=0
+    for item in items[:3]:
+        if not isinstance(item,dict) or item.get("sensitive") is True:continue
+        quote=spoken_quote(item.get("quote"),req.get("goal",""))
+        title=" ".join(str(item.get("topic") or "").split())[:60]
+        if not quote or private_text(quote) or private_text(title):continue
+        line=time.strftime("%Y-%m-%d ",time.localtime(now))+" ".join(quote.split())
+        status="done" if item.get("done") is True else "active"
+        ident=item.get("id") if type(item.get("id")) is int and item.get("id") in req.get("_ongoing_ids",[]) else None
+        row=c.execute("SELECT id,body FROM memory WHERE kind='matter' AND person=? AND "+("id=?" if ident else "status='active' AND title=?"),(person,ident or title)).fetchone()
+        if row:
+            lines=[x for x in row[1].split("\n") if x!=line]+[line]
+            # The first words say what the matter is; the latest ones say where it stands.
+            c.execute("UPDATE memory SET body=?,status=?,updated=? WHERE id=?",("\n".join(lines[:1]+lines[1:][-5:]),status,now,row[0]))
+        elif title:
+            c.execute("INSERT INTO memory(kind,title,body,status,source,created,updated,person) VALUES('matter',?,?,?,'user',?,?,?)",(title,line,status,now,now,person))
+        else:continue
+        changed+=1
+    return changed
+
 def recent_topics(req,c):
     """This person's latest conversations: the newest with its short summary, older ones by title. The model can open one when that is not enough."""
     rows=c.execute("SELECT conversation,title,updated,summary FROM conversation_index WHERE person=? AND title!='' AND conversation!=? ORDER BY updated DESC LIMIT 3",(conversation_entry(req)["person"],conversation_id(req) or "")).fetchall()
@@ -1533,6 +1568,7 @@ def memory_rules(req):
             ' methods_that_worked_before are hints: follow one that fits without needless checks, and trust the current screen over it.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
+            ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'
             ' "forget":[IDs] when asked to forget. "task":"generic English name of completed actions", without names, sites or typed text. Put the name of a speaker who says who they are in "speaker", not in "remember", with the spelling from known_people if listed; person_memory then belongs to someone else, so use the facts under that name in mentioned_people.'
             ' Each person has a separate profile, but people here may ask about each other: answer from mentioned_people, or return recall with that name for more. In a fact marked with person, "my" means that person.'
             ' Add a new title and tags to chat only when conversation_title is missing or no longer fits. "so_far" carries conversation_so_far on: what the person wanted, what was agreed or done and what is still open; it replaces older messages later. Leave secrets, health and other sensitive matters out of title, tags and so_far.'
@@ -1571,15 +1607,22 @@ def update_person_memory(req,acted=False):
     ask=False;stored=forgotten=refused=0
     known={f["id"] for f in req.get("_person_memory",[])}
     with db() as c:
+        ongoing=update_ongoing(req,c,proposal.get("ongoing") or [])
         asked=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND kind='memory_question' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
         last=c.execute("SELECT turn FROM agent_events WHERE conversation=? AND kind='user' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
         pending=json.loads(asked[1]).get("quote") if asked and last and asked[0]==last[0] else None
+        # Yak may have asked in its own words without proposing the fact. The reply then belongs to the message just before that question.
+        before=None
+        if last and not pending:
+            said={k:json.loads(p) for k,p in c.execute("SELECT kind,payload FROM agent_events WHERE conversation=? AND turn=? AND kind IN ('user','terminal') ORDER BY id",(conv,last[0]))}
+            if "?" in str(said.get("terminal",{}).get("text","")):before=said.get("user",{}).get("text")
         for item in (proposal.get("remember") or [])[:4]:
             if not isinstance(item,dict):continue
             quote=spoken_quote(item.get("quote"),req.get("goal",""))
             again=" ".join(str(item.get("quote") or "").split()).casefold();waiting=" ".join(str(pending or "").split()).casefold()
             # The quote may come back longer or shorter; what is kept is the exact part that the person was asked about.
             consent=pending if not quote and waiting and len(again)>=4 and (waiting in again or again in waiting) else None
+            if not quote and not consent and before:consent=spoken_quote(item.get("quote"),before)
             title=" ".join(str(item.get("topic") or "").split())[:60]
             if not (quote or consent) or not title or private_text(quote or consent) or private_text(title):
                 refused+=1
@@ -1600,13 +1643,15 @@ def update_person_memory(req,acted=False):
             stored+=1
         # Content read during a task must not be able to erase memory, so forgetting needs a plain conversation turn.
         for ident in (proposal.get("forget") or [])[:20] if not acted else []:
-            if ident not in known:continue
-            title,body=c.execute("SELECT title,body FROM memory WHERE id=?",(ident,)).fetchone()
+            if ident not in known and ident not in req.get("_ongoing_ids",[]):continue
+            row=c.execute("SELECT title,body,kind FROM memory WHERE id=?",(ident,)).fetchone()
+            if not row:continue
+            title,body,kind=row
             forget_memory(c,ident)
-            forget_dialogue(c,conv,body,title)
+            for said in [line[11:] for line in body.split("\n")] if kind=="matter" else [body]:forget_dialogue(c,conv,said,title)
             forgotten+=1
     req["_memory_refused"]=refused
-    diagnostic("memory_update",stored=stored,forgotten=forgotten,refused=refused,asked=ask)
+    diagnostic("memory_update",ongoing=ongoing,stored=stored,forgotten=forgotten,refused=refused,asked=ask)
     return ask
 
 def forget_memory(c,ident):
@@ -3464,6 +3509,8 @@ def goal_context(req):
             with db() as c:mentioned,recent=mentioned_people(req,c,people),recent_topics(req,c)
             if mentioned:packet["mentioned_people"]=mentioned
             if recent:packet["recent_conversations"]=recent
+            with db() as c:matters=ongoing_matters(req,c)
+            if matters:packet["ongoing_matters"]=matters
         except Exception as exc:diagnostic("memory_read_failed",type=type(exc).__name__)
     fixture=experiment_context_fixture(req)
     if fixture:

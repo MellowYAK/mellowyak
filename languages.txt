@@ -275,7 +275,9 @@ memory.not_kept|A detail from this message was not saved in memory.|Одна д�
 memory.kind.person|About you|О вас
 memory.kind.program|Program|Программа
 memory.kind.method|How to|Способ
+memory.kind.matter|In progress|В процессе
 memory.status.active|Active|Активно
+memory.status.done|Finished|Завершено
 memory.status.deprecated|Replaced|Заменено
 memory.status.failed|Failed|Не сработало
 memory.source.user|You said it|Сказали вы
