@@ -2622,4 +2622,14 @@ Files: runtime_yak.py, worker.py.
 - Pointer input whose surroundings changed is checked again for up to 1.2 s before it is refused. Window, place, focused element and the picture around the target must still match.
 - A drag that changed nothing along its way is reported as such, with the advice to choose the tool by its name.
 
+Physical verification on alpha.322, normal mode, requests sent directly, with deepseek-v4.1-flash: calculator 5 of 5 (scientific 8.9 s, standard 10.0 s; 27.1 s and 26.0 s in quiet mode on alpha.321), Paint 3 of 3 (line 28.2 s, close 20.8 s). Two Audacity tracks failed: Audacity had to be started again, its two messages were closed, the menu was reached, and then the task ended as blocked, most likely because another window had come in front. The waiting before pointer input was not needed in this run, so it is not proven at work.
+
+## Alpha.323 Another window in front does not end the task
+
+Evidence from alpha.322: while Yak worked in a program that it had started, another window came in front (recorded once in that task). The check before the next input accepted this once and ended the whole task the next time.
+
+Files: worker.py.
+
+- When a started program was already observed, is still open, visible and not minimized, and only another window is in front of it, the input goes on. The input itself brings the window back and checks it, or refuses before anything is sent.
+
 Physical verification pending.

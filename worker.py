@@ -4647,6 +4647,13 @@ def run_tools(req,choice):
                        (not launch.get("url") or launch.get("address_match") or readiness["visual_ready"] and
                         readiness["technical_ready"] and readiness["title_host_match"]))
                 if ready:continue
+                # Only another window came in front of a program that was already observed. The input itself brings the right window
+                # back and checks it again, or refuses before anything is sent. That is no reason to end the task.
+                if (target==binding and not launch.get("url") and readiness.get("identity_stable") is True and readiness.get("visible") is True and
+                    readiness.get("minimized") is False and readiness.get("foreground_verified") is False and readiness.get("technical_ready") and
+                    (not launch["requested_new"] or launch["created"])):
+                    rt.diagnostic("launch_covered_again",tool=name)
+                    continue
                 if binding and not launch.get("_readiness_check_requested") and "yak.surface_observe" in catalog:
                     launch["_readiness_check_requested"]=True
                     try:target_token=rt.bind_observation_window(binding,req)
