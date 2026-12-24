@@ -1280,3 +1280,24 @@ Files: runtime_yak.py, worker.py.
 - A shortcut that contains all words of the requested name is found without searching the disks. Latin words inside a name in another script are used on their own. Each found shortcut says whether it lies on the desktop or in the Start Menu.
 
 Physical verification pending.
+
+## Alpha.299 correct answers that were thrown away, and command lines in quiet mode
+
+Evidence: physical regression run of alpha.298. Normal mode passed; its display question first failed because the test compared with the wrong monitor. In quiet mode a file was renamed correctly but the task ended as not completed, a complete answer about a folder was refused, and nothing could be typed into a command line window. The test for that last case had passed wrongly; it now reads the command line itself.
+
+Files: runtime_yak.py, worker.py.
+
+- The snapshot of the screen that Yak takes by itself at the start of a task was counted as an unverified action. File work that was read back from the disk, and closed tabs, now count as proven again.
+- When the model answers at the moment a next action was expected, the answer is judged like every other answer instead of ending the task.
+- Quiet mode: text and single keys can be given to a command line window through Windows itself, without the person's keyboard, mouse or front window. The window must show exactly one command line with its title; otherwise nothing is sent. The visible text of the command line is read in the same way. The same approvals and the same input switch apply as for typing.
+- Quiet scrolling waits up to 1.5 seconds for a program that describes its contents only after the first question, such as a web page that was just opened.
+- The final check of an answer now also receives list items and form states of the window, and what Yak itself read for this answer after the last action. Before, a correct list of files was refused because the check saw only texts.
+- A scroll that the program confirmed tells the model that the request is done.
+- Reading the control at a screen point is a read. When it fails, it no longer leaves an unknown action that blocks the next correct step.
+- When a message blocks a control, the refusal names the message window to read next.
+- A closed message counts as the finished task only when closing it was the whole request.
+- Line breaks inside localized texts are shown as line breaks.
+
+Limits: key combinations such as Ctrl+C are not sent to a command line in quiet mode. A command line that runs with higher privileges cannot be reached.
+
+Physical verification pending.

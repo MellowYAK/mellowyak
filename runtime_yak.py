@@ -167,6 +167,8 @@ def answer_language(goal):
 def tr(key,*args):
     value=strings.get(_answer_language+"."+key) if _answer_language else None
     if value is None:value=strings[key]
+    # languages.txt keeps one text per line, so a line break is written as a backslash and n there. Only the text itself is changed, not what is put into it.
+    value=value.replace("\\n","\n")
     return value.format(*args) if args else value
 
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
@@ -8068,14 +8070,19 @@ def scroll_quietly(hwnd,ticks):
     from pywinauto.uia_defines import IUIA
     from pywinauto.uia_element_info import UIAElementInfo
     from pywinauto.controls.uiawrapper import UIAWrapper
-    automation=IUIA().iuia;best=None
-    found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(
-        automation.CreatePropertyCondition(30034,True),automation.CreatePropertyCondition(30022,False)))
-    for i in range(min(found.Length,40)):
-        try:
-            element=found.GetElement(i);box=element.CurrentBoundingRectangle;size=(box.right-box.left)*(box.bottom-box.top)
-            if element.GetCurrentPropertyValue(30058) is True and (best is None or size>best[0]):best=(size,element)
-        except Exception:continue
+    automation=IUIA().iuia;best=None;began=time.monotonic()
+    # Some programs describe their contents only after the first question, a moment later.
+    while True:
+        found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(
+            automation.CreatePropertyCondition(30034,True),automation.CreatePropertyCondition(30022,False)))
+        for i in range(min(found.Length,40)):
+            try:
+                element=found.GetElement(i);box=element.CurrentBoundingRectangle;size=(box.right-box.left)*(box.bottom-box.top)
+                if element.GetCurrentPropertyValue(30058) is True and (best is None or size>best[0]):best=(size,element)
+            except Exception:continue
+        if best is not None or time.monotonic()-began>1.5:break
+        check_cancellation();time.sleep(.1)
+    diagnostic("quiet_scroll_place",found=best is not None,duration_ms=int((time.monotonic()-began)*1000))
     if best is None:return None
     pattern=UIAWrapper(UIAElementInfo(best[1])).iface_scroll
     before=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize
@@ -8435,8 +8442,118 @@ def input_surface(a,req):
         raise ValueError("Visual target changed")
     return info,binding
 
+# Runs in a process of its own, because a process can be connected to one console only.
+CONSOLE_HELPER=r'''
+import ctypes,json,sys,time
+from ctypes import wintypes as w
+job=json.loads(sys.stdin.buffer.read())
+k=ctypes.WinDLL("kernel32",use_last_error=True);u=ctypes.WinDLL("user32")
+k.GetConsoleWindow.restype=w.HWND;u.GetAncestor.restype=w.HWND;u.GetAncestor.argtypes=(w.HWND,w.UINT)
+k.CreateFileW.restype=w.HANDLE;k.CreateFileW.argtypes=(w.LPCWSTR,w.DWORD,w.DWORD,w.LPVOID,w.DWORD,w.DWORD,w.HANDLE)
+class COORD(ctypes.Structure):_fields_=[("X",w.SHORT),("Y",w.SHORT)]
+class INFO(ctypes.Structure):_fields_=[("size",COORD),("cursor",COORD),("attributes",w.WORD),("window",w.SMALL_RECT),("maximum",COORD)]
+class KEY(ctypes.Structure):_fields_=[("down",w.BOOL),("repeat",w.WORD),("vk",w.WORD),("scan",w.WORD),("char",w.WCHAR),("state",w.DWORD)]
+class RECORD(ctypes.Structure):_fields_=[("type",w.WORD),("key",KEY)]
+def reply(**row):
+    sys.stdout.buffer.write(json.dumps(row).encode());sys.stdout.flush();sys.exit()
+def pids():
+    a=(w.DWORD*8192)();n=w.DWORD();k.K32EnumProcesses(a,ctypes.sizeof(a),ctypes.byref(n));return [p for p in a[:n.value//4] if p>4]
+k.FreeConsole();found={}
+for pid in pids():
+    if not k.AttachConsole(pid):continue
+    c=k.GetConsoleWindow()
+    if c and u.GetAncestor(c,3)==job["hwnd"]:
+        b=ctypes.create_unicode_buffer(1024);k.GetConsoleTitleW(b,1024);found.setdefault(c,(pid,b.value))
+    k.FreeConsole()
+# Several tabs share one window; the window carries the title of the tab in front.
+if len(found)>1:found={c:v for c,v in found.items() if v[1].strip()==job["title"].strip()}
+if len(found)!=1:reply(status="none" if not found else "ambiguous")
+pid=next(iter(found.values()))[0]
+if not k.AttachConsole(pid):reply(status="none")
+u.GetAncestor.restype=w.HWND
+if u.GetAncestor(k.GetConsoleWindow(),3)!=job["hwnd"]:reply(status="none")
+out=k.CreateFileW("CONOUT$",0xC0000000,3,None,3,0,None);inp=k.CreateFileW("CONIN$",0xC0000000,3,None,3,0,None)
+bad=w.HANDLE(-1).value
+if out in (None,bad) or inp in (None,bad):reply(status="none")
+k.ReadConsoleOutputCharacterW.argtypes=(w.HANDLE,w.LPWSTR,w.DWORD,COORD,ctypes.POINTER(w.DWORD))
+k.GetConsoleScreenBufferInfo.argtypes=(w.HANDLE,ctypes.POINTER(INFO))
+k.WriteConsoleInputW.argtypes=(w.HANDLE,ctypes.POINTER(RECORD),w.DWORD,ctypes.POINTER(w.DWORD))
+def look():
+    i=INFO();k.GetConsoleScreenBufferInfo(out,ctypes.byref(i));rows=[]
+    for y in range(i.window.Top,i.window.Bottom+1):
+        b=ctypes.create_unicode_buffer(i.size.X+1);n=w.DWORD();k.ReadConsoleOutputCharacterW(out,b,i.size.X,COORD(0,y),ctypes.byref(n));rows.append(b.value.rstrip())
+    while rows and not rows[-1]:rows.pop()
+    return "\n".join(rows)
+before=look();n=w.DWORD();sent=0
+if not job.get("events"):reply(status="ready",text=before[-3000:])
+for char,vk in job["events"]:
+    pair=(RECORD*2)(*[RECORD(1,KEY(d,1,vk,0,char,0)) for d in (1,0)])
+    if not k.WriteConsoleInputW(inp,pair,2,ctypes.byref(n)) or n.value!=2:reply(status="partial" if sent else "none",sent=sent)
+    sent+=1
+until=time.time()+2.5;last=None;now=before
+while time.time()<until:
+    time.sleep(.2);now=look()
+    if now!=before and now==last:break
+    last=now
+reply(status="sent",sent=sent,changed=now!=before,text=now[-3000:])
+'''
+CONSOLE_KEYS=dict(enter=("\r",13),tab=("\t",9),backspace=("\b",8),escape=("\x1b",27),esc=("\x1b",27),space=(" ",32),
+                  up=("\0",38),down=("\0",40),left=("\0",37),right=("\0",39),home=("\0",36),end=("\0",35),delete=("\0",46))
+
+def console_window(a,req):
+    """The exact window that was observed, for input without the keyboard."""
+    import __main__ as host,win32gui
+    target=host.resolve_target(req,a.get("target"))
+    if not target:raise NativeExecutionError("observation_changed","input_prepare")
+    return target[0],win32gui.GetWindowText(target[0]),target[4]
+
+def console_events(a):
+    if a.get("operation")=="text" and isinstance(a.get("text"),str) and a["text"]:
+        text=a["text"].replace("\r\n","\n")
+        if any(ord(c)>0xffff or ord(c)<32 and c not in "\n\t" for c in text):return None
+        return [("\r",13) if c=="\n" else ("\t",9) if c=="\t" else (c,0) for c in text]
+    if a.get("operation")=="keys" and isinstance(a.get("keys"),list) and len(a["keys"])==1:
+        key=CONSOLE_KEYS.get(str(a["keys"][0]).casefold())
+        return [key] if key else None
+    return None
+
+def console_helper(job):
+    import subprocess
+    done=subprocess.run([sys.executable,"-I","-B","-c",CONSOLE_HELPER],input=json.dumps(job).encode(),capture_output=True,timeout=20,
+                        creationflags=subprocess.CREATE_NO_WINDOW)
+    return json.loads(done.stdout.decode())
+
+def console_ready(a,req):
+    """Whether this input goes to a window that shows exactly one known command line."""
+    if not console_events(a):return False
+    try:
+        hwnd,title,_=console_window(a,req)
+        state=console_helper(dict(hwnd=hwnd,title=title))["status"]
+    except InterruptedError:raise
+    except Exception as exc:
+        check_cancellation();diagnostic("console_not_ready",type=type(exc).__name__);return False
+    diagnostic("console_input_checked",status=state)
+    return state=="ready"
+
+def console_input(a,req):
+    """Give text or a key to a command line through Windows itself. The person's keyboard, mouse and front window stay untouched."""
+    require_desktop_input(req)
+    events=console_events(prepare_surface_arguments(a))
+    if not events:raise NativeActionRejected("quiet_mode_no_input")
+    hwnd,title,_=console_window(a,req)
+    check_cancellation()
+    done=native_invocation("input",console_helper,dict(hwnd=hwnd,title=title,events=events))
+    if done["status"] in ("none","ambiguous"):
+        # The helper reports this only before the first character was given.
+        return dict(dispatched=False,requires_inspection=True,hwnd=hwnd,status="console_not_found",instruction="Nothing was typed: the command line of this window can no longer be told apart. Look at the windows again.")
+    text=done.get("text") or ""
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=True,hwnd=hwnd,typed=done["sent"],complete=done["status"]=="sent",
+                visible_change=bool(done.get("changed")),console_text=text,
+                console_note="console_text is what this command line shows now, read from Windows itself. Text without Enter is not carried out yet.")
+
 @serialized_input
 def physical_input(a,req):
+    if quiet_mode(req):return console_input(a,req)
     require_physical_mode(req)
     import __main__ as host,win32gui,win32api,ctypes
     from ctypes import wintypes as w
@@ -9183,6 +9300,13 @@ def extra_call(key,a,req):
         from pywinauto import Desktop
         import __main__ as host
         result,binding=surface(a,req,True)
+        if quiet_mode(req):
+            try:shown=console_helper(dict(hwnd=result["hwnd"],title=result["window_title"]))
+            except Exception as exc:
+                check_cancellation();diagnostic("console_not_ready",type=type(exc).__name__);shown={}
+            if shown.get("status")=="ready":
+                diagnostic("console_input_checked",status="ready")
+                result.update(console_text=shown["text"],console_note="This window is a command line; console_text is what it shows, read from Windows itself. It can take input here without the person's keyboard: call yak.surface_input with this target and frame and operation text with the text, or operation keys with one key such as [\"enter\"]. A line break at the end of the text carries the line out at once.")
         if req.get("directVisualProfile") is True:
             # Bind actionable accessibility references to this exact scoped frame.
             try:
@@ -11561,7 +11685,7 @@ def ui_action(key,a,req):
             if item.iface_expand_collapse.CurrentExpandCollapseState==int(op=="expand"):
                 return dict(verified=True,expanded=op=="expand",**(opened_menu() if op=="expand" and role=="MenuItem" else {}))
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
-            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent)
+            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent,note="It scrolled; position is the percentage of the way down, read back from the program. If the person only asked to scroll, this is done: finish now and cite this step, without looking again.")
     if op in ("fill","replace","append"):
         diagnostic("fill_verify_summary",attempts=8,final_outcome="unverified",
                    read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
@@ -11683,7 +11807,10 @@ def native_preview(name,a,req):
         if key=="surface_locate":
             model=local_models()[a["alias"]]
             preview["profile"]={k:model.get(k) for k in ("model","port","engine","inputs")}
-        if key=="surface_input":
+        if key=="surface_input" and quiet_mode(req):
+            hwnd,title,binding=console_window(a,req)
+            preview["binding"]=dict(identity=repr(binding),title=title)
+        elif key=="surface_input":
             info,binding=input_surface(prepare_surface_arguments(a),req)
             preview["binding"]=dict(identity=repr(binding),rect=info["rect"],displays=info["display_topology"],
                                     frame=a["frame"])
@@ -16602,9 +16729,11 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         raise PermissionError("Browser automation is disabled by the selected interaction mode")
     if desktop_mode(req)==1 and name in {"yak.surface_input","yak.desktop_click","yak.pointer_move"}:
         # The mouse and keyboard stay with the person. That refusal is final, but the task may go on in a way that needs neither.
-        req["_quiet_refusals"]=req.get("_quiet_refusals",0)+1
-        if req["_quiet_refusals"]<4:raise NativeActionRejected("quiet_mode_no_input")
-        raise PermissionError("Physical input is disabled by the selected interaction mode")
+        # A command line window can take text from Windows itself, without the person's keyboard.
+        if not (method=="call" and name=="yak.surface_input" and console_ready(args,req)):
+            req["_quiet_refusals"]=req.get("_quiet_refusals",0)+1
+            if req["_quiet_refusals"]<4:raise NativeActionRejected("quiet_mode_no_input")
+            raise PermissionError("Physical input is disabled by the selected interaction mode")
     if method=="call" and name=="yak.window_focus" and quiet_mode(req) and not req.get("_is_instant") and not req.get("_quiet_front_asked"):
         # In quiet mode a window comes in front of the person's own only when that is what they want, so it takes a second, deliberate call.
         req["_quiet_front_asked"]=True
