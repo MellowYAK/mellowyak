@@ -954,7 +954,10 @@ def show_folder(hwnd,path):
 # "Open <address>", also with a named browser and in a new window. The whole request must fit; anything else goes to the model.
 INSTANT_ADDRESS=(
     r"(?:open|go to)(?: the (?:page|site|address))? (?P<url>https?://\S+)(?: in (?!a new )(?P<app>[\w ]{2,20}?))?(?P<new> in a new window)?",
-    r"(?:ת?פתח|היכנס|תיכנס)(?: לי)?(?: ב-?(?!חלון |טאב )(?P<app>[\w' ]{2,20}?))?(?P<new> בחלון חדש)?(?: בטאב חדש)?(?: את)?(?: ל?(?:דף|אתר|כתובת|הדף|האתר|הכתובת))? (?:ל-?)?(?P<url>https?://\S+)",
+    r"(?:ת?פתח|היכנס|תיכנס)(?: לי)?(?: ב-?(?!חלון |טאב )(?P<app>[\w' ]{2,20}?))?(?P<new> בחלון חדש)?(?: את)?(?: ל?(?:דף|אתר|כתובת|הדף|האתר|הכתובת))? (?:ל-?)?(?P<url>https?://\S+)",
+    r"(?:open|go to)(?: the (?:page|site|address))? (?P<url>https?://\S+)(?P<same> in a new tab(?: (?:in|of) (?:the same|this) window)?)(?P<app>)(?P<new>)",
+    r"(?:ת?פתח|היכנס|תיכנס)(?: לי)?(?P<same> ב(?:כרטיסייה|כרטיסיה|לשונית|טאב) חדשה?(?: ב(?:אותו|אותה|אותו ה)? ?(?:ה)?חלון(?: הזה)?)?)(?: את)?(?: ל?(?:דף|אתר|כתובת|הדף|האתר|הכתובת))? (?:ל-?)?(?P<url>https?://\S+)(?P<app>)(?P<new>)",
+    r"(?:открой|зайди на)(?P<same> в новой вкладке(?: в (?:том же|этом) окне)?)(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)(?P<app>)(?P<new>)",
     r"(?:открой|зайди на)(?: в (?!новом )(?P<app>[\w ]{2,20}?))?(?P<new> в новом окне)?(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)")
 
 SETTINGS_WORDS=("settings","the settings","הגדרות","ההגדרות","настройки","параметры")
@@ -970,7 +973,7 @@ def instant_parse(goal):
             found=re.fullmatch(pattern,said,flags=re.I)
             if found:
                 named=(found["app"] or "").strip();known={k:v for words in INSTANT_WORDS.values() for k,v in words["apps"].items()}
-                return dict(kind="address",url=found["url"],app=known.get(named.casefold(),named) or "default",new=bool(found["new"]))
+                return dict(kind="address",url=found["url"],app=known.get(named.casefold(),named) or "default",new=bool(found["new"]),same=bool(found.groupdict().get("same")))
         return None
     for words in INSTANT_WORDS.values():
         whole=said
@@ -1094,14 +1097,24 @@ def instant_command(source,emit,read):
                 emit("answer",tr("instant.opened_quietly",plan["path"].name or str(plan["path"])));return True
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
         if kind=="address":
-            try:authorize_app_name(plan["app"],req);web_url(plan["url"]);app_path(dict(name=plan["app"]))
+            try:authorize_app_name(plan["app"],req);web_url(plan["url"]);browser=app_path(dict(name=plan["app"]))
             except (ValueError,PermissionError):return False
+            used=(program_in_use(req) or {}).get("window_handle");exact=False
+            if plan["same"]:
+                # A new tab belongs to the browser window of this conversation. In any other browser the model has to do it.
+                import psutil
+                try:own=used and Path(psutil.Process(win32process.GetWindowThreadProcessId(used)[1]).exe()).resolve()==Path(browser["path"]).resolve()
+                except (psutil.Error,OSError,ValueError):own=False
+                if used and not own:return False
+            if used:
+                try:exact=page_address_evidence(host.window_identity(used),plan["url"])
+                except Exception:check_cancellation()
             sent=True;result=call("app_open_url",name=plan["app"],url=plan["url"],new_window=plan["new"]);mark("sent")
             window=result.get("hwnd");shown=False
             if result.get("window_identified") is True and window:
                 note_program(req,dict(result=json.dumps(result)));binding=host.window_identity(window);until=time.monotonic()+4
                 while time.monotonic()<until and not shown:
-                    check_cancellation();shown=page_address_evidence(binding,plan["url"])
+                    check_cancellation();shown=page_address_evidence(binding,plan["url"],exact)
                     if not shown:time.sleep(.2)
             mark("response");diagnostic("instant_command",kind=kind,verified=bool(shown),**times)
             if not shown:
@@ -11642,8 +11655,9 @@ def url_title_evidence(url,title):
                     re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",title.casefold()))
     except (ValueError,TypeError):return False
 
-def page_address_evidence(binding,url):
-    """Read the address field of the bound window. It can show the site when the title is in another language."""
+def page_address_evidence(binding,url,exact=False):
+    """Read the address field of the bound window. It can show the site when the title is in another language.
+    With exact, the page itself must be shown: another page of the same site was already there."""
     from urllib.parse import urlsplit
     from pywinauto.uia_defines import IUIA
     try:
@@ -11658,7 +11672,10 @@ def page_address_evidence(binding,url):
             if kind==50004 and not element.CurrentIsPassword:
                 value=str(element.GetCurrentPropertyValue(30045) or "").strip().casefold()
                 shown=(urlsplit(value if "://" in value else "https://"+value).hostname or "").removeprefix("www.")
-                if expected and "." in shown and (shown==expected or shown.endswith("."+expected) or expected.endswith("."+shown)):return True
+                if expected and "." in shown and (shown==expected or shown.endswith("."+expected) or expected.endswith("."+shown)):
+                    if not exact:return True
+                    whole=lambda u:u.casefold().split("://",1)[-1].removeprefix("www.").split("#")[0].rstrip("/")
+                    if whole(value)==whole(url):return True
             if depth<12:
                 child=walker.GetFirstChildElement(element)
                 while child and len(pending)<400:
@@ -11753,6 +11770,8 @@ def open_app_url(a,req):
         # A small window that belongs to another new one, such as an offer to translate the page, is not the opened window.
         opened={m[0] for m in fresh}
         fresh=[m for m in fresh if win32gui.GetWindow(m[0],4) not in opened] or fresh
+        # The same offer may also belong to the window that was there before and now shows the page in a new tab.
+        fresh=[m for m in fresh if win32gui.GetWindow(m[0],4) not in before]
         foreground=win32gui.GetForegroundWindow()
         if len(fresh)>1 and attempt>=4:
             shown=[m for m in fresh if page_address_evidence(m[2],a["url"])]
@@ -15933,6 +15952,21 @@ def settled_target(args,req):
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
     return dict(args,target=next(iter(found.values())))
 
+def settled_refs(args,req):
+    """A reference written with a stray sign around it, such as /3dc0..., is the reference that was listed. Nothing is guessed: it must be known exactly."""
+    import re
+    known=req.get("_uia_control_refs") or {}
+    def plain(ref):
+        if not isinstance(ref,str) or ref in known or len(ref)>40:return ref
+        found=re.fullmatch(r"[^0-9A-Za-z]*(?:ref[^0-9A-Za-z]+)?([0-9a-f]{24})[^0-9A-Za-z]*",ref)
+        return found[1] if found and found[1] in known else ref
+    settled=dict(args)
+    for key in ("ref","item","onto","scope"):
+        if key in settled:settled[key]=plain(settled[key])
+    if isinstance(settled.get("refs"),list):settled["refs"]=[plain(ref) for ref in settled["refs"]]
+    if settled!=args:diagnostic("reference_settled")
+    return settled
+
 def grip_point(item):
     """Where a listed item is taken hold of: on its own name. The empty part of a wide row often belongs to the list and only starts a selection."""
     from pywinauto.uia_defines import IUIA
@@ -15974,7 +16008,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     name=params.get("name") if isinstance(params,dict) else None
     if method!="call" or not local_desktop_tool(name):
         return mcp_request(req,method,params,emit,read,exit_selector=exit_selector)
-    if isinstance(params.get("arguments"),dict):params=dict(params,arguments=settled_target(params["arguments"],req))
+    if isinstance(params.get("arguments"),dict):params=dict(params,arguments=settled_refs(settled_target(params["arguments"],req),req))
     def ask():
         # The person must be able to answer a question in Yak's own window.
         own_window_passthrough(req,False)

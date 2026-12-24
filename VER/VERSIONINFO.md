@@ -2167,3 +2167,15 @@ Source base: alpha.283. File: runtime_yak.py.
 - A list with several entries says how to drag one onto another without coordinates.
 
 Physical verification pending.
+
+## Alpha.285 pages in a new tab
+
+Physical results of alpha.284, normal mode: a file was dragged into a folder with the mouse in 14.6 s, and in a second run in 28.5 s; both moves were read from the disk. A page opened in a new window in 1.7 s and in a new tab in 9.4 s. A second new tab opened, but the task did not recognise it and ended as blocked after 43.1 s, because the browser's offer to translate the page was taken for the opened window. Two of three tabs were closed in one action and the third stayed, 37.9 s; the window closed in 4.6 s.
+
+Source base: alpha.284. File: runtime_yak.py.
+
+- A small window that belongs to a window which was already open is not taken for the opened page.
+- "Open <address> in a new tab" is carried out at once when the conversation is about a window of that browser. When another page of the same site was already shown, the address itself must match.
+- A control reference written with a stray sign around it is recognised when it is exactly one that was listed. This refused the first drag of the second run.
+
+Physical verification pending.
