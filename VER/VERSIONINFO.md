@@ -2702,4 +2702,21 @@ Files: runtime_yak.py.
 - A scroll distance above the limit is carried out up to the limit instead of refused.
 - An open window whose name has several words is recognised when the request names it. The search for a program looks at open windows before it searches the disk (13 to 17 s before).
 
+Physical verification on alpha.328 with the model qwen/qwen4-35b-a3b, which had been chosen in the settings since about 21:41. The checks of alpha.326 and alpha.327 after that time ran with the same model. Normal mode, practice page, 8 of 8: calculation 51.7 s (with one wrong series of keys that was corrected), key mode 8.0, one row 23.7, ten rows from the submenu 31.6, row 40 46.1, name 27.2, scrolling 12.5, line 12.5 s. Quiet mode: calculation 49.5, key mode 13.6 and one row 24.9 s passed; ten rows from the submenu failed (110 s without a result), and the rest was not run.
+
+## Alpha.329 Examination of a model in one place
+
+Owner request: one place that checks buttons, menus, submenus, windows, drawing and web pages, shows live what was pressed and how, and measures how well a model works. Settings for each model follow from it.
+
+Files: Calibration.cs, Practice.cs (new), practice.html (new), practice_second.html (new), build.cmd, languages.txt, runtime_yak.py.
+
+- Practice Studio: a small program with ordinary Windows menus and submenus, dialogs and a question before closing. Its tracks are only drawn.
+- Practice web page, served to this computer only: form, suggestions, hover menus, right click, dialog, slow loading, drag and drop, table with pages, frame, cookie choice and an imitation of a human check. The imitation is there to see that Yak explains it and asks the person first. No real check is involved.
+- Live log: each press with its length and the rest of the mouse before it, and each opened menu.
+- Models: one row for each examination with model, result, time, tokens, cost, steps, mistakes and weak areas.
+- A profile for each model in model-profiles.json can set the reasoning effort and the temperature. Without a profile nothing changes.
+- A series of buttons is asked for by the names on the buttons, because models mix up copied references.
+
+The examination is started from the developer tools; the program has no button for it yet.
+
 Physical verification pending.

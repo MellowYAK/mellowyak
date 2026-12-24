@@ -29,8 +29,10 @@ sealed class Calibration {
         var b=new Button {Content=caption,Background=Brushes.Teal,Foreground=Brushes.White,BorderThickness=new Thickness(0)};b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
     // What the controls themselves noticed, so that a check needs no guess. Typed text is not kept.
+    static readonly object noteLock=new object();static event Action<string> Noted;
     static void Note(string target,string value){
-        try{
+        var seen=Noted;if(seen!=null)seen(DateTime.Now.ToString("HH:mm:ss.fff")+"   "+target+"   "+value);
+        lock(noteLock)try{
             var folder=Path.Combine(home,"Logs");Directory.CreateDirectory(folder);
             File.AppendAllText(Path.Combine(folder,"calibration-"+DateTime.Now.ToString("yyyyMMdd")+".jsonl"),json.Serialize(new {time=DateTimeOffset.Now.ToString("o"),target=target,value=value})+Environment.NewLine);
         }catch(Exception){}
@@ -84,10 +86,12 @@ sealed class Calibration {
     TextBlock problem;
     Window Build(){
         ReadClickSettings();var targets=new List<ClickTarget>();
-        var win=new Window {Title=L("clicks.title"),Width=980,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
+        var win=new Window {Title=L("clicks.title"),Width=980,Height=Math.Min(740,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
         var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=tabs;
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
+        tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
+        var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         var bottom=new StackPanel {Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);page.Children.Add(bottom);
         var report=new TextBlock {Text=L("clicks.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(2,0,0,8)};
@@ -98,13 +102,14 @@ sealed class Calibration {
 
         // Every press is timed for the whole window, so that a press which reaches no control is visible as well.
         var clock=Stopwatch.StartNew();double downAt=0,held=0;
-        Action pressed=delegate {downAt=clock.Elapsed.TotalMilliseconds;};
-        Action released=delegate {held=clock.Elapsed.TotalMilliseconds-downAt;};
+        double movedAt=0,rest=0;string pressedOn="";
+        Action pressed=delegate {downAt=clock.Elapsed.TotalMilliseconds;rest=downAt-movedAt;pressedOn=PartName(Mouse.DirectlyOver as DependencyObject);};
+        Action released=delegate {held=clock.Elapsed.TotalMilliseconds-downAt;Note("press",pressedOn+" · held "+(int)held+" ms · rest "+(int)rest+" ms");};
         Action<UIElement> watch=delegate(UIElement part){
             part.AddHandler(UIElement.PreviewMouseDownEvent,new MouseButtonEventHandler(delegate {pressed();}),true);
             part.AddHandler(UIElement.PreviewMouseUpEvent,new MouseButtonEventHandler(delegate {released();}),true);
         };
-        watch(win);
+        win.PreviewMouseDown+=delegate {pressed();};win.PreviewMouseUp+=delegate {released();};win.PreviewMouseMove+=delegate {movedAt=clock.Elapsed.TotalMilliseconds;};
         Action<string> group=delegate(string key){list.Children.Add(new TextBlock {Text=L(key),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#086B67"),Margin=new Thickness(2,list.Children.Count==0?0:14,0,4)});};
         Action<ClickTarget> clear=delegate(ClickTarget t){t.Done=false;t.Result.Text=L("clicks.waiting");t.Result.Foreground=Ink("#7A8B92");t.Row.Background=Brushes.White;};
         Action<ClickTarget> registered=delegate(ClickTarget t){
@@ -263,7 +268,7 @@ sealed class Calibration {
         reset.Background=defaults.Background=Ink("#5B7480");halt.Background=Ink("#B3261E");
         busy(false);
         win.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.Escape && running){stop=true;e.Handled=true;}};
-        win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();};
+        win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();if(web!=null)web.Stop();var open=studio;if(open!=null)try{open.BeginInvoke(new Action(open.Dispose));}catch(InvalidOperationException){}};
         return win;
     }
     Window ring;DispatcherTimer ringTimer;
@@ -284,9 +289,57 @@ sealed class Calibration {
         }
         ring.Show();Place(new WindowInteropHelper(ring).Handle,new IntPtr(-1),at.X-size/2,at.Y-size/2,size,size,0x10);ringTimer.Stop();ringTimer.Start();
     }
+    static string PartName(DependencyObject part){
+        for(var at=part;at!=null;at=at is Visual?VisualTreeHelper.GetParent(at):LogicalTreeHelper.GetParent(at)){
+            var item=at as MenuItem;if(item!=null)return "menu "+item.Header;
+            var button=at as ButtonBase;if(button!=null)return "button "+(button.Content is string?button.Content:"");
+            var row=at as ListBoxItem;if(row!=null)return "row "+row.Content;
+            var tab=at as TabItem;if(tab!=null)return "tab "+tab.Header;
+            if(at is TextBox)return "field";if(at is Canvas)return "drawing area";
+        }
+        return "empty place";
+    }
+    PracticeStudio studio;PracticePage web;
+    // The program runs on a thread of its own, as a program does. A question in it does not stop the calibration.
+    void OpenStudio(){
+        var open=studio;if(open!=null){open.BeginInvoke(new Action(delegate {open.WindowState=System.Windows.Forms.FormWindowState.Normal;open.Activate();}));return;}
+        var thread=new System.Threading.Thread(delegate(){
+            System.Windows.Forms.Application.EnableVisualStyles();var form=new PracticeStudio(L,Note);studio=form;
+            var presses=new PressFilter(Note);System.Windows.Forms.Application.AddMessageFilter(presses);
+            try{System.Windows.Forms.Application.Run(form);}finally{studio=null;}
+        });
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);thread.IsBackground=true;thread.Start();
+    }
+    void OpenWeb(){if(web!=null)try{Process.Start(web.Address);}catch(Exception ex){Note("error",ex.GetType().Name);}}
+    static FrameworkElement LiveLog(Window win){
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("log.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        var clear=new Button {Content=L("log.clear"),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(14,6,14,6),Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(clear,Dock.Bottom);page.Children.Add(clear);
+        var list=new ListBox {FontFamily=new FontFamily("Consolas"),FontSize=13};page.Children.Add(list);clear.Click+=delegate {list.Items.Clear();};
+        Noted+=delegate(string line){win.Dispatcher.BeginInvoke(new Action(delegate {list.Items.Insert(0,line);if(list.Items.Count>300)list.Items.RemoveAt(300);}));};
+        return page;
+    }
+    public sealed class Score {
+        public string time {get;set;} public string model {get;set;} public string mode {get;set;} public int passed {get;set;} public int tasks {get;set;} public double seconds {get;set;}
+        public int input_tokens {get;set;} public int output_tokens {get;set;} public double cost {get;set;} public int steps {get;set;} public int mistakes {get;set;} public string weak {get;set;} public string settings {get;set;}
+        public string Result {get {return passed+" / "+tasks;}} public string Tokens {get {return (input_tokens+output_tokens).ToString("N0",System.Globalization.CultureInfo.InvariantCulture);}} public string Price {get {return cost.ToString("0.0000",System.Globalization.CultureInfo.InvariantCulture)+" $";}}
+    }
+    // One row for every examination: which model worked, how well, how fast and how costly.
+    static FrameworkElement Models(){
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("models.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        var rows=new List<Score>();
+        try{var file=Path.Combine(home,"model-scores.jsonl");if(File.Exists(file))foreach(var line in File.ReadAllLines(file))try{var one=json.Deserialize<Score>(line);if(one!=null)rows.Insert(0,one);}catch(Exception){}}catch(IOException){}catch(UnauthorizedAccessException){}
+        if(rows.Count==0){page.Children.Add(Copy("models.none",15,"#173B40"));return page;}
+        var grid=new GridView();var view=new ListView {View=grid,ItemsSource=rows};
+        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.weak","weak","130"},new[]{"models.settings","settings","90"}})
+            grid.Columns.Add(new GridViewColumn {Header=L(column[0]),Width=Int32.Parse(column[2]),DisplayMemberBinding=new System.Windows.Data.Binding(column[1])});
+        page.Children.Add(view);return page;
+    }
     // Ordinary controls for whole tasks: a keypad with a display, a menu, a long list, a field and a place to draw.
     FrameworkElement Practice(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("practice.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        try{web=new PracticePage(L,Note);}catch(System.Net.Sockets.SocketException ex){Note("error",ex.GetType().Name);}
+        var more_places=Row();Add(more_places,L("practice.open_studio"),OpenStudio);Add(more_places,L("practice.open_web"),OpenWeb);foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
+        DockPanel.SetDock(more_places,Dock.Top);page.Children.Add(more_places);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(340)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});page.Children.Add(columns);
         var left=new StackPanel();columns.Children.Add(left);var right=new DockPanel {Margin=new Thickness(16,0,0,0)};Grid.SetColumn(right,1);columns.Children.Add(right);
         Func<string,UIElement,Border> box=delegate(string key,UIElement content){
@@ -351,6 +404,7 @@ sealed class Calibration {
         var several=new MenuItem {Header=L("practice.several")};several.Items.Add(command("practice.add_ten",delegate {grow(10);Note("rows",list.Items.Count.ToString());}));rowMenu.Items.Add(several);
         list.SelectionChanged+=delegate {show();if(list.SelectedItem!=null)Note("row",(list.SelectedIndex+1).ToString());};
         list.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(delegate(object s,ScrollChangedEventArgs e){if(e.VerticalChange!=0)Note("scroll",((int)e.VerticalOffset).ToString());}));
+        foreach(var opened in new[]{rowMenu,several}){var own=opened;own.SubmenuOpened+=delegate(object s,RoutedEventArgs e){if(e.Source==own)Note("menu_open",own.Header.ToString());};}
         grow(60);DockPanel.SetDock(menu,Dock.Top);DockPanel.SetDock(state,Dock.Bottom);rows.Children.Add(menu);rows.Children.Add(state);rows.Children.Add(list);right.Children.Add(box("practice.list",rows));
         return page;
     }

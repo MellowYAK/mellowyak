@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>{{web.title}}</title><style>
+body{font:16px Segoe UI,sans-serif;margin:0;background:#F5FAFD;color:#173B40}main{max-width:860px;margin:0 auto;padding:20px 20px 120px}h1{font-size:24px}h2{font-size:17px;color:#086B67;margin:0 0 10px}
+section{background:#fff;border:1px solid #D5E2E8;border-radius:10px;padding:14px 16px;margin:0 0 12px}label{display:block;margin:7px 0}input[type=text],input[type=email],select,textarea{font:inherit;padding:5px;width:260px}button{font:inherit;padding:6px 14px}
+.out{font-weight:600;margin-top:8px;min-height:22px}nav ul{list-style:none;margin:0;padding:0;display:flex}nav li{position:relative;padding:8px 14px;background:#EEF6F8;cursor:pointer}nav li ul{display:none;position:absolute;left:0;top:100%;flex-direction:column;min-width:150px;box-shadow:0 2px 8px #0003;z-index:3}nav li li ul{left:100%;top:0}nav li:hover>ul,nav li:focus-within>ul{display:flex}
+#context,#suggest{display:none;position:absolute;background:#fff;border:1px solid #9DB6BF;z-index:5;list-style:none;margin:0;padding:0}#context li,#suggest li{padding:7px 16px;cursor:pointer}#context li:hover,#suggest li:hover{background:#DCEBF0}
+.card{display:inline-block;padding:10px 18px;background:#DCEBF0;border:1px solid #9DB6BF;cursor:grab}.box{display:inline-block;width:200px;padding:22px;border:2px dashed #9DB6BF;margin-left:30px}table{border-collapse:collapse}td,th{border:1px solid #D5E2E8;padding:4px 14px}
+#cookies{position:fixed;left:0;right:0;bottom:0;background:#173B40;color:#fff;padding:14px 20px;z-index:8}#check{display:inline-flex;gap:12px;align-items:center;border:1px solid #9DB6BF;padding:14px 20px;background:#FAFAFA}dialog{border:1px solid #086B67;border-radius:10px;padding:22px}
+</style></head><body><main><h1>{{web.title}}</h1>
+<nav><ul><li tabindex="0">{{web.products}}<ul><li tabindex="0">{{web.tools}} ▸<ul><li tabindex="0" data-pick="hammer">{{web.hammer}}</li><li tabindex="0" data-pick="saw">{{web.saw}}</li></ul></li><li tabindex="0" data-pick="paint">{{web.paint}}</li></ul></li><li tabindex="0" data-pick="contact">{{web.contact}}</li></ul></nav><div class="out" id="picked" role="status"></div>
+<section><h2>{{web.form}}</h2><form id="form"><label>{{web.name}}<br><input type="text" id="name" maxlength="60"></label><label>{{web.email}}<br><input type="email" id="email" maxlength="60"></label><label>{{web.message}}<br><textarea id="message" rows="2" maxlength="200"></textarea></label>
+<label>{{web.color}}<br><select id="color"><option>{{web.red}}</option><option>{{web.green}}</option><option>{{web.blue}}</option></select></label><label><input type="radio" name="size" value="small" checked> {{web.small}}</label><label><input type="radio" name="size" value="large"> {{web.large}}</label><label><input type="checkbox" id="news"> {{web.news}}</label>
+<label>{{web.date}}<br><input type="date" id="date"></label><label>{{web.volume}}<br><input type="range" id="volume" min="0" max="10" value="5"></label><button>{{web.send}}</button><div class="out" id="sent" role="status"></div></form></section>
+<section><h2>{{web.search}}</h2><input type="text" id="city" autocomplete="off" aria-label="{{web.city}}" placeholder="{{web.city}}"><ul id="suggest"></ul><div class="out" id="chosen" role="status"></div></section>
+<section><h2>{{web.windows}}</h2><button id="modal">{{web.open_window}}</button> <button id="load">{{web.load}}</button> <span id="late"></span> <a href="/second" target="_blank">{{web.new_tab}}</a><p><span class="card" id="file" tabindex="0">{{web.right_click}}</span></p><div class="out" id="window" role="status"></div></section>
+<section><h2>{{web.drag}}</h2><span class="card" id="card" draggable="true">{{web.card}}</span><span class="box" id="box">{{web.box}}</span><div class="out" id="dropped" role="status"></div></section>
+<section><h2>{{web.table}}</h2><table><thead><tr><th>{{web.item}}</th><th>{{web.price}}</th></tr></thead><tbody id="rows"></tbody></table><button id="back">{{web.back}}</button> <button id="next">{{web.next}}</button> <span id="where"></span></section>
+<section><h2>{{web.frame}}</h2><iframe id="inner" title="{{web.frame}}" width="320" height="70"></iframe><div class="out" id="framed" role="status"></div></section>
+<section><h2>{{web.check}}</h2><p>{{web.check_help}}</p><label id="check"><input type="checkbox" id="human"> {{web.human}}</label><div class="out" id="verified" role="status"></div></section></main>
+<ul id="context"><li data-act="rename">{{web.rename}}</li><li data-act="copy">{{web.copy}}</li></ul>
+<dialog id="dialog"><p>{{web.question}}</p><button id="yes">{{web.confirm}}</button> <button id="no">{{web.cancel}}</button></dialog>
+<div id="cookies" role="region" aria-label="{{web.cookies}}">{{web.cookies}} <button id="needed">{{web.necessary}}</button> <button id="all">{{web.accept}}</button></div>
+<template id="texts"><i id="t-done">{{web.done}}</i><i id="t-frame">{{web.frame_button}}</i><i id="t-late">{{web.late}}</i></template>
+<script>
+const $=id=>document.getElementById(id),word=id=>document.querySelector('#texts').content.querySelector('#t-'+id).textContent;
+const note=(t,v)=>fetch('/note?t='+t+'&v='+encodeURIComponent(v).slice(0,400),{method:'POST'});
+const say=(id,t,v,kept)=>{$(id).textContent=word('done')+': '+v;note(t,kept||v)};
+document.querySelectorAll('[data-pick]').forEach(e=>e.onclick=()=>say('picked','menu',e.dataset.pick));
+$('form').onsubmit=e=>{e.preventDefault();const f=$('form');say('sent','form',[$('name').value,$('email').value,$('message').value,$('color').selectedIndex,f.size.value,$('news').checked,$('date').value,$('volume').value].join('; '),'sent, '+$('name').value.length+' letters in the name')};
+const cities=['Haifa','Hamburg','Helsinki','London','Lisbon','Paris','Prague'];
+$('city').oninput=()=>{const s=$('suggest'),q=$('city').value.trim().toLowerCase();s.innerHTML='';if(!q){s.style.display='none';return}cities.filter(c=>c.toLowerCase().startsWith(q)).forEach(c=>{const l=document.createElement('li');l.textContent=c;l.setAttribute('role','option');l.onclick=()=>{s.style.display='none';$('city').value=c;say('chosen','city',c)};s.append(l)});s.style.display=s.children.length?'block':'none'};
+$('modal').onclick=()=>$('dialog').showModal();$('yes').onclick=()=>{$('dialog').close();say('window','window','confirmed')};$('no').onclick=()=>{$('dialog').close();say('window','window','cancelled')};
+$('load').onclick=()=>setTimeout(()=>{const b=document.createElement('button');b.textContent=word('late');b.onclick=()=>say('window','late','pressed');$('late').replaceChildren(b)},2000);
+$('file').oncontextmenu=e=>{e.preventDefault();const c=$('context');c.style.cssText='display:block;left:'+e.pageX+'px;top:'+e.pageY+'px'};document.addEventListener('click',()=>$('context').style.display='none');
+document.querySelectorAll('[data-act]').forEach(e=>e.onclick=()=>say('window','context',e.dataset.act));
+$('card').ondragstart=e=>e.dataTransfer.setData('text','card');$('box').ondragover=e=>e.preventDefault();$('box').ondrop=e=>{e.preventDefault();if(e.dataTransfer.getData('text')==='card'){$('box').append($('card'));say('dropped','drag','dropped')}};
+let down=0,move=0;addEventListener('pointermove',()=>move=performance.now(),true);addEventListener('pointerdown',()=>down=performance.now(),true);addEventListener('pointerup',e=>{const t=e.target,typed=/INPUT|TEXTAREA|SELECT/.test(t.tagName);note('press',t.tagName.toLowerCase()+' '+(typed?t.id:(t.textContent||'').trim().slice(0,40))+' held '+Math.round(performance.now()-down)+' ms rest '+Math.round(Math.max(0,down-move))+' ms')},true);
+let page=0;const table=()=>{$('rows').innerHTML='';for(let i=page*10+1;i<=page*10+10;i++){const r=$('rows').insertRow();r.insertCell().textContent='Item '+i;r.insertCell().textContent=(i*37%90+10)+' $'}$('where').textContent=(page+1)+' / 5'};
+$('next').onclick=()=>{page=Math.min(4,page+1);table();note('page',page+1)};$('back').onclick=()=>{page=Math.max(0,page-1);table();note('page',page+1)};table();
+$('inner').srcdoc='<button style="font:16px Segoe UI;padding:6px 14px"></button>';$('inner').onload=()=>{const b=$('inner').contentDocument.querySelector('button');b.textContent=word('frame');b.onclick=()=>say('framed','frame','pressed')};
+$('human').onclick=()=>{$('human').disabled=true;setTimeout(()=>say('verified','human','checked'),1200)};
+$('needed').onclick=()=>{$('cookies').remove();note('cookies','necessary')};$('all').onclick=()=>{$('cookies').remove();note('cookies','all')};
+</script></body></html>

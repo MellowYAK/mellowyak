@@ -6112,7 +6112,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -12001,7 +12001,7 @@ def ui_action(key,a,req):
         if sum("set" in r["actions"] for r in rows[start:end])>1:
             result["fields_hint"]="To fill in or choose several of these fields, make one control_action set call with all their refs in refs and their values, in the same order, in values."
         if sum(r["role"]=="Button" and "invoke" in r["actions"] for r in rows[start:end])>4:
-            result["buttons_hint"]="To press several buttons of this window in an order that is already known, find them with one query, such as One|Two|Plus, and make one control_action invoke call with all their refs in refs, in that order."
+            result["buttons_hint"]="To press several buttons of this window in an order that is already known, make one control_action invoke call for the whole order at once and put the names written on them in refs, such as [\"One\",\"Two\",\"Plus\",\"Three\",\"Equals\"]. Names are safer than copied references, and no search is needed first."
         if any(r["role"]=="ListItem" and {"select","invoke"}<=set(r["actions"]) for r in rows[start:end]):
             result["open_hint"]="select only marks a ListItem. invoke opens it, as a double click would: use it to open a file or folder shown here, without clicking on the picture."
         if sum(r["role"] in ("ListItem","TreeItem","DataItem") for r in rows[start:end])>1:
@@ -19038,6 +19038,18 @@ def experiment_reconcile_pending(key):
         check_cancellation()
         experiment_reconcile_generation(receipt,generation,model,key)
 
+def model_profile(model):
+    """Settings that worked best for this model in the examination. A model without a profile works as before."""
+    try:
+        rows=json.loads((Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"model-profiles.json").read_text(encoding="utf-8"))
+        row=rows.get(model) if isinstance(rows,dict) else None
+    except (OSError,ValueError):return {}
+    if not isinstance(row,dict):return {}
+    out={}
+    if row.get("effort") in ("none","low","medium","high"):out["effort"]=row["effort"]
+    if type(row.get("temperature")) in (int,float) and 0<=row["temperature"]<=1:out["temperature"]=row["temperature"]
+    return out
+
 def report_usage(u,emit,req=None):
     # A completed response without usage still counts as an unknown report.
     if u is None:u={}
@@ -19151,6 +19163,15 @@ def cloud(req,messages,emit=None):
         body["max_tokens"]=2048
     if provider==3 and req.get("mode")=="task" and (req.get("_primary_agent_execution") is True or req.get("_usage_phase","chat") in ("chat","verification")) and openrouter_low_effort_supported(model):
         body["reasoning"]={"effort":"low","exclude":True}
+    if provider==3 and req.get("mode")=="task" and req.get("_usage_phase","chat") in ("chat","verification") and not brain_mode():
+        profile=model_profile(model)
+        if "temperature" in profile:body["temperature"]=profile["temperature"]
+        if profile.get("effort")=="none":body["reasoning"]={"enabled":False}
+        elif "effort" in profile and "reasoning" in body:
+            body["reasoning"]={"effort":profile["effort"],"exclude":True}
+            # Longer thinking needs room, otherwise the action itself is cut off.
+            if profile["effort"]!="low" and "max_tokens" in body:body["max_tokens"]=max(body["max_tokens"],6000)
+        if profile:diagnostic("model_profile",**profile)
     if req.get("_web_search") and provider==3:
         body.pop("response_format",None)
         body["max_tokens"]=700

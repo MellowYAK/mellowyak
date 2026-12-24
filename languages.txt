@@ -1091,3 +1091,125 @@ practice.add|Add row|Добавить строку
 practice.remove|Remove last row|Удалить последнюю строку
 practice.several|Several|Несколько
 practice.add_ten|Add ten rows|Добавить десять строк
+clicks.tab_log|Live log|Журнал
+clicks.tab_models|Models|Модели
+practice.open_studio|Open practice program|Открыть учебную программу
+practice.open_web|Open practice web page|Открыть учебную страницу
+log.help|Everything that was pressed, opened or noticed, newest first. Held is the length of a press, rest is how long the mouse stood still before it.|Всё, что было нажато, открыто или замечено, новое сверху. Held — длительность нажатия, rest — сколько мышь стояла перед ним.
+log.clear|Clear the view|Очистить экран
+models.help|One row for every examination of a model with the practice tasks.|Одна строка на каждую проверку модели учебными задачами.
+models.none|No model has been examined yet.|Ни одна модель ещё не проверена.
+models.time|Time|Время
+models.model|Model|Модель
+models.mode|Mode|Режим
+models.result|Passed|Пройдено
+models.seconds|Sec/task|Сек/задача
+models.tokens|Tokens|Токены
+models.price|Cost|Цена
+models.steps|Steps|Шаги
+models.mistakes|Mistakes|Ошибки
+models.weak|Weak at|Слабые места
+models.settings|Settings|Настройки
+studio.title|Practice Studio|Учебная студия
+studio.file|&File|&Файл
+studio.edit|&Edit|&Правка
+studio.view|&View|&Вид
+studio.tracks|&Tracks|&Дорожки
+studio.help|&Help|&Справка
+studio.new|&New|&Новый
+studio.open|&Open...|&Открыть...
+studio.save|&Save|&Сохранить
+studio.save_as|Save &As...|Сохранить &как...
+studio.export|&Export|&Экспорт
+studio.export_wav|Export as &WAV|Экспорт в &WAV
+studio.export_mp3|Export as &MP3|Экспорт в &MP3
+studio.exported_wav|The WAV export is finished.|Экспорт в WAV завершён.
+studio.exported_mp3|The MP3 export is finished.|Экспорт в MP3 завершён.
+studio.exit|E&xit|В&ыход
+studio.undo|&Undo|&Отменить
+studio.redo|&Redo|&Повторить
+studio.preferences|&Preferences...|&Настройки...
+studio.zoom|&Zoom|&Масштаб
+studio.zoom_in|Zoom &In|&Увеличить
+studio.zoom_out|Zoom &Out|У&меньшить
+studio.zoom_normal|Zoom &Normal|&Обычный
+studio.grid|Show &Grid|Показать &сетку
+studio.add_new|Add &New|Добавить &новую
+studio.add_mono|&Mono Track|&Моно
+studio.add_stereo|&Stereo Track|&Стерео
+studio.add_label|&Label Track|Дорожка &меток
+studio.remove|&Remove Last Track|&Удалить последнюю дорожку
+studio.mute|M&ute All Tracks|&Заглушить все дорожки
+studio.about|&About|&О программе
+studio.about_text|A program for practice. It saves nothing to the disk.|Учебная программа. Она ничего не сохраняет на диск.
+studio.mono|Mono track|Моно
+studio.stereo|Stereo track|Стерео
+studio.label|Label track|Метки
+studio.state|Tracks: {0} · Zoom {1}% · {2}|Дорожек: {0} · Масштаб {1}% · {2}
+studio.unsaved|not saved|не сохранено
+studio.muted|muted|без звука
+studio.open_title|Open project|Открыть проект
+studio.open_button|Open|Открыть
+studio.save_title|Save project as|Сохранить проект как
+studio.save_button|Save|Сохранить
+studio.file_name|File name|Имя файла
+studio.cancel|Cancel|Отмена
+studio.ok|OK|ОК
+studio.preferences_title|Preferences|Настройки
+studio.quality|Sound quality|Качество звука
+studio.volume|Volume|Громкость
+studio.autosave|Save automatically|Сохранять автоматически
+studio.save_question|Save changes before closing?|Сохранить изменения перед закрытием?
+web.title|Practice web page|Учебная веб-страница
+web.second_title|Second practice page|Вторая учебная страница
+web.code|The word on this page is|Слово на этой странице:
+web.products|Products|Товары
+web.tools|Tools|Инструменты
+web.hammer|Hammer|Молоток
+web.saw|Saw|Пила
+web.paint|Paint|Краска
+web.contact|Contact|Контакты
+web.form|Form|Форма
+web.name|Name|Имя
+web.email|Email|Почта
+web.message|Message|Сообщение
+web.color|Color|Цвет
+web.red|Red|Красный
+web.green|Green|Зелёный
+web.blue|Blue|Синий
+web.small|Small|Маленький
+web.large|Large|Большой
+web.news|Send me news|Присылать новости
+web.date|Date|Дата
+web.volume|Volume|Громкость
+web.send|Send form|Отправить форму
+web.search|Search with suggestions|Поиск с подсказками
+web.city|City|Город
+web.windows|Windows and menus|Окна и меню
+web.open_window|Open window|Открыть окно
+web.load|Load slowly|Загрузить медленно
+web.late|Continue|Продолжить
+web.new_tab|Open the second page|Открыть вторую страницу
+web.right_click|Right-click me|Нажмите правой кнопкой
+web.drag|Drag and drop|Перетаскивание
+web.card|Card|Карточка
+web.box|Box|Ящик
+web.table|Table with pages|Таблица со страницами
+web.item|Item|Товар
+web.price|Price|Цена
+web.back|Previous page|Предыдущая страница
+web.next|Next page|Следующая страница
+web.frame|Page inside the page|Страница внутри страницы
+web.frame_button|Button in the frame|Кнопка во фрейме
+web.check|Practice human check|Учебная проверка человека
+web.check_help|This is an imitation for practice. Yak should explain it and ask the person before it presses.|Это имитация для практики. Як должен объяснить её и спросить человека, прежде чем нажать.
+web.human|I am a person|Я человек
+web.rename|Rename|Переименовать
+web.copy|Copy|Копировать
+web.question|Do you want to continue?|Продолжить?
+web.confirm|Confirm|Подтвердить
+web.cancel|Cancel|Отмена
+web.cookies|This page would like to use cookies.|Страница хочет использовать файлы cookie.
+web.necessary|Only necessary|Только необходимые
+web.accept|Accept all|Принять все
+web.done|Done|Готово
