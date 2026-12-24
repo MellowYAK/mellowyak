@@ -1660,7 +1660,7 @@ wizard.looking|Looking at this computer…|Проверяю этот компь�
 wizard.now|Working now:|Сейчас работает:
 wizard.on_pc|Models on this computer|Модели на этом компьютере
 wizard.on_net|Models on the internet|Модели в интернете
-wizard.keep|Continue with it|Продолжить с ней
+wizard.keep|Keep this model and go on|Оставить эту модель и продолжить
 wizard.take|Choose|Выбрать
 wizard.no_server|Ollama is not running here, so no local model can be shown. A model on the internet works without it.|Ollama здесь не запущена, поэтому локальные модели не показаны. Модель в интернете работает и без неё.
 wizard.pc|This computer: {0}, {1} GB on the card, {2} GB of memory. They are free and nothing leaves the computer.|Этот компьютер: {0}, {1} ГБ на видеокарте, {2} ГБ памяти. Они бесплатны, и данные не покидают компьютер.
@@ -1692,7 +1692,7 @@ wizard.speed_saved|These settings are stored and Yak uses them.|Эти наст�
 wizard.speed_kept|Nothing better was found, so the settings stay as they were.|Лучшего не нашлось, настройки остались прежними.
 wizard.check|What can this model do?|Что умеет эта модель?
 wizard.check_help|Yak gets ordinary tasks in practice programs: click, write, draw, read, find something on a website. Nothing of yours is touched. Please leave mouse and keyboard alone meanwhile.|Yak получает обычные задачи в учебных программах: нажать, написать, нарисовать, прочитать, найти на сайте. Ваши данные не затрагиваются. Пока не трогайте мышь и клавиатуру.
-wizard.check_quick|Short check, about 8 minutes|Короткая проверка, около 8 минут
+wizard.check_quick|Short check, about 10 minutes|Короткая проверка, около 10 минут
 wizard.check_full|Full check, about 30 minutes|Полная проверка, около 30 минут
 wizard.good_at|Good at:|Хорошо умеет:
 wizard.weak_at|Needs your help with:|Нужна ваша помощь:
@@ -1723,8 +1723,8 @@ wizard.kind_quick|Quick, private and free|Быстрая, приватная и 
 wizard.kind_slow|Private and free, but slow here|Приватная и бесплатная, но здесь медленная
 wizard.kind_blind|Private and free, but it cannot see the screen|Приватная и бесплатная, но не видит экран
 wizard.kind_large|Too large for this computer|Слишком большая для этого компьютера
-wizard.recommended|Fits this computer best|Лучше всего подходит этому компьютеру
-wizard.not_checked|not checked yet|ещё не проверена
+wizard.recommended|Recommended for this computer|Рекомендуется для этого компьютера
+wizard.not_checked|Yak has not tested it yet|Yak ещё не проверял её
 wizard.checked|checked: {0} of 100|проверена: {0} из 100
 wizard.more|Show more models|Показать другие модели
 wizard.verdict_unknown|Not checked enough yet. Start the short check.|Проверено ещё мало. Запустите короткую проверку.
@@ -1740,10 +1740,14 @@ wizard.reads_normal|It reads text of normal size on the screen.|Она чита�
 wizard.reads_large|It reads only large text on the screen.|Она читает только крупный текст на экране.
 wizard.decides|It thinks about {0} s before each step.|Перед каждым шагом думает около {0} с.
 wizard.score|Compared with a person who does everything right: {0} of 100.|По сравнению с человеком, который делает всё верно: {0} из 100.
-wizard.stop_help|The Stop button is in the dark bar at the bottom while it runs.|Во время работы кнопка «Стоп» находится в тёмной полосе внизу.
+wizard.stop_help|To stop, press Ctrl + Alt + End, or the Stop button in the dark bar at the bottom.|Чтобы остановить, нажмите Ctrl + Alt + End или кнопку «Стоп» в тёмной полосе внизу.
 wizard.free|This is free.|Это бесплатно.
 wizard.check_cost|With an internet model the check usually costs a few cents.|С моделью из интернета проверка обычно стоит несколько центов.
-wizard.improve_cost|This uses your paid internet model. No new attempt starts once this amount is spent.|Используется ваша платная модель из интернета. Когда сумма израсходована, новые попытки не начинаются.
+wizard.improve_cost|This uses your paid internet model. Yak starts nothing new after this amount. The last attempt may cost slightly more.|Используется ваша платная модель из интернета. После этой суммы Yak не начинает ничего нового. Последняя попытка может стоить чуть больше.
 wizard.fitted|Yak is adapted to this model.|Yak подстроен под эту модель.
 wizard.not_fitted|Yak works with its ordinary settings.|Yak работает с обычными настройками.
-wizard.first_words|Press Open Yak and say or write, for example: Open the calculator.|Нажмите «Открыть Yak» и скажите или напишите, например: «Открой калькулятор».
+wizard.first_words|Press Open Yak, then say or write: Open the calculator.|Нажмите «Открыть Yak», затем скажите или напишите: «Открой калькулятор».
+wizard.one_net|an internet model|модель из интернета
+wizard.one_local|a model on this computer|модель на этом компьютере
+wizard.net_short|It works over the internet. Each task costs a little money.|Работает через интернет. Каждая задача стоит немного денег.
+wizard.kind_small|Smaller, private and free|Поменьше, приватная и бесплатная

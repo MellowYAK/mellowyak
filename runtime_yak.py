@@ -7953,7 +7953,7 @@ def desktop_click_once(a,req,dispatch_gate,progress):
                 hwnd=target["binding"][0],observation_target=observation,requires_inspection=True)
 
 def click_through_above(first,element,point):
-    """Whether only a window that lets clicks pass, such as the ring around Yak's pointer, lies between this point and the control's own window."""
+    """Whether only a window that lets clicks pass here lies between this point and the control's own window, such as the ring around Yak's pointer or the empty part of a window without a frame, like Yak's own."""
     import win32gui
     from pywinauto.uia_defines import IUIA
     walker=IUIA().iuia.ControlViewWalker
@@ -7965,7 +7965,7 @@ def click_through_above(first,element,point):
         return 0
     try:
         above=root(first);own=root(element)
-        if not above or above==own or win32gui.GetWindowLong(above,-20)&0x80020!=0x80020:return False
+        if not above or above==own or not win32gui.GetWindowLong(above,-20)&0x80000:return False
         # Windows itself skips such windows when it looks for the receiver of a click.
         return bool(own) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==own
     except Exception:return False
@@ -9128,7 +9128,8 @@ def lit_by_pointer(previous,frame,box,info,point):
     import win32api
     from PIL import ImageChops
     at=win32api.GetCursorPos();l,t=info["rect"][:2]
-    if abs(at[0]-l-point[0])>12 or abs(at[1]-t-point[1])>12:return False
+    # The pointer waits a little before its target. In a menu that is already the same entry, so the whole row is lit.
+    if abs(at[0]-l-point[0])>75 or abs(at[1]-t-point[1])>14:return False
     # A wider strip, so that there is something to recognize beside the place itself.
     box=(max(0,box[0]-40),box[1]+3,min(frame.width,box[2]+40),box[3]-3);views=[]
     for picture in (previous,frame):

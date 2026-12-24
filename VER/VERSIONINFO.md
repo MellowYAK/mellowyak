@@ -2933,4 +2933,18 @@ Files: exam.py.
 Results on alpha.343: pictures of the guide only.
 
 Next action: full run with tuning, comparison of models.
+Physical verification on alpha.344: see the results under Alpha.345.
+
+## Alpha.345 Clear for a new user, and two faults with covered and lit controls
+
+Files: Wizard.cs, Calibration.cs, runtime_yak.py, languages.txt.
+
+- The second look of the reviewer (8 of 10) led to clearer names for the model in use, one button instead of two for going on, a recommended model, and the first words to say next to Open Yak.
+- Ctrl + Alt + End stops a running check from any program, without the mouse.
+- Any program: a control under the empty, transparent part of another window, such as Yak's own window, is no longer taken for covered. Windows itself says which window a click reaches.
+- Any program: an entry of a menu that is lit because the pointer already rests at its row no longer counts as a changed picture.
+
+Results on alpha.344, normal mode, qwen/qwen4-35b-a3b: the short check was started with the button of the guide and ended by itself after 11 minutes, 17 of 19 passed, 0.087 dollars. Not passed: file_note (the two faults above), maze (the model). The guide returned to its page with 93 of 100.
+
+Next action: file_note again, tuning, comparison of models, a model of this computer.
 Physical verification pending.

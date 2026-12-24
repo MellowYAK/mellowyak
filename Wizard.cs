@@ -8,21 +8,31 @@ using System.Windows.Controls;
 using System.Windows.Media;
 // One way for a new model from the first choice to daily work: choose it, make it quick on this computer, see what it can do, improve the way Yak works with it, use it.
 sealed partial class Calibration {
-    TabControl pages;Border strip;UIElement stripInside;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;
+    TabControl pages;Border strip;UIElement stripInside;Action<bool> stopKey;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;
     static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get"};
     static TextBlock Words(string text,double size,string color,bool strong=false){return new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,Margin=new Thickness(0,3,0,5)};}
     // Shown under every page while something long runs, because the check itself moves to the practice page.
     FrameworkElement WithStrip(TabControl tabs){
         pages=tabs;stripText=Words("",15,"#FFFFFF",true);stripText.VerticalAlignment=VerticalAlignment.Center;stripText.Margin=new Thickness(0,0,14,0);System.Windows.Automation.AutomationProperties.SetLiveSetting(stripText,System.Windows.Automation.AutomationLiveSetting.Polite);System.Windows.Automation.AutomationProperties.SetAutomationId(stripText,"RunningNow");
-        var inside=new DockPanel();var right=Row();stripStop=Add(right,L("ui.stop"),delegate {stripStop.IsEnabled=false;stripText.Text=L("wizard.stopping");StopExam();});stripStop.Background=Ink("#A23A12");stripStop.Padding=new Thickness(22,8,22,8);DockPanel.SetDock(right,Dock.Right);inside.Children.Add(right);inside.Children.Add(stripText);
+        var inside=new DockPanel();var right=Row();stripStop=Add(right,L("ui.stop"),StopNow);stripStop.Background=Ink("#A23A12");stripStop.Padding=new Thickness(22,8,22,8);DockPanel.SetDock(right,Dock.Right);inside.Children.Add(right);inside.Children.Add(stripText);
         stripInside=inside;strip=new Border {Background=Ink("#173B40"),Padding=new Thickness(20,9,12,9),Visibility=Visibility.Collapsed};DockPanel.SetDock(strip,Dock.Bottom);
         var top=new DockPanel {Margin=new Thickness(22,10,22,0)};var corner=Row();DockPanel.SetDock(corner,Dock.Right);top.Children.Add(corner);DockPanel.SetDock(top,Dock.Top);
         toolsButton=Add(corner,L("wizard.advanced"),delegate {Simple(!simple);});toolsButton.Background=Ink("#DCEBF0");toolsButton.Foreground=Ink("#173B40");toolsButton.Padding=new Thickness(14,7,14,7);System.Windows.Automation.AutomationProperties.SetAutomationId(toolsButton,"AdvancedTools");
         top.Children.Add(Words(L("clicks.title"),20,"#086B67",true));
         var all=new DockPanel();all.Children.Add(strip);all.Children.Add(top);all.Children.Add(tabs);return all;
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
+    // Ctrl + Alt + End stops from any program, because the practice windows are in front while a check runs.
+    void StopKey(Window win){
+        win.SourceInitialized+=delegate {
+            var source=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(win);var handle=source.Handle;stopKey=delegate(bool on){if(on)RegisterHotKey(handle,1,3,0x23);else UnregisterHotKey(handle,1);};
+            source.AddHook(delegate(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x312 && w.ToInt32()==1){handled=true;StopNow();}return IntPtr.Zero;});
+        };
+    }
+    void StopNow(){if(!stripStop.IsEnabled)return;stripStop.IsEnabled=false;stripText.Text=L("wizard.stopping");StopExam();}
     // The strip is empty while it is hidden, so that nobody finds a Stop button without use.
-    void Strip(bool on){strip.Child=on?stripInside:null;strip.Visibility=on?Visibility.Visible:Visibility.Collapsed;}
+    void Strip(bool on){if(stopKey!=null)stopKey(on);strip.Child=on?stripInside:null;strip.Visibility=on?Visibility.Visible:Visibility.Collapsed;}
     // The guide keeps its tab, because screen readers and Yak itself find the content of a page below its tab.
     // The simple view is the guide alone. The other pages are for people who want to see and change the details.
     void Simple(bool on){
@@ -94,14 +104,14 @@ sealed partial class Calibration {
         // ---- 1 choose ----
         Action choose=delegate {
             title("wizard.choose","wizard.choose_help");if(!loaded){body.Children.Add(Words(L("wizard.looking"),15,"#086B67"));return;}
-            if(model!=""){var now=new StackPanel();now.Children.Add(Words(L("wizard.now")+" "+model,16,"#173B40",true));now.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_means"),15,"#2F444C"));var r=Row();big(r,"wizard.keep",delegate {go(local?1:2);});now.Children.Add(r);body.Children.Add(card(now,"#086B67"));}
+            if(model!=""){var now=new StackPanel();now.Children.Add(Words(L("wizard.now")+" "+L(local?"wizard.one_local":"wizard.one_net"),17,"#173B40",true));now.Children.Add(Words(model.Split('/').Last(),14,"#2F444C"));now.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_means"),15,"#2F444C"));var r=Row();big(r,"wizard.keep",delegate {go(local?1:2);});now.Children.Add(r);body.Children.Add(card(now,"#086B67"));}
             body.Children.Add(Words(L("wizard.on_pc"),17,"#086B67",true));
             if(!server)body.Children.Add(Words(L("wizard.no_server"),14,"#A23A12"));
             else body.Children.Add(Words(String.Format(L("wizard.pc"),Value(pc,"card")==""?L("wizard.no_card"):Value(pc,"card"),Value(pc,"card_gb"),Value(pc,"ram_gb")),15,"#2F444C"));
             var others=mine.Where(m=>!(local && Value(m,"name")==model)).ToList();
             foreach(var one in more?others:others.Take(2)){
                 var m=one;var line=new DockPanel();var side=Row();var b=big(side,"wizard.take",delegate {use(Value(m,"name"),true);});System.Windows.Automation.AutomationProperties.SetName(b,L("wizard.take")+" "+Value(m,"name"));DockPanel.SetDock(side,Dock.Right);line.Children.Add(side);
-                var text=new StackPanel();bool fine=Value(m,"fit")=="card" && Value(m,"sees")=="True";text.Children.Add(Words(L(fine?"wizard.kind_quick":Value(m,"fit")=="too_big"?"wizard.kind_large":Value(m,"fit")=="card"?"wizard.kind_blind":"wizard.kind_slow")+(Value(m,"recommended")=="True"?"  ★ "+L("wizard.recommended"):""),16,"#173B40",true));
+                var text=new StackPanel();bool fine=Value(m,"fit")=="card" && Value(m,"sees")=="True";text.Children.Add(Words(L(fine?(Value(m,"recommended")=="True"?"wizard.kind_quick":"wizard.kind_small"):Value(m,"fit")=="too_big"?"wizard.kind_large":Value(m,"fit")=="card"?"wizard.kind_blind":"wizard.kind_slow")+(Value(m,"recommended")=="True"?"  ★ "+L("wizard.recommended"):""),16,"#173B40",true));
                 text.Children.Add(Words(Value(m,"name").Split('/').Last()+" · "+Value(m,"gb")+" GB · "+L(Value(m,"sees")=="True"?"wizard.sees":"wizard.blind")+" · "+(Value(m,"score")==""?L("wizard.not_checked"):String.Format(L("wizard.checked"),Value(m,"score"))),14,Value(m,"fit")=="too_big"?"#A23A12":"#2F444C"));line.Children.Add(text);body.Children.Add(card(line,"#D5E2E8"));
             }
             if(!more){var r=Row();soft(r,"wizard.more",delegate {more=true;draw();});body.Children.Add(r);return;}
@@ -145,8 +155,7 @@ sealed partial class Calibration {
         };
         // ---- 5 done ----
         Action finish=delegate {
-            title("wizard.done","wizard.done_help");var box=new StackPanel();box.Children.Add(Words(L("wizard.now")+" "+model,17,"#173B40",true));box.Children.Add(Words(L(local?"wizard.on_pc":"wizard.on_net"),15,"#2F444C"));var fitted=Part(map,"profile");box.Children.Add(Words(L(fitted==null || fitted.Count==0?"wizard.not_fitted":"wizard.fitted"),15,"#2F444C"));body.Children.Add(card(box,"#086B67"));body.Children.Add(Words(L("wizard.first_words"),17,"#173B40",true));result(map);
-            if(map==null || Value(map,"tasks")=="0")body.Children.Add(Words(L("wizard.unchecked"),15,"#A23A12"));
+            title("wizard.done","wizard.done_help");var box=new StackPanel();box.Children.Add(Words(L("wizard.now")+" "+L(local?"wizard.one_local":"wizard.one_net"),17,"#173B40",true));box.Children.Add(Words(model.Split('/').Last(),14,"#2F444C"));box.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_short"),15,"#2F444C"));var fitted=Part(map,"profile");box.Children.Add(Words(L(fitted==null || fitted.Count==0?"wizard.not_fitted":"wizard.fitted"),15,"#2F444C"));body.Children.Add(card(box,"#086B67"));if(map==null || Value(map,"tasks")=="0")body.Children.Add(Words(L("wizard.unchecked"),15,"#A23A12"));result(map);body.Children.Add(Words(L("wizard.first_words"),17,"#173B40",true));
             var row=new WrapPanel();big(row,"wizard.start_yak",delegate {StartYak();});soft(row,"wizard.again",delegate {go(0);});body.Children.Add(row);
         };
         var parts=new[]{choose,quick,check,improve,finish};var heads=new[]{"wizard.step_choose","wizard.step_speed","wizard.step_check","wizard.step_improve","wizard.step_done"};
@@ -158,7 +167,7 @@ sealed partial class Calibration {
             }
             body.Children.Clear();parts[step]();state.Text=note;foot.Children.Clear();var left=Row();var right=Row();DockPanel.SetDock(right,Dock.Right);foot.Children.Add(right);foot.Children.Add(left);
             if(step>0)soft(left,"wizard.back",delegate {go(step-1);});
-            if(step<heads.Length-1 && (step>0 || model!=""))big(right,"wizard.next",delegate {go(step+1);});
+            if(step>0 && step<heads.Length-1)big(right,"wizard.next",delegate {go(step+1);});
         };
         draw();page.IsVisibleChanged+=delegate {if(page.IsVisible && !loaded && exam==null)load();};return page;
     }
