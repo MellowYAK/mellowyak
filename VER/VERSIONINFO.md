@@ -2200,3 +2200,15 @@ Source base: alpha.286. File: runtime_yak.py.
 - "Open <file name>" is carried out at once when the folder shown in this conversation holds exactly one such file of a kind that a program only shows. Programs and scripts still go the usual way.
 
 Physical results of alpha.287, all eight requests completed. Normal mode: a folder opened in 4.6 s, an archive in it opened by name in 3.6 s, its contents were named in 8.8 s and the window closed in 4.5 s. Quiet mode, pointer never moved: the folder opened in 4.0 s, a folder inside it in 16.8 s, its contents were named in 17.6 s and the window closed in 4.5 s. Only these programs and requests were tried; this does not prove every program.
+
+## Alpha.288 one fixed list of checks for every version
+
+First run of the fixed list on alpha.287 in the normal mode, typed by the test operator, every result checked separately on the screen or the disk: 34 of 37 steps that were reached were right. Closing a minimized window took 23.5 s. A web form was filled in and saved correctly, but the task ended as blocked. No line was drawn in Paint, and the task ended after two rejected calls. In a list of about 5000 rows every look took 20 s and scrolling had no effect.
+
+Source base: alpha.287. File: runtime_yak.py.
+
+- "Close <window>" at once also finds a minimized window and one further down in the list of open windows.
+- A small offer or menu beside a window that closes by itself no longer ends the task after an action in the window that succeeded.
+- A pointer action that is refused before it is sent now names the field that is missing or wrong. A too long duration is shortened, and a place given twice for a drag is accepted.
+
+Physical verification pending.

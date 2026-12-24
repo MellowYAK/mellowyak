@@ -1199,9 +1199,15 @@ def instant_command(source,emit,read):
             words=wanted.split()
             while len(words)>1 and words[0] in ("window","folder","the","of","חלון","החלון","תיקייה","התיקייה","תיקיה","התיקיה","של","окно","папку","папки"):words.pop(0)
             wanted=" ".join(words)
-            for row in call("list_windows").get("items",[]):
+            # The list comes in pages. A window further down is as open as the first one.
+            listed=[];offset=0
+            for _ in range(8):
+                page=call("list_windows",offset=offset) if offset else call("list_windows")
+                listed+=page.get("items",[]);offset=page.get("next_offset") or 0
+                if not offset:break
+            for row in listed:
                 title=str(row.get("title","")).casefold()
-                if row.get("user_view")=="overlay" or not row.get("visible"):continue
+                if row.get("user_view")=="overlay" or not (row.get("visible") or row.get("minimized")):continue
                 if plan.get("windows"):
                     try:
                         if frame_aumid(row["window_handle"]).startswith("windows.immersivecontrolpanel_"):fits.append(row)
@@ -1209,6 +1215,8 @@ def instant_command(source,emit,read):
                     continue
                 if title==wanted or title.startswith((wanted+" - ",wanted+" \u2013 ",wanted+" \u2014 ")) or re.search(r" [-\u2013\u2014] "+re.escape(wanted)+"$",title) or Path(str(row.get("app",""))).stem.casefold()==wanted:fits.append(row)
             mark("look")
+            # One that the person sees is meant before one that is minimized.
+            fits=[row for row in fits if not row.get("minimized")] or fits
             if len(fits)!=1:return False
             window=fits[0]["window_handle"];title=win32gui.GetWindowText(window)
             call("window_close",handle=window,pid=win32process.GetWindowThreadProcessId(window)[1],title=title);mark("sent")
@@ -8105,7 +8113,14 @@ def prepare_surface_arguments(a):
     if a.get("button","left") not in ("left","right","middle","primary","secondary"):
         raise NativeActionRejected("operation_unavailable")
     for field,maximum in (("duration_ms",2000),("dwell_ms",2000),("scroll_interval_ms",250)):
+        # A slower movement than the longest one is carried out as the longest one.
+        if type(a.get(field)) is int and a[field]>maximum:a[field]=maximum
         if field in a and (type(a[field]) is not int or not 0<=a[field]<=maximum):raise NativeActionRejected("operation_unavailable")
+    if "points" in a and op=="drag":
+        # The path says where the drag starts and ends. The same places given a second time add nothing.
+        path=a["points"];named=[[a[p+"x"],a[p+"y"]] for p in ("","end_") if p+"x" in a and p+"y" in a]
+        if isinstance(path,list) and path and all(place in (path[0],path[-1]) for place in named):
+            for k in ("x","y","end_x","end_y"):a.pop(k,None)
     if "points" in a and (op!="drag" or any(k in a for k in ("x","y","end_x","end_y"))):
         raise NativeActionRejected("operation_unavailable")
     if op in ("scroll","scroll_horizontal") and (type(a.get("ticks")) is not int or not 0<abs(a["ticks"])<=10):
@@ -10836,8 +10851,13 @@ def ui_action(key,a,req):
         valid={}
         summary=[]
         for scope,root in scopes:
-            host.check_identity(scope,allow_hidden=allow_hidden)
-            refs,rows=host.observe(root,1,include_offscreen=allow_hidden or further)
+            try:
+                host.check_identity(scope,allow_hidden=allow_hidden)
+                refs,rows=host.observe(root,1,include_offscreen=allow_hidden or further)
+            except Exception as exc:
+                # A menu or a small offer beside the window may close at any moment. The window itself is still there and is what counts.
+                if scope==binding or isinstance(exc,InterruptedError) or win32gui.IsWindow(scope[0]) and win32gui.IsWindowVisible(scope[0]):raise
+                diagnostic("side_window_gone",type=type(exc).__name__);continue
             for ref,role,label,value,meta in rows:
                 item,_,_,rid=refs[ref]
                 token=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
@@ -12906,7 +12926,19 @@ def action_contract(obj,catalog,selected=None):
     if name=="yak.surface_input":
         try:args=prepare_surface_arguments(args)
         except NativeActionRejected as exc:
-            raise ActionContractError("argument_option",item=item,field="operation") from exc
+            # Say what is really wrong, so that the next attempt can be right.
+            op=args.get("operation");places=("x","y","end_x","end_y")
+            needed={"move_relative":("dx","dy"),"keys":("keys",),"text":("text",),"drag":places,
+                    "scroll":("x","y","ticks"),"scroll_horizontal":("x","y","ticks")}.get(op,("x","y"))
+            if op=="drag" and ("points" in args or args.get("item") or args.get("onto")):
+                extra=[k for k in places if k in args]
+                if extra:raise ActionContractError("unexpected_arguments",item=item,unexpected=extra) from exc
+                raise ActionContractError("argument_option",item=item,field="points" if "points" in args else "item") from exc
+            missing=[k for k in needed if k not in args]
+            if missing:raise ActionContractError("missing_arguments",item=item,missing=missing) from exc
+            field=("ticks" if op in ("scroll","scroll_horizontal") else "keys" if op=="keys" else "text" if op=="text" else
+                   "points" if "points" in args else "operation")
+            raise ActionContractError("argument_option",item=item,field=field) from exc
     return dict(name=name,arguments=args)
 
 
