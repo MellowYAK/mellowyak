@@ -2608,4 +2608,4 @@ Files: worker.py.
 - The completion check receives the effects of all menu commands of the task and the fact that the web search was done.
 - When the requested amount is reached but something else is still open, the next decision is told that the amount is complete and must not be added to.
 
-Physical verification pending.
+Physical verification on alpha.321, normal mode, requests sent directly, with deepseek-v4.1-flash, tracks counted in the program itself: look up how it is done and add three more passed (13 to 16, 34.8 s), one track passed (16 to 17, 18.0 s). The look-up used the built-in web search; no Google page was opened. One run of each. The second try for a cut answer did not occur. Quiet mode and the other programs were not repeated on this version.
