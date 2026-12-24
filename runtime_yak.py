@@ -1295,9 +1295,12 @@ def rate_previous_task(req):
 LESSON_REASONS=dict(no_visible_effect="it changed nothing",led_to_message="it only opened a message of the program",same_state_again="it led back to the same place",
     menu_entry_unavailable="there was no usable entry with that name",operation_unavailable="the control does not support this operation",pattern_unavailable="the control does not answer to this")
 
-def note_obstacle(req,name,args,category):
-    """A way that this program did not accept, with the reason. What is done next is added when it is known."""
-    if category not in LESSON_REASONS:return
+def note_obstacle(req,name,args,category,once=False):
+    """A way that this program did not accept, with the reason. What is done next is added when it is known.
+
+    A single try without an effect may be chance, so it counts only when another way then succeeded."""
+    # A missing menu entry says nothing about the menu itself, and the entry was only text of this call.
+    if category not in LESSON_REASONS or category=="menu_entry_unavailable" and args.get("text"):return
     row=dict(action=name.removeprefix("yak."),operation=args.get("operation"),keys=args.get("keys"))
     try:
         record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
@@ -1307,7 +1310,17 @@ def note_obstacle(req,name,args,category):
     # Without the name of a control or a shortcut nobody could recognise the way again.
     if not steps or not (steps[0].get("control") or steps[0].get("keys")):return
     noted=req.setdefault("_obstacles",[])
-    if not any(o["avoid"]==steps[0] for o in noted) and len(noted)<6:noted.append(dict(avoid=steps[0],why=category,next=None))
+    same=next((o for o in noted if o["avoid"]==steps[0]),None)
+    if same:same["once"]=same["once"] and once
+    elif len(noted)<6:noted.append(dict(avoid=steps[0],why=category,next=[],once=once))
+
+def note_way_around(req,step):
+    """The different actions after an obstacle, four at most, are what may have worked instead."""
+    waiting=[o for o in req.get("_obstacles",()) if len(o["next"])<4]
+    if not waiting:return
+    plain=method_steps([step],req.get("_interface_seen"))
+    for o in waiting:
+        if plain and plain[0]!=o["avoid"]:o["next"].append(step)
 
 def save_lessons(req,completed):
     """Keep per program what did not work and why, and, once the task was confirmed, what worked instead."""
@@ -1326,8 +1339,10 @@ def save_lessons(req,completed):
                     c.execute("DELETE FROM memory WHERE id=?",(ident,));known.pop(key)
         for o in noted:
             key=json.dumps(o["avoid"],sort_keys=True);old=known.get(key)
-            instead=(method_steps([o["next"]],req.get("_interface_seen")) or [None])[0] if completed and o["next"] else None
-            if instead==o["avoid"] or instead and not (instead.get("control") or instead.get("keys") or instead["action"] not in ("surface_input","control_action")):instead=None
+            instead=method_steps(o["next"],req.get("_interface_seen")) if completed else []
+            # A click or key without a name cannot be followed later.
+            instead=[s for s in instead if s.get("control") or s.get("keys") or s.get("action") not in ("surface_input","control_action")]
+            if o["once"] and not instead and not old:continue
             body=json.dumps(dict(avoid=o["avoid"],why=o["why"],instead=instead or (old[1].get("instead") if old else None)))
             if old:c.execute("UPDATE memory SET body=?,fail=fail+1,ok=ok+?,updated=? WHERE id=?",(body,int(bool(instead)),now,old[0]))
             else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,fail,created,updated) VALUES('lesson',?,?,?,'observed',?,1,?,?)",(program,step_text(o["avoid"]),body,int(bool(instead)),now,now))
@@ -1342,7 +1357,7 @@ def known_lessons(c,program):
     for (body,) in c.execute("SELECT body FROM memory WHERE kind='lesson' AND program=? ORDER BY updated DESC LIMIT 5",(program,)).fetchall() if program else []:
         try:data=json.loads(body);line=plain(data["avoid"])+": "+LESSON_REASONS.get(data["why"],"it did not work")
         except (ValueError,KeyError,TypeError):continue
-        lines.append(line+("; this worked instead: "+plain(data["instead"]) if data.get("instead") else "; choose another way"))
+        lines.append(line+("; this worked instead: "+", then ".join(plain(s) for s in data["instead"]) if data.get("instead") else "; choose another way"))
     return lines
 
 def save_method(req):
@@ -2512,7 +2527,7 @@ def memory_view(kind,body):
     except ValueError:return body
     if kind=="map":return "\n".join([str(data.get("exe","")).removeprefix("app:")]+interface_text(data,4000))
     if kind=="lesson":
-        return "\n".join([tr("mem.lesson."+data["why"]) if data.get("why") in LESSON_REASONS else tr("memory.status.failed"),*([tr("mem.lesson.instead",step_text(data["instead"]))] if data.get("instead") else [])])
+        return "\n".join([tr("mem.lesson."+data["why"]) if data.get("why") in LESSON_REASONS else tr("memory.status.failed"),*([tr("mem.lesson.instead"," → ".join(step_text(s) for s in data["instead"]))] if data.get("instead") else [])])
     return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
 
 STEP_NAMES=("app_open","app_open_url","app_find","surface_input","control_action","window_close","window_present","application_graceful_exit","folder_create","file_create","media_control")
@@ -14986,7 +15001,8 @@ def menu_in_window(windows):
         from pywinauto import Desktop
         import win32gui
         for handle in windows:
-            if not win32gui.IsWindow(handle):continue
+            # A window with a title bar is a dialog; its only menu entry is the system menu.
+            if not win32gui.IsWindow(handle) or win32gui.GetWindowLong(handle,-16)&0xC00000==0xC00000:continue
             root=Desktop(backend="uia").window(handle=handle).wrapper_object()
             entries=[]
             for item in root.descendants(control_type="MenuItem"):
@@ -15047,7 +15063,7 @@ def effect_watch(name,args,req):
         # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
         known=req.get("_labels_before")
         texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,2400,.8)
-        return dict(key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
+        return dict(call=(name,args),key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
@@ -15113,6 +15129,7 @@ def with_visible_effect(watch,req,result):
                 ". Look at that part in the next picture. If it shows what was asked for, this step is done: do not choose the command again.")
             return json.dumps(data,ensure_ascii=False)
         counts[watch["key"]]=counts.get(watch["key"],0)+1
+        if watch.get("call"):note_obstacle(req,*watch["call"],"no_visible_effect",once=counts[watch["key"]]<2)
         diagnostic("no_visible_effect",count=counts[watch["key"]])
         data=json.loads(result)
         if not isinstance(data,dict):return result

@@ -834,3 +834,15 @@ Source base: alpha.259. Files: worker.py, runtime_yak.py, Chat.cs, languages.txt
 - Quiet mode: an entry of a closed menu is accepted at the first try, the task goes on in the window that the entry opened, a window that an action opened goes behind the one of the person, and bringing a window to the front takes a second, deliberate call.
 
 Physical verification pending.
+
+## Alpha.261 a single try without an effect is also learned from
+
+Physical results of alpha.260. Normal mode with Audacity: opening 6.3 s; answering its recovery message 38.5 s with 9 model calls; adding one mono track 28.0 s with 6 model calls, exactly one track; closing without saving 8.5 s with one model call (21.3 s with 8 in alpha.256), window and process gone. Quiet mode with WinRAR: opening 3.0 s, opening the settings through the closed menu 14.5 s with 6 model calls (59.1 s with 19 in alpha.259), closing them with Cancel 20.2 s; the window of the person stayed in front and the pointer did not move during these tasks. Learning: a shortcut that does nothing was tried, and the settings were then opened in another way in 23.0 s, but no lesson was kept, because one was kept only after a third refused try.
+
+Source base: alpha.260. Files: worker.py, runtime_yak.py.
+
+- A way that changed nothing even once is kept as a lesson when another way then led to the confirmed result. Without such a result one try may be chance and is not kept.
+- The lesson holds up to four following steps, so that a menu and its entry stay together.
+- The system menu of a window that opened is no longer reported as a menu with entries.
+
+Physical verification pending.

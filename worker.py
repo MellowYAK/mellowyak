@@ -3455,8 +3455,7 @@ def remember_step(req,name,args,obs):
     steps=req.setdefault("_steps_done",[])
     steps.append(step)
     del steps[:-20]
-    for obstacle in req.get("_obstacles",()):
-        if obstacle["next"] is None:obstacle["next"]=step
+    rt.note_way_around(req,step)
 
 def compact_observations(req,observations,reserved=0):
     # Keep actual evidence in the event store; inference sees bounded excerpts.
