@@ -659,3 +659,13 @@ Physical results of alpha.243: with memory off, Yak said that it knows the fact 
 - A name typed for one memory moves only that memory. The main person of the computer is only someone who introduces themselves in a conversation.
 
 Physical verification pending.
+
+## Alpha.245 menus are read when they open, and a hidden dialog does not end a task
+
+Physical results of alpha.244: opening Audacity took 45.9 s because it asked about crash recovery; Yak chose Skip and nothing was discarded. "Which options are in the Tracks menu" ran 82 s with 15 calls and was stopped before an answer; the cause of that stop is not proven. A task to look up how to add a mono track and to do it ended after 80 s without doing it: Yak had closed the update and recovery dialogs, but the third dialog hid itself instead of being destroyed, and that ended the task. Source base: alpha.244. Files: runtime_yak.py, worker.py.
+
+- Opening a menu entry through control_action returns all entries of the menu that opened, up to 40, with usable references, so no second look is needed.
+- The check that a control is not covered accepts the menu bar and an equal menu entry at that point. Classic menus answer a point that way, and the direct opening was refused before.
+- When a window with a proven identity is no longer shown after a button, click or key, the task looks at the windows that are shown now and continues. The input is not repeated. At most four times in one task.
+
+Physical verification pending.

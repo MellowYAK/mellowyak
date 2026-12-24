@@ -4771,12 +4771,26 @@ def run_tools(req,choice):
                 recovery=rt.recover_post_action_window(req)
                 rt.diagnostic("post_action_window_recovery",tool=name,
                               status=(recovery or {}).get("status","unavailable"))
-                if not recovery or recovery.get("status")!="target_available_after_input":
+                shown=(recovery or {}).get("window_state") or {}
+                if recovery and recovery.get("status")=="target_available_after_input":
+                    receipt.update(status="dispatched_unverified",**{
+                        "observation_target":recovery["observation_target"],
+                        "window_state":recovery["window_state"]})
+                elif (shown.get("identity_matches") is True and shown.get("visible") is False and
+                      call["arguments"].get("operation") in ("invoke","click","double_click","keys") and
+                      req.get("_continued_disappearances",0)<4):
+                    # Many programs hide a dialog instead of destroying it when one of its buttons is used.
+                    # The input is never repeated; the task goes on from what is shown now.
+                    req["_continued_disappearances"]=req.get("_continued_disappearances",0)+1
+                    req.pop("_pending_effect_verification",None)
+                    req.pop("_window_inventory_refresh_used",None)
+                    req.pop("_window_inventory_snapshot",None)
+                    rt.diagnostic("window_hidden_after_input",operation=call["arguments"].get("operation"))
+                    receipt.update(status="window_hidden_after_input",
+                        instruction="The window is no longer shown after this input. A dialog normally goes away like this when one of its buttons is used. Do not repeat the input. See which windows are shown now and continue the task.")
+                else:
                     emit("blocked",rt.tr("agent.unverified"),reason="recovery_required")
                     return
-                receipt.update(status="dispatched_unverified",**{
-                    "observation_target":recovery["observation_target"],
-                    "window_state":recovery["window_state"]})
                 result=json.dumps(receipt,ensure_ascii=False)
             elif receipt.get("status")=="target_identity_unavailable":
                 emit("blocked",rt.tr("agent.unverified"),reason="recovery_required")
@@ -5343,6 +5357,8 @@ def run_tools(req,choice):
                 check=("yak.process_list",{"pid":hidden_pid,"_hidden_exit_pid":hidden_pid})
             elif name in ("yak.control_action","yak.surface_input","yak.desktop_click") and (req.get("_native_receipt") or {}).get("target_destroyed") is True:
                 check=("yak.window_status",{"handle":(req.get("_native_receipt") or {})["hwnd"]})
+            elif (req.get("_native_receipt") or {}).get("status")=="window_hidden_after_input" and name in ("yak.control_action","yak.surface_input","yak.desktop_click"):
+                check=("yak.list_windows",{"refresh":True})
             elif name in ("yak.process_stop","yak.process_close"):
                 check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.process_list",{"pid":a["pid"]})
             elif name=="yak.service_control":

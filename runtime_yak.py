@@ -2660,7 +2660,8 @@ HISTORICAL_OBSERVATION_FIELDS={
         "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
     "yak.control_action":{
         **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
-        "more_changes":"int","changes":[_HISTORICAL_CONTROL]},
+        "more_changes":"int","changes":[_HISTORICAL_CONTROL],
+        "menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
     "yak.surface_input":_HISTORICAL_INPUT,
     "yak.desktop_click":_HISTORICAL_INPUT,
     "yak.pointer_move":{"verified":"flag","cursor_screen":"point"},
@@ -3768,15 +3769,9 @@ def prepare_control_operation(args,req):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
-        hit=Desktop(backend="uia").from_point(*point).element_info.element
-        walker=IUIA().iuia.ControlViewWalker
-        expected=tuple(el.GetRuntimeId())
-        for _ in range(8):
-            if not hit:break
-            if tuple(hit.GetRuntimeId())==expected:break
-            hit=walker.GetParentElement(hit)
-        else:hit=None
-        if not hit:raise NativeExecutionError("frame_changed","input_prepare")
+        if not point_hits_control(el,point):
+            diagnostic("control_point_covered",role=row.get("role"))
+            raise NativeExecutionError("frame_changed","input_prepare")
 
 def blocking_effect_set():
     """The set of unresolved blocking effect ids an approval is bound to."""
@@ -7000,6 +6995,33 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=observation,requires_inspection=True)
 
+def point_hits_control(element,point):
+    """Whether the control is what a click at this point reaches.
+
+    Classic menus answer a point with their menu bar, or with another object for the same entry, so the
+    container and an entry with the same type, name, place and process also count. Anything else covers the control."""
+    from pywinauto import Desktop
+    from pywinauto.uia_defines import IUIA
+    walker=IUIA().iuia.ControlViewWalker
+    expected=tuple(element.GetRuntimeId())
+    def look(e):
+        r=e.CurrentBoundingRectangle
+        return (e.CurrentControlType,e.CurrentName,e.CurrentProcessId,r.left,r.top,r.right,r.bottom)
+    menu=element.CurrentControlType==50011 # MenuItem
+    wanted=look(element) if menu else None
+    first=hit=Desktop(backend="uia").from_point(*point).element_info.element
+    for _ in range(8):
+        if not hit:break
+        if tuple(hit.GetRuntimeId())==expected or menu and look(hit)==wanted:return True
+        hit=walker.GetParentElement(hit)
+    if not menu or not first or first.CurrentControlType not in (50009,50010):return False # Menu, MenuBar
+    container=tuple(first.GetRuntimeId());parent=walker.GetParentElement(element)
+    for _ in range(4):
+        if not parent:return False
+        if tuple(parent.GetRuntimeId())==container:return True
+        parent=walker.GetParentElement(parent)
+    return False
+
 def click_observed_control(item,binding,req,dispatch_gate=None):
     # Bind the UIA control to the existing physical pointer dispatcher.
     import __main__ as host,win32gui
@@ -7016,15 +7038,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None):
     record=req["_desktop_targets"].get(observed["ref"])
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
         raise InterruptedError("Control is obscured")
-    hit=Desktop(backend="uia").from_point(*point).element_info.element
-    expected=tuple(item.element_info.element.GetRuntimeId())
-    walker=IUIA().iuia.ControlViewWalker
-    for _ in range(8):
-        if not hit:break
-        if tuple(hit.GetRuntimeId())==expected:break
-        hit=walker.GetParentElement(hit)
-    else:hit=None
-    if not hit:raise InterruptedError("Control is obscured")
+    if not point_hits_control(item.element_info.element,point):raise InterruptedError("Control is obscured")
     return desktop_click(dict(ref=observed["ref"]),req,dispatch_gate)
 
 def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=False):
@@ -10205,6 +10219,28 @@ def ui_action(key,a,req):
         if not host.target_is_hidden(req,a.get("target")):
             if not win32gui.GetForegroundWindow()==binding[0]:
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
+    def opened_menu():
+        """The entries that appeared when a menu opened, with usable references, so that no second look is needed."""
+        try:
+            now_valid,now_rows=inspect()
+            known={r["ref"] for r in rows}
+            entries=[r for r in now_rows if r["role"]=="MenuItem" and r["ref"] not in known and str(r["label"]).strip()]
+            total=len(entries);entries=entries[:40]
+            for r in entries:
+                found,scope=now_valid[r["ref"]]
+                supported,unknown=control_capabilities(found,"MenuItem")
+                offered=set(r["actions"]);r["actions"]=[x for x in supported if x in offered]
+                r["unknown_actions"]=sorted(offered-set(r["actions"]))
+                refs[r["ref"]]=(found,scope,target[4],r,now_rows,time.monotonic())
+            while len(refs)>600:refs.pop(next(iter(refs)))
+            if not entries:return {}
+            diagnostic("opened_menu",count=len(entries))
+            return dict(menu_entries=[dict(ref=r["ref"],label=r["label"],**({"submenu":True} if "expand" in r["actions"] else {}),
+                                           **({} if r["enabled"] else {"enabled":False})) for r in entries],
+                        menu_note=("These are all entries" if total==len(entries) else f"These are the first {len(entries)} of {total} entries")+" of the menu that just opened. If the person only asked what it contains, answer from them now; do not open its submenus.")
+        except Exception as exc:
+            check_cancellation();diagnostic("opened_menu_failed",type=type(exc).__name__)
+            return {}
     fallback=None
     prior_mark=(req.get("_physical_fallback_marks") or {}).get(ref)
     if prior_mark and key=="control_action":
@@ -10346,7 +10382,8 @@ def ui_action(key,a,req):
                          for r in after if r["ref"] not in old or old[r["ref"]]!=(r["value"],r["focused"])]
                 return dict(dispatched=True,changed=True,verified=False,requires_inspection=True,
                             status="dispatched_unverified",state_before=before_state,state_after=after_state,
-                            changes=changes[:8],more_changes=max(0,len(changes)-8))
+                            changes=changes[:8],more_changes=max(0,len(changes)-8),
+                            **(opened_menu() if role=="MenuItem" else {}))
         elif op in ("fill","replace","append"):
             actual=host.read_control(item,2001)
             if actual is None:
@@ -10389,7 +10426,7 @@ def ui_action(key,a,req):
                 return dict(verified=True,state=1-row["value"])
         elif op in ("expand","collapse"):
             if item.iface_expand_collapse.CurrentExpandCollapseState==int(op=="expand"):
-                return dict(verified=True,expanded=op=="expand")
+                return dict(verified=True,expanded=op=="expand",**(opened_menu() if op=="expand" and role=="MenuItem" else {}))
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
             return dict(verified=True,position=scroll.CurrentVerticalScrollPercent)
     if op in ("fill","replace","append"):
