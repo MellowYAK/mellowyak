@@ -2686,7 +2686,7 @@ HISTORICAL_OBSERVATION_FIELDS={
         **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL],
         "menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
-    "yak.surface_input":_HISTORICAL_INPUT,
+    "yak.surface_input":{**_HISTORICAL_INPUT,"menu_name":"text","menu_entries":[{"label":"text"}],"menu_note":"excluded"},
     "yak.desktop_click":_HISTORICAL_INPUT,
     "yak.pointer_move":{"verified":"flag","cursor_screen":"point"},
     "yak.process_stop":{"verified":"flag","stopped":"int","port_free":"flag","inspection_error":"code"},
@@ -14821,6 +14821,27 @@ def program_windows(hwnd):
     win32gui.EnumWindows(add,None)
     return found
 
+def menu_in_window(windows):
+    """Name and entries of a menu that opened as a window of its own, read as text. A picture of a menu is slower and easier to misread."""
+    began=time.monotonic()
+    try:
+        from pywinauto import Desktop
+        import win32gui
+        for handle in windows:
+            if not win32gui.IsWindow(handle):continue
+            root=Desktop(backend="uia").window(handle=handle).wrapper_object()
+            entries=[]
+            for item in root.descendants(control_type="MenuItem"):
+                label=" ".join(str(item.element_info.name or "").replace("\t"," \t ").split())
+                if label:entries.append(label[:120])
+                if len(entries)>=40 or time.monotonic()-began>1:break
+            if entries:
+                diagnostic("opened_menu",count=len(entries),duration_ms=round((time.monotonic()-began)*1000))
+                return dict(menu_name=str(root.element_info.name or "")[:80],menu_entries=[dict(label=x) for x in entries])
+    except Exception as exc:
+        check_cancellation();diagnostic("opened_menu_failed",type=type(exc).__name__)
+    return {}
+
 def effect_watch(name,args,req):
     """Remember the window before a click, key or scroll. The same kind of action that changed nothing twice is not sent a third time."""
     if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace") or req.get("_is_instant"):return None
@@ -14852,6 +14873,14 @@ def effect_watch(name,args,req):
                 req["_menu_commands"][known]="asked_again"
                 diagnostic("menu_command_guard")
                 raise NativeActionRejected("menu_command_already_done")
+    # The same input at the same picture leads to the same place. A message that it opened, or two attempts, are enough to know that.
+    state=json.dumps([key,args.get("frame"),args.get("value"),args.get("text")],ensure_ascii=False) if args.get("frame") and args.get("operation")!="wait" else None
+    if state and state in req.get("_led_to_message",{}):
+        diagnostic("message_loop_guard",operation=args.get("operation"))
+        raise NativeActionRejected("led_to_message")
+    if state and req.get("_same_state",{}).get(state,0)>=2:
+        diagnostic("same_state_guard",operation=args.get("operation"))
+        raise NativeActionRejected("same_state_again")
     if req.get("_no_effect",{}).get(key,0)>=2:
         diagnostic("no_effect_guard",operation=args.get("operation"))
         raise NativeActionRejected("no_visible_effect")
@@ -14860,12 +14889,14 @@ def effect_watch(name,args,req):
         # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
         known=req.get("_labels_before")
         texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,2400,.8)
-        return dict(key=key,command=command,handle=handle,rect=rect,texts=texts,windows=program_windows(handle),before=instant_view(handle,rect,req))
+        return dict(key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
     import win32gui
     changed=None
+    if watch.get("state"):
+        seen=req.setdefault("_same_state",{});seen[watch["state"]]=seen.get(watch["state"],0)+1
     # The control itself confirmed its new state. A menu opens as another window, which this picture does not show.
     try:proven=json.loads(result).get("verified") is True
     except (ValueError,AttributeError):proven=False
@@ -14878,6 +14909,18 @@ def with_visible_effect(watch,req,result):
             # For a menu command only the window itself counts: its menu closes in any case.
             if not changed and not watch.get("command") and program_windows(watch["handle"])!=watch["windows"]:
                 changed=True;diagnostic("program_window_changed")
+                opened=program_windows(watch["handle"])-watch["windows"]
+                if opened and watch.get("state") and not win32gui.IsWindowEnabled(watch["handle"]):
+                    title=waiting_message(watch["handle"])
+                    if title:req.setdefault("_led_to_message",{})[watch["state"]]=title
+                if opened and watch.get("pointed"):
+                    menu=menu_in_window(opened)
+                    if menu:
+                        data=json.loads(result)
+                        if isinstance(data,dict) and not data.get("target_destroyed"):
+                            data.update(menu,menu_note="These entries belong to the menu that this click opened; menu_name is its own name when the program gives one. If it is not the menu that was meant, open the right one with control_action. If the person only asked what it contains, answer now, in full. To choose an entry, find it by its name with control_list.")
+                            result=json.dumps(data,ensure_ascii=False)
+                            if isinstance(req.get("_native_receipt"),dict):req["_native_receipt"].update(menu)
             if not changed:
                 view=instant_view(watch["handle"],watch["rect"],req);changed=screen_differs(watch["before"],view)
             if changed or time.monotonic()>=until:break

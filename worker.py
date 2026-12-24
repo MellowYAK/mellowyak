@@ -2161,12 +2161,15 @@ def locate_cited_control(verification,observations,last_action):
 def answered_from_menu(observations,last_action,text):
     """The last action opened a menu and returned its entries, and the answer names them. That reading is the proof for what the menu contains."""
     row=next((o for o in observations if str(o["id"])==str(last_action)),None)
-    if not row or row["failed"] or row["tool"]!="yak.control_action":return False
+    if not row or row["failed"] or row["tool"] not in ("yak.control_action","yak.surface_input"):return False
     try:data=json.loads(row["result"])
     except (ValueError,TypeError):return False
     names={" ".join(str(e.get("label","")).split("\t")[0].replace("&","").split()).rstrip(".… ").casefold() for e in data.get("menu_entries") or []}-{""}
     said=" ".join(str(text).replace("&","").split()).casefold()
-    return data.get("verified") is True and len(names)>1 and sum(n in said for n in names)>=.8*len(names)
+    # A click cannot prove by itself which menu was meant, so the menu must also carry a name that the answer or request uses.
+    named=" ".join(str(data.get("menu_name","")).replace("&","").split()).casefold()
+    known=data.get("verified") is True or bool(named) and named in said
+    return known and len(names)>1 and sum(n in said for n in names)>=.8*len(names)
 
 def verified_control_closure(observations,last_action,evidence):
     """True when everything this task changed was closing tabs or similar items, and the host itself confirmed each one is gone."""
@@ -4399,12 +4402,12 @@ def run_tools(req,choice):
                 if protected:
                     emit("answer",rt.tr("agent.window_protected",protected["title"]),reason="clarification")
                     return
-                pid=call["arguments"].get("pid")
-                if (name=="yak.window_focus" or type(pid) is int and pid>0) and req.get("_close_reference_checks",0)<2:
-                    # The window is unknown, or it closed since it was observed. List what is open now and continue.
+                if req.get("_close_reference_checks",0)<2:
+                    # The window is unknown, or it closed since it was observed. Nothing was sent. List what is open now and continue,
+                    # also when the model named a window from memory without any valid number.
                     req["_close_reference_checks"]=req.get("_close_reference_checks",0)+1
                     req.pop("_window_inventory_refresh_used",None)
-                    forced=dict(refresh=True) if name=="yak.window_focus" else dict(pids=[pid],refresh=True)
+                    forced=dict(refresh=True)
                     choice=dict(name="yak.list_windows",arguments=forced)
                     req.pop("_native_pending",None)
                     continue
@@ -4740,6 +4743,10 @@ def run_tools(req,choice):
                         if exc.category=="no_visible_effect" else
                         "This menu command was already carried out in this task and the program changed after it, so it was not sent again. If the person asked for it once, that part is done: check the current picture and finish. Only if the goal needs it once more, make the same call again."
                         if exc.category=="menu_command_already_done" else
+                        "In this same state the same input only opened a message of the program, so it was not sent again. It does something else than intended. Choose a different way, for example find the control by its name with control_list and use control_action."
+                        if exc.category=="led_to_message" else
+                        "This exact input was already sent twice in this same state and led back to it, so it was not sent again. Choose a different way, for example find the control by its name with control_list and use control_action, or finish if the goal is reached."
+                        if exc.category=="same_state_again" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
@@ -5478,7 +5485,7 @@ def run_tools(req,choice):
                 check=("yak.list_windows",{"refresh":True})
             elif name=="yak.control_action" and req.pop("_menu_command_landed",None):
                 check=("yak.surface_observe",{"target":a["target"]}) # See the effect at once, without another decision.
-            elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("menu_entries"):
+            elif name in ("yak.control_action","yak.surface_input") and (req.get("_native_receipt") or {}).get("menu_entries"):
                 check=None # The action already returned the entries of the menu that it opened.
             elif name in ("yak.process_stop","yak.process_close"):
                 check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.process_list",{"pid":a["pid"]})

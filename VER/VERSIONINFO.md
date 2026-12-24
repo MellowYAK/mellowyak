@@ -1826,3 +1826,13 @@ Over the last 116 tasks in the logs the completion check refused 15 answers, and
 - When a program opens with a message that blocks it, the answer names the message instead of only saying that the program is open.
 
 Physical verification pending.
+
+## Alpha.256 no loops through a message, menus read as text
+
+Physical results of alpha.255: WinRAR opened in 3.0 s and closed in 1.0 s; "close Audacity without saving" took 11.7 s. "Look up how to add a mono track and do it" took 59.6 s, dealt with two messages first and added exactly one track; the check accepted the answer at once (116.0 s and one track too many in alpha.248). "Which options are in the Tools menu" was answered correctly only after 127.2 s and 28 model calls: Yak clicked beside the menu that was meant, then sent a shortcut that this program uses for something else, closed the warning that it opened and sent the same shortcut again, eight times. In alpha.254 "close Audacity without saving" had ended after 4.8 s because the model named a window that does not exist. Source base: alpha.255. Files: worker.py, runtime_yak.py.
+
+- An input that only opened a message is not sent again from the same picture. Any other input is sent at most twice from the same picture. Yak is told why and must choose another way.
+- When a click or a shortcut opens a menu, its own name and its entries are returned as text at once. A wrong menu is recognised without another picture, and a question about the entries can be answered directly.
+- When the model names an unknown window for closing, the open windows are listed again and the task goes on. Nothing had been sent.
+
+Physical verification pending.
