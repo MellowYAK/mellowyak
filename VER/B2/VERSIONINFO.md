@@ -1325,7 +1325,7 @@ Files: runtime_yak.py, languages.txt.
 - Standard menus are read and used without opening them in the normal mode too, not only in quiet mode. Purely physical mode still opens them.
 - After a menu command the result says which texts and menu entries changed in the program, so that no further search for proof is needed.
 
-Physical verification pending.
+Checked on the host, normal mode: file group passed; the direct rename took 43.9 s and entering a folder 17.8 s, both changed in 302 and 303.
 
 ## Alpha.302 folders and messages without a model step
 
@@ -1338,7 +1338,7 @@ Files: runtime_yak.py.
 - "Choose X in the message" presses the one button with that name directly. When no window or several windows have it, the model decides as before.
 - The list of texts that appeared after a menu command is compared line by line.
 
-Physical verification pending.
+Checked on the host, normal mode: entering a folder 0.3 s and answering a program message 2.1 s passed. Direct rename was refused by the interaction mode; corrected in 303.
 
 ## Alpha.303 direct rename on the screen
 
@@ -1350,7 +1350,7 @@ Files: runtime_yak.py.
 - Choosing an entry of a closed menu now really works outside quiet mode; in alpha.302 only reading it did, which made the menu command slower. A program that is blocked by a message gets no menu command.
 - A new name with another ending goes to the model, because Windows asks about it.
 
-Physical verification pending.
+Checked on the host: files, web and Audacity groups passed in normal mode; console and files passed in quiet mode. Rename on the screen 12.8 s, direct rename in quiet mode 0.8 s.
 
 ## Alpha.304 no second look when the program itself shows the effect
 
@@ -1362,7 +1362,7 @@ Files: runtime_yak.py, worker.py.
 - Renaming needs one key press less, because Windows marks the name without its ending.
 - "Open a new" program is carried out directly. When its window cannot be recognized, it is not opened a second time.
 
-Physical verification pending.
+Checked on the host with the full list in normal mode. Failed: a web search whose correct answer was rejected (corrected in 305), and one scroll while a browser message covered the page (passed on repeat). A slow Paint task ran past the limit of the check and passed in 305.
 
 ## Alpha.305 a page that was read counts as opened
 
@@ -1372,7 +1372,7 @@ Files: worker.py.
 
 - Text that was read from the opened window itself now proves that it is open and shows its contents. The identity of the window is still checked.
 
-Physical verification pending.
+Checked on the host: the search and Paint groups passed in normal mode. Full list in quiet mode: all groups passed except the archive address and the command line input, both corrected in 306.
 
 ## Alpha.306 Enter for a field in quiet mode
 
@@ -1383,4 +1383,4 @@ Files: runtime_yak.py.
 - Quiet mode: invoke on an edit field gives Enter to that field itself. The result says what changed in the window. It needs a field that is a window of its own; web pages and other drawn fields refuse it.
 - Quiet mode: after a command line was read, the input tool is offered to the model. Before, the window said that it takes text, but the tool itself was left out, and the task stopped. Any other window still refuses that input. Also in worker.py.
 
-Physical verification pending.
+Checked on the host in quiet mode: the archive address (44.5 s) and the command line input (19.6 s) passed. The feedback form stored a verdict, a detail, a note and a picture. Stop ended a call that waited for an outside model in under half a second, and a normal request worked afterwards. The full list was not repeated on 306. Known limits: a direct command does not ask whether it worked; choosing a menu command in Audacity takes 31 to 51 s and the calculator 16 to 26 s; scrolling under a covering message is noticed late.
