@@ -1507,3 +1507,13 @@ Files: runtime_yak.py.
 - In quiet mode, a standard list with very many rows is scrolled by its own scroll messages, and the new place is read from its scroll bar. Other windows are scrolled as before.
 
 Checked on 2026-12-24. Quiet mode with the outside operator: the folder with thousands of entries opened in 8.7 s and the list scrolled at once, from row 0 to 18. Normal mode with requests sent directly: folder 7.4 s, scroll 9.2 s, focus read at once. Normal mode with the outside operator failed: the folder was reached but four answers of the model were delayed by about 20 s each and the operator pressed Stop after 90 s; the scroll took 24.1 s while the list did not answer. The same difference between the operator and direct requests was seen on earlier versions, so the reading of the screen by the operator is the likely cause, not proven. Basic actions and the file manager passed with the outside operator. The full list was not repeated.
+
+## Alpha.317 A proven close ends the task at once
+
+Evidence from alpha.316: Windows confirmed that the window which the person asked to close was gone and that its program had ended. The check of the result was only told that a message was gone, so it refused the answer three times and the task ended 13 s late.
+
+Files: worker.py.
+
+- When the whole request was to close one window, and that same window is gone and its program has ended, the answer is accepted without another question to the model. Every other case is judged as before.
+
+Physical verification pending.

@@ -3652,6 +3652,9 @@ def closed_message_fulfils(req,row,goal,proposed):
     try:
         state=json.loads(row["result"])
         if row["tool"]!="yak.window_status" or state.get("state")!="absent":return None
+        if req.get("_requested_close") and state.get("hwnd")==req["_requested_close"] and state.get("process_state")=="exited":
+            # The whole request was to close this one window. Windows confirms that it is gone and that its program has ended.
+            rt.diagnostic("requested_close_proven");return True
         messages=[dict(role="system",content="A message window of a program was answered and is gone; that is the only proven result of this task. Decide whether this fulfils the entire goal, or whether the person asked for something else that the message only stood in the way of. The proposed answer is a claim, not evidence. Return JSON with complete (boolean) and missing (the requested part that was not done, short, or an empty string)."),
                   dict(role="user",content=json.dumps(dict(goal=goal,steps_done=req.get("_steps_done"),proposed_answer=str(proposed)[:1000]),ensure_ascii=False))]
         verdict=structured_object(planned_chat(dict(req,_usage_phase="verification"),messages))
@@ -4141,6 +4144,7 @@ def run_tools(req,choice):
         return next_valid(obj)
     forced=None
     closing=req.pop("_closing_window",None)
+    if closing:req["_requested_close"]=closing
     question=question_in_front(req,closing) if choice is None and closing else None
     if question:choice={"name":"yak.control_list"};forced=dict(target=question,limit=20)
     elif choice is None and closing:
