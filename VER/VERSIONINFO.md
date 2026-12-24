@@ -2156,3 +2156,14 @@ Source base: alpha.282. File: runtime_yak.py.
 - A drag can name the two listed controls instead of coordinates. The host takes hold of the item at its name and lets it go on the name of the other one, using the places both have at that moment.
 
 Physical verification pending.
+
+## Alpha.284 entries first, and how to drag them
+
+Physical results of alpha.283, normal mode: the file reached the folder by mouse on the third drag, 53 s after the request, and the host read the move from the disk; the task did not finish within its 60 s and was stopped. The new drag by listed controls was not used: the model still gave coordinates, and one of the two entries was missing from the list it saw.
+
+Source base: alpha.283. File: runtime_yak.py.
+
+- The entries of a list come before their columns, such as date and size, so that all entries of a short list are seen at once.
+- A list with several entries says how to drag one onto another without coordinates.
+
+Physical verification pending.

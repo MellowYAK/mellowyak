@@ -8925,6 +8925,7 @@ def extra_call(key,a,req):
                     record=req["_surface_observations"][result["frame"]]
                 record["control_refs"]={item["ref"] for item in controls}
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
+                if sum(c.get("role") in ("ListItem","TreeItem","DataItem") for c in controls)>1 and page.get("drag_hint"):result["drag_hint"]=page["drag_hint"]
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
                               controls_complete=False,control_window_target=result["target"])
             except Exception as exc:
@@ -10863,7 +10864,9 @@ def ui_action(key,a,req):
                 bounds=row.get("bounds_screen")
                 return bool(bounds and len(bounds)==4 and l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b)
             rows=[row for row in rows if within_surface(row) and row.get("enabled")]
-            rows.sort(key=lambda row:(not row.get("focused",False),
+            # The columns of an entry in a list, such as its date and size, come after the entries themselves.
+            def column(row):return row["role"] in ("Edit","Text") and (row.get("parent") or {}).get("role") in ("ListItem","TreeItem")
+            rows.sort(key=lambda row:(not row.get("focused",False),column(row),
                 row["role"] not in ("Edit","Document"),"set" not in (row.get("actions") or []),not bool(row.get("actions")),row["role"]=="Text"))
         end=min(start+n,len(rows))
         # Keep the full internal descriptors for validation. The model needs
@@ -10907,6 +10910,8 @@ def ui_action(key,a,req):
             result["fields_hint"]="To fill in or choose several of these fields, make one control_action set call with all their refs in refs and their values, in the same order, in values."
         if sum(r["role"]=="Button" and "invoke" in r["actions"] for r in rows[start:end])>4:
             result["buttons_hint"]="To press several buttons of this window in an order that is already known, find them with one query, such as One|Two|Plus, and make one control_action invoke call with all their refs in refs, in that order."
+        if sum(r["role"] in ("ListItem","TreeItem","DataItem") for r in rows[start:end])>1:
+            result["drag_hint"]="To drag one of these entries onto another, make one surface_input call with operation drag, item the ref of the entry to take and onto the ref of the entry to let it go on. Give no x, y or points: places read from the picture often miss."
         if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
             # Date and time parts expose no fill action, but accept typed digits like a person would enter them.
             result["input_hint"]="A Spinner without actions is one part of a date or time field. Do not open its picker. Use surface_observe, click the first part with surface_input, type its two digits with operation text, then observe: focus may already have moved to the next part. Type the next part the same way and check the shown value."
@@ -15939,6 +15944,8 @@ def grip_point(item):
                 and outer.left<=box.left and box.right<=outer.right+8 and outer.top<=box.top and box.bottom<=outer.bottom):
             return box.left+min((box.right-box.left)//2,16),(box.top+box.bottom)//2
         child=walker.GetNextSiblingElement(child);seen+=1
+    # The name inside a wide text part starts at its beginning.
+    if element.CurrentControlType in (50004,50020):return outer.left+min((outer.right-outer.left)//2,16),(outer.top+outer.bottom)//2
     return (outer.left+outer.right)//2,(outer.top+outer.bottom)//2
 
 def drag_between(args,req):
