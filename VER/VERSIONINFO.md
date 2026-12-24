@@ -2510,3 +2510,17 @@ Files: runtime_yak.py, worker.py.
 - A control may be named by exactly what is written on it. Yak looks it up in the window at that moment and goes on only if exactly one such control is there. After that all checks of an ordinary reference apply. This works for one control, for several in a row and for a whole way.
 
 Physical verification pending.
+
+## Alpha.313 A name that fits several controls
+
+Evidence from the full check of alpha.312: 112 of 115 requests passed; all 14 groups passed in normal mode. In quiet mode a folder path was written into an address field without Enter and Yak reported that the folder was open, which was not true. A desktop shortcut answered with an error of Windows and the whole task ended there. In an audio program two buttons had the name that the model gave. Yak refused without saying why, and five needless steps followed.
+
+Files: runtime_yak.py, worker.py.
+
+- When none or several controls have the given name, nothing is pressed and the controls that are there are listed with their references.
+- After text was written into a field, the result says that only the text is proven and that an address, path, search or command still needs Enter.
+- When a program answers a press with an error, the task goes on with a look and another way. The press is not repeated.
+- A whole way through a closed menu works in quiet mode also when the first step is given as a press.
+- The description of several presses in a row says that a button is named again only if it is to be pressed again. In one check the last key was named twice, and Yak had to clear the wrong result and type again.
+
+Physical verification pending.

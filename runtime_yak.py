@@ -4494,7 +4494,7 @@ def prepare_control_operation(args,req):
     if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
     if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
-    if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and args.get("text"):return # An entry of a closed menu needs no control action.
+    if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and (args.get("text") or args.get("then")):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
     rect=item.rectangle()
@@ -6063,7 +6063,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -11970,7 +11970,11 @@ def ui_action(key,a,req):
                            read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
                            content_mismatch_count=content_mismatch_count,
                            wrapper_present=item is not None)
-                return dict(verified=True,characters=len(expected))
+                filled=dict(verified=True,characters=len(expected))
+                if role=="Edit" and "\n" not in expected and expected.strip():
+                    filled["note"]=("Only the text in the field is proven. An address, a folder path, a search or a command takes effect with Enter, not by the text alone: then send Enter now, with "+
+                        ("operation invoke on the same ref" if quiet_mode(req) else "surface_input keys enter while the field has the focus")+", and look at the content itself before you report it. A field of a form needs no Enter.")
+                return filled
             elif isinstance(actual,str):
                 if actual=="":
                     empty_read_count+=1
@@ -13460,7 +13464,14 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 info["foreground_verified"]=bool(foreground and win32gui.GetForegroundWindow()==hwnd)
         return info
     if key in {"control_list","control_action","window_capture"}:
-        result=press_path(a,req) if key=="control_action" and a.get("then") else ui_action(key,a,req)
+        from comtypes import COMError
+        try:result=press_path(a,req) if key=="control_action" and a.get("then") else ui_action(key,a,req)
+        except COMError as exc:
+            if key!="control_action" or not (_invocation_state.get() or {}).get("started"):raise
+            # The program answered the request with an error. It may still have acted on it, so it is not repeated, and the task goes on with a look.
+            check_cancellation();diagnostic("control_error_reported",code=str(getattr(exc,"hresult",None)))
+            result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified",program_reported_error=True,
+                        instruction="The program answered with an error, so it is not known whether this worked. Look at the screen or the windows now. If it worked, go on. If it did not, do not repeat this call: use another way, for example app_find and app_open for a program or shortcut, or another control.")
         if key=="control_action" and req.get("directVisualProfile") is True and isinstance(result,dict):
             frame=req.get("_surface_observations",{}).get(a.get("frame"))
             if frame:result.update(hwnd=frame["binding"][0])
@@ -16931,7 +16942,10 @@ def named_refs(args,req):
     found={}
     for name in wanted:
         fits=[r for r in rows if plain(r.get("label"))==plain(name) and [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
-        if len(fits)!=1:diagnostic("control_name_unsettled",count=len(fits));return args
+        if len(fits)!=1:
+            diagnostic("control_name_unsettled",count=len(fits))
+            req["_name_unsettled"]=dict(target=target,query="|".join(wanted),limit=20)
+            return args
         found[name]=fits[0]
     ref=lambda x:found[bare(x)]["ref"] if named(x) else x
     out={k:v for k,v in args.items() if k!="frame"};out.update(ref=ref(args.get("ref")))

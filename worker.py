@@ -4556,7 +4556,15 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=detail["arguments"])
-        if name=="yak.control_action" and isinstance(call["arguments"],dict):call["arguments"]=rt.named_refs(call["arguments"],req)
+        if name=="yak.control_action" and isinstance(call["arguments"],dict):
+            call["arguments"]=rt.named_refs(call["arguments"],req)
+            unsettled=req.pop("_name_unsettled",None)
+            if unsettled and req.get("_name_lists",0)<3:
+                # None or several controls have this name. Nothing is pressed; the ones that are there are shown with their references.
+                req["_name_lists"]=req.get("_name_lists",0)+1
+                choice={"name":"yak.control_list"};forced=unsettled
+                req.pop("_native_pending",None) # The list takes the place of the call that could not be settled.
+                continue
         if name=="yak.window_present":
             req.setdefault("_presentation_observed_targets",{}).update(
                 (t,r.get("presentation_state")) for t,r in req.get("_observed_windows",{}).items() if r.get("presentation_state"))
