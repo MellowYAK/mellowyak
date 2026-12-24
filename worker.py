@@ -605,8 +605,11 @@ def observe(window, revision, include_offscreen=False):
     # subtrees and bound traversal before the next cross-process call.
     visited=0
     deadline=time.monotonic()+8
-    while queue and visited<180 and len(nodes)<90 and time.monotonic()<deadline:
-        el,depth,parent=queue.popleft()
+    # What a page or document shows matters more than the buttons around it, so it is read first, within its own limit.
+    page=deque();shown=0
+    while (queue or page) and visited<420 and len(nodes)<150 and time.monotonic()<deadline:
+        inside=bool(page) and (shown<90 or not queue)
+        el,depth,parent=(page if inside else queue).popleft()
         visited+=1
         try:
             if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen):
@@ -627,6 +630,12 @@ def observe(window, revision, include_offscreen=False):
                 except Exception:
                     pass
             ref=f"{revision}.{visited}"
+            # A part without a name that only holds other parts is no level that a person sees.
+            holder=role in ("Pane","Group","Custom","Document") and (not name.strip() or role=="Document")
+            below=page if inside or role=="Document" else queue
+            level=depth if holder else depth+1
+            if role=="Document" and not inside:level=0
+            if inside:shown+=1
             refs[ref]=(item,name,role,tuple(el.GetRuntimeId()))
             rect=item.rectangle()
             bounds=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
@@ -639,12 +648,12 @@ def observe(window, revision, include_offscreen=False):
                 except Exception:handle=0
             if depth<9 and handle and rt.long_list(handle):
                 # Only the rows on the screen. The first rows of a scrolled list are not what the person sees.
-                queue.extend((row,depth+1,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}) for row in rt.shown_rows(automation,handle,req)[:max(0,180-len(queue))])
+                below.extend((row,level,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}) for row in rt.shown_rows(automation,handle,req)[:max(0,180-len(queue))])
             elif depth<9:
                 child=walker.GetFirstChildElementBuildCache(el,req)
                 count=0
-                while child and len(queue)<180 and count<60 and time.monotonic()<deadline:
-                    queue.append((child,depth+1,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}))
+                while child and len(below)<240 and count<60 and time.monotonic()<deadline:
+                    below.append((child,level,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}))
                     count+=1
                     child=walker.GetNextSiblingElementBuildCache(child,req)
         except Exception:

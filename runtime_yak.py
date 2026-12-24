@@ -10593,7 +10593,7 @@ def ui_action(key,a,req):
                 return bool(bounds and len(bounds)==4 and l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b)
             rows=[row for row in rows if within_surface(row) and row.get("enabled")]
             rows.sort(key=lambda row:(not row.get("focused",False),
-                row["role"] not in ("Edit","Document"),not bool(row.get("actions")),row["role"]=="Text"))
+                row["role"] not in ("Edit","Document"),"set" not in (row.get("actions") or []),not bool(row.get("actions")),row["role"]=="Text"))
         end=min(start+n,len(rows))
         # Keep the full internal descriptors for validation. The model needs
         # concise, actionable references, with optional properties only when useful.
@@ -11402,7 +11402,13 @@ def open_app_url(a,req):
             return True
         win32gui.EnumWindows(collect,None)
         fresh=[m for m in matches if m[0] not in before]
+        # A small window that belongs to another new one, such as an offer to translate the page, is not the opened window.
+        opened={m[0] for m in fresh}
+        fresh=[m for m in fresh if win32gui.GetWindow(m[0],4) not in opened] or fresh
         foreground=win32gui.GetForegroundWindow()
+        if len(fresh)>1 and attempt>=4:
+            shown=[m for m in fresh if page_address_evidence(m[2],a["url"])]
+            if len(shown)==1:selected=shown[0];break
         correlated=[m for m in fresh if m[0]==foreground or (m[2][3] or m[2][1])[0]==child.pid]
         changed=[m for m in matches if m[0] in before and m[2]==before[m[0]][0] and
                  m[3]!=before[m[0]][1] and url_title_evidence(a["url"],m[3])]

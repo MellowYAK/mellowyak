@@ -951,3 +951,14 @@ Source base: alpha.269. Files: worker.py, runtime_yak.py.
 - A browser counts as named when a Hebrew preposition is joined to its name, as in "in Yandex" written as one word.
 
 Physical verification pending.
+
+## Alpha.271 the contents of a web page are read
+
+Physical results of alpha.270: failed, the form was again not finished in 85 s. The new operation was never used, because the fields of the page did not reach the model. Opening the page was reported as not achieved although the page was there.
+
+Source base: alpha.270. Files: worker.py, runtime_yak.py.
+
+- Reading the controls of a window stopped at nine nested levels, and a page in a browser lies deeper. Parts without a name that only hold other parts no longer count as a level, and what a page or document shows is read first. Measured on the test page: all five controls of the page and those of the browser, 57 entries in 0.08 to 0.1 s.
+- When a browser opens together with a small window of its own, such as an offer to translate the page, the browser window is recognised as the opened one.
+
+Physical verification pending.
