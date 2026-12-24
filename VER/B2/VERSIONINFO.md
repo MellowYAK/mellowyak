@@ -919,3 +919,13 @@ Source base: alpha.266. Files: worker.py, runtime_yak.py, Companion.cs, language
 - The message field of Yak has a name for screen readers.
 
 Physical verification pending.
+
+## Alpha.268 minimized Windows apps
+
+Physical results of alpha.267: Calculator worked out 12 times 7 with its buttons and reported 84, 34.3 s with 13 calls (failed in alpha.266). Failed: Windows Settings, which slept with a minimized window, was not brought back in 60 s and 26 calls.
+
+Source base: alpha.267. File: runtime_yak.py.
+
+- When a Windows app that is to be opened already has a minimized window, this window is restored first. It is recognised by the identity that the window itself carries, so this holds for every app of this kind.
+
+Physical verification pending.

@@ -11065,6 +11065,21 @@ def frame_aumid(hwnd):
     except Exception:pass
     return ""
 
+def restore_packaged_frame(aumid,quiet=False):
+    """Bring back the minimized window of a Windows app. Windows puts such an app to sleep, and starting it again leaves its window minimized."""
+    import win32gui,win32con
+    found=[]
+    def collect(hwnd,_):
+        try:
+            if win32gui.GetClassName(hwnd)=="ApplicationFrameWindow" and win32gui.IsIconic(hwnd) and win32gui.IsWindowVisible(hwnd) and frame_aumid(hwnd)==aumid.casefold():found.append(hwnd)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    if not found:return None
+    native_invocation("window",win32gui.ShowWindow,found[0],win32con.SW_SHOWNOACTIVATE if quiet else win32con.SW_RESTORE)
+    diagnostic("packaged_window_restored",count=len(found))
+    return found[0]
+
 def activate_packaged(aumid):
     import ctypes,uuid,pythoncom
     guid=lambda value:(ctypes.c_byte*16).from_buffer_copy(uuid.UUID(value).bytes_le)
@@ -11870,6 +11885,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                                     instruction="Windows did not start the program and nothing is running from this attempt. Report that to the user; do not retry automatically.")
                 remember_desktop(req,info["path"])
             else:
+                if not a["new_window"]:restore_packaged_frame(info["aumid"],quiet_mode(req))
                 child_pid=activate_packaged(info["aumid"])
             launch=dict(application=info,binding=None,requested_new=a["new_window"],
                         created=False,prelaunch=prior_app)
