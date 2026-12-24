@@ -644,7 +644,7 @@ def observe(window, revision, include_offscreen=False):
             level=depth if holder else depth+1
             if role=="Document" and not inside:level=0
             if inside:shown+=1
-            refs[ref]=(item,name,role,tuple(el.GetRuntimeId()))
+            refs[ref]=(item,name,role,rt.element_rid(el))
             rect=item.rectangle()
             bounds=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
             nodes.append([ref,role,name,value,{"parent":parent,"depth":depth,"automationId":(el.CachedAutomationId or "")[:160],
@@ -872,7 +872,7 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active, agent=False
             raise ValueError("Focus changed")
         el = target.element_info.element
         if (
-            tuple(el.GetRuntimeId()) != rid or el.CurrentIsPassword or el.CurrentIsOffscreen or
+            rt.element_rid(el) != rid or el.CurrentIsPassword or el.CurrentIsOffscreen or
             el.CurrentName[:140]!=label or not target.is_enabled() or
             not IUIA().iuia.CompareElements(target.top_level_parent().element_info.element,window.element_info.element)):
             raise ValueError()
@@ -941,7 +941,7 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active, agent=False
     while True:
         check_window(role=="TabItem" and op=="select")
         el = target.element_info.element
-        if tuple(el.GetRuntimeId()) != rid or el.CurrentIsPassword:
+        if rt.element_rid(el) != rid or el.CurrentIsPassword:
             raise ValueError()
         if matches():
             rt.log_effect(token,op,"verified")
@@ -3042,7 +3042,7 @@ def resolve_pending_control_effect(req,tool,result,bound,step):
         import __main__ as host
         host.check_identity(window)
         host.check_identity(scope)
-        if tuple(item.element_info.element.GetRuntimeId())!=pending["control_identity"]:return
+        if rt.element_rid(item.element_info.element)!=pending["control_identity"]:return
     except (ValueError,TypeError,AttributeError,DesktopUnavailable):return
     changed=rt.log_effect(pending["effect_id"],"MCP","verified")
     if changed==1:
@@ -5515,9 +5515,9 @@ def run_tools(req,choice):
                 rt.diagnostic("requested_exit_observed",tool=name)
                 emit("answer",closure_text(state),reason="completed")
                 return
-            if (state.get("state")=="absent" and state.get("process_state")=="exited" and req.get("_requested_close") and
+            if (state.get("state")=="absent" and state.get("process_state") in ("exited","alive") and req.get("_requested_close") and
                 state.get("hwnd")==req["_requested_close"]):
-                # The whole request was to close this one window. It is gone and its program has ended, so nothing is left to decide.
+                # The whole request was to close this one window. It is gone, so nothing is left to decide. The answer tells when its program still runs.
                 rt.diagnostic("requested_close_proven")
                 rt.trace("task_state",dict(goal=req["goal"],status="reported_complete",evidence=[obs["id"]],verification=dict(observation=obs["id"],typed_proof="window_absence")),True)
                 try:
@@ -5880,17 +5880,25 @@ def run_tools(req,choice):
             check=None
             hidden_pid=hidden_target_pid(req,a.get("target")) if name=="yak.control_action" and a.get("operation")=="invoke" else None
             answered=(req.get("_native_receipt") or {}) if name in ("yak.control_action","yak.surface_input","yak.desktop_click") else {}
-            front=(front_after_message(req) if not hidden_pid and rt.visual_context_enabled(req) and
+            closed=req.get("_requested_close") if answered.get("target_destroyed") is True and closure_checks else None
+            if closed:
+                # The whole request is to close one window. Its message was answered: look at that window, not at what is left on the screen.
+                import win32gui
+                until=time.monotonic()+1
+                while win32gui.IsWindow(closed) and time.monotonic()<until:rt.check_cancellation();time.sleep(.05)
+                if win32gui.IsWindow(closed):closed=None
+                else:req["_unexpected_destroyed_window"]=closed
+            front=(front_after_message(req) if not closed and not hidden_pid and rt.visual_context_enabled(req) and
                    (answered.get("target_destroyed") is True or answered.get("status")=="window_hidden_after_input") else None)
             opened=answered.get("came_to_front")
-            if isinstance(opened,dict) and not hidden_pid and not front and rt.visual_context_enabled(req):front=opened.get("target")
+            if isinstance(opened,dict) and not closed and not hidden_pid and not front and rt.visual_context_enabled(req):front=opened.get("target")
             if front:
                 check=("yak.surface_observe",{"target":front})
             elif hidden_pid:
                 req["_verify_next"]=True
                 check=("yak.process_list",{"pid":hidden_pid,"_hidden_exit_pid":hidden_pid})
             elif name in ("yak.control_action","yak.surface_input","yak.desktop_click") and (req.get("_native_receipt") or {}).get("target_destroyed") is True:
-                check=("yak.window_status",{"handle":(req.get("_native_receipt") or {})["hwnd"]})
+                check=("yak.window_status",{"handle":closed or (req.get("_native_receipt") or {})["hwnd"]})
             elif (req.get("_native_receipt") or {}).get("status")=="window_hidden_after_input" and name in ("yak.control_action","yak.surface_input","yak.desktop_click"):
                 check=("yak.list_windows",{"refresh":True})
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("effect_note"):
@@ -6413,7 +6421,7 @@ def press_observed(req,plan,refs,check_window,revision):
     def validate():
         root=check_window()
         el=target.element_info.element
-        if (tuple(el.GetRuntimeId())!=rid or el.CurrentName[:140]!=name or el.CurrentIsPassword
+        if (rt.element_rid(el)!=rid or el.CurrentName[:140]!=name or el.CurrentIsPassword
                 or el.CurrentIsOffscreen or not el.CurrentIsEnabled or target.top_level_parent().handle!=root.handle):
             raise ValueError()
         return root
@@ -6850,7 +6858,7 @@ def run_window(req):
     if pid != req["pid"] or ctypes.windll.user32.IsWindow(ctypes.c_void_p(hwnd)) == 0 or title != req["title"]:
         raise ValueError()
     req["_identity"]=identity
-    root_id = tuple(window.element_info.element.GetRuntimeId())
+    root_id = rt.element_rid(window.element_info.element)
     page=None
     def page_id(doc):
         from urllib.parse import urlsplit
@@ -6859,7 +6867,7 @@ def run_window(req):
         parsed=urlsplit(url)
         if parsed.scheme not in ("http","https") or not parsed.hostname or el.CurrentIsOffscreen or el.CurrentIsPassword:
             raise ValueError()
-        return tuple(el.GetRuntimeId()),url
+        return rt.element_rid(el),url
 
     def check_window(allow_tab=False):
         check_identity(identity)
@@ -6867,7 +6875,7 @@ def run_window(req):
             raise ValueError("Page changed")
         current = desktop.window(handle=hwnd).wrapper_object()
         if (not owner.is_running() or current.process_id()!=pid or (not allow_tab and current.window_text()!=title)
-                or tuple(current.element_info.element.GetRuntimeId())!=root_id):
+                or rt.element_rid(current.element_info.element)!=root_id):
             raise ValueError()
         return current
 
@@ -6886,7 +6894,7 @@ def run_window(req):
                 label=el.CurrentName
                 if not label or len(label)>140:
                     continue
-                rid=tuple(el.GetRuntimeId())
+                rid=rt.element_rid(el)
                 refs[str(i)]=(tab,label,"TabItem",rid)
             except Exception:
                 continue
@@ -6972,7 +6980,7 @@ def run_window(req):
                 for control,rid,matches in checks:
                     try:
                         el=control.element_info.element
-                        if not el.CurrentIsPassword and tuple(el.GetRuntimeId())==rid and matches():
+                        if not el.CurrentIsPassword and rt.element_rid(el)==rid and matches():
                             confirmed+=1
                     except Exception:
                         continue

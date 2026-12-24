@@ -1736,4 +1736,17 @@ Files: PracticeFiles.cs (new), exam.py, build.cmd, Calibration.cs, runtime_yak.p
 
 Results on alpha.332, normal mode: qwen4-35b-a3b, 11 of 14 tasks counted, 9 passed. Passed: paint_size 66 s, game_move 26 s, cookies 30 s, talk 105 s, unsaved 58 s, real_calc 37 s, real_paint 59 s, real_close 10 s, real_web 14 s. Failed: game_find (it clicked the right star, the star vanished and the model took that for a miss: corrected here); real_note (the file was written and saved, but only after the limit of 100 s). The run was stopped on purpose: Windows Notepad opened the new file inside a window that the person had open, and the second try wrote the test text into an empty tab there. No text of the person was changed. The real file and command tasks are now left out while such a program is open. real_move, real_command and real_ssh were not reached.
 
+Next action: retest the changed parts only. Physical verification on alpha.333: see the results under Alpha.334.
+
+## Alpha.334 Menu entries without an id, effect of a click, shorter close
+
+Found by the new practice programs. Files: runtime_yak.py, worker.py.
+
+- Entries of many ordinary menus have no id of their own in Windows accessibility. Yak showed them to the model and then refused to use them. They are now identified by the nearest container that has an id and the way from there; entries with the same name are told apart by their order. All other identity checks stay.
+- An entry that is lit because the pointer rests on it no longer counts as a changed picture when the same text is still there.
+- The effect of a click is measured in the pictures the model itself gets. The first version on alpha.333 never fired, because the ring that shows where Yak acts already lay on the place in the picture taken before the click.
+- When the whole request was to close one window and its question was answered, that window is checked at once and the task ends, also when its program still runs. Before, four more looks followed.
+
+Results on alpha.333, normal mode: qwen4-35b-a3b, 4 of 7 passed. Passed: paint_size 11 s (66 s before), unsaved 72 s, command 12 s, connect 16 s. Failed because of Yak: file_note and file_move, both at the limit of 100 s, because every use of a menu entry was refused. Failed: game_find in the first two tries; it passed with more thinking. The note about the effect of a click never appeared.
+
 Next action: retest the changed parts only. Physical verification pending.

@@ -4274,7 +4274,7 @@ def operation_authorization_hash(name,args,req=None):
         stage="runtime_id_missing"
         diagnostic_stage="initial_runtime_id"
         el=item.element_info.element
-        rid=tuple(el.GetRuntimeId())
+        rid=element_rid(el)
         role,label=row["role"],row["label"]
         ref=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
         stage="automation_id_mismatch"
@@ -4299,7 +4299,7 @@ def operation_authorization_hash(name,args,req=None):
                 try:
                     diagnostic_stage="candidate_runtime_id"
                     current=candidate.element_info.element
-                    if tuple(current.GetRuntimeId())==rid:
+                    if element_rid(current)==rid:
                         fresh=candidate
                         break
                 except comtypes.COMError as candidate_exc:
@@ -4313,7 +4313,7 @@ def operation_authorization_hash(name,args,req=None):
             item=fresh
             el=item.element_info.element
             diagnostic_stage="fresh_runtime_id"
-            if tuple(el.GetRuntimeId())!=rid:return rejected("runtime_id_mismatch")
+            if element_rid(el)!=rid:return rejected("runtime_id_mismatch")
             diagnostic_stage="fresh_name"
             if el.CurrentName!=label:return rejected("runtime_id_mismatch")
             diagnostic_stage="fresh_role"
@@ -4373,7 +4373,7 @@ def capture_control_review(name,args,req,review,task,session,effects):
     record=(req.get("_uia_control_refs") or {}).get(args["ref"])
     if not record:raise NativeActionRejected("identity_mismatch")
     item,scope,binding,row,_,_=record
-    rid=tuple(item.element_info.element.GetRuntimeId())
+    rid=element_rid(item.element_info.element)
     ref=hashlib.sha256(repr((scope,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
     if ref!=args["ref"]:raise NativeActionRejected("identity_mismatch")
     if control_identity_digest(name,args,binding,scope,rid,row["role"],row["label"],
@@ -4418,7 +4418,7 @@ def revalidate_control_review(snapshot,req,review,task,session,effects):
         if not record:raise NativeActionRejected("identity_mismatch")
         item,current_scope,current_binding,row,_,_=record
         el=item.element_info.element
-        if (current_scope!=scope or current_binding!=binding or tuple(el.GetRuntimeId())!=rid or
+        if (current_scope!=scope or current_binding!=binding or element_rid(el)!=rid or
             item.element_info.control_type!=role or el.CurrentName!=label or
             (el.CurrentAutomationId or "")[:160]!=automation_id):
             raise NativeActionRejected("identity_mismatch")
@@ -7563,7 +7563,7 @@ def observe_focus(binding,req):
             else:
                 item=IUIA().iuia.GetFocusedElement()
                 if item.CurrentProcessId in allowed and not item.CurrentIsPassword:
-                    state=(binding,child,tuple(item.GetRuntimeId()))
+                    state=(binding,child,element_rid(item))
     except Exception:
         state=None
     if state!=req.get("_focus_state"):
@@ -7606,7 +7606,7 @@ def desktop_observe(a,req):
     item=item_at(point)
     element=item.element_info.element
     if element.CurrentIsPassword or element.CurrentIsOffscreen or not element.CurrentIsEnabled:raise ValueError("Control unavailable")
-    rid=tuple(element.GetRuntimeId())
+    rid=element_rid(element)
     rect=item.rectangle()
     bounds=[rect.left,rect.top,rect.right,rect.bottom]
     if not (bounds[0]<=point[0]<bounds[2] and bounds[1]<=point[1]<bounds[3]):raise ValueError("Control bounds")
@@ -7709,7 +7709,7 @@ def desktop_snapshot(a,req):
                     point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
                     hit=item_at(point)
                     el=hit.element_info.element
-                    if (meta["enabled"] and not el.CurrentIsPassword and not el.CurrentIsOffscreen and el.CurrentIsEnabled and tuple(el.GetRuntimeId())==rid and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==hwnd):
+                    if (meta["enabled"] and not el.CurrentIsPassword and not el.CurrentIsOffscreen and el.CurrentIsEnabled and element_rid(el)==rid and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==hwnd):
                         token=uuid.uuid4().hex
                         targets[token]=dict(binding=binding,point=point,rid=rid,bounds=[rect.left,rect.top,rect.right,rect.bottom],expires=time.monotonic()+30)
                         hint.update(ref=token,point_screen=list(point),expires_seconds=30)
@@ -7891,7 +7891,7 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     item=item_at(point)
     el=item.element_info.element
     rect=item.rectangle()
-    if tuple(el.GetRuntimeId())!=target["rid"] or [rect.left,rect.top,rect.right,rect.bottom]!=target["bounds"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+    if element_rid(el)!=target["rid"] or [rect.left,rect.top,rect.right,rect.bottom]!=target["bounds"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise InterruptedError("Desktop control changed")
     if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):raise InterruptedError("User input")
     mouse,_,send=native_input_executor()
@@ -7953,7 +7953,7 @@ def point_hits_control(element,point):
     from comtypes import COMError
     from pywinauto.uia_defines import IUIA
     walker=IUIA().iuia.ControlViewWalker
-    expected=tuple(element.GetRuntimeId())
+    expected=element_rid(element)
     def look(e):
         r=e.CurrentBoundingRectangle
         return (e.CurrentControlType,e.CurrentName,e.CurrentProcessId,r.left,r.top,r.right,r.bottom)
@@ -7970,14 +7970,14 @@ def point_hits_control(element,point):
         return bool(e) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==win32gui.GetAncestor(e.CurrentNativeWindowHandle,2)
     for _ in range(8):
         if not hit:break
-        if tuple(hit.GetRuntimeId())==expected or look(hit)==wanted:return True
+        if element_rid(hit)==expected or look(hit)==wanted:return True
         hit=walker.GetParentElement(hit)
     if first and click_through_above(first,element,point):return True
     if not menu or not first or first.CurrentControlType not in (50009,50010):return False # Menu, MenuBar
-    container=tuple(first.GetRuntimeId());parent=walker.GetParentElement(element)
+    container=element_rid(first);parent=walker.GetParentElement(element)
     for _ in range(4):
         if not parent:return False
-        if tuple(parent.GetRuntimeId())==container:return True
+        if element_rid(parent)==container:return True
         parent=walker.GetParentElement(parent)
     return False
 
@@ -8473,7 +8473,7 @@ def fill_observed_control(item,binding,text,req,replace=False,force_physical=Fal
     if replace:
         from pywinauto.uia_defines import IUIA
         focused=IUIA().iuia.GetFocusedElement()
-        if focused.CurrentIsPassword or tuple(focused.GetRuntimeId())!=tuple(item.element_info.element.GetRuntimeId()):
+        if focused.CurrentIsPassword or element_rid(focused)!=element_rid(item.element_info.element):
             raise InterruptedError("Filename focus changed")
         _,key,send=native_input_executor()
         send([key(17),key(65),key(65,True),key(17,True)])
@@ -8620,7 +8620,7 @@ def type_into_observed_control(item,binding,text,req):
     import __main__ as host,win32gui
     from pywinauto.uia_defines import IUIA
     require_physical_mode(req)
-    expected=tuple(item.element_info.element.GetRuntimeId())
+    expected=element_rid(item.element_info.element)
     _,key,send=native_input_executor()
     def guard():
         check_cancellation()
@@ -8629,7 +8629,7 @@ def type_into_observed_control(item,binding,text,req):
         if win32gui.GetForegroundWindow()!=binding[0]:raise InterruptedError("Foreground changed")
         validate_keyboard_focus(binding[0])
         focused=IUIA().iuia.GetFocusedElement()
-        if focused.CurrentIsPassword or tuple(focused.GetRuntimeId())!=expected:
+        if focused.CurrentIsPassword or element_rid(focused)!=expected:
             raise InterruptedError("Focus changed")
     guard()
     for char in text:
@@ -8699,7 +8699,7 @@ def save_window_as(a,req):
                 if include_owned:
                     for item in window.descendants(control_type="MenuItem"):
                         el=item.element_info.element
-                        rid=tuple(el.GetRuntimeId())
+                        rid=element_rid(el)
                         if rid in seen or el.CurrentIsOffscreen or not el.CurrentIsEnabled:continue
                         seen.add(rid)
                         rows.append((item,bound,"MenuItem",normalized(el.CurrentName),None))
@@ -9018,6 +9018,21 @@ def pointer_rest(observed,info,points):
     if before and max(abs(before[0]-at[0]),abs(before[1]-at[1]))>40:return {"under_pointer":tuple(before)}
     return {"under_pointer":(at[0],at[1]+90 if at[1]+90<bottom else at[1]-90)}
 
+def lit_by_pointer(previous,frame,box,info,point):
+    """True when the pointer rests here and the same text or symbol is still there on another background, as an entry of a menu is lit while it is pointed at."""
+    import win32api
+    from PIL import ImageChops
+    at=win32api.GetCursorPos();l,t=info["rect"][:2]
+    if abs(at[0]-l-point[0])>12 or abs(at[1]-t-point[1])>12:return False
+    # A wider strip, so that there is something to recognize beside the place itself.
+    box=(max(0,box[0]-40),box[1]+3,min(frame.width,box[2]+40),box[3]-3);views=[]
+    for picture in (previous,frame):
+        grey=picture.crop(box).convert("L");counts=grey.histogram();ground=counts.index(max(counts))
+        views.append(grey.point([255 if abs(v-ground)>70 else 0 for v in range(256)]))
+    size=views[0].size[0]*views[0].size[1];drawn=[v.histogram()[255] for v in views];changed=ImageChops.difference(*views).histogram()[255]
+    same=min(drawn)>=max(12,size*.01) and changed<=.35*max(drawn)
+    diagnostic("lit_by_pointer",same=same,drawn=drawn[0],now=drawn[1],changed=changed);return same
+
 def overlay_beside(a,info,frame,binding,known,now):
     """True when small windows of the program came or went without touching the place of a pointer action, such as a help text that the pointer called up."""
     import win32gui
@@ -9066,7 +9081,7 @@ def settled_input_surface(a,req):
                     for px,py in points:
                         if not (0<=px<frame.width and 0<=py<frame.height):raise NativeExecutionError("frame_changed","input_prepare")
                         box=(max(0,px-12),max(0,py-12),min(frame.width,px+13),min(frame.height,py+13))
-                        if previous.crop(box).tobytes()!=frame.crop(box).tobytes():
+                        if previous.crop(box).tobytes()!=frame.crop(box).tobytes() and not lit_by_pointer(previous,frame,box,info,(px,py)):
                             raise differs("picture",**pointer_rest(observed,info,[(px,py)]))
         return info,binding
     target=req.get("_visual_targets",{}).get(ref)
@@ -9310,7 +9325,7 @@ def physical_input(a,req):
             allowed={binding[1][0]}
             if binding[3]:allowed.add(binding[3][0])
             if focused.CurrentIsPassword or focused.CurrentProcessId not in allowed:raise ValueError("Focus")
-            runtime_id=tuple(focused.GetRuntimeId())
+            runtime_id=element_rid(focused)
             if expected is not None and runtime_id!=expected:raise InterruptedError("Focus changed")
             return runtime_id
         focused_id=focus_probe()
@@ -9973,7 +9988,7 @@ def extra_call(key,a,req):
     if key=="surface_observe":
         from pywinauto import Desktop
         import __main__ as host
-        result,binding=surface(a,req,True)
+        result,binding=surface(a,req,True);clicked=clicked_spot(req,result,binding)
         if quiet_mode(req):
             try:shown=console_helper(dict(hwnd=result["hwnd"],title=result["window_title"]))
             except Exception as exc:
@@ -10039,7 +10054,7 @@ def extra_call(key,a,req):
                     result["blocking_window"]=dict(target=bind_observation_window(popup[4],req),title=popup[2])
             except (ValueError,NativeExecutionError):
                 result["blocking_window_unavailable"]=True
-            return result
+            return dict(result,**clicked)
         try:
             window=Desktop(backend="uia").window(handle=result["hwnd"]).wrapper_object()
             refs,rows=host.observe(window,1)
@@ -11447,14 +11462,14 @@ def hybrid_control_grounding(req,args,row,item,scope_binding,receipt=None):
         if foreground!=scope_binding[0] and scope_binding[0] not in {row[0] for row in host.window_owner_chain(scope_binding)}:
             return None
         hit=item_at(point).element_info.element
-        expected=tuple(el.GetRuntimeId())
+        expected=element_rid(el)
         walker=IUIA().iuia.ControlViewWalker
         matched=False
         current=hit
         for _ in range(10):
             if current is None:break
             try:
-                if tuple(current.GetRuntimeId())==expected:matched=True;break
+                if element_rid(current)==expected:matched=True;break
                 current=walker.GetParentElement(current)
             except Exception:break
         if not matched:return None
@@ -11493,7 +11508,7 @@ def hybrid_revalidate_physical(req,grounding):
         if host.modal_blocker(req,binding):return None
         el=grounding["item"].element_info.element
         if el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:return None
-        if tuple(el.GetRuntimeId())!=grounding.get("runtime_id",()):return None
+        if element_rid(el)!=grounding.get("runtime_id",()):return None
         if observe_focus(binding,req)!=grounding.get("focus"):return None
         rect=grounding["item"].rectangle()
         bounds=(int(rect.left),int(rect.top),int(rect.right),int(rect.bottom))
@@ -11525,7 +11540,7 @@ def hybrid_revalidate_physical(req,grounding):
         matched=False
         for _ in range(10):
             if current is None:break
-            if tuple(current.GetRuntimeId())==grounding.get("runtime_id",()):matched=True;break
+            if element_rid(current)==grounding.get("runtime_id",()):matched=True;break
             try:current=walker.GetParentElement(current)
             except Exception:break
         if not matched:return None
@@ -11678,14 +11693,14 @@ def control_action_physical_fallback(req,args,row,item,scope_binding,receipt=Non
         center=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         hit=item_at(center)
         from pywinauto.uia_defines import IUIA
-        target_id=tuple(el.GetRuntimeId())
+        target_id=element_rid(el)
         walker=IUIA().iuia.ControlViewWalker
         matched=False
         current=hit.element_info.element
         for _ in range(10):
             if current is None:break
             try:
-                if tuple(current.GetRuntimeId())==target_id:
+                if element_rid(current)==target_id:
                     matched=True;break
                 current=walker.GetParentElement(current)
             except Exception:break
@@ -11757,7 +11772,7 @@ def close_tabs(req,binding,refs):
     from pywinauto import Desktop
     window=Desktop(backend="uia").window(handle=binding[0]).wrapper_object()
     def present():
-        return {tuple(t.element_info.element.GetRuntimeId()) for t in window.descendants(control_type="TabItem")}
+        return {element_rid(t.element_info.element) for t in window.descendants(control_type="TabItem")}
     plan=[]
     for ref in refs[:30]:
         record=(req.get("_uia_control_refs") or {}).get(ref)
@@ -11776,7 +11791,7 @@ def close_tabs(req,binding,refs):
         check_cancellation()
         try:
             host.check_identity(binding,allow_hidden=quiet)
-            rid=tuple(item.element_info.element.GetRuntimeId())
+            rid=element_rid(item.element_info.element)
             current=present()
             if rid not in current:reason="tab_not_found"
             elif len(current)<2:reason="last_tab_use_window_close"
@@ -11944,7 +11959,7 @@ def ui_action(key,a,req):
         try:
             host.check_identity(scope_binding,allow_hidden=allow_hidden)
             el=item.element_info.element
-            rid=tuple(el.GetRuntimeId())
+            rid=element_rid(el)
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
             if token!=a["ref"] or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
             valid,rows={a["ref"]:(item,scope_binding)},snapshot
@@ -12086,7 +12101,7 @@ def ui_action(key,a,req):
         host.check_identity(scope_binding,allow_hidden=allow_hidden)
         try:
             el=item.element_info.element
-            rid=tuple(el.GetRuntimeId())
+            rid=element_rid(el)
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
             if token!=ref or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
             valid[ref]=(item,scope_binding)
@@ -12239,7 +12254,7 @@ def ui_action(key,a,req):
                 click_observed_control(item,binding,req)
                 from pywinauto.uia_defines import IUIA
                 focused=IUIA().iuia.GetFocusedElement()
-                if focused.CurrentIsPassword or tuple(focused.GetRuntimeId())!=tuple(item.element_info.element.GetRuntimeId()):
+                if focused.CurrentIsPassword or element_rid(focused)!=element_rid(item.element_info.element):
                     raise InterruptedError("Focus changed")
                 _,key,send=native_input_executor()
                 send([key(17),key(35),key(35,True),key(17,True)])
@@ -13362,7 +13377,7 @@ def application_graceful_exit(a,req,selector,authorization):
             window_gate()
             host.check_identity(scope)
             el=item.element_info.element
-            if tuple(el.GetRuntimeId())!=rid or el.CurrentName!=label or el.CurrentIsOffscreen:
+            if element_rid(el)!=rid or el.CurrentName!=label or el.CurrentIsOffscreen:
                 return "unknown",[]
             state=item.iface_expand_collapse.CurrentExpandCollapseState
             inventory=menu_inventory()
@@ -13384,7 +13399,7 @@ def application_graceful_exit(a,req,selector,authorization):
                 if child_scope!=binding and child_scope[2]=="#32768":return "expanded",[row["ref"]]
                 for _ in range(12):
                     if not current:break
-                    if tuple(current.GetRuntimeId())==rid and state in (1,2):
+                    if element_rid(current)==rid and state in (1,2):
                         return "expanded",[row["ref"]]
                     current=walker.GetParentElement(current)
             if fresh or state not in (0,1,2):return "unknown",[]
@@ -13419,7 +13434,7 @@ def application_graceful_exit(a,req,selector,authorization):
                 (scope!=binding and binding not in host.window_owner_chain(scope))):
                 return outcome("control_scope_changed")
             el=item.element_info.element
-            rid=tuple(el.GetRuntimeId())
+            rid=element_rid(el)
             ref=hashlib.sha256(repr((scope,rid,"MenuItem",row["label"])).encode()).hexdigest()[:24]
             if (ref!=row["ref"] or item.element_info.control_type!="MenuItem"
                 or el.CurrentName!=row["label"] or el.CurrentIsPassword
@@ -13442,7 +13457,7 @@ def application_graceful_exit(a,req,selector,authorization):
             audit("graceful_exit_step_started",step=step,operation=op)
             window_gate()
             host.check_identity(scope)
-            if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=row["label"]
+            if (element_rid(el)!=rid or el.CurrentName!=row["label"]
                 or not el.CurrentIsEnabled or el.CurrentIsOffscreen
                 or (scope!=binding and binding not in host.window_owner_chain(scope))):
                 return outcome("control_stale")
@@ -13468,7 +13483,7 @@ def application_graceful_exit(a,req,selector,authorization):
                     require_physical_mode(req)
                     window_gate()
                     host.check_identity(scope)
-                    if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=row["label"]
+                    if (element_rid(el)!=rid or el.CurrentName!=row["label"]
                         or el.CurrentIsOffscreen or not el.CurrentIsEnabled
                         or item.iface_expand_collapse.CurrentExpandCollapseState!=0):
                         return outcome("expansion_unconfirmed")
@@ -13479,7 +13494,7 @@ def application_graceful_exit(a,req,selector,authorization):
                         if digest!=checked_operation_authorization_hash("yak.application_graceful_exit",a,req):
                             raise NativeActionRejected("authorization_changed")
                         host.check_identity(scope)
-                        if (tuple(el.GetRuntimeId())!=rid or el.CurrentName!=row["label"]
+                        if (element_rid(el)!=rid or el.CurrentName!=row["label"]
                             or el.CurrentIsOffscreen or not el.CurrentIsEnabled
                             or item.iface_expand_collapse.CurrentExpandCollapseState!=0
                             or (scope!=binding and binding not in host.window_owner_chain(scope))):
@@ -17175,6 +17190,26 @@ def menu_in_window(windows):
         check_cancellation();diagnostic("opened_menu_failed",type=type(exc).__name__)
     return {}
 
+def element_rid(element):
+    """What identifies a control for as long as it exists. Entries of many ordinary menus have no id of their own; then the nearest container that has one and the way from there identify them."""
+    rid=tuple(element.GetRuntimeId() or ())
+    if rid:return rid
+    from pywinauto.uia_defines import IUIA
+    api=IUIA();uia=api.iuia;walker=uia.RawViewWalker;way=[];current=element
+    for _ in range(8):
+        name,kind=current.CurrentName or "",current.CurrentControlType;parent=walker.GetParentElement(current);place=0
+        if not parent:return ()
+        # Entries with the same name in the same place are told apart by their order.
+        same=parent.FindAll(api.UIA_dll.TreeScope_Children,uia.CreateAndCondition(uia.CreatePropertyCondition(30005,name),uia.CreatePropertyCondition(30003,kind)))
+        if same.Length>1:
+            place=next((i for i in range(same.Length) if uia.CompareElements(same.GetElement(i),current) or
+                        (lambda a,b:(a.left,a.top,a.right,a.bottom)==(b.left,b.top,b.right,b.bottom) and a.right>a.left)(same.GetElement(i).CurrentBoundingRectangle,current.CurrentBoundingRectangle)),None)
+            if place is None:return ()
+        way.append((kind,name,place));above=tuple(parent.GetRuntimeId() or ())
+        if above:return ("way",)+above+tuple(way)
+        current=parent
+    return ()
+
 def effect_watch(name,args,req):
     """Remember the window before a click, key or scroll. The same kind of action that changed nothing twice is not sent a third time."""
     if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace","set") or req.get("_is_instant"):return None
@@ -17248,27 +17283,30 @@ def with_drag_trace(watch,req,result):
     return json.dumps(data,ensure_ascii=False)
 
 def with_click_trace(watch,req,result):
-    """Tell when the picture changed exactly where the click went. An item that vanishes after it was hit otherwise looks as if it had never been there."""
+    """Remember where a click went and what the model saw there. The next picture shows what became of it."""
     name,args=watch.get("call") or (None,{})
     if name!="yak.surface_input" or args.get("operation") not in ("click","press","primary","double","double_primary"):return result
-    import win32api,win32gui
-    x,y=(a-b for a,b in zip(win32api.GetCursorPos(),watch["rect"][:2]));until=time.monotonic()+.7
-    while win32gui.IsWindow(watch["handle"]):
-        check_cancellation();view=instant_view(watch["handle"],watch["rect"],req);w,h=view[0].size
-        if view[0].size!=watch["before"][0].size or view[1:]!=watch["before"][1:] or not (0<=x<w and 0<=y<h):return result
-        # The ring that shows the person where Yak acts lies on this place for a moment.
-        if not any(l<=x<r and t<=y<b for l,t,r,b in view[0].info.get("covered") or []):break
-        if time.monotonic()>=until:return result
-        time.sleep(.05)
-    else:return result
-    box=(max(0,x-12),max(0,y-12),min(w,x+13),min(h,y+13));crop=visible_difference(watch["before"],view).crop(box)
-    share=sum(crop.histogram()[25:])/((box[2]-box[0])*(box[3]-box[1]));diagnostic("click_trace",share=round(100*share))
-    if share<.4:return result
-    data=json.loads(result)
-    if not isinstance(data,dict):return result
-    data["clicked_place_changed"]=True
-    data["clicked_place_note"]="The picture changed exactly where you clicked: what was there reacted or is gone. This is the effect of your own click. If this click was the whole request, it is done: finish. Do not look for the same item again and do not click a similar one instead."
-    return json.dumps(data,ensure_ascii=False)
+    try:point=json.loads(result).get("cursor_screen")
+    except (ValueError,AttributeError):point=None
+    if args.get("frame") and point:req["_clicked_spot"]=dict(frame=args["frame"],point=point)
+    return result
+
+def clicked_spot(req,result,binding):
+    """Tell when the picture changed exactly where the last click went. An item that vanishes after it was hit otherwise looks as if it had never been there."""
+    spot=req.pop("_clicked_spot",None)
+    if not spot:return {}
+    try:
+        from PIL import Image,ImageChops
+        frames=req.get("_surface_observations") or {};before,now=frames.get(spot["frame"]),frames.get(result["frame"])
+        if not before or not now or before["binding"]!=binding or before["rect"]!=now["rect"]:return {}
+        x,y=(spot["point"][i]-now["rect"][i] for i in (0,1));views=[Image.open(io.BytesIO(row["png"])).convert("RGB") for row in (before,now)];w,h=views[1].size
+        if not (0<=x<w and 0<=y<h):return {}
+        box=(max(0,x-12),max(0,y-12),min(w,x+13),min(h,y+13));delta=ImageChops.difference(*(v.crop(box) for v in views)).convert("L")
+        share=sum(delta.histogram()[25:])/((box[2]-box[0])*(box[3]-box[1]));diagnostic("click_trace",share=round(100*share))
+        if share<.4:return {}
+        return dict(clicked_place_changed=True,clicked_place_note="Compared with the picture before, this window changed exactly where you clicked: what was there reacted or is gone. This is the effect of your own click. If this click was the whole request, it is done: finish. Do not look for the same item again and do not click a similar one instead.")
+    except Exception as exc:
+        check_cancellation();diagnostic("click_trace_failed",type=type(exc).__name__);return {}
 
 def with_visible_effect(watch,req,result):
     import win32gui
@@ -18002,7 +18040,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         control_ref=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
         control_identity=None
         if name=="yak.control_action" and control_ref:
-            try:control_identity=tuple(control_ref[0].element_info.element.GetRuntimeId())
+            try:control_identity=element_rid(control_ref[0].element_info.element)
             except Exception:pass
         req["_post_action_context"]=dict(tool=name,operation=args.get("operation"),
             control_role=control_ref[3].get("role") if control_ref else None,started=invocation["started_at"])
