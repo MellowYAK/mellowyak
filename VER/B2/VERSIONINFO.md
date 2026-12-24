@@ -1548,4 +1548,4 @@ Files: worker.py, runtime_yak.py.
 - A text that only lost a mark, such as Selected, is no longer reported as new.
 - When the work went on in another program after a page or window was opened, that window needs proof from any time in the task, not from the final evidence.
 
-Physical verification pending.
+Physical verification on alpha.320, normal mode, requests sent directly, with qwen3.7-flash as the model, tracks counted in the program itself: two tracks passed (3 to 5, 57.9 s), look up how it is done and add three more passed (5 to 8, 195.9 s, 22 model calls), one track passed (8 to 9, 34.7 s, a stereo track because no kind was named). The three-track task looked the way up with the built-in web search and opened no browser, although a search in Google was requested. Most of its time went before the first command: the model used names of controls that do not exist and lost the window several times. Not seen at work: the second try for a cut answer (alpha.319), and the rule for a page opened for reading (alpha.320). Quiet mode and the other programs were not repeated on this version.
