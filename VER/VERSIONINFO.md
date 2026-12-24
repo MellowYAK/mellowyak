@@ -2179,3 +2179,13 @@ Source base: alpha.284. File: runtime_yak.py.
 - A control reference written with a stray sign around it is recognised when it is exactly one that was listed. This refused the first drag of the second run.
 
 Physical verification pending.
+
+## Alpha.286 closing tabs in quiet mode
+
+Physical results of alpha.285. Normal mode, all eight requests completed: a folder opened in 4.6 s, a file dragged into another folder with the mouse in 16.4 s by the listed controls and read from the disk, the window closed in 4.6 s; a page opened in a new window in 1.7 s, two more in new tabs in 2.3 s each, two of three tabs closed in one action in 12.7 s, and the window closed in 4.6 s. Quiet mode, pointer never moved: a page opened in 2.8 s, a form was filled in and saved in 28.0 s, a page opened in a new tab in 3.0 s, and the window closed in 5.7 s. Closing one tab failed: the action needed the window in front; the tab was closed by another way, but the task was stopped after 60 s. Calculator opened in 2.9 s, gave 125 times 48 by its keys in 37.3 s and closed in 1.7 s.
+
+Source base: alpha.285. File: runtime_yak.py.
+
+- In quiet mode a tab is closed by its own button through accessibility, without keys and without its window in front, and its absence is confirmed.
+
+Physical verification pending.

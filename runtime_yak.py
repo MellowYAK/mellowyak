@@ -10670,19 +10670,38 @@ def close_tabs(req,binding,refs):
         if not record or record[3]["role"]!="TabItem" or record[1]!=binding:
             raise NativeActionRejected("identity_mismatch")
         plan.append((record[0],str(record[3]["label"])[:100]))
-    _,key,send=native_input_executor()
+    quiet=quiet_mode(req)
+    _,key,send=(None,None,None) if quiet else native_input_executor()
+    def own_button(item):
+        """The one button inside a tab closes it. With several, such as one for its sound, nothing is guessed."""
+        buttons=[b for b in item.descendants(control_type="Button") if b.element_info.element.CurrentIsEnabled]
+        return buttons[0] if len(buttons)==1 else None
     closed=[]
     reason=None
     for item,label in plan:
         check_cancellation()
         try:
-            host.check_identity(binding)
+            host.check_identity(binding,allow_hidden=quiet)
             rid=tuple(item.element_info.element.GetRuntimeId())
             current=present()
             if rid not in current:reason="tab_not_found"
             elif len(current)<2:reason="last_tab_use_window_close"
-            elif win32gui.GetForegroundWindow()!=binding[0]:reason="window_not_in_front"
+            elif not quiet and win32gui.GetForegroundWindow()!=binding[0]:reason="window_not_in_front"
             if reason:break
+            if quiet:
+                # Without keys and without the window in front: the tab's own button. Many programs show it only on the tab in use.
+                button=own_button(item)
+                if not button:
+                    item.iface_selection_item.Select();time.sleep(.3);button=own_button(item)
+                if not button:
+                    reason="tab_close_button_not_found";break
+                native_invocation("accessibility",button.iface_invoke.Invoke)
+                for _ in range(20):
+                    time.sleep(.1)
+                    if rid not in present():break
+                else:
+                    reason="tab_still_open";break
+                closed.append(label);continue
             item.iface_selection_item.Select()
             for _ in range(10):
                 if item.iface_selection_item.CurrentIsSelected:break
