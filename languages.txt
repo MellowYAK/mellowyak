@@ -146,6 +146,8 @@ he.instant.opened|{0} פתוח ונמצא מקדימה.|{0} פתוח ונמצא 
 he.instant.opened_message|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?
 he.instant.no_window|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?
 he.instant.opened_quietly|{0} פתוח. החלון שלך נשאר מקדימה.|{0} פתוח. החלון שלך נשאר מקדימה.
+he.instant.renamed|השם של {0} הוא עכשיו {1}.|השם של {0} הוא עכשיו {1}.
+he.instant.moved|{0} נמצא עכשיו בתיקייה {1}.|{0} נמצא עכשיו בתיקייה {1}.
 he.instant.unchanged|שלחתי "{0}", אבל לא נראה שינוי על המסך.|שלחתי "{0}", אבל לא נראה שינוי על המסך.
 he.instant.unknown|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.
 he.agent.closure_process_exited|החלון נסגר, והתוכנה כבר לא פועלת.|החלון נסגר, והתוכנה כבר לא פועלת.
@@ -159,6 +161,8 @@ instant.opened|{0} is open and in front.|{0} открыт и находится 
 instant.opened_message|{0} is open. A message in it is waiting for your choice: {1}. Tell me what to do with it.|{0} открыт. В нём ожидает вашего выбора сообщение: {1}. Скажите, что с ним сделать.
 instant.no_window|{0} is already running, but it shows no window, and starting it again did not help. I can end it and open it again. Unsaved work in it could be lost. Should I do that?|{0} уже запущен, но не показывает окно, и повторный запуск не помог. Я могу завершить его и открыть снова. Несохранённая работа в нём может быть потеряна. Сделать это?
 instant.opened_quietly|{0} is open. Your own window stayed in front.|{0} открыт. Ваше окно осталось впереди.
+instant.renamed|{0} is now named {1}.|{0} теперь называется {1}.
+instant.moved|{0} is now in the folder {1}.|{0} теперь в папке {1}.
 instant.unchanged|I sent "{0}", but nothing visible changed on the screen.|Я отправил «{0}», но на экране ничего видимо не изменилось.
 instant.unknown|I started "{0}" but could not confirm the result. Please check the screen before trying again.|Я начал «{0}», но не смог подтвердить результат. Проверьте экран перед повтором.
 desktop.fast_moved|The pointer reached the requested position.|Указатель достиг заданного положения.

@@ -2363,3 +2363,15 @@ Files: runtime_yak.py, worker.py.
 - The report after closing windows uses plain words, without handles or process numbers.
 
 Physical verification pending. The full regression list must run on this version, normal and quiet.
+
+## Alpha.301 direct file work and quicker menus
+
+Evidence: physical runs of alpha.298 and alpha.299. Renaming a file in the shown folder took 12 to 70 seconds, dragging a file 37 seconds and one menu command in an audio editor 67 to 70 seconds. Most of the time went into model steps and into looking for proof after the work was done.
+
+Files: runtime_yak.py, languages.txt.
+
+- Renaming a file, moving it into a folder and dragging it there are carried out directly when both names are clear in the folder on the screen. Anything unclear goes to the model as before. Existing files are never replaced. The result is checked on the disk.
+- Standard menus are read and used without opening them in the normal mode too, not only in quiet mode. Purely physical mode still opens them.
+- After a menu command the result says which texts and menu entries changed in the program, so that no further search for proof is needed.
+
+Physical verification pending.

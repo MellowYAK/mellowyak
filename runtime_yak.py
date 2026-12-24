@@ -1020,6 +1020,45 @@ INSTANT_ADDRESS=(
     r"(?:открой|зайди на)(?P<same> в новой вкладке(?: в (?:том же|этом) окне)?)(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)(?P<app>)(?P<new>)",
     r"(?:открой|зайди на)(?: в (?!новом )(?P<app>[\w ]{2,20}?))?(?P<new> в новом окне)?(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)")
 
+# "Rename A to B", "move A into the folder B" and "drag A into B". Both names are compared with the folder on the screen before anything is done.
+INSTANT_FILE_WORK=(
+    ("rename",r"rename(?: the)?(?: (?:file|folder))? (?P<a>.+?) to (?P<b>.+)"),
+    ("rename",r"(?:ת?שנה|לשנות)(?: לי)?(?: את)? ה?שם(?: של)?(?: ה?(?:קובץ|תיקייה|תיקיה))? (?P<a>.+?) ל-? ?(?P<b>.+)"),
+    ("rename",r"переименуй(?: (?:файл|папку))? (?P<a>.+?) в (?P<b>.+)"),
+    ("move",r"move(?: the)?(?: file)? (?P<a>.+?) (?:in)?to(?: the)?(?: folder)? (?P<b>.+?)(?: folder)?"),
+    ("move",r"(?:ת?עביר|העבר|להעביר|תזיז|הזז)(?: לי)?(?: את)?(?: הקובץ)? (?P<a>.+?) (?:ל|אל ה|לתוך ה)(?:תיקייה|תיקיה|תיקיית) (?P<b>.+)"),
+    ("move",r"перемести(?: файл)? (?P<a>.+?) в(?: папку)? (?P<b>.+)"),
+    ("drag",r"drag(?: the)?(?: file)? (?P<a>.+?) (?:into|onto|to)(?: the)?(?: folder)? (?P<b>.+?)(?: folder)?(?: with the mouse)?"),
+    ("drag",r"(?:ת?גרור|לגרור)(?: לי)?(?: עם העכבר| בעכבר)?(?: את)?(?: הקובץ)? (?P<a>.+?) (?:ל|אל ה|לתוך ה|על ה)(?:תיקייה|תיקיה|תיקיית) (?P<b>.+)"),
+    ("drag",r"перетащи(?: мышью)?(?: файл)? (?P<a>.+?) (?:в|на)(?: папку)? (?P<b>.+)"))
+
+def named_entry(entries,name,folders=None):
+    """The one entry of a folder that has this name, with or without its ending, or None."""
+    name=name.strip().strip("\"'").casefold()
+    rows=[n for n,(is_folder,_) in entries.items() if folders is None or is_folder==folders]
+    exact=[n for n in rows if n.casefold()==name];stem=exact or [n for n in rows if Path(n).stem.casefold()==name]
+    return stem[0] if len(stem)==1 else None
+
+def file_work_plan(plan,folder):
+    """The exact source and destination of a rename or move inside the shown folder, or None when anything about it is unclear."""
+    import re
+    entries=folder_entries(folder);name=named_entry(entries,plan["a"])
+    if not name:return None
+    if plan["work"]!="rename":
+        into=named_entry(entries,plan["b"],True)
+        if not into or into==name:return None
+        path=Path(folder)/into/name
+    else:
+        raw=plan["b"].strip();new=raw.strip("\"'")
+        # Several words can be more than a name, unless they are quoted or the old name has several words too.
+        if len(new.split())>1 and new==raw and len(name.split())<2:return None
+        if not new or re.search(r'[\\/:*?"<>|]',new) or new.endswith((".", " ")) or re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?",new):return None
+        # The ending of a file stays when the new name has none.
+        if not entries[name][0] and Path(name).suffix and not Path(new).suffix:new+=Path(name).suffix
+        if new.casefold() in {n.casefold() for n in entries}:return None
+        into=new;path=Path(folder)/new
+    return None if path.exists() else dict(source=Path(folder)/name,target=path,name=name,into=into)
+
 # Files that a program shows. Anything that runs by itself is not among them.
 PLAIN_FILES=set(".txt .md .log .csv .json .xml .pdf .doc .docx .odt .rtf .xls .xlsx .ods .ppt .pptx .odp .jpg .jpeg .png .gif .bmp .webp .tif .tiff .heic .mp3 .wav .ogg .flac .m4a .mp4 .mkv .avi .mov .wmv .webm .zip .rar .7z .epub .srt".split())
 
@@ -1038,6 +1077,13 @@ def instant_parse(goal):
                 named=(found["app"] or "").strip();known={k:v for words in INSTANT_WORDS.values() for k,v in words["apps"].items()}
                 return dict(kind="address",url=found["url"],app=known.get(named.casefold(),named) or "default",new=bool(found["new"]),same=bool(found.groupdict().get("same")))
         return None
+    bare=said
+    for word in sorted((w for words in INSTANT_WORDS.values() for w in words["polite"]),key=len,reverse=True):
+        if bare.casefold().startswith(word+" "):bare=bare[len(word):].strip()
+        if bare.casefold().endswith(" "+word):bare=bare[:-len(word)].strip()
+    for work,pattern in INSTANT_FILE_WORK:
+        found=re.fullmatch(pattern,bare,flags=re.I)
+        if found:return dict(kind="file_work",work=work,a=found["a"],b=found["b"])
     for words in INSTANT_WORDS.values():
         whole=said
         for word in words["polite"]:
@@ -1164,6 +1210,27 @@ def instant_command(source,emit,read):
                 give_front_back(handle_before,req)
                 emit("answer",tr("instant.opened_quietly",plan["path"].name or str(plan["path"])));return True
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
+        if kind=="file_work":
+            used=program_in_use(req) or {};folder=used.get("folder");work=file_work_plan(plan,folder) if folder else None
+            if not work or desktop_mode(req)==2 and plan["work"]!="drag":return False
+            mark("look")
+            if plan["work"]=="drag" and not quiet_mode(req):
+                target=bind_observation_window(host.window_identity(used["window_handle"]),req);req["_in_use_window"]=used["window_handle"]
+                seen=call("surface_observe",target=target)
+                listed=call("control_list",target=target,query=Path(work["name"]).stem+"|"+work["into"]);rows=[r for r in listed.get("items",[]) if r["role"]=="ListItem"]
+                item=[r for r in rows if r["label"].casefold() in (work["name"].casefold(),Path(work["name"]).stem.casefold())];onto=[r for r in rows if r["label"].casefold()==work["into"].casefold()]
+                if len(item)!=1 or len(onto)!=1:return False
+                call("surface_input",target=target,frame=seen["frame"],operation="drag",item=item[0]["ref"],onto=onto[0]["ref"]);sent=True
+            else:
+                sent=True;call("file_move",path=str(work["source"]),destination=str(work["target"]))
+            mark("sent");until=time.monotonic()+4;good=False
+            while not good and time.monotonic()<until:
+                check_cancellation();good=work["target"].exists() and not work["source"].exists()
+                if not good:time.sleep(.05)
+            mark("response");diagnostic("instant_command",kind=plan["work"],verified=good,**times)
+            if not good:emit("answer",tr("instant.unchanged",source["goal"]))
+            else:emit("answer",tr("instant.renamed" if plan["work"]=="rename" else "instant.moved",work["name"],work["into"]))
+            return True
         if kind=="file":
             used=program_in_use(req) or {};folder=used.get("folder")
             # Programs and scripts are left to the usual way, where starting them is decided.
@@ -4349,7 +4416,7 @@ def prepare_control_operation(args,req):
     if el.CurrentIsPassword:raise PermissionError("Protected control")
     if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
-    if quiet_mode(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and args.get("text"):return # An entry of a closed menu needs no control action.
+    if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and args.get("text"):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
     rect=item.rectangle()
@@ -11395,7 +11462,7 @@ def ui_action(key,a,req):
                   and (row.get("parent") or {}).get("automationId")!="TitleBar"]
             # Tabs come first in any program, so switching or closing one needs no further page.
             # In quiet mode the menu bar is the main way to a function, so it does not wait for a later page either.
-            quiet=quiet_mode(req)
+            quiet=closed_menus(req)
             rows.sort(key=lambda row:0 if row["role"]=="TabItem" else 1 if quiet and row["role"]=="MenuItem" and (row.get("parent") or {}).get("role")=="MenuBar" else 2)
         if a.get("_surface_rect"):
             l,t,r,b=a["_surface_rect"]
@@ -11660,7 +11727,7 @@ def ui_action(key,a,req):
         return set_fields(req,binding,fields,values)
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
-    elif op=="expand" and role=="MenuItem" and quiet_mode(req) and ref not in req.setdefault("_menus_read",set()) and (closed_menu:=read_closed_menu(binding[0],row["label"])):
+    elif op=="expand" and role=="MenuItem" and closed_menus(req) and ref not in req.setdefault("_menus_read",set()) and (closed_menu:=read_closed_menu(binding[0],row["label"])):
         # Opening a menu brings the program in front of the person's own window. Its entries can be read without that.
         req["_menus_read"].add(ref)
         return dict(verified=True,expanded=False,menu_name=row["label"][:80],menu_entries=closed_menu,
@@ -16353,6 +16420,10 @@ def program_windows(hwnd):
     win32gui.EnumWindows(add,None)
     return found
 
+def closed_menus(req):
+    """Reading a standard menu and choosing its entry without opening it is faster in every mode. Only purely physical work opens it."""
+    return desktop_mode(req)!=2
+
 def read_closed_menu(hwnd,label,identifiers=False):
     """The entries of a standard Windows menu, read from the window while the menu stays closed. None when the program draws its own menus.
 
@@ -16371,6 +16442,7 @@ def read_closed_menu(hwnd,label,identifiers=False):
     def plain(value):return " ".join(str(value).replace("&","").split("\t")[0].split()).casefold()
     bar=u.GetMenu(hwnd)
     if not bar:return None
+    if label is None:return [text(bar,i) for i in range(min(60,max(0,u.GetMenuItemCount(bar))))]
     for index in range(min(60,max(0,u.GetMenuItemCount(bar)))):
         if not plain(label) or plain(text(bar,index))!=plain(label):continue
         menu=u.GetSubMenu(bar,index)
@@ -16393,6 +16465,11 @@ def read_closed_menu(hwnd,label,identifiers=False):
         return entries or None
     return None
 
+def standard_menu_texts(hwnd):
+    """All entries of the first menus of a window. A program often names here what was done last, for example what can be undone."""
+    try:return {" > ".join([bar]+r["path"]) for bar in [b for b in read_closed_menu(hwnd,None) or [] if b][:4] for r in read_closed_menu(hwnd,bar,True) or []}
+    except Exception:check_cancellation();return set()
+
 def choose_in_closed_menu(hwnd,label,wanted,req):
     """Carry out one entry of a standard menu in the background, exactly as the menu itself would report it to the program."""
     import win32gui,re
@@ -16408,7 +16485,7 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
     if done.get(key)=="done":
         done[key]="asked_again";diagnostic("menu_command_guard")
         raise NativeActionRejected("menu_command_already_done")
-    before=program_windows(hwnd)
+    before=program_windows(hwnd);menus=standard_menu_texts(hwnd);labels=set(str(visible_labels(hwnd,6000,.8) or "").splitlines())
     done[key]="done"
     native_invocation("accessibility",win32gui.PostMessage,hwnd,0x111,fits[0]["command"],0)
     until=time.monotonic()+1.5;opened=set()
@@ -16417,13 +16494,25 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
         if opened:break
         time.sleep(.05)
     diagnostic("closed_menu_command",opened=len(opened))
+    appeared={}
+    if not opened and win32gui.IsWindow(hwnd):
+        until=time.monotonic()+1
+        while True:
+            check_cancellation()
+            entries=sorted(standard_menu_texts(hwnd)-menus)[:6];texts=[x for x in str(visible_labels(hwnd,6000,.8) or "").splitlines() if x not in labels][:12]
+            if entries or texts or time.monotonic()>=until:break
+            time.sleep(.1)
+        if entries:appeared["menu_entries_changed"]=entries
+        if texts:appeared["texts_appeared"]=texts
+        if appeared:appeared["effect_note"]="This is what changed in the program right after the command. If it shows what the person asked for, answer now; do not look for further proof."
+        diagnostic("menu_command_appeared",entries=len(entries),texts=len(texts))
     shown=[w for w in opened if win32gui.IsWindow(w) and win32gui.GetWindowText(w).strip()]
     titles=[win32gui.GetWindowText(w).strip()[:120] for w in shown];follow={}
     if len(shown)==1:
         import __main__ as host
         try:follow=dict(observation_target=bind_observation_window(host.window_identity(shown[0]),req))
         except (host.DesktopUnavailable,OSError,ValueError):pass
-    return dict(**follow,dispatched=True,verified=False,requires_inspection=True,status="menu_command_sent",chosen=fits[0]["label"],**({"opened_windows":titles} if titles else {}))
+    return dict(**follow,dispatched=True,verified=False,requires_inspection=True,status="menu_command_sent",chosen=fits[0]["label"],**appeared,**({"opened_windows":titles} if titles else {}))
 
 def menu_in_window(windows):
     """Name and entries of a menu that opened as a window of its own, read as text. A picture of a menu is slower and easier to misread."""
