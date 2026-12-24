@@ -3982,6 +3982,18 @@ def operation_authorization_hashes(name,args,req=None):
     return (digest,) if digest==legacy else (digest,legacy)
 
 
+def bring_into_view(record,binding):
+    """A control that is further down in its window is scrolled into the visible part by its own accessibility function."""
+    import win32gui
+    item,row=record[0],record[3];box=row.get("bounds_screen");l,t,r,b=win32gui.GetWindowRect(binding[0])
+    try:
+        if not item.element_info.element.CurrentIsOffscreen and box and l<=box[0] and t<=box[1] and box[2]<=r and box[3]<=b:return
+        item.iface_scroll_item.ScrollIntoView() # Changes nothing but the visible part.
+        time.sleep(.25);rect=item.rectangle()
+        row["bounds_screen"]=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
+        diagnostic("control_brought_into_view",role=row.get("role"))
+    except Exception:check_cancellation()
+
 def refresh_control_execution_frame(args,req):
     """Refresh execution evidence for the same authorized control, when required."""
     import __main__ as host,win32gui
@@ -3996,21 +4008,24 @@ def refresh_control_execution_frame(args,req):
     needs_frame=(req.get("directVisualProfile") is True or restored is not None or bool(args.get("frame")))
     fresh=bool(frame and frame.get("binding")==binding and time.monotonic()-frame["captured_at"]<=120
                and (restored is None or frame["captured_at"]>=restored)
-               and (req.get("directVisualProfile") is not True or args["ref"] in frame.get("control_refs",set()))
+               and (req.get("directVisualProfile") is not True or {args["ref"],*map(str,args.get("refs") or [])}<=set(frame.get("control_refs",())))
                and (not frame.get("focus") or observe_focus(binding,req)==frame["focus"]))
     if not needs_frame or fresh:return args
     original=operation_authorization_hash("yak.control_action",args,req)
     if original is None:raise NativeActionRejected("identity_mismatch")
-    info,captured_binding=surface(dict(target=args["target"]),req,True)
-    if captured_binding!=binding:raise NativeActionRejected("identity_mismatch")
     record=(req.get("_uia_control_refs") or {}).get(args["ref"])
     if not record:raise NativeActionRejected("identity_mismatch")
+    bring_into_view(record,binding)
+    info,captured_binding=surface(dict(target=args["target"]),req,True)
+    if captured_binding!=binding:raise NativeActionRejected("identity_mismatch")
     bounds=record[3].get("bounds_screen")
     l,t,r,b=info["rect"]
     if not bounds or not (l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b):
         raise NativeExecutionError("frame_changed","input_prepare")
     observed=req["_surface_observations"][info["frame"]]
-    observed["control_refs"]={args["ref"]}
+    # A call for several controls of this window names them all. Each one is checked again right before it is used.
+    known=req.get("_uia_control_refs") or {}
+    observed["control_refs"]={args["ref"]}|{ref for ref in args.get("refs") or [] if isinstance(ref,str) and ref in known and known[ref][2]==binding}
     updated=dict(args,frame=info["frame"])
     if operation_authorization_hash("yak.control_action",updated,req)!=original:
         raise NativeActionRejected("identity_mismatch")
@@ -5610,7 +5625,7 @@ NATIVE={
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
- "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
+ "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
  "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
@@ -10730,7 +10745,9 @@ def ui_action(key,a,req):
         # Put actionable controls and documents before structural UIA nodes.
         query=a.get("query","").strip().casefold()
         if query:
-            def named(row):return any(query in str(row.get(field,"")).casefold() for field in ("label","automationId","role"))
+            # Several names at once: One|Two|Plus.
+            words=[w.strip() for w in query.split("|") if w.strip()] or [query]
+            def named(row):return any(w in str(row.get(field,"")).casefold() for w in words for field in ("label","automationId","role"))
             further=False
             if not any(named(row) for row in rows) and not a.get("scope"):
                 # Not on the visible part. A page often continues further down.
@@ -10793,6 +10810,8 @@ def ui_action(key,a,req):
             result["tabs_hint"]="To close several tabs, make one control_action close call with the first tab in ref and all the other tabs to close in refs."
         if sum("set" in r["actions"] for r in rows[start:end])>1:
             result["fields_hint"]="To fill in or choose several of these fields, make one control_action set call with all their refs in refs and their values, in the same order, in values."
+        if sum(r["role"]=="Button" and "invoke" in r["actions"] for r in rows[start:end])>4:
+            result["buttons_hint"]="To press several buttons of this window in an order that is already known, find them with one query, such as One|Two|Plus, and make one control_action invoke call with all their refs in refs, in that order."
         if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
             # Date and time parts expose no fill action, but accept typed digits like a person would enter them.
             result["input_hint"]="A Spinner without actions is one part of a date or time field. Do not open its picker. Use surface_observe, click the first part with surface_input, type its two digits with operation text, then observe: focus may already have moved to the next part. Type the next part the same way and check the shown value."

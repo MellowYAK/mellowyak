@@ -1051,3 +1051,15 @@ Source base: alpha.277. Files: runtime_yak.py, worker.py.
 - Reading tools that fail, and an address that is refused before anything is sent, no longer end the task or leave an uncertain result.
 
 Physical verification pending.
+
+## Alpha.279 several controls at once in every mode
+
+Physical results of alpha.278 in quiet mode; the pointer never moved and the window of the person came back to the front each time: a page opened in a new Edge window in 27.6 s while Edge was running, scrolled in 1.2 s, scrolled a little more in 1.2 s, the lines shown were named in 3.0 s, and the window closed in 4.6 s; a folder opened in 3.5 s, a file was moved to another folder in 11.0 s, checked on disk, and the folder closed in 4.6 s. In normal mode Calculator worked out 125 times 48 in 53.7 s, one button at a time, and filling several fields at once was refused before it was sent.
+
+Source base: alpha.278. File: runtime_yak.py.
+
+- An action on several controls is accepted when they were read on different pages of the list.
+- One search can name several controls, and the list says that several buttons can be pressed in one action.
+- A control below the visible part is scrolled into view by its own accessibility function before it is used.
+
+Physical verification pending.
