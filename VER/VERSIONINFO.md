@@ -2566,3 +2566,13 @@ Files: worker.py.
 - When the whole request was to close one window, and that same window is gone and its program has ended, the answer is accepted without another question to the model. Every other case is judged as before.
 
 Physical verification on alpha.317, normal mode, requests sent directly: 14 of 15 passed (Paint twice, Calculator, Audacity). Closing Paint without saving took 18.8 s and 16.5 s, against 24.0 s on alpha.316. Drawing the line took 143.8 s and 40.0 s, against 25.2 s: some drags drew nothing and some were stopped because the frame had changed; the cause is not proven. Adding an Audacity track failed: the track was added and its effect was reported, but the task went on looking, turned to the welcome window and ended as blocked. The new code runs only for close requests, so it did not take part in either. Next: end a task when the reported effect of a menu command already shows what was asked. Quiet mode was not tested on this version.
+
+## Alpha.318 A menu command whose effect shows the result ends the task
+
+Evidence from alpha.317: a menu command added the requested track and the program itself reported it at once, but the model went on looking for 40 s, turned to another window and the task ended as blocked.
+
+Files: worker.py.
+
+- When a menu command made new texts appear and opened no window, one short question decides whether that effect already is the entire request. If so, the task ends with that answer. If anything is missing or unclear, the task goes on as before.
+
+Physical verification pending.
