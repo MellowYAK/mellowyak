@@ -4017,6 +4017,7 @@ def run_tools(req,choice):
     inventory_replans=0
     modal_seen=set()
     cached_replans=0
+    looks={};repeated_looks=0
     # The model-time budget remains authoritative. A larger dispatch ceiling
     # allows legitimate multi-step work and its observations to finish.
     max_steps=80
@@ -5101,6 +5102,20 @@ def run_tools(req,choice):
             obs["window_query"]=("reference" if call["arguments"].get("ref") else "foreground" if target=="foreground"
                                  else "bound" if str(target).startswith("window:") else "named")
         obs["elapsed_ms"]=int((time.monotonic()-started)*1000)
+        # Looking again and again without acting never ends by itself. Only a look that shows the same as before counts.
+        if not rt.is_observation(name):
+            looks.clear();repeated_looks=0;packet.pop("repeated_looks",None)
+        elif not automatic_check:
+            plain=lambda value:re.sub(r"\b(?:[0-9a-f]{24}|[0-9a-f]{32})\b","#",str(value)) # Fresh references differ each time; a frame or state differs only when the screen did.
+            same=(name,hashlib.sha256((plain(json.dumps(call["arguments"],sort_keys=True))+plain(result)).encode("utf-8","replace")).hexdigest())
+            looks[same]=looks.get(same,0)+1
+            if looks[same]>1:
+                repeated_looks+=1
+                if repeated_looks>=4:packet["repeated_looks"]="Several looks showed exactly the same as before. Do not look there again. Act in a different way, or finish now and tell the user plainly what is on the screen, what is missing and what they can decide."
+                if repeated_looks>=9:
+                    rt.diagnostic("repeated_looks_guard",tool=name,count=repeated_looks)
+                    stopped(req,closure_checks,observations)
+                    return
         if not failed and name=="yak.browser_open":
             req["_browser_open_url"]=call["arguments"].get("url")
         if not failed and name=="yak.browser_scroll":

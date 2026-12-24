@@ -952,6 +952,8 @@ def instant_command(source,emit,read):
                 emit("answer",tr("instant.opened_message",plan["name"],message));return True
             if quiet_mode(req) and result.get("window_identified") is True:
                 emit("answer",tr("instant.opened_quietly",plan["name"]));return True
+            if result.get("identity_status")=="running_without_window":
+                emit("answer",tr("instant.no_window",plan["name"]),reason="clarification");return True
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close":
@@ -8860,6 +8862,30 @@ def post_close_evidence(binding,record,req=None,observed_absent=None):
     return evidence
 
 
+def windowless_instances(executable,started_pid):
+    """Older processes of this program that show no window, when the process just started has already ended by itself."""
+    import psutil,win32gui,win32process
+    try:
+        if psutil.Process(started_pid).status()!=psutil.STATUS_ZOMBIE:return []
+    except psutil.NoSuchProcess:pass
+    except psutil.Error:return []
+    shown=set()
+    def collect(h,_):
+        try:
+            if window_visible_on_desktop(h):shown.add(win32process.GetWindowThreadProcessId(h)[1])
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    rows=[]
+    for p in psutil.process_iter(["pid","name"]):
+        try:
+            if (p.info["name"] or "").casefold()!=executable.name.casefold() or p.pid==started_pid:continue
+            if Path(p.exe()).resolve()!=executable.resolve():continue
+            if p.pid in shown:return [] # The program has a window, so this is not a program without one.
+            rows.append(identity(p.pid))
+        except (psutil.Error,OSError):continue
+    return rows
+
 def closing_expected(req,binding):
     """Whether the end of this program is still awaited: its exit was requested, or none of its windows is left."""
     if binding[1][0] in (req or {}).get("_exit_requested",()) or binding[0] in (req or {}).get("_exit_windows",{}):return True
@@ -11798,6 +11824,11 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             if launch.get("protected"):
                 info.update(identity_status="open_not_controllable",windows=protected_windows(child_pid),
                     instruction="The program is open and its window is shown, but it runs with higher privileges, so Windows does not let Yak control it. Do not use window_bind. Call process_list once with pid "+str(child_pid)+"; its visible_windows value confirms that the window is open. Then report completion citing that observation, and tell the user that Yak can control or close this program only when Yak is started as administrator.")
+            hidden=windowless_instances(executable,child_pid) if executable and not selected and not launch.get("protected") else []
+            if hidden:
+                diagnostic("program_without_window",count=len(hidden))
+                info.update(identity_status="running_without_window",running=hidden[:4],
+                    instruction="This program was already running but shows no window, and the new start ended by itself. Searching for its window or opening it again does not help. Finish now: tell the user this and ask whether to end the running program and open it again; unsaved work in it could be lost. Only after the user agrees, end exactly the processes in running and open the program once more.")
             if selected:
                 hwnd,pid,binding=selected
                 host.check_identity(binding)

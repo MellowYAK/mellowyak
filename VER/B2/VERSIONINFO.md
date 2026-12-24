@@ -858,3 +858,14 @@ Source base: alpha.261. Files: worker.py, runtime_yak.py.
 - Quiet mode also names a message that waits in a program that was just opened.
 
 Physical verification pending.
+
+## Alpha.263 a program that runs without a window
+
+Physical results of alpha.262: the test was blocked. A copy of Audacity left from the test before was still running without a window, and every new start ended by itself. Yak searched for the window with 80 model calls in 164 s and did not say what was wrong. WinRAR opened in 3.0 s and its settings in 12.0 s with 4 calls. The shorter closing of a message is not shown yet: the time limit ended the run in that request.
+
+Source base: alpha.262. Files: worker.py, runtime_yak.py, languages.txt.
+
+- When a program is already running without a window and a new start ends by itself, Yak says so and asks whether to end it and open it again, because unsaved work could be lost.
+- Looks that show exactly the same as before are counted. After four, the model is told to act differently or to finish; after nine, the task ends. An action starts the count again.
+
+Physical verification pending.

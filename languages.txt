@@ -144,6 +144,7 @@ window.not_presented|I could not confirm that the application window is visible 
 instant.done|Done: {0}|Готово: {0}
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
 instant.opened_message|{0} is open. A message in it is waiting for your choice: {1}. Tell me what to do with it.|{0} открыт. В нём ожидает вашего выбора сообщение: {1}. Скажите, что с ним сделать.
+instant.no_window|{0} is already running, but it shows no window, and starting it again did not help. I can end it and open it again. Unsaved work in it could be lost. Should I do that?|{0} уже запущен, но не показывает окно, и повторный запуск не помог. Я могу завершить его и открыть снова. Несохранённая работа в нём может быть потеряна. Сделать это?
 instant.opened_quietly|{0} is open. Your own window stayed in front.|{0} открыт. Ваше окно осталось впереди.
 instant.unchanged|I sent "{0}", but nothing visible changed on the screen.|Я отправил «{0}», но на экране ничего видимо не изменилось.
 instant.unknown|I started "{0}" but could not confirm the result. Please check the screen before trying again.|Я начал «{0}», но не смог подтвердить результат. Проверьте экран перед повтором.
