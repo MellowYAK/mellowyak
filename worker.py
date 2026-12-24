@@ -5644,6 +5644,8 @@ def run_tools(req,choice):
             answered=(req.get("_native_receipt") or {}) if name in ("yak.control_action","yak.surface_input","yak.desktop_click") else {}
             front=(front_after_message(req) if not hidden_pid and rt.visual_context_enabled(req) and
                    (answered.get("target_destroyed") is True or answered.get("status")=="window_hidden_after_input") else None)
+            opened=answered.get("came_to_front")
+            if isinstance(opened,dict) and not hidden_pid and not front and rt.visual_context_enabled(req):front=opened.get("target")
             if front:
                 check=("yak.surface_observe",{"target":front})
             elif hidden_pid:

@@ -2280,3 +2280,12 @@ Source base: alpha.293. Files: runtime_yak.py, worker.py, Chat.cs, languages.txt
 - After a verdict the person can add details: what exactly, whether it is about the request, the last action or the whole chat, own words, and up to five pictures. They stay on this computer (table task_feedback and the local Feedback folder). A part, or only the last action, does not count against the whole way.
 
 Physical verification pending: this task, the feedback form, and the whole fixed list, normal and quiet, on this one version.
+
+## Alpha.295 a program that shows itself in another window counts as opened
+
+Source base: alpha.294. Files: runtime_yak.py, worker.py.
+
+- When an opened program shows itself in a window of another program, that window is the result of the launch: it is looked at once, automatically, and counts as proof for the end of the task. Before, the completion check waited for a window of the program itself and could only end as not completed.
+- The next request, such as closing it, works on that window and not on the file window it was opened from.
+
+Published as source only: not built, not installed and not tested on the screen, because the owner is using the computer. Physical verification of alpha.294 and alpha.295 is pending.

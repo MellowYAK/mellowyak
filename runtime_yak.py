@@ -667,7 +667,9 @@ def note_program(req,obs):
     """Remember which program this task works in, from the window that the tool result names."""
     try:
         data=json.loads(obs["result"])
-        handle=next(data[k] for k in ("hwnd","window_handle") if type(data.get(k)) is int)
+        # What came to the front after opening something is worked on next, not the place it was opened from.
+        opened=data.get("came_to_front")
+        handle=opened["window_handle"] if isinstance(opened,dict) else next(data[k] for k in ("hwnd","window_handle") if type(data.get(k)) is int)
         import win32gui,win32process
         if win32gui.IsWindow(handle):
             name=program_key(handle,win32process.GetWindowThreadProcessId(handle)[1])[0]
@@ -12841,7 +12843,16 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             if launch.get("protected"):
                 info.update(identity_status="open_not_controllable",windows=protected_windows(child_pid),
                     instruction="The program is open and its window is shown, but it runs with higher privileges, so Windows does not let Yak control it. Do not use window_bind. Call process_list once with pid "+str(child_pid)+"; its visible_windows value confirms that the window is open. Then report completion citing that observation, and tell the user that Yak can control or close this program only when Yak is started as administrator.")
-            if shown_instead and not selected:info.update(shown_instead,identity_status="shown_in_another_program")
+            if shown_instead and not selected:
+                shown_there=shown_instead["came_to_front"]["window_handle"]
+                info.update(shown_instead,identity_status="shown_in_another_program")
+                # That window is what this launch opened, so later looks at it count as proof.
+                try:
+                    binding=host.window_identity(shown_there);owner=identity(binding[1][0])
+                    launch.update(binding=binding,created=shown_there not in before,before=before)
+                    info.update(hwnd=shown_there,window_pid=binding[1][0],started_us=owner["started_us"],window_title=win32gui.GetWindowText(shown_there)[:200],
+                                observation_target=shown_instead["came_to_front"]["target"],foreground=True)
+                except (host.DesktopUnavailable,OSError):check_cancellation()
             hidden=windowless_instances(executable,child_pid) if executable and not selected and not shown_instead and not launch.get("protected") else []
             if hidden:
                 diagnostic("program_without_window",count=len(hidden))
