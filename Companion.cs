@@ -490,7 +490,7 @@ sealed partial class Yak : Window {
         input.AcceptsReturn=true;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=0;
         input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;input.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
         input.BorderThickness=new Thickness(0);input.Padding=new Thickness(5,4,5,4);input.FontSize=15;
-        input.ToolTip=L("compose.hint");
+        input.ToolTip=L("compose.hint");System.Windows.Automation.AutomationProperties.SetName(input,L("compose.name"));
         input.TextChanged+=delegate {
             if(input.Text.Length==0){manualDirection=false;lookedEarly=false;}
             else EarlyLook();

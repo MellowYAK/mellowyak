@@ -7215,6 +7215,24 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=observation,requires_inspection=True)
 
+def click_through_above(first,element,point):
+    """Whether only a window that lets clicks pass, such as the ring around Yak's pointer, lies between this point and the control's own window."""
+    import win32gui
+    from pywinauto.uia_defines import IUIA
+    walker=IUIA().iuia.ControlViewWalker
+    def root(e):
+        for _ in range(12):
+            if not e:return 0
+            if e.CurrentNativeWindowHandle:return win32gui.GetAncestor(e.CurrentNativeWindowHandle,2)
+            e=walker.GetParentElement(e)
+        return 0
+    try:
+        above=root(first);own=root(element)
+        if not above or above==own or win32gui.GetWindowLong(above,-20)&0x80020!=0x80020:return False
+        # Windows itself skips such windows when it looks for the receiver of a click.
+        return bool(own) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==own
+    except Exception:return False
+
 def point_hits_control(element,point):
     """Whether the control is what a click at this point reaches.
 
@@ -7234,6 +7252,7 @@ def point_hits_control(element,point):
         if not hit:break
         if tuple(hit.GetRuntimeId())==expected or look(hit)==wanted:return True
         hit=walker.GetParentElement(hit)
+    if first and click_through_above(first,element,point):return True
     if not menu or not first or first.CurrentControlType not in (50009,50010):return False # Menu, MenuBar
     container=tuple(first.GetRuntimeId());parent=walker.GetParentElement(element)
     for _ in range(4):

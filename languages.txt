@@ -722,6 +722,7 @@ catalog.matches|{0} of {1} models match. Clear search to show all.|Найден�
 trace.timeout|Worker timed out. Last stage|Время ожидания истекло. Последний этап
 trace.await|Waiting for the worker to acknowledge approval…|Ожидаю подтверждения от исполнителя…
 diag.folder|Open execution logs|Открыть журнал выполнения
+compose.name|Message to Yak|Сообщение для Yak
 compose.hint|Enter starts a new line. Ctrl+Enter sends.|Enter — новая строка. Ctrl+Enter — отправить.
 compose.send|Send (Ctrl+Enter)|Отправить (Ctrl+Enter)
 issue.dismiss|Dismiss|Скрыть

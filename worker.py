@@ -4991,9 +4991,14 @@ def run_tools(req,choice):
             if not direct and name=="yak.surface_input" and call["arguments"].get("operation")=="text":
                 integrity=(req.get("_native_receipt") or {}).get("text_integrity")
                 if integrity!="verified":
+                    # Not every program that takes typing has a text field to compare with. The typing is never repeated; the screen shows what it did.
                     rt.diagnostic("text_integrity_unconfirmed",status=integrity or "unknown")
-                    emit("blocked",rt.tr("agent.incomplete"),reason="execution_incomplete")
-                    return
+                    try:
+                        data=json.loads(result)
+                        if isinstance(data,dict):
+                            data.update(requires_inspection=True,instruction="The keys were sent, but this program has no text field in which the text could be compared. Do not type it again. Look at the window and judge from what it shows now.")
+                            result=json.dumps(data,ensure_ascii=False)
+                    except (ValueError,TypeError):pass
         rt.diagnostic("visual_dispatch",duration_ms=int((time.monotonic()-dispatch_started)*1000),
                       desktop=name.startswith("yak.") and name[4:] in rt.DESKTOP_AGENT_TOOLS,failed=failed)
         checked_action=scheduled_check if scheduled_check is not None else pending_checks.get(fingerprint)

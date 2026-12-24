@@ -1956,3 +1956,15 @@ Source base: alpha.265. Files: worker.py, runtime_yak.py, languages.txt.
 - Two more fixed answers in Hebrew.
 
 Physical verification pending.
+
+## Alpha.267 the pointer ring no longer covers a control
+
+Physical results of alpha.266, sent through the Yak window because the test operator's tool stopped: "scroll down" in WinRAR with about 5000 rows took 2.8 s (207 s in alpha.265), "a little more" 3.3 s, telling which files are shown 7.7 s. Earlier runs of the same version still had looks of 10 to 20 s while the test operator's tool was working; the tool is suspected but this was not proven. Paint opened in 2.9 s and one straight line was drawn with the mouse in 32.9 s; the drawing was checked in the window. Paint closed without saving in 23.7 s, Calculator closed in 1.1 s. Failed: a calculation in Calculator after 43.7 s, for the two reasons below.
+
+Source base: alpha.266. Files: worker.py, runtime_yak.py, Companion.cs, languages.txt.
+
+- The ring that Yak draws around its pointer was taken for something that covers a button, so the click was refused. A window that lets clicks pass does not count as a cover when Windows would deliver the click to the program of the button.
+- Typing in a program without a text field no longer ends the task. The typing is not repeated, and the window is looked at instead.
+- The message field of Yak has a name for screen readers.
+
+Physical verification pending.
