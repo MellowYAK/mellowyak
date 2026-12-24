@@ -4080,6 +4080,8 @@ def run_tools(req,choice):
         if rt.quiet_mode(req):
             # Mouse and keyboard belong to the person in this mode, so these are not offered.
             for name in ("yak.surface_input","yak.desktop_click","yak.pointer_move"):names.pop(name,None)
+            # A command line that was just read takes text without them; any other window still refuses it.
+            if req.get("_console_input_ready"):names["yak.surface_input"]=None
         return [dict(name=name,description=catalog[name][0].get("description",""),
                      arguments_schema=catalog[name][0]["inputSchema"]) for name in names if name in catalog]
     contracts=tool_contracts()
@@ -5861,6 +5863,8 @@ def run_tools(req,choice):
                 continue
         # Keep per-step evidence bounded but preserve latest observations and IDs.
         compact,projected=inventory_context(req,observations,inventory_coverage)
+        if req.get("_console_input_ready") and not any(row["name"]=="yak.surface_input" for row in contracts):
+            contracts=tool_contracts(req.get("_discovered_tools",()))
         if name in ("yak.tool_search","yak.tool_describe") and not failed:
             discovered=set(req.get("_discovered_tools",()))
             if name=="yak.tool_search":

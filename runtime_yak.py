@@ -4459,6 +4459,7 @@ def prepare_control_operation(args,req):
     if el.CurrentIsPassword:raise PermissionError("Protected control")
     if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
+    if quiet_mode(req) and row.get("role")=="Edit" and args.get("operation")=="invoke":return # Enter goes to the field itself.
     if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and args.get("text"):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
@@ -8186,7 +8187,7 @@ def set_fields(req,binding,refs,values):
             missed.append(label+": could not be set");stopped=True
     diagnostic("fields_set",count=len(done),missed=len(missed))
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
-    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press."+fields_left(req,binding,refs)
+    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
     if missed:result.update(not_set=missed,instruction="Set only the fields in not_set, after looking at them again. The others hold their values.")
     return result
 
@@ -9500,6 +9501,7 @@ def extra_call(key,a,req):
                 check_cancellation();diagnostic("console_not_ready",type=type(exc).__name__);shown={}
             if shown.get("status")=="ready":
                 diagnostic("console_input_checked",status="ready")
+                req["_console_input_ready"]=True
                 result.update(console_text=shown["text"],console_note="This window is a command line; console_text is what it shows, read from Windows itself. It can take input here without the person's keyboard: call yak.surface_input with this target and frame and operation text with the text, or operation keys with one key such as [\"enter\"]. A line break at the end of the text carries the line out at once.")
         if req.get("directVisualProfile") is True:
             # Bind actionable accessibility references to this exact scoped frame.
@@ -11675,6 +11677,8 @@ def ui_action(key,a,req):
         else:
             result.setdefault("status","physical_fallback_dispatched_unverified")
         return result
+    if op=="invoke" and role=="Edit" and quiet_mode(req):
+        return enter_in_field(item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
         return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
     if op=="invoke" and len(a.get("refs") or [])>1:
@@ -16511,6 +16515,28 @@ def read_closed_menu(hwnd,label,identifiers=False):
         diagnostic("closed_menu_read",count=len(entries))
         return entries or None
     return None
+
+def enter_in_field(item,binding,req):
+    """Quiet mode: Enter for one field of a program, given to that field itself. The person's keyboard and front window are not used."""
+    import win32gui
+    try:field=int(item.element_info.element.CurrentNativeWindowHandle or 0)
+    except Exception:field=0
+    # Only a field that is a window of its own inside the observed window can take a key this way.
+    if not field or field==binding[0] or not win32gui.IsChild(binding[0],field) or not win32gui.IsWindowEnabled(binding[0]):raise NativeActionRejected("operation_unavailable")
+    before=program_windows(binding[0]);labels=set(visible_labels(binding[0],6000,.8) or []);title=win32gui.GetWindowText(binding[0])
+    native_invocation("accessibility",win32gui.PostMessage,field,0x100,13,0x1C0001)
+    win32gui.PostMessage(field,0x101,13,0xC01C0001-0x100000000)
+    until=time.monotonic()+2;changed={}
+    while time.monotonic()<until and not changed:
+        check_cancellation();time.sleep(.1)
+        if not win32gui.IsWindow(binding[0]):changed=dict(window_closed=True);break
+        now=win32gui.GetWindowText(binding[0]);texts=[x for x in visible_labels(binding[0],6000,.8) or [] if x not in labels][:12]
+        opened=[win32gui.GetWindowText(w).strip()[:120] for w in program_windows(binding[0])-before]
+        if now!=title:changed["window_title_now"]=now[:200]
+        if texts:changed["texts_appeared"]=texts
+        if any(opened):changed["opened_windows"]=[x for x in opened if x]
+    diagnostic("enter_in_field",changed=sorted(changed))
+    return dict(dispatched=True,verified=False,requires_inspection=True,status="enter_sent_to_field",**changed)
 
 def standard_menu_texts(hwnd):
     """All entries of the first menus of a window. A program often names here what was done last, for example what can be undone."""

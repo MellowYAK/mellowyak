@@ -1373,3 +1373,14 @@ Files: worker.py.
 - Text that was read from the opened window itself now proves that it is open and shows its contents. The identity of the window is still checked.
 
 Physical verification pending.
+
+## Alpha.306 Enter for a field in quiet mode
+
+Evidence: full quiet list on alpha.305. In one group the address of a folder was written correctly into the address field of an archive program, but nothing could confirm it, because quiet mode does not use the person's keyboard. The task ended without a result.
+
+Files: runtime_yak.py.
+
+- Quiet mode: invoke on an edit field gives Enter to that field itself. The result says what changed in the window. It needs a field that is a window of its own; web pages and other drawn fields refuse it.
+- Quiet mode: after a command line was read, the input tool is offered to the model. Before, the window said that it takes text, but the tool itself was left out, and the task stopped. Any other window still refuses that input. Also in worker.py.
+
+Physical verification pending.
