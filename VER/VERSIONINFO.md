@@ -2350,3 +2350,16 @@ Files: runtime_yak.py, worker.py.
 Limits: key combinations such as Ctrl+C are not sent to a command line in quiet mode. A command line that runs with higher privileges cannot be reached.
 
 Physical verification pending.
+
+## Alpha.300 reading a whole page, and command lines opened inside a terminal
+
+Evidence: physical regression run of alpha.299 in quiet mode, stopped after five groups. Audacity, files, web and the archive question passed; one web scroll was counted as failed because the test read the earlier position too late, and the test was corrected. The command line group failed in all three steps.
+
+Files: runtime_yak.py, worker.py.
+
+- New tool window_text reads the text of a whole page or document in any window, also outside the visible part, without scrolling, input or bringing it forward. It can search for words or read in parts.
+- Quiet mode: a program that shows itself inside another running program, such as a command line in a terminal, is recognized by the one new window that appeared. Before, it was opened a second time.
+- Quiet mode: when bringing a command line forward is refused, the refusal says that it takes text where it is.
+- The report after closing windows uses plain words, without handles or process numbers.
+
+Physical verification pending. The full regression list must run on this version, normal and quiet.

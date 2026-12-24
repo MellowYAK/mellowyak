@@ -474,7 +474,7 @@ def native_invocation(kind,fn,*args,**kwargs):
     return result
 
 BEFORE_EFFECT_TOOLS=frozenset("yak."+key for key in """
-    app_open app_open_url list_windows window_present window_focus window_status target_window_observe
+    app_open app_open_url list_windows window_present window_focus window_status target_window_observe window_text
     surface_observe surface_input control_list control_action desktop_click pointer_move
 """.split())
 
@@ -5972,6 +5972,7 @@ EXTRA={
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Observe the selected window for the described target. With primary vision, returns a fresh scoped image and frame for your interpretation and surface_input. Other configured vision routes return a candidate only. Use only a fresh frame and target for input; never perform input from an expired or obscured observation.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
+ "window_text":("system","Read the text of a whole page or document in any window, also the parts outside the screen, without scrolling, without the mouse and without changing what the person sees. Use it first whenever the person wants information from a page, a document or an article: whether something is there, a price, a name, a number, a list, a summary. query gives only the places that contain one of several words, One|Two; without query it reads from offset, and next_offset continues. Scroll only when the person asks to see another part.","target* query offset:i"),
  "target_window_observe":("system","Bind a named window, foreground, linked_popup, or desktop observation ref to an expiring window target. linked_popup requires exactly one visible owned window of the linked target. Observation does not authorize input; use current dispatcher authorization for any action.","target ref"),
  "pending_verification_observe":("system","Read the pending verification and, if its original window identity still matches, create a fresh window observation. Does not authorize input.",""),
  "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
@@ -5987,7 +5988,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with a current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref item onto"),
+ "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref item onto"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -6027,7 +6028,7 @@ EXTRA={
 }
 NATIVE.update(EXTRA)
 DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus window_close window_status application_graceful_exit
-window_new_document window_save_as window_capture control_list control_action control_preview target_window_observe
+window_new_document window_save_as window_capture control_list control_action control_preview target_window_observe window_text
 surface_observe surface_visual_observe surface_visual_target surface_locate surface_input desktop_observe
 desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities""".split())
 
@@ -6894,6 +6895,60 @@ def bind_observation_window(binding,req,allow_hidden=False):
     windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=win32gui.GetWindowText(binding[0]))
     return token
 
+def window_text(a,req):
+    """The text of the main document of a window, whole, as the program describes it. Nothing is scrolled, clicked or brought to the front."""
+    import __main__ as host,win32gui
+    from pywinauto.uia_defines import IUIA
+    host.session_gate()
+    selected=host.resolve_target(req,a["target"])
+    if not selected:raise NativeExecutionError("target_unavailable","window_observe")
+    binding=selected[4];hwnd=binding[0];host.check_identity(binding)
+    automation=IUIA().iuia;module=IUIA().UIA_dll;began=time.monotonic();text="";source="document"
+    either=automation.CreateOrCondition(automation.CreatePropertyCondition(30003,50030),automation.CreatePropertyCondition(30003,50004))
+    # Some programs describe their contents only after the first question, a moment later.
+    while True:
+        found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(automation.CreatePropertyCondition(30040,True),either));rows=[]
+        for i in range(min(found.Length,60)):
+            try:
+                element=found.GetElement(i);box=element.CurrentBoundingRectangle
+                if element.CurrentIsPassword:continue
+                rows.append((element.CurrentControlType==50030,(box.right-box.left)*(box.bottom-box.top),i,element))
+            except Exception:continue
+        for _,size,_,element in sorted(rows,key=lambda r:r[:3],reverse=True)[:3]:
+            check_cancellation()
+            if size<=0:continue
+            try:text=element.GetCurrentPattern(10014).QueryInterface(module.IUIAutomationTextPattern).DocumentRange.GetText(400000) or ""
+            except Exception:continue
+            if text.strip():break
+        if text.strip() or time.monotonic()-began>1.5:break
+        time.sleep(.1)
+    if not text.strip():
+        # Not a document. The names of its parts are the text that there is.
+        from pywinauto import Desktop
+        source="controls"
+        try:text="\n".join(dict.fromkeys(str(label).strip() for _,role,label,value,meta in host.observe(Desktop(backend="uia").window(handle=hwnd).wrapper_object(),1,include_offscreen=True)[1] if str(label or "").strip()))
+        except ValueError:text=""
+    host.check_identity(binding)
+    lines=[" ".join(line.replace("\ufffc"," ").split()) for line in text.replace("\r\n","\n").replace("\r","\n").split("\n")];lines=[line for line in lines if line]
+    whole="\n".join(lines)
+    out=dict(window_target=bind_observation_window(binding,req),window_title=win32gui.GetWindowText(hwnd)[:200],source=source,length=len(whole),lines=len(lines))
+    diagnostic("window_text_read",source=source,length=len(whole),duration_ms=int((time.monotonic()-began)*1000))
+    words=[w.strip().casefold() for w in str(a.get("query") or "").split("|") if w.strip()]
+    if words:
+        hits=[i for i,line in enumerate(lines) if any(w in line.casefold() for w in words)];places=[];used=0
+        for i in hits:
+            place="\n".join(lines[max(0,i-1):i+2])[:700]
+            if used+len(place)>3000:break
+            places.append(place);used+=len(place)
+        out.update(matches=len(hits),places=places)
+        if not hits:out["note"]="These words are not in the text of this window. The page can say it in other words or in another language: read it without query before saying that it is not there."
+        elif len(places)<len(hits):out["note"]="There are more places than shown. Use a more exact query."
+        return out
+    start=max(0,int(a.get("offset") or 0));part=whole[start:start+3300]
+    out.update(text=part,offset=start,next_offset=start+len(part) if start+len(part)<len(whole) else None)
+    if out["next_offset"] is not None:out.update(ending=whole[-300:],note="This is one part. Read on with next_offset, or ask for words with query. ending is how the text ends.")
+    return out
+
 def target_window_observe(a,req):
     import __main__ as host,win32gui,win32process
     host.session_gate()
@@ -7727,6 +7782,25 @@ def front_window(req):
     if not hwnd or not win32gui.GetWindowText(hwnd) or win32process.GetWindowThreadProcessId(hwnd)[1]==(req or {}).get("host"):return None
     return hwnd,win32gui.GetWindowText(hwnd)
 
+def new_window_elsewhere(before,req):
+    """After opening something: the only window that is new on the screen, although it belongs to another program, such as a command line inside a terminal. It need not be in front."""
+    import __main__ as host,win32gui,win32process
+    found=[]
+    def collect(hwnd,_):
+        try:
+            if (hwnd not in before and window_visible_on_desktop(hwnd) and win32gui.GetWindowText(hwnd) and not win32gui.GetWindow(hwnd,4) and
+                not win32gui.GetWindowLong(hwnd,-20)&0x80 and win32process.GetWindowThreadProcessId(hwnd)[1]!=(req or {}).get("host") and not shows_files(hwnd)):found.append(hwnd)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(collect,None)
+    if len(found)!=1:return {}
+    try:
+        binding=host.window_identity(found[0]);target=bind_observation_window(binding,req);app=Path((binding[3] or binding[1])[2]).name
+    except (host.DesktopUnavailable,OSError,TypeError,IndexError):return {}
+    diagnostic("window_opened_elsewhere",app=app)
+    return dict(came_to_front=dict(title=win32gui.GetWindowText(found[0])[:200],app=app,target=target,window_handle=found[0]),
+        came_to_front_note="This is the only window that appeared after the program was started. It belongs to another program that shows it, such as a terminal. If the title fits what was asked, this is the opened window: do not open it again.")
+
 def came_to_front(before,req,hwnd=None,wait=2.5):
     """After opening something: another window that is in front now. A program can show itself in a browser page, or only as an icon beside the clock."""
     import __main__ as host,win32gui
@@ -8523,6 +8597,15 @@ def console_helper(job):
                         creationflags=subprocess.CREATE_NO_WINDOW)
     return json.loads(done.stdout.decode())
 
+def console_shown(target,req):
+    """Whether this window is one known command line that can take input without being in front."""
+    try:
+        hwnd,title,_=console_window(dict(target=target),req)
+        return console_helper(dict(hwnd=hwnd,title=title))["status"]=="ready"
+    except InterruptedError:raise
+    except Exception as exc:
+        check_cancellation();diagnostic("console_not_ready",type=type(exc).__name__);return False
+
 def console_ready(a,req):
     """Whether this input goes to a window that shows exactly one known command line."""
     if not console_events(a):return False
@@ -9256,6 +9339,7 @@ def verify_native(key,a,row):
 def extra_call(key,a,req):
     if key=="pending_verification_observe":return pending_verification_observe(req)
     if key=="target_window_observe":return target_window_observe(a,req)
+    if key=="window_text":return window_text(a,req)
     if key=="surface_visual_observe":
         if (req.get("_visual_route")=="primary" and visual_context_enabled(req) and
             (not req.get("provider") or req.get("shareResults") is True)):
@@ -13062,8 +13146,9 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     launch["protected"]=dict(pid=child_pid,started_us=identity(child_pid)["started_us"])
                     break
                 # It may show itself in another program, such as a page in a browser.
-                if attempt>=(2 if console else 10) and not matches and not quiet_mode(req):
-                    shown_instead=came_to_front(in_front,req,wait=0) or None
+                if attempt>=(2 if console else 10) and not fresh and (not matches or quiet_mode(req) and a["new_window"]):
+                    # In quiet mode the front says nothing: the person can be working in any window.
+                    shown_instead=(new_window_elsewhere(before,req) if quiet_mode(req) else came_to_front(in_front,req,wait=0)) or None
                     if shown_instead:break
                 time.sleep(.2)
             diagnostic("launch_correlation",matching_count=len(matches),new_count=len(fresh),
@@ -13084,7 +13169,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     binding=host.window_identity(shown_there);owner=identity(binding[1][0])
                     launch.update(binding=binding,created=shown_there not in before,before=before)
                     info.update(hwnd=shown_there,window_pid=binding[1][0],started_us=owner["started_us"],window_title=win32gui.GetWindowText(shown_there)[:200],
-                                observation_target=shown_instead["came_to_front"]["target"],foreground=True)
+                                observation_target=shown_instead["came_to_front"]["target"],foreground=not quiet_mode(req))
+                    if quiet_mode(req):give_front_back(persons_window,req)
                 except (host.DesktopUnavailable,OSError):check_cancellation()
             hidden=windowless_instances(executable,child_pid) if executable and not selected and not shown_instead and not launch.get("protected") else []
             if hidden:
@@ -13175,7 +13261,7 @@ def tool_risk(name,remote=False):
     return "read"
 
 
-OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe","yak.window_status",
+OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe","yak.window_text","yak.window_status",
     "yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
     "yak.blocking_visual_target","yak.surface_observe","yak.desktop_snapshot",
     "yak.service_bundle_status","yak.browser_frames","yak.model_memory_status",
@@ -13208,7 +13294,7 @@ def policy_decision(category):
 DEVELOPER_MODE_LAB_DESKTOP_TOOLS=frozenset("yak."+key for key in """
     app_find app_open app_open_url list_windows window_present window_focus window_close window_status
     process_close application_graceful_exit
-    window_new_document window_save_as control_list control_action target_window_observe
+    window_new_document window_save_as control_list control_action target_window_observe window_text
     surface_observe surface_locate surface_visual_observe surface_visual_target surface_input
     desktop_observe desktop_find desktop_snapshot desktop_click pointer_move interaction_capabilities
 """.split())
@@ -16751,7 +16837,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     physical_lane={"yak.app_open","yak.app_open_url","yak.window_focus","yak.window_present",
                    "yak.control_action","yak.window_save_as","yak.surface_input","yak.desktop_click",
                    "yak.pointer_move","yak.desktop_observe","yak.desktop_find","yak.desktop_snapshot",
-                   "yak.target_window_observe","yak.pending_verification_observe","yak.surface_observe",
+                   "yak.target_window_observe","yak.window_text","yak.pending_verification_observe","yak.surface_observe",
                    "yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
                    "yak.blocking_visual_target","yak.window_capture"}
     if desktop_mode(req)==2 and (call is not None or risk in ("shell","write_reversible") or
@@ -16887,7 +16973,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         # Explicit policy Ask cannot be bypassed by the direct-tools checkbox.
         routine_desktop=(name in {"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus",
                                   "yak.window_new_document","yak.window_save_as","yak.control_action","yak.surface_input",
-                                  "yak.desktop_click","yak.pointer_move","yak.control_list","yak.target_window_observe",
+                                  "yak.desktop_click","yak.pointer_move","yak.control_list","yak.target_window_observe","yak.window_text",
                                   "yak.surface_observe"} and
                          decision=="ask" and policy_read().get(risk) in (None,"allow"))
         # WPF's automatic authorized-action setting handles routine confirmations.
