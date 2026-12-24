@@ -2210,17 +2210,17 @@ def verified_control_closure(observations,last_action,evidence):
         closed=True
     return closed
 
-def verified_file_work(observations,evidence):
-    """True when everything this task changed was files, and the host itself read each result back."""
-    cited={str(e) for e in evidence};last=None
+def verified_file_work(observations):
+    """The last step when everything this task changed was files and the host itself read each result back, else None."""
+    last=None
     for row in observations:
         if rt.is_observation(row["tool"]) or row["tool"] in ("yak.window_focus","yak.window_present"):continue
-        if row["failed"] or row["tool"] not in ("yak.file_move","yak.file_copy","yak.folder_create","yak.folder_copy"):return False
+        if row["failed"] or row["tool"] not in ("yak.file_move","yak.file_copy","yak.folder_create","yak.folder_copy"):return None
         try:data=json.loads(row["result"])
-        except (ValueError,TypeError):return False
-        if not isinstance(data,dict) or data.get("verified") is not True:return False
+        except (ValueError,TypeError):return None
+        if not isinstance(data,dict) or data.get("verified") is not True:return None
         last=str(row["id"])
-    return last is not None and last in cited
+    return last
 
 def verified_program_exit(observations,last_action):
     """True when the last action ended one exact process and that process is still gone."""
@@ -4189,8 +4189,9 @@ def run_tools(req,choice):
                     candidate=None
                     req.pop("_native_completion_candidate",None)
                     verification=dict(observation=str(last_action),typed_proof="menu_read")
-                elif complete and valid_evidence and not failed and verified_file_work(observations,choice["evidence"]):
-                    quote_ok=True
+                elif complete and not failed and not unmet and (files_step:=verified_file_work(observations)):
+                    choice=dict(choice,evidence=[files_step])
+                    valid_evidence=quote_ok=True
                     candidate=None
                     req.pop("_native_completion_candidate",None)
                     verification=dict(observation=str(choice["evidence"][-1]),typed_proof="files_read_back")
@@ -4916,7 +4917,7 @@ def run_tools(req,choice):
                 # Dispatch may have reached the target. Inspect before allowing any
                 # further mutation, and retain the original fingerprint in seen.
                 uncertain=dict(tool=name,arguments=call["arguments"])
-            if result is None and isinstance(exc,ValueError) and not isinstance(exc,rt.NativeExecutionError) and observational:
+            if result is None and isinstance(exc,ValueError) and not isinstance(exc,(rt.NativeExecutionError,rt.NotStarted)) and observational:
                 exc=rt.NativeExecutionError("native_error","native_dispatch")
             if result is None and recovery is None:recovery=observation_recovery(name,call["arguments"],req,exc)
             if result is None and recovery is None and preparation_failed:

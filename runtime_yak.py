@@ -1141,7 +1141,10 @@ def instant_command(source,emit,read):
             if not gone:
                 source["_closing_window"]=window;return False
             emit("answer",host.closure_text(state));return True
-        handle=source.get("externalWindow") or 0
+        handle=source.get("externalWindow") or 0;used=program_in_use(source) if quiet_mode(req) else None
+        if used:
+            # In quiet mode the window of the task stays behind, so the last window in front is another one, the person's.
+            handle=used["window_handle"];source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
         if not (handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle)):return False
         pid=win32process.GetWindowThreadProcessId(handle)[1]
         if pid!=source.get("externalPid"):return False
@@ -8711,6 +8714,7 @@ def verify_native(key,a,row):
                 ok=ok and digest==expected
                 row["sha256"]=digest
             row["verified"]=ok
+            if ok:row["note"]="The host has read the result back from the disk. Do not check it again. Go on with what is left of the request, or finish and cite this step."
         elif key in {"process_stop","process_close","application_graceful_exit"}:
             import psutil
             try:gone=identity(a["pid"])["started_us"]!=a["started_us"]
@@ -8987,6 +8991,8 @@ def native_files(key,a):
             raise IOError("Readback")
         return fingerprint(p)
     if key=="path_info":
+        # That nothing is there is an answer, not a failure.
+        if not p.exists():return dict(path=str(p),exists=False)
         return dict(fingerprint(p),directory=p.is_dir(),sha256=file_digest(p) if a.get("hash") else None)
     if key=="file_move":
         dst=native_path(a["destination"])
@@ -11285,9 +11291,36 @@ def default_browser():
     _browser_choice[:]=[time.monotonic(),selected.resolve()]
     return _browser_choice[1]
 
+def registered_browser(name):
+    """The one browser registered with Windows whose name holds the given words, for example "Edge" for Microsoft Edge."""
+    import winreg,re
+    wanted=set(re.findall(r"\w+",name.casefold()));found=set()
+    if not wanted:return None
+    for hive in (winreg.HKEY_LOCAL_MACHINE,winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive,r"SOFTWARE\Clients\StartMenuInternet") as root:
+                for i in range(winreg.QueryInfoKey(root)[0]):
+                    try:
+                        key=winreg.EnumKey(root,i);title=winreg.QueryValue(root,key) or ""
+                        path=Path(winreg.QueryValue(root,key+r"\shell\open\command").strip().strip('"'))
+                    except OSError:continue
+                    if wanted<=set(re.findall(r"\w+",(title+" "+key+" "+path.stem).casefold())) and path.is_file():found.add(path)
+        except OSError:continue
+    return found.pop() if len(found)==1 else None
+
+# Browsers that open a page in a window of its own when they are asked this way, also while they are running.
+NEW_WINDOW_OPTION={"chrome.exe":"--new-window","msedge.exe":"--new-window","brave.exe":"--new-window","vivaldi.exe":"--new-window",
+                   "opera.exe":"--new-window","browser.exe":"--new-window","chromium.exe":"--new-window","firefox.exe":"-new-window"}
+
 def app_path(a):
     import __main__ as host
-    p=native_path(default_browser() if a["name"]=="default" else host.installed(a["name"],a["name"]))
+    if a["name"]=="default":p=default_browser()
+    else:
+        try:p=host.installed(a["name"],a["name"])
+        except ValueError:
+            p=registered_browser(a["name"])
+            if not p:raise
+    p=native_path(p)
     digest=file_digest(p)
     if a.get("sha256",digest)!=digest:
         raise NativeExecutionError("application_changed","launch_prepare")
@@ -11574,10 +11607,11 @@ def open_app_url(a,req):
     persons_window=win32gui.GetForegroundWindow()
     # An executable may forward the URL to an existing window. There is no
     # portable way to guarantee a new window for an already-running app.
-    if a.get("new_window") and before:
+    option=NEW_WINDOW_OPTION.get(executable.name.casefold()) if a.get("new_window") and is_browser(executable.name) else None
+    if a.get("new_window") and before and not option:
         req["_new_window_refused"]=True
         raise NativeActionRejected("new_window_unavailable_existing_instance")
-    child=native_invocation("window",subprocess.Popen,[str(executable),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    child=native_invocation("window",subprocess.Popen,[str(executable),*([option] if option else []),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     launch=dict(application=info,binding=None,requested_new=bool(a.get("new_window")),
                 created=False,prelaunch=[window_entity_identity(b) for b,_ in before.values()],
                 url=a["url"],launch_effect="unknown")
@@ -12454,7 +12488,11 @@ OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe
     "yak.list_files","yak.read_file","yak.read_media","yak.skill_search",
     "yak.tool_search","yak.tool_describe","yak.model_profiles","yak.policy_list",
     "yak.browser_tabs","yak.browser_inspect","yak.system_resources",
-    "yak.inspect_accessibility","yak.ssh_list","yak.schedule_list"}
+    "yak.inspect_accessibility","yak.ssh_list","yak.schedule_list",
+    "yak.terminal_read","yak.session_status","yak.host_health","yak.interaction_capabilities","yak.directory_rank",
+    "yak.package_status","yak.driver_packages","yak.update_history","yak.skill_catalog","yak.context_search",
+    "yak.context_expand","yak.context_related","yak.conversation_history","yak.project_brief","yak.project_context",
+    "yak.project_index_status","yak.portable_manifest","yak.model_install_status"}
 
 def is_observation(name):
     return name in OBSERVATION_TOOLS
@@ -13063,6 +13101,10 @@ BROWSER_DESCRIPTOR=r"""el => {
 }"""
 
 
+class NotStarted(ValueError):
+    """A check before the work found that it cannot be done. Nothing was sent, so there is no uncertain effect."""
+    input_not_started=True
+
 def web_url(url):
     from urllib.parse import urlsplit
     parsed=urlsplit(url)
@@ -13343,9 +13385,10 @@ def browser_tool(req,name,args):
         if browser_lane is None:raise ValueError("Browser")
         return text_result(extra_browser(name[4:],args,req))
     if name=="yak.browser_open":
-        web_url(args["url"])
+        try:web_url(args["url"])
+        except ValueError as exc:raise NotStarted(str(exc)) from exc
         if terminal is not None or retire_core:
-            raise ValueError("Browser unavailable")
+            raise NotStarted("Browser unavailable")
         if browser_lane is None:
             browser_lane=BrowserLane()
             page=browser_lane.context.pages[0] if browser_lane.context.pages else browser_lane.context.new_page()
@@ -13357,7 +13400,7 @@ def browser_tool(req,name,args):
         browser_lane.current=next(key for key,value in browser_lane.tabs.items() if value==page)
         return text_result(dict(tabs=tabs,url=public_url(page.url)))
     if browser_lane is None:
-        raise ValueError("Open Yak browser first")
+        raise NotStarted("Open Yak browser first")
     if name=="yak.browser_tabs":
         return text_result(browser_lane.inventory())
     if name=="yak.browser_inspect":
@@ -16275,6 +16318,11 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             result=desktop_tool(req,name,args,exit_selector,exit_authorization) if name=="yak.application_graceful_exit" else desktop_tool(req,name,args)
         except Exception as exc:
             if not invocation.get("effect"):invocation["started"]=False
+            if isinstance(exc,NotStarted) and not invocation["started"]:
+                if mutation:
+                    log_effect(token,"MCP","cancelled")
+                    emit("receipt","MCP")
+                raise
             if (name=="yak.surface_input" and not invocation["started"] and
                 isinstance(exc,(ValueError,KeyError,TypeError)) and not isinstance(exc,NativeExecutionError)):
                 if mutation:

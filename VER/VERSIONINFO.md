@@ -2087,3 +2087,16 @@ Source base: alpha.276. File: runtime_yak.py.
 - Pressing an entry of a list is now accepted, not only offered.
 
 Physical verification pending.
+
+## Alpha.278 new browser window and the window in use
+
+Physical results of alpha.277, in quiet mode: opening a page in a new Edge window did not succeed in 58.8 s while Edge was running, and the scroll that followed was aimed at the last window in front instead of the window of the task, so nothing moved.
+
+Source base: alpha.277. Files: runtime_yak.py, worker.py.
+
+- A page can be opened in a window of its own also while the browser is running.
+- A browser is found by a part of its registered name, for example Edge.
+- In quiet mode the short commands go to the window that this conversation uses, not to the last window in front.
+- Reading tools that fail, and an address that is refused before anything is sent, no longer end the task or leave an uncertain result.
+
+Physical verification pending.
