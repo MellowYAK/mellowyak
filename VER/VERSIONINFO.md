@@ -2523,4 +2523,15 @@ Files: runtime_yak.py, worker.py.
 - A whole way through a closed menu works in quiet mode also when the first step is given as a press.
 - The description of several presses in a row says that a button is named again only if it is to be pressed again. In one check the last key was named twice, and Yak had to clear the wrong result and type again.
 
+Verified physically on 2026-12-24 with requests sent through the chat of Yak: in quiet mode the folder path in the archive program and the desktop shortcut, which had failed on alpha.312, passed; the shortcut was opened another way, so the handling of a press that is answered with an error was not seen again. In normal mode the basic actions and the calculator passed; its keys took 18.5 s instead of 54.5 s. One failure: an audio track was added twice, see alpha.314. Not run on this version: the full list, and the outside operator, whose own screen tool stopped answering twice.
+
+## Alpha.314 A menu command is not carried out twice by another route
+
+Evidence from the check of alpha.313: a command of a closed menu added a track, and the result named the new track. The program then chose the same entry again by opening the menu with the pointer, and a second track was added. The existing protection only covered the closed menu.
+
+Files: runtime_yak.py.
+
+- An entry pressed in an open menu is refused once when the same command of the same program was already carried out in this task. A second, deliberate call is still possible.
+- Limit: a click on a point of the picture is not recognized as a menu entry.
+
 Physical verification pending.

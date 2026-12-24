@@ -11800,6 +11800,7 @@ def ui_action(key,a,req):
         return enter_in_field(item if role=="Edit" else typed_part(item) or item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
         return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
+    if op=="invoke" and role=="MenuItem":menu_command_repeated(binding[0],row["label"],req)
     if op=="invoke" and len(a.get("refs") or [])>1:
         order=list(a["refs"])
         if ref not in order:order.insert(0,ref)
@@ -16674,6 +16675,22 @@ def standard_menu_texts(hwnd):
     """All entries of the first menus of a window. A program often names here what was done last, for example what can be undone."""
     try:return {" > ".join([bar]+r["path"]) for bar in [b for b in read_closed_menu(hwnd,None) or [] if b][:4] for r in read_closed_menu(hwnd,bar,True) or []}
     except Exception:check_cancellation();return set()
+
+def menu_command_repeated(hwnd,label,req):
+    """An entry pressed in an open menu that was already carried out through the closed menu of the same program. It is refused once, like a repetition there."""
+    import win32gui,win32process
+    def plain(value):return " ".join(str(value).replace("&","").split("\t")[0].split()).rstrip(".… ").casefold()
+    done=req.get("_menu_commands") or {}
+    try:pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+    except win32gui.error:return
+    for key,state in list(done.items()):
+        owner,path,_=json.loads(key)
+        if state!="done" or not path or not plain(label) or plain(path[-1])!=plain(label):continue
+        try:same=win32process.GetWindowThreadProcessId(owner)[1]==pid
+        except win32gui.error:same=False
+        if same:
+            done[key]="asked_again";diagnostic("menu_command_guard",open_menu=True)
+            raise NativeActionRejected("menu_command_already_done")
 
 def choose_in_closed_menu(hwnd,label,wanted,req):
     """Carry out one entry of a standard menu in the background, exactly as the menu itself would report it to the program."""
