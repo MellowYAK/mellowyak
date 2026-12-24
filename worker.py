@@ -417,6 +417,9 @@ def bind_presentation_window(binding,req,title,allow_hidden=False):
 def window_presentation_scope(args):
     operation=args.get("operation")
     if operation is None:operation="maximize" if args.get("maximize") else "show"
+    if operation=="place":
+        # An approval is for this one place, so the numbers belong to it.
+        return "place "+" ".join(str(args.get(k)) for k in ("corner","x","y","width","height")) if not set(args)-{"target","operation","corner","x","y","width","height"} else None
     if operation not in ("minimize","maximize","restore","show"):return None
     if set(args)-{"target","operation","maximize"}:return None
     if type(args.get("maximize",False)) is not bool or operation!="maximize" and args.get("maximize"):return None

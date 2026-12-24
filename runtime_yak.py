@@ -3428,7 +3428,7 @@ HISTORICAL_OBSERVATION_FIELDS={
     "yak.window_present":{
         "operation":"code","verification_status":"code","hwnd":"int","visible":"flag","minimized":"flag",
         "maximized":"flag","foreground":"flag","hidden":"flag","restored_hidden":"flag","accessible":"flag",
-        "association_verified":"flag"},
+        "association_verified":"flag","placed":"rect","before":"rect","screen":"rect","placement_verified":"flag"},
     "yak.window_close":{
         **_HISTORICAL_CLOSE_RECEIPT,"original_result":("json",_HISTORICAL_CLOSE_RECEIPT),
         "application_exit_confirmed":"flag","original_window_absent":"flag","bound_window_absent":"flag",
@@ -6156,7 +6156,7 @@ NATIVE={
  "window_inspect":("read","List native windows or child controls of a specified handle.","handle:i limit:i"),
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action; the target does not authorize input.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an observed window using its handle and PID; the schema fields are handle and pid, and no target token is accepted. The runtime resolves its title. A dispatched focus change requires the requested foreground state to be observed.","handle*:i pid*:i title"),
- "window_present":("system","Show, maximize, minimize or restore a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize or restore. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation"),
+ "window_present":("system","Show, maximize, minimize, restore, move or resize a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize, restore or place. place moves and resizes at once, without dragging: give corner (such as top_left, right_half or center) or x and y of the upper left corner in screen pixels, and width or height in pixels only when the size has to change. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation corner x:i y:i width:i height:i"),
  "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This is the same request as the X button, including for a program that then keeps running in the background, so do not look for or click the X. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. A window held by a modal dialog is not closed; its dialog is returned to handle first. Verify the original window is absent.","handle*:i pid*:i title"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown, and process_state exited, alive or unknown for the program behind it. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
@@ -7144,6 +7144,17 @@ def window_text(a,req):
             if text.strip():break
         if text.strip() or time.monotonic()-began>1.5:break
         time.sleep(.1)
+    if not text.strip():
+        # Ordinary text fields know their text only as a value. A long one is what the window is about.
+        found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(automation.CreatePropertyCondition(30043,True),either))
+        for i in range(min(found.Length,60)):
+            try:
+                element=found.GetElement(i)
+                if element.CurrentIsPassword or element.CurrentIsOffscreen:continue
+                value=str(element.GetCurrentPropertyValue(30045) or "")[:400000]
+            except Exception:continue
+            if len(value)>max(200,len(text)):text=value
+        if text:source="field"
     if not text.strip():
         # Not a document. The names of its parts are the text that there is.
         from pywinauto import Desktop
@@ -8930,7 +8941,7 @@ def input_surface(a,req):
 
 def checked_input_surface(a,req):
     """A small help text under the pointer or a short animation is over in a moment. Pointer input waits for it instead of being given up."""
-    until=time.monotonic()+1.2;aside=False
+    until=time.monotonic()+1.2;aside=False;changes=0
     while True:
         try:return settled_input_surface(a,req)
         except Exception as exc:
@@ -8942,6 +8953,10 @@ def checked_input_surface(a,req):
             if exc.category!="frame_changed" or a.get("visual_ref") or a.get("operation") not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag") or time.monotonic()>=until:raise
             check_cancellation()
             diagnostic("pointer_input_waits",reason=getattr(exc,"changed",None))
+            changes+=getattr(exc,"changed",None)=="picture"
+            if changes>1 and a["operation"] in ("click","primary") and not quiet_mode(req) and getattr(exc,"patch",None):
+                if moving_target(exc.patch,exc.info,exc.place):
+                    req["_moving_target"]=(exc.patch,exc.place);diagnostic("moving_target_found");return exc.info,exc.binding
             spot=getattr(exc,"under_pointer",None)
             if spot and not aside and not quiet_mode(req):
                 # The program draws something at the pointer itself, such as the tip of a brush. Without the pointer the place looks as it was observed.
@@ -9022,6 +9037,41 @@ def press_button(send,down,up,hold=None):
     send([down])
     try:time.sleep((min(300,max(10,hold)) if type(hold) is int else click_settings()["hold"])/1000)
     finally:send([up])
+
+def find_patch(patch,area,near=None,reach=0):
+    """Where the patch is in the area, as (difference,x,y) of its upper left corner, and the difference of the next best other place."""
+    from PIL import ImageChops
+    def compare(big,small,xs,ys):
+        w,h=small.size
+        return [(sum(ImageChops.difference(big.crop((x,y,x+w,y+h)),small).resize((1,1),4).getpixel((0,0))),x,y) for y in ys for x in xs]
+    step=4;small=patch.reduce(step);big=area.reduce(step);maxx,maxy=big.width-small.width,big.height-small.height
+    if maxx<0 or maxy<0:return None
+    if near:xs=range(max(0,(near[0]-reach)//step),min(maxx,(near[0]+reach)//step)+1);ys=range(max(0,(near[1]-reach)//step),min(maxy,(near[1]+reach)//step)+1)
+    else:xs,ys=range(maxx+1),range(maxy+1)
+    rows=compare(big,small,xs,ys)
+    if not rows:return None
+    _,x,y=min(rows);other=min((r[0] for r in rows if abs(r[1]-x)*step>=20 or abs(r[2]-y)*step>=20),default=765)
+    fine=compare(area,patch,range(max(0,x*step-3),min(area.width-patch.width,x*step+3)+1),range(max(0,y*step-3),min(area.height-patch.height,y*step+3)+1))
+    return (*min(fine),other) if fine else None
+
+def moving_target(patch,info,start):
+    """Follows something that moves by itself, such as a figure in a game. It has to look as it was observed, be the only one of its kind here, and really move:
+    a thing that only lies at another place now may be a different one, so that is left to a new look."""
+    from PIL import ImageGrab,ImageStat
+    if max(ImageStat.Stat(patch).stddev)<10:return None
+    half=patch.width//2;l,t,r,b=info["rect"];area=(max(l,l+start[0]-240),max(t,t+start[1]-240),min(r,l+start[0]+240),min(b,t+start[1]+240));seen=[];until=time.monotonic()+.7
+    while time.monotonic()<until:
+        check_cancellation();at=time.monotonic();picture=ImageGrab.grab(area,all_screens=True).convert("RGB")
+        found=find_patch(patch,picture,seen[-1][1:] if seen else None,48)
+        if not found or found[0]>45 or found[3]<found[0]*1.5+15:return None
+        seen.append((at,found[1],found[2]));first=seen[0]
+        if len(seen)>1 and abs(found[1]-first[1])+abs(found[2]-first[2])>=3:
+            # A little ahead, because the press comes a moment after the picture.
+            before=seen[-2];gone=max(.001,at-before[0]);ahead=time.monotonic()-at+.03
+            lead=[max(-20,min(20,(found[k]-before[k])/gone*ahead)) for k in (1,2)]
+            return area[0]+found[1]+half+round(lead[0])-l,area[1]+found[2]+half+round(lead[1])-t
+        time.sleep(.06)
+    return None
 
 def pointer_places(a,info,frame):
     """Every place of a pointer action, in pixels of the picture."""
@@ -9119,7 +9169,8 @@ def settled_input_surface(a,req):
                         if not (0<=px<frame.width and 0<=py<frame.height):raise NativeExecutionError("frame_changed","input_prepare")
                         box=(max(0,px-12),max(0,py-12),min(frame.width,px+13),min(frame.height,py+13))
                         if previous.crop(box).tobytes()!=frame.crop(box).tobytes() and not lit_by_pointer(previous,frame,box,info,(px,py)):
-                            raise differs("picture",**pointer_rest(observed,info,[(px,py)]))
+                            wide=(px-36,py-36,px+37,py+37);whole=wide[0]>=0 and wide[1]>=0 and wide[2]<=frame.width and wide[3]<=frame.height
+                            raise differs("picture",**pointer_rest(observed,info,[(px,py)]),**(dict(patch=previous.crop(wide).convert("RGB"),place=(px,py),info=info,binding=binding) if whole else {}))
         return info,binding
     target=req.get("_visual_targets",{}).get(ref)
     if not target:
@@ -9262,7 +9313,9 @@ def physical_input(a,req):
     import __main__ as host,win32gui,win32api,ctypes
     from ctypes import wintypes as w
     a=normalize_visual_coordinates(prepare_surface_arguments(a),req)
+    req.pop("_moving_target",None)
     info,binding=input_surface(a,req)
+    moving=req.pop("_moving_target",None)
     hwnd=info["hwnd"]
     rect=info["rect"]
     op=a["operation"]
@@ -9274,9 +9327,12 @@ def physical_input(a,req):
         try:return win32gui.GetClassName(window)=="SysDragImage" or win32gui.GetWindowLong(window,-20)&0x80020==0x80020
         except Exception:return False
     def shown_by_target(window):
-        """While the button is down, a program may show a small window of its own, such as the size of what is drawn. A title bar means a dialog, and that stops the drag."""
+        """While the button is down, a program may show a small window of its own, such as the size of what is drawn. A title bar means a dialog, and that stops the drag.
+        Yak's own window only lies on the way. The pressed program keeps the mouse until the button goes up."""
         import win32process
-        try:return win32process.GetWindowThreadProcessId(window)[1]==binding[1][0] and win32gui.GetWindowLong(window,-16)&0xC00000!=0xC00000
+        try:
+            if win32process.GetWindowThreadProcessId(window)[1]==req.get("host"):return True
+            return win32process.GetWindowThreadProcessId(window)[1]==binding[1][0] and win32gui.GetWindowLong(window,-16)&0xC00000!=0xC00000
         except Exception:return False
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
@@ -9447,6 +9503,12 @@ def physical_input(a,req):
                     px,py=(round(previous[i]+(destination[i]-previous[i])*step/steps) for i in (0,1))
                     point(px-rect[0],py-rect[1])
                 previous=destination
+        def follow(near):
+            """The place of the moving thing now. It has to be free and allowed like every other place."""
+            place=moving_target(moving[0],info,near)
+            if not place:raise NativeExecutionError("frame_changed","input_prepare")
+            to=point(*place);guard_implicit_close(binding,req,point=to);return place,to
+        if moving:(x,y),start=follow(moving[1])
         guard()
         distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
         duration=a.get("duration_ms",glide_ms(distance))
@@ -9457,6 +9519,8 @@ def physical_input(a,req):
         until=time.monotonic()+.1
         while win32api.GetCursorPos()!=start and time.monotonic()<until:time.sleep(.002)
         if op=="drag":time.sleep(.05)
+        elif moving:
+            (x,y),start=follow((x,y));move_to(start,0)
         elif op not in ("move","move_relative","hover","scroll","scroll_horizontal"):time.sleep(click_settings()["settle"]/1000)
         guard()
         point(x,y)
@@ -10173,9 +10237,34 @@ def native_specs():
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
         if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
         if key=="control_action":props["refs"]["items"]=props["values"]["items"]=props["then"]["items"]={"type":"string"}
-        if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore","unmaximize"]
+        if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore","unmaximize","place"];props["corner"]["enum"]=list(WINDOW_CORNERS)
         yield item
 
+
+WINDOW_CORNERS=("top_left","top_right","bottom_left","bottom_right","center","left_half","right_half","top_half","bottom_half")
+
+def place_window(hwnd,a):
+    """Moves and resizes one window as a person does with its title and its edges. The title always stays on the screen."""
+    import win32gui,win32api,win32con
+    corner=a.get("corner");numbers={k:a[k] for k in ("x","y","width","height") if a.get(k) is not None}
+    if corner is not None and corner not in WINDOW_CORNERS or any(type(v) is not int or abs(v)>20000 for v in numbers.values()) or not corner and not numbers:
+        raise NativeActionRejected("operation_unavailable")
+    if window_is_maximized(hwnd) or win32gui.IsIconic(hwnd):
+        native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_RESTORE);time.sleep(.25)
+    left,top,right,bottom=win32gui.GetWindowRect(hwnd);width=max(120,numbers.get("width",right-left));height=max(80,numbers.get("height",bottom-top))
+    point=(numbers["x"],numbers["y"]) if "x" in numbers and "y" in numbers else ((left+right)//2,(top+bottom)//2)
+    l,t,r,b=win32api.GetMonitorInfo(win32api.MonitorFromPoint(point,2))["Work"]
+    if corner:
+        if corner in ("left_half","right_half"):width,height=(r-l)//2,b-t
+        elif corner in ("top_half","bottom_half"):width,height=r-l,(b-t)//2
+        x=l+(r-l-width)//2 if corner=="center" else r-width if corner in ("top_right","bottom_right","right_half") else l
+        y=t+(b-t-height)//2 if corner=="center" else b-height if corner in ("bottom_left","bottom_right","bottom_half") else t
+    else:x,y=numbers.get("x",left),numbers.get("y",top)
+    x=min(max(x,l-width+120),r-120);y=min(max(y,t),b-40)
+    native_invocation("window",win32gui.SetWindowPos,hwnd,0,x,y,width,height,win32con.SWP_NOZORDER|win32con.SWP_NOACTIVATE)
+    time.sleep(.15);now=win32gui.GetWindowRect(hwnd);wanted=(x,y,x+width,y+height);exact=all(abs(p-q)<=2 for p,q in zip(now,wanted))
+    return dict(placed=list(now),before=[left,top,right,bottom],screen=[l,t,r,b],placement_verified=exact,
+        placement_note="Windows confirms this place and size. If that is what the person asked for, answer now." if exact else "The window took another place or size than was asked for; its program may limit it. placed is what is true now.")
 
 def native_path(raw):
     import stat
@@ -12225,6 +12314,10 @@ def ui_action(key,a,req):
         else:
             result.setdefault("status","physical_fallback_dispatched_unverified")
         return result
+    if op=="expand" and role=="MenuItem":
+        # Many menus only know a press. Opening such an entry is pressing it, with the same care as every press.
+        try:item.iface_expand_collapse
+        except Exception:op="invoke";diagnostic("menu_opened_by_press")
     if op=="invoke" and role in ("Edit","ComboBox") and quiet_mode(req):
         return enter_in_field(item if role=="Edit" else typed_part(item) or item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
@@ -12450,7 +12543,10 @@ def ui_action(key,a,req):
             if item.iface_toggle.CurrentToggleState==1-row["value"]:
                 return dict(verified=True,state=1-row["value"])
         elif op in ("expand","collapse"):
-            if item.iface_expand_collapse.CurrentExpandCollapseState==int(op=="expand"):
+            # A control that cannot tell its state was pressed all the same. That is no failure, only something to look at.
+            try:state=item.iface_expand_collapse.CurrentExpandCollapseState
+            except Exception:return dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
+            if state==int(op=="expand"):
                 return dict(verified=True,expanded=op=="expand",**(opened_menu() if op=="expand" and role=="MenuItem" else {}))
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
             return dict(verified=True,position=scroll.CurrentVerticalScrollPercent,note="It scrolled; position is the percentage of the way down, read back from the program. If the person only asked to scroll, this is done: finish now and cite this step, without looking again.")
@@ -13581,13 +13677,14 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
         guard_launch_target(req,target[0],target[4])
         operation=a.get("operation","maximize" if a.get("maximize") else "show")
         diagnostic("window_presentation_dispatch",stage="intent",operation=operation)
+        placement=place_window(target[0],a) if operation=="place" else {}
         command={"minimize":win32con.SW_MINIMIZE,"maximize":win32con.SW_MAXIMIZE,"unmaximize":win32con.SW_RESTORE,
-                 "restore":win32con.SW_RESTORE,"show":win32con.SW_SHOW}[operation]
+                 "restore":win32con.SW_RESTORE,"show":win32con.SW_SHOW,"place":win32con.SW_SHOW}[operation]
         # restore brings a minimized window back. On a window already on screen it must not shrink it.
         if operation=="restore" and not win32gui.IsIconic(target[0]):command=win32con.SW_SHOW
         previous=native_invocation("window",win32gui.ShowWindow,target[0],command)
         diagnostic("window_presentation_dispatch",stage="returned",previous_visible=bool(previous) if previous is not None else None)
-        receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=True)
+        receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=not placement.get("placement_verified"),**placement)
         try:
             state=host.presentation_identity(target[4],target[2],allow_hidden=True)
             visible=bool(win32gui.IsWindowVisible(target[0]))

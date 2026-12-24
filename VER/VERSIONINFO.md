@@ -2826,4 +2826,18 @@ Files: studio.py (new), PracticeSkills.cs (new), exam.py, Calibration.cs, runtim
 
 Results on alpha.335, normal mode: file_move passed in 92.6 s; file_note failed twice (once reported as done without saving, once the menu entries were taken for covered).
 
-Next action: retest file_note and file_move, try the new tasks, then one full run with tuning. Physical verification pending.
+Next action: retest file_note and file_move, try the new tasks, then one full run with tuning. Physical verification on alpha.336: see the results under Alpha.337.
+
+## Alpha.337 Moving windows, long text fields, things that move
+
+Files: runtime_yak.py, worker.py.
+
+- window_present has the operation place: it moves and resizes any window without dragging, keeps the title on the screen and reads the result back from Windows.
+- window_text reads long text from ordinary text fields that offer it only as a value.
+- A click on something that moves by itself follows it: it has to look as observed, be the only one of its kind nearby, and really move. Anything else still needs a new look.
+- Opening a menu entry that only knows a press is done by pressing it, and a control that cannot tell its state no longer ends the task.
+- The window of Yak itself no longer calls off a drag that passes it.
+
+Results on alpha.336, normal mode, first try: passed file_note 74 s, win_max 9 s, win_min 8 s, win_back 5 s, win_close 6 s, shortcut 15 s, layer_hide 10 s, layer_opacity 22 s, layer_order 18 s; failed file_move, win_move, win_size, scroll_read, layer_move, maze, ball. 9 of 16, $0.08.
+
+Next action: retest the failed tasks. Then vision tasks with a score, web tasks and smaller pictures. Physical verification pending.
