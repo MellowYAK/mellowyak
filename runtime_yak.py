@@ -951,6 +951,12 @@ def show_folder(hwnd,path):
         return False
     finally:pythoncom.CoUninitialize()
 
+# "Open <address>", also with a named browser and in a new window. The whole request must fit; anything else goes to the model.
+INSTANT_ADDRESS=(
+    r"(?:open|go to)(?: the (?:page|site|address))? (?P<url>https?://\S+)(?: in (?!a new )(?P<app>[\w ]{2,20}?))?(?P<new> in a new window)?",
+    r"(?:ת?פתח|היכנס|תיכנס)(?: לי)?(?: ב-?(?!חלון |טאב )(?P<app>[\w' ]{2,20}?))?(?P<new> בחלון חדש)?(?: בטאב חדש)?(?: את)?(?: ל?(?:דף|אתר|כתובת|הדף|האתר|הכתובת))? (?:ל-?)?(?P<url>https?://\S+)",
+    r"(?:открой|зайди на)(?: в (?!новом )(?P<app>[\w ]{2,20}?))?(?P<new> в новом окне)?(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)")
+
 SETTINGS_WORDS=("settings","the settings","הגדרות","ההגדרות","настройки","параметры")
 
 def instant_parse(goal):
@@ -959,6 +965,13 @@ def instant_parse(goal):
     said=" ".join(re.sub("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]","",str(goal)).split())
     said=re.sub(r"[.!]+$","",said).strip()
     if not said or len(said)>120:return None
+    if "://" in said:
+        for pattern in INSTANT_ADDRESS:
+            found=re.fullmatch(pattern,said,flags=re.I)
+            if found:
+                named=(found["app"] or "").strip();known={k:v for words in INSTANT_WORDS.values() for k,v in words["apps"].items()}
+                return dict(kind="address",url=found["url"],app=known.get(named.casefold(),named) or "default",new=bool(found["new"]))
+        return None
     for words in INSTANT_WORDS.values():
         whole=said
         for word in words["polite"]:
@@ -1078,6 +1091,21 @@ def instant_command(source,emit,read):
                 give_front_back(handle_before,req)
                 emit("answer",tr("instant.opened_quietly",plan["path"].name or str(plan["path"])));return True
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
+        if kind=="address":
+            try:authorize_app_name(plan["app"],req);web_url(plan["url"]);app_path(dict(name=plan["app"]))
+            except (ValueError,PermissionError):return False
+            sent=True;result=call("app_open_url",name=plan["app"],url=plan["url"],new_window=plan["new"]);mark("sent")
+            window=result.get("hwnd");shown=False
+            if result.get("window_identified") is True and window:
+                note_program(req,dict(result=json.dumps(result)));binding=host.window_identity(window);until=time.monotonic()+4
+                while time.monotonic()<until and not shown:
+                    check_cancellation();shown=page_address_evidence(binding,plan["url"])
+                    if not shown:time.sleep(.2)
+            mark("response");diagnostic("instant_command",kind=kind,verified=bool(shown),**times)
+            if not shown:
+                emit("answer",tr("instant.unchanged",source["goal"]));return True
+            name=win32gui.GetWindowText(window)[:120]
+            emit("answer",tr("instant.opened_quietly" if quiet_mode(req) else "instant.opened",name));return True
         if kind=="open":
             found=call("app_find",name=plan["name"]);mark("look")
             choices=found.get("candidates") or []
@@ -10747,13 +10775,15 @@ def ui_action(key,a,req):
         if query:
             # Several names at once: One|Two|Plus.
             words=[w.strip() for w in query.split("|") if w.strip()] or [query]
-            def named(row):return any(w in str(row.get(field,"")).casefold() for w in words for field in ("label","automationId","role"))
-            further=False
-            if not any(named(row) for row in rows) and not a.get("scope"):
+            def named(row,word):return any(word in str(row.get(field,"")).casefold() for field in ("label","automationId","role"))
+            shown=[row for row in rows if any(named(row,w) for w in words)]
+            missing=[w for w in words if not any(named(row,w) for row in rows)];further=False
+            if missing and not a.get("scope"):
                 # Not on the visible part. A page often continues further down.
-                valid,rows=inspect(further=True);further=True
-            rows=[row for row in rows if named(row)]
-            further=further and bool(rows)
+                more,below=inspect(further=True);have={row["ref"] for row in shown}
+                below=[row for row in below if row["ref"] not in have and any(named(row,w) for w in missing)]
+                if below:valid={**more,**valid};shown+=below;further=True
+            rows=shown
         else:
             rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
                   row.get("focused") and row["role"] in ("Edit","Document"))
@@ -10805,7 +10835,7 @@ def ui_action(key,a,req):
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
-        if query and further:result["further_hint"]="These are in this window but outside its visible part now. Their names and values can be read and their actions used as they are."
+        if query and further:result["further_hint"]="Some of these are in this window but outside its visible part now. Their names and values can be read and their actions used as they are."
         if sum(r["role"]=="TabItem" for r in rows)>1:
             result["tabs_hint"]="To close several tabs, make one control_action close call with the first tab in ref and all the other tabs to close in refs."
         if sum("set" in r["actions"] for r in rows[start:end])>1:

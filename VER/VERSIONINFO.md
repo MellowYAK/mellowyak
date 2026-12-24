@@ -2112,3 +2112,14 @@ Source base: alpha.278. File: runtime_yak.py.
 - A control below the visible part is scrolled into view by its own accessibility function before it is used.
 
 Physical verification pending.
+
+## Alpha.280 web addresses at once
+
+Physical results of alpha.279. Normal mode: Calculator opened in 4.0 s, worked out 125 times 48 in 17.9 s with one button sequence, and closed in 1.7 s; Windows Settings opened in 4.1 s, the screen resolution was read in 31.3 s, and it closed in 1.7 s. Quiet mode, pointer never moved: WinRAR opened in 4.6 s, its list of about 5000 entries scrolled in 4.4 s, the entries shown were named in 34.1 s, and it closed in 1.8 s.
+
+Source base: alpha.279. File: runtime_yak.py.
+
+- A request that only opens a full web address is carried out without the model, also in a named browser and in a new window. The address bar is read back.
+- When only some of several searched names are visible, the others are also looked for further down.
+
+Physical verification pending.
