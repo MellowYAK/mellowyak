@@ -929,3 +929,14 @@ Source base: alpha.267. File: runtime_yak.py.
 - When a Windows app that is to be opened already has a minimized window, this window is restored first. It is recognised by the identity that the window itself carries, so this holds for every app of this kind.
 
 Physical verification pending.
+
+## Alpha.269 open a named folder at once
+
+Physical results of alpha.268: Windows Settings with a minimized window opened in 11.3 s, the display resolution was read in 12.4 s and the window closed in 7.7 s. File Explorer went to a folder given by its path in 62.8 s with 17 calls, and a file was renamed there in 32.7 s; the new name was checked on the disk. Failed: opening a page in Edge ended at once, because the model wrote the full product name while the person had said only "Edge".
+
+Source base: alpha.268. File: runtime_yak.py.
+
+- A request to open a folder that is named by its full path is carried out without a model. The file window is opened in the usual way, with the same permission check, then turned to the folder, and Windows is asked whether it shows it. Only existing folders on local drives count.
+- The full product name or the program file name counts as the browser that the person named. A browser that the person did not name is still refused.
+
+Physical verification pending.

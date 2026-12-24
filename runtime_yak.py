@@ -913,6 +913,44 @@ def agreed_restart(source,offer):
     if said not in ("כן","כן בבקשה","כן תעשה את זה","תעשה את זה","בסדר","אוקיי","yes","yes please","ok","okay","sure","do it","yes do it","да","да пожалуйста","хорошо","сделай это"):return None
     return offer
 
+# Words that may stand between "open" and the full path of a folder without changing what is asked.
+INSTANT_FOLDER_WORDS=set("the folder directory in file explorer new window a "
+ "את התיקייה תיקייה התיקיה תיקיה בסייר הקבצים סייר בחלון חדש לי "
+ "папку папка каталог в проводнике новом окне".split())
+
+def named_folder(text):
+    """The existing folder on a local drive that this text names by its full path and nothing else, or None."""
+    import re
+    found=re.fullmatch(r"(?P<words>[^\\/:]*?)[\"']?(?P<path>[A-Za-z]:[\\/][^\"'<>|?*]*)[\"']?",text.strip())
+    if not found or any(w.casefold() not in INSTANT_FOLDER_WORDS for w in found["words"].split()):return None
+    path=Path(found["path"].strip())
+    try:return path if path.is_dir() else None
+    except OSError:return None
+
+def show_folder(hwnd,path):
+    """Turn the file window that Yak has just opened to this folder. True only when Windows reports that it shows it."""
+    import pythoncom
+    from win32com.client import Dispatch
+    pythoncom.CoInitialize()
+    try:
+        views=Dispatch("Shell.Application").Windows();mine=[]
+        for i in range(views.Count):
+            view=views.Item(i)
+            try:
+                if view is not None and int(view.HWND)==hwnd:mine.append(view)
+            except Exception:continue
+        if len(mine)!=1:return False
+        native_invocation("window",mine[0].Navigate2,str(path))
+        until=time.monotonic()+4
+        while time.monotonic()<until:
+            check_cancellation()
+            try:
+                if os.path.samefile(mine[0].Document.Folder.Self.Path,path):return True
+            except Exception:pass
+            time.sleep(.1)
+        return False
+    finally:pythoncom.CoUninitialize()
+
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
     import re
@@ -960,6 +998,8 @@ def instant_parse(goal):
                   if asked.casefold().endswith(" "+ending):asked=asked[:-len(ending)].strip().rstrip(",")
           found=re.fullmatch(words[kind],asked,flags=re.I)
           if found:
+            folder=named_folder(found["name"]) if kind=="open" else None
+            if folder:return dict(kind="folder",path=folder)
             name=words["apps"].get(found["name"].casefold(),found["name"])
             if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name) or any(j in " "+name.casefold()+" " for j in words["joined"]):return None
             return dict(kind=kind,name=name)
@@ -1014,6 +1054,17 @@ def instant_command(source,emit,read):
     sent=False
     try:
         set_agent_guard(req)
+        if kind=="folder":
+            choices=call("app_find",name="explorer").get("candidates") or [];mark("look")
+            if len(choices)!=1:return False
+            sent=True
+            result=call("app_open",discovery_ref=choices[0]["discovery_ref"],new_window=True);mark("sent")
+            if result.get("window_identified") is not True:return False
+            shown=show_folder(result["hwnd"],plan["path"]);mark("response")
+            note_program(req,dict(result=json.dumps(result)))
+            diagnostic("instant_command",kind=kind,verified=shown,**times)
+            if not shown:return False # Only an empty file window was opened. The model can go on from it.
+            emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
         if kind=="open":
             found=call("app_find",name=plan["name"]);mark("look")
             choices=found.get("candidates") or []
@@ -11107,6 +11158,12 @@ def authorize_app_name(name,req):
     name=name.casefold().strip()
     if name=="default":return
     aliases={"chrome":("chrome","כרום","хром"),"msedge":("edge","אדג'","אדג׳","эдж"),"firefox":("firefox","פיירפוקס","файрфокс"),"brave":("brave","ברייב","брейв"),"browser":("yandex","יאנדקס","ינדקס","яндекс")}
+    # "Microsoft Edge" or "msedge.exe" is the program that the person called "Edge". The person must still have named it.
+    if name.endswith(".exe"):name=name[:-4]
+    if name not in aliases:
+        parts=set(re.findall(r"\w+",name))
+        same=[key for key,known in aliases.items() if parts&(set(known)|({key}-{"browser"}))]
+        if len(same)==1:name=same[0]
     words=aliases.get(name,(name,))
     if not name or not any(re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
 
