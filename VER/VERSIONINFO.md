@@ -2388,3 +2388,15 @@ Files: runtime_yak.py.
 - The list of texts that appeared after a menu command is compared line by line.
 
 Physical verification pending.
+
+## Alpha.303 direct rename on the screen
+
+Evidence: physical check of alpha.302. Entering a folder took 0.3 seconds instead of 17.8 and choosing a button in a message 2.1 seconds instead of 21.3. The direct rename failed: the interaction mode in use refuses changes of files that do not go through the desktop. That limit is kept.
+
+Files: runtime_yak.py.
+
+- In the modes that work only through the desktop, a direct rename selects the file, opens its name field, types the new name and confirms it, all visible on the screen. Moving a file is done as a drag. The result is checked on the disk.
+- Choosing an entry of a closed menu now really works outside quiet mode; in alpha.302 only reading it did, which made the menu command slower. A program that is blocked by a message gets no menu command.
+- A new name with another ending goes to the model, because Windows asks about it.
+
+Physical verification pending.

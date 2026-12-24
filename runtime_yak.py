@@ -1224,13 +1224,26 @@ def instant_command(source,emit,read):
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
         if kind=="file_work":
             used=program_in_use(req) or {};folder=used.get("folder");work=file_work_plan(plan,folder) if folder else None
-            if not work or only_physical(source) and plan["work"]!="drag":return False
+            if not work:return False
+            # This mode changes files only through the desktop itself, so the same work is done there with mouse and keyboard.
+            visible=desktop_mode(req)==2
             mark("look")
             if plan["work"]=="enter":
                 sent=True;good=show_folder(used["window_handle"],work["target"])
                 mark("response");diagnostic("instant_command",kind="enter",verified=good,**times)
                 emit("answer",tr(("instant.opened_quietly" if quiet_mode(req) else "instant.opened") if good else "instant.unchanged",work["name"] if good else source["goal"]));return True
-            if plan["work"]=="drag" and not quiet_mode(req):
+            if plan["work"]=="rename" and visible:
+                if work["source"].suffix.casefold()!=work["target"].suffix.casefold():return False # Windows asks about this. The model answers it.
+                hwnd=used["window_handle"];target=bind_observation_window(host.window_identity(hwnd),req);req["_in_use_window"]=hwnd
+                call("surface_observe",target=target);listed=call("control_list",target=target,query=work["source"].stem)
+                item=[r for r in listed.get("items",[]) if r["role"]=="ListItem" and r["label"].casefold() in (work["name"].casefold(),work["source"].stem.casefold())]
+                if len(item)!=1:return False
+                # The field holds the ending only when Windows shows endings, which the label tells.
+                new=work["target"].name if item[0]["label"].casefold()==work["name"].casefold() else work["target"].stem
+                sent=True;call("control_action",target=listed.get("window_target") or target,ref=item[0]["ref"],operation="select")
+                for action in (dict(operation="keys",keys=["f2"]),dict(operation="keys",keys=["ctrl","a"]),dict(operation="text",text=new),dict(operation="keys",keys=["enter"])):
+                    seen=call("surface_observe",target=target);call("surface_input",target=target,frame=seen["frame"],**action)
+            elif plan["work"]=="drag" and not quiet_mode(req) or plan["work"]=="move" and visible:
                 target=bind_observation_window(host.window_identity(used["window_handle"]),req);req["_in_use_window"]=used["window_handle"]
                 seen=call("surface_observe",target=target)
                 listed=call("control_list",target=target,query=Path(work["name"]).stem+"|"+work["into"]);rows=[r for r in listed.get("items",[]) if r["role"]=="ListItem"]
@@ -11656,7 +11669,7 @@ def ui_action(key,a,req):
         else:
             result.setdefault("status","physical_fallback_dispatched_unverified")
         return result
-    if op=="invoke" and role=="MenuItem" and a.get("text") and quiet_mode(req):
+    if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
         return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
     if op=="invoke" and len(a.get("refs") or [])>1:
         order=list(a["refs"])
@@ -16502,6 +16515,8 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
     """Carry out one entry of a standard menu in the background, exactly as the menu itself would report it to the program."""
     import win32gui,re
     def plain(value):return " ".join(str(value).replace("&","").split("\t")[0].split()).rstrip(".… ").casefold()
+    # A message in front stops the program from taking commands. It has to be answered first.
+    if not win32gui.IsWindowEnabled(hwnd):raise NativeActionRejected("element_disabled")
     # An entry of a submenu is named by its path, or by its own name alone when that is unique in this menu.
     parts=[plain(x) for x in re.split(r"\s*(?:>|\u2192|\u00bb)\s*",str(wanted)) if plain(x)]
     if len(parts)>1 and parts[0]==plain(label):parts=parts[1:]
