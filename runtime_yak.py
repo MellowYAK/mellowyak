@@ -2924,7 +2924,7 @@ HISTORICAL_OBSERVATION_FIELDS={
         "process_state":"code","process_alive":"flag","process_verified":"flag","blocking_window":_HISTORICAL_BLOCKER,
         "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
     "yak.control_action":{
-        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["excluded"],"not_set":["text"],"note":"excluded","selected":"flag","expanded":"flag","state":"int","position":"number",
+        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["excluded"],"not_set":["text"],"pressed":["text"],"not_pressed":["text"],"note":"excluded","selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL],
         "menu_name":"text","menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
     "yak.surface_input":{**_HISTORICAL_INPUT,"menu_name":"text","menu_entries":[{"label":"text"}],"menu_note":"excluded"},
@@ -5558,7 +5558,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -7467,6 +7467,46 @@ def field_state(item,role):
             if chosen.Length==1:return chosen.GetElement(0).CurrentName
         except Exception:pass
     return host.read_control(item,2001)
+
+def press_buttons(req,binding,refs):
+    """Press several buttons of one window in the given order. Stops as soon as the window, a button or the front window is not as expected."""
+    import __main__ as host,win32gui
+    if not 2<=len(refs)<=40:raise NativeActionRejected("invalid_fields")
+    frames=req.get("_surface_observations") or {};plan=[]
+    for ref in refs:
+        record=(req.get("_uia_control_refs") or {}).get(ref)
+        if not record or record[2]!=binding:raise NativeActionRejected("identity_mismatch")
+        if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==binding for f in frames.values()):
+            raise NativeActionRejected("identity_mismatch")
+        item,_,_,row=record[:4];box=row.get("bounds_screen")
+        if row["role"]!="Button" or "invoke" not in row.get("actions",[]) or row.get("window_close"):raise NativeActionRejected("operation_unavailable")
+        point=((box[0]+box[2])//2,(box[1]+box[3])//2) if box else None
+        guard_implicit_close(binding,req,point=point,row=row)
+        plan.append((item,row,point))
+    quiet=quiet_mode(req);pressed=[];reason=None
+    for item,row,point in plan:
+        check_cancellation()
+        try:
+            host.check_identity(binding,allow_hidden=quiet)
+            el=item.element_info.element
+            if host.modal_blocker(req,binding,allow_hidden=quiet):reason="the program shows a question or message"
+            elif not el.CurrentIsEnabled or el.CurrentName!=row["label"]:reason="this button is not as it was"
+            elif not quiet and win32gui.GetForegroundWindow()!=binding[0]:reason="another window came to the front"
+            if reason:break
+            if point and not quiet:
+                glide_early(req,lambda point=point:point,binding[0]);finish_glide(req)
+            activate_observed_control(item,binding,req)
+        except (InterruptedError,PermissionError):raise
+        except Exception as exc:
+            check_cancellation()
+            if not pressed:raise
+            # The last press may have had an effect, so it is neither repeated nor counted.
+            reason="the press of this button could not be confirmed";diagnostic("button_sequence_stopped",type=type(exc).__name__);break
+        pressed.append(str(row["label"])[:60]);time.sleep(.08)
+    diagnostic("buttons_pressed",count=len(pressed),asked=len(plan))
+    result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified",pressed=pressed,hwnd=binding[0])
+    if reason:result.update(not_pressed=[str(row["label"])[:60] for _,row,_ in plan[len(pressed):]],reason=reason)
+    return result
 
 def set_fields(req,binding,refs,values):
     """Give the listed fields their values one after another without a model call, and read each one back. No button is pressed."""
@@ -10766,6 +10806,10 @@ def ui_action(key,a,req):
         return result
     if op=="invoke" and role=="MenuItem" and a.get("text") and quiet_mode(req):
         return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
+    if op=="invoke" and len(a.get("refs") or [])>1:
+        order=list(a["refs"])
+        if ref not in order:order.insert(0,ref)
+        return press_buttons(req,binding,order)
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None

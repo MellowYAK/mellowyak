@@ -985,3 +985,14 @@ Source base: alpha.272. Files: worker.py, runtime_yak.py.
 - After several fields were set, the answer of the action says what each one holds and that they need no further check.
 
 Physical verification pending.
+
+## Alpha.274 several buttons in one action
+
+Physical results of alpha.273: the test form with five steps was filled in and saved in 37.5 s; the page showed the four right values. In quiet mode the same page was filled in with other values and saved in 27.3 s, and Calculator opened in 2.6 s, worked out 12 times 7 as 84 in 54.1 s, of which 27.7 s were one late answer of the model service, and closed in 1.0 s. The pointer did not move at all in quiet mode; the programs came to the front for up to 0.6 s at some of the steps.
+
+Source base: alpha.273. File: runtime_yak.py.
+
+- control_action invoke takes several buttons of one window in order, for example the keys of a calculator. Before each press the window, the button, a question of the program and, outside quiet mode, the front window are checked again. The sequence stops at the first difference and names what was not pressed. Buttons that close the window are refused.
+- The description of the set action says that a list need not be opened first.
+
+Physical verification pending.
