@@ -8754,19 +8754,44 @@ def prepare_surface_arguments(a):
     return a
 
 def input_surface(a,req):
+    """A small help text under the pointer or a short animation is over in a moment. Pointer input waits for it instead of being given up."""
+    until=time.monotonic()+1.2;aside=False
+    while True:
+        try:return settled_input_surface(a,req)
+        except NativeExecutionError as exc:
+            if exc.category!="frame_changed" or a.get("visual_ref") or a.get("operation") not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag") or time.monotonic()>=until:raise
+            check_cancellation()
+            diagnostic("pointer_input_waits",reason=getattr(exc,"changed",None))
+            spot=getattr(exc,"under_pointer",None)
+            if spot and not aside and not quiet_mode(req):
+                # The program draws something at the pointer itself, such as the tip of a brush. Without the pointer the place looks as it was observed.
+                import win32api
+                aside=True
+                try:win32api.SetCursorPos(spot)
+                except Exception:pass
+            time.sleep(.15)
+
+def settled_input_surface(a,req):
+    def differs(what,**more):
+        error=NativeExecutionError("frame_changed","input_prepare");error.changed=what
+        for k,v in more.items():setattr(error,k,v)
+        return error
     a=normalize_visual_coordinates(a,req)
     ref=a.get("visual_ref")
     if not ref:
         info,binding,frame=surface(a,req,pixels=True)
         observed=req.get("_surface_observations",{}).get(a["frame"])
         if not observed or observed.get("owned_overlays",{})!=surface_owned_overlays(binding,info["rect"]):
-            raise NativeExecutionError("frame_changed","input_prepare")
+            raise differs("overlay")
         if info["frame"]!=a["frame"]:
             observed=req.get("_surface_observations",{}).get(a["frame"])
             if (not observed or observed["binding"]!=binding or observed["rect"]!=info["rect"] or
-                observed["window_rect"]!=info["window_rect"] or observed["displays"]!=info["display_topology"] or
-                not observed["focus"] or observed["focus"]!=info["focus"]):
-                raise NativeExecutionError("frame_changed","input_prepare")
+                observed["window_rect"]!=info["window_rect"] or observed["displays"]!=info["display_topology"]):
+                raise differs("window")
+            # Keys go to the focus, so nothing may have happened to it. For the pointer it is enough that the same element has it again.
+            place=lambda x:x and (x["hwnd"],x["runtime_id"])
+            if not observed["focus"] or (observed["focus"]!=info["focus"] if a["operation"] in ("keys","text") else place(observed["focus"])!=place(info["focus"])):
+                raise differs("focus")
             if a["operation"] not in ("keys","text"):
                 if a["operation"] not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag"):
                     raise NativeExecutionError("frame_changed","input_prepare")
@@ -8795,7 +8820,10 @@ def input_surface(a,req):
                         if not (0<=px<frame.width and 0<=py<frame.height):raise NativeExecutionError("frame_changed","input_prepare")
                         box=(max(0,px-12),max(0,py-12),min(frame.width,px+13),min(frame.height,py+13))
                         if previous.crop(box).tobytes()!=frame.crop(box).tobytes():
-                            raise NativeExecutionError("frame_changed","input_prepare")
+                            import win32api
+                            at=win32api.GetCursorPos();l,t,right,bottom=info["rect"]
+                            near=abs(at[0]-l-px)<=40 and abs(at[1]-t-py)<=40
+                            raise differs("picture",**({"under_pointer":(at[0],at[1]+90 if at[1]+90<bottom else at[1]-90)} if near else {}))
         return info,binding
     target=req.get("_visual_targets",{}).get(ref)
     if not target:
@@ -9178,6 +9206,7 @@ def physical_input(a,req):
     if disappeared:return disappeared
     observation,disappeared=window_after_input(binding,req,host,win32gui)
     if disappeared:return disappeared
+    if op=="drag":req["_dragged_along"]=[list(start)]+[list(p) for p in ends]
     return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),
                 **(dict(hwnd=hwnd,observation_target=observation) if observation else {}),
                 cursor_screen=list(win32api.GetCursorPos()),text_integrity=text_integrity if op=="text" else None)
@@ -11946,6 +11975,7 @@ def ui_action(key,a,req):
         else:
             fill_observed_control(item,binding,text,req,replace=op=="replace")
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and not row["value"]:
+        chosen_before=set(visible_labels(binding[0],6000,.8) or [])
         fallback=control_action_physical_fallback(req,a,row,item,binding)
         try:
             activate_observed_control(item,binding,req,"select",allow_hidden=allow_hidden)
@@ -12077,7 +12107,15 @@ def ui_action(key,a,req):
                            actual_class=char_class(act_norm[idx]) if idx<len(act_norm) else "end_of_string")
         elif op=="select":
             if item.iface_selection_item.CurrentIsSelected:
-                return dict(verified=True,selected=True)
+                # The program confirms the choice. What it shows because of it tells whether the request is fulfilled.
+                texts=[];until=time.monotonic()+1
+                while chosen_before and win32gui.IsWindow(binding[0]):
+                    check_cancellation()
+                    texts=[x for x in visible_labels(binding[0],6000,.8) or [] if x not in chosen_before and not any(l.startswith(x+" ") for l in chosen_before)][:20]
+                    if texts or time.monotonic()>=until:break
+                    time.sleep(.1)
+                return dict(verified=True,selected=True,**(dict(chosen=str(row["label"])[:120],texts_appeared=texts,
+                    effect_note="The program confirms that the entry is selected, and these texts are new. If this is what the person asked for, answer now; do not look for further proof.") if texts else {}))
         elif op=="toggle":
             if item.iface_toggle.CurrentToggleState==1-row["value"]:
                 return dict(verified=True,state=1-row["value"])
@@ -16887,6 +16925,28 @@ def effect_watch(name,args,req):
         return dict(call=(name,args),key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,click=args.get("operation") in ("click","press","invoke","select"),windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
     except Exception:return None
 
+def with_drag_trace(watch,req,result):
+    """Tell when a drag changed nothing along its own way. Then it drew, marked or moved nothing there, although something else on the screen changed."""
+    way=req.pop("_dragged_along",None)
+    if not way or (watch.get("call") or [None,{}])[1].get("item"):return result
+    view=instant_view(watch["handle"],watch["rect"],req)
+    if view[0].size!=watch["before"][0].size:return result
+    delta=visible_difference(watch["before"],view);w,h=view[0].size;left,top=watch["rect"][:2];marked=0
+    for a,b in zip(way,way[1:]):
+        # The last part is left out: the pointer itself rests there.
+        for part in range(1,18):
+            x,y=(round(a[i]+(b[i]-a[i])*part/20)-(left,top)[i] for i in (0,1))
+            box=(max(0,x-4),max(0,y-4),min(w,x+5),min(h,y+5))
+            if box[0]<box[2] and box[1]<box[3] and delta.crop(box).getextrema()[1]>25:marked+=1
+    diagnostic("drag_trace",marked=marked)
+    if marked:return result
+    data=json.loads(result)
+    if not isinstance(data,dict):return result
+    data["drag_left_trace"]=False
+    data["drag_note"]=("Nothing changed along the way of this drag. If it was meant to draw, mark or move something there, it did not work: the chosen tool was not the right one, "
+        "or the start was outside the area. Choose the tool by its name from the control list, not by a place in the picture, and start well inside the area.")
+    return json.dumps(data,ensure_ascii=False)
+
 def with_visible_effect(watch,req,result):
     import win32gui
     changed=None
@@ -16929,7 +16989,7 @@ def with_visible_effect(watch,req,result):
         except (ValueError,AttributeError):pass
         if changed:
             counts.clear()
-            if not watch.get("command"):return result
+            if not watch.get("command"):return with_drag_trace(watch,req,result)
             req["_menu_commands"][watch["command"]]="done"
             data=json.loads(result)
             if not isinstance(data,dict) or data.get("target_destroyed"):return result

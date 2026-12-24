@@ -1562,3 +1562,15 @@ Files: worker.py.
 Physical verification on alpha.321, normal mode, requests sent directly, with deepseek-v4.1-flash, tracks counted in the program itself: look up how it is done and add three more passed (13 to 16, 34.8 s), one track passed (16 to 17, 18.0 s). The look-up used the built-in web search; no Google page was opened. One run of each. The second try for a cut answer did not occur. Quiet mode and the other programs were not repeated on this version.
 
 Quiet mode check of alpha.321, requests sent directly, with deepseek-v4.1-flash: calculator 5 of 5 (open 2.2 s, scientific 27.1 s, standard 26.0 s, 125 times 48 16.9 s, close 0.9 s), Paint open and close 2 of 2 (3.0 s and 0.9 s), one Audacity track (17 to 18, 19.2 s) and two tracks (18 to 20, 58.2 s) passed. Drawing is not part of quiet mode; opening and closing Audacity were not checked because its window was in use. Known cause of the slow calculator steps: the mode was already selected after about 9 s, and the rest was repeated looking before the answer.
+
+## Alpha.322 A confirmed choice ends the task, and pointer input waits for a brief change
+
+Evidence: in alpha.321 the calculator confirmed the chosen mode after about 10 s and the answer came after 27 s; the time between was repeated looking. In a drawing task of alpha.317 (144 s) five pointer inputs were refused because the picture had changed for a moment, once because a small window of the program had appeared for less than a second, and three drags with a tool chosen by its place in the picture drew nothing, which was not reported to the model.
+
+Files: runtime_yak.py, worker.py.
+
+- After a choice in a list that the program itself confirms, the new texts are read. When they show the whole request, the task ends; otherwise it goes on as before.
+- Pointer input whose surroundings changed is checked again for up to 1.2 s before it is refused. Window, place, focused element and the picture around the target must still match.
+- A drag that changed nothing along its way is reported as such, with the advice to choose the tool by its name.
+
+Physical verification pending.
