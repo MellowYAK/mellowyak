@@ -2685,7 +2685,7 @@ HISTORICAL_OBSERVATION_FIELDS={
     "yak.control_action":{
         **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL],
-        "menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
+        "menu_name":"text","menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
     "yak.surface_input":{**_HISTORICAL_INPUT,"menu_name":"text","menu_entries":[{"label":"text"}],"menu_note":"excluded"},
     "yak.desktop_click":_HISTORICAL_INPUT,
     "yak.pointer_move":{"verified":"flag","cursor_screen":"point"},
@@ -10374,6 +10374,11 @@ def ui_action(key,a,req):
         return close_tabs(req,binding,[ref]+[r for r in a.get("refs") or [] if r!=ref])
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
+    elif op=="expand" and role=="MenuItem" and quiet_mode(req) and ref not in req.setdefault("_menus_read",set()) and (closed_menu:=read_closed_menu(binding[0],row["label"])):
+        # Opening a menu brings the program in front of the person's own window. Its entries can be read without that.
+        req["_menus_read"].add(ref)
+        return dict(verified=True,expanded=False,menu_name=row["label"][:80],menu_entries=closed_menu,
+                    menu_note="These are all entries of this menu. They were read without opening it, so that the person is not disturbed. If the person only asked what it contains, answer now, in full. Only if one of them must be chosen, expand the same menu again; then it opens.")
     elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):
         fallback=control_action_physical_fallback(req,a,row,item,binding)
         try:
@@ -14820,6 +14825,33 @@ def program_windows(hwnd):
         return True
     win32gui.EnumWindows(add,None)
     return found
+
+def read_closed_menu(hwnd,label):
+    """The entries of a standard Windows menu, read from the window while the menu stays closed. None when the program draws its own menus."""
+    import ctypes
+    from ctypes import wintypes
+    u=ctypes.WinDLL("user32")
+    for name,result,arguments in (("GetMenu",wintypes.HMENU,(wintypes.HWND,)),("GetSubMenu",wintypes.HMENU,(wintypes.HMENU,ctypes.c_int)),
+                                  ("GetMenuItemCount",ctypes.c_int,(wintypes.HMENU,)),
+                                  ("GetMenuStringW",ctypes.c_int,(wintypes.HMENU,wintypes.UINT,wintypes.LPWSTR,ctypes.c_int,wintypes.UINT))):
+        function=getattr(u,name);function.restype=result;function.argtypes=arguments
+    def text(menu,index):
+        buffer=ctypes.create_unicode_buffer(200);u.GetMenuStringW(menu,index,buffer,200,0x400)
+        return buffer.value.replace("&","").strip()
+    def plain(value):return " ".join(str(value).replace("&","").split("\t")[0].split()).casefold()
+    bar=u.GetMenu(hwnd)
+    if not bar:return None
+    for index in range(min(60,max(0,u.GetMenuItemCount(bar)))):
+        if not plain(label) or plain(text(bar,index))!=plain(label):continue
+        menu=u.GetSubMenu(bar,index)
+        if not menu:return None
+        entries=[]
+        for position in range(min(60,max(0,u.GetMenuItemCount(menu)))):
+            entry=text(menu,position)
+            if entry:entries.append(dict(label=entry[:120],**({"submenu":True} if u.GetSubMenu(menu,position) else {})))
+        diagnostic("closed_menu_read",count=len(entries))
+        return entries or None
+    return None
 
 def menu_in_window(windows):
     """Name and entries of a menu that opened as a window of its own, read as text. A picture of a menu is slower and easier to misread."""

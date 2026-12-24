@@ -1836,3 +1836,12 @@ Physical results of alpha.255: WinRAR opened in 3.0 s and closed in 1.0 s; "clos
 - When the model names an unknown window for closing, the open windows are listed again and the task goes on. Nothing had been sent.
 
 Physical verification pending.
+
+## Alpha.257 menus are read without opening them in quiet mode
+
+Physical results of alpha.256 with WinRAR in the normal mode: opening 3.3 s, "which options are in the Tools menu" 17.5 s, "and in Options" 11.1 s, both lists complete, closing 1.0 s; closing Audacity without saving 21.3 s. The first quiet mode run was with alpha.256 too: opening took 3.1 s and WinRAR was in front for about 0.4 s before the earlier window came back; closing took 1.1 s. Between sending and the end of these two tasks the pointer stayed where it was. The menu question failed in quiet mode after 38.1 s: opening the menu brought WinRAR to the front, where it stayed for 20 s, and its entries were not read. Source base: alpha.256. Files: worker.py, runtime_yak.py.
+
+- In quiet mode the entries of a standard Windows menu are read from the window while the menu stays closed. Nothing comes to the front. Programs that draw their own menus still need to open them.
+- An answer that rests on a menu read as text, or that the independent check confirmed, no longer carries the remark that a visual check was unavailable.
+
+Physical verification pending.

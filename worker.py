@@ -4255,7 +4255,9 @@ def run_tools(req,choice):
                                remaining=not (complete or conversational),definitions=True)
             answer+=memory_question(req,answer,any(not o.get("host_context") for o in observations))
             if pending_saved:answer+="\n"+rt.tr("verification.help")
-            if req.get("_visual_unavailable"):answer+="\n"+rt.tr("visual.unavailable")
+            # A menu that was read as text, or a result that an independent look confirmed, needs no such remark.
+            text_proof=complete and (answered_from_menu(observations,req.get("_desktop_last_action"),choice["text"]) or isinstance(verification,dict) and verification.get("assessed") is True)
+            if req.get("_visual_unavailable") and not text_proof:answer+="\n"+rt.tr("visual.unavailable")
             emit("answer",answer,reason="completed" if complete or conversational else "clarification")
             if complete:rt.diagnostic("objective_response",duration_ms=int((time.monotonic()-started)*1000))
             return
