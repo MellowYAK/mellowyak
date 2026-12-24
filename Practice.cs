@@ -92,7 +92,7 @@ sealed class PracticeStudio : Forms.Form {
         var answer=Forms.MessageBox.Show(this,text("studio.save_question"),text("studio.title"),Forms.MessageBoxButtons.YesNoCancel);note("question",answer.ToString());
         return answer==Forms.DialogResult.No || answer==Forms.DialogResult.Yes && Save(false);
     }
-    protected override void OnFormClosing(Forms.FormClosingEventArgs e){if(e.CloseReason==Forms.CloseReason.UserClosing && !MayLeave())e.Cancel=true;else note("studio","closed");base.OnFormClosing(e);}
+    protected override void OnFormClosing(Forms.FormClosingEventArgs e){if(e.CloseReason!=Forms.CloseReason.WindowsShutDown && !MayLeave())e.Cancel=true;else note("studio","closed");base.OnFormClosing(e);}
     void Draw(object sender,Forms.PaintEventArgs e){
         int y=12;var g=e.Graphics;
         foreach(var name in tracks){

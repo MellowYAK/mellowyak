@@ -823,7 +823,7 @@ def visible_labels(handle,limit=1200,seconds=1.5,content=False):
         try:
             from pywinauto.uia_defines import IUIA
             api=IUIA();uia=api.iuia
-            kinds={50000:"button",50002:"checkbox",50013:"choice",50005:"link",50020:"text"}
+            kinds={50000:"button",50002:"checkbox",50013:"choice",50005:"link",50020:"text",50017:"text"}
             if content:kinds.update({50007:"item",50024:"item",50029:"item",50025:"item",50019:"item"})
             cache=uia.CreateCacheRequest()
             for prop in (30003,30005):cache.AddProperty(prop)
@@ -10887,7 +10887,9 @@ def system_action(key,a,req=None):
         if ((req or {}).get("_close_sent") or {}).get(h)==binding:
             # A second request can take back the question that the first one brought up. Look first.
             raise NativeActionRejected("close_already_sent")
+        unasked_window_guard(req,binding[1][0],a["title"])
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
+        (req or {}).setdefault("_closed_titles",{})[h]=(binding[1][0],a["title"])
         record=((req or {}).get("_exit_windows") or {}).get(h)
         retained="ineffective" in (record or {})
         try:win32gui.PostMessage(h,16,0,0)
@@ -13457,6 +13459,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
         if not target:raise NativeExecutionError("target_unavailable","target_prepare")
         guard_launch_target(req,target[0],target[4])
     if key=="application_graceful_exit":
+        unasked_window_guard(req,a["pid"])
         return application_graceful_exit(a,req,exit_selector,exit_authorization)
     if key=="window_save_as":return save_window_as(a,req)
     if key=="app_open_url":return open_app_url(a,req)
@@ -17010,6 +17013,26 @@ def standard_menu_texts(hwnd):
     try:return {" > ".join([bar]+r["path"]) for bar in [b for b in read_closed_menu(hwnd,None) or [] if b][:4] for r in read_closed_menu(hwnd,bar,True) or []}
     except Exception:check_cancellation();return set()
 
+def unasked_window_guard(req,pid,title=None):
+    """The window that the person named is closed. Another window of the same program, with a name of its own, stays open unless this is asked for again."""
+    import win32gui,win32process
+    goal=" ".join(str((req or {}).get("goal") or "").split()).casefold()
+    names=[" ".join(t.split()).casefold() for h,(p,t) in ((req or {}).get("_closed_titles") or {}).items() if p==pid and not win32gui.IsWindow(h)]
+    names=[n for n in names if n and n in goal]
+    if not names or req.get("_unasked_window_told")==pid:return
+    if title is None:
+        # Ending the program closes all of its windows.
+        others=[]
+        def look(h,_):
+            if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) and win32process.GetWindowThreadProcessId(h)[1]==pid:others.append(win32gui.GetWindowText(h))
+            return True
+        win32gui.EnumWindows(look,None)
+    else:others=[title]
+    others=[" ".join(t.split()).casefold() for t in others]
+    if any(t and t not in goal and not any(n in t for n in names) for t in others):
+        req["_unasked_window_told"]=pid;diagnostic("unasked_window_guard")
+        raise NativeActionRejected("other_window_not_asked")
+
 def menu_command_repeated(hwnd,label,req):
     """An entry pressed in an open menu that was already carried out through the closed menu of the same program. It is refused once, like a repetition there."""
     import win32gui,win32process
@@ -17052,7 +17075,8 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
         if opened:break
         time.sleep(.05)
     diagnostic("closed_menu_command",opened=len(opened))
-    appeared={}
+    counts=req.setdefault("_menu_counts",{});counts[key]=counts.get(key,0)+1
+    appeared=dict(carried_out_in_this_task=counts[key])
     if not opened and win32gui.IsWindow(hwnd):
         until=time.monotonic()+1
         while True:
@@ -17063,7 +17087,7 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
             time.sleep(.1)
         if entries:appeared["menu_entries_changed"]=entries
         if texts:appeared["texts_appeared"]=texts
-        if appeared:appeared["effect_note"]="This is what changed in the program right after the command. If it shows what the person asked for, answer now; do not look for further proof."
+        if entries or texts:appeared["effect_note"]="This is what changed in the program right after the command. If it shows what the person asked for, answer now; do not look for further proof."
         diagnostic("menu_command_appeared",entries=len(entries),texts=len(texts))
     shown=[w for w in opened if win32gui.IsWindow(w) and win32gui.GetWindowText(w).strip()]
     titles=[win32gui.GetWindowText(w).strip()[:120] for w in shown];follow={}

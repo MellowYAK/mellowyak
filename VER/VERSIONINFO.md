@@ -2719,4 +2719,14 @@ Files: Calibration.cs, Practice.cs (new), practice.html (new), practice_second.h
 
 The examination is started from the developer tools; the program has no button for it yet.
 
+Physical verification on alpha.329, normal mode, model qwen/qwen4-35b-a3b, first ten tasks of the examination. Passed: calculation 18.2 s, row 40 20.4, name 23.7, line 15.8, one stereo track 18.1, zoom 23.8, preferences dialog 93.5 s (with detours). Failed: two mono tracks (both were added, but the task did not recognise it and stopped after 78.6 s) and closing without saving (the practice program did not ask, and the model then also closed the calibration window, which nobody had asked for). The web tasks were not examined, because the page ended with that window.
+
+## Alpha.330 Close only the window that was named
+
+Files: runtime_yak.py, worker.py, Practice.cs.
+
+- After the named window is closed, another window of the same program with a different name is not closed at the first call. The model is told to finish. A second, deliberate call is still possible.
+- A menu command reports how many times it was carried out in this task, and new text in a status bar counts as its visible effect.
+- Practice Studio asks about unsaved changes for every way of closing.
+
 Physical verification pending.
