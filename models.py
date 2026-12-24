@@ -176,7 +176,13 @@ def main():
     if a.use:
         if not any(m["name"]==a.use for m in installed()[1]):raise SystemExit("not installed")
         return say(event="used",model=a.use,before=studio.switch(a.use,"0")[11])
-    pc,rows=installed();say(event="models",pc=pc,models=rows,chosen=exam.chosen_model())
+    pc,rows=installed()
+    for row in rows:
+        seen=studio.map_of(row["name"]);row["score"]=seen["score"] # Empty until enough tasks were done with it.
+    good=[r for r in rows if r["sees"] and r["fit"]=="card"];best=max(good,key=lambda r:(r["score"] or 0,r["gb"]),default=None)
+    if best:best["recommended"]=True
+    rows.sort(key=lambda r:(not r.get("recommended"),r["fit"]!="card",not r["sees"],-r["gb"]))
+    say(event="models",pc=pc,models=rows,chosen=exam.chosen_model())
 
 if __name__=="__main__":
     sys.stdout.reconfigure(encoding="utf-8");sys.stdin.reconfigure(encoding="utf-8");main()

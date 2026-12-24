@@ -86,7 +86,7 @@ sealed partial class Calibration {
     TextBlock problem;
     Window Build(){
         ReadClickSettings();var targets=new List<ClickTarget>();
-        var win=new Window {Title=L("clicks.title"),Width=980,Height=Math.Min(740,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
+        var win=new Window {Title=L("clicks.title"),Width=1000,Height=Math.Min(840,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
         var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=WithStrip(tabs);
         wizardTab=new TabItem {Header=L("clicks.tab_wizard"),Padding=new Thickness(14,6,14,6),Content=Wizard(win)};tabs.Items.Add(wizardTab);
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
@@ -170,13 +170,15 @@ sealed partial class Calibration {
         var loadSettings=new List<Action>();bool filling=false;
         Action<string,string,int,int,int,Func<int>,Action<int>> slider=delegate(string key,string help,int low,int high,int tick,Func<int> get,Action<int> put){
             var caption=new TextBlock {FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,6,0,0)};
-            var bar1=new Slider {Minimum=low,Maximum=high,TickFrequency=tick,IsSnapToTickEnabled=true,SmallChange=tick,LargeChange=tick*5,ToolTip=L(help)};
+            var bar1=new Slider {Minimum=low,Maximum=high,TickFrequency=tick,IsSnapToTickEnabled=true,SmallChange=tick,LargeChange=tick*5,ToolTip=L(help),VerticalAlignment=VerticalAlignment.Center};
+            var around=new DockPanel();var before=Row();var behind=Row();DockPanel.SetDock(before,Dock.Left);DockPanel.SetDock(behind,Dock.Right);around.Children.Add(before);around.Children.Add(behind);around.Children.Add(bar1);
+            foreach(var way in new[]{-1,1}){int move=way*tick;var b=Add(way<0?before:behind,way<0?"−":"+",delegate {bar1.Value=Math.Max(low,Math.Min(high,bar1.Value+move));});b.FontSize=18;b.Width=38;b.Height=38;b.Padding=new Thickness(0);b.Margin=new Thickness(way<0?0:6,2,way<0?6:0,2);System.Windows.Automation.AutomationProperties.SetName(b,L(way<0?"clicks.less":"clicks.more")+" "+String.Format(L(key),""));}
             System.Windows.Automation.AutomationProperties.SetName(bar1,String.Format(L(key),""));
             var note=new TextBlock {Text=L(help),FontSize=12,Foreground=Ink("#7A8B92"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)};
             Action show=delegate {caption.Text=String.Format(L(key),(int)bar1.Value);};
             bar1.ValueChanged+=delegate {show();if(!filling){put((int)bar1.Value);SaveClickSettings();}};
             loadSettings.Add(delegate {bar1.Value=get();show();});
-            side.Children.Add(caption);side.Children.Add(bar1);side.Children.Add(note);
+            side.Children.Add(caption);side.Children.Add(around);side.Children.Add(note);
         };
         slider("clicks.hold","clicks.hold_help",10,300,5,delegate {return clickSettings.hold;},delegate(int v){clickSettings.hold=v;});
         slider("clicks.gap","clicks.gap_help",20,250,5,delegate {return clickSettings.gap;},delegate(int v){clickSettings.gap=v;});
@@ -366,7 +368,7 @@ sealed partial class Calibration {
         var state=new TextBlock {Text=L("exam.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(state,System.Windows.Automation.AutomationLiveSetting.Polite);
         var actions=Row();DockPanel.SetDock(actions,Dock.Bottom);page.Children.Add(actions);DockPanel.SetDock(state,Dock.Bottom);page.Children.Add(state);
-        var list=new ListBox {FontSize=14};page.Children.Add(list);Button start=null,stop=null;
+        var list=new ListBox {FontSize=14};list.Items.Add(new TextBlock {Text=L("exam.empty"),Foreground=Ink("#40545C"),TextWrapping=TextWrapping.Wrap});page.Children.Add(list);Button start=null,stop=null;
         Action<Dictionary<string,object>> show=delegate(Dictionary<string,object> row){
             Func<string,string> get=delegate(string k){object v;return row.TryGetValue(k,out v) && v!=null?Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture):"";};
             if(get("event")=="start")state.Text=String.Format(L("exam.running"),get("model"),get("tasks"));
@@ -403,7 +405,8 @@ sealed partial class Calibration {
         var row=Row();DockPanel.SetDock(row,Dock.Top);page.Children.Add(row);var period=new ComboBox {Width=150,Margin=new Thickness(0,0,8,8),VerticalContentAlignment=VerticalAlignment.Center};
         System.Windows.Automation.AutomationProperties.SetName(period,L("costs.period"));foreach(var key in new[]{"costs.day","costs.week","costs.month","costs.all"})period.Items.Add(L(key));period.SelectedIndex=3;row.Children.Add(period);
         var state=new TextBlock {FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(state,Dock.Top);page.Children.Add(state);
-        var tables=new TabControl {Background=Ink("#F5FAFD")};page.Children.Add(tables);Button load=null;
+        var tables=new TabControl {Background=Ink("#F5FAFD")};page.Children.Add(tables);Button load=null;bool shown=false;
+        page.IsVisibleChanged+=delegate {if(page.IsVisible && !shown){shown=true;load.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));}};
         load=Add(row,L("costs.show"),async delegate {
             var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"usage_report.py");if(program.Length==0 || !File.Exists(script)){state.Text=L("exam.missing");return;}
             load.IsEnabled=false;state.Text=L("costs.reading");
@@ -468,7 +471,7 @@ sealed partial class Calibration {
         var low=new WrapPanel {Margin=new Thickness(0,6,0,0)};DockPanel.SetDock(low,Dock.Bottom);page.Children.Add(low);
         var body=new Grid();body.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});body.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});page.Children.Add(body);
         var map=new StackPanel();var left=new ScrollViewer {Content=map,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,0,10,0)};body.Children.Add(left);
-        var list=new ListBox {FontSize=14};ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);System.Windows.Automation.AutomationProperties.SetName(list,L("studio2.log"));Grid.SetColumn(list,1);body.Children.Add(list);
+        var list=new ListBox {FontSize=14};list.Items.Add(new TextBlock {Text=L("studio2.empty"),Foreground=Ink("#40545C"),TextWrapping=TextWrapping.Wrap});ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);System.Windows.Automation.AutomationProperties.SetName(list,L("studio2.log"));Grid.SetColumn(list,1);body.Children.Add(list);
         Action<string,string> tell=delegate(string text,string color){var t=new TextBlock {Text=text,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap};list.Items.Add(t);list.ScrollIntoView(t);};
         Button go=null,stop=null,compare=null;Action<bool> busy=delegate(bool on){go.IsEnabled=compare.IsEnabled=!on;stop.IsEnabled=on;};
         Action<Dictionary<string,object>> draw=delegate(Dictionary<string,object> row){
@@ -510,7 +513,7 @@ sealed partial class Calibration {
             if(kind=="compare_result")tell(Value(row,"model")+" · "+TotalText(row)+" · "+Value(row,"cost")+" $","#173B40");
             if(kind=="compare_end"){state.Text=Value(row,"best")==""?L("studio2.no_best"):String.Format(L("studio2.best"),Value(row,"best"));}
         };
-        var quick=new CheckBox {Content=L("studio2.quick"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,14,0)};var budget=new TextBox {Text="2",Width=46,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
+        var quick=new CheckBox {Content=L("studio2.quick"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,14,0)};var budget=new TextBox {Text="1",Width=46,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
         Func<string> money=delegate {double v;return Double.TryParse(budget.Text.Replace(',','.'),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v) && v>0 && v<=100?v.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture):null;};
         Action<string> run=delegate(string arguments){
             var limit=money();if(limit==null){state.Text=L("studio2.budget_wrong");return;}

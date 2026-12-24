@@ -1091,7 +1091,7 @@ practice.add|Add row|Добавить строку
 practice.remove|Remove last row|Удалить последнюю строку
 practice.several|Several|Несколько
 practice.add_ten|Add ten rows|Добавить десять строк
-clicks.tab_log|Live log|Журнал
+clicks.tab_log|Technical record|Технический журнал
 clicks.tab_models|Models|Модели
 practice.open_studio|Open practice program|Открыть учебную программу
 practice.open_web|Open practice web page|Открыть учебную страницу
@@ -1470,8 +1470,8 @@ practice.open_layers|Open the practice layers|Открыть учебные сл
 practice.open_maze|Open the practice maze|Открыть учебный лабиринт
 area.window_control|Moving and sizing windows|Управление окнами
 area.keyboard|Keyboard shortcuts|Сочетания клавиш
-area.layer_editor|Layers, as in professional editors|Слои, как в профессиональных редакторах
-area.complex_game|Games with 3D graphics|Игры с трёхмерной графикой
+area.layer_editor|Photo editing with layers|Обработка фото со слоями
+area.complex_game|3D games|Игры в 3D
 exam.name_win_max|Maximize a window|Развернуть окно
 exam.name_win_min|Minimize a window|Свернуть окно
 exam.name_win_back|Bring a minimized window back|Вернуть свёрнутое окно
@@ -1500,7 +1500,7 @@ exam.layer_order|In Practice Layers, put the layer House above the layer Tree|В
 exam.layer_move|In Practice Layers, select the layer Sun and drag the sun in the picture clearly to the left. Nothing else may move|В «Учебных слоях» выбери слой «Солнце» и перетащи солнце на картинке заметно влево. Остальное не двигай
 exam.maze|In Practice Maze, walk with the arrow keys to the red room. The small map shows where you are|В «Учебном лабиринте» дойди стрелками до красной комнаты. Маленькая карта показывает, где ты
 exam.ball|In Practice Maze, click the orange ball while it moves|В «Учебном лабиринте» нажми на движущийся оранжевый шар
-clicks.tab_studio|Studio|Студия
+clicks.tab_studio|Check and tune|Проверка и настройка
 studio2.help|One press examines the model that is chosen in Yak, searches for the way of working that suits it, and keeps it only when it proved better twice. Please leave mouse and keyboard alone meanwhile.|Одно нажатие проверяет выбранную в Яке модель, подбирает подходящий ей способ работы и сохраняет его, только если он дважды оказался лучше. Не трогайте пока мышь и клавиатуру.
 studio2.ready|Ready. Press the large button.|Готово. Нажмите большую кнопку.
 studio2.go|Check and tune this model|Проверить и настроить модель
@@ -1575,8 +1575,8 @@ vision.switches|Switches|Переключатели
 vision.gauge|Gauge|Прибор
 vision.marks|Small squares|Маленькие квадраты
 practice.open_vision|Open the vision chart|Открыть таблицу для зрения
-area.vision|Seeing|Зрение
-area.browsing|Finding the way on a website|Работа на сайте
+area.vision|Seeing details|Различение деталей
+area.browsing|Websites|Сайты
 exam.name_see_text|Read lines of shrinking letters|Прочитать строки с уменьшающимися буквами
 exam.name_see_count|Count coloured figures|Сосчитать цветные фигуры
 exam.name_see_gauge|Read a gauge|Прочитать показание прибора
@@ -1681,7 +1681,6 @@ wizard.net_help|Quick and strong, but each task costs a little money. Write the 
 wizard.not_used|The model could not be chosen. Check the name and try again.|Не удалось выбрать модель. Проверьте имя и попробуйте снова.
 wizard.speed|Make it quick on this computer|Ускорить на этом компьютере
 wizard.speed_help|Yak tries several ways to run the model here and keeps the quickest one that still answers correctly. It takes up to 15 minutes.|Yak пробует разные способы запуска и оставляет самый быстрый с верными ответами. Это займёт до 15 минут.
-wizard.speed_net|This model runs on the internet, so there is nothing to set here. Go on to the next step.|Эта модель работает в интернете, здесь настраивать нечего. Переходите к следующему шагу.
 wizard.speed_go|Find the quickest settings|Найти самые быстрые настройки
 wizard.speed_back|Standard settings|Стандартные настройки
 wizard.standard|The standard settings are in use again.|Снова используются стандартные настройки.
@@ -1696,9 +1695,9 @@ wizard.check_help|Yak gets ordinary tasks in practice programs: click, write, dr
 wizard.check_quick|Short check, about 8 minutes|Короткая проверка, около 8 минут
 wizard.check_full|Full check, about 30 minutes|Полная проверка, около 30 минут
 wizard.good_at|Good at:|Хорошо умеет:
-wizard.weak_at|Has trouble with:|Испытывает трудности:
+wizard.weak_at|Needs your help with:|Нужна ваша помощь:
 wizard.improve|Let Yak adapt to the model|Подстроить Yak под модель
-wizard.improve_help|Yak tries other ways of working, for example a smaller picture or shorter descriptions. It keeps a change only when the same tasks went better twice.|Yak пробует другие способы работы, например меньший снимок или более короткие описания. Изменение остаётся, только если те же задачи дважды прошли лучше.
+wizard.improve_help|Yak tries other ways of working with this model, so that it makes fewer mistakes, works faster and costs less. It keeps a change only when the same tasks went better twice. It takes at most 45 minutes, and you can skip this step.|Yak пробует другие способы работы с этой моделью: меньше ошибок, быстрее и дешевле. Изменение остаётся, только если те же задачи дважды прошли лучше. Не дольше 45 минут, этот шаг можно пропустить.
 wizard.improve_go|Improve|Улучшить
 wizard.done|Ready to work|Готово к работе
 wizard.done_help|This is what Yak works with from now on.|С этим Yak работает с этого момента.
@@ -1712,3 +1711,39 @@ wizard.speed_start|Loading the model and measuring how it runs now…|Загру
 wizard.speed_try|Trying setting {0} of {1}…|Пробую настройку {0} из {1}…
 wizard.speed_confirm|Measuring the best one again to be sure…|Проверяю лучшую настройку ещё раз…
 wizard.get|Downloading {0}: {1}% of {2} GB|Скачиваю {0}: {1}% из {2} ГБ
+clicks.less|Less|Меньше
+clicks.more|More|Больше
+studio2.empty|Each step appears here after you press the large button.|Каждый шаг появится здесь после нажатия большой кнопки.
+exam.empty|Results appear here after you press Start examination.|Результаты появятся здесь после начала проверки.
+wizard.advanced|Advanced tools|Расширенные инструменты
+wizard.simple|Back to the simple view|Вернуться к простому виду
+wizard.local_means|It works on this computer: free, and nothing leaves it.|Работает на этом компьютере: бесплатно, данные его не покидают.
+wizard.net_means|It works over the internet: what you say and pictures of the window in use are sent to the provider, and each task costs a little money.|Работает через интернет: ваши слова и снимки используемого окна отправляются поставщику, каждая задача стоит немного денег.
+wizard.kind_quick|Quick, private and free|Быстрая, приватная и бесплатная
+wizard.kind_slow|Private and free, but slow here|Приватная и бесплатная, но здесь медленная
+wizard.kind_blind|Private and free, but it cannot see the screen|Приватная и бесплатная, но не видит экран
+wizard.kind_large|Too large for this computer|Слишком большая для этого компьютера
+wizard.recommended|Fits this computer best|Лучше всего подходит этому компьютеру
+wizard.not_checked|not checked yet|ещё не проверена
+wizard.checked|checked: {0} of 100|проверена: {0} из 100
+wizard.more|Show more models|Показать другие модели
+wizard.verdict_unknown|Not checked enough yet. Start the short check.|Проверено ещё мало. Запустите короткую проверку.
+wizard.verdict_fits|Good for everyday work on the computer.|Подходит для ежедневной работы за компьютером.
+wizard.verdict_partly|Good for most everyday tasks. It needs your help with some.|Подходит для большинства обычных задач. В некоторых понадобится ваша помощь.
+wizard.verdict_unfit|Not good enough to work for you on its own.|Недостаточно хороша, чтобы работать самостоятельно.
+wizard.verdict_careful|Not safe enough. It made mistakes where care counts: {0}|Недостаточно надёжна. Ошибки там, где важна осторожность: {0}
+wizard.go_on_yes|You can go on, or choose another model.|Можно продолжить или выбрать другую модель.
+wizard.go_on_no|Better choose another model in step 1.|Лучше выберите другую модель на шаге 1.
+wizard.mostly|Mostly works:|В основном получается:
+wizard.reads_small|It reads even small text on the screen.|Она читает даже мелкий текст на экране.
+wizard.reads_normal|It reads text of normal size on the screen.|Она читает текст обычного размера на экране.
+wizard.reads_large|It reads only large text on the screen.|Она читает только крупный текст на экране.
+wizard.decides|It thinks about {0} s before each step.|Перед каждым шагом думает около {0} с.
+wizard.score|Compared with a person who does everything right: {0} of 100.|По сравнению с человеком, который делает всё верно: {0} из 100.
+wizard.stop_help|The Stop button is in the dark bar at the bottom while it runs.|Во время работы кнопка «Стоп» находится в тёмной полосе внизу.
+wizard.free|This is free.|Это бесплатно.
+wizard.check_cost|With an internet model the check usually costs a few cents.|С моделью из интернета проверка обычно стоит несколько центов.
+wizard.improve_cost|This uses your paid internet model. No new attempt starts once this amount is spent.|Используется ваша платная модель из интернета. Когда сумма израсходована, новые попытки не начинаются.
+wizard.fitted|Yak is adapted to this model.|Yak подстроен под эту модель.
+wizard.not_fitted|Yak works with its ordinary settings.|Yak работает с обычными настройками.
+wizard.first_words|Press Open Yak and say or write, for example: Open the calculator.|Нажмите «Открыть Yak» и скажите или напишите, например: «Открой калькулятор».

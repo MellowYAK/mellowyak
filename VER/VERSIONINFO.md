@@ -2884,4 +2884,19 @@ Files: graphics_capture.py, Wizard.cs (new), models.py (new), Calibration.cs, st
 
 Results on alpha.339, normal mode: Results of the single tasks so far, qwen/qwen4-35b-a3b: passed site_back; not passed react (the game had started before Yak was ready), see_gauge (named several numbers), see_point (out of time). A comparison was stopped after five tasks of deepseek/deepseek-v4.1-flash-1214 (passed see_point, paint_shape and form, not passed see_text and row) to continue on the faster alpha.340.
 
-Next action: pictures of the guide, an independent review of it, full run with tuning. Physical verification pending.
+Next action: pictures of the guide, an independent review of it, full run with tuning. Physical verification on alpha.340: see the results under Alpha.341.
+
+## Alpha.341 The guide after an independent review
+
+Files: Wizard.cs, Calibration.cs, exam.py, studio.py, models.py, languages.txt.
+
+- A reviewer who had not seen the program before looked at pictures of every page (mark 6 of 10 for the guide, 3 of 10 for the other pages). The problems named there were corrected in this version:
+- Only the guide is shown at first; the other pages are behind one button, Advanced tools.
+- Models have a plain description first and the technical name below; one is marked as fitting this computer best; the list starts short.
+- What an internet model means (what is sent, that it costs money) and what a local model means is said before the choice. The speed step is left out for internet models.
+- The verdict says whether to go on; results are grouped in works, mostly works, needs help. Where Stop is, how long it takes and what it costs is written next to the buttons.
+- Advanced pages: larger buttons beside the sliders, text in empty lists, costs shown at once, one spending limit of 1 dollar.
+
+Results on alpha.340, normal mode, qwen/qwen4-35b-a3b: passed row (14 s), react (the lamp was pressed 32 ms after it turned green, at the second try of the game; 23 s in all), see_gauge (21 s) and see_point (60 s; the right figure was pressed, but the closing words of Yak were confused and did not say so).
+
+Next action: second look by the reviewer, speed search with a model of this computer, full run with tuning, comparison of models. Physical verification pending.

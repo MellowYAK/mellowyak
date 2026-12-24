@@ -268,7 +268,7 @@ def main():
     for name in ("all","examine","map","tune","quick","profiles","waste"):ap.add_argument("--"+name,action="store_true")
     ap.add_argument("--set",nargs=2);ap.add_argument("--copy",nargs=2)
     for name in ("enable","disable","remove","compare","tasks","model","requests"):ap.add_argument("--"+name,default="")
-    ap.add_argument("--budget",type=float,default=2);ap.add_argument("--minutes",type=float,default=120);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--language",type=int,choices=(0,1),default=0)
+    ap.add_argument("--budget",type=float,default=1);ap.add_argument("--minutes",type=float,default=120);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--language",type=int,choices=(0,1),default=0)
     a=ap.parse_args();rows=profiles()
     if a.set:
         model,text=a.set;rows[model]=dict(rows.get(model) or {},**parsed(text),enabled=True,source="manual",time=time.strftime("%Y-%m-%d %H:%M"));store(rows)

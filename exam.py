@@ -139,7 +139,11 @@ class Places:
             self.main=element(own("clicks.title")[0])
         self.tab("clicks.tab_practice")
     def tab(self,key):
-        item=next(t for t in self.main.descendants(control_type="TabItem") if t.window_text()==L(key))
+        find=lambda:next((t for t in self.main.descendants(control_type="TabItem") if t.window_text()==L(key)),None)
+        item=find()
+        if item is None:
+            # The simple view shows only the guide.
+            next(b for b in self.main.descendants(control_type="Button") if b.element_info.automation_id=="AdvancedTools").iface_invoke.Invoke();item=wait(find,5)
         if not item.is_selected():item.iface_selection_item.Select();time.sleep(.4)
     def text(self,name):return next((t.window_text() for t in self.main.descendants(control_type="Text") if t.element_info.automation_id==name),"")
     def open(self,key,title):
