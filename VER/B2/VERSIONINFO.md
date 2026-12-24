@@ -1496,4 +1496,14 @@ Files: runtime_yak.py.
 - While the button is down, a small window of the same program does not stop a drag. A window with a title bar, or a window of another program, still does, and its kind is recorded.
 - The focus in a standard Windows list or tree is asked from the list itself, with a time limit.
 
+Checked on 2026-12-24: drawing a line passed in 23.6 s. The long list was not reached, see alpha.316.
+
+## Alpha.316 Very long lists are scrolled by their own messages
+
+Evidence from the check of alpha.315 with an outside operator: drawing a line passed in 23.6 s. The archive program was not checked: the operator allows ten screen calls in one run, and the script went over that while the window answered slowly. The logs of alpha.314 show the cause of the slowness in the program itself: a question by accessibility about a list with thousands of rows makes Windows describe every row, and the program does not answer for 4 to 10 s. Programs without such a list did not show it.
+
+Files: runtime_yak.py.
+
+- In quiet mode, a standard list with very many rows is scrolled by its own scroll messages, and the new place is read from its scroll bar. Other windows are scrolled as before.
+
 Physical verification pending.

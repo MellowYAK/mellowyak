@@ -8389,6 +8389,49 @@ def set_dialog_filename(item,dialog,text):
     if readback()!=text:raise InterruptedError("Filename edit unverified")
     return readback
 
+def scroll_long_list(hwnd,ticks):
+    """Scroll a standard list with very many rows by its own scroll messages. Searching such a window by accessibility describes every row and blocks its program for seconds.
+    True when it moved, False at the end, None when the main part of this window is no such list."""
+    import ctypes,win32gui
+    from ctypes import wintypes as w
+    class ScrollInfo(ctypes.Structure):
+        _fields_=[("cbSize",w.UINT),("fMask",w.UINT),("nMin",ctypes.c_int),("nMax",ctypes.c_int),("nPage",w.UINT),("nPos",ctypes.c_int),("nTrackPos",ctypes.c_int)]
+    def area(h):
+        left,top,right,bottom=win32gui.GetWindowRect(h);return max(0,right-left)*max(0,bottom-top)
+    lists=[]
+    def collect(h,_):
+        if win32gui.IsWindowVisible(h) and win32gui.IsWindowEnabled(h) and long_list(h):lists.append(h)
+        return True
+    try:win32gui.EnumChildWindows(hwnd,collect,None)
+    except Exception:pass
+    if not lists:return None
+    chosen=max(lists,key=area)
+    if area(chosen)<.35*area(hwnd):return None
+    user=ctypes.WinDLL("user32")
+    user.GetScrollInfo.argtypes=[w.HWND,ctypes.c_int,ctypes.POINTER(ScrollInfo)]
+    send=user.SendMessageTimeoutW
+    send.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM,w.UINT,w.UINT,ctypes.POINTER(ctypes.c_size_t)];send.restype=w.LPARAM
+    def place():
+        info=ScrollInfo();info.cbSize=ctypes.sizeof(info);info.fMask=0x17
+        return info if user.GetScrollInfo(chosen,1,ctypes.byref(info)) else None
+    start=place()
+    if not start or not start.nPage or start.nMax-start.nMin<start.nPage:return None
+    last=start.nMax-start.nPage+1
+    if start.nPos<=start.nMin if ticks>0 else start.nPos>=last:return False
+    lines=min(100,max(1,round(abs(ticks)/8*start.nPage)));result=ctypes.c_size_t()
+    def move():
+        for _ in range(lines):
+            check_cancellation()
+            if not send(chosen,0x115,0 if ticks>0 else 1,0,2,1000,ctypes.byref(result)):break
+    native_invocation("accessibility",move)
+    until=time.monotonic()+1
+    while True:
+        check_cancellation();now=place()
+        if now and now.nPos!=start.nPos:
+            diagnostic("long_list_scrolled",before=start.nPos,after=now.nPos,lines=lines);return True
+        if time.monotonic()>=until:return False
+        time.sleep(.04)
+
 @serialized_input
 def scroll_quietly(hwnd,ticks):
     """Scroll the largest part of a window that can be scrolled, by accessibility: no pointer, no keys, no change of the front window.
@@ -8396,6 +8439,8 @@ def scroll_quietly(hwnd,ticks):
     from pywinauto.uia_defines import IUIA
     from pywinauto.uia_element_info import UIAElementInfo
     from pywinauto.controls.uiawrapper import UIAWrapper
+    moved=scroll_long_list(hwnd,ticks)
+    if moved is not None:return moved
     automation=IUIA().iuia;best=None;began=time.monotonic()
     # Some programs describe their contents only after the first question, a moment later.
     while True:
