@@ -1538,4 +1538,14 @@ Files: worker.py, runtime_yak.py.
 - A search query names the real task and program instead of words such as "this".
 - An answer that was cut by the output limit is asked for once more with twice the room. Nothing of a cut answer is carried out.
 
+Physical verification on alpha.319, requests sent directly, tracks counted in the program: one track passed (62.5 s). Two tracks failed: one was added and two were reported, because an older track whose text had lost its mark was taken for a new one. The search now named the real task, but the task then ended as blocked: the page opened for reading was still demanded as final evidence although the work went on in the program. That check started with three tracks present, so it does not show whether the amount would have been added.
+
+## Alpha.320 Amounts are counted by the host, and a page opened for reading is not the result
+
+Files: worker.py, runtime_yak.py.
+
+- The host counts how often a menu command was carried out and compares it with the requested amount. The model only names the amount; when it is not reached, the task is not reported as finished.
+- A text that only lost a mark, such as Selected, is no longer reported as new.
+- When the work went on in another program after a page or window was opened, that window needs proof from any time in the task, not from the final evidence.
+
 Physical verification pending.

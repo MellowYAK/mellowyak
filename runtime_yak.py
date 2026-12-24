@@ -16799,7 +16799,8 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
         until=time.monotonic()+1
         while True:
             check_cancellation()
-            entries=sorted(standard_menu_texts(hwnd)-menus)[:6];texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels][:12]
+            entries=sorted(standard_menu_texts(hwnd)-menus)[:6] # An older item that only lost a mark, such as Selected, is not new.
+            texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels and not any(l.startswith(x+" ") for l in labels)][:12]
             if texts or entries and time.monotonic()>=until-.5 or time.monotonic()>=until:break
             time.sleep(.1)
         if entries:appeared["menu_entries_changed"]=entries
