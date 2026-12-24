@@ -1148,6 +1148,10 @@ def instant_parse(goal):
             if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name):return None
             # Closing only ever goes to the one open window that has exactly this name, so its words need no guessing.
             if kind=="open" and any(j in " "+name.casefold()+" " for j in words["joined"]):return None
+            fresh=re.fullmatch(r"(?:(?:a )?new (?P<a>.+)|(?P<b>.+) (?:חדש|חדשה|новый|новое|новую))",name,flags=re.I) if kind=="open" else None
+            if fresh:
+                name=(fresh["a"] or fresh["b"]).strip();name=words["apps"].get(name.casefold(),name)
+                return None if name.casefold() in words["unclear"] or name.casefold() in ("window","tab","file","folder","document","חלון","טאב","קובץ","תיקייה","מסמך","окно","вкладка","файл","папку","документ") else dict(kind=kind,name=name,new=True)
             return dict(kind=kind,name=name)
     return None
 
@@ -1238,10 +1242,10 @@ def instant_command(source,emit,read):
                 call("surface_observe",target=target);listed=call("control_list",target=target,query=work["source"].stem)
                 item=[r for r in listed.get("items",[]) if r["role"]=="ListItem" and r["label"].casefold() in (work["name"].casefold(),work["source"].stem.casefold())]
                 if len(item)!=1:return False
-                # The field holds the ending only when Windows shows endings, which the label tells.
-                new=work["target"].name if item[0]["label"].casefold()==work["name"].casefold() else work["target"].stem
+                # F2 marks the name of a file without its ending, and the whole name of a folder.
+                new=work["target"].name if work["source"].is_dir() else work["target"].stem
                 sent=True;call("control_action",target=listed.get("window_target") or target,ref=item[0]["ref"],operation="select")
-                for action in (dict(operation="keys",keys=["f2"]),dict(operation="keys",keys=["ctrl","a"]),dict(operation="text",text=new),dict(operation="keys",keys=["enter"])):
+                for action in (dict(operation="keys",keys=["f2"]),dict(operation="text",text=new),dict(operation="keys",keys=["enter"])):
                     seen=call("surface_observe",target=target);call("surface_input",target=target,frame=seen["frame"],**action)
             elif plan["work"]=="drag" and not quiet_mode(req) or plan["work"]=="move" and visible:
                 target=bind_observation_window(host.window_identity(used["window_handle"]),req);req["_in_use_window"]=used["window_handle"]
@@ -1336,7 +1340,7 @@ def instant_command(source,emit,read):
                     call("process_stop",pid=row["pid"],started_us=row["started_us"])
                 diagnostic("program_without_window_ended",count=len(offer["running"]))
             sent=True
-            result=call("app_open",discovery_ref=choices[0]["discovery_ref"],new_window=False);mark("response")
+            result=call("app_open",discovery_ref=choices[0]["discovery_ref"],new_window=bool(plan.get("new")));mark("response")
             note_program(req,dict(result=json.dumps(result)))
             shown=result.get("window_identified") is True and (result.get("foreground_verified") is True or win32gui.GetForegroundWindow()==result.get("hwnd"))
             diagnostic("instant_command",kind=kind,verified=shown,**times)
@@ -1351,6 +1355,8 @@ def instant_command(source,emit,read):
             if result.get("identity_status")=="running_without_window" and not offer:
                 _restart_offer=dict(at=time.monotonic(),conversation=source.get("conversation"),name=plan["name"],running=result.get("running") or [])
                 emit("answer",tr("instant.no_window",plan["name"]),reason="clarification");return True
+            if not shown and plan.get("new"):
+                emit("answer",tr("instant.unchanged",source["goal"]));return True # Another try would open a second one.
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close":

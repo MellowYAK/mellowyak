@@ -2400,3 +2400,15 @@ Files: runtime_yak.py.
 - A new name with another ending goes to the model, because Windows asks about it.
 
 Physical verification pending.
+
+## Alpha.304 no second look when the program itself shows the effect
+
+Evidence: physical check of alpha.303. Renaming on the screen took 12.8 seconds instead of 43.9, and the menu command for a new audio track 41.3 seconds instead of 98.2. After the command the program itself named the new step in its Edit menu, but another 17 seconds went into further looks.
+
+Files: runtime_yak.py, worker.py.
+
+- When the result of a menu command already names what changed, no automatic second look follows.
+- Renaming needs one key press less, because Windows marks the name without its ending.
+- "Open a new" program is carried out directly. When its window cannot be recognized, it is not opened a second time.
+
+Physical verification pending.

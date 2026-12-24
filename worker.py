@@ -5755,6 +5755,8 @@ def run_tools(req,choice):
                 check=("yak.window_status",{"handle":(req.get("_native_receipt") or {})["hwnd"]})
             elif (req.get("_native_receipt") or {}).get("status")=="window_hidden_after_input" and name in ("yak.control_action","yak.surface_input","yak.desktop_click"):
                 check=("yak.list_windows",{"refresh":True})
+            elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("effect_note"):
+                req.pop("_menu_command_landed",None);check=None # The result already tells what changed in the program.
             elif name=="yak.control_action" and req.pop("_menu_command_landed",None):
                 check=("yak.surface_observe",{"target":a["target"]}) # See the effect at once, without another decision.
             elif name in ("yak.control_action","yak.surface_input") and (req.get("_native_receipt") or {}).get("menu_entries"):
