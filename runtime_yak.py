@@ -935,9 +935,12 @@ def instant_command(source,emit,read):
             diagnostic("instant_command",kind=kind,verified=shown,**times)
             if quiet_mode(req) and result.get("window_identified") is True:
                 emit("answer",tr("instant.opened_quietly",plan["name"]));return True
+            message=waiting_message(result.get("hwnd")) if result.get("window_identified") is True else None
+            if message:
+                # A message of the program is in front of it. The person decides about it.
+                emit("answer",tr("instant.opened_message",plan["name"],message));return True
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
-            message=waiting_message(result.get("hwnd"))
-            emit("answer",tr("instant.opened_message",plan["name"],message) if message else tr("instant.opened",plan["name"]));return True
+            emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close":
             wanted=plan["name"].casefold();fits=[]
             for row in call("list_windows").get("items",[]):
@@ -957,7 +960,8 @@ def instant_command(source,emit,read):
             mark("response");gone=state.get("state")=="absent"
             diagnostic("instant_command",kind=kind,verified=gone,process=state.get("process_state"),**times)
             # A window that stays, for example with a question about unsaved work, is for the model and the person.
-            if not gone:return False
+            if not gone:
+                source["_closing_window"]=window;return False
             emit("answer",host.closure_text(state));return True
         handle=source.get("externalWindow") or 0
         if not (handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle)):return False
@@ -3083,8 +3087,8 @@ def support_zip(conv,path):
     technical=set("duration_ms input_tokens output_tokens messages remaining_ms step attempt errno winerror exit_code provider argument_count unmet timeout local_desktop_count".split())
     flags=set("dispatch_attempted native_executed approved failed requires_inspection readOnly agentTools memory llama shareResults native stream remote review mutation pending evidence quote detailed global_tools request_tools remaining definitions returned observed dispatched verified".split())
     allowed.update("visual_context visual_observation visual_inference visual_target visual_dispatch visual_verification visual_checkpoint visual_mapping visual_task visual_capture visual_occlusion primary alternate structured_only accessibility visual frame window desktop screen_region foreground_mismatch protected_surface capture_backend_unavailable occlusion image_encoding_failed".split())
-    technical.update("monitor_count capture_ms processing_ms freshness_ms".split())
-    flags.update("enabled desktop selected mapped available foreground_target foreground_host linked".split())
+    technical.update("cover_type monitor_count capture_ms processing_ms freshness_ms".split())
+    flags.update("same_process own enabled desktop selected mapped available foreground_target foreground_host linked".split())
     allowed.update("native_failure native_recovery native_invocation native_rejection pre_dispatch operation_unavailable started returned uia_unavailable native_preview native_dispatch native_error application_changed application_discovery_required launch_prepare target_unavailable capture_unavailable geometry_changed observation_changed invalid_page pagination surface surface_uia input_prepare frame_changed window_present alternative execution_incomplete argument_range".split())
     allowed.update("effect_access_blocked unresolved_effect cancelled control_action_validation_failed invalid_text nonempty_text_required new_window_unavailable_existing_instance physical_fallback_already_dispatched".split())
     allowed.update("target_identity_match target_identity_unprovable unclassifiable_legacy_effect pending_input_markers no_current_target_identity".split())
@@ -3803,7 +3807,11 @@ def prepare_control_operation(args,req):
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
         if not point_hits_control(el,point):
-            diagnostic("control_point_covered",role=row.get("role"))
+            try:
+                above=Desktop(backend="uia").from_point(*point).element_info.element
+                cover=dict(cover_type=above.CurrentControlType,same_process=above.CurrentProcessId==el.CurrentProcessId,own=above.CurrentProcessId==req.get("host"))
+            except Exception:cover={}
+            diagnostic("control_point_covered",role=row.get("role"),**cover)
             raise NativeExecutionError("frame_changed","input_prepare")
 
 def blocking_effect_set():
@@ -7032,8 +7040,8 @@ def desktop_click_once(a,req,dispatch_gate,progress):
 def point_hits_control(element,point):
     """Whether the control is what a click at this point reaches.
 
-    Classic menus answer a point with their menu bar, or with another object for the same entry, so the
-    container and an entry with the same type, name, place and process also count. Anything else covers the control."""
+    Some programs answer a point with another object for the same control, so one with the same type, name,
+    place and process also counts. Classic menus may answer with their menu bar. Anything else covers the control."""
     from pywinauto import Desktop
     from pywinauto.uia_defines import IUIA
     walker=IUIA().iuia.ControlViewWalker
@@ -7042,11 +7050,11 @@ def point_hits_control(element,point):
         r=e.CurrentBoundingRectangle
         return (e.CurrentControlType,e.CurrentName,e.CurrentProcessId,r.left,r.top,r.right,r.bottom)
     menu=element.CurrentControlType==50011 # MenuItem
-    wanted=look(element) if menu else None
+    wanted=look(element)
     first=hit=Desktop(backend="uia").from_point(*point).element_info.element
     for _ in range(8):
         if not hit:break
-        if tuple(hit.GetRuntimeId())==expected or menu and look(hit)==wanted:return True
+        if tuple(hit.GetRuntimeId())==expected or look(hit)==wanted:return True
         hit=walker.GetParentElement(hit)
     if not menu or not first or first.CurrentControlType not in (50009,50010):return False # Menu, MenuBar
     container=tuple(first.GetRuntimeId());parent=walker.GetParentElement(element)
@@ -10154,7 +10162,9 @@ def ui_action(key,a,req):
                   row.get("focused") and row["role"] in ("Edit","Document"))
                   and (row.get("parent") or {}).get("automationId")!="TitleBar"]
             # Tabs come first in any program, so switching or closing one needs no further page.
-            rows.sort(key=lambda row:row["role"]!="TabItem")
+            # In quiet mode the menu bar is the main way to a function, so it does not wait for a later page either.
+            quiet=quiet_mode(req)
+            rows.sort(key=lambda row:0 if row["role"]=="TabItem" else 1 if quiet and row["role"]=="MenuItem" and (row.get("parent") or {}).get("role")=="MenuBar" else 2)
         if a.get("_surface_rect"):
             l,t,r,b=a["_surface_rect"]
             def within_surface(row):
@@ -15219,6 +15229,9 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     if desktop_mode(req)==2 and name.startswith("yak.browser_") and name!="yak.browser_extensions":
         raise PermissionError("Browser automation is disabled by the selected interaction mode")
     if desktop_mode(req)==1 and name in {"yak.surface_input","yak.desktop_click","yak.pointer_move"}:
+        # The mouse and keyboard stay with the person. That refusal is final, but the task may go on in a way that needs neither.
+        req["_quiet_refusals"]=req.get("_quiet_refusals",0)+1
+        if req["_quiet_refusals"]<4:raise NativeActionRejected("quiet_mode_no_input")
         raise PermissionError("Physical input is disabled by the selected interaction mode")
     if method=="call" and name=="yak.browser_open":
         import re

@@ -806,3 +806,18 @@ Physical results of alpha.257 in quiet mode with WinRAR: opening 3.3 s, Tools me
 - In quiet mode an entry of a standard Windows menu can be carried out while the menu stays closed. The same entry is not carried out twice without a second, deliberate call.
 
 Physical verification pending.
+
+## Alpha.259 messages of a closing program are read at once, buttons are recognised under the pointer
+
+Physical results of alpha.258 with Audacity: opening 37.1 s and blocked, then 34.6 s; closing without saving 42.4 s and blocked although the program had closed, then 20.3 s with 7 model calls; adding one mono track 28.9 s with 5 model calls and exactly one track. Quiet mode with WinRAR: opening 3.2 s, closing 1.1 s; opening the settings through a menu was blocked after 20.1 s, because the mouse was asked for, which this mode refuses, and the refusal ended the task.
+
+Source base: alpha.258. Files: worker.py, runtime_yak.py.
+
+- Opening a program that shows a message of its own in front is reported at once with the name of the message, also when its main window is not in front.
+- When closing starts without the model and the program asks something, that message is read directly instead of closing being tried again.
+- Some programs answer a screen point with another object for the same button. An object with the same type, name, place and process now counts as that button, so a visible button is no longer taken for covered. When something does cover a control, the log says what kind of thing it was.
+- A message that was hidden and then ended after one of its buttons was used no longer ends the task.
+- When a program has ended, and closing it and answering its messages is all that the task did, its verified end is sufficient proof.
+- In quiet mode mouse and keyboard tools are no longer offered, the menu bar comes first when a window is read, and a refused mouse action leads to a way without the mouse instead of ending the task. The refusal itself stays.
+
+Physical verification pending.
