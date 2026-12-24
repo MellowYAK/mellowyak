@@ -1275,6 +1275,48 @@ def program_in_use(req):
         return dict(window,folder=folder) if folder else window
     except Exception:return None
 
+def folder_view(name,args,req):
+    """What the folder in a file window holds right before an action there, so that its result can be read from the disk instead of being guessed from the picture."""
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("move","move_relative","hover","scroll","scroll_horizontal","up","down"):return None
+    try:
+        record=(req.get("_observed_windows") or {}).get(args.get("target"))
+        folder=shown_folder(record["binding"][0]) if record and record.get("binding") else None
+        return (folder,folder_entries(folder)) if folder else None
+    except Exception:
+        check_cancellation();return None
+
+def folder_entries(folder):
+    found={}
+    with os.scandir(folder) as items:
+        for item in items:
+            if len(found)>=3000:raise ValueError("Large folder")
+            found[item.name]=(item.is_dir(follow_symlinks=False),os.stat(item.path,follow_symlinks=False).st_ino)
+    return found
+
+def folder_change(view,operation):
+    """What an action in a file window did on the disk: moved into a folder shown there, renamed, new or gone. None when nothing changed there."""
+    folder,before=view;until=time.monotonic()+(1.0 if operation=="drag" else .25)
+    while True:
+        check_cancellation();now=folder_entries(folder)
+        if now!=before or time.monotonic()>=until:break
+        time.sleep(.05)
+    gone=[n for n in before if n not in now];new=[n for n in now if n not in before]
+    if not gone and not new:return None
+    by_file={now[n][1]:n for n in new};change=dict(folder=folder,renamed=[],moved=[],gone=[],new=[])
+    places=[n for n,(directory,_) in now.items() if directory][:200] if gone else []
+    for name in gone[:20]:
+        number=before[name][1];after=by_file.pop(number,None)
+        if after:change["renamed"].append([name,after]);new.remove(after);continue
+        place=next((p for p in places if same_file(Path(folder)/p/name,number)),None)
+        if place:change["moved"].append([name,place])
+        else:change["gone"].append(name)
+    change["new"]=new[:20]
+    return {k:v for k,v in change.items() if v}
+
+def same_file(path,number):
+    try:return os.stat(path,follow_symlinks=False).st_ino==number
+    except OSError:return False
+
 def shown_folder(hwnd):
     """The folder that a file window shows, or None. Only for windows of the Windows file manager with one tab."""
     import win32gui
@@ -2922,7 +2964,7 @@ _HISTORICAL_CLOSE_EVIDENCE={
 _HISTORICAL_CLOSE_RECEIPT={
     "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
     "verification":"code"}
-_HISTORICAL_INPUT={
+_HISTORICAL_INPUT={"folder_change":"excluded","folder_note":"excluded",
     "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
@@ -3007,7 +3049,7 @@ HISTORICAL_OBSERVATION_FIELDS={
         "process_state":"code","process_alive":"flag","process_verified":"flag","blocking_window":_HISTORICAL_BLOCKER,
         "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
     "yak.control_action":{
-        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["excluded"],"not_set":["text"],"pressed":["text"],"not_pressed":["text"],"note":"excluded","selected":"flag","expanded":"flag","state":"int","position":"number",
+        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["excluded"],"not_set":["text"],"pressed":["text"],"not_pressed":["text"],"folder_change":"excluded","folder_note":"excluded","note":"excluded","selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL],
         "menu_name":"text","menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
     "yak.surface_input":{**_HISTORICAL_INPUT,"menu_name":"text","menu_entries":[{"label":"text"}],"menu_note":"excluded"},
@@ -16383,6 +16425,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             except Exception:pass
         req["_post_action_context"]=dict(tool=name,operation=args.get("operation"),
             control_role=control_ref[3].get("role") if control_ref else None,started=invocation["started_at"])
+        folder_before=folder_view(name,args,req)
         invocation_token=_invocation_state.set(invocation)
         try:
             result=desktop_tool(req,name,args,exit_selector,exit_authorization) if name=="yak.application_graceful_exit" else desktop_tool(req,name,args)
@@ -16459,6 +16502,14 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                     candidate["discovery_ref"]=ref
                     candidate["launch_arguments"]={"discovery_ref":ref}
                 result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
+            if folder_before and receipt.get("dispatched"):
+                try:change=folder_change(folder_before,args.get("operation"))
+                except (OSError,ValueError):change=None
+                if change:
+                    receipt.update(folder_change=change,verified=True,requires_inspection=False,
+                        folder_note="Read from the disk by the host right after this action. If this is what the person asked, it is done: finish now and cite this step, without looking again.")
+                    result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
+                    diagnostic("folder_change",kinds=[k for k in change if k!="folder"])
             input_tools={"yak.surface_input","yak.desktop_click","yak.pointer_move"}
             input_kind=("keyboard" if name=="yak.surface_input" and args.get("operation") in ("text","keys")
                         else "mouse" if name in input_tools else "none")
@@ -16479,6 +16530,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             # Observation receipts describe evidence. They do not themselves
             # create a new outstanding mutation to verify.
             req["_verify_next"]=bool(not (is_observation(name) or scoped_desktop_observation) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
+            if receipt.get("folder_change"):req["_verify_next"]=False # The disk already showed the result.
     rejection=mcp_result_rejection(result) if call is not None else None
     if rejection is not None:
         # External structured rejection preserves unknown dispatch state and

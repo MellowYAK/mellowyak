@@ -2136,3 +2136,13 @@ Source base: alpha.280. File: runtime_yak.py.
 - A terminal that is not there is reported without ending the task.
 
 Physical verification pending.
+
+## Alpha.282 results of actions in a file window
+
+Physical results of alpha.281. Normal mode: the file was dragged into the folder with the mouse by the first drag, checked on disk, but the task went on looking for proof and was stopped after 60 s. Quiet mode, pointer never moved: Windows Settings opened in 4.6 s, the screen resolution was read in 14.5 s, and it closed in 1.7 s; a page opened in a new window in 2.3 s and closed in 4.5 s.
+
+Source base: alpha.281. Files: runtime_yak.py, worker.py.
+
+- After a mouse, keyboard or control action in a file window of Windows, the host reads the folder shown there again and names what was moved, renamed, added or is gone. This counts as proof of the result.
+
+Physical verification pending.

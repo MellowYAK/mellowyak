@@ -2215,9 +2215,11 @@ def verified_file_work(observations):
     last=None
     for row in observations:
         if rt.is_observation(row["tool"]) or row["tool"] in ("yak.window_focus","yak.window_present"):continue
-        if row["failed"] or row["tool"] not in ("yak.file_move","yak.file_copy","yak.folder_create","yak.folder_copy"):return None
+        if row["failed"]:return None
         try:data=json.loads(row["result"])
         except (ValueError,TypeError):return None
+        # Mouse and keys in a file window count when the host found their result on the disk.
+        if row["tool"] not in ("yak.file_move","yak.file_copy","yak.folder_create","yak.folder_copy") and not (isinstance(data,dict) and data.get("folder_change")):return None
         if not isinstance(data,dict) or data.get("verified") is not True:return None
         last=str(row["id"])
     return last
