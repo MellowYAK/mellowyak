@@ -2555,4 +2555,4 @@ Files: runtime_yak.py.
 
 - In quiet mode, a standard list with very many rows is scrolled by its own scroll messages, and the new place is read from its scroll bar. Other windows are scrolled as before.
 
-Physical verification pending.
+Checked on 2026-12-24. Quiet mode with the outside operator: the folder with thousands of entries opened in 8.7 s and the list scrolled at once, from row 0 to 18. Normal mode with requests sent directly: folder 7.4 s, scroll 9.2 s, focus read at once. Normal mode with the outside operator failed: the folder was reached but four answers of the model were delayed by about 20 s each and the operator pressed Stop after 90 s; the scroll took 24.1 s while the list did not answer. The same difference between the operator and direct requests was seen on earlier versions, so the reading of the screen by the operator is the likely cause, not proven. Basic actions and the file manager passed with the outside operator. The full list was not repeated.
