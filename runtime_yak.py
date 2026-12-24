@@ -757,6 +757,7 @@ INSTANT_WORDS={
   press=r"(?:press|hit)(?: the)?(?: key)? (?P<keys>.+)",type=r"type (?P<text>.+)",
   close=r"(?:close|quit|exit)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
   open=r"(?:open|launch|start)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
+  unsaved=("without saving","and do not save","and don't save"),
   joined=(" and "," then "," in "," on "," to "," with "," for "," at "," from "),
   click=("click","click here"),double=("double click","double click here"),right=("right click","right click here"),
   do={"copy":("copy","copy this","copy that"),"paste":("paste","paste here"),"cut":("cut","cut this"),"undo":("undo","undo that","undo this"),"redo":("redo","redo that"),
@@ -779,6 +780,7 @@ INSTANT_WORDS={
   press=r"(?:לחץ|תלחץ|ללחוץ)(?: על)?(?: מקש)? (?P<keys>.+)",type=r"(?:הקלד|תקליד|להקליד) (?P<text>.+)",
   close=r"(?:תסגור|סגור|תסגרי|סגרי)(?: לי)?(?: את)?(?: (?:התוכנה|תוכנת|היישום|האפליקציה))? (?P<name>.+)",
   open=r"(?:פתח|תפתח|לפתוח|הפעל|תפעיל)(?: לי)?(?: את)?(?: (?:תוכנת|התוכנה|אפליקציית))? (?P<name>.+)",
+  unsaved=("בלי לשמור","ללא שמירה","בלי שמירה"),
   joined=(" ו"," ואז "," אז "," עם "," בתוך "," אצל "," של "," ל"," ב"," מ"),
   click=("לחץ","תלחץ","קליק","לחץ כאן","תלחץ כאן"),double=("לחיצה כפולה","דאבל קליק"),right=("קליק ימני","לחיצה ימנית"),
   do={"copy":("העתק","תעתיק","תעתיק את זה"),"paste":("הדבק","תדביק","תדביק כאן"),"cut":("גזור","תגזור"),"undo":("בטל פעולה אחרונה","תבטל את הפעולה האחרונה"),"redo":("בצע שוב את הפעולה",),
@@ -802,6 +804,7 @@ INSTANT_WORDS={
   press=r"(?:нажми|нажать)(?: на)?(?: клавишу)? (?P<keys>.+)",type=r"(?:напечатай|введи текст) (?P<text>.+)",
   close=r"(?:закрой|закрыть)(?: (?:программу|приложение))? (?P<name>.+)",
   open=r"(?:открой|открыть|запусти)(?: (?:программу|приложение))? (?P<name>.+)",
+  unsaved=("без сохранения","не сохраняя"),
   joined=(" и "," затем "," потом "," в "," во "," на "," с "," для "," из "),
   click=("щёлкни","щелкни","кликни"),double=("двойной щелчок","двойной клик"),right=("правый клик","щелчок правой кнопкой"),
   do={"copy":("копировать","скопируй"),"paste":("вставить","вставь"),"cut":("вырезать","вырежи"),"undo":("отмени действие","отменить действие"),"redo":("повтори действие",),
@@ -861,7 +864,12 @@ def instant_parse(goal):
             if quoted:return dict(kind="type",text=text[1:-1])
             return dict(kind="type",text=text) if len(text.split())==1 and re.fullmatch(r"[\w-]+",text) else None
         for kind in ("close","open"):
-          found=re.fullmatch(words[kind],whole,flags=re.I)
+          asked=whole
+          if kind=="close":
+              # The rest of the sentence is about unsaved work. If the program asks, the model answers it from the full request.
+              for ending in words["unsaved"]:
+                  if asked.casefold().endswith(" "+ending):asked=asked[:-len(ending)].strip().rstrip(",")
+          found=re.fullmatch(words[kind],asked,flags=re.I)
           if found:
             name=words["apps"].get(found["name"].casefold(),found["name"])
             if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name) or any(j in " "+name.casefold()+" " for j in words["joined"]):return None
@@ -944,6 +952,7 @@ def instant_command(source,emit,read):
             while True:
                 check_cancellation();state=call("window_status",handle=window)
                 if state.get("state")=="absent" and state.get("process_state")=="exited" or time.monotonic()>=until:break
+                if state.get("state")!="absent" and waiting_message(window):break # The program asks something first.
                 time.sleep(.2)
             mark("response");gone=state.get("state")=="absent"
             diagnostic("instant_command",kind=kind,verified=gone,process=state.get("process_state"),**times)
@@ -10301,6 +10310,8 @@ def ui_action(key,a,req):
         else:
             result.setdefault("status","physical_fallback_dispatched_unverified")
         return result
+    if op=="invoke" and role=="MenuItem" and a.get("text") and quiet_mode(req):
+        return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
     if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
@@ -10378,7 +10389,7 @@ def ui_action(key,a,req):
         # Opening a menu brings the program in front of the person's own window. Its entries can be read without that.
         req["_menus_read"].add(ref)
         return dict(verified=True,expanded=False,menu_name=row["label"][:80],menu_entries=closed_menu,
-                    menu_note="These are all entries of this menu. They were read without opening it, so that the person is not disturbed. If the person only asked what it contains, answer now, in full. Only if one of them must be chosen, expand the same menu again; then it opens.")
+                    menu_note="These are all entries of this menu. They were read without opening it, so that the person is not disturbed. If the person only asked what it contains, answer now, in full. If one of them must be chosen, call control_action again with the ref of this same menu, operation invoke and text set to the entry's name exactly as given here; it is then carried out without opening the menu. An entry marked submenu cannot be chosen that way: expand the same menu again, then it opens.")
     elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):
         fallback=control_action_physical_fallback(req,a,row,item,binding)
         try:
@@ -14826,13 +14837,16 @@ def program_windows(hwnd):
     win32gui.EnumWindows(add,None)
     return found
 
-def read_closed_menu(hwnd,label):
-    """The entries of a standard Windows menu, read from the window while the menu stays closed. None when the program draws its own menus."""
+def read_closed_menu(hwnd,label,identifiers=False):
+    """The entries of a standard Windows menu, read from the window while the menu stays closed. None when the program draws its own menus.
+
+    With identifiers each entry also carries its command number, for choosing it without opening the menu."""
     import ctypes
     from ctypes import wintypes
     u=ctypes.WinDLL("user32")
     for name,result,arguments in (("GetMenu",wintypes.HMENU,(wintypes.HWND,)),("GetSubMenu",wintypes.HMENU,(wintypes.HMENU,ctypes.c_int)),
-                                  ("GetMenuItemCount",ctypes.c_int,(wintypes.HMENU,)),
+                                  ("GetMenuItemCount",ctypes.c_int,(wintypes.HMENU,)),("GetMenuItemID",wintypes.UINT,(wintypes.HMENU,ctypes.c_int)),
+                                  ("GetMenuState",wintypes.UINT,(wintypes.HMENU,wintypes.UINT,wintypes.UINT)),
                                   ("GetMenuStringW",ctypes.c_int,(wintypes.HMENU,wintypes.UINT,wintypes.LPWSTR,ctypes.c_int,wintypes.UINT))):
         function=getattr(u,name);function.restype=result;function.argtypes=arguments
     def text(menu,index):
@@ -14848,10 +14862,36 @@ def read_closed_menu(hwnd,label):
         entries=[]
         for position in range(min(60,max(0,u.GetMenuItemCount(menu)))):
             entry=text(menu,position)
-            if entry:entries.append(dict(label=entry[:120],**({"submenu":True} if u.GetSubMenu(menu,position) else {})))
+            if not entry:continue
+            submenu=bool(u.GetSubMenu(menu,position));row=dict(label=entry[:120],**({"submenu":True} if submenu else {}))
+            if identifiers and not submenu:row.update(command=u.GetMenuItemID(menu,position),grey=bool(u.GetMenuState(menu,position,0x400)&3))
+            entries.append(row)
         diagnostic("closed_menu_read",count=len(entries))
         return entries or None
     return None
+
+def choose_in_closed_menu(hwnd,label,wanted,req):
+    """Carry out one entry of a standard menu in the background, exactly as the menu itself would report it to the program."""
+    import win32gui
+    def plain(value):return " ".join(str(value).replace("&","").split("\t")[0].split()).rstrip(".… ").casefold()
+    fits=[r for r in read_closed_menu(hwnd,label,True) or [] if r.get("command") and plain(r["label"])==plain(wanted)]
+    if len(fits)!=1 or fits[0]["grey"] or fits[0]["command"]>0xEFFF:raise NativeActionRejected("menu_entry_unavailable")
+    # A menu command often adds or changes something each time, so a repetition needs a second, deliberate call.
+    done=req.setdefault("_menu_commands",{});key=json.dumps([hwnd,fits[0]["label"],label],ensure_ascii=False)
+    if done.get(key)=="done":
+        done[key]="asked_again";diagnostic("menu_command_guard")
+        raise NativeActionRejected("menu_command_already_done")
+    before=program_windows(hwnd)
+    done[key]="done"
+    native_invocation("accessibility",win32gui.PostMessage,hwnd,0x111,fits[0]["command"],0)
+    until=time.monotonic()+1.5;opened=set()
+    while time.monotonic()<until and win32gui.IsWindow(hwnd):
+        check_cancellation();opened=program_windows(hwnd)-before
+        if opened:break
+        time.sleep(.05)
+    diagnostic("closed_menu_command",opened=len(opened))
+    titles=[t for t in (win32gui.GetWindowText(w).strip()[:120] for w in opened if win32gui.IsWindow(w)) if t]
+    return dict(dispatched=True,verified=False,requires_inspection=True,status="menu_command_sent",chosen=fits[0]["label"],**({"opened_windows":titles} if titles else {}))
 
 def menu_in_window(windows):
     """Name and entries of a menu that opened as a window of its own, read as text. A picture of a menu is slower and easier to misread."""

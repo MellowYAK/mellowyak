@@ -1845,3 +1845,13 @@ Physical results of alpha.256 with WinRAR in the normal mode: opening 3.3 s, "wh
 - An answer that rests on a menu read as text, or that the independent check confirmed, no longer carries the remark that a visual check was unavailable.
 
 Physical verification pending.
+
+## Alpha.258 fewer steps for closing without saving, menu entries chosen in the background
+
+Physical results of alpha.257 in quiet mode with WinRAR: opening 3.3 s, Tools menu 19.1 s, Options menu 24.5 s, closing 1.1 s, all correct. WinRAR was in front for about 0.4 s when it started and not again, and the pointer did not move during a task. Closing Audacity without saving had taken 21.3 s and 8 model calls in alpha.256: the question of the program was first looked for in the wrong window. Source base: alpha.257. Files: worker.py, runtime_yak.py.
+
+- "Close ... without saving" starts closing at once, without the model. When the program asks nothing, this is the whole task.
+- When a program asks something before it closes, Yak reads that message at once. If the request already says what to do with unsaved work, exactly that is chosen; otherwise the question still belongs to the person. When the program has ended after the answer, the task ends without another model call.
+- In quiet mode an entry of a standard Windows menu can be carried out while the menu stays closed. The same entry is not carried out twice without a second, deliberate call.
+
+Physical verification pending.

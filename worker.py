@@ -2697,6 +2697,22 @@ def host_snapshot_claim_requires_tool_evidence(*texts):
     other=r"все\s+окна|полн(?:ый|ого)\s+список|нет\s+окон|не\s+запущен|заверш(?:ен|ил|ился)|свернут|כל\s+החלונות|אין\s+חלונות|לא\s+פועל|הסתיים|ממוזער"
     return bool(re.search(english,corpus) or re.search(other,corpus))
 
+def closing_question(req,handle,receipt):
+    """A message that the program shows because it was asked to close, as a target that can be read at once."""
+    evidence=((req.get("_exit_windows") or {}).get(handle,{}).get("recovery_evidence") or (req.get("_post_close_evidence") or {}).get(handle)
+              or receipt.get("recovery_evidence") or {})
+    row=evidence.get("blocking_window") if isinstance(evidence,dict) else None
+    if not isinstance(row,dict) or row.get("verified") is not True:return None
+    try:
+        binding=window_identity(row["hwnd"])
+        if binding[1][0]!=row["pid"] or binding[1][1]!=row["process_stamp"]:return None
+        target=rt.bind_observation_window(binding,req)
+    except (DesktopUnavailable,KeyError,TypeError,ValueError):return None
+    req.setdefault("_blocking_dialogs",set()).add(binding[0])
+    req.setdefault("_exit_requested",set()).add(binding[1][0])
+    rt.diagnostic("closing_question_read",selected=True)
+    return target
+
 def direct_closure_completion(req,closure_checks,observations):
     """Complete a fully-verified, unambiguous single-operation window-close request directly."""
     if not closure_checks:return None
@@ -3519,7 +3535,7 @@ def observation_recovery(name,args,req,error):
             next_observation=dict(name="yak.control_list",arguments={"target":target,"limit":20}) if target
                 else dict(name="yak.list_windows",arguments={}),
             instruction=("The window was not closed because a dialog is in front of it. Read the dialog, then use the choice that changes nothing: Skip, Later, Not now, Close or OK on information. If the user asked to end the program, a button that only quits it is also suitable. "
-                "Never choose to install, update, delete, discard, recover, buy or accept terms. If it asks about saving or losing work, or no neutral choice exists, stop and ask the user, quoting its choices. "
+                "Never choose to install, update, delete, discard, recover, buy or accept terms. If it asks about saving or losing work and the person's request already says what to do with it, such as closing without saving, choose exactly that. If the request does not say it, or no neutral choice exists, stop and ask the user, quoting its choices. "
                 "If a control does not respond, observe the dialog with surface_observe and click it. Another dialog can follow. When none remains, request the same window close again."))
     if category=="window_close_ineffective":
         target=restored_exit_target(req,handle=args.get("handle"),pid=args.get("pid"))
@@ -4749,6 +4765,8 @@ def run_tools(req,choice):
                         if exc.category=="led_to_message" else
                         "This exact input was already sent twice in this same state and led back to it, so it was not sent again. Choose a different way, for example find the control by its name with control_list and use control_action, or finish if the goal is reached."
                         if exc.category=="same_state_again" else
+                        "No entry with exactly this name can be carried out in this closed menu now. Nothing was sent. Compare the entries that were read, or expand the menu again to open it."
+                        if exc.category=="menu_entry_unavailable" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
@@ -5106,7 +5124,7 @@ def run_tools(req,choice):
                         + (" The exact original process was verified still running." if process_state=="alive" else
                            " The exact original process was verified exited; application exit is not confirmed." if process_state=="exited" else
                            " The exact original process state is unknown.")
-                        + (" A verified owned blocking dialog remains. Read it; only a choice that changes nothing may be used, and a question about saving work belongs to the user."
+                        + (" A verified owned blocking dialog remains. Its controls are read next. If the person's request already says what to do with unsaved work, choose exactly that. Otherwise only a choice that changes nothing may be used, and a question about saving work belongs to the user."
                            if isinstance(blocking,dict) and blocking.get("verified") is True else "")
                         + " Do not repeat the close operation."
                     )
@@ -5531,7 +5549,8 @@ def run_tools(req,choice):
                 if (receipt.get("closed") is False and receipt.get("pending") is True and
                     receipt.get("outcome") in ("window_close_ineffective","window_close_unverified") and
                     not (receipt.get("outcome")=="window_close_unverified" and receipt.get("verification")=="hidden")):
-                    check=None
+                    question=closing_question(req,a["handle"],receipt)
+                    check=("yak.control_list",dict(target=question,limit=20)) if question else None
                 else:
                     check=("yak.window_status",{"handle":a["handle"]})
             elif name=="yak.control_action" and direct:
