@@ -8,19 +8,21 @@ using System.Windows.Controls;
 using System.Windows.Media;
 // One way for a new model from the first choice to daily work: choose it, make it quick on this computer, see what it can do, improve the way Yak works with it, use it.
 sealed partial class Calibration {
-    TabControl pages;Border strip;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;
+    TabControl pages;Border strip;UIElement stripInside;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;
     static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get"};
     static TextBlock Words(string text,double size,string color,bool strong=false){return new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,Margin=new Thickness(0,3,0,5)};}
     // Shown under every page while something long runs, because the check itself moves to the practice page.
     FrameworkElement WithStrip(TabControl tabs){
         pages=tabs;stripText=Words("",15,"#FFFFFF",true);stripText.VerticalAlignment=VerticalAlignment.Center;stripText.Margin=new Thickness(0,0,14,0);System.Windows.Automation.AutomationProperties.SetLiveSetting(stripText,System.Windows.Automation.AutomationLiveSetting.Polite);System.Windows.Automation.AutomationProperties.SetAutomationId(stripText,"RunningNow");
         var inside=new DockPanel();var right=Row();stripStop=Add(right,L("ui.stop"),delegate {stripStop.IsEnabled=false;stripText.Text=L("wizard.stopping");StopExam();});stripStop.Background=Ink("#A23A12");stripStop.Padding=new Thickness(22,8,22,8);DockPanel.SetDock(right,Dock.Right);inside.Children.Add(right);inside.Children.Add(stripText);
-        strip=new Border {Child=inside,Background=Ink("#173B40"),Padding=new Thickness(20,9,12,9),Visibility=Visibility.Collapsed};DockPanel.SetDock(strip,Dock.Bottom);
+        stripInside=inside;strip=new Border {Background=Ink("#173B40"),Padding=new Thickness(20,9,12,9),Visibility=Visibility.Collapsed};DockPanel.SetDock(strip,Dock.Bottom);
         var top=new DockPanel {Margin=new Thickness(22,10,22,0)};var corner=Row();DockPanel.SetDock(corner,Dock.Right);top.Children.Add(corner);DockPanel.SetDock(top,Dock.Top);
         toolsButton=Add(corner,L("wizard.advanced"),delegate {Simple(!simple);});toolsButton.Background=Ink("#DCEBF0");toolsButton.Foreground=Ink("#173B40");toolsButton.Padding=new Thickness(14,7,14,7);System.Windows.Automation.AutomationProperties.SetAutomationId(toolsButton,"AdvancedTools");
         top.Children.Add(Words(L("clicks.title"),20,"#086B67",true));
-        var all=new DockPanel();all.Children.Add(strip);all.Children.Add(top);all.Children.Add(tabs);tabs.Loaded+=delegate {if(simple)Simple(true);};return all;
+        var all=new DockPanel();all.Children.Add(strip);all.Children.Add(top);all.Children.Add(tabs);return all;
     }
+    // The strip is empty while it is hidden, so that nobody finds a Stop button without use.
+    void Strip(bool on){strip.Child=on?stripInside:null;strip.Visibility=on?Visibility.Visible:Visibility.Collapsed;}
     // The guide keeps its tab, because screen readers and Yak itself find the content of a page below its tab.
     // The simple view is the guide alone. The other pages are for people who want to see and change the details.
     void Simple(bool on){
@@ -29,8 +31,8 @@ sealed partial class Calibration {
     // Every long piece of work goes through here: the strip appears, and afterwards the person is back on the page where it was started.
     Action<Dictionary<string,object>> Watched(string arguments,Action<Dictionary<string,object>> show,ref Action ended){
         if(pages==null || !LongWork.Any(w=>(" "+arguments+" ").Contains(" "+w+" ")))return show;
-        var from=pages.SelectedItem;bool plain=simple;var after=ended;int done=0;string all="";strip.Visibility=Visibility.Visible;stripStop.IsEnabled=true;stripText.Text=L("wizard.starting");
-        ended=delegate {strip.Visibility=Visibility.Collapsed;pages.SelectedItem=from;if(plain)Simple(true);after();};
+        var from=pages.SelectedItem;bool plain=simple;var after=ended;int done=0;string all="";Strip(true);stripStop.IsEnabled=true;stripText.Text=L("wizard.starting");
+        ended=delegate {Strip(false);pages.SelectedItem=from;if(plain)Simple(true);after();};
         return delegate(Dictionary<string,object> row){
             var kind=Value(row,"event");
             if(kind=="start"){all=Value(row,"tasks");done=0;}

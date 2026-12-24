@@ -1861,4 +1861,16 @@ Files: Wizard.cs, PracticeVision.cs.
 
 Results on alpha.341: the search for the quickest settings of a model on this computer ran to its end (qwen3.5:4b on the graphics card, 6 settings tried, both control questions right each time): a step takes 3.4 s, before 3.5 s, so the ordinary settings were already nearly the best.
 
-Next action: full run with tuning, comparison of models. Physical verification pending.
+Next action: full run with tuning, comparison of models. Physical verification on alpha.342: see the results under Alpha.343.
+
+## Alpha.343 The simple view from the first moment
+
+Files: Wizard.cs, Calibration.cs.
+
+- The simple view is set before the window opens, so nothing that reads the window can meet the other view for a moment.
+- The strip for running work holds no Stop button while nothing runs.
+
+Results on alpha.342: pictures of the guide only.
+
+Next action: full run with tuning, comparison of models.
+Physical verification pending.

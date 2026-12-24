@@ -95,7 +95,7 @@ sealed partial class Calibration {
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
-        var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);
+        var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);Simple(true);
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         var bottom=new StackPanel {Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);page.Children.Add(bottom);
         var report=new TextBlock {Text=L("clicks.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(2,0,0,8)};
@@ -454,7 +454,7 @@ sealed partial class Calibration {
         var p=new Process {EnableRaisingEvents=true,StartInfo=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --language "+language+" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8}};
         p.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data==null)return;win.Dispatcher.BeginInvoke(new Action(delegate {try{show(json.Deserialize<Dictionary<string,object>>(e.Data));}catch(ArgumentException){}catch(InvalidOperationException){}}));};
         p.Exited+=delegate {win.Dispatcher.BeginInvoke(new Action(delegate {if(exam==p)exam=null;ended();}));};
-        exam=p;try{p.Start();p.BeginOutputReadLine();return true;}catch(System.ComponentModel.Win32Exception){exam=null;strip.Visibility=Visibility.Collapsed;return false;}
+        exam=p;try{p.Start();p.BeginOutputReadLine();return true;}catch(System.ComponentModel.Win32Exception){exam=null;Strip(false);return false;}
     }
     static string Value(Dictionary<string,object> row,string key){object v;return row!=null && row.TryGetValue(key,out v) && v!=null?Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture):"";}
     static string SettingName(string key){return L("setting."+key);}
