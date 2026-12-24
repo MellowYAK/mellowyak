@@ -1218,3 +1218,16 @@ Source base: alpha.292. File: worker.py.
 - The record is read by its field name.
 
 Physical verification pending: the whole fixed list, normal and quiet, on this one version.
+
+## Alpha.294 desktop shortcuts, opening by two presses, and fuller feedback
+
+Goal: a request to open a desktop shortcut whose name was written with its parts in another order took 70 seconds and ended as not completed, although the program was open.
+
+Source base: alpha.293. Files: runtime_yak.py, worker.py, Chat.cs, languages.txt.
+
+- app_find also reads the shortcuts on the desktop and in the Start Menu. Without an exact name it offers the nearest ones (another order of the parts, a slip, a part of the name) as similar_names, and then skips the long disk search when a name is very near. A shortcut that passes something on to its program is started itself, and its file is checked again before that.
+- In file windows and on the desktop the physical way to open an entry is two presses. One press only marked it.
+- After opening an entry or a program, another window that came to the front is reported with a target, also when it belongs to another program such as a browser.
+- After a verdict the person can add details: what exactly, whether it is about the request, the last action or the whole chat, own words, and up to five pictures. They stay on this computer (table task_feedback and the local Feedback folder). A part, or only the last action, does not count against the whole way.
+
+Physical verification pending: this task, the feedback form, and the whole fixed list, normal and quiet, on this one version.

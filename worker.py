@@ -6353,6 +6353,8 @@ def run(req):
                 else:emit("answer",rt.tr("verification.repeat",pending["description"]))
                 return
     if req["mode"]=="taskFeedback":
+        if isinstance(req.get("kinds"),list):
+            emit("utility","saved" if rt.keep_feedback(req) else "missing");return
         emit("utility","saved" if isinstance(req.get("turn"),str) and isinstance(req.get("worked"),bool) and rt.rate_task(req["turn"],req["worked"]) else "missing")
         return
     if req["mode"]=="memoryScreen":

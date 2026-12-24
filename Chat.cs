@@ -244,7 +244,7 @@ sealed partial class Yak {
             row.Children.Clear();show("rate.saving");string result="";
             try{result=await SetupJob(PythonPath(),new {strings=labels,apiKey="",mode="taskFeedback",turn=turn,worked=worked},new TextBlock());}catch(Exception){}
             row.Children.Clear();
-            if(result=="saved")show(worked?"rate.thanks_worked":"rate.thanks_failed");
+            if(result=="saved"){show(worked?"rate.thanks_worked":"rate.thanks_failed");TurnAction(row,"rate.details",false,delegate {RateDetails(row,turn,worked);});}
             else{show("rate.not_saved");ask();}
         };
         ask=delegate {
@@ -252,6 +252,60 @@ sealed partial class Yak {
             TurnAction(row,"rate.failed",false,delegate {give(false);});
         };
         show("rate.question");ask();
+    }
+    /// <summary>What exactly worked or not, about how much of the chat, in own words and with pictures. Everything here is optional.</summary>
+    void RateDetails(WrapPanel row,string turn,bool worked){
+        row.Children.Clear();
+        var form=new StackPanel {Margin=new Thickness(0,8,0,0),MaxWidth=280};row.Children.Add(form);
+        Action<string> title=delegate(string key){
+            var line=new TextBlock {Text=L(key),FontSize=13,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#173B40"),Margin=new Thickness(0,6,0,2)};
+            AutoDirection(line);form.Children.Add(line);
+        };
+        var kinds=new List<CheckBox>();var scopes=new List<RadioButton>();var pictures=new List<string>();
+        title(worked?"rate.what_worked":"rate.what_failed");
+        foreach(string kind in worked?new[]{"slow","partly","extra","said_failed"}:new[]{"nothing","missed","wrong","partly","said_failed","slow","extra"}){
+            var box=new CheckBox {Tag=kind,Content=new TextBlock {Text=L("rate.kind."+kind),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
+            System.Windows.Automation.AutomationProperties.SetName(box,L("rate.kind."+kind));kinds.Add(box);form.Children.Add(box);
+        }
+        title("rate.about");
+        foreach(string scope in new[]{"task","last","chat"}){
+            var choice=new RadioButton {Tag=scope,GroupName="rate"+turn,IsChecked=scope=="task",Content=new TextBlock {Text=L("rate.scope."+scope),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
+            System.Windows.Automation.AutomationProperties.SetName(choice,L("rate.scope."+scope));scopes.Add(choice);form.Children.Add(choice);
+        }
+        title("rate.words");
+        var words=new TextBox {AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=54,MaxHeight=120,MaxLength=2000,Padding=new Thickness(6),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        System.Windows.Automation.AutomationProperties.SetName(words,L("rate.words"));form.Children.Add(words);
+        var count=new TextBlock {FontSize=12,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#527481"),Margin=new Thickness(0,6,0,0)};
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(count,System.Windows.Automation.AutomationLiveSetting.Polite);
+        Action<string> tell=delegate(string text){count.Text=text;AutoDirection(count);};
+        tell(L("rate.private"));
+        var buttons=new WrapPanel();
+        TurnAction(buttons,"rate.picture",false,delegate {
+            var pick=new Microsoft.Win32.OpenFileDialog {Multiselect=true,Filter=L("rate.pictures")+"|*.png;*.jpg;*.jpeg"};
+            if(pick.ShowDialog(this)!=true)return;
+            foreach(string path in pick.FileNames)if(pictures.Count<5 && !pictures.Contains(path) && new FileInfo(path).Length<=20000000)pictures.Add(path);
+            tell(String.Format(L("rate.picture_count"),pictures.Count));
+        });
+        TurnAction(buttons,"rate.paste",false,delegate {
+            try{
+                if(pictures.Count>=5 || !Clipboard.ContainsImage()){tell(L("rate.no_picture"));return;}
+                string path=Path.Combine(Path.GetTempPath(),"HeyYak-feedback-"+Guid.NewGuid().ToString("N")+".png");
+                var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(Clipboard.GetImage()));
+                using(var file=File.Create(path))png.Save(file);
+                pictures.Add(path);tell(String.Format(L("rate.picture_count"),pictures.Count));
+            }catch(Exception){tell(L("rate.no_picture"));}
+        });
+        TurnAction(buttons,"rate.send",false,async delegate {
+            if(setupProcess!=null){status.Text=L("task.wait");return;}
+            var chosen=new List<string>();foreach(var box in kinds)if(box.IsChecked==true)chosen.Add((string)box.Tag);
+            string about="task";foreach(var choice in scopes)if(choice.IsChecked==true)about=(string)choice.Tag;
+            form.IsEnabled=false;tell(L("rate.saving"));string result="";
+            try{result=await SetupJob(PythonPath(),new {strings=labels,apiKey="",mode="taskFeedback",turn=turn,worked=worked,kinds=chosen,scope=about,note=words.Text,pictures=pictures},new TextBlock());}catch(Exception){}
+            if(result!="saved"){form.IsEnabled=true;tell(L("rate.not_saved"));return;}
+            foreach(string path in pictures)if(Path.GetFileName(path).StartsWith("HeyYak-feedback-",StringComparison.Ordinal))try{File.Delete(path);}catch(Exception){}
+            form.Children.Clear();tell(L("rate.details_saved"));form.IsEnabled=true;form.Children.Add(count);
+        });
+        form.Children.Add(buttons);form.Children.Add(count);form.BringIntoView();
     }
     static readonly string[] launchIds={"explorer","downloads","documents","pictures","desktop","notepad","calculator","paint","settings","taskmanager"};
     static bool KnownLaunch(string action){return Array.IndexOf(launchIds,action)>=0;}

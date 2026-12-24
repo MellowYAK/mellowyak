@@ -1164,7 +1164,7 @@ def instant_command(source,emit,read):
         if kind=="open":
             found=call("app_find",name=plan["name"]);mark("look")
             choices=found.get("candidates") or []
-            if len(choices)!=1 or choices[0].get("match_evidence") not in ("registered_exact_name","registered_display_name","start_menu_shortcut","known_program"):return False
+            if len(choices)!=1 or choices[0].get("match_evidence") not in ("registered_exact_name","registered_display_name","start_menu_shortcut","desktop_shortcut","known_program"):return False
             if offer:
                 # Only the processes that were named are ended, and only while they still show no window.
                 shown_now=set()
@@ -1186,6 +1186,8 @@ def instant_command(source,emit,read):
             if message:
                 # A message of the program is in front of it. The person decides about it.
                 emit("answer",tr("instant.opened_message",plan["name"],message));return True
+            if result.get("came_to_front"):
+                emit("answer",tr("instant.opened_through",plan["name"],result["came_to_front"]["title"][:120]));return True
             if quiet_mode(req) and result.get("window_identified") is True:
                 emit("answer",tr("instant.opened_quietly",plan["name"]));return True
             if result.get("identity_status")=="running_without_window" and not offer:
@@ -1606,8 +1608,49 @@ def keep_task_result(req,kind,reason,started):
         c.execute("DELETE FROM task_results WHERE turn NOT IN (SELECT turn FROM task_results ORDER BY stamp DESC LIMIT 500)")
     return True
 
+FEEDBACK_KINDS=dict(slow="it worked, but it was too slow",partly="only a part of it was done",extra="Yak went on and did more than was asked",
+    said_failed="it had worked, but Yak said that it failed",nothing="nothing happened",wrong="Yak did something else",missed="Yak pressed in the wrong place or not well")
+
+def keep_feedback(req):
+    """What the person adds to a verdict: what exactly, about how much of the chat, in own words and with pictures. It stays on this computer."""
+    turn,worked,kinds,scope=req.get("turn"),req.get("worked"),req.get("kinds"),req.get("scope")
+    if not isinstance(turn,str) or type(worked) is not bool or not isinstance(kinds,list) or scope not in ("task","last","chat"):return False
+    kinds=[k for k in kinds if k in FEEDBACK_KINDS];note=str(req.get("note") or "").strip()[:2000];kept=[]
+    with db() as c:row=c.execute("SELECT conversation,program FROM task_results WHERE turn=?",(turn,)).fetchone()
+    if not row:return False
+    ident=uuid.uuid4().hex;folder=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Feedback"/ident
+    for source in (req.get("pictures") or [])[:5]:
+        source=Path(str(source))
+        if source.suffix.casefold() not in (".png",".jpg",".jpeg") or not source.is_file() or source.stat().st_size>20_000_000:return False
+        folder.mkdir(parents=True,exist_ok=True);place=folder/(str(len(kept)+1)+source.suffix.casefold())
+        place.write_bytes(source.read_bytes());kept.append(place.name)
+    with db() as c:
+        c.execute("INSERT INTO task_feedback(id,turn,conversation,program,worked,kinds,scope,note,pictures,stamp) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (ident,turn,row[0],row[1],int(worked),json.dumps(kinds),scope,note,json.dumps(kept),time.time()))
+        turns=[r[0] for r in c.execute("SELECT turn FROM task_results WHERE conversation=?",(row[0],))] if scope=="chat" and row[0] else [turn]
+    # A result that was reached counts for the way, whatever Yak said. A part, or only the last action, says nothing about the whole way.
+    verdict=True if "said_failed" in kinds else None if "partly" in kinds or scope=="last" else worked
+    for one in turns:rate_task(one,verdict)
+    trace("event",dict(kind="task_feedback",turn=turn,worked=worked,kinds=kinds,scope=scope,note=note,pictures=len(kept)))
+    diagnostic("task_feedback",rated_turn=turn,worked=worked,scope=scope,count=len(kinds),pictures=len(kept),has_note=bool(note))
+    return True
+
+def withdraw_rating(turn):
+    """Take the count of an earlier verdict back."""
+    with db() as c:
+        row=c.execute("SELECT rating,method FROM task_results WHERE turn=?",(turn,)).fetchone()
+        if not row:return False
+        if row[0] is None:return True
+        if row[1]:
+            field="ok" if row[0] else "fail"
+            c.execute(f"UPDATE memory SET {field}=MAX(0,{field}-2) WHERE id=?",(row[1],))
+            c.execute("UPDATE memory SET status='active' WHERE id=? AND status='failed' AND ok>=fail",(row[1],))
+        c.execute("UPDATE task_results SET rating=NULL WHERE turn=?",(turn,))
+    return True
+
 def rate_task(turn,worked):
     """The person's own verdict counts double and overrides what Yak concluded by itself."""
+    if worked is None:return withdraw_rating(turn)
     now=time.time()
     with db() as c:
         row=c.execute("SELECT program,title,steps,calls,method,counted,rating,result,duration_ms FROM task_results WHERE turn=?",(turn,)).fetchone()
@@ -1703,7 +1746,10 @@ def known_lessons(c,program):
         try:data=json.loads(body);line=plain(data["avoid"])+": "+LESSON_REASONS.get(data["why"],"it did not work")
         except (ValueError,KeyError,TypeError):continue
         lines.append(line+("; this worked instead: "+", then ".join(plain(s) for s in data["instead"]) if data.get("instead") else "; choose another way"))
-    return lines
+    told=[]
+    for (kinds,) in c.execute("SELECT kinds FROM task_feedback WHERE program=? ORDER BY stamp DESC LIMIT 3",(program,)).fetchall() if program else []:
+        told+=[k for k in json.loads(kinds) if k in FEEDBACK_KINDS and k not in told]
+    return lines+["The person said about an earlier task here: "+FEEDBACK_KINDS[k] for k in told[:3]]
 
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
@@ -1786,6 +1832,7 @@ def db():
     CREATE TABLE IF NOT EXISTS conversation_index(conversation TEXT PRIMARY KEY,title TEXT NOT NULL DEFAULT '',tags TEXT NOT NULL DEFAULT '',person TEXT NOT NULL DEFAULT '',updated REAL NOT NULL,summary TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS window_in_use(conversation TEXT PRIMARY KEY,handle INTEGER NOT NULL,pid INTEGER NOT NULL,created REAL NOT NULL,program TEXT NOT NULL,stamp REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS task_results(turn TEXT PRIMARY KEY,conversation TEXT,program TEXT NOT NULL,title TEXT NOT NULL,steps TEXT NOT NULL,result TEXT NOT NULL,reason TEXT NOT NULL,calls INTEGER NOT NULL,duration_ms INTEGER NOT NULL,method INTEGER,counted INTEGER NOT NULL DEFAULT 0,rating INTEGER,stamp REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS task_feedback(id TEXT PRIMARY KEY,turn TEXT NOT NULL,conversation TEXT,program TEXT NOT NULL,worked INTEGER NOT NULL,kinds TEXT NOT NULL,scope TEXT NOT NULL,note TEXT NOT NULL,pictures TEXT NOT NULL,stamp REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS people(name TEXT PRIMARY KEY,main INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS memory_cursor(id INTEGER PRIMARY KEY,last_event INTEGER);
     INSERT OR IGNORE INTO memory_cursor VALUES(1,0);
@@ -7500,6 +7547,9 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     if dispatch_gate:dispatch_gate()
     progress["pressed"]=True
     send([mouse(down),mouse(up)])
+    if a.get("count")==2:
+        time.sleep(min(.05,u.GetDoubleClickTime()/2000.0));check_cancellation()
+        if win32api.GetCursorPos()==point and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==target["binding"][0]:send([mouse(down),mouse(up)])
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
     observation,disappeared=window_after_input(target["binding"],req,host,win32gui)
@@ -7555,7 +7605,7 @@ def point_hits_control(element,point):
         parent=walker.GetParentElement(parent)
     return False
 
-def click_observed_control(item,binding,req,dispatch_gate=None):
+def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     # Bind the UIA control to the existing physical pointer dispatcher.
     import __main__ as host,win32gui
     from pywinauto.uia_defines import IUIA
@@ -7572,7 +7622,40 @@ def click_observed_control(item,binding,req,dispatch_gate=None):
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
         raise InterruptedError("Control is obscured")
     if not point_hits_control(item.element_info.element,point):raise InterruptedError("Control is obscured")
-    return desktop_click(dict(ref=observed["ref"]),req,dispatch_gate)
+    return desktop_click(dict(ref=observed["ref"],count=count),req,dispatch_gate)
+
+FILE_WINDOWS=("CabinetWClass","ExploreWClass","Progman","WorkerW")
+
+def shows_files(hwnd):
+    """File windows and the desktop: one press only marks an entry there, two open it."""
+    import win32gui
+    try:return win32gui.GetClassName(hwnd) in FILE_WINDOWS
+    except Exception:return False
+
+def front_window(req):
+    """The window in front with its title, unless it is Yak itself."""
+    import win32gui,win32process
+    hwnd=win32gui.GetForegroundWindow()
+    if not hwnd or not win32gui.GetWindowText(hwnd) or win32process.GetWindowThreadProcessId(hwnd)[1]==(req or {}).get("host"):return None
+    return hwnd,win32gui.GetWindowText(hwnd)
+
+def came_to_front(before,req,hwnd=None,wait=2.5):
+    """After opening something: another window that is in front now. A program can show itself in a browser page, or only as an icon beside the clock."""
+    import __main__ as host,win32gui
+    title=win32gui.GetWindowText(hwnd) if hwnd and win32gui.IsWindow(hwnd) else None
+    until=time.monotonic()+wait
+    while True:
+        check_cancellation();now=front_window(req)
+        if now and now!=before and now[0]!=hwnd and not shows_files(now[0]):break
+        if time.monotonic()>=until or hwnd and before and before[0]==hwnd and win32gui.GetWindowText(hwnd)!=before[1]:return {}
+        time.sleep(.15)
+    try:
+        binding=host.window_identity(now[0]);target=bind_observation_window(binding,req)
+        app=Path((binding[3] or binding[1])[2]).name
+    except (host.DesktopUnavailable,OSError,TypeError,IndexError):return {}
+    diagnostic("window_came_to_front",app=app)
+    return dict(came_to_front=dict(title=now[1][:200],app=app,target=target,window_handle=now[0]),
+        came_to_front_note="This window came to the front right after the entry or program was opened. A program can show itself in a page of a browser, or stay as an icon beside the clock. If the title fits what was asked, it is open: finish now and name this window. Do not open it again.")
 
 def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=False):
     import __main__ as host
@@ -7600,7 +7683,7 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
         return
     if allow_hidden:raise NativeActionRejected("physical_fallback_unavailable")
     if mode==1:raise NativeActionRejected("physical_fallback_unavailable")
-    click_observed_control(item,binding,req)
+    click_observed_control(item,binding,req,count=2 if operation=="invoke" and shows_files(binding[0]) and item.element_info.element.CurrentControlType==50007 else 1) # ListItem
 
 def control_capabilities(item,role):
     # Query the actual UIA patterns. A role alone is not evidence of support.
@@ -11194,6 +11277,8 @@ def ui_action(key,a,req):
         order=list(a["refs"])
         if ref not in order:order.insert(0,ref)
         return press_buttons(req,binding,order)
+    opening=op=="invoke" and role=="ListItem" and shows_files(binding[0]) and not quiet_mode(req)
+    in_front=front_window(req) if opening else None
     if op=="invoke" and role=="ListItem" and type(row["value"]) is bool:
         # One click would only mark this entry. Its own function opens it.
         guard_implicit_close(binding,req,row=row)
@@ -11345,7 +11430,7 @@ def ui_action(key,a,req):
                 return dict(dispatched=True,changed=True,verified=False,requires_inspection=True,
                             status="dispatched_unverified",state_before=before_state,state_after=after_state,
                             changes=changes[:8],more_changes=max(0,len(changes)-8),
-                            **(opened_menu() if role=="MenuItem" else {}))
+                            **(opened_menu() if role=="MenuItem" else {}),**(came_to_front(in_front,req,binding[0]) if opening else {}))
         elif op in ("fill","replace","append"):
             actual=host.read_control(item,2001)
             if actual is None:
@@ -11399,6 +11484,7 @@ def ui_action(key,a,req):
     result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
     if op=="invoke":
         result.update(state_before=state_digest(rows),state_after=state_digest(after),changed=False)
+        if opening:result.update(came_to_front(in_front,req,binding[0]))
     return result
 
 
@@ -11637,6 +11723,10 @@ def bound_app_path(a,req):
     path=native_path(Path(discovery["path"]))
     if not discovery.get("sha256") or file_digest(path)!=discovery["sha256"]:
         raise NativeExecutionError("application_identity_conflict","launch_prepare")
+    if discovery.get("shortcut"):
+        link=native_path(Path(discovery["shortcut"]))
+        if file_digest(link)!=discovery.get("shortcut_sha256"):raise NativeExecutionError("application_identity_conflict","launch_prepare")
+        return dict(kind="win32",path=str(path),sha256=discovery["sha256"],shortcut=str(link))
     return dict(kind="win32",path=str(path),sha256=discovery["sha256"])
 
 def packaged_apps(name):
@@ -11683,6 +11773,44 @@ def start_menu_apps(name):
             results[str(path).casefold()]=dict(kind="win32",path=str(path),sha256=digest,
                                                display_name=link.stem,match_evidence="start_menu_shortcut")
     return list(results.values())
+
+def shortcut_apps(name):
+    """Shortcuts on the desktop and in the Start Menu by the exact name, otherwise those whose name is close: another order of the parts, a slip or a part of the name."""
+    import re,difflib,win32com.client
+    def norm(value):return re.sub(r"[\W_]+","",str(value)).casefold()
+    wanted=norm(name)
+    if len(wanted)<2:return [],0
+    shell=win32com.client.Dispatch("WScript.Shell");links=[]
+    for special in ("Desktop","AllUsersDesktop","Programs","AllUsersPrograms"):
+        root=Path(shell.SpecialFolders(special))
+        if root.is_dir():links+=[(link,"Desktop" in special) for link in (root.glob("*.lnk") if "Desktop" in special else root.rglob("*.lnk"))]
+    def score(stem):
+        own=norm(stem)
+        if not own:return 0
+        if own==wanted:return 1
+        if len(wanted)<4 or len(own)<4:return 0
+        if len(own)==len(wanted) and wanted in own+own:return .95
+        value=difflib.SequenceMatcher(None,wanted,own).ratio()
+        return max(value if value>=.8 else 0,.8 if wanted in own else 0)
+    ranked=sorted(((score(link.stem),desktop,link) for link,desktop in links),key=lambda r:(r[0],r[1]),reverse=True)
+    best=ranked[0][0] if ranked else 0
+    if not best:return [],0
+    results={}
+    for value,desktop,link in ranked:
+        if value<best-.05 or best>=.95 and value<best or len(results)>=5:break
+        try:
+            shortcut=shell.CreateShortcut(str(link));target=shortcut.TargetPath
+            path=native_path(Path(target)) if target else None
+            if not path or path.suffix.lower()!=".exe" or not path.is_file():continue
+            row=dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=link.stem,
+                     match_evidence=("desktop_shortcut" if desktop else "start_menu_shortcut") if value==1 else "similar_name")
+            # What the shortcut passes on belongs to it, so the shortcut itself is started.
+            if shortcut.Arguments:row.update(shortcut=str(link),shortcut_sha256=file_digest(link))
+            results.setdefault((str(path).casefold(),shortcut.Arguments),row)
+        except (OSError,ValueError,AttributeError,TypeError):continue
+        except Exception as exc:
+            check_cancellation();diagnostic("shortcut_not_read",type=type(exc).__name__)
+    return list(results.values()),best
 
 def portable_apps(name):
     # Portable executables are not registered in App Paths, the Start Menu or the
@@ -12538,13 +12666,22 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 diagnostic("native_failure",tool="yak.app_find",stage="start_menu_discovery",category="native_error",type=type(exc).__name__)
                 start_menu=[]
             candidates.extend(start_menu)
-        # Portable executables are not registered anywhere; locate one by name on disk.
+        close=[];closeness=0
         if not candidates:
+            try:close,closeness=shortcut_apps(a["name"])
+            except InterruptedError:raise
+            except Exception as exc:diagnostic("native_failure",tool="yak.app_find",stage="shortcut_discovery",category="native_error",type=type(exc).__name__)
+            if close and closeness==1:candidates.extend(close)
+        # Portable executables are not registered anywhere; locate one by name on disk. That takes long, so not when a shortcut has nearly this name.
+        if not candidates and not (close and closeness>=.9):
             try:portable=portable_apps(a["name"])
             except Exception as exc:
                 diagnostic("native_failure",tool="yak.app_find",stage="filesystem_discovery",category="native_error",type=type(exc).__name__)
                 portable=[]
             candidates.extend(portable)
+        if not candidates and close:
+            return dict(status="similar_names",requested_name=a["name"],candidates=close,
+                instruction="Nothing has exactly this name, but these shortcuts have nearly the same. If one is clearly what the person means, for example the same parts in another order, open it now with its launch_arguments and say its real name in the answer. If several fit, ask which one.")
         registered=[c for c in candidates if c["kind"]=="packaged" and
                     c["display_name"].casefold()==a["name"].casefold()]
         system_dir=(Path(os.environ["WINDIR"])/"System32").resolve()
@@ -12568,7 +12705,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             import subprocess,psutil,win32gui,win32process,win32con
             import __main__ as host
             if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
-            identity_fields=("kind","path","sha256","aumid")
+            identity_fields=("kind","path","sha256","aumid","shortcut")
             previous=[l for l in (req or {}).get("_launch_targets",[]) if
                       all(l["application"].get(k)==info.get(k) for k in identity_fields)]
             if previous and not a.get("additional_window"):
@@ -12595,7 +12732,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except Exception:pass
                 return True
             win32gui.EnumWindows(snapshot,None)
-            persons_window=win32gui.GetForegroundWindow()
+            persons_window=win32gui.GetForegroundWindow();in_front=front_window(req);shown_instead=None
             existing=[]
             def open_already(hwnd,_):
                 # Starting some programs again gives a second window. Without a request for a new one, the window in use is shown.
@@ -12606,7 +12743,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     if launch_application_matches(info,hwnd,binding):existing.append((hwnd,(binding[3] or binding[1])[0]))
                 except Exception:pass
                 return True
-            if not a["new_window"] and not a.get("additional_window"):win32gui.EnumWindows(open_already,None)
+            # The same program behind a shortcut can be open for something else.
+            if not a["new_window"] and not a.get("additional_window") and not info.get("shortcut"):win32gui.EnumWindows(open_already,None)
             if existing:
                 child_pid=existing[0][1]
                 if win32gui.IsIconic(existing[0][0]):native_invocation("window",win32gui.ShowWindow,existing[0][0],
@@ -12615,6 +12753,11 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     if not quiet_mode(req):present_user_window(existing[0][0],host.window_identity(existing[0][0]))
                 except Exception as exc:diagnostic("window_presentation_failed",type=type(exc).__name__)
                 diagnostic("open_window_reused",count=len(existing))
+            elif info.get("shortcut"):
+                child_pid=launch_through_shell(Path(info["shortcut"]))
+                if child_pid is None:
+                    return dict(info,dispatched=False,verified=False,window_identified=False,status="launch_failed",reason="windows_refused_launch",
+                                instruction="Windows did not start this shortcut. Report that to the user; do not retry automatically.")
             elif executable:
                 try:
                     child_pid=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),
@@ -12656,6 +12799,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                         pid=win32process.GetWindowThreadProcessId(hwnd)[1]
                         binding=host.window_identity(hwnd)
                         if not launch_application_matches(info,hwnd,binding):return True
+                        if info.get("shortcut") and hwnd in before:return True
                         matches.append((hwnd,pid,binding))
                     except Exception:pass
                     return True
@@ -12682,6 +12826,10 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 if executable and not matches and protected_windows(child_pid):
                     launch["protected"]=dict(pid=child_pid,started_us=identity(child_pid)["started_us"])
                     break
+                # It may show itself in another program, such as a page in a browser.
+                if attempt>=10 and not matches and not quiet_mode(req):
+                    shown_instead=came_to_front(in_front,req,wait=0) or None
+                    if shown_instead:break
                 time.sleep(.2)
             diagnostic("launch_correlation",matching_count=len(matches),new_count=len(fresh),
                        correlated_count=len(correlated),identified=selected is not None)
@@ -12693,7 +12841,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             if launch.get("protected"):
                 info.update(identity_status="open_not_controllable",windows=protected_windows(child_pid),
                     instruction="The program is open and its window is shown, but it runs with higher privileges, so Windows does not let Yak control it. Do not use window_bind. Call process_list once with pid "+str(child_pid)+"; its visible_windows value confirms that the window is open. Then report completion citing that observation, and tell the user that Yak can control or close this program only when Yak is started as administrator.")
-            hidden=windowless_instances(executable,child_pid) if executable and not selected and not launch.get("protected") else []
+            if shown_instead and not selected:info.update(shown_instead,identity_status="shown_in_another_program")
+            hidden=windowless_instances(executable,child_pid) if executable and not selected and not shown_instead and not launch.get("protected") else []
             if hidden:
                 diagnostic("program_without_window",count=len(hidden))
                 info.update(identity_status="running_without_window",running=hidden[:4],

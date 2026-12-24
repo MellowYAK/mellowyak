@@ -320,6 +320,30 @@ rate.saving|Saving...|Сохраняю...
 rate.thanks_worked|Thank you. Yak will do it this way again.|Спасибо. Як снова сделает так же.
 rate.thanks_failed|Thank you. Yak will look for another way next time.|Спасибо. В следующий раз Як поищет другой способ.
 rate.not_saved|The answer was not saved. Try again.|Ответ не сохранён. Попробуйте ещё раз.
+rate.details|Add details|Добавить подробности
+rate.what_failed|What went wrong?|Что пошло не так?
+rate.what_worked|Anything to improve?|Что можно улучшить?
+rate.kind.nothing|Nothing happened|Ничего не произошло
+rate.kind.missed|It pressed in the wrong place or not well|Нажатие не туда или не сработало
+rate.kind.wrong|It did something else|Сделано что-то другое
+rate.kind.partly|It worked only in part|Получилось только частично
+rate.kind.said_failed|It worked, but Yak said that it failed|Получилось, но Як сообщил о неудаче
+rate.kind.slow|It was too slow|Слишком медленно
+rate.kind.extra|Yak went on and did more than I asked|Як сделал больше, чем я просил
+rate.about|What is this about?|К чему это относится?
+rate.scope.task|This whole request|Ко всему этому запросу
+rate.scope.last|Only the last action|Только к последнему действию
+rate.scope.chat|The whole chat|Ко всему чату
+rate.words|In your own words (optional)|Своими словами (необязательно)
+rate.picture|Add pictures|Добавить изображения
+rate.pictures|Pictures|Изображения
+rate.paste|Paste a picture|Вставить изображение
+rate.picture_count|Pictures added: {0}|Добавлено изображений: {0}
+rate.no_picture|No picture was added.|Изображение не добавлено.
+rate.private|This stays on this computer.|Это остаётся на этом компьютере.
+rate.send|Send|Отправить
+rate.details_saved|Thank you. The details were saved.|Спасибо. Подробности сохранены.
+instant.opened_through|{0} was opened. It shows itself in this window: {1}|{0} открыт. Он показан в этом окне: {1}
 memory.counts|Worked: {0} · Failed: {1}|Успешно: {0} · Неудачно: {1}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
 goal.open_typed|Opened the requested application and verified the text.|Приложение открыто, введённый текст проверен.
