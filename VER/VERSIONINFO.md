@@ -2449,3 +2449,17 @@ Files: runtime_yak.py, worker.py.
 - The names on the screen are read once at the start of a request, not twice.
 
 Physical verification pending.
+
+## Alpha.308 A whole way of presses in one step, and the open window read at once
+
+Evidence: with alpha.307 one press took about 1 s instead of 2.4 s. The rest of the time was the number of questions to the model: every menu, page or tab on the way needed one question to read what had appeared and one to press it, and every task began with a question about what to look at.
+
+Files: runtime_yak.py, worker.py.
+
+- control_action accepts then: after the first press Yak waits for each named item, presses it and goes on. It works in every program and in new windows of the same program. Each press passes the usual checks. It stops at the first name that does not appear, says what is there, and repeats nothing.
+- A request about the window that is already in use starts with a reading of that window, without a question to the model.
+- A list box that also takes typed text, such as an address bar, gets the text directly when its list does not have it, and in quiet mode also Enter. Before, the list was opened and searched, and the task went on for more than a minute.
+- The final check of an answer uses the same bounded thinking as every other question. Without it single checks took 12 to 40 s.
+- The picture of the screen is now really part of the first question; in 307 a later line undid it.
+
+Physical verification pending.

@@ -4491,7 +4491,7 @@ def prepare_control_operation(args,req):
     if el.CurrentIsPassword:raise PermissionError("Protected control")
     if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
-    if quiet_mode(req) and row.get("role")=="Edit" and args.get("operation")=="invoke":return # Enter goes to the field itself.
+    if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
     if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and args.get("text"):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
@@ -6052,7 +6052,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -8069,6 +8069,15 @@ def choose_option(item,binding,wanted):
             if pattern.CurrentExpandCollapseState==1:native_invocation("accessibility",pattern.Collapse)
         except Exception:pass
 
+def typed_part(item):
+    """The field inside a ComboBox that also takes typed text, such as an address or a search. None when it only offers its list."""
+    try:
+        inner=[x for x in item.children() if x.element_info.control_type=="Edit"]
+        if len(inner)==1 and not inner[0].element_info.element.CurrentIsPassword and writable_value(inner[0]):return inner[0]
+    except InterruptedError:raise
+    except Exception:check_cancellation()
+    return None
+
 def list_choices(item):
     """What a ComboBox has chosen and which options it offers, as far as the program tells this without opening it."""
     from pywinauto.uia_defines import IUIA
@@ -8139,6 +8148,65 @@ def press_buttons(req,binding,refs):
     if reason:result.update(not_pressed=[str(row["label"])[:60] for _,row,_ in plan[len(pressed):]],reason=reason)
     return result
 
+def press_path(a,req):
+    """One press and then, by name, every item that appears after it. Each press passes the same checks as a press of its own."""
+    import __main__ as host,win32gui
+    names=[" ".join(str(n).replace("&","").split()) for n in a["then"]];first={k:v for k,v in a.items() if k!="then"}
+    if not 1<=len(names)<=6 or not all(0<len(n)<=80 for n in names) or a["operation"] not in ("invoke","select","expand","toggle") or a.get("refs") or a.get("text"):
+        raise NativeActionRejected("invalid_fields")
+    record=(req.get("_uia_control_refs") or {}).get(a["ref"])
+    if not record:raise NativeActionRejected("identity_mismatch")
+    origin=host.resolve_target(req,a["target"])[4];label=str(record[3].get("label") or "")[:80]
+    if record[3].get("role")=="MenuItem" and closed_menus(req) and read_closed_menu(origin[0],record[3]["label"]):
+        return ui_action("control_action",dict(first,operation="invoke",text=" > ".join(names)),req) # The whole menu can be chosen without opening it.
+    before=program_windows(origin[0]);result=ui_action("control_action",first,req);done=[label];reason=None;seen=[]
+    plain=lambda text:" ".join(str(text or "").split("\t")[0].replace("&","").split()).casefold().rstrip(".\u2026")
+    def places():
+        found=[a["target"]] if win32gui.IsWindow(origin[0]) and win32gui.IsWindowEnabled(origin[0]) else []
+        for hwnd in program_windows(origin[0])-before if win32gui.IsWindow(origin[0]) else ():
+            try:
+                if win32gui.IsWindowEnabled(hwnd):found.insert(0,bind_observation_window(host.window_identity(hwnd),req))
+            except Exception:check_cancellation()
+        return found
+    for position,name in enumerate(names):
+        until=time.monotonic()+3;match=None
+        while match is None and reason is None:
+            check_cancellation()
+            for token in places():
+                try:page=ui_action("control_list",dict(target=token,query=name,limit=20),req)
+                except InterruptedError:raise
+                except Exception:check_cancellation();continue
+                same=[x for x in page["items"] if plain(x.get("label"))==plain(name) and x.get("enabled",True) and
+                      {"invoke","select","expand","toggle"}&{*(x.get("actions") or []),*(x.get("unknown_actions") or [])}]
+                if len(same)==1:match=(page.get("window_target") or token,same[0]);break
+                if len(same)>1:reason="several items have this name";break
+            if match is None and reason is None:
+                if time.monotonic()>=until:reason="no item with this name appeared"
+                else:time.sleep(.12)
+        if reason:break
+        token,row=match;offered=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])];role=row["role"];last=position==len(names)-1
+        if role in ("RadioButton","TabItem","ListItem") and row.get("value") is True:done.append(name);continue # It is chosen already.
+        order=(("expand","invoke") if role in ("MenuItem","TreeItem","ComboBox") and not last else ("select","invoke") if role in ("RadioButton","TabItem") else ("invoke","select","toggle","expand"))
+        step=dict(target=token,ref=row["ref"],operation=next((op for op in (*order,"invoke","select","expand","toggle") if op in offered),"invoke"))
+        try:
+            hwnd=host.resolve_target(req,token)[4][0];before|=program_windows(hwnd)-{hwnd}
+            if not quiet_mode(req) and win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,host.window_identity(hwnd))
+            step=refresh_control_execution_frame(step,req);prepare_control_operation(step,req)
+            result=ui_action("control_action",step,req)
+        except (InterruptedError,PermissionError):raise
+        except Exception as exc:
+            check_cancellation();diagnostic("press_path_stopped",type=type(exc).__name__)
+            reason="this item could not be pressed, or the press could not be confirmed";break
+        done.append(name)
+    diagnostic("press_path",count=len(done)-1,asked=len(names))
+    result=dict(result if isinstance(result,dict) else {},dispatched=True,requires_inspection=True,pressed_in_order=done)
+    if reason:
+        try:seen=[x["label"] for token in places()[:1] for x in ui_action("control_list",dict(target=token,limit=20),req)["items"] if str(x.get("label") or "").strip()]
+        except Exception:check_cancellation()
+        result.update(verified=False,not_pressed=names[len(done)-1:],reason=reason,visible_names=[str(x)[:60] for x in seen][:20],
+                      instruction="Go on from here: the presses in pressed_in_order were sent and must not be repeated.")
+    return result
+
 def fields_left(req,binding,refs):
     """After a single field, name the others of the last look, so that they are filled in together and not one by one."""
     if len(refs)!=1:return ""
@@ -8180,7 +8248,7 @@ def set_fields(req,binding,refs,values):
         if isinstance(value,float):return isinstance(found,(int,float)) and abs(found-value)<1e-6
         if isinstance(value,int):return found==value
         return isinstance(found,str) and found.replace("\r\n","\n").strip().casefold()==value.replace("\r\n","\n").strip().casefold()
-    done=[];missed=[];stopped=False
+    done=[];missed=[];typed=[];stopped=False
     for item,role,label,value,box in plan:
         if stopped:missed.append(label+": not reached");continue
         check_cancellation()
@@ -8204,7 +8272,13 @@ def set_fields(req,binding,refs,values):
                 writer=writable_value(item)
                 if writer:
                     native_invocation("accessibility",writer.SetValue,value);time.sleep(.1)
-                if not same(field_state(item,role),value):offered=choose_option(item,binding,value)
+                if not same(field_state(item,role),value):
+                    inner=typed_part(item);listed=[str(x).strip().casefold() for x in list_choices(item).get("options",[])] if inner else []
+                    if inner and value.strip().casefold() not in listed:
+                        # The box takes text that its list does not have. Opening the list for it would find nothing.
+                        native_invocation("accessibility",writable_value(inner).SetValue,value);time.sleep(.1)
+                        if same(field_state(inner,"Edit"),value):typed.append(label or role);done.append(label+" = "+shown);continue
+                    offered=choose_option(item,binding,value)
             else:native_invocation("accessibility",host.value_writer(item),value)
             good=False;until=time.monotonic()+1.2
             while not good:
@@ -8220,6 +8294,8 @@ def set_fields(req,binding,refs,values):
     diagnostic("fields_set",count=len(done),missed=len(missed))
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
     if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
+    if typed:result.update(typed_text_in=typed,typed_note="This box takes free text. If it takes effect only with Enter, such as an address or a search, send Enter now: "+
+                           ("operation invoke on the same ref." if quiet_mode(req) else "surface_input keys enter while the box has the focus."))
     if missed:result.update(not_set=missed,instruction="Set only the fields in not_set, after looking at them again. The others hold their values.")
     return result
 
@@ -9673,7 +9749,7 @@ def native_specs():
         props=item["inputSchema"]["properties"]
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
         if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
-        if key=="control_action":props["refs"]["items"]=props["values"]["items"]={"type":"string"}
+        if key=="control_action":props["refs"]["items"]=props["values"]["items"]=props["then"]["items"]={"type":"string"}
         if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore","unmaximize"]
         yield item
 
@@ -11709,8 +11785,8 @@ def ui_action(key,a,req):
         else:
             result.setdefault("status","physical_fallback_dispatched_unverified")
         return result
-    if op=="invoke" and role=="Edit" and quiet_mode(req):
-        return enter_in_field(item,binding,req)
+    if op=="invoke" and role in ("Edit","ComboBox") and quiet_mode(req):
+        return enter_in_field(item if role=="Edit" else typed_part(item) or item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
         return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
     if op=="invoke" and len(a.get("refs") or [])>1:
@@ -13371,7 +13447,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 info["foreground_verified"]=bool(foreground and win32gui.GetForegroundWindow()==hwnd)
         return info
     if key in {"control_list","control_action","window_capture"}:
-        result=ui_action(key,a,req)
+        result=press_path(a,req) if key=="control_action" and a.get("then") else ui_action(key,a,req)
         if key=="control_action" and req.get("directVisualProfile") is True and isinstance(result,dict):
             frame=req.get("_surface_observations",{}).get(a.get("frame"))
             if frame:result.update(hwnd=frame["binding"][0])
@@ -18632,7 +18708,7 @@ def cloud(req,messages,emit=None):
     if provider==3 and req.get("mode")=="task" and req.get("directVisualProfile") and planning_tools:
         # Each request selects one observed UI action. Keep action reasoning bounded.
         body["max_tokens"]=2048
-    if provider==3 and req.get("mode")=="task" and (req.get("_primary_agent_execution") is True or req.get("_usage_phase","chat")=="chat") and openrouter_low_effort_supported(model):
+    if provider==3 and req.get("mode")=="task" and (req.get("_primary_agent_execution") is True or req.get("_usage_phase","chat") in ("chat","verification")) and openrouter_low_effort_supported(model):
         body["reasoning"]={"effort":"low","exclude":True}
     if req.get("_web_search") and provider==3:
         body.pop("response_format",None)

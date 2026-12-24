@@ -4138,6 +4138,12 @@ def run_tools(req,choice):
         if look:
             choice,forced=look
             req.setdefault("_steps_done",[]).append(dict(action="window_close",note="The close request was already sent to this window and it stayed open."))
+    elif choice is None and req.pop("_same_window",False):
+        # The request is about the window that is open already. Every model looked at it first, so that look is taken without asking.
+        used=goal.get("program_in_use") or {}
+        if used.get("target") and not used.get("minimized") and rt.visual_context_enabled(req):
+            choice,forced={"name":"yak.surface_observe"},dict(target=used["target"]);req["_desktop_context_ready"]=True
+            rt.diagnostic("window_in_use_read",selected=True)
     if choice is None:
         try:
             interface=rt.known_interface(req)
@@ -6115,10 +6121,11 @@ LAUNCH_ALIASES={
 def route_turn(req,launches,tools):
     import re
     prompt=persona(req)+"""Classify the original request semantically, including typos and mixed languages.
-Return one JSON object. Use {"intent":"agent","screen":true} when the user requests any action or investigation; screen is false only when
-nothing that is open on this computer matters for it, such as a web search or a question about files on the disk.
+Return one JSON object. Use {"intent":"agent","screen":true,"same_window":false} when the user requests any action or investigation; screen is false only
+when nothing that is open on this computer matters for it, such as a web search or a question about files on the disk. same_window is
+true when it is to be done or read in the window of program_in_use, and false for another program or window, or for closing a window.
 The primary model will select tools and arguments in a separate execution loop, which also handles memory, the speaker and the
-conversation labels. For agent, decide at once and return exactly these two fields and nothing else.
+conversation labels. For agent, decide at once and return exactly these three fields and nothing else.
 Use {"intent":"answer","text":"..."} for conversation, advice or a necessary clarification.
 Use {"intent":"generate","medium":"image|video","prompt":"...","continuation":false}
 only for explicit media generation when enabled. Use {"intent":"story","prompt":"..."}
@@ -6183,8 +6190,7 @@ You are the conversation model. A separate renderer can create media. Only for a
         if intent in ("agent","open","operate","focus","desktop","tool","files"):
             req["_agent_execution"]=True
             rt.set_agent_guard(req)
-            # With the screen in the first question, the first answer already fits it and is not asked for twice.
-            if intent=="agent" and obj.get("screen") is not False and not req.get("_route_hint"):req["_route_hint"]="desktop_open"
+            req["_same_window"]=obj.get("same_window") is True
         if req.get("photo") and intent not in ("answer","generate"):
             emit("providerError",rt.tr("gen.input"))
             return
@@ -6230,7 +6236,8 @@ You are the conversation model. A separate renderer can create media. Only for a
             emit("answer",obj["text"][:16000]+memory_question(req,obj["text"],False))
             return
         if intent in ("agent","open","operate","focus","desktop","tool","files"):
-            req["_route_hint"]="tool"
+            # With the screen in the first question, the first answer already fits it and is not asked for twice.
+            req["_route_hint"]="desktop_open" if intent=="agent" and obj.get("screen") is not False else "tool"
             rt.execution_state(req,"agent","continue",remaining=True,definitions=bool(tools))
             tool_turn(req,None)
             return
