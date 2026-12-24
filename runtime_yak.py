@@ -1415,7 +1415,11 @@ def instant_command(source,emit,read):
             diagnostic("instant_command",kind=kind,verified=gone,process=state.get("process_state"),**times)
             # A window that stays, for example with a question about unsaved work, is for the model and the person.
             if not gone:
-                source["_closing_window"]=window;return False
+                source["_closing_window"]=window
+                # The close request was sent on a copy of this request. Without its record the end of the window could not be proven later.
+                for key in ("_closed_window_bindings","_closed_titles","_close_sent"):
+                    if req.get(key):source[key]=dict(req[key])
+                return False
             emit("answer",host.closure_text(state));return True
         handle=source.get("externalWindow") or 0;used=program_in_use(source) if quiet_mode(req) else None
         if used:
@@ -8104,7 +8108,36 @@ def control_capabilities(item,role):
         except Exception:unknown.append("set")
     return supported,unknown
 
+class StandardSlider:
+    """The horizontal slider of Windows. Accessibility describes its place in percent, but the person and the program use its own numbers."""
+    CurrentIsReadOnly=False
+    def __init__(self,handle):
+        self.handle=handle;self.CurrentMinimum=self.ask(0x401);self.CurrentMaximum=self.ask(0x402)
+    def ask(self,message,wparam=0,lparam=0,handle=None):
+        import ctypes
+        send=ctypes.WinDLL("user32").SendMessageTimeoutW;result=ctypes.c_size_t(0)
+        send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)]
+        if not send(handle or self.handle,message,wparam,lparam,2,1000,ctypes.byref(result)):raise OSError("Slider does not answer")
+        return ctypes.c_int32(result.value&0xffffffff).value
+    @property
+    def CurrentValue(self):return self.ask(0x400)
+    def SetValue(self,value):
+        import win32gui
+        # Move the knob, then tell the program about it in the same way as after a drag.
+        place=round(value);self.ask(0x405,1,place);parent=win32gui.GetParent(self.handle)
+        for code in (4|(place&0xffff)<<16,8):self.ask(0x114,code,self.handle,parent)
+
+def standard_slider(item):
+    import win32gui
+    try:
+        handle=int(item.element_info.handle or 0)
+        if not handle or "msctls_trackbar32" not in win32gui.GetClassName(handle).casefold() or win32gui.GetWindowLong(handle,-16)&0x202:return None
+        slider=StandardSlider(handle);return slider if slider.CurrentMaximum>slider.CurrentMinimum else None
+    except Exception:check_cancellation();return None
+
 def writable_range(item):
+    slider=standard_slider(item)
+    if slider:return slider
     try:
         pattern=item.iface_range_value
         return None if pattern.CurrentIsReadOnly or pattern.CurrentMaximum<=pattern.CurrentMinimum else pattern
@@ -17214,6 +17247,29 @@ def with_drag_trace(watch,req,result):
         "or the start was outside the area. Choose the tool by its name from the control list, not by a place in the picture, and start well inside the area.")
     return json.dumps(data,ensure_ascii=False)
 
+def with_click_trace(watch,req,result):
+    """Tell when the picture changed exactly where the click went. An item that vanishes after it was hit otherwise looks as if it had never been there."""
+    name,args=watch.get("call") or (None,{})
+    if name!="yak.surface_input" or args.get("operation") not in ("click","press","primary","double","double_primary"):return result
+    import win32api,win32gui
+    x,y=(a-b for a,b in zip(win32api.GetCursorPos(),watch["rect"][:2]));until=time.monotonic()+.7
+    while win32gui.IsWindow(watch["handle"]):
+        check_cancellation();view=instant_view(watch["handle"],watch["rect"],req);w,h=view[0].size
+        if view[0].size!=watch["before"][0].size or view[1:]!=watch["before"][1:] or not (0<=x<w and 0<=y<h):return result
+        # The ring that shows the person where Yak acts lies on this place for a moment.
+        if not any(l<=x<r and t<=y<b for l,t,r,b in view[0].info.get("covered") or []):break
+        if time.monotonic()>=until:return result
+        time.sleep(.05)
+    else:return result
+    box=(max(0,x-12),max(0,y-12),min(w,x+13),min(h,y+13));crop=visible_difference(watch["before"],view).crop(box)
+    share=sum(crop.histogram()[25:])/((box[2]-box[0])*(box[3]-box[1]));diagnostic("click_trace",share=round(100*share))
+    if share<.4:return result
+    data=json.loads(result)
+    if not isinstance(data,dict):return result
+    data["clicked_place_changed"]=True
+    data["clicked_place_note"]="The picture changed exactly where you clicked: what was there reacted or is gone. This is the effect of your own click. If this click was the whole request, it is done: finish. Do not look for the same item again and do not click a similar one instead."
+    return json.dumps(data,ensure_ascii=False)
+
 def with_visible_effect(watch,req,result):
     import win32gui
     changed=None
@@ -17256,7 +17312,7 @@ def with_visible_effect(watch,req,result):
         except (ValueError,AttributeError):pass
         if changed:
             counts.clear()
-            if not watch.get("command"):return with_drag_trace(watch,req,result)
+            if not watch.get("command"):return with_click_trace(watch,req,with_drag_trace(watch,req,result))
             req["_menu_commands"][watch["command"]]="done"
             data=json.loads(result)
             if not isinstance(data,dict) or data.get("target_destroyed"):return result

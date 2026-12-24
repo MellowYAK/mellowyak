@@ -629,7 +629,7 @@ def observe(window, revision, include_offscreen=False):
                 except Exception:pass
             elif role in ("Slider","Spinner","ProgressBar"):
                 try:
-                    held=item.iface_range_value
+                    held=rt.standard_slider(item) or item.iface_range_value
                     value=f"{held.CurrentValue:g} (from {held.CurrentMinimum:g} to {held.CurrentMaximum:g})"
                 except Exception:value=read_control(item,100) or ""
             elif role in ("ComboBox","MenuItem","TreeItem"):
@@ -4248,6 +4248,10 @@ def run_tools(req,choice):
     unmet=set()
     pending_checks={}
     closure_checks={}
+    sent_close=(req.get("_closed_window_bindings") or {}).get(req.get("_requested_close"))
+    if sent_close:
+        # The window was asked to close before the model took over.
+        closure_checks[sent_close[0]]=dict(action=0,identity=dict(hwnd=sent_close[0],pid=sent_close[1][0],process_stamp=sent_close[1][1],window_class=sent_close[2]))
     pending_visual=None
     recovery_attempts=set()
     reference_failures={}

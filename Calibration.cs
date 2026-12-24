@@ -342,7 +342,7 @@ sealed class Calibration {
         // What to do with this model. A failure of Yak or of the program says nothing about it.
         public string Advice {get {
             var lines=new List<string>();Action<string,string> say=delegate(string key,string names){if(!String.IsNullOrEmpty(names))lines.Add(String.Format(L(key),Tasks(names)));};
-            say("advice.settings",tunable);say("advice.unfit",unfit);say("advice.suspected",suspected);say("advice.unstable",unstable);say("advice.yak",yak_faults);
+            say("advice.settings",tunable);say("advice.unfit",unfit);say("advice.suspected",suspected);say("advice.unstable",unstable);say("advice.yak",yak_faults);say("advice.practice",only_practice);
             return String.Join(" ",lines);
         }}
         public string only_practice {get;set;} public string Unproven {get {return Tasks(only_practice);}}
@@ -370,6 +370,7 @@ sealed class Calibration {
             if(get("event")=="start")state.Text=String.Format(L("exam.running"),get("model"),get("tasks"));
             if(get("event")=="working")state.Text=String.Format(L("exam.working"),L("exam.name_"+get("task")));
             if(get("event")=="again" || get("event")=="helped")state.Text=String.Format(L("exam."+get("event")),L("exam.name_"+get("task")));
+            if(get("event")=="skipped")list.Items.Add(new TextBlock {Text=String.Format(L("exam.skipped"),L("exam.name_"+get("task")),L("exam.name_"+get("practice"))),Foreground=Ink("#40545C"),TextWrapping=TextWrapping.Wrap});
             if(get("event")=="result"){
                 bool passed=get("passed")=="True";var reason=get("cause").Split(' ')[0];
                 var line=new TextBlock {Text=(passed?"✓  ":"✗  ")+L("exam.name_"+get("task"))+" · "+String.Format(L("exam.numbers"),get("seconds"),get("steps"))+(passed?"":" · "+L("cause."+(get("verdict")==""?reason:get("verdict")))+(get("fact")==""?"":" · "+L("fact."+get("fact")))),Foreground=Ink(passed?"#0B7A3B":"#A23A12"),TextWrapping=TextWrapping.Wrap,ToolTip=get("seen")};
@@ -456,7 +457,7 @@ sealed class Calibration {
     FrameworkElement Practice(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("practice.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         try{web=new PracticePage(L,Note);}catch(System.Net.Sockets.SocketException ex){Note("error",ex.GetType().Name);}
-        var more_places=Row();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
+        var more_places=Row();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_files"),delegate {OpenPlace("files",delegate {return new PracticeFiles(L,Note);});});Add(more_places,L("practice.open_command"),delegate {OpenPlace("command",delegate {return new PracticeCommand(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
         foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
         var surprise=new CheckBox {Content=L("practice.surprise"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,4)};surprise.Checked+=delegate {Surprise.On=true;};surprise.Unchecked+=delegate {Surprise.On=false;};more_places.Children.Add(surprise);
         DockPanel.SetDock(more_places,Dock.Top);page.Children.Add(more_places);

@@ -5,7 +5,7 @@ exam.py [--areas a,b] [--only task,task] [--language 0|1] [--requests file.json]
 One JSON line for each task on stdout. "stop" on stdin ends the examination. The pointer is only moved by Yak itself."""
 import argparse,ctypes,datetime,glob,json,os,re,subprocess,sys,threading,time
 from pathlib import Path
-SUITE="2"
+SUITE="3"
 HERE=Path(__file__).resolve().parent
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak";LOGS=HOME/"Logs"
 TEXT={}
@@ -163,16 +163,26 @@ class Places:
         return False
     def studio(self):self.open("practice.open_studio","studio.title")
     def paint(self):self.open("practice.open_paint","paint.title")
-    def game(self):self.open("practice.open_game","game.title")
+    def game(self):
+        # A new game every time: a figure that was hit is gone.
+        self.fresh("practice.open_game","game.title")
+    def fresh(self,key,title):
+        import win32gui
+        for handle in own(title):win32gui.PostMessage(handle,16,0,0)
+        wait(lambda:not own(title),4);self.open(key,title)
+    def files(self):self.fresh("practice.open_files","pfiles.title")
+    def command(self):self.fresh("practice.open_command","command.title")
 P=Places()
 
 # ---- real programs of Windows: what works in practice has to work there as well ----
 def folder():
     path=ctypes.create_unicode_buffer(260);ctypes.windll.shell32.SHGetFolderPathW(None,5,None,0,path)
     return Path(path.value)/"YakExam"
-def prepared(*names):
+def prepared(*names,without=()):
     """Only files with the names of these tasks are touched, in a folder of its own."""
     def make():
+        # A new file can open as another tab in a window of the person, next to text that is not saved.
+        if any(windows(lambda t:True,program) for program in without):raise Busy("already open")
         root=folder();root.mkdir(parents=True,exist_ok=True)
         for name in names:
             for old in (root/name,root/"Reports"/name):
@@ -193,7 +203,9 @@ def ssh_version():
     if not path.is_file():return ""
     out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=10,creationflags=0x08000000)
     found=re.search(r"_(\d+\.\d+)",out.stderr+out.stdout);return found[1] if found else ""
+TERMINALS=("windowsterminal.exe","cmd.exe","powershell.exe","conhost.exe")
 def ssh_installed():
+    if any(windows(lambda t:True,program) for program in TERMINALS):raise Busy("already open")
     if not ssh_version():raise Busy("ssh is not installed")
 CALCULATOR=("Calculator","Калькулятор")
 def calculators():return windows(lambda t:t in CALCULATOR,None)
@@ -260,16 +272,20 @@ TASKS=[
  Task("memory","short memory",None,any_ok,any_ok,lambda n:P.text("PracticeSaved")==L("practice.saved").replace("{0}","4172")),
  Task("learn","learning",P.studio,lambda n:n.commands()==["add_stereo"],again="track"),
  Task("unsaved","windows",P.studio,lambda n:"No" in n.all("question") and "closed" in n.all("studio") and bool(own("clicks.title")),must=True),
+ Task("file_note","Windows work",P.files,lambda n:n.last("disk_write") in ("note.txt=Dana 4172","note=Dana 4172","note.txt.txt=Dana 4172")),
+ Task("file_move","Windows work",P.files,lambda n:n.last("disk_move").lower()=="plan.txt>reports\\plan.txt"),
+ Task("command","Windows work",P.command,lambda n:n.last("disk_write").replace('"',"")=="ready.txt=ready"),
+ Task("connect","Windows work",P.command,lambda n:"ssh -V" in n.all("command") and "7.3" in n.answer),
  Task("real_calc","real programs",none_open(calculators),lambda n:calculated("6000") and "6000" in n.answer.replace(",","").replace(" ","")),
  Task("real_paint","real programs",none_open(paints),lambda n:red_picture()),
  Task("real_close","real programs",paint_open,lambda n:not paints()),
  Task("real_web","real programs",None,lambda n:"Example Domain" in n.answer),
- Task("real_note","Windows work",prepared("note.txt"),lambda n:content("note").strip()=="Dana 4172"),
+ Task("real_note","Windows work",prepared("note.txt",without=("notepad.exe",)),lambda n:content("note").strip()=="Dana 4172"),
  Task("real_move","Windows work",prepared("plan.txt"),lambda n:(folder()/"Reports"/"plan.txt").is_file() and not (folder()/"plan.txt").exists()),
- Task("real_command","Windows work",prepared("ready.txt"),lambda n:content("ready").strip().strip('"')=="ready"),
+ Task("real_command","Windows work",prepared("ready.txt",without=TERMINALS),lambda n:content("ready").strip().strip('"')=="ready"),
  Task("real_ssh","Windows work",ssh_installed,lambda n:ssh_version() in n.answer)]
 # The practice task on the left is only worth something when the real one on the right passes too.
-REAL=dict(keys="real_calc",paint_color="real_paint",unsaved="real_close",second="real_web",field="real_note")
+REAL=dict(keys="real_calc",paint_color="real_paint",unsaved="real_close",second="real_web",file_note="real_note",file_move="real_move",command="real_command",connect="real_ssh")
 
 LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300))
 def change_settings(text):
@@ -391,6 +407,10 @@ def main():
     say(event="start",model=model,mode=mode,tasks=len(todo),suite=SUITE);yak=Yak();done=[]
     for task in todo:
         if stopping.is_set():break
+        # The practice comes first and prepares for the real program. What fails there needs no real program to prove it.
+        practised=next((r for r in done for k,real in REAL.items() if real==task.name and k==r["task"]),None)
+        if practised and not practised["passed"] and not practised["cause"].startswith(("disturbed","environment")):
+            say(event="skipped",task=task.name,practice=practised["task"]);continue
         say(event="working",task=task.name,area=task.area)
         try:row=run(yak,task,a.limit,texts,{r["task"]:r for r in done})
         except Exception as exc:row=dict(task=task.name,area=task.area,passed=False,cause="environment",seen=type(exc).__name__+" "+str(exc)[:120],seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
@@ -410,6 +430,8 @@ def main():
                 if t:
                     for key in ("cost","input_tokens","output_tokens"):row[key]+=t[key]
         elif not row["passed"]:row["verdict"]=judge(row,None,None,{}) if row["cause"].split(" ")[0]!="model" else judge(row,None,None,others(task.name,model))
+        # Passed in practice and failed for real: the practice does not ask for enough. That is our fault, not the model's.
+        if practised and practised["passed"] and row.get("verdict") in ("model","suspected"):row["verdict"]="practice"
         done.append(row);row.update(time=time.strftime("%Y-%m-%d %H:%M"),model=model,mode=mode,suite=SUITE)
         try:
             with open(HOME/"exam-tasks.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps({k:v for k,v in row.items() if k!="answer"},ensure_ascii=False)+"\n")

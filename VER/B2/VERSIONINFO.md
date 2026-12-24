@@ -1718,4 +1718,22 @@ Files: usage_report.py (new), exam.py, Calibration.cs, runtime_yak.py, languages
 - Reason: on alpha.331 two refusals by Yak were blamed on the model, one failure came from a button that the practice picture editor had placed outside its window, and closing a window that nobody named was left out as a fault of the surroundings.
 - A window with a name that the person did not say is no longer closed while the request names another window of the same program, also when that one was closed through its own question. It is refused once.
 
-Physical verification pending.
+Physical verification on alpha.332: see the results under Alpha.333.
+
+## Alpha.333 Practice first, real sliders, effect of a click
+
+Owner request: the practice programs come first and prepare for real programs; the real programs are only the last proof. A task that passes in practice and fails for real shows that the practice is not strict enough.
+
+Files: PracticeFiles.cs (new), exam.py, build.cmd, Calibration.cs, runtime_yak.py, worker.py, languages.txt.
+
+- The examination leaves out a real program when its practice task failed. When practice passed and the real program failed, the practice check is named as the reason, not the model.
+- Standard Windows sliders are read and set in their own numbers instead of a percentage.
+- When the picture changed exactly where Yak clicked, the model is told that this is the effect of its own click. Before, an item that vanished after the click was searched for again and a similar one was clicked.
+- When Yak sends a close request without a model and the program asks a question, the proof of that request is handed over to the model. Before, the end of the window could not be proven and three extra checks followed.
+- New practice programs: files and folders, a small editor and a command window. Every real program task now has a practice task of the same kind that runs first.
+- Real file and command tasks are left out while the person has such a program open.
+- Every game task starts with a new game.
+
+Results on alpha.332, normal mode: qwen4-35b-a3b, 11 of 14 tasks counted, 9 passed. Passed: paint_size 66 s, game_move 26 s, cookies 30 s, talk 105 s, unsaved 58 s, real_calc 37 s, real_paint 59 s, real_close 10 s, real_web 14 s. Failed: game_find (it clicked the right star, the star vanished and the model took that for a miss: corrected here); real_note (the file was written and saved, but only after the limit of 100 s). The run was stopped on purpose: Windows Notepad opened the new file inside a window that the person had open, and the second try wrote the test text into an empty tab there. No text of the person was changed. The real file and command tasks are now left out while such a program is open. real_move, real_command and real_ssh were not reached.
+
+Next action: retest the changed parts only. Physical verification pending.

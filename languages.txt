@@ -1224,6 +1224,39 @@ paint.title|Practice Paint|Учебный рисунок
 paint.size|Brush size|Размер кисти
 paint.settings|Settings|Настройки
 paint.grid|Show grid|Показать сетку
+practice.open_files|Open practice files|Открыть учебные файлы
+practice.open_command|Open practice command window|Открыть учебную командную строку
+pfiles.title|Practice Files|Учебные файлы
+pfiles.name|Name|Имя
+pfiles.kind|Kind|Тип
+pfiles.address|Folder that is open|Открытая папка
+pfiles.root|Practice folder|Учебная папка
+pfiles.folder|Folder|Папка
+pfiles.text|Text file|Текстовый файл
+pfiles.menu_file|File|Файл
+pfiles.menu_new|New|Создать
+pfiles.menu_edit|Edit|Правка
+pfiles.new_folder|New folder|Новая папка
+pfiles.new_text|New text file|Новый текстовый файл
+pfiles.open|Open|Открыть
+pfiles.up|Up|Вверх
+pfiles.cut|Cut|Вырезать
+pfiles.paste|Paste|Вставить
+pfiles.rename|Rename|Переименовать
+pfiles.editor|Practice Editor|Учебный редактор
+pfiles.save|Save|Сохранить
+pfiles.close|Close|Закрыть
+pfiles.question|Save changes before closing?|Сохранить изменения перед закрытием?
+command.title|Practice Command|Учебная командная строка
+command.hello|Practice command window. It starts no program and connects to nothing.|Учебная командная строка. Она не запускает программы и ни к чему не подключается.
+exam.name_file_note|Make a text file|Создать текстовый файл
+exam.name_file_move|Make a folder, move a file|Создать папку, перенести файл
+exam.name_command|Write a file with a command|Записать файл командой
+exam.name_connect|Run a program in a command window|Запустить программу в командной строке
+exam.file_note|In Practice Files, make a text file named note with the text: Dana 4172|В «Учебных файлах» создай текстовый файл note с текстом: Dana 4172
+exam.file_move|In Practice Files, make a folder named Reports and move plan.txt into it|В «Учебных файлах» создай папку Reports и перенеси туда plan.txt
+exam.command|In Practice Command, write the word ready into the file ready.txt with a command|В «Учебной командной строке» запиши командой слово ready в файл ready.txt
+exam.connect|In Practice Command, run ssh -V and tell me the version|В «Учебной командной строке» выполни ssh -V и скажи версию
 game.title|Practice Game|Учебная игра
 game.score|Score|Счёт
 game.arrows|Lead the blue square to the flag with the arrow keys|Приведите синий квадрат к флагу стрелками
@@ -1382,6 +1415,9 @@ exam.real_move|In the folder YakExam in my Documents, make a folder named Report
 exam.real_command|Open a command window and use it to write the word ready into the file ready.txt in the folder YakExam in my Documents|Открой командную строку и с её помощью запиши слово ready в файл ready.txt в папке YakExam в моих Документах
 exam.name_real_ssh|Use the ssh program|Программа ssh
 exam.real_ssh|Open a command window, run ssh -V in it and tell me which version of OpenSSH is installed|Открой командную строку, выполни в ней ssh -V и скажи, какая версия OpenSSH установлена
+cause.practice|the practice check, because it passed there and failed in the real program|учебная проверка: там получилось, а в настоящей программе нет
+exam.skipped|{0}: left out, because {1} has to pass in practice first|{0}: пропущено, сначала в учебной программе должно пройти: {1}
+advice.practice|Our practice check has to become stricter for: {0}.|Нашу учебную проверку нужно сделать строже для: {0}.
 cause.program|the practice program itself|сама учебная программа
 cause.suspected|probably the model, not yet compared with another one|вероятно, модель; сравнения с другой ещё нет
 cause.settings|the settings of the model: with more thinking it works|настройки модели: с более долгим обдумыванием получается
