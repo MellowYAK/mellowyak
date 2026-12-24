@@ -9611,10 +9611,10 @@ def extra_call(key,a,req):
                 diagnostic("console_input_checked",status="ready")
                 req["_console_input_ready"]=True
                 result.update(console_text=shown["text"],console_note="This window is a command line; console_text is what it shows, read from Windows itself. It can take input here without the person's keyboard: call yak.surface_input with this target and frame and operation text with the text, or operation keys with one key such as [\"enter\"]. A line break at the end of the text carries the line out at once.")
-        if req.get("directVisualProfile") is True:
+        if req.get("directVisualProfile") is True or quiet_mode(req):
             # Bind actionable accessibility references to this exact scoped frame.
             try:
-                page=ui_action("control_list",dict(target=result["target"],limit=20,_surface_rect=result["rect"]),req)
+                page=ui_action("control_list",dict(target=result["target"],limit=40 if quiet_mode(req) else 20,_surface_rect=result["rect"]),req)
                 record=req["_surface_observations"][result["frame"]]
                 if record["binding"]!=binding:raise ValueError("Window changed")
                 controls=[]
@@ -11937,15 +11937,17 @@ def ui_action(key,a,req):
             if before_state!=after_state:
                 old={r["ref"]:(r["value"],r["focused"]) for r in rows}
                 differing=[r for r in after if r["ref"] not in old or old[r["ref"]]!=(r["value"],r["focused"])]
-                for r in differing[:8]:
+                # Frames without a name say nothing. What can be used comes first, then the new texts.
+                differing=sorted((r for r in differing if str(r.get("label") or "").strip() and r["role"] not in ("Window","Pane")),key=lambda r:(not r["actions"],r["role"]!="Text"))
+                for r in differing[:24]:
                     # What is named here can be used at once, such as a field that this action opened.
                     if r["ref"] not in shown_now:continue
                     part,its_window=shown_now[r["ref"]];r["actions"]=[x for x in control_capabilities(part,r["role"])[0] if x in set(r["actions"])]
                     refs[r["ref"]]=(part,its_window,binding,r,after,time.monotonic())
-                changes=[{k:r[k] for k in ("ref","role","label","value","focused","actions")} for r in differing]
+                changes=[{k:r[k] for k in ("ref","role","label","value","focused","actions") if r[k] or k not in ("value","focused")} for r in differing]
                 return dict(dispatched=True,changed=True,verified=False,requires_inspection=True,
                             status="dispatched_unverified",state_before=before_state,state_after=after_state,
-                            changes=changes[:8],more_changes=max(0,len(changes)-8),
+                            changes=changes[:24],more_changes=max(0,len(changes)-24),
                             **(opened_menu() if role=="MenuItem" else {}),**(came_to_front(in_front,req,binding[0]) if opening else {}))
         elif op in ("fill","replace","append"):
             actual=host.read_control(item,2001)
@@ -16854,7 +16856,9 @@ def with_label_change(name,args,req,result):
         req.pop("_labels_before")
         after=visible_labels(handle,2400,.8)
         if not after:return result
-        change=dict(gone=[x for x in before if x not in after][:8],new=[x for x in after if x not in before][:8])
+        # A new heading or state text says more about the result than another button, so the texts come first.
+        kind=lambda x:x.startswith(("button ","checkbox ","choice ","link "))
+        change=dict(gone=sorted((x for x in before if x not in after),key=kind)[:12],new=sorted((x for x in after if x not in before),key=kind)[:12])
         req["_label_change"]=change
         if not any(change.values()):return result
         data["since_last_action"]=change

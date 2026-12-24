@@ -3574,6 +3574,12 @@ def compact_observations(req,observations,reserved=0):
                 data=json.loads(text)
                 field="controls" if obs["tool"]=="yak.surface_observe" else "items"
                 entries=data.get(field,[])
+                # Shorter rows first, fewer rows last: an entry that is left out has to be asked for again.
+                for spare in (("bounds_image","bounds_screen"),("automationId","parent")):
+                    if len(json.dumps(data,ensure_ascii=False))<=size:break
+                    for entry in entries:
+                        if "bounds_normalized" in entry or entry.get("actions") or spare[0]=="automationId":
+                            for extra in spare:entry.pop(extra,None)
                 while entries and len(json.dumps(data,ensure_ascii=False))>size:entries.pop()
                 if field=="items":data["next_offset"]=data.get("offset",0)+len(entries)
                 text=json.dumps(data,ensure_ascii=False)

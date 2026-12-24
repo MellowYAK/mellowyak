@@ -2463,3 +2463,16 @@ Files: runtime_yak.py, worker.py.
 - The picture of the screen is now really part of the first question; in 307 a later line undid it.
 
 Physical verification pending.
+
+## Alpha.309 A press tells at once what it changed
+
+Evidence from the check of alpha.308: moving to a folder in an archive program went from 82.5 s to 8.7 s, and a mode change in a calculator from 29.8 s to 19.2 s. The remaining time came from questions that were asked twice. After a press only 8 changes were returned, and these were mostly frames without a name, while 22 useful ones were left out. The first look in quiet mode gave references that no other tool accepts. The new heading that proves a result was cut off.
+
+Files: runtime_yak.py, worker.py.
+
+- The result of a press names up to 24 changes: what can be used comes first, then new texts, and nothing without a name. The references can be used at once.
+- The look at a window in quiet mode gives the same usable references as the list of controls.
+- What is new since the last action starts with texts, such as a heading or a state.
+- A long list is first made shorter per row and only then cut.
+
+Physical verification pending.
