@@ -12244,6 +12244,17 @@ def launch_through_shell(executable):
     except pywintypes.error:return None
     return win32process.GetProcessId(handle) if handle else None
 
+def console_program(path):
+    """Whether Windows gives this program a console window; read from the file's own header."""
+    import struct
+    try:
+        with Path(path).open("rb") as f:
+            head=f.read(64)
+            if head[:2]!=b"MZ":return False
+            f.seek(struct.unpack_from("<I",head,60)[0]);pe=f.read(94)
+        return pe[:4]==b"PE\0\0" and struct.unpack_from("<H",pe,92)[0]==3
+    except (OSError,struct.error):return False
+
 def protected_windows(pid=None):
     """Titled visible windows that Windows lets Yak see but not control."""
     import __main__ as host,win32gui,win32process
@@ -12797,7 +12808,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except Exception:pass
                 return True
             win32gui.EnumWindows(snapshot,None)
-            persons_window=win32gui.GetForegroundWindow();in_front=front_window(req);shown_instead=None
+            persons_window=win32gui.GetForegroundWindow();in_front=front_window(req);shown_instead=None;console=False
             existing=[]
             def open_already(hwnd,_):
                 # Starting some programs again gives a second window. Without a request for a new one, the window in use is shown.
@@ -12824,9 +12835,15 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     return dict(info,dispatched=False,verified=False,window_identified=False,status="launch_failed",reason="windows_refused_launch",
                                 instruction="Windows did not start this shortcut. Report that to the user; do not retry automatically.")
             elif executable:
+                # A command line program reads from its own console. With closed input it would end at once.
+                console=console_program(executable)
+                if console:
+                    startup=subprocess.STARTUPINFO()
+                    if quiet_mode(req):startup.dwFlags|=subprocess.STARTF_USESHOWWINDOW;startup.wShowWindow=win32con.SW_SHOWNOACTIVATE
+                    options=dict(creationflags=subprocess.CREATE_NEW_CONSOLE,startupinfo=startup)
+                else:options=dict(stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 try:
-                    child_pid=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),
-                        stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).pid
+                    child_pid=native_invocation("window",subprocess.Popen,[info["path"]],cwd=str(executable.parent),env=shell_environment(),**options).pid
                 except OSError as exc:
                     # Windows created no process. Error 740 means that this program
                     # must be started by the shell, which shows any consent prompt itself.
@@ -12892,7 +12909,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                     launch["protected"]=dict(pid=child_pid,started_us=identity(child_pid)["started_us"])
                     break
                 # It may show itself in another program, such as a page in a browser.
-                if attempt>=10 and not matches and not quiet_mode(req):
+                if attempt>=(2 if console else 10) and not matches and not quiet_mode(req):
                     shown_instead=came_to_front(in_front,req,wait=0) or None
                     if shown_instead:break
                 time.sleep(.2)
@@ -12921,6 +12938,11 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 diagnostic("program_without_window",count=len(hidden))
                 info.update(identity_status="running_without_window",running=hidden[:4],
                     instruction="This program was already running but shows no window, and the new start ended by itself. Searching for its window or opening it again does not help. Finish now: tell the user this and ask whether to end the running program and open it again; unsaved work in it could be lost. Only after the user agrees, end exactly the processes in running and open the program once more.")
+            elif executable and not selected and not shown_instead and not launch.get("protected") and not psutil.pid_exists(child_pid):
+                launch["ended"]=str(info.get("display_name") or executable.stem)[:80]
+                diagnostic("launch_ended_without_window")
+                info.update(identity_status="ended_without_window",
+                    instruction="The started process has already ended and no window of it appeared. It may have failed, or handed over to another program. List the windows once; if it is not there, use another program that can do the same or tell the user.")
             if selected:
                 hwnd,pid,binding=selected
                 host.check_identity(binding)
@@ -15977,7 +15999,7 @@ def finish_glide(req):
 
 def glide_to_action(name,args,req):
     """The place of a control or click that the model has just chosen."""
-    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("keys","text","move","move_relative","scroll","scroll_horizontal"):return
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("keys","move","move_relative","scroll","scroll_horizontal"):return
     record=(req.get("_observed_windows") or {}).get(args.get("target")) if isinstance(args.get("target"),str) else None
     if not record or not record.get("binding") or record.get("hidden"):return
     if name=="yak.control_action":
@@ -15986,6 +16008,14 @@ def glide_to_action(name,args,req):
         point=((box[0]+box[2])//2,(box[1]+box[3])//2);short=0
     else:
         frame=(req.get("_surface_observations") or {}).get(args.get("frame"));x,y=args.get("x"),args.get("y")
+        if frame and args.get("operation")=="text":
+            # Typing shows where it happens as well: the pointer goes to the field that has the keyboard.
+            known=req.get("_uia_control_refs") or {}
+            box=next((known[c][3].get("bounds_screen") for c in frame.get("control_refs",()) if c in known and known[c][3].get("focused")),None)
+            if box and box[2]>box[0] and box[3]>box[1]:
+                point=((box[0]+box[2])//2,(box[1]+box[3])//2)
+                glide_early(req,lambda:point,record["binding"][0])
+            return
         if not frame or type(x) is not int or type(y) is not int:return
         l,t,r,b=frame["rect"];space=args.get("coordinate_space","window")
         if space=="screen":point=(x,y)

@@ -2303,3 +2303,17 @@ Source base: alpha.295, which this build contains as well. Files: runtime_yak.py
 - The chat shows a notice, every log row carries brain_mode, the cost is 0, and nothing is learned or rated from such a task unless that is asked for.
 
 Physical verification pending.
+
+## Alpha.297 a failed start no longer blocks a task, and progress in plain words
+
+Evidence: in a physical run of alpha.296 a command line program ended at once after it was started. Yak then opened another program correctly, but refused to type in it and stopped the task.
+
+Files: runtime_yak.py, worker.py, Chat.cs, Companion.cs, languages.txt.
+
+- Cause: every opening of the task had to have a window before any input was allowed. An opening without a window now blocks nothing in other windows; input to a window of the same program is still checked before it is sent.
+- A start that ended by itself without a window is recorded. When a later program took its place the task can be completed, and the answer says which program did not open.
+- Command line programs were started with closed input and therefore ended at once. They now get a console window of their own.
+- While a task runs, the chat lists its latest steps and the current one in plain words, with the control and window concerned, instead of tool names. With an outside agent the message no longer names the configured model.
+- While typing, the pointer moves to the field that has the keyboard focus. It does not press anything, and quiet mode does not move it.
+
+Limits: in quiet mode the window of a command line program is not linked to its opening when another program shows it. Only build and language checks were run. Physical verification pending.

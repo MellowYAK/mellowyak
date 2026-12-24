@@ -1007,11 +1007,12 @@ sealed partial class Yak : Window {
                         planningLimit=Math.Max(1,Math.Min(OutsideBrain?910:93,budget+3));
                         planningLabel=ev.text;
                         State(Mood.Think,ev.text);
+                        if(mode=="chat")ShowProgress(ev.text,false);
                         planningWatch.Restart();planningTimer.Start();TimeoutAfter(planningLimit+1);break;
                     case "observation":
                         if(active)desktopPresentation=true;
                         lastObservation=ev.text;
-                        if(pendingText!=null)pendingText.Text=ev.text;
+                        if(pendingText!=null && stepLines.Count==0)pendingText.Text=ev.text;
                         activity.Items.Add(ev.text);activity.ScrollIntoView(ev.text);
                         State(Mood.Work,ev.text);StepTimeout(25);break;
                     case "runningTool":
@@ -1036,7 +1037,10 @@ sealed partial class Yak : Window {
                         riskReview.Visibility=ev.riskEligible?Visibility.Visible:Visibility.Collapsed;
                         revokeReview.Visibility=ev.riskAccepted?Visibility.Visible:Visibility.Collapsed;
                         TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
-                    case "toolStep": StepTimeout(110);State(Mood.Work,ev.text);break;
+                    case "toolStep":
+                        StepTimeout(110);State(Mood.Work,ev.text);
+                        if(mode=="chat" && ev.token=="step")ShowProgress(ev.text,true);
+                        break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();

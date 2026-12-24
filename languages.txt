@@ -348,6 +348,25 @@ outside_brain.connection|Outside agent (your model is not used)|Внешний �
 outside_brain.address|The outside agent was not used: its address must be on this computer (127.0.0.1). Nothing was sent.|Внешний агент не использован: его адрес должен быть на этом компьютере (127.0.0.1). Ничего не отправлено.
 outside_brain.token|The outside agent was not used: its access token is missing or not valid. Nothing was sent.|Внешний агент не использован: ключ доступа отсутствует или неверен. Ничего не отправлено.
 outside_brain.unreachable|The outside agent does not answer. Start it and try again.|Внешний агент не отвечает. Запустите его и повторите попытку.
+outside_brain.name|Outside agent|Внешний агент
+outside_brain.wait|The outside agent is choosing the next step · {0}|Внешний агент выбирает следующий шаг · {0}
+agent.launch_ended|Not opened: {0}. It ended right after it was started, without a window.|Не открыто: {0}. Программа завершилась сразу после запуска, без окна.
+doing.find|Looking for the program|Ищу программу
+doing.open|Opening the program|Открываю программу
+doing.page|Opening the page|Открываю страницу
+doing.windows|Checking which windows are open|Смотрю, какие окна открыты
+doing.front|Bringing the window to the front|Вывожу окно вперёд
+doing.close|Closing the window|Закрываю окно
+doing.exit|Closing the program|Закрываю программу
+doing.check|Checking the result|Проверяю результат
+doing.controls|Looking for buttons and fields|Ищу кнопки и поля
+doing.look|Looking at the window|Смотрю на окно
+doing.type|Typing|Печатаю
+doing.keys|Pressing keys|Нажимаю клавиши
+doing.click|Clicking|Нажимаю
+doing.scroll|Scrolling|Прокручиваю
+doing.drag|Dragging|Перетаскиваю
+doing.point|Moving the pointer|Двигаю указатель
 instant.opened_through|{0} was opened. It shows itself in this window: {1}|{0} открыт. Он показан в этом окне: {1}
 memory.counts|Worked: {0} · Failed: {1}|Успешно: {0} · Неудачно: {1}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)

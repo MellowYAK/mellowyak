@@ -1907,7 +1907,7 @@ def planned_chat(req,messages,schema=None):
     if budget["remaining"]<.5:raise rt.PlanningExpired()
     budget["calls"]+=1
     if req.get("_core"):
-        emit("planning",rt.tr("speed.wait",budget["calls"]),str(rt.BRAIN_STEP_SECONDS if rt.brain_mode() else max(1,int(budget["remaining"]))))
+        emit("planning",rt.tr("outside_brain.wait" if rt.brain_mode() else "speed.wait",budget["calls"]),str(rt.BRAIN_STEP_SECONDS if rt.brain_mode() else max(1,int(budget["remaining"]))))
     budget["start"]=time.monotonic()
     try:
         result=rt.chat(dict(req,mode="task",_selected_schema=schema),messages)
@@ -2151,6 +2151,26 @@ def observation_proof_options(observations, last_action):
             if len(options)>=16:break
         except (ValueError,TypeError):continue
     return options[:16]
+
+STEP_WORDS=dict(app_find="find",app_open="open",saved_app="open",app_open_url="page",list_windows="windows",window_present="front",window_focus="front",
+    window_close="close",application_graceful_exit="exit",process_stop="exit",process_close="exit",window_status="check",
+    control_list="controls",target_window_observe="look",surface_observe="look",surface_visual_observe="look",desktop_observe="look")
+INPUT_WORDS=dict(text="type",fill="type",replace="type",append="type",keys="keys",scroll="scroll",scroll_horizontal="scroll",drag="drag",move="point",move_relative="point",hover="point")
+
+def step_words(req,name,args):
+    """What the person sees while this step runs, in plain words instead of a tool name."""
+    args=args if isinstance(args,dict) else {}
+    key=name[4:] if name.startswith("yak.") else ""
+    word=INPUT_WORDS.get(args.get("operation"),"click") if key in ("surface_input","control_action","desktop_click") else STEP_WORDS.get(key)
+    if word is None:return rt.tr("speed.run",name)
+    target=args.get("target")
+    record=(req.get("_observed_windows") or {}).get(target) if isinstance(target,str) else None
+    place=str((record or {}).get("title") or args.get("title") or "").strip()[:60]
+    entry=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if isinstance(args.get("ref"),str) else None
+    label=str(entry[3].get("label") or "").strip()[:60] if entry else ""
+    text=rt.tr("doing."+word)
+    if label:text+=" · "+label
+    return text+(" · "+place if place and place!=label else "")
 
 def launch_citation_ids(req,observations):
     """Latest observation that establishes each launched window; read-only guidance."""
@@ -2583,6 +2603,8 @@ def launch_evidence_valid(req,observations,evidence,closure_checks=None):
             except Exception:return False
             continue
         binding=launch.get("binding")
+        # A start that ended by itself was replaced by a later one. The final answer names it.
+        if not binding and launch.get("ended") and launch is not launches[-1]:continue
         if not binding or (launch["requested_new"] and not launch["created"]):return False
         if not launch.get("url") and opened_from_launch(req,launch,observations,evidence):continue
         check=(closure_checks or {}).get(binding[0])
@@ -3946,6 +3968,9 @@ def run_tools(req,choice):
         if kind=="blocked" and details.get("reason")=="execution_incomplete" and observed_program_exit(observations,req.get("_desktop_last_action")):
             rt.diagnostic("observed_exit_reported",reason="execution_incomplete")
             return host_emit("answer",rt.tr("agent.closure_process_exited"),reason="clarification")
+        if kind=="answer" and details.get("reason")=="completed" and values:
+            ended=[l["ended"] for l in req.get("_launch_targets",[]) if l.get("ended") and not l.get("binding")]
+            if ended:values=(values[0]+"\n"+rt.tr("agent.launch_ended",", ".join(dict.fromkeys(ended))),*values[1:])
         return host_emit(kind,*values,**details)
     # Per-request execution evidence survives compacting the observation window.
     ledger=[]
@@ -4419,7 +4444,8 @@ def run_tools(req,choice):
         if name.startswith("yak.") and name[4:] in rt.DESKTOP_AGENT_TOOLS and not req.get("_route_hint"):
             req["_route_hint"]="desktop"
             contracts=tool_contracts()
-        emit("toolStep",name)
+        step_label=step_words(req,name,choice.get("arguments"))
+        emit("toolStep",step_label,"step")
         # The catalog already contains the validated schema for this request.
         item=catalog[name][0]
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
@@ -4475,6 +4501,8 @@ def run_tools(req,choice):
             for launch in launches:
                 binding=launch.get("binding")
                 if binding and target and target!=binding:continue
+                # An opening that never showed a window says nothing about another window. Input to a window of that same program is still checked natively.
+                if not binding and target:continue
                 readiness=launch_observation_evidence(req,launch,observations)
                 ready=(readiness.get("interaction_ready") is True and
                        (not launch.get("url") or launch.get("address_match") or readiness["visual_ready"] and
@@ -4763,7 +4791,7 @@ def run_tools(req,choice):
         cancelled_before_dispatch=False
         try:
             rt.check_cancellation()
-            if req.get("_core"):emit("runningTool",rt.tr("speed.run",name))
+            if req.get("_core"):emit("runningTool",step_label)
             block_reason=rt.effect_block_reason(name,call["arguments"],req)
             if name=="yak.control_action":rt.reject_stale_control_authorization(name,call["arguments"],req)
             pending=None

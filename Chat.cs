@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Text;
 using System.Security.Cryptography;
@@ -384,7 +385,18 @@ sealed partial class Yak {
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";ratingTurn="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
-        pendingText=Turn(L("app.name")+" · "+provider.SelectedItem+" · "+model.Text,L("task.wait"),false);
+        stepLines.Clear();
+        pendingText=Turn(L("app.name")+" · "+(OutsideBrain?L("outside_brain.name"):provider.SelectedItem+" · "+model.Text),L("task.wait"),false);
+    }
+    readonly List<string> stepLines=new List<string>();
+    /// <summary>While a task runs, its message lists the latest steps and what happens now. The answer replaces the list.</summary>
+    void ShowProgress(string now,bool step){
+        if(pendingText==null)return;
+        var lines=stepLines.Skip(Math.Max(0,stepLines.Count-6)).Select(x=>"•  "+x).ToList();
+        lines.Add("▸  "+now);
+        pendingText.Text=DisplayMessage(String.Join(Environment.NewLine,lines));
+        if(step)stepLines.Add(now);
+        feed.ScrollToEnd();
     }
     void EndChat(string answer){
         if(pendingText==null)return;
