@@ -1208,3 +1208,13 @@ Source base: alpha.291. Files: runtime_yak.py, worker.py.
 - A text field that shows parts of its own on top, such as the path in the address bar of a file window, gets the focus first. Before, writing into it was refused three times and entering a folder took 70.1 s.
 
 Physical verification pending: the whole fixed list, normal and quiet, on this one version.
+
+## Alpha.293 correction of alpha.292
+
+Physical result of alpha.292: every look at a window ended the task with a KeyError in worker.py, because a line that was added in alpha.292 read the observation record like a list. Alpha.292 must not be used.
+
+Source base: alpha.292. File: worker.py.
+
+- The record is read by its field name.
+
+Physical verification pending: the whole fixed list, normal and quiet, on this one version.

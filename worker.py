@@ -5339,7 +5339,7 @@ def run_tools(req,choice):
         binding=observation_binding(req,name,call["arguments"],result) if not failed else None
         if binding:obs["binding"]=binding
         if binding and not failed and name in ("yak.surface_observe","yak.surface_visual_observe","yak.control_list"):
-            (req.get("_close_sent") or {}).pop(binding[0],None)
+            (req.get("_close_sent") or {}).pop(binding.get("hwnd"),None)
         if binding and observational and not failed:
             resolve_pending_control_effect(req,name,result,binding,index+1)
         if not observational and not automatic_check and name in desktop_effects:
