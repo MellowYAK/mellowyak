@@ -1705,6 +1705,32 @@ def interface_text(data,limit=900):
         lines.append(line);size+=len(line)
     return lines
 
+def named_open_window(req):
+    """The one open window of the program that the request names. None when no open program is named, or when more than one window fits."""
+    import re,win32gui,win32process,psutil
+    said=re.findall(r"[^\W_]+",str(req.get("goal","")).casefold())
+    names={w for w in said if len(w)>=4 and w.isascii()}
+    for table in INSTANT_WORDS.values():
+        # Hebrew joins short words such as "in" and "to" to the name.
+        for alias,name in table["apps"].items():
+            alias=alias.casefold()
+            if any(w==alias or w[:1] in "בלהמ" and w[1:]==alias for w in said):names.add(name.casefold())
+    if not names:return None
+    fits=[];stems={}
+    def each(hwnd,_):
+        try:
+            title=win32gui.GetWindowText(hwnd).strip()
+            if not title or win32gui.GetWindow(hwnd,4) or not (win32gui.IsIconic(hwnd) or window_visible_on_desktop(hwnd)) or win32gui.GetWindowLong(hwnd,-20)&0x80:return True
+            pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+            if pid not in stems:stems[pid]=psutil.Process(pid).name().rsplit(".",1)[0].casefold()
+            if stems[pid] in ("explorer","heyyak") or pid==req.get("host"):return True
+            shown=re.split(r" [-\u2013\u2014] ",title.casefold())[-1].strip("\u200e\u200f\u202a\u202b\u202c")
+            if stems[pid] in names or shown in names:fits.append(hwnd)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(each,None)
+    return fits[0] if len(fits)==1 else None
+
 def ready_to_open(req,name,exe):
     """Repeat the discovery of a program that Yak already found, so that opening it again needs no search. The file is checked again now and before opening."""
     from types import MappingProxyType
@@ -7024,7 +7050,7 @@ def surface_once(a,req,save=False,pixels=False):
         observations=req.setdefault("_surface_observations",{})
         existing=observations.get(info["frame"])
         if existing and existing["binding"]==t[4]:
-            existing.update(focus=info["focus"],captured_at=time.monotonic())
+            existing.update(focus=info["focus"],captured_at=time.monotonic(),pointer=tuple(cursor))
         else:
             if len(observations)>=8:del observations[next(iter(observations))]
             buf=io.BytesIO()
@@ -7032,7 +7058,7 @@ def surface_once(a,req,save=False,pixels=False):
             except (OSError,ValueError) as exc:raise NativeExecutionError("image_encoding_failed","surface") from exc
             observations[info["frame"]]=dict(binding=t[4],focus=info["focus"],rect=info["rect"],
                                              window_rect=info["window_rect"],displays=topology,dpi=info["dpi"],masked=masked,png=buf.getvalue(),captured_at=time.monotonic(),
-                                             owners=host.window_owner_chain(t[4]),owned_overlays=owned)
+                                             owners=host.window_owner_chain(t[4]),owned_overlays=owned,pointer=tuple(cursor))
         info.update(window_title=win32gui.GetWindowText(hwnd)[:200],width=frame.width,height=frame.height,
                     target=a["target"] if str(a["target"]).startswith("window:") else bind_observation_window(t[4],req))
     return (info,t[4],frame) if pixels else (info,t[4])
@@ -7850,10 +7876,10 @@ def desktop_click_once(a,req,dispatch_gate,progress):
         raise InterruptedError("User or desktop target changed")
     if dispatch_gate:dispatch_gate()
     progress["pressed"]=True
-    send([mouse(down),mouse(up)])
+    press_button(send,mouse(down),mouse(up))
     if a.get("count")==2:
         time.sleep(min(.05,u.GetDoubleClickTime()/2000.0));check_cancellation()
-        if win32api.GetCursorPos()==point and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==target["binding"][0]:send([mouse(down),mouse(up)])
+        if win32api.GetCursorPos()==point and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==target["binding"][0]:press_button(send,mouse(down),mouse(up))
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
     observation,disappeared=window_after_input(target["binding"],req,host,win32gui)
@@ -8780,7 +8806,62 @@ def checked_input_surface(a,req):
                 aside=True
                 try:win32api.SetCursorPos(spot)
                 except Exception:pass
+                until=max(until,time.monotonic()+1.2) # A preview needs a moment to go away.
             time.sleep(.15)
+
+def press_button(send,down,up):
+    """One press as a hand does it. Programs that only look at the button now and then miss a press that ends in the same moment."""
+    send([down])
+    try:time.sleep(.05)
+    finally:send([up])
+
+def pointer_places(a,info,frame):
+    """Every place of a pointer action, in pixels of the picture."""
+    x,y=a.get("x"),a.get("y")
+    if a.get("operation")=="drag" and "points" in a:x,y=drag_points(a["points"])[0]
+    if type(x) is not int or type(y) is not int:raise NativeExecutionError("frame_changed","input_prepare")
+    space=a.get("coordinate_space","window")
+    if space=="screen":x,y=x-info["rect"][0],y-info["rect"][1]
+    elif space=="normalized_10000":x,y=x*frame.width//10000,y*frame.height//10000
+    elif space not in ("window","image"):raise NativeExecutionError("frame_changed","input_prepare")
+    points=[(x,y)]
+    if a["operation"]=="drag" and "points" in a:
+        for px,py in drag_points(a["points"])[1:]:
+            if space=="screen":px,py=px-info["rect"][0],py-info["rect"][1]
+            elif space=="normalized_10000":px,py=px*frame.width//10000,py*frame.height//10000
+            points.append((px,py))
+    elif a["operation"]=="drag":
+        ex,ey=a.get("end_x"),a.get("end_y")
+        if type(ex) is not int or type(ey) is not int:raise NativeExecutionError("frame_changed","input_prepare")
+        if space=="screen":ex,ey=ex-info["rect"][0],ey-info["rect"][1]
+        elif space=="normalized_10000":ex,ey=ex*frame.width//10000,ey*frame.height//10000
+        points.append((ex,ey))
+    return points
+
+def pointer_rest(observed,info,points):
+    """Where the pointer goes when the program shows something because of it: back to where it was when the window was observed."""
+    import win32api
+    at=win32api.GetCursorPos();l,t,right,bottom=info["rect"]
+    if not any(abs(at[0]-l-x)<=40 and abs(at[1]-t-y)<=40 for x,y in points):return {}
+    before=observed.get("pointer")
+    if before and max(abs(before[0]-at[0]),abs(before[1]-at[1]))>40:return {"under_pointer":tuple(before)}
+    return {"under_pointer":(at[0],at[1]+90 if at[1]+90<bottom else at[1]-90)}
+
+def overlay_beside(a,info,frame,binding,known,now):
+    """True when small windows of the program came or went without touching the place of a pointer action, such as a help text that the pointer called up."""
+    import win32gui
+    if a["operation"] not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag"):return False
+    if not win32gui.IsWindowEnabled(binding[0]):return False # A message that blocks the window must be read first.
+    points=pointer_places(a,info,frame);left,top=info["rect"][:2];foreground=win32gui.GetForegroundWindow()
+    for hwnd in now:
+        if known.get(hwnd)==now[hwnd]:continue
+        try:
+            if hwnd==foreground or win32gui.GetClassName(hwnd)=="#32768":return False
+            l,t,r,b=win32gui.GetWindowRect(hwnd)
+        except Exception:return False
+        if any(l-12<=left+x<=r+12 and t-12<=top+y<=b+12 for x,y in points):return False
+    diagnostic("overlay_beside_place",count=len(now))
+    return True
 
 def settled_input_surface(a,req):
     def differs(what,**more):
@@ -8792,8 +8873,10 @@ def settled_input_surface(a,req):
     if not ref:
         info,binding,frame=surface(a,req,pixels=True)
         observed=req.get("_surface_observations",{}).get(a["frame"])
-        if not observed or observed.get("owned_overlays",{})!=surface_owned_overlays(binding,info["rect"]):
-            raise differs("overlay")
+        if not observed:raise differs("overlay")
+        overlays=surface_owned_overlays(binding,info["rect"])
+        if observed.get("owned_overlays",{})!=overlays and not overlay_beside(a,info,frame,binding,observed.get("owned_overlays",{}),overlays):
+            raise differs("overlay",**pointer_rest(observed,info,pointer_places(a,info,frame) if a["operation"] not in ("keys","text","scroll","scroll_horizontal","up","down") else ()))
         if info["frame"]!=a["frame"]:
             observed=req.get("_surface_observations",{}).get(a["frame"])
             if (not observed or observed["binding"]!=binding or observed["rect"]!=info["rect"] or
@@ -8807,34 +8890,13 @@ def settled_input_surface(a,req):
                 if a["operation"] not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag"):
                     raise NativeExecutionError("frame_changed","input_prepare")
                 from PIL import Image
-                x,y=a.get("x"),a.get("y")
-                if a.get("operation")=="drag" and "points" in a:x,y=drag_points(a["points"])[0]
-                if type(x) is not int or type(y) is not int:raise NativeExecutionError("frame_changed","input_prepare")
-                space=a.get("coordinate_space","window")
-                if space=="screen":x,y=x-info["rect"][0],y-info["rect"][1]
-                elif space=="normalized_10000":x,y=x*frame.width//10000,y*frame.height//10000
-                elif space not in ("window","image"):raise NativeExecutionError("frame_changed","input_prepare")
-                points=[(x,y)]
-                if a["operation"]=="drag" and "points" in a:
-                    for px,py in drag_points(a["points"])[1:]:
-                        if space=="screen":px,py=px-info["rect"][0],py-info["rect"][1]
-                        elif space=="normalized_10000":px,py=px*frame.width//10000,py*frame.height//10000
-                        points.append((px,py))
-                elif a["operation"]=="drag":
-                    ex,ey=a.get("end_x"),a.get("end_y")
-                    if type(ex) is not int or type(ey) is not int:raise NativeExecutionError("frame_changed","input_prepare")
-                    if space=="screen":ex,ey=ex-info["rect"][0],ey-info["rect"][1]
-                    elif space=="normalized_10000":ex,ey=ex*frame.width//10000,ey*frame.height//10000
-                    points.append((ex,ey))
+                points=pointer_places(a,info,frame)
                 with Image.open(io.BytesIO(observed["png"])) as previous:
                     for px,py in points:
                         if not (0<=px<frame.width and 0<=py<frame.height):raise NativeExecutionError("frame_changed","input_prepare")
                         box=(max(0,px-12),max(0,py-12),min(frame.width,px+13),min(frame.height,py+13))
                         if previous.crop(box).tobytes()!=frame.crop(box).tobytes():
-                            import win32api
-                            at=win32api.GetCursorPos();l,t,right,bottom=info["rect"]
-                            near=abs(at[0]-l-px)<=40 and abs(at[1]-t-py)<=40
-                            raise differs("picture",**({"under_pointer":(at[0],at[1]+90 if at[1]+90<bottom else at[1]-90)} if near else {}))
+                            raise differs("picture",**pointer_rest(observed,info,[(px,py)]))
         return info,binding
     target=req.get("_visual_targets",{}).get(ref)
     if not target:
@@ -9205,14 +9267,14 @@ def physical_input(a,req):
                 time.sleep(min(.015,max(0,until-time.monotonic())))
         elif op not in ("move","move_relative","hover"):
             down,up,_=buttons[{"click":"left","double":"left","double_primary":"primary"}.get(op,op)]
-            send([mouse(down),mouse(up)])
+            press_button(send,mouse(down),mouse(up))
             if op in ("double","double_primary"):
                 disappeared=post_action_window(binding,req,host,win32gui)
                 if disappeared:return disappeared
                 time.sleep(min(.05,u.GetDoubleClickTime()/2000.0))
                 guard()
                 point(x,y)
-                send([mouse(down),mouse(up)])
+                press_button(send,mouse(down),mouse(up))
     disappeared=post_action_window(binding,req,host,win32gui)
     if disappeared:return disappeared
     observation,disappeared=window_after_input(binding,req,host,win32gui)
@@ -17203,7 +17265,9 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             import win32api
             entry=(req.get("_uia_control_refs") or {}).get(arguments.get("ref"));box=entry[3].get("bounds_screen") if entry else None
             x,y=win32api.GetCursorPos()
-            if box and box[0]<=x<=box[2] and box[1]<=y<=box[3]:emit("mouse","")
+            # A command that goes to a closed menu presses nothing on the screen. A ring there would look like a click that did not work.
+            closed_menu=bool(entry) and entry[3].get("role")=="MenuItem" and (arguments.get("operation")=="expand" or bool(arguments.get("text")))
+            if box and not closed_menu and box[0]<=x<=box[2] and box[1]<=y<=box[3]:emit("mouse","")
         front=win32_front() if name in ("yak.control_action","yak.run_shell") and quiet_mode(req) else None
         try:result=mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
         finally:

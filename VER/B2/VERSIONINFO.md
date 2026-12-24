@@ -1596,3 +1596,19 @@ Files: runtime_yak.py, worker.py.
 - A visual reference that names nothing is ignored when the place is given directly in an observed frame. Window, place and picture are still checked before the input.
 
 Physical verification on alpha.324, normal mode, requests sent directly, with deepseek-v4.1-flash, one run each: Paint 3 of 3 (open 2.9 s, line 22.7 s, close without saving 9.1 s; 17.4 s before), calculator 5 of 5 (2.2, 9.4, 8.7, 16.1 and 0.8 s), one Audacity track (2 to 3, 34.8 s). Both changes to closing were seen at work. The ignored reference did not occur in this run, so it is not proven at work. Quiet mode was not repeated on alpha.322 to alpha.324.
+
+## Alpha.325 An open program that is named is taken at once
+
+Evidence from alpha.324: Audacity was open behind another window. A request that named it took 13 s and four model decisions until its window was in front and had been looked at.
+
+Files: runtime_yak.py, worker.py.
+
+- When a request for the screen names a program with exactly one open window, that window is brought to the front and looked at before the first model decision. The usual permission for changing the window in front still applies.
+- In quiet mode the window is looked at where it is, and the window in front stays there.
+- With no window, or more than one, the model decides as before.
+- A small window that the program shows beside the place, such as a help text, no longer stops a pointer action. When something appears because of the pointer itself, the pointer first returns to where it was during the observation, and the place is compared again.
+- Evidence: on a video page three clicks in a row were given up because the arriving pointer had called up a help text or a preview.
+- A mouse press is held for 50 ms. Before, the button went down and up in the same moment, which some programs can miss.
+- The ring that marks a click is not shown for a command that goes directly to a closed menu, because nothing is pressed on the screen there.
+
+Physical verification pending.

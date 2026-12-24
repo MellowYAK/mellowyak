@@ -2826,6 +2826,26 @@ def question_in_front(req,handle):
     rt.diagnostic("closing_question_read",selected=True)
     return found["next_observation"]["arguments"]["target"]
 
+def named_window_look(req):
+    """First step for a request that names an open program: bring its window to the front, or look at it when it is there already."""
+    try:
+        import win32gui
+        handle=rt.named_open_window(req)
+        if not handle:return None
+        binding=window_identity(handle)
+        quiet=rt.quiet_mode(req)
+        if quiet and win32gui.IsIconic(handle):return None
+        ready=quiet or win32gui.GetForegroundWindow()==handle
+        if ready:step=({"name":"yak.surface_observe"},dict(target=rt.bind_observation_window(binding,req)),False)
+        else:
+            rt.bind_observation_window(binding,req)
+            step=({"name":"yak.window_focus"},dict(handle=handle,pid=binding[1][0],title=win32gui.GetWindowText(handle)),True)
+    except Exception as exc:
+        rt.check_cancellation();rt.diagnostic("named_window_failed",type=type(exc).__name__)
+        return None
+    rt.diagnostic("named_window_taken",in_front=ready)
+    return step
+
 def closing_look(req,handle):
     """The window that was asked to close and stayed: one look at it, because it can show its question inside itself."""
     try:target=rt.bind_observation_window(window_identity(handle),req)
@@ -4183,7 +4203,7 @@ def run_tools(req,choice):
     def stream_next(obj):
         if not isinstance(obj.get("name") or obj.get("tool"),str):return None
         return next_valid(obj)
-    forced=None
+    forced=None;look_after_focus=False
     closing=req.pop("_closing_window",None)
     if closing:req["_requested_close"]=closing
     question=question_in_front(req,closing) if choice is None and closing else None
@@ -4200,6 +4220,10 @@ def run_tools(req,choice):
         if used.get("target") and not used.get("minimized") and rt.visual_context_enabled(req):
             choice,forced={"name":"yak.surface_observe"},dict(target=used["target"]);req["_desktop_context_ready"]=True
             rt.diagnostic("window_in_use_read",selected=True)
+    if choice is None and req.get("_route_hint")!="tool" and rt.visual_context_enabled(req):
+        # The request names a program that is open. Its window is taken at once, without asking a model where it is.
+        look=named_window_look(req)
+        if look:choice,forced,look_after_focus=look
     if forced is not None:
         # This window is read first. The picture of the whole screen would only bring back the question where to look.
         for key in ("_desktop_context_packet","_host_context_pending","_next_visual"):req.pop(key,None)
@@ -5833,6 +5857,13 @@ def run_tools(req,choice):
                     rt.diagnostic("modal_context_observation",selected=True)
                     continue
             except (ValueError,TypeError,KeyError):pass
+        if look_after_focus and name=="yak.target_window_observe":
+            look_after_focus=False
+            try:state=json.loads(result) if not failed else {}
+            except (ValueError,TypeError):state={}
+            if isinstance(state,dict) and state.get("foreground") is True and isinstance(state.get("target"),str) and index<max_steps-1:
+                choice={"name":"yak.surface_observe"};forced={"target":state["target"]}
+                continue
         if (not failed and (name=="yak.surface_observe" or
             name=="yak.surface_visual_observe" and req.get("_visual_route")=="primary") and
             rt.visual_context_enabled(req) and share and req.get("_visual_route") in ("primary","alternate")):
