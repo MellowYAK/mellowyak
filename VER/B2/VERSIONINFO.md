@@ -1595,4 +1595,4 @@ Files: runtime_yak.py, worker.py.
 - When the whole request was to close one window, and that window is gone and its program has ended, the task ends at once.
 - A visual reference that names nothing is ignored when the place is given directly in an observed frame. Window, place and picture are still checked before the input.
 
-Physical verification pending.
+Physical verification on alpha.324, normal mode, requests sent directly, with deepseek-v4.1-flash, one run each: Paint 3 of 3 (open 2.9 s, line 22.7 s, close without saving 9.1 s; 17.4 s before), calculator 5 of 5 (2.2, 9.4, 8.7, 16.1 and 0.8 s), one Audacity track (2 to 3, 34.8 s). Both changes to closing were seen at work. The ignored reference did not occur in this run, so it is not proven at work. Quiet mode was not repeated on alpha.322 to alpha.324.
