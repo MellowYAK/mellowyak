@@ -2557,7 +2557,7 @@ def launch_observation_evidence(req,launch,observations,evidence=None):
             or cited is not None and row["id"] not in cited
             or not row.get("binding",{}).get("current",True)
             or row["tool"] not in ("yak.surface_observe","yak.surface_visual_observe",
-                                    "yak.target_window_observe","yak.control_list")):continue
+                                    "yak.target_window_observe","yak.control_list","yak.window_text")):continue
         try:
             data=json.loads(row["result"])
             if not isinstance(data,dict):continue
@@ -2573,6 +2573,8 @@ def launch_observation_evidence(req,launch,observations,evidence=None):
             title=data.get("window_title") or data.get("title")
             technical=technical or isinstance(title,str) and bool(title.strip())
             title_match=title_match or bool(launch.get("url") and (launch.get("address_match") or rt.url_title_evidence(launch["url"],title)))
+            # The contents of this very window were read. That shows more than a picture of it.
+            if row["tool"]=="yak.window_text" and (str(data.get("text") or "").strip() or data.get("places")):visual=True
             delivered=row.get("_delivered_visual") or {}
             if (delivered.get("frame")==data.get("frame") and frame.get("binding")==expected
                 and 0<=time.monotonic()-delivered.get("captured_at",0)<=60+rt.brain_waited(req)):
@@ -3027,7 +3029,7 @@ def launch_readiness(req,launch,tool,data,bound):
                       visible=bool(win32gui.IsWindowVisible(expected[0]) and rt.window_visible_on_desktop(expected[0])),
                       minimized=bool(win32gui.IsIconic(expected[0])))
         useful=bool(data.get("frame") if tool in ("yak.surface_observe","yak.surface_visual_observe") else
-                    data.get("items") or data.get("hwnd"))
+                    data.get("items") or data.get("hwnd") or tool=="yak.window_text" and (data.get("text") or data.get("places")))
         result["interaction_ready"]=bool(same and useful and result["visible"] and not result["minimized"] and
             (not data.get("frame") or result["foreground_verified"]) and
             (not launch["requested_new"] or launch["created"]))

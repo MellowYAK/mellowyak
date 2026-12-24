@@ -2412,3 +2412,13 @@ Files: runtime_yak.py, worker.py.
 - "Open a new" program is carried out directly. When its window cannot be recognized, it is not opened a second time.
 
 Physical verification pending.
+
+## Alpha.305 a page that was read counts as opened
+
+Evidence: full physical list on alpha.304, normal mode. A web search gave a correct answer from the text of the result page, but the final check refused it, because only a picture of the page counted as proof that it had opened.
+
+Files: worker.py.
+
+- Text that was read from the opened window itself now proves that it is open and shows its contents. The identity of the window is still checked.
+
+Physical verification pending.
