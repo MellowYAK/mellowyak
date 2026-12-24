@@ -283,6 +283,14 @@ memory.kind.program|Program|Программа
 memory.kind.method|How to|Способ
 memory.kind.matter|In progress|В процессе
 memory.kind.map|Program map|Карта программы
+memory.kind.lesson|Learned from a failure|Урок из неудачи
+mem.lesson.no_visible_effect|It changed nothing.|Ничего не изменилось.
+mem.lesson.led_to_message|It only opened a message of the program.|Открылось только сообщение программы.
+mem.lesson.same_state_again|It led back to the same place.|Это вернуло в то же место.
+mem.lesson.menu_entry_unavailable|There was no usable entry with that name.|Доступного пункта с таким названием не было.
+mem.lesson.operation_unavailable|The control does not support this operation.|Элемент не поддерживает это действие.
+mem.lesson.pattern_unavailable|The control did not respond to this.|Элемент не ответил на это.
+mem.lesson.instead|This worked instead: {0}|Вместо этого сработало: {0}
 memory.status.active|Active|Активно
 memory.status.done|Finished|Завершено
 memory.status.deprecated|Replaced|Заменено

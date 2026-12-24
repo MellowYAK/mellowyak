@@ -34,6 +34,19 @@ def quiet_mode(req):
     """The person goes on using the computer: no mouse, no keyboard, and no window comes in front of theirs."""
     return desktop_mode(req)==1
 
+def win32_front():
+    import win32gui,win32process
+    window=win32gui.GetForegroundWindow()
+    return (window,win32process.GetWindowThreadProcessId(window)[1]) if window else None
+
+def keep_front(front,args,req):
+    """In quiet mode a window that Yak's action opened stays behind the person's own. A window that the person chose meanwhile is left alone."""
+    try:
+        record=(req.get("_observed_windows") or {}).get(args.get("target"));now=win32_front()
+        if record and now and now[0]!=front[0] and now[1]==record["binding"][1][0]!=front[1]:give_front_back(front[0],req)
+    except Exception as exc:
+        check_cancellation();diagnostic("quiet_front_returned",confirmed=False,type=type(exc).__name__)
+
 def give_front_back(previous,req):
     """A program that was just started takes the front by itself. In quiet mode the person's own window gets it back."""
     import __main__ as host,win32gui
@@ -1223,11 +1236,12 @@ def known_methods(req):
         failed=[(t,b,n) for t,b,n in c.execute("SELECT title,body,fail FROM memory WHERE kind='method' AND status='failed' AND program=? ORDER BY updated DESC LIMIT 30",(program,))
                 if program and len(keys&recall_keys(t))>=2][:2]
         for row in rows:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),row[0]))
+        req["_lessons"]=known_lessons(c,program)
     result=[dict(task=title,program="general" if general else program,steps=json.loads(body)["steps"],confidence=confidence(ok,fail)) for _,title,body,ok,fail in rows]
     result+=[dict(task=t,learned_in_another_program=p,steps=json.loads(b)["steps"],confidence=confidence(ok,fail,True)) for _,p,t,b,ok,fail in others]
     req["_methods_failed"]=[dict(task=t,program=program,steps=json.loads(b)["steps"],times=n) for t,b,n in failed]
     req.setdefault("_methods_given",{}).update({row[0]:json.loads(row[2])["steps"] for row in rows})
-    diagnostic("method_memory",count=len(result),general=general,other_programs=len(others),failed=len(failed),lookup_ms=int((time.monotonic()-started)*1000))
+    diagnostic("method_memory",count=len(result),general=general,other_programs=len(others),failed=len(failed),lessons=len(req["_lessons"]),lookup_ms=int((time.monotonic()-started)*1000))
     cached[program]=result
     return result
 
@@ -1276,6 +1290,60 @@ def rate_previous_task(req):
     if worked is None or not memory_enabled(req):return
     with db() as c:row=c.execute("SELECT turn FROM task_results WHERE conversation=? AND turn!=? AND stamp>? ORDER BY stamp DESC LIMIT 1",(conversation_id(req),task_id,time.time()-86400)).fetchone()
     if row:rate_task(row[0],worked)
+
+# Refusals that say something lasting about a way. Timing, a changed picture or the mode in use says nothing about it.
+LESSON_REASONS=dict(no_visible_effect="it changed nothing",led_to_message="it only opened a message of the program",same_state_again="it led back to the same place",
+    menu_entry_unavailable="there was no usable entry with that name",operation_unavailable="the control does not support this operation",pattern_unavailable="the control does not answer to this")
+
+def note_obstacle(req,name,args,category):
+    """A way that this program did not accept, with the reason. What is done next is added when it is known."""
+    if category not in LESSON_REASONS:return
+    row=dict(action=name.removeprefix("yak."),operation=args.get("operation"),keys=args.get("keys"))
+    try:
+        record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+        row["control"]=record[3].get("label") if record else clicked_label(req,args) if args.get("operation")=="click" else None
+    except (KeyError,TypeError,ValueError,IndexError,AttributeError):pass
+    steps=method_steps([row],req.get("_interface_seen"))
+    # Without the name of a control or a shortcut nobody could recognise the way again.
+    if not steps or not (steps[0].get("control") or steps[0].get("keys")):return
+    noted=req.setdefault("_obstacles",[])
+    if not any(o["avoid"]==steps[0] for o in noted) and len(noted)<6:noted.append(dict(avoid=steps[0],why=category,next=None))
+
+def save_lessons(req,completed):
+    """Keep per program what did not work and why, and, once the task was confirmed, what worked instead."""
+    program=req.get("_method_program") or "";noted=req.get("_obstacles") or []
+    if not program or not memory_enabled(req):return
+    done=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"));now=time.time();saved=0
+    with db() as c:
+        known={}
+        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind='lesson' AND program=?",(program,)).fetchall():
+            try:known[json.dumps(json.loads(body)["avoid"],sort_keys=True)]=(ident,json.loads(body))
+            except (ValueError,KeyError,TypeError):continue
+        if completed:
+            # The way works after all, for example since an update of the program.
+            for key,(ident,_) in list(known.items()):
+                if json.loads(key) in done and not any(json.dumps(o["avoid"],sort_keys=True)==key for o in noted):
+                    c.execute("DELETE FROM memory WHERE id=?",(ident,));known.pop(key)
+        for o in noted:
+            key=json.dumps(o["avoid"],sort_keys=True);old=known.get(key)
+            instead=(method_steps([o["next"]],req.get("_interface_seen")) or [None])[0] if completed and o["next"] else None
+            if instead==o["avoid"] or instead and not (instead.get("control") or instead.get("keys") or instead["action"] not in ("surface_input","control_action")):instead=None
+            body=json.dumps(dict(avoid=o["avoid"],why=o["why"],instead=instead or (old[1].get("instead") if old else None)))
+            if old:c.execute("UPDATE memory SET body=?,fail=fail+1,ok=ok+?,updated=? WHERE id=?",(body,int(bool(instead)),now,old[0]))
+            else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,fail,created,updated) VALUES('lesson',?,?,?,'observed',?,1,?,?)",(program,step_text(o["avoid"]),body,int(bool(instead)),now,now))
+            saved+=1
+        c.execute("DELETE FROM memory WHERE kind='lesson' AND program=? AND id NOT IN (SELECT id FROM memory WHERE kind='lesson' AND program=? ORDER BY updated DESC LIMIT 12)",(program,program))
+    if saved:diagnostic("lesson_saved",count=saved,completed=completed)
+
+def known_lessons(c,program):
+    """At most five short lines about what this program did not accept before."""
+    def plain(step):return " ".join(str(x) for x in (step.get("action"),step.get("operation"),step.get("control"),"+".join(step.get("keys",[]))) if x)
+    lines=[]
+    for (body,) in c.execute("SELECT body FROM memory WHERE kind='lesson' AND program=? ORDER BY updated DESC LIMIT 5",(program,)).fetchall() if program else []:
+        try:data=json.loads(body);line=plain(data["avoid"])+": "+LESSON_REASONS.get(data["why"],"it did not work")
+        except (ValueError,KeyError,TypeError):continue
+        lines.append(line+("; this worked instead: "+plain(data["instead"]) if data.get("instead") else "; choose another way"))
+    return lines
 
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
@@ -2439,10 +2507,12 @@ def memory_notes(req):
 
 def memory_view(kind,body):
     """Readable text for the memory screen. Internal records are shown as sentences, not as data."""
-    if kind not in ("map","method"):return body
+    if kind not in ("map","method","lesson"):return body
     try:data=json.loads(body)
     except ValueError:return body
     if kind=="map":return "\n".join([str(data.get("exe","")).removeprefix("app:")]+interface_text(data,4000))
+    if kind=="lesson":
+        return "\n".join([tr("mem.lesson."+data["why"]) if data.get("why") in LESSON_REASONS else tr("memory.status.failed"),*([tr("mem.lesson.instead",step_text(data["instead"]))] if data.get("instead") else [])])
     return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
 
 STEP_NAMES=("app_open","app_open_url","app_find","surface_input","control_action","window_close","window_present","application_graceful_exit","folder_create","file_create","media_control")
@@ -3773,6 +3843,7 @@ def prepare_control_operation(args,req):
     if el.CurrentIsPassword:raise PermissionError("Protected control")
     if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
+    if quiet_mode(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and args.get("text"):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
     rect=item.rectangle()
@@ -14900,8 +14971,13 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
         if opened:break
         time.sleep(.05)
     diagnostic("closed_menu_command",opened=len(opened))
-    titles=[t for t in (win32gui.GetWindowText(w).strip()[:120] for w in opened if win32gui.IsWindow(w)) if t]
-    return dict(dispatched=True,verified=False,requires_inspection=True,status="menu_command_sent",chosen=fits[0]["label"],**({"opened_windows":titles} if titles else {}))
+    shown=[w for w in opened if win32gui.IsWindow(w) and win32gui.GetWindowText(w).strip()]
+    titles=[win32gui.GetWindowText(w).strip()[:120] for w in shown];follow={}
+    if len(shown)==1:
+        import __main__ as host
+        try:follow=dict(observation_target=bind_observation_window(host.window_identity(shown[0]),req))
+        except (host.DesktopUnavailable,OSError,ValueError):pass
+    return dict(**follow,dispatched=True,verified=False,requires_inspection=True,status="menu_command_sent",chosen=fits[0]["label"],**({"opened_windows":titles} if titles else {}))
 
 def menu_in_window(windows):
     """Name and entries of a menu that opened as a window of its own, read as text. A picture of a menu is slower and easier to misread."""
@@ -15123,7 +15199,10 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             entry=(req.get("_uia_control_refs") or {}).get(arguments.get("ref"));box=entry[3].get("bounds_screen") if entry else None
             x,y=win32api.GetCursorPos()
             if box and box[0]<=x<=box[2] and box[1]<=y<=box[3]:emit("mouse","")
-        result=mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
+        front=win32_front() if name=="yak.control_action" and quiet_mode(req) else None
+        try:result=mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
+        finally:
+            if front:keep_front(front,arguments,req)
         if watch:result=with_visible_effect(watch,req,result)
         return with_label_change(name,arguments,req,result)
     finally:own_window_passthrough(req,False)
@@ -15233,6 +15312,10 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         req["_quiet_refusals"]=req.get("_quiet_refusals",0)+1
         if req["_quiet_refusals"]<4:raise NativeActionRejected("quiet_mode_no_input")
         raise PermissionError("Physical input is disabled by the selected interaction mode")
+    if method=="call" and name=="yak.window_focus" and quiet_mode(req) and not req.get("_is_instant") and not req.get("_quiet_front_asked"):
+        # In quiet mode a window comes in front of the person's own only when that is what they want, so it takes a second, deliberate call.
+        req["_quiet_front_asked"]=True
+        raise NativeActionRejected("quiet_mode_no_front")
     if method=="call" and name=="yak.browser_open":
         import re
         goal=str(req.get("goal","")).casefold()

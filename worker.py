@@ -1780,6 +1780,8 @@ def tool_turn(req,choice):
             except Exception:
                 pass # Learning metadata must not invalidate completed work.
         memory_question(req,"",True)
+        try:rt.save_lessons(req,bool(terminal_buffer and terminal_buffer[-1]["kind"]=="answer" and req.get("_reported_status")=="complete"))
+        except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         try:rt.save_interface(req)
         except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         if terminal_buffer and terminal_buffer[-1]["kind"] in ("blocked","limit") and terminal_buffer[-1].get("reason")=="execution_incomplete":
@@ -3453,6 +3455,8 @@ def remember_step(req,name,args,obs):
     steps=req.setdefault("_steps_done",[])
     steps.append(step)
     del steps[:-20]
+    for obstacle in req.get("_obstacles",()):
+        if obstacle["next"] is None:obstacle["next"]=step
 
 def compact_observations(req,observations,reserved=0):
     # Keep actual evidence in the event store; inference sees bounded excerpts.
@@ -3994,6 +3998,7 @@ def run_tools(req,choice):
             dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
                  **(dict(methods_that_worked_before=earlier) if earlier else {}),
                  **(dict(ways_that_failed_here=req["_methods_failed"]) if req.get("_methods_failed") else {}),
+                 **(dict(learned_from_failures=req["_lessons"]) if req.get("_lessons") else {}),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
                  first_decision="Does goal.original ask for an action, or for something that must be looked up on this computer? If yes, call a function. Declining, accepting or answering a question or message listed in visible_now is such a request: the person wants that button pressed, so press it now instead of explaining that it could be pressed. If it only states, greets, introduces someone, answers your previous question about what to remember, asks about the person or is unclear, call no function: return the final result now with status complete, evidence [] and basis conversation, and when unclear ask in text what they want. When the answer needs an earlier conversation or what another person told, return recall instead. Do not search windows for its meaning. After an action, since_last_action in an observation lists the labels that disappeared (gone) or appeared (new); to prove that a message was closed, quote one of its gone labels from that observation and finish. When the person says that the previous task worked or did not work, also set previous_task_worked to true or false in that result."+rt.label_reminder(req)),
             next_valid,stream_validate=stream_next)
@@ -4026,6 +4031,7 @@ def run_tools(req,choice):
             return
         if earlier:packet["methods_that_worked_before"]=earlier
         if req.get("_methods_failed"):packet["ways_that_failed_here"]=req["_methods_failed"]
+        if req.get("_lessons"):packet["learned_from_failures"]=req["_lessons"]
         interface=rt.known_interface(req)
         if interface:packet["known_interface"]=interface
     for index in range(max_steps):
@@ -4771,6 +4777,7 @@ def run_tools(req,choice):
                 # The window was refused while it was being identified, before any request was sent.
                 exc=rt.NativeActionRejected("window_access_denied")
             if isinstance(exc,rt.NativeActionRejected):
+                rt.note_obstacle(req,name,call["arguments"],exc.category)
                 if exc.category=="unresolved_effect":
                     blocked=dict(status="blocked_by_unresolved_effect",dispatch_attempted=False,
                                  native_executed=False,requires_review=True,retry_same_action=False)
@@ -4797,12 +4804,14 @@ def run_tools(req,choice):
                         if exc.category=="same_state_again" else
                         "Mouse and keyboard input is not available: the person is using them now. Nothing was sent. Use control_list on the same window and control_action on the control or menu with the right name."
                         if exc.category=="quiet_mode_no_input" else
+                        "The window was not brought to the front, because the person is working in another one. Reading and acting do not need it: go on with control_list and control_action. Only if the person asked to see this window, call the same function again."
+                        if exc.category=="quiet_mode_no_front" else
                         "No entry with exactly this name can be carried out in this closed menu now. Nothing was sent. Compare the entries that were read, or expand the menu again to open it."
                         if exc.category=="menu_entry_unavailable" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category=="menu_command_already_done":
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)
@@ -5589,6 +5598,9 @@ def run_tools(req,choice):
                     check=("yak.control_list",dict(target=question,limit=20)) if question else None
                 else:
                     check=("yak.window_status",{"handle":a["handle"]})
+            elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("status")=="menu_command_sent" and req["_native_receipt"].get("observation_target"):
+                # The entry opened a window of its own: that is where the task goes on.
+                check=("yak.control_list",dict(target=req["_native_receipt"]["observation_target"],limit=20))
             elif name=="yak.control_action" and direct:
                 check=("yak.surface_observe",dict(target=a["target"]))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (

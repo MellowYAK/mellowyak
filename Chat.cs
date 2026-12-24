@@ -576,7 +576,7 @@ sealed partial class Yak {
                 if(row.kind=="method")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail)+" · "+String.Format(L("memory.confidence"),(row.ok+1)*100/(row.ok+row.fail+2));
                 panel.Children.Add(new TextBlock {Text=origin,FontSize=11,Foreground=Ink("#527481"),Margin=new Thickness(0,2,0,8)});
                 var actions=Row();panel.Children.Add(actions);
-                if(row.kind!="map" && row.kind!="method"){
+                if(row.kind!="map" && row.kind!="method" && row.kind!="lesson"){
                     var change1=MemoryButton(L("mem.edit"),"#00766D",delegate {edit(panel,row);});
                     System.Windows.Automation.AutomationProperties.SetName(change1,L("mem.edit")+" "+row.title);actions.Children.Add(change1);
                 }

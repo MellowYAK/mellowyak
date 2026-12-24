@@ -821,3 +821,16 @@ Source base: alpha.258. Files: worker.py, runtime_yak.py.
 - In quiet mode mouse and keyboard tools are no longer offered, the menu bar comes first when a window is read, and a refused mouse action leads to a way without the mouse instead of ending the task. The refusal itself stays.
 
 Physical verification pending.
+
+## Alpha.260 learning from what did not work
+
+Physical results of alpha.259: opening Audacity with its recovery message in front 6.1 s without a model call (37.1 s and 34.6 s before), the message was named in the answer. The rest of that run was cut off by the test operator. Quiet mode with WinRAR: opening 3.1 s, opening the settings through the closed Options menu 59.1 s with 19 model calls, closing them with Cancel 28.2 s, closing WinRAR 1.0 s; all correct. The first choice was refused without need, the program was brought to the front once, and the settings window came to the front by itself.
+
+Source base: alpha.259. Files: worker.py, runtime_yak.py, Chat.cs, languages.txt.
+
+- When a program does not accept a way, Yak keeps the control or shortcut, the reason, and, once the task is confirmed, what worked instead. The next task in that program receives at most five such short lines, so it can go straight to the way that works.
+- Also a task that did not succeed leaves its reasons behind. Refusals caused by timing or by the quiet mode are not kept, because they say nothing about the way.
+- A lesson is removed when the same way works after all. Typed text, addresses and window titles are never part of it. The memory window shows these entries as "Learned from a failure".
+- Quiet mode: an entry of a closed menu is accepted at the first try, the task goes on in the window that the entry opened, a window that an action opened goes behind the one of the person, and bringing a window to the front takes a second, deliberate call.
+
+Physical verification pending.
