@@ -236,6 +236,21 @@ def read_window_identity(hwnd, *, require_visible=True):
     return (hwnd,owner,win32gui.GetClassName(hwnd),hosted)
 
 
+def message_window(req,token):
+    """The dialog or message that currently blocks an observed window, as an observation to continue with."""
+    try:
+        import win32gui
+        owner=req["_observed_windows"][token]["binding"][0]
+        over=win32gui.GetWindow(owner,6) # the enabled window that it owns
+        if not over or over==owner or not win32gui.IsWindowVisible(over) or win32gui.IsWindowEnabled(owner):return None
+        target=rt.bind_observation_window(window_identity(over),req)
+        return dict(status="message_window_in_front",dispatch_attempted=False,window_handle=over,title=win32gui.GetWindowText(over)[:120],
+            next_observation=dict(name="yak.surface_observe",arguments={"target":target}),
+            instruction="Nothing was sent: a message of the same program blocks this window. Deal with that message first in a way that fits the goal and loses nothing, then continue here.")
+    except Exception:
+        rt.check_cancellation()
+        return None
+
 def window_identity(hwnd):
     return read_window_identity(hwnd,require_visible=True)
 
@@ -2537,13 +2552,18 @@ def closure_evidence_valid(checks,observations,evidence,allow_background=False):
 
 def without_exited_programs(checks,observations):
     """A verified exit of a program also proves that the windows it had are closed."""
-    exited={}
+    exited={};ended={}
     for row in observations:
-        if row["tool"]!="yak.application_graceful_exit" or row.get("failed"):continue
+        if row["tool"] not in ("yak.application_graceful_exit","yak.window_status") or row.get("failed"):continue
         try:data=json.loads(row["result"])
         except (ValueError,TypeError):continue
+        if row["tool"]=="yak.window_status":
+            # A question about unsaved work is answered in another window. The end of the exact process proves the close all the same.
+            if data.get("process_state")=="exited" and data.get("process_stamp"):ended[(data.get("pid"),data["process_stamp"])]=int(row["id"])
+            continue
         if data.get("closed") is True and data.get("verified") is True and data.get("outcome")=="application_exited":exited[data.get("pid")]=int(row["id"])
-    return {h:c for h,c in checks.items() if not exited.get(c["identity"].get("pid"),0)>c["action"]}
+    return {h:c for h,c in checks.items() if not exited.get(c["identity"].get("pid"),0)>c["action"]
+            and not ended.get((c["identity"].get("pid"),c["identity"].get("process_stamp")),0)>c["action"]}
 
 def closure_state(closure_checks,observations):
     """Latest observed state of the closed window, or an empty mapping. Several closed windows count only when all are gone and belonged to one program."""
@@ -3627,8 +3647,11 @@ def observation_recovery(name,args,req,error):
                 over=front if win32gui.GetWindow(front,4)==req["_observed_windows"][target]["binding"][0] else 0
             except Exception:over=0
             if over:
+                try:found=dict(name="yak.surface_observe",arguments={"target":rt.bind_observation_window(window_identity(over),req)})
+                except Exception:
+                    rt.check_cancellation();found=dict(name="yak.list_windows",arguments={"refresh":True})
                 return dict(status="message_window_in_front",dispatch_attempted=False,window_handle=over,title=win32gui.GetWindowText(over)[:120],
-                    next_observation=dict(name="yak.list_windows",arguments={"refresh":True}),
+                    next_observation=found,
                     instruction="A window of the same program opened over this one, usually because of the last action. Continue in that window, named by window_handle here. Do not restore or focus the covered one.")
             return dict(status=category,dispatch_attempted=False,
                 next_observation=dict(name="yak.target_window_observe",arguments={"target":target}),
@@ -4400,6 +4423,8 @@ def run_tools(req,choice):
         requested_offset=max(0,int(call["arguments"].get("offset") or 0)) if name=="yak.list_windows" else None
         requested_limit=max(1,min(200,int(call["arguments"].get("limit") or 30))) if name=="yak.list_windows" else None
         inventory_repeat=(name=="yak.list_windows" and inventory_coverage and
+            # An empty list, or one that was limited to other programs, does not answer this look.
+            inventory_coverage["available"]>0 and bool(call["arguments"].get("pids"))==bool(snapshot.get("pids")) and
             inventory_coverage["id"]==snapshot.get("id") and
             snapshot.get("proof")== (tuple(proof) if proof else None) and
             all(i in inventory_coverage["rows"] for i in range(requested_offset,
@@ -4716,7 +4741,8 @@ def run_tools(req,choice):
                 known=(isinstance(token,str) and name!="yak.target_window_observe" and
                        (req.get("_observed_windows") or {}).get(token,{}).get("binding"))
                 if not known:req.pop("_window_inventory_refresh_used",None)
-                recovery=dict(status="not_started",dispatch_attempted=False,
+                message=message_window(req,token) if known else None
+                recovery=message or dict(status="not_started",dispatch_attempted=False,
                     next_observation=(dict(name="yak.target_window_observe",arguments={"target":token}) if known else
                                       dict(name="yak.list_windows",arguments={"refresh":True})),
                     instruction="Nothing was sent, so nothing changed. Look at what is on the screen now, understand what is different, and continue in a way that fits it.")
@@ -4755,6 +4781,13 @@ def run_tools(req,choice):
                 if count>=3:
                     stopped(req,closure_checks,observations)
                     return
+            if recovery and recovery.get("dispatch_attempted") is False and not observational:
+                # Nothing was sent, for example because a message covered the control. After dealing with
+                # that, the same action is the right next step and not a repetition. At most twice.
+                tries=req.setdefault("_unsent_retries",{})
+                if tries.get(repeat_fingerprint,0)<2:
+                    tries[repeat_fingerprint]=tries.get(repeat_fingerprint,0)+1
+                    seen.discard(fingerprint);seen.discard(repeat_fingerprint)
             if (recovery and recovery.get("status") in ("frame_changed","foreground_mismatch") and
                 recovery.get("dispatch_attempted") is False and uncertain and uncertain["tool"]==name):
                 uncertain=None

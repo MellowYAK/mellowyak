@@ -672,11 +672,24 @@ Physical verification pending.
 
 ## Alpha.246 the completion check knows the steps, and a menu command is not repeated by mistake
 
-Physical results of alpha.245 with Audacity: opening it through three dialogs took 37.9 s with 11 calls and was reported correctly; the dialog that hides itself no longer ended the task. "Which options are in the Tracks menu" took 29.8 s with 8 calls and named all nine entries correctly; before it ran 82 s without an answer. "Look up how to add a mono track and do it" added the track after about 35 s, but the task did not recognise it, added a second one and ended as not proven after 131 s with 30 calls. The independent completion check saw only the picture and knew neither the recorded steps nor that no web lookup had been made, and its reason did not reach the model. Source base: alpha.245. Files: worker.py, runtime_yak.py.
+Physical results of alpha.245 with Audacity: opening it through three dialogs took 37.9 s with 11 calls and was reported correctly; the dialog that hides itself no longer ended the task. "Which options are in the Tracks menu" took 29.8 s with 8 calls and named all nine entries correctly; before it ran 82 s without an answer. "Look up how to add a mono track and do it" added the track after about 35 s, but the task did not recognise it, added a second one and ended as not proven after 131 s with 30 calls. The independent completion check saw only the picture and knew neither the recorded steps nor the web lookup that had been made, and its reason did not reach the model. Source base: alpha.245. Files: worker.py, runtime_yak.py.
 
 - The completion check receives the recorded steps and web lookups of the task. When it refuses, the model receives what is missing.
 - A menu command that already changed the program in this task is not sent again at once. A second deliberate call sends it.
 - Entries of an opened menu are listed once, and opening a menu needs no further look.
 - When a control itself confirms its new state, the picture comparison is skipped. It took about 1.1 s and reported "nothing changed" for a menu that had opened.
+
+Physical verification pending.
+
+## Alpha.247 a covering message is named, unsent actions may be tried again, lookups come first
+
+Physical results of alpha.246 with Audacity: "close it without saving" answered the save question with No and proved that the process ended, in 27.5 s with 10 calls; about 7 s of that went to completion checks that refused a proven close. Opening took 5.6 s without a model. "Which options are in the Tracks menu" ended after 73.7 s without an answer: a crash recovery message covered the window, the first attempt to open the menu was therefore never sent, and the later correct attempt was treated as a repetition. "Look up how to add a mono track and do it" added one track after 27 s; a second one through the menu was refused as intended, but the model then reached the same command by pointing at it. The web lookup had been made before the first action in every run. The following "close it without saving" stopped after 7.5 s: the model named the window by its number, the filtered window list was empty, and the next full list was taken for a repetition. Source base: alpha.246. Files: worker.py, runtime_yak.py.
+
+- When a message of the same program blocks a window, the answer to the model names that message as the next thing to look at, instead of the list of all windows.
+- An action that was proven not to have been sent may be chosen again, at most twice.
+- The proven end of the exact process also proves the close of its window when a save question was answered in between.
+- After a menu command the result says that the window changed and in which part of it. The guard against repeating the command also covers pointing at it.
+- A window number is accepted where a window reference or a process number is expected, when it names the window of the previous request. An empty or filtered window list no longer blocks a full look.
+- The visible labels before an action are read once instead of twice.
 
 Physical verification pending.

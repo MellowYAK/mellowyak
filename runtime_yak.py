@@ -12073,7 +12073,11 @@ def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
         if requested_pids is not None and (not isinstance(requested_pids,list) or len(requested_pids)>32 or
                 any(type(pid) is not int or pid<=0 for pid in requested_pids)):
             raise ValueError("pids")
-        filter_pids=frozenset(requested_pids or ())
+        def owner(number):
+            # A window number given in place of a process number means the process of that window.
+            if psutil.pid_exists(number) or not win32gui.IsWindow(number):return number
+            return win32process.GetWindowThreadProcessId(number)[1]
+        filter_pids=frozenset(owner(number) for number in requested_pids or ())
         filter_key=tuple(sorted(filter_pids))
         snapshot=req.get("_window_inventory_snapshot")
         if snapshot and (snapshot["proof"]!=proof_key or snapshot.get("pids")!=filter_key):snapshot=None
@@ -14638,6 +14642,16 @@ def screen_differs(before,now):
     from PIL import ImageChops
     return now[1:]!=before[1:] or now[0].size!=before[0].size or sum(ImageChops.difference(now[0],before[0]).histogram()[25:])>250
 
+def changed_place(before,now):
+    """Where a window differs from the earlier picture, in percent of its width and height."""
+    from PIL import ImageChops
+    if now[0].size!=before[0].size:return None
+    delta=ImageChops.difference(now[0],before[0]).convert("L").point(lambda v:255 if v>25 else 0)
+    box=delta.getbbox()
+    if not box:return None
+    w,h=now[0].size
+    return f"{box[0]*100//w}-{-(-box[2]*100//w)}% from the left, {box[1]*100//h}-{-(-box[3]*100//h)}% from the top"
+
 def effect_watch(name,args,req):
     """Remember the window before a click, key or scroll. The same kind of action that changed nothing twice is not sent a third time."""
     if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace") or req.get("_is_instant"):return None
@@ -14658,12 +14672,24 @@ def effect_watch(name,args,req):
             req["_menu_commands"][command]="asked_again"
             diagnostic("menu_command_guard")
             raise NativeActionRejected("menu_command_already_done")
+    if name=="yak.surface_input" and args.get("operation") in ("click","press") and req.get("_menu_commands"):
+        # The same command may also be reached by pointing at it.
+        try:pointed=clicked_label(req,args)
+        except Exception:pointed=""
+        for known,state in list(req["_menu_commands"].items()):
+            if pointed and state=="done" and json.loads(known)[:2]==[handle,pointed]:
+                req["_menu_commands"][known]="asked_again"
+                diagnostic("menu_command_guard")
+                raise NativeActionRejected("menu_command_already_done")
     if req.get("_no_effect",{}).get(key,0)>=2:
         diagnostic("no_effect_guard",operation=args.get("operation"))
         raise NativeActionRejected("no_visible_effect")
     try:
         rect=list(win32gui.GetWindowRect(handle))
-        return dict(key=key,command=command,handle=handle,rect=rect,texts=visible_labels(handle,2400,.8),before=instant_view(handle,rect,req))
+        # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
+        known=req.get("_labels_before")
+        texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,2400,.8)
+        return dict(key=key,command=command,handle=handle,rect=rect,texts=texts,before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
@@ -14677,7 +14703,9 @@ def with_visible_effect(watch,req,result):
         until=time.monotonic()+.7
         while True:
             check_cancellation()
-            changed=not win32gui.IsWindow(watch["handle"]) or screen_differs(watch["before"],instant_view(watch["handle"],watch["rect"],req))
+            changed=not win32gui.IsWindow(watch["handle"])
+            if not changed:
+                view=instant_view(watch["handle"],watch["rect"],req);changed=screen_differs(watch["before"],view)
             if changed or time.monotonic()>=until:break
             time.sleep(.05)
         if not changed and watch["texts"]:
@@ -14688,8 +14716,16 @@ def with_visible_effect(watch,req,result):
         except (ValueError,AttributeError):pass
         if changed:
             counts.clear()
-            if watch.get("command"):req["_menu_commands"][watch["command"]]="done"
-            return result
+            if not watch.get("command"):return result
+            req["_menu_commands"][watch["command"]]="done"
+            data=json.loads(result)
+            if not isinstance(data,dict) or data.get("target_destroyed"):return result
+            # The menu is gone now, so what still differs is what the command did.
+            place=changed_place(watch["before"],instant_view(watch["handle"],watch["rect"],req)) if win32gui.IsWindow(watch["handle"]) else None
+            data["visible_change"]=True
+            data["visible_change_note"]=("The menu command was carried out and the window changed"+(f", mainly in this part of it: {place}" if place else "")+
+                ". Look at that part in the next picture. If it shows what was asked for, this step is done: do not choose the command again.")
+            return json.dumps(data,ensure_ascii=False)
         counts[watch["key"]]=counts.get(watch["key"],0)+1
         diagnostic("no_visible_effect",count=counts[watch["key"]])
         data=json.loads(result)
@@ -14724,6 +14760,7 @@ def settled_target(args,req):
     """A window named by its number or program, when this task already saw exactly one such window, becomes the reference for it.
     The tools still check the identity of that window."""
     said=args.get("target")
+    if isinstance(said,str) and said.startswith("window:") and said[7:].isdigit() and len(said)<20:said=said[7:]
     if not isinstance(said,str) or not said or said.startswith("window:") or said=="foreground":return args
     found={}
     for token,record in (req.get("_observed_windows") or {}).items():
@@ -14735,6 +14772,12 @@ def settled_target(args,req):
                 match=program_key(handle,win32process.GetWindowThreadProcessId(handle)[1])[0].removesuffix(".exe")==said.casefold().removesuffix(".exe")
             if match:found[handle]=token
         except Exception:continue
+    if not found and said.isdigit():
+        # The window of the previous request is named to the model by its number before this task has looked at it.
+        try:
+            import __main__ as host
+            if (program_in_use(req) or {}).get("window_handle")==int(said):found[int(said)]=bind_observation_window(host.window_identity(int(said)),req)
+        except Exception:check_cancellation()
     if len(found)!=1:return args
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
     return dict(args,target=next(iter(found.values())))
