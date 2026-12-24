@@ -861,6 +861,18 @@ def early_look(handle,pid):
 
 def labels_for_request(handle):
     """The early look when it is recent and the window still has the same title, otherwise a new one."""
+    global _early_look,_request_labels
+    import win32gui
+    recent=_request_labels
+    if recent and recent[1]==handle and time.monotonic()-recent[0]<4 and win32gui.GetWindowText(handle)==recent[2]:
+        return recent[3] # The plan and the first step of one request look at the same moment.
+    labels=early_labels(handle)
+    _request_labels=(time.monotonic(),handle,win32gui.GetWindowText(handle),labels)
+    return labels
+
+_request_labels=None
+
+def early_labels(handle):
     global _early_look
     look,_early_look=_early_look,None
     if look and look[1]==handle and time.monotonic()-look[0]<20:
@@ -2115,6 +2127,31 @@ def safe_record(value,secret=""):
 
 _log_day=None
 _log_start=time.monotonic()
+_log_files={}
+_log_lock=threading.RLock()
+_usage_rows=[]
+
+def log_line(path,line):
+    """One line of a log that stays open. Opening and closing the file for every line cost more time than most of the steps it described."""
+    with _log_lock:
+        out=_log_files.get(path)
+        if out is None:
+            for old in [p for p in _log_files if p.parent==path.parent]:_log_files.pop(old).close() # A new day starts a new file.
+            path.parent.mkdir(parents=True,exist_ok=True)
+            out=_log_files[path]=path.open("a",encoding="utf-8")
+        out.write(line+"\n");out.flush()
+
+def keep_usage(root,row,now):
+    """Usage rows are stored together, once per model call, and at the latest when a task ends."""
+    from contextlib import closing
+    with _log_lock:
+        if row:_usage_rows.append(row)
+        if not now or not _usage_rows:return
+        rows=list(_usage_rows);_usage_rows.clear()
+    with closing(sqlite3.connect(root/"usage-metrics.sqlite3",timeout=3)) as metrics,metrics:
+        metrics.execute("CREATE TABLE IF NOT EXISTS events (stamp REAL, conversation TEXT, turn TEXT, pid INTEGER, span INTEGER, kind TEXT, metadata TEXT)")
+        metrics.executemany("INSERT INTO events VALUES (?,?,?,?,?,?,?)",rows)
+        metrics.execute("DELETE FROM events WHERE stamp<? AND kind!='usage'",(time.time()-90*86400,))
 
 _steps=None
 _STALL_EVENTS=set()
@@ -2132,9 +2169,9 @@ def diagnostic(event,_detail=None,**fields):
         now=datetime.datetime.now().astimezone()
         day=now.strftime("%Y%m%d")
         root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"
-        root.mkdir(parents=True,exist_ok=True)
         if day!=_log_day:
             _log_day=day
+            root.mkdir(parents=True,exist_ok=True)
             for pattern in ("host-????????-*.jsonl","worker-????????-*.jsonl","Private/HeyYak-Private-????????-*.jsonl"):
                 for old in root.glob(pattern):
                     try:
@@ -2149,25 +2186,20 @@ def diagnostic(event,_detail=None,**fields):
         if brain_mode():row["brain_mode"]=True
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
-        with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
-            out.write(json.dumps(row,separators=(",",":"))+"\n")
+        log_line(root/f"worker-{day}-{os.getpid()}.jsonl",json.dumps(row,separators=(",",":")))
         if event in ("usage","model_route","model_served","visual_payload") or (event=="end" and fields.get("operation") in ("chat","cloud","local_chat_response")):
-            with sqlite3.connect(root/"usage-metrics.sqlite3",timeout=3) as metrics:
-                metrics.execute("CREATE TABLE IF NOT EXISTS events (stamp REAL, conversation TEXT, turn TEXT, pid INTEGER, span INTEGER, kind TEXT, metadata TEXT)")
-                allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","reasoning_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
-                payload={k:fields[k] for k in allowed if k in fields}
-                metrics.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))))
-                metrics.execute("DELETE FROM events WHERE stamp<? AND kind!='usage'",(time.time()-90*86400,))
+            allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","reasoning_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
+            payload={k:fields[k] for k in allowed if k in fields}
+            keep_usage(root,(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))),event=="usage")
+        elif _usage_rows and event in ("terminal","task_duration"):keep_usage(root,None,True)
         ctx=globals().get("trace_context")
         if ctx and ctx[2]:
             private=root/"Private"
-            private.mkdir(exist_ok=True)
             row["conversation"]=ctx[0]
             row["turn"]=ctx[1]
             if _detail is not None:
                 row["payload"]=json.loads(_detail)
-            with (private/f"HeyYak-Private-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
-                out.write(json.dumps(row,ensure_ascii=True,separators=(",",":"))+"\n")
+            log_line(private/f"HeyYak-Private-{day}-{os.getpid()}.jsonl",json.dumps(row,ensure_ascii=True,separators=(",",":")))
     except Exception:
         pass
 
@@ -17051,8 +17083,11 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     if primary_visual_observation:review=False
     browser_preview=None
     rechecked=None
+    previewed=0
     if review and not call and name[4:] in NATIVE:
-        try:browser_preview=native_preview(name,args,req)
+        try:
+            browser_preview=native_preview(name,args,req)
+            previewed=time.monotonic()
         except Exception as exc:
             if isinstance(exc,DesktopInputDisabled):raise
             if type(exc).__name__=="DesktopUnavailable":
@@ -17172,6 +17207,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                 try:expire_operation_authorizations(task_id,None,"pre_dispatch_failed",authorization_id=pending_grant_id)
                 except Exception:pass
             raise
+        previewed=0 # The person needed time to decide, so the control is read again.
         diagnostic("approval_wait",duration_ms=int((time.monotonic()-waiting)*1000),approved=approved_frame=={"approve":token})
         if approved_frame!={"approve":token}:
             if pending_grant_id is not None:
@@ -17195,9 +17231,12 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                         raise NativeActionRejected("use_window_close")
                     args=refresh_control_execution_frame(args,req)
                     prepare_control_operation(args,req)
-                    if browser_preview is not None and native_preview(name,args,req)!=browser_preview:
-                        raise NativeActionRejected("authorization_changed")
-                    rechecked=(token,time.monotonic())
+                    # Without a wait for the person, the reading of a moment ago is still the current one, and the action reads the control once more itself.
+                    if time.monotonic()-previewed<.8:rechecked=(token,previewed)
+                    else:
+                        if browser_preview is not None and native_preview(name,args,req)!=browser_preview:
+                            raise NativeActionRejected("authorization_changed")
+                        rechecked=(token,time.monotonic())
                 except NativeExecutionError as exc:
                     exc.input_not_started=True
                     native_failure(exc,name,"input_prepare",args,input_started=False)

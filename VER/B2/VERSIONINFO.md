@@ -1384,3 +1384,19 @@ Files: runtime_yak.py.
 - Quiet mode: after a command line was read, the input tool is offered to the model. Before, the window said that it takes text, but the tool itself was left out, and the task stopped. Any other window still refuses that input. Also in worker.py.
 
 Checked on the host in quiet mode: the archive address (44.5 s) and the command line input (19.6 s) passed. The feedback form stored a verdict, a detail, a note and a picture. Stop ended a call that waited for an outside model in under half a second, and a normal request worked afterwards. The full list was not repeated on 306. Known limits: a direct command does not ask whether it worked; choosing a menu command in Audacity takes 31 to 51 s and the calculator 16 to 26 s; scrolling under a covering message is noticed late.
+
+## Alpha.307 Less waiting around every step, in every program
+
+Goal of the owner: improve the way Yak works as a whole, not single programs.
+
+Evidence: 99 tasks in many programs on alpha.298 to alpha.306. Of 26 s per task, the model took 55 percent, waiting between steps inside Yak 19, the actions 16 and looking 11. About 106 log lines were written for each model call, and two files were opened and closed for every line. In quiet mode the first model answer was often thrown away, because the picture of the screen was added only afterwards. A press was prepared twice.
+
+Files: runtime_yak.py, worker.py.
+
+- Log files stay open and every line is still written at once. Usage rows are stored once per model call.
+- A control is read once before a press when nobody had to approve it; after a wait for the person it is read again as before. The action still checks the control itself.
+- The first question of a task that concerns the screen carries the picture, so that it is not asked again.
+- The sorting of a request into talk or action is shorter for actions; memory is handled by the final answer.
+- The names on the screen are read once at the start of a request, not twice.
+
+Physical verification pending.
