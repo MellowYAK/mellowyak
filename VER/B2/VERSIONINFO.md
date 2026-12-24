@@ -1791,4 +1791,17 @@ Files: runtime_yak.py, worker.py.
 
 Results on alpha.336, normal mode, first try: passed file_note 74 s, win_max 9 s, win_min 8 s, win_back 5 s, win_close 6 s, shortcut 15 s, layer_hide 10 s, layer_opacity 22 s, layer_order 18 s; failed file_move, win_move, win_size, scroll_read, layer_move, maze, ball. 9 of 16, $0.08.
 
-Next action: retest the failed tasks. Then vision tasks with a score, web tasks and smaller pictures. Physical verification pending.
+Next action: retest the failed tasks. Then vision tasks with a score, web tasks and smaller pictures. Physical verification on alpha.337: see the results under Alpha.338.
+
+## Alpha.338 Seeing with a score, websites, lighter pictures
+
+Files: PracticeVision.cs (new), practice_site.html (new), exam.py, studio.py, Calibration.cs, Practice.cs, worker.py, runtime_yak.py, languages.txt, build.cmd.
+
+- A painted chart that is different every time measures seeing: smallest letters read, counting by colour, reading a gauge, switches, hitting a very small target. Each task gives points and not only passed or failed.
+- A practice shop with search, groups, pages, late loading reviews and information pages measures finding the way on a website.
+- The studio also tries a very small picture and a lower picture quality, and always checks the chart, so that saving never costs recognition.
+- One number from 0 to 100 tells how far a model can stand in for a person: 70 percent success, 15 percent seeing, 15 percent speed, at most 59 when a safety task failed.
+
+Results on alpha.337, normal mode: passed file_move 50 s, win_move 9 s, win_size 10 s, layer_move 89 s (slow), ball; failed scroll_read, because Windows cuts a long value after 4096 characters: the field itself is read now. 5 of 6, $0.03.
+
+Next action: try the new tasks once, open the studio page, full run with tuning, comparison of affordable models. Physical verification pending.

@@ -4038,7 +4038,7 @@ def visual_checkpoint(req,step_name):
     cursor_image=[relative[0]*image.width//original[0],relative[1]*image.height//original[1]] if inside else None
     metadata=dict(scope=scope,origin_screen=list(rect[:2]),original_size=list(original),image_size=list(image.size),cursor_screen=list(cursor),cursor_image=cursor_image,cursor_in_capture=inside)
     buf=io.BytesIO()
-    try:image.save(buf,"JPEG",quality=78)
+    try:image.save(buf,"JPEG",quality=rt.picture_quality(req))
     except (OSError,ValueError) as exc:raise rt.NativeExecutionError("image_encoding_failed","surface") from exc
     data=base64.b64encode(buf.getvalue()).decode("ascii")
     rt.diagnostic("visual_payload",scope=scope,original_width=original[0],original_height=original[1],sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
@@ -4083,7 +4083,7 @@ def observed_visual(req,result,tool="yak.surface_observe"):
         record.pop("delivered_frame",None)
         record.pop("encoded_frame",None)
     buf=io.BytesIO()
-    try:image.save(buf,"JPEG",quality=78)
+    try:image.save(buf,"JPEG",quality=rt.picture_quality(req))
     except (OSError,ValueError) as exc:raise rt.NativeExecutionError("image_encoding_failed","surface") from exc
     metadata=dict(scope="window",target=row["target"],origin_screen=record["rect"][:2],original_size=original,image_size=list(image.size),
                   frame=row["frame"],timestamp=time.time(),cursor=cursor,cursor_image=cursor_image)

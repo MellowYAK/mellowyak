@@ -7117,6 +7117,15 @@ def bind_observation_window(binding,req,allow_hidden=False):
     windows[token]=dict(binding=binding,expires=time.monotonic()+120,title=win32gui.GetWindowText(binding[0]))
     return token
 
+def whole_field(hwnd):
+    """The whole text of one ordinary text field of Windows. A program that does not answer is not waited for."""
+    import ctypes
+    send=ctypes.windll.user32.SendMessageTimeoutW;send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_void_p,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)]
+    size=ctypes.c_size_t()
+    if not send(hwnd,14,0,None,2,800,ctypes.byref(size)) or not 0<size.value<=400000:return ""
+    text=ctypes.create_unicode_buffer(size.value+1)
+    return text.value if send(hwnd,13,size.value+1,ctypes.cast(text,ctypes.c_void_p),2,1500,ctypes.byref(size)) else ""
+
 def window_text(a,req):
     """The text of the main document of a window, whole, as the program describes it. Nothing is scrolled, clicked or brought to the front."""
     import __main__ as host,win32gui
@@ -7152,6 +7161,8 @@ def window_text(a,req):
                 element=found.GetElement(i)
                 if element.CurrentIsPassword or element.CurrentIsOffscreen:continue
                 value=str(element.GetCurrentPropertyValue(30045) or "")[:400000]
+                # Windows cuts a long value after 4096 characters. The field itself has all of it.
+                if len(value)>3500 and element.CurrentNativeWindowHandle:value=max(value,whole_field(element.CurrentNativeWindowHandle),key=len)
             except Exception:continue
             if len(value)>max(200,len(text)):text=value
         if text:source="field"
@@ -19340,7 +19351,7 @@ def model_profile(model):
     if type(row.get("temperature")) in (int,float) and 0<=row["temperature"]<=1:out["temperature"]=row["temperature"]
     return out
 
-PROFILE_CHOICES=dict(picture=("small","normal","large"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
+PROFILE_CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
 PROFILE_STYLES=dict(
     controls="Way of working: use a listed control with its ref whenever there is one, and coordinates only for places that are no control. When a menu opened, choose directly from the entries that the result lists.",
     check="Way of working: before the final answer compare every part of the request with the newest picture or result. When one part is missing, do that part instead of answering.",
@@ -19365,11 +19376,16 @@ def profile_style(req):
 def profile_detail(req):
     return 1 if brain_mode() else dict(short=.6,long=1.6).get(model_profile(req.get("model")).get("detail"),1)
 
+def picture_quality(req):
+    """How finely the picture is packed. It decides how long it travels, not how many tokens it costs."""
+    return 78 if brain_mode() else dict(low=50,high=92).get(model_profile(req.get("model")).get("quality"),78)
+
 def fit_picture(image,req):
     """The size of the picture that the model gets. Small windows are shown larger only when that suited this model better."""
     from PIL import Image
     size=None if brain_mode() else model_profile(req.get("model")).get("picture")
-    if size=="small":image.thumbnail((1024,720))
+    if size=="tiny":image.thumbnail((768,540))
+    elif size=="small":image.thumbnail((1024,720))
     elif size=="large":
         scale=min(2,1920/image.width,1200/image.height)
         if scale!=1:image=image.resize((max(1,round(image.width*scale)),max(1,round(image.height*scale))),Image.LANCZOS)

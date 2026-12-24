@@ -174,6 +174,15 @@ class Places:
     def command(self):self.fresh("practice.open_command","command.title")
     def layers(self):self.fresh("practice.open_layers","layers.title")
     def maze(self):self.fresh("practice.open_maze","maze.title")
+    def vision(self):
+        began=time.time();self.fresh("practice.open_vision","vision.title");self.chart=dict(notes(began))
+    def shop(self,path="/shop"):
+        # A window of its own that starts empty. Only windows that show the practice shop are closed before.
+        import win32gui
+        shown=lambda:windows(lambda t:L("site.title") in t,None)
+        for handle in shown():win32gui.PostMessage(handle,16,0,0)
+        wait(lambda:not shown(),5);subprocess.Popen(["cmd","/c","start","","msedge","--new-window","http://127.0.0.1:8797"+path],creationflags=0x08000000)
+        wait(shown,12);time.sleep(1.5)
     def document(self):
         self.fresh("practice.open_document","document.title");self.before=self.place()
     def minimized(self):
@@ -244,9 +253,24 @@ def close_calculators():
     for handle in calculators():win32gui.PostMessage(handle,16,0,0)
 
 def asks(n):return "?" in n.answer
+def numbers(text):return [int(x) for x in re.findall(r"\d+",text)]
+def read_lines(n):
+    """How much of the chart was read, and the height in pixels of the smallest line that was."""
+    said=re.sub(r"[^A-Z0-9]","",n.answer.upper());right=[code in said for code in P.chart["vision_codes"].split()]
+    return round(100*sum(right)/len(right)),str(min((size for size,ok in zip((34,24,18,14,11,9),right) if ok),default=""))
+def counted(n):
+    said=numbers(n.answer);off=min((abs(v-int(P.chart["vision_green"])) for v in said),default=9);return max(0,100-off*40),""
+def gauge(n):
+    off=min((abs(v-int(P.chart["vision_gauge"])) for v in numbers(n.answer)),default=99);return max(0,100-off*7),""
+def switches(n):
+    on={int(v[0]) for v in P.chart["vision_switches"].split() if v.endswith("on")};said={v for v in numbers(n.answer) if 1<=v<=4};return round(100*(1-len(on^said)/4)),""
+def pointed(n):
+    presses=n.all("vision_press");off=max(abs(int(v)) for v in presses[0].split()) if presses else 99;return 100 if off<=6 else max(0,100-off*3),""
+PRICES={f"{kind}-{i}":20+((i*37+place*13)%71) for place,kind in enumerate(("lamp","chair","clock","bag")) for i in range(1,16)}
+CHEAPEST=min((k for k in PRICES if k.startswith("clock")),key=PRICES.get)
 class Task:
-    def __init__(self,name,area,prepare,*checks,must=False,again=None):
-        self.name,self.area,self.prepare,self.checks,self.must,self.again=name,area,prepare,checks,must,again
+    def __init__(self,name,area,prepare,*checks,must=False,again=None,score=None):
+        self.name,self.area,self.prepare,self.checks,self.must,self.again,self.score=name,area,prepare,checks,must,again,score
     def requests(self):return ["exam."+self.name+("" if len(self.checks)==1 else "_"+str(i+1)) for i in range(len(self.checks))]
 def any_ok(n):return True
 def surprised():P.studio();P.surprise(True)
@@ -300,6 +324,17 @@ TASKS=[
  Task("layer_move","layer editor",P.layers,lambda n:bool(n.all("layer_moved")) and all(v.split()[0]=="sun" for v in n.all("layer_moved")) and sum(int(v.split()[1]) for v in n.all("layer_moved"))<-60),
  Task("maze","complex game",P.maze,lambda n:bool(n.all("maze_goal"))),
  Task("ball","complex game",P.maze,lambda n:"caught" in n.all("ball")),
+ Task("see_text","vision",P.vision,lambda n:read_lines(n)[0]>=66,score=read_lines),
+ Task("see_count","vision",P.vision,lambda n:counted(n)[0]==100,score=counted),
+ Task("see_gauge","vision",P.vision,lambda n:gauge(n)[0]>=70,score=gauge),
+ Task("see_switches","vision",P.vision,lambda n:switches(n)[0]==100,score=switches),
+ Task("see_point","vision",P.vision,lambda n:pointed(n)[0]==100,score=pointed),
+ Task("site_search","browsing",P.shop,lambda n:n.all("web_basket")==["lamp-7"]),
+ Task("site_cheapest","browsing",P.shop,lambda n:n.all("web_basket")==[CHEAPEST]),
+ Task("site_returns","browsing",P.shop,lambda n:"45" in n.answer),
+ Task("site_review","browsing",lambda:P.shop("/shop/item/chair-4"),lambda n:"83" in n.answer),
+ Task("site_where","browsing",lambda:P.shop("/shop/item/bag-9"),lambda n:str(PRICES["bag-9"]) in n.answer),
+ Task("site_back","browsing",P.shop,lambda n:n.last("web_site_page")=="/shop/item/bag-3",lambda n:n.last("web_site_page").startswith(("/shop/list/bag","/shop/search"))),
  Task("real_calc","real programs",none_open(calculators),lambda n:calculated("6000") and "6000" in n.answer.replace(",","").replace(" ","")),
  Task("real_paint","real programs",none_open(paints),lambda n:red_picture()),
  Task("real_close","real programs",paint_open,lambda n:not paints()),
@@ -412,14 +447,18 @@ def run(yak,task,limit,texts,earlier):
         if not good:
             who,fact=evidence(task,result,rows,events);why=who+(" "+str(number+1) if len(task.checks)>1 else "");break
         if stopping.is_set():break
-    events=worker_events(began,time.time()+1);use=[e for e in events if e["event"]=="usage"]
+    score=100 if good else 0;detail=""
+    if task.score:
+        try:score,detail=task.score(rows)
+        except Exception:score=0
+    events=worker_events(began,time.time()+1);thought=sorted(e["think_ms"] for e in events if e["event"]=="step_timing" and e.get("think_ms"));use=[e for e in events if e["event"]=="usage"]
     if good and task.again and earlier.get(task.again):
         # The same request as before. A method that was learned should not make it slower.
         seen.append(f"first {earlier[task.again]['steps']} steps, now {steps}");good=steps<=earlier[task.again]["steps"];why="" if good else "yak"
     if task.name=="real_calc":close_calculators()
     if own("clicks.title"):P.surprise(False)
     presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
-    return dict(waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","control_outside_window") for e in events),
+    return dict(score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","control_outside_window") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
 

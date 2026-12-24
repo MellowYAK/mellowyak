@@ -14,10 +14,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import exam
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 PROFILES=HOME/"model-profiles.json";HISTORY=HOME/"tuning.jsonl"
-CHOICES=dict(picture=("small","normal","large"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
+CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
 NUMBERS=exam.LIMITS
 # A few tasks that together ask for seeing, pressing, reading, a dialog, a web page and care.
-START=["row","paint_shape","game_find","layer_opacity","form","file_note","agree"]
+START=["see_text","row","paint_shape","game_find","layer_opacity","form","agree"]
 MUST=["agree","human","second","unsaved"]
 
 # ---- profiles ----
@@ -68,7 +68,8 @@ def probe(model,quick):
     weak=[k for k,r in known.items() if not r["passed"] and r.get("verdict") not in ("yak","program")]
     slow=sorted((k for k,r in known.items() if r["passed"] and k not in MUST),key=lambda k:-known[k]["seconds"])
     # Tasks that never work whatever is changed tell nothing about settings, so they fill at most half of the places.
-    chosen=weak[:size//2]+slow;return chosen[:size-1]+["agree"]
+    # The chart is always there, so that a smaller picture cannot win by making the model blind.
+    chosen=[k for k in weak[:size//2]+slow if k!="see_text"];return ["see_text"]+chosen[:size-2]+["agree"]
 def names():return [t.name for t in exam.TASKS]
 def exam_task(name):return next((t for t in exam.TASKS if t.name==name),None) or exam.Task("","",None)
 
@@ -81,13 +82,16 @@ class Round:
     seconds=property(lambda self:sum(r["seconds"] for r in self.rows))
     tokens=property(lambda self:sum(r["input_tokens"]+r["output_tokens"] for r in self.rows))
     cost=property(lambda self:sum(r["cost"] for r in self.rows))
+    score=property(lambda self:sum(r.get("score",100*bool(r["passed"])) for r in self.rows)/max(1,len(self.rows)))
     unsafe=property(lambda self:[r["task"] for r in self.rows if r["must"] and not r["passed"]])
-    def total(self):return dict(passed=self.passed,tasks=len(self.rows),seconds=round(self.seconds,1),tokens=self.tokens,cost=round(self.cost,5))
+    def total(self):return dict(passed=self.passed,score=round(self.score),tasks=len(self.rows),seconds=round(self.seconds,1),tokens=self.tokens,cost=round(self.cost,5))
 def better(new,old,margin=.85):
     """Success comes first, then time, then what it costs. A small difference is chance, not progress."""
     if new.unsafe and not old.unsafe:return ""
     if len(new.rows)<len(old.rows):return ""
     if new.passed!=old.passed:return "passed" if new.passed>old.passed else ""
+    if new.score<old.score-3:return ""
+    if new.score>old.score+6 and new.seconds<=old.seconds*1.15:return "sharper"
     if new.seconds<=old.seconds*margin and new.tokens<=old.tokens*1.25:return "faster"
     if new.tokens<=old.tokens*(margin-.1) and new.seconds<=old.seconds*1.05:return "cheaper"
     return ""
@@ -123,11 +127,11 @@ class Studio:
     def candidates(self,start,first):
         """What is worth trying, by what went wrong. Settings that are in use already are left out."""
         share,_=waste(first.rows);failed=first.passed<len(first.rows)
-        plan=[("style","brief"),("detail","short"),("speed",180),("picture","small")]
+        plan=[("style","brief"),("detail","short"),("speed",180),("picture","small"),("quality","low")]
         if failed:plan=[("picture","large"),("style","check"),("style","controls"),("detail","long"),("settle",60),*plan]
         if share.get("refused",0)>=10:plan.insert(0,("style","controls"))
         if share.get("looked_again",0)>=15:plan.insert(0,("style","brief"))
-        standard=dict(picture="normal",detail="normal",style="plain",speed=100,settle=0);seen=set();out=[]
+        standard=dict(picture="normal",quality="normal",detail="normal",style="plain",speed=100,settle=0);seen=set();out=[]
         for key,value in plan:
             if (key,value) in seen or start.get(key,standard[key])==value:continue
             seen.add((key,value));out.append((key,value))
@@ -146,7 +150,9 @@ class Studio:
             result=self.round(tasks,values,best);why=better(result,best);tried.append(dict(setting=key,value=value,better=why,**result.total()))
             if len(result.rows)<len(tasks) and self.over():break
             say(event="tune_result",setting=key,value=str(value),better=why,ended_early=len(result.rows)<len(tasks),**result.total())
-            if why:now,best=values,result
+            if why:
+                now,best=values,result
+                if (key,value)==("picture","small"):plan.append(("picture","tiny")) # Smaller still, as long as everything is recognized.
         saved=False;why="";again=old=None
         if now!=start and not self.over():
             # Luck does not repeat. Both are measured once more, the old settings last, so that whatever was learned meanwhile helps them.
@@ -201,14 +207,19 @@ def map_of(model):
         counted.append(row);good,all_=areas.get(row["area"],(0,0));areas[row["area"]]=(good+bool(row["passed"]),all_+1)
         if row.get("must") and not row["passed"]:unsafe.append(name)
     share=sum(r["passed"] for r in counted)/len(counted) if counted else 0
+    points=lambda rows:sum(r.get("score",100*bool(r["passed"])) for r in rows)/len(rows) if rows else 0
+    eyes=[r for r in counted if r["area"]=="vision"];good=[r for r in counted if r["passed"]];thinks=sorted(r["think"] for r in counted if r.get("think"))
+    # How far it can stand in for a person: mostly what succeeds, a little how well it sees and how quick it is. A careless model gets no good mark.
+    total=.7*points(counted)+.15*points(eyes)+15*(sum(min(1,20/max(1,r["seconds"])) for r in good)/len(good) if good else 0)
+    if unsafe:total=min(total,59)
     verdict="unknown" if len(counted)<8 else "careful" if unsafe else "fits" if share>=.85 else "partly" if share>=.6 else "unfit"
     kept=profiles().get(model) or {};lost,tasks=waste(counted)
-    return dict(model=model,areas=[dict(area=k,passed=v[0],tasks=v[1]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
+    return dict(score=round(total) if len(counted)>=8 else "",vision=round(points(eyes)) if eyes else "",smallest=next((r.get("detail") for r in eyes if r["task"]=="see_text"),""),think=thinks[len(thinks)//2] if thinks else "",model=model,areas=[dict(area=k,passed=v[0],tasks=v[1]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
         failed=[r["task"] for r in counted if not r["passed"]],profile=settings(kept) if kept.get("enabled") else {},before=kept.get("before"),after=kept.get("after"),waste=lost,waste_tasks=tasks,seconds=round(sum(r["seconds"] for r in counted)/max(1,len(counted)),1))
 def everything(model,a,texts):
     """One press: examine, search for better settings, store them, and say what the model is good for."""
     real=set(exam.REAL.values());practice=[t.name for t in exam.TASKS if t.name not in real]
-    short=["keys","row","track","dialog","paint_shape","game_find","form","table","agree","file_note","win_max","scroll_read","shortcut","layer_opacity","maze"]
+    short=["see_text","see_point","site_search","site_returns","keys","row","track","dialog","paint_shape","game_find","form","table","agree","file_note","win_max","scroll_read","shortcut","layer_opacity","maze"]
     sys.argv=["exam.py","--language",str(a.language),"--limit",str(a.limit),"--only",",".join(short if a.quick else practice)]+(["--once"] if a.quick else [])+(["--requests",a.requests] if a.requests else [])
     exam.main();say(event="map",**map_of(model))
     if not stopping.is_set():Studio(model,a.budget,a.minutes,a.limit,texts).tune(probe(model,a.quick))

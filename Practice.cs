@@ -116,10 +116,10 @@ sealed class PressFilter : Forms.IMessageFilter {
 }
 // Serves the practice web page to this computer only. The page reports what its controls noticed.
 sealed class PracticePage {
-    readonly TcpListener listener;readonly Func<string,string> text;readonly Action<string,string> note;readonly string page,second;
+    readonly TcpListener listener;readonly Func<string,string> text;readonly Action<string,string> note;readonly string page,second,site;
     public readonly string Address;
     public PracticePage(Func<string,string> text,Action<string,string> note){
-        this.text=text;this.note=note;page=Read("practice.html");second=Read("practice_second.html");
+        this.text=text;this.note=note;page=Read("practice.html");second=Read("practice_second.html");site=Read("practice_site.html");
         try{listener=new TcpListener(IPAddress.Loopback,8797);listener.Start();}catch(SocketException){listener=new TcpListener(IPAddress.Loopback,0);listener.Start();}
         Address="http://127.0.0.1:"+((IPEndPoint)listener.LocalEndpoint).Port+"/";Serve();
     }
@@ -149,7 +149,7 @@ sealed class PracticePage {
                 }else status="403 Forbidden";
                 kind="text/plain";
             }
-            else if(path=="/")body=page;else if(path=="/second")body=second;else status="404 Not Found";
+            else if(path=="/")body=page;else if(path=="/second")body=second;else if(path=="/shop" || path.StartsWith("/shop/"))body=site;else status="404 Not Found";
             var data=Encoding.UTF8.GetBytes(body);var top=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+"\r\nContent-Type: "+kind+"\r\nContent-Length: "+data.Length+"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
             await stream.WriteAsync(top,0,top.Length);await stream.WriteAsync(data,0,data.Length);
         }}catch(IOException){}catch(ObjectDisposedException){}catch(UriFormatException){}

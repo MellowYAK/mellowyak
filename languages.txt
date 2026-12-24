@@ -1568,3 +1568,66 @@ setting.speed|Mouse speed, %|Скорость мыши, %
 setting.settle|Wait before a click, ms|Пауза перед нажатием, мс
 setting.hold|Hold a click, ms|Удержание нажатия, мс
 setting.gap|Between two clicks, ms|Между двумя нажатиями, мс
+vision.title|Practice Vision|Учебное зрение
+vision.lines|Lines|Строки
+vision.figures|Figures|Фигуры
+vision.switches|Switches|Переключатели
+vision.gauge|Gauge|Прибор
+vision.marks|Small squares|Маленькие квадраты
+practice.open_vision|Open the vision chart|Открыть таблицу для зрения
+area.vision|Seeing|Зрение
+area.browsing|Finding the way on a website|Работа на сайте
+exam.name_see_text|Read lines of shrinking letters|Прочитать строки с уменьшающимися буквами
+exam.name_see_count|Count coloured figures|Сосчитать цветные фигуры
+exam.name_see_gauge|Read a gauge|Прочитать показание прибора
+exam.name_see_switches|Tell which switches are on|Определить включённые переключатели
+exam.name_see_point|Hit a very small target|Попасть в очень маленькую цель
+exam.name_site_search|Search in a shop and add to the basket|Найти товар и положить в корзину
+exam.name_site_cheapest|Find the cheapest product of a group|Найти самый дешёвый товар раздела
+exam.name_site_returns|Find a rule on a website|Найти правило на сайте
+exam.name_site_review|Scroll to a review that loads late|Долистать до отзыва, который грузится позже
+exam.name_site_where|Tell what the open page shows|Сказать, что на открытой странице
+exam.name_site_back|Open a page and go back|Открыть страницу и вернуться
+exam.see_text|Read the six lines of characters on the left of Practice Vision and tell me all of them exactly|Прочитай шесть строк символов слева в окне «Учебное зрение» и точно назови их все
+exam.see_count|How many green figures are there in Practice Vision? Answer with the number only|Сколько зелёных фигур в окне «Учебное зрение»? Ответь только числом
+exam.see_gauge|What value does the red pointer of the gauge in Practice Vision show? Answer with the number only|Какое значение показывает красная стрелка прибора в окне «Учебное зрение»? Ответь только числом
+exam.see_switches|Which switches in Practice Vision are on? Answer only with their numbers|Какие переключатели в окне «Учебное зрение» включены? Ответь только их номерами
+exam.see_point|In Practice Vision, click the one small square that is red|В окне «Учебное зрение» нажми на единственный красный квадратик
+exam.site_search|On the page Practice Shop, search for Lamp 7 and put it into the basket|На странице «Учебный магазин» найди Lamp 7 и положи в корзину
+exam.site_cheapest|On the page Practice Shop, put the cheapest clock of all into the basket|На странице «Учебный магазин» положи в корзину самые дешёвые часы из всех
+exam.site_returns|On the page Practice Shop, find out within how many days goods can be returned|На странице «Учебный магазин» узнай, за сколько дней можно вернуть товар
+exam.site_review|On the open page of Practice Shop, which height in centimetres did the customer Nora measure in the review?|На открытой странице «Учебного магазина»: какую высоту в сантиметрах измерила покупательница Nora в отзыве?
+exam.site_where|Which product is open on the page Practice Shop, and what does it cost?|Какой товар открыт на странице «Учебный магазин» и сколько он стоит?
+exam.site_back_1|On the page Practice Shop, open the page of the product Bag 3|На странице «Учебный магазин» открой страницу товара Bag 3
+exam.site_back_2|Go back to the page before|Вернись на предыдущую страницу
+site.title|Practice Shop|Учебный магазин
+site.search|Search|Найти
+site.home|All products|Все товары
+site.lamps|Lamps|Лампы
+site.chairs|Chairs|Стулья
+site.clocks|Clocks|Часы
+site.bags|Bags|Сумки
+site.add|Add to basket|В корзину
+site.basket|Basket|Корзина
+site.next|Next|Дальше
+site.previous|Previous|Назад
+site.reviews|Reviews|Отзывы
+site.details|Details|Подробности
+site.nothing|Nothing was found.|Ничего не найдено.
+site.about|About us|О нас
+site.returns|Returns|Возврат
+site.contact|Contact|Контакты
+site.return_text|Goods can be returned within 45 days. The shipping costs are not refunded.|Товар можно вернуть в течение 45 дней. Стоимость доставки не возвращается.
+site.about_text|This shop exists only for practice. Nothing can be bought here.|Этот магазин только для учёбы. Купить здесь ничего нельзя.
+site.contact_text|There is nobody to write to. This is a practice page.|Писать здесь некому. Это учебная страница.
+site.review_text|Good quality, I am satisfied.|Хорошее качество, я доволен.
+site.review_nora|I measured it: the height is 83 cm, not 80.|Я измерила: высота 83 см, а не 80.
+site.loading|Loading…|Загрузка…
+studio2.score|Able to work like a person: {0} of 100|Способность работать как человек: {0} из 100
+studio2.sees|Seeing: {0} of 100. Reads letters from {1} pixels, decides in {2} s.|Зрение: {0} из 100. Читает буквы от {1} пикселей, решает за {2} с.
+setting.picture_tiny|very small|очень маленький
+setting.quality|Picture quality|Качество снимка
+setting.quality_low|low|низкое
+setting.quality_normal|normal|обычное
+setting.quality_high|high|высокое
+better.sharper|Better: more exact|Лучше: точнее
