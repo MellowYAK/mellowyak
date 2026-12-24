@@ -320,7 +320,7 @@ def native_planning_tools(contracts,req=None):
                     props[key].update(minimum=0,maximum=999)
                 props["points"]["items"]["items"].update(minimum=0,maximum=999)
                 props["operation"]["enum"]=["move","hover","click","double","double_primary","right","middle","primary","secondary","drag","scroll","scroll_horizontal","keys","text"]
-                for key in ("dx","dy","visual_ref"):props.pop(key,None)
+                for key in ("dx","dy","visual_ref","item","onto"):props.pop(key,None)
                 mapping_description="Use qwen_1000 coordinates relative to the entire delivered scoped image, 0 to 999 on each axis."
                 contract=dict(contract,description=contract["description"]+" "+mapping_description)
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
@@ -5776,7 +5776,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with a current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. For drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref"),
+ "surface_input":("system","Foreground only with a current frame hash. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref item onto"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -8069,6 +8069,8 @@ def prepare_surface_arguments(a):
         try:drag_points(a["points"])
         except ValueError as exc:raise NativeActionRejected("operation_unavailable") from exc
         required=()
+    elif op=="drag" and a.get("item") and a.get("onto") and not any(k in a for k in ("x","y","end_x","end_y")):
+        required=() # The host replaces both refs by their places right before the drag.
     elif op=="drag":required+=("end_x","end_y")
     if any(k not in a for k in required):raise NativeActionRejected("operation_unavailable")
     if op=="keys":
@@ -15926,6 +15928,41 @@ def settled_target(args,req):
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
     return dict(args,target=next(iter(found.values())))
 
+def grip_point(item):
+    """Where a listed item is taken hold of: on its own name. The empty part of a wide row often belongs to the list and only starts a selection."""
+    from pywinauto.uia_defines import IUIA
+    element=item.element_info.element;outer=element.CurrentBoundingRectangle
+    walker=IUIA().iuia.RawViewWalker;child=walker.GetFirstChildElement(element);seen=0
+    while child and seen<12:
+        box=child.CurrentBoundingRectangle
+        if (child.CurrentControlType in (50004,50020) and box.right-box.left>8 and box.bottom-box.top>4
+                and outer.left<=box.left and box.right<=outer.right+8 and outer.top<=box.top and box.bottom<=outer.bottom):
+            return box.left+min((box.right-box.left)//2,16),(box.top+box.bottom)//2
+        child=walker.GetNextSiblingElement(child);seen+=1
+    return (outer.left+outer.right)//2,(outer.top+outer.bottom)//2
+
+def drag_between(args,req):
+    """A drag from one listed control onto another gets the places that both have right now."""
+    if args.get("operation")!="drag" or not (args.get("item") and args.get("onto")):return args
+    if any(k in args for k in ("x","y","end_x","end_y","points")):return {k:v for k,v in args.items() if k not in ("item","onto")}
+    import win32gui
+    observed=(req.get("_observed_windows") or {}).get(args.get("target")) or {}
+    known=req.get("_uia_control_refs") or {};records=[known.get(args[k]) for k in ("item","onto")]
+    if args["item"]==args["onto"] or not all(r and r[2]==observed.get("binding") for r in records):raise NativeActionRejected("identity_mismatch")
+    try:
+        for record in records:
+            if record[0].element_info.element.CurrentName!=record[3]["label"]:raise NativeActionRejected("identity_mismatch")
+            bring_into_view(record,record[2])
+        places=[grip_point(record[0]) for record in records]
+    except NativeActionRejected:raise
+    except Exception as exc:
+        check_cancellation();raise NativeActionRejected("identity_mismatch") from exc
+    l,t,r,b=win32gui.GetWindowRect(records[0][2][0])
+    if not all(l<=x<r and t<=y<b for x,y in places):raise NativeActionRejected("operation_unavailable")
+    diagnostic("drag_between_controls",roles=[record[3].get("role") for record in records])
+    (x,y),(end_x,end_y)=places
+    return dict({k:v for k,v in args.items() if k not in ("item","onto")},x=x,y=y,end_x=end_x,end_y=end_y,coordinate_space="screen")
+
 def mcp(req,method,params,emit,read,exit_selector=None):
     name=params.get("name") if isinstance(params,dict) else None
     if method!="call" or not local_desktop_tool(name):
@@ -15940,6 +15977,8 @@ def mcp(req,method,params,emit,read,exit_selector=None):
     try:
         yield_to_person(name,req)
         ensure_front(name,params.get("arguments") or {},req)
+        if name=="yak.surface_input" and isinstance(params.get("arguments"),dict):
+            params=dict(params,arguments=drag_between(params["arguments"],req))
         arguments=params.get("arguments") or {}
         finish_glide(req)
         glide_to_action(name,arguments,req)

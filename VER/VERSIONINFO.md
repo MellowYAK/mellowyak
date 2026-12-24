@@ -2146,3 +2146,13 @@ Source base: alpha.281. Files: runtime_yak.py, worker.py.
 - After a mouse, keyboard or control action in a file window of Windows, the host reads the folder shown there again and names what was moved, renamed, added or is gone. This counts as proof of the result.
 
 Physical verification pending.
+
+## Alpha.283 dragging one item onto another
+
+Physical results of alpha.282, normal mode: a folder opened in 4.6 s and closed in 5.8 s; Paint opened in 3.5 s, a straight line was drawn with the mouse in 28.0 s, and Paint closed without saving in 1.7 s. Dragging a file onto a folder failed: the places were estimated from the picture and missed the file, and the task was stopped after 60 s. The file stayed where it was.
+
+Source base: alpha.282. File: runtime_yak.py.
+
+- A drag can name the two listed controls instead of coordinates. The host takes hold of the item at its name and lets it go on the name of the other one, using the places both have at that moment.
+
+Physical verification pending.
