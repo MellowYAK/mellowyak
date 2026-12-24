@@ -750,3 +750,9 @@ Physical verification pending.
 Correction: alpha.251 was built and published with its records only. Its code edit had failed and the build went on, so the program in alpha.251 is the same as in alpha.250. The changes listed under alpha.251 are in this version. Source base: alpha.251. File: runtime_yak.py.
 
 Physical verification pending.
+
+## Alpha.253 correction of alpha.252
+
+Correction: alpha.252 was pushed with a syntax error in runtime_yak.py, and its package was not built. The build steps now stop when a source file does not parse or when a version contains no code change. This version contains the changes listed under alpha.251. Source base: alpha.252. File: runtime_yak.py.
+
+Physical verification pending.

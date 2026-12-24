@@ -16044,7 +16044,6 @@ class StreamRecordParser:
         if not self.finished and self.buffer.strip():
             diagnostic("stream_record_incomplete",stage="model_json",length=len(self.buffer),offset=self.error_offset)
 
-@measured("stream_reply")
 _poor_upstreams={}
 def upstream_slug(name):
     return {"inferencenet":"inference-net"}.get(name.casefold(),"-".join(name.casefold().split()))
@@ -16062,6 +16061,7 @@ def avoid_poor_upstreams(body):
     if "only" in routing:return
     if poor:body["provider"]=dict(routing,ignore=poor)
 
+@measured("stream_reply")
 def stream_reply(response,provider,emit,req=None,action_record=None):
     # Provider envelopes and model content have separate framing and lifetimes.
     parts=[]
