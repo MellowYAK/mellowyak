@@ -1856,7 +1856,7 @@ Next action: second look by the reviewer, speed search with a model of this comp
 
 Files: Wizard.cs, PracticeVision.cs.
 
-- In the simple view the guide could not be found by screen readers and by Yak itself, because its tab was hidden. The tab stays visible now.
+- The guide keeps its tab visible in the simple view as a precaution for screen readers. The failure that led to this came from the test script, which pressed the wrong button.
 - The practice picture shows where it was pressed, as most programs do.
 
 Results on alpha.341: the search for the quickest settings of a model on this computer ran to its end (qwen3.5:4b on the graphics card, 6 settings tried, both control questions right each time): a step takes 3.4 s, before 3.5 s, so the ordinary settings were already nearly the best.
@@ -1871,6 +1871,17 @@ Files: Wizard.cs, Calibration.cs.
 - The strip for running work holds no Stop button while nothing runs.
 
 Results on alpha.342: pictures of the guide only.
+
+Next action: full run with tuning, comparison of models.
+Physical verification on alpha.343: see the results under Alpha.344.
+
+## Alpha.344 The examination meets the same view as a person
+
+Files: exam.py.
+
+- The examination opens the advanced view before it uses the practice pages. The person is back in the simple view afterwards.
+
+Results on alpha.343: pictures of the guide only.
 
 Next action: full run with tuning, comparison of models.
 Physical verification pending.
