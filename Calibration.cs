@@ -91,6 +91,7 @@ sealed class Calibration {
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
+        tabs.Items.Add(new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
         var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
@@ -244,23 +245,36 @@ sealed class Calibration {
         });});
         best=Add(actions,L("clicks.find"),async delegate {await guarded(async delegate {
             // The shortest press that every target notices in all rounds. Longer presses can mean something else in some programs.
-            var values=new[]{10,30,50,80,120};int found=0;
-            foreach(var hold in values){
-                bool clean=true;
-                for(int round=0;round<3 && clean && !stop;round++)foreach(var t in targets){
-                    if(stop)break;report.Text=String.Format(L("clicks.trying"),hold,round+1);
-                    var answer=await run(t,hold);
-                    if(answer=="ended"||answer=="timeout"){report.Text=L("clicks.failed");return;}
-                    if(answer!="ok"){clean=false;break;}
+            var old=new ClickSettings {hold=clickSettings.hold,gap=clickSettings.gap,settle=clickSettings.settle,speed=clickSettings.speed,ring=clickSettings.ring};
+            int found=0;bool kept=false,broken=false;
+            Func<int,int,string,Task<bool>> clean=async delegate(int hold,int rounds,string words){
+                for(int round=0;round<rounds;round++)foreach(var t in targets){
+                    if(stop)return false;report.Text=String.Format(L(words),words=="clicks.trying"?hold:clickSettings.speed,round+1);
+                    var answer=await run(t,hold);if(answer=="ended"||answer=="timeout"){broken=true;return false;}
+                    if(answer!="ok")return false;
                 }
-                if(stop)break;
-                if(clean){found=hold;break;}
-            }
-            if(stop){report.Text=L("clicks.stopped");return;}
-            if(found==0){report.Text=L("clicks.none");return;}
-            // Some distance to the limit, because other programs may be a little slower than this window.
-            clickSettings.hold=Math.Min(300,Math.Max(found+20,50));SaveClickSettings();fill();
-            report.Text=String.Format(L("clicks.found"),found,clickSettings.hold);Note("best",found.ToString());
+                return true;
+            };
+            try{
+                clickSettings.speed=100;
+                // If no length is enough by itself, the mouse rests a little before the press.
+                foreach(var settle in new[]{0,80,160}){
+                    clickSettings.settle=settle;SaveClickSettings();
+                    foreach(var hold in new[]{10,30,50,80,120}){if(await clean(hold,3,"clicks.trying")){found=hold;break;}if(stop||broken)break;}
+                    if(found>0||stop||broken)break;
+                }
+                if(broken){report.Text=L("clicks.failed");return;}
+                if(stop){report.Text=L("clicks.stopped");return;}
+                if(found==0){report.Text=L("clicks.none");return;}
+                // Some distance to the limit, because other programs may be a little slower than this window.
+                clickSettings.hold=Math.Min(300,Math.Max(found+20,50));int sure=100;
+                // The fastest movement that every target still notices. The person can still follow the mouse at 200.
+                foreach(var speed in new[]{150,200}){clickSettings.speed=speed;SaveClickSettings();if(!await clean(clickSettings.hold,2,"clicks.trying_speed"))break;sure=speed;}
+                if(broken){report.Text=L("clicks.failed");return;}
+                if(stop){report.Text=L("clicks.stopped");return;}
+                clickSettings.speed=sure;kept=true;
+                report.Text=String.Format(L("clicks.found"),found,clickSettings.hold)+" "+String.Format(L("clicks.speed"),sure);Note("speed",sure.ToString());Note("best",found.ToString());
+            }finally{if(!kept)clickSettings=old;SaveClickSettings();fill();}
         });});
         reset=Add(actions,L("clicks.reset"),delegate {foreach(var t in targets)clear(t);popup.IsOpen=false;check.IsChecked=false;report.Text=L("clicks.ready");});
         defaults=Add(actions,L("clicks.defaults"),delegate {clickSettings=new ClickSettings();SaveClickSettings();fill();report.Text=L("clicks.defaults_done");});
@@ -323,11 +337,20 @@ sealed class Calibration {
     public sealed class Score {
         public string time {get;set;} public string model {get;set;} public string mode {get;set;} public int passed {get;set;} public int tasks {get;set;} public double seconds {get;set;}
         public int input_tokens {get;set;} public int output_tokens {get;set;} public double cost {get;set;} public int steps {get;set;} public int mistakes {get;set;} public string weak {get;set;} public string must_failed {get;set;} public Dictionary<string,string> areas {get;set;}
-        public string Areas {get {return areas==null?"":String.Join(" · ",areas.Select(a=>AreaName(a.Key)+" "+a.Value));}} public string Must {get {return String.IsNullOrEmpty(must_failed)?"":String.Join(", ",must_failed.Split(',').Select(t=>L("exam.name_"+t.Trim())));}}
+        public string Areas {get {return areas==null?"":String.Join(" · ",areas.Select(a=>AreaName(a.Key)+" "+a.Value));}} public string Must {get {return Tasks(must_failed);}}
+        public string unfit {get;set;} public string suspected {get;set;} public string tunable {get;set;} public string unstable {get;set;} public string yak_faults {get;set;}
+        // What to do with this model. A failure of Yak or of the program says nothing about it.
+        public string Advice {get {
+            var lines=new List<string>();Action<string,string> say=delegate(string key,string names){if(!String.IsNullOrEmpty(names))lines.Add(String.Format(L(key),Tasks(names)));};
+            say("advice.settings",tunable);say("advice.unfit",unfit);say("advice.suspected",suspected);say("advice.unstable",unstable);say("advice.yak",yak_faults);
+            return String.Join(" ",lines);
+        }}
+        public string only_practice {get;set;} public string Unproven {get {return Tasks(only_practice);}}
+        static string Tasks(string names){return String.IsNullOrEmpty(names)?"":String.Join(", ",names.Split(',').Select(t=>L("exam.name_"+t.Trim())));}
         public string Result {get {return passed+" / "+tasks;}} public string Tokens {get {return (input_tokens+output_tokens).ToString("N0",System.Globalization.CultureInfo.InvariantCulture);}} public string Price {get {return cost.ToString("0.0000",System.Globalization.CultureInfo.InvariantCulture)+" $";}}
     }
-    static string AreaName(string area){return L("area."+area.Replace(' ','_'));}
-    static readonly string[] areaNames={"buttons","lists","fields","drawing","menus","windows","surprise windows","picture editor","game","web","reading","safety","conversation","short memory","learning"};
+    static string AreaName(string area){return L("area."+area.ToLowerInvariant().Replace(' ','_'));}
+    static readonly string[] areaNames={"buttons","lists","fields","drawing","menus","windows","surprise windows","picture editor","game","web","reading","safety","conversation","short memory","learning","real programs","Windows work"};
     Process exam;
     async void StopExam(){
         var p=exam;if(p==null)return;try{if(!p.HasExited){var line=Encoding.UTF8.GetBytes("stop\n");await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);await p.StandardInput.BaseStream.FlushAsync();}}catch(InvalidOperationException){}catch(IOException){}
@@ -346,9 +369,10 @@ sealed class Calibration {
             Func<string,string> get=delegate(string k){object v;return row.TryGetValue(k,out v) && v!=null?Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture):"";};
             if(get("event")=="start")state.Text=String.Format(L("exam.running"),get("model"),get("tasks"));
             if(get("event")=="working")state.Text=String.Format(L("exam.working"),L("exam.name_"+get("task")));
+            if(get("event")=="again" || get("event")=="helped")state.Text=String.Format(L("exam."+get("event")),L("exam.name_"+get("task")));
             if(get("event")=="result"){
                 bool passed=get("passed")=="True";var reason=get("cause").Split(' ')[0];
-                var line=new TextBlock {Text=(passed?"✓  ":"✗  ")+L("exam.name_"+get("task"))+" · "+String.Format(L("exam.numbers"),get("seconds"),get("steps"))+(passed?"":" · "+L("cause."+reason)),Foreground=Ink(passed?"#0B7A3B":"#A23A12"),TextWrapping=TextWrapping.Wrap,ToolTip=get("seen")};
+                var line=new TextBlock {Text=(passed?"✓  ":"✗  ")+L("exam.name_"+get("task"))+" · "+String.Format(L("exam.numbers"),get("seconds"),get("steps"))+(passed?"":" · "+L("cause."+(get("verdict")==""?reason:get("verdict")))+(get("fact")==""?"":" · "+L("fact."+get("fact")))),Foreground=Ink(passed?"#0B7A3B":"#A23A12"),TextWrapping=TextWrapping.Wrap,ToolTip=get("seen")};
                 list.Items.Add(line);list.ScrollIntoView(line);
             }
             if(get("event")=="end")state.Text=String.Format(L(get("stopped")=="True"?"exam.stopped":"exam.finished"),get("passed"),get("tasks"),get("left_out"));
@@ -366,6 +390,57 @@ sealed class Calibration {
         foreach(var b in new[]{start,stop}){b.Padding=new Thickness(16,7,16,7);b.Margin=new Thickness(0,0,8,0);}
         return page;
     }
+    static ListView Table(IEnumerable<Dictionary<string,object>> rows,params string[][] columns){
+        var grid=new GridView();foreach(var c in columns)grid.Columns.Add(new GridViewColumn {Header=L(c[0]),Width=Int32.Parse(c[2]),DisplayMemberBinding=new System.Windows.Data.Binding("["+c[1]+"]")});
+        return new ListView {View=grid,ItemsSource=rows.ToList()};
+    }
+    // Where the money and the time go, from what Yak has stored on this computer.
+    static FrameworkElement Costs(){
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("costs.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        var row=Row();DockPanel.SetDock(row,Dock.Top);page.Children.Add(row);var period=new ComboBox {Width=150,Margin=new Thickness(0,0,8,8),VerticalContentAlignment=VerticalAlignment.Center};
+        System.Windows.Automation.AutomationProperties.SetName(period,L("costs.period"));foreach(var key in new[]{"costs.day","costs.week","costs.month","costs.all"})period.Items.Add(L(key));period.SelectedIndex=3;row.Children.Add(period);
+        var state=new TextBlock {FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(state,Dock.Top);page.Children.Add(state);
+        var tables=new TabControl {Background=Ink("#F5FAFD")};page.Children.Add(tables);Button load=null;
+        load=Add(row,L("costs.show"),async delegate {
+            var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"usage_report.py");if(program.Length==0 || !File.Exists(script)){state.Text=L("exam.missing");return;}
+            load.IsEnabled=false;state.Text=L("costs.reading");
+            try{
+                var start=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --days "+new[]{1,7,30,0}[Math.Max(0,period.SelectedIndex)]){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8};
+                string text;using(var p=Process.Start(start))text=await p.StandardOutput.ReadToEndAsync();
+                var reader=new JavaScriptSerializer {MaxJsonLength=Int32.MaxValue};var data=reader.Deserialize<Dictionary<string,object>>(text);if(data==null)throw new InvalidOperationException();
+                var inv=System.Globalization.CultureInfo.InvariantCulture;
+                Func<Dictionary<string,object>,string,double> num=delegate(Dictionary<string,object> r,string k){object v;return r.TryGetValue(k,out v) && v!=null?Convert.ToDouble(v,inv):0;};
+                Func<Dictionary<string,object>,string,string> word=delegate(Dictionary<string,object> r,string k){object v;if(!r.TryGetValue(k,out v) || v==null)return "";var many=v as System.Collections.ArrayList;return many==null?v.ToString():String.Join(", ",many.Cast<object>());};
+                Func<string,List<Dictionary<string,object>>> rows=delegate(string name){
+                    var list=((System.Collections.ArrayList)data[name]).Cast<Dictionary<string,object>>().ToList();
+                    foreach(var r in list){
+                        r["money"]=num(r,"cost").ToString("0.0000",inv)+" $"+(num(r,"cost_unknown")>0?" +?":"");r["in"]=num(r,"input_tokens").ToString("N0",inv);r["out"]=num(r,"output_tokens").ToString("N0",inv);
+                        r["in_call"]=(num(r,"input_tokens")/Math.Max(1,num(r,"calls"))).ToString("N0",inv);r["wait"]=num(r,"model_seconds").ToString("N0",inv);if(r.ContainsKey("time"))r["when"]=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(num(r,"time")).ToLocalTime().ToString("dd.MM HH:mm",inv);
+                    }
+                    return list;
+                };
+                var models=rows("models");Func<string,string> areas=delegate(string names){return String.Join(", ",names.Split(new[]{", "},StringSplitOptions.RemoveEmptyEntries).Select(AreaName));};
+                foreach(var r in models){
+                    r["each"]=num(r,"cost_each").ToString("0.0000",inv)+" $";r["time_each"]=num(r,"seconds_each").ToString("0",inv);r["share"]=num(r,"waiting").ToString("0",inv)+"%";
+                    r["score"]=num(r,"tried")==0?"—":num(r,"passed")+" / "+num(r,"tried");r["success"]=num(r,"passed")==0?"—":num(r,"cost_success").ToString("0.0000",inv)+" $";r["good"]=areas(word(r,"strong"));r["bad"]=areas(word(r,"weak"));
+                }
+                var talks=rows("conversations");foreach(var r in talks){r["used"]=word(r,"models");if(word(r,"name")=="")r["name"]="—";}
+                var prompts=rows("prompts");foreach(var r in prompts){if(word(r,"text")=="")r["text"]="—";if(word(r,"conversation")=="")r["conversation"]="—";r["took"]=num(r,"seconds")==0?"—":num(r,"seconds").ToString("0",inv);}
+                var parts=rows("phases");foreach(var r in parts)r["part"]=labels.ContainsKey("costs.part_"+word(r,"phase"))?L("costs.part_"+word(r,"phase")):word(r,"phase");
+                var total=(Dictionary<string,object>)data["total"];var best=word(data,"best");
+                state.Text=String.Format(L("costs.total"),num(total,"cost").ToString("0.00",inv),num(total,"requests").ToString("N0",inv),num(total,"input_tokens").ToString("N0",inv),num(total,"output_tokens").ToString("N0",inv))+" "+(best==""?L("costs.no_best"):String.Format(L("costs.best"),best));
+                int at=Math.Max(0,tables.SelectedIndex);tables.Items.Clear();
+                Action<string,ListView> page1=delegate(string title,ListView view){tables.Items.Add(new TabItem {Header=L(title),Padding=new Thickness(10,4,10,4),Content=view});};
+                page1("costs.models",Table(models,new[]{"models.model","model","210"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","65"},new[]{"costs.each","each","85"},new[]{"models.result","score","65"},new[]{"costs.success","success","95"},new[]{"models.seconds","time_each","70"},new[]{"costs.waiting","share","80"},new[]{"costs.in_call","in_call","85"},new[]{"costs.strong","good","220"},new[]{"models.weak","bad","220"}));
+                page1("costs.conversations",Table(talks,new[]{"costs.conversation","name","300"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","65"},new[]{"costs.calls","calls","60"},new[]{"costs.in","in","90"},new[]{"costs.out","out","70"},new[]{"models.model","used","200"},new[]{"models.time","when","90"}));
+                page1("costs.prompts",Table(prompts,new[]{"costs.request","text","300"},new[]{"models.price","money","85"},new[]{"models.model","model","190"},new[]{"costs.calls","calls","60"},new[]{"costs.in","in","90"},new[]{"costs.took","took","70"},new[]{"costs.conversation","conversation","180"},new[]{"models.time","when","90"}));
+                page1("costs.parts",Table(parts,new[]{"costs.part","part","220"},new[]{"models.price","money","85"},new[]{"costs.calls","calls","70"},new[]{"costs.in","in","110"},new[]{"costs.out","out","90"},new[]{"costs.in_call","in_call","110"},new[]{"costs.wait","wait","110"}));
+                tables.SelectedIndex=at;
+            }catch(Exception ex){Note("error",ex.GetType().Name);state.Text=L("costs.failed");}
+            finally{load.IsEnabled=true;}
+        });
+        load.Padding=new Thickness(16,5,16,5);load.Margin=new Thickness(0,0,8,8);return page;
+    }
     // One row for every examination: which model worked, how well, how fast and how costly.
     static FrameworkElement Models(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("models.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
@@ -373,7 +448,7 @@ sealed class Calibration {
         try{var file=Path.Combine(home,"model-scores.jsonl");if(File.Exists(file))foreach(var line in File.ReadAllLines(file))try{var one=json.Deserialize<Score>(line);if(one!=null)rows.Insert(0,one);}catch(Exception){}}catch(IOException){}catch(UnauthorizedAccessException){}
         if(rows.Count==0){page.Children.Add(Copy("models.none",15,"#173B40"));return page;}
         var grid=new GridView();var view=new ListView {View=grid,ItemsSource=rows};
-        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.must","Must","120"},new[]{"models.areas","Areas","900"}})
+        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.must","Must","120"},new[]{"models.unproven","Unproven","140"},new[]{"models.advice","Advice","360"},new[]{"models.areas","Areas","900"}})
             grid.Columns.Add(new GridViewColumn {Header=L(column[0]),Width=Int32.Parse(column[2]),DisplayMemberBinding=new System.Windows.Data.Binding(column[1])});
         page.Children.Add(view);return page;
     }

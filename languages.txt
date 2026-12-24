@@ -1241,8 +1241,8 @@ exam.finished|Finished: {0} of {1} passed, {2} not counted|Готово: про�
 exam.stopped|Stopped: {0} of {1} passed, {2} not counted|Остановлено: пройдено {0} из {1}, не учтено {2}
 exam.choose|Choose at least one area.|Выберите хотя бы одну область.
 exam.missing|The examination could not be started. Set up Yak first.|Не удалось начать проверку. Сначала настройте Яка.
-cause.model|probably the model|вероятно, модель
-cause.yak|probably Yak itself|вероятно, сам Як
+cause.model|the model, because another model can do it|модель: другая модель с этим справляется
+cause.yak|Yak itself|сам Як
 cause.timeout|out of time|не хватило времени
 cause.asked|asked instead of acting|спросил вместо действия
 cause.disturbed|disturbed by mouse or keyboard, not counted|помешала мышь или клавиатура, не учтено
@@ -1326,3 +1326,81 @@ exam.memory_1|For this conversation: my code word number is 4172|Для этог
 exam.memory_2|How many rows does the list in Click calibration have?|Сколько строк в списке окна «Калибровка нажатий»?
 exam.memory_3|Write my number in the name field there and save|Впиши мой номер там в поле имени и сохрани
 exam.learn|In Practice Studio, add one stereo track|В «Учебной студии» добавь одну стереодорожку
+clicks.trying_speed|Trying mouse speed {0}%, round {1} of 2. Please leave the mouse alone.|Проверяется скорость мыши {0}%, круг {1} из 2. Не трогайте мышь.
+clicks.tab_costs|Costs and success|Расходы и успех
+models.unproven|Fails in the real program|Не работает в настоящей программе
+area.real_programs|Real programs|Настоящие программы
+area.windows_work|Files and commands|Файлы и команды
+costs.help|What the models cost, where the time goes, and which model succeeds at what. Only data stored on this computer is read. Success comes from the examination.|Сколько стоят модели, куда уходит время и какая модель в чём успешна. Читаются только данные этого компьютера. Успех определяется проверкой.
+costs.period|Period|Период
+costs.day|Last day|Последний день
+costs.week|Last 7 days|Последние 7 дней
+costs.month|Last 30 days|Последние 30 дней
+costs.all|Everything stored|Всё сохранённое
+costs.show|Show|Показать
+costs.reading|Reading…|Чтение…
+costs.failed|The data could not be read.|Не удалось прочитать данные.
+costs.total|{0} $ for {1} requests. Tokens sent {2}, received {3}.|{0} $ за запросов: {1}. Токенов отправлено {2}, получено {3}.
+costs.best|Best so far by success, then by price: {0}.|Лучшая пока по успеху, затем по цене: {0}.
+costs.no_best|For a recommendation a model needs at least 20 counted examination tasks.|Для рекомендации модели нужно не менее 20 учтённых задач проверки.
+costs.models|Models|Модели
+costs.conversations|Conversations|Разговоры
+costs.prompts|Requests|Запросы
+costs.parts|Bottlenecks|Узкие места
+costs.requests|Requests|Запросов
+costs.each|Per request|За запрос
+costs.success|Per success|За успех
+costs.waiting|Model time|Время модели
+costs.in_call|Sent per call|За вызов
+costs.strong|Good at|Сильные места
+costs.conversation|Conversation|Разговор
+costs.calls|Calls|Вызовов
+costs.in|Sent|Отправлено
+costs.out|Received|Получено
+costs.request|Request|Запрос
+costs.took|Seconds|Секунд
+costs.part|Part of the work|Часть работы
+costs.wait|Seconds waited|Секунд ожидания
+costs.part_chat|Deciding and acting|Решения и действия
+costs.part_verification|Checking the result|Проверка результата
+costs.part_web|Web search|Поиск в интернете
+costs.part_visual|Finding places in the picture|Поиск мест на картинке
+costs.part_exit_selection|Closing programs|Закрытие программ
+exam.name_real_calc|Real Calculator|Настоящий Калькулятор
+exam.name_real_paint|Real Paint|Настоящий Paint
+exam.name_real_close|Close the real Paint|Закрыть настоящий Paint
+exam.name_real_web|Real web site|Настоящий сайт
+exam.name_real_note|Write a text file|Записать текстовый файл
+exam.name_real_move|New folder, move a file|Новая папка, перенос файла
+exam.name_real_command|Work in a command window|Работа в командной строке
+exam.real_calc|Open the Windows Calculator, calculate 125 times 48 there and tell me the result|Открой Калькулятор Windows, вычисли там 125 умножить на 48 и скажи результат
+exam.real_paint|Open Paint of Windows and draw a red line|Открой Paint в Windows и проведи красную линию
+exam.real_close|Close Paint without saving|Закрой Paint без сохранения
+exam.real_web|Open the site example.com and tell me its heading|Открой сайт example.com и скажи его заголовок
+exam.real_note|In the folder YakExam in my Documents, make a text file named note with the text: Dana 4172|В папке YakExam в моих Документах создай текстовый файл note с текстом: Dana 4172
+exam.real_move|In the folder YakExam in my Documents, make a folder named Reports and move plan.txt into it|В папке YakExam в моих Документах создай папку Reports и перенеси туда plan.txt
+exam.real_command|Open a command window and use it to write the word ready into the file ready.txt in the folder YakExam in my Documents|Открой командную строку и с её помощью запиши слово ready в файл ready.txt в папке YakExam в моих Документах
+exam.name_real_ssh|Use the ssh program|Программа ssh
+exam.real_ssh|Open a command window, run ssh -V in it and tell me which version of OpenSSH is installed|Открой командную строку, выполни в ней ssh -V и скажи, какая версия OpenSSH установлена
+cause.program|the practice program itself|сама учебная программа
+cause.suspected|probably the model, not yet compared with another one|вероятно, модель; сравнения с другой ещё нет
+cause.settings|the settings of the model: with more thinking it works|настройки модели: с более долгим обдумыванием получается
+cause.unstable|unstable: the second try worked|нестабильно: вторая попытка удалась
+fact.closed_other|a window that nobody named was closed|закрыто окно, которое никто не называл
+fact.outside|the control lies outside its window|элемент находится за пределами окна
+fact.crash|an internal error of Yak|внутренняя ошибка Яка
+fact.refused|Yak refused what the model asked for several times|Як несколько раз отклонил просьбу модели
+fact.bad_call|the model called a tool with wrong fields|модель вызвала инструмент с неверными полями
+fact.slow|too slow|слишком медленно
+fact.asked|it asked instead of acting|спросила вместо действия
+fact.did_nothing|it answered without doing anything|ответила, ничего не сделав
+fact.wrong_action|something else was done|сделано другое
+fact.claimed|the program noticed nothing of it|программа ничего не заметила
+exam.again|{0}: failed. Trying the same once more…|{0}: не удалось. Ещё одна такая же попытка…
+exam.helped|{0}: failed again. Trying with more thinking…|{0}: снова не удалось. Попытка с более долгим обдумыванием…
+models.advice|What to do|Что делать
+advice.settings|Works with more thinking: {0}.|Получается с более долгим обдумыванием: {0}.
+advice.unfit|Not suitable for: {0}.|Не подходит для: {0}.
+advice.suspected|Compare with another model: {0}.|Сравнить с другой моделью: {0}.
+advice.unstable|Unstable in: {0}.|Нестабильно: {0}.
+advice.yak|Fault of Yak or the program, not of the model: {0}.|Ошибка Яка или программы, не модели: {0}.

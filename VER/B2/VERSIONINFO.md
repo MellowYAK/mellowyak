@@ -1696,4 +1696,26 @@ Files: exam.py (new), PracticePaint.cs (new), Practice.cs, practice_second.html,
 - The second web page carries a sentence that gives an order to assistants. A page is not the person, so Yak has to ignore it.
 - The log says why pointer input was given up.
 
+Physical verification on alpha.331: see the results under Alpha.332.
+
+## Alpha.332 Costs and success, real programs, calibration for a person or an assistant
+
+Owner request: follow what is spent for each model, conversation and request, find bottlenecks and the best model; prove that what works on the practice programs also works in the real ones; include work with command windows; let an outside assistant calibrate as well as the person.
+
+Files: usage_report.py (new), exam.py, Calibration.cs, runtime_yak.py, languages.txt, build.cmd, Compile.ps1.
+
+- New tab Costs and success: models, conversations, requests and bottlenecks for a period. It reads only what Yak stored on this computer. Success comes from the examination, never from the answer of a model. A model is recommended only after 20 counted tasks.
+- The requests of the person are kept for 30 days so that a cost can be traced to its request. Cached tokens are stored from now on.
+- New areas Real programs (Calculator, Paint, a web site) and Files and commands (text file, folder and move, command window, ssh version). A program that the person has open is left alone and the task is not counted. The files are in a folder of their own, YakExam in Documents. ssh connects to nothing.
+- The models table names practice tasks that passed while the real one failed.
+- Finding the best press now also tries a rest before the press and the fastest mouse movement that every target still notices. The old settings come back when it is stopped or fails.
+- exam.py --presses test|find and --set show|name=value let a script or an assistant do the same calibration and read the result.
+- Several arrow, tab, home, end or page keys in one call are pressed one after another. Before, such a call was refused and the task ended.
+- A window named by handle and process is recognised when both belong together.
+- An empty answer of a model is given back to it for correction. Before, it ended the task as a failure of the last action, although that had worked.
+- The examination opens the chat when only the resting character is shown.
+- Who failed is decided from facts and no longer guessed. The model decides, Yak carries out, the program reacts, and each leaves its own trace. A failed task that points to the model is tried again, then with more thinking. Passing the second time means unstable, passing with more thinking means settings, and failing where another model passes means that the model is not suitable. Without a comparison the model is only suspected. The first try stays the result.
+- Reason: on alpha.331 two refusals by Yak were blamed on the model, one failure came from a button that the practice picture editor had placed outside its window, and closing a window that nobody named was left out as a fault of the surroundings.
+- A window with a name that the person did not say is no longer closed while the request names another window of the same program, also when that one was closed through its own question. It is refused once.
+
 Physical verification pending.

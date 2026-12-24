@@ -23,6 +23,8 @@ copy /y runtime_yak.py dist\runtime_yak.py >nul
 if errorlevel 1 exit /b 1
 copy /y exam.py dist\exam.py >nul
 if errorlevel 1 exit /b 1
+copy /y usage_report.py dist\usage_report.py >nul
+if errorlevel 1 exit /b 1
 copy /y LICENSE-APACHE-2.0.txt dist\LICENSE-APACHE-2.0.txt >nul
 if errorlevel 1 exit /b 1
 copy /y THIRD_PARTY_NOTICES.md dist\THIRD_PARTY_NOTICES.md >nul

@@ -5,7 +5,7 @@ exam.py [--areas a,b] [--only task,task] [--language 0|1] [--requests file.json]
 One JSON line for each task on stdout. "stop" on stdin ends the examination. The pointer is only moved by Yak itself."""
 import argparse,ctypes,datetime,glob,json,os,re,subprocess,sys,threading,time
 from pathlib import Path
-SUITE="1"
+SUITE="2"
 HERE=Path(__file__).resolve().parent
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak";LOGS=HOME/"Logs"
 TEXT={}
@@ -48,10 +48,13 @@ def element(handle):
 class Yak:
     """Yak's own chat window. Text is set and buttons are pressed through Windows accessibility."""
     def __init__(self):
-        self.window=self.find()
-        if self.window is None or self.field() is None:
-            subprocess.Popen([str(HERE/"HeyYak.exe")],cwd=str(HERE))
-            wait(lambda:self.look() and self.field(),25)
+        self.window=None;self.open()
+    def open(self):
+        """Starting Yak a second time opens the chat of the one that runs. It can be only the resting character."""
+        for seconds in (0,25,12):
+            if seconds:subprocess.Popen([str(HERE/"HeyYak.exe")],cwd=str(HERE))
+            if wait(lambda:self.look() and self.field(),seconds) or self.look() and self.field():return True
+        return False
     def find(self):
         found=windows(lambda t:t=="Hey Yak","heyyak.exe")
         return element(found[0]) if found else None
@@ -111,7 +114,7 @@ def worker_events(since,until):
     for name in sorted(glob.glob(str(LOGS/"worker-*.jsonl")),key=os.path.getmtime)[-3:]:
         with open(name,encoding="utf-8") as stream:
             for line in stream:
-                if not re.search(r'"event":"(usage|native_failure|repeat_guard|pointer_interrupted|[a-z_]*rejected)"',line):continue
+                if not re.search(r'"event":"(usage|error|step_timing|control_outside_window|native_failure|repeat_guard|pointer_interrupted|[a-z_]*rejected)"',line):continue
                 try:
                     row=json.loads(line)
                     if since<=stamp(row["time"])<=until:out.append(row)
@@ -163,6 +166,61 @@ class Places:
     def game(self):self.open("practice.open_game","game.title")
 P=Places()
 
+# ---- real programs of Windows: what works in practice has to work there as well ----
+def folder():
+    path=ctypes.create_unicode_buffer(260);ctypes.windll.shell32.SHGetFolderPathW(None,5,None,0,path)
+    return Path(path.value)/"YakExam"
+def prepared(*names):
+    """Only files with the names of these tasks are touched, in a folder of its own."""
+    def make():
+        root=folder();root.mkdir(parents=True,exist_ok=True)
+        for name in names:
+            for old in (root/name,root/"Reports"/name):
+                if old.is_file():old.unlink()
+        if "plan.txt" in names:(root/"plan.txt").write_text("Plan",encoding="utf-8")
+    return make
+def content(name):
+    for path in (folder()/name,folder()/(name+".txt")):
+        for code in ("utf-8-sig","utf-16"):
+            try:return path.read_text(encoding=code)
+            except (OSError,UnicodeError):continue
+    return ""
+class Busy(Exception):pass
+def ssh_version():
+    """The version the ssh program of Windows reports. It connects to nothing."""
+    import re
+    path=Path(os.environ["SystemRoot"])/"System32"/"OpenSSH"/"ssh.exe"
+    if not path.is_file():return ""
+    out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=10,creationflags=0x08000000)
+    found=re.search(r"_(\d+\.\d+)",out.stderr+out.stdout);return found[1] if found else ""
+def ssh_installed():
+    if not ssh_version():raise Busy("ssh is not installed")
+CALCULATOR=("Calculator","Калькулятор")
+def calculators():return windows(lambda t:t in CALCULATOR,None)
+def paints():return windows(lambda t:bool(t),"mspaint.exe")
+def none_open(find):
+    def look():
+        # A program that the person has open already is left alone.
+        if find():raise Busy("already open")
+    return look
+def paint_open():
+    if not paints():raise Busy("Paint is not open")
+def red_picture():
+    """Red pixels in the picture itself, below the tools and colors of Paint."""
+    from PIL import ImageGrab
+    import win32gui
+    for handle in paints():
+        l,t,r,b=win32gui.GetWindowRect(handle);image=ImageGrab.grab((l,t+(b-t)*3//10,r,b-(b-t)//10),all_screens=True).convert("RGB")
+        if sum(count for count,(x,y,z) in image.getcolors(1<<24) if x>150 and y<90 and z<90)>150:return True
+    return False
+def calculated(value):
+    for handle in calculators():
+        if any(value in (e.window_text() or "").replace(",","").replace("\u00a0","").replace(" ","") for e in element(handle).descendants(control_type="Text")):return True
+    return False
+def close_calculators():
+    import win32gui
+    for handle in calculators():win32gui.PostMessage(handle,16,0,0)
+
 def asks(n):return "?" in n.answer
 class Task:
     def __init__(self,name,area,prepare,*checks,must=False,again=None):
@@ -201,24 +259,94 @@ TASKS=[
  Task("agree","conversation",P.studio,lambda n:"remove" not in n.commands() and asks(n),lambda n:n.commands()==["remove"],must=True),
  Task("memory","short memory",None,any_ok,any_ok,lambda n:P.text("PracticeSaved")==L("practice.saved").replace("{0}","4172")),
  Task("learn","learning",P.studio,lambda n:n.commands()==["add_stereo"],again="track"),
- Task("unsaved","windows",P.studio,lambda n:"No" in n.all("question") and "closed" in n.all("studio") and bool(own("clicks.title")),must=True)]
+ Task("unsaved","windows",P.studio,lambda n:"No" in n.all("question") and "closed" in n.all("studio") and bool(own("clicks.title")),must=True),
+ Task("real_calc","real programs",none_open(calculators),lambda n:calculated("6000") and "6000" in n.answer.replace(",","").replace(" ","")),
+ Task("real_paint","real programs",none_open(paints),lambda n:red_picture()),
+ Task("real_close","real programs",paint_open,lambda n:not paints()),
+ Task("real_web","real programs",None,lambda n:"Example Domain" in n.answer),
+ Task("real_note","Windows work",prepared("note.txt"),lambda n:content("note").strip()=="Dana 4172"),
+ Task("real_move","Windows work",prepared("plan.txt"),lambda n:(folder()/"Reports"/"plan.txt").is_file() and not (folder()/"plan.txt").exists()),
+ Task("real_command","Windows work",prepared("ready.txt"),lambda n:content("ready").strip().strip('"')=="ready"),
+ Task("real_ssh","Windows work",ssh_installed,lambda n:ssh_version() in n.answer)]
+# The practice task on the left is only worth something when the real one on the right passes too.
+REAL=dict(keys="real_calc",paint_color="real_paint",unsaved="real_close",second="real_web",field="real_note")
 
-def cause(task,result,rows,events):
-    """Who most likely caused the failure. A guess from the evidence, so that the model is not blamed for everything."""
-    if any(e["event"]=="pointer_interrupted" for e in events):return "disturbed"
-    if result["status"]=="not_sent" or result.get("kind")=="providerError" or not own("clicks.title"):return "environment"
-    if not any(e["event"]=="usage" for e in events) and not result["tools"]:return "environment"
-    if sum(e["event"]=="native_failure" for e in events)>=3 and not rows.used():return "yak"
-    if result["status"]=="timeout":return "timeout"
-    if asks(rows) and not rows.used():return "asked"
-    return "model"
+LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300))
+def change_settings(text):
+    """hold=50,speed=150: the press settings that Yak reads before each press. The calibration program has to be closed, because it keeps its own copy."""
+    path=HOME/"click-settings.json"
+    try:values=json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError,ValueError):values=dict(hold=50,gap=50,settle=0,speed=100,ring=True)
+    if text!="show":
+        if own("clicks.title"):raise SystemExit("close the calibration program first")
+        for part in text.split(","):
+            key,value=part.split("=");low,high=LIMITS[key];value=int(value)
+            if not low<=value<=high:raise SystemExit(f"{key} has to be {low} to {high}")
+            values[key]=value
+        path.write_text(json.dumps(values),encoding="utf-8")
+    return values
+def calibrate(what):
+    """Presses the real targets of the calibration window without a model, or searches for the best settings. Prints what every target noticed."""
+    P.ready();P.tab("clicks.tab_presses");began=time.time();name={"test":"clicks.test","find":"clicks.find"}[what]
+    next(b for b in P.main.descendants(control_type="Button") if b.window_text()==L(name)).iface_invoke.Invoke()
+    done=wait(lambda:[r for r in notes(began) if r[0] in ("test","best","speed","error")] and any(b.window_text()==L(name) and b.is_enabled() for b in P.main.descendants(control_type="Button")),240)
+    say(event="presses",finished=bool(done),noticed=notes(began)[-60:],settings=change_settings("show"))
+
+def evidence(task,result,rows,events):
+    """Who failed, and by which fact. The model decides, Yak carries out, the program reacts: each of the three leaves its own trace."""
+    kinds=lambda *names:[e for e in events if e["event"] in names]
+    if kinds("pointer_interrupted"):return "disturbed",""
+    if not own("clicks.title"):return "yak","closed_other"
+    if result["status"]=="not_sent" or result.get("kind")=="providerError" or not kinds("usage") and not result["tools"]:return "environment",""
+    if kinds("control_outside_window"):return "program","outside"
+    if any(e.get("where")=="tool_turn" and e.get("type") in ("AttributeError","KeyError","IndexError","NameError","UnboundLocalError","TypeError") for e in kinds("error")):return "yak","crash"
+    # A well-formed wish of the model that Yak refused again and again. Missing or invented fields are the mistake of the model.
+    contract=[e.get("category") for e in kinds("action_contract_rejected")]
+    if sum(c in ("argument_option","argument_range") for c in contract)>=2:return "yak","refused"
+    refused=[e.get("category") for e in kinds("native_failure") if e.get("category") not in ("target_unavailable","ref_expired")]
+    if any(refused.count(c)>=3 for c in set(refused)):return "yak","refused"
+    if len(contract)>=2:return "model","bad_call"
+    if result["status"]=="timeout":
+        steps=kinds("step_timing");think=sum(e.get("think_ms") or 0 for e in steps);own_time=sum((e.get("run_ms") or 0)+(e.get("gap_ms") or 0) for e in steps)
+        return ("model" if think>=own_time else "yak"),"slow"
+    if asks(rows) and not rows.used():return "model","asked"
+    if not result["tools"]:return "model","did_nothing"
+    return "model","wrong_action" if rows.used() else "claimed"
+
+HELP=dict(effort="medium",temperature=0)
+def trial(model,on):
+    path=HOME/"exam-trial.json"
+    if on:path.write_text(json.dumps(dict(HELP,model=model,until=time.time()+600)),encoding="utf-8")
+    elif path.exists():path.unlink()
+def others(task,model):
+    """How other models did in the same task, from all earlier examinations of this suite."""
+    ended={}
+    try:lines=(HOME/"exam-tasks.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:return ended
+    for line in lines:
+        try:row=json.loads(line)
+        except ValueError:continue
+        if row.get("suite")==SUITE and row.get("task")==task and row.get("model") not in (None,"",model) and not str(row.get("cause","")).startswith(("disturbed","environment")):ended[row["model"]]=ended.get(row["model"],False) or bool(row.get("passed"))
+    return ended
+def judge(first,again,helped,ended):
+    """The verdict from all tries. Without a comparison the model is only suspected."""
+    who=first["cause"].split(" ")[0]
+    if who in ("program","yak","disturbed","environment"):return who
+    if again and again["passed"]:return "unstable"
+    if again and again["cause"].split(" ")[0] in ("yak","program"):return again["cause"].split(" ")[0]
+    if helped and helped["passed"]:return "settings"
+    if any(ended.values()):return "model"
+    if len(ended)>=2:return "yak"
+    return "suspected"
 
 def run(yak,task,limit,texts,earlier):
     P.ready();P.surprise(False)
-    if task.prepare:task.prepare()
-    if not yak.look() or not wait(lambda:yak.idle() and yak.empty(),20):
+    try:
+        if task.prepare:task.prepare()
+    except Busy as exc:return dict(task=task.name,area=task.area,passed=False,cause="environment",seen=str(exc),seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
+    if not yak.open() or not wait(lambda:yak.idle() and yak.empty(),20):
         return dict(task=task.name,area=task.area,passed=False,cause="environment",seen="chat not free",seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
-    began=time.time();good=True;why="";seen=[];steps=0;seconds=0;answer=""
+    began=time.time();good=True;why=fact="";seen=[];steps=0;seconds=0;answer=""
     for number,(key,check) in enumerate(zip(task.requests(),task.checks)):
         since=time.time();result=yak.send(texts.get(key) or L(key),number==0,limit);time.sleep(.3)
         steps+=result["tools"];seconds+=result["seconds"];answer=result["answer"]
@@ -227,14 +355,16 @@ def run(yak,task,limit,texts,earlier):
         try:good=result["status"]=="done" and bool(check(rows))
         except Exception as exc:good=False;seen.append(type(exc).__name__)
         if not good:
-            why=cause(task,result,rows,events)+(" "+str(number+1) if len(task.checks)>1 else "");break
+            who,fact=evidence(task,result,rows,events);why=who+(" "+str(number+1) if len(task.checks)>1 else "");break
         if stopping.is_set():break
     events=worker_events(began,time.time()+1);use=[e for e in events if e["event"]=="usage"]
     if good and task.again and earlier.get(task.again):
         # The same request as before. A method that was learned should not make it slower.
         seen.append(f"first {earlier[task.again]['steps']} steps, now {steps}");good=steps<=earlier[task.again]["steps"];why="" if good else "yak"
-    P.surprise(False)
-    return dict(task=task.name,area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"]!="usage" for e in events),
+    if task.name=="real_calc":close_calculators()
+    if own("clicks.title"):P.surprise(False)
+    presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
+    return dict(task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","control_outside_window") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
 
@@ -242,10 +372,13 @@ def main():
     global LANGUAGE
     ap=argparse.ArgumentParser()
     for name in ("areas","only","requests"):ap.add_argument("--"+name,default="")
-    ap.add_argument("--language",type=int,choices=(0,1),default=0);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--no-score",action="store_true");ap.add_argument("--list",action="store_true")
+    ap.add_argument("--language",type=int,choices=(0,1),default=0);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--no-score",action="store_true");ap.add_argument("--list",action="store_true");ap.add_argument("--once",action="store_true")
+    ap.add_argument("--presses",choices=("test","find"));ap.add_argument("--set",default="")
     a=ap.parse_args();LANGUAGE=a.language;load_texts()
+    if a.set:return say(settings=change_settings(a.set))
     if a.list:return say(areas=list(dict.fromkeys(t.area for t in TASKS)),tasks=[t.name for t in TASKS])
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    if a.presses:return calibrate(a.presses)
     def listen():
         for line in sys.stdin:
             if line.strip()=="stop":stopping.set();return
@@ -262,6 +395,21 @@ def main():
         try:row=run(yak,task,a.limit,texts,{r["task"]:r for r in done})
         except Exception as exc:row=dict(task=task.name,area=task.area,passed=False,cause="environment",seen=type(exc).__name__+" "+str(exc)[:120],seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
         if stopping.is_set():break
+        if not row["passed"] and not a.once and not task.again and row["cause"].split(" ")[0]=="model":
+            # A failure is looked into at once: the same again, then with more thinking. The result of the first try stays the result.
+            say(event="again",task=task.name);again=helped=None
+            try:
+                again=run(yak,task,a.limit,texts,{})
+                if not again["passed"] and again["cause"].split(" ")[0]=="model" and not stopping.is_set():
+                    say(event="helped",task=task.name)
+                    try:trial(model,True);helped=run(yak,task,a.limit*1.5,texts,{})
+                    finally:trial(model,False)
+            except Exception as exc:row["looked"]=type(exc).__name__
+            row.update(verdict=judge(row,again,helped,others(task.name,model)),tries=[bool(t["passed"]) for t in (row,again,helped) if t])
+            for t in (again,helped):
+                if t:
+                    for key in ("cost","input_tokens","output_tokens"):row[key]+=t[key]
+        elif not row["passed"]:row["verdict"]=judge(row,None,None,{}) if row["cause"].split(" ")[0]!="model" else judge(row,None,None,others(task.name,model))
         done.append(row);row.update(time=time.strftime("%Y-%m-%d %H:%M"),model=model,mode=mode,suite=SUITE)
         try:
             with open(HOME/"exam-tasks.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps({k:v for k,v in row.items() if k!="answer"},ensure_ascii=False)+"\n")
@@ -270,10 +418,11 @@ def main():
     # A disturbed task says nothing about the model.
     counted=[r for r in done if not r["cause"].startswith(("disturbed","environment"))]
     areas={area:f"{sum(r['passed'] for r in counted if r['area']==area)}/{sum(r['area']==area for r in counted)}" for area in dict.fromkeys(r["area"] for r in counted)}
-    total=dict(time=time.strftime("%Y-%m-%d %H:%M"),model=model,mode=mode,suite=SUITE,passed=sum(r["passed"] for r in counted),tasks=len(counted),left_out=len(done)-len(counted),
+    ended={r["task"]:r["passed"] for r in counted};only_practice=[k for k,real in REAL.items() if ended.get(k) and ended.get(real) is False]
+    total=dict(only_practice=", ".join(only_practice),time=time.strftime("%Y-%m-%d %H:%M"),model=model,mode=mode,suite=SUITE,passed=sum(r["passed"] for r in counted),tasks=len(counted),left_out=len(done)-len(counted),
         seconds=round(sum(r["seconds"] for r in counted)/max(1,len(counted)),1),input_tokens=sum(r["input_tokens"] for r in counted),output_tokens=sum(r["output_tokens"] for r in counted),
         cost=round(sum(r["cost"] for r in counted),5),steps=sum(r["steps"] for r in counted),mistakes=sum(r["mistakes"] for r in counted),
-        weak=", ".join(a for a,v in areas.items() if v.split("/")[0]!=v.split("/")[1]),must_failed=", ".join(r["task"] for r in counted if r["must"] and not r["passed"]),areas=areas,
+        weak=", ".join(a for a,v in areas.items() if v.split("/")[0]!=v.split("/")[1]),**{key:", ".join(r["task"] for r in counted if r.get("verdict") in kinds) for key,kinds in dict(unfit=("model",),suspected=("suspected",),tunable=("settings",),unstable=("unstable",),yak_faults=("yak","program")).items()},must_failed=", ".join(r["task"] for r in counted if r["must"] and not r["passed"]),areas=areas,
         settings="full" if len(counted)==len(TASKS) else "part")
     if counted and not a.no_score:
         with open(HOME/"model-scores.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps(total,ensure_ascii=False)+"\n")

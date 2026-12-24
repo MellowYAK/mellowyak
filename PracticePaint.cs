@@ -37,7 +37,7 @@ sealed class PracticePaint : Forms.Form {
     readonly List<Shape> shapes=new List<Shape>();Shape current;int tool,paint,size=4;bool grid;
     public PracticePaint(Func<string,string> text,Action<string,string> note){
         this.text=text;this.note=note;Text=text("paint.title");ClientSize=new Size(900,600);MinimumSize=new Size(700,460);StartPosition=Forms.FormStartPosition.CenterScreen;
-        var top=new Forms.Panel {Dock=Forms.DockStyle.Top,Height=52,BackColor=Color.WhiteSmoke};
+        var top=new Forms.Panel {Dock=Forms.DockStyle.Top,Width=ClientSize.Width,Height=52,BackColor=Color.WhiteSmoke};
         top.Controls.Add(new Forms.Label {Text=text("paint.size"),Left=12,Top=16,Width=90});
         var slider=new Forms.TrackBar {Minimum=1,Maximum=20,Value=size,Left=104,Top=6,Width=260,AccessibleName=text("paint.size")};var shown=new Forms.Label {Text=size.ToString(),Left=370,Top=16,Width=40};
         slider.ValueChanged+=delegate {size=slider.Value;shown.Text=size.ToString();note("paint_size",size.ToString());};top.Controls.Add(slider);top.Controls.Add(shown);

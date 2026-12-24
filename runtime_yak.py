@@ -2240,7 +2240,7 @@ def diagnostic(event,_detail=None,**fields):
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         log_line(root/f"worker-{day}-{os.getpid()}.jsonl",json.dumps(row,separators=(",",":")))
         if event in ("usage","model_route","model_served","visual_payload") or (event=="end" and fields.get("operation") in ("chat","cloud","local_chat_response")):
-            allowed=("provider","model","phase","upstream_provider","input_tokens","output_tokens","reasoning_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
+            allowed=("provider","model","phase","upstream_provider","input_tokens","cached_tokens","output_tokens","reasoning_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
             payload={k:fields[k] for k in allowed if k in fields}
             keep_usage(root,(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))),event=="usage")
         elif _usage_rows and event in ("terminal","task_duration"):keep_usage(root,None,True)
@@ -2498,7 +2498,8 @@ def trace(kind,payload,essential=False):
             # Bound local storage by age and total event count; retain interruption evidence.
             if kind=="user":
                 c.execute("DELETE FROM agent_events WHERE stamp<?",(time.time()-30*86400,))
-                c.execute("DELETE FROM agent_events WHERE id NOT IN (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)")
+                # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
+                c.execute("DELETE FROM agent_events WHERE kind!='user' AND id NOT IN (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)")
             if kind in ("user","terminal") and c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
                 c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events ORDER BY id LIMIT 1000)")
     except Exception as exc:
@@ -4474,6 +4475,8 @@ def refresh_control_execution_frame(args,req):
     bounds=record[3].get("bounds_screen")
     l,t,r,b=info["rect"]
     if not bounds or not (l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b):
+        # Looking again cannot help when the program itself has put the control outside of its window.
+        if bounds and not (bounds[0]<r and bounds[2]>l and bounds[1]<b and bounds[3]>t):diagnostic("control_outside_window")
         raise NativeExecutionError("frame_changed","input_prepare")
     observed=req["_surface_observations"][info["frame"]]
     # A call for several controls of this window names them all. Each one is checked again right before it is used.
@@ -6192,7 +6195,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref item onto"),
+ "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array: one chord, or up to 30 arrow, tab, home, end and page keys pressed one after another) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref item onto"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -8833,16 +8836,22 @@ def prepare_surface_arguments(a):
     if any(k not in a for k in required):raise NativeActionRejected("operation_unavailable")
     if op=="keys":
         aliases={"esc":"escape","return":"enter","control":"ctrl"}
+        aliases.update({form.format(k):k for k in ("left","right","up","down") for form in ("arrow{}","{}arrow","arrow {}","{} arrow","arrow_{}","{}_arrow")})
+        aliases.update({"page up":"pageup","page_up":"pageup","page down":"pagedown","page_down":"pagedown"})
         keys=a.get("keys")
         if not isinstance(keys,list) or any(not isinstance(k,str) for k in keys):raise NativeActionRejected("operation_unavailable")
         # A chord written as one item, such as "ctrl+w", means the same as separate keys.
         keys=[aliases.get(p.strip(),p.strip()) for k in keys for p in (k.lower().split("+") if len(k)>1 else [k.lower()])]
         modifiers={"ctrl","shift","alt","win"}
         supported=set("enter tab space backspace delete insert home end pageup pagedown left right up down escape printscreen apps numlock plus minus".split())|set("abcdefghijklmnopqrstuvwxyz0123456789")|{"f"+str(i) for i in range(1,25)}
-        if not 1<=len(keys)<=4 or len(set(keys))!=len(keys) or any(k not in modifiers for k in keys[:-1]) or keys[-1] not in supported:
+        if not key_steps(keys) and (not 1<=len(keys)<=4 or len(set(keys))!=len(keys) or any(k not in modifiers for k in keys[:-1]) or keys[-1] not in supported):
             raise NativeActionRejected("operation_unavailable")
         a["keys"]=keys
     return a
+
+def key_steps(keys):
+    """Several keys that only move are pressed one after another. Keys that type, confirm or delete are never put into such a row."""
+    return 2<=len(keys)<=30 and all(k in ("left","right","up","down","home","end","pageup","pagedown","tab") for k in keys)
 
 def input_surface(a,req):
     if a.get("visual_ref") and a["visual_ref"] not in (req.get("_visual_targets") or {}) and a.get("frame") in (req.get("_surface_observations") or {}) and (
@@ -9312,10 +9321,20 @@ def physical_input(a,req):
             codes.update({"f"+str(i):111+i for i in range(1,25)})
             keys=[codes[k.lower()] for k in a["keys"]]
             guard_implicit_close(binding,req,keys=a["keys"])
-            if not 1<=len(keys)<=4 or any(k not in (16,17,18,91) for k in keys[:-1]) or keys[-1] in (16,17,18,91) or len(set(keys))!=len(keys):raise ValueError("Chord")
-            events=[key(v) for v in keys]+[key(v,True) for v in reversed(keys)]
-            focus_probe(focused_id)
-            send(events)
+            steps=key_steps(a["keys"])
+            if not steps and not 1<=len(keys)<=4 or not steps and (any(k not in (16,17,18,91) for k in keys[:-1]) or keys[-1] in (16,17,18,91) or len(set(keys))!=len(keys)):raise ValueError("Chord")
+            if steps:
+                guard()
+                for number,v in enumerate(keys):
+                    # Tab moves the focus itself, so only the window is checked again after the first key.
+                    if number:
+                        time.sleep(.06);validate_keyboard_focus(hwnd)
+                    else:focus_probe(focused_id)
+                    send([key(v),key(v,True)])
+            else:
+                events=[key(v) for v in keys]+[key(v,True) for v in reversed(keys)]
+                focus_probe(focused_id)
+                send(events)
     else:
         if op not in ("move","move_relative","hover","click","double","double_primary","right","middle","primary","secondary","press","drag","scroll","scroll_horizontal"):raise ValueError("Operation")
         swapped=bool(u.GetSystemMetrics(23))
@@ -10888,7 +10907,7 @@ def system_action(key,a,req=None):
         if ((req or {}).get("_close_sent") or {}).get(h)==binding:
             # A second request can take back the question that the first one brought up. Look first.
             raise NativeActionRejected("close_already_sent")
-        unasked_window_guard(req,binding[1][0],a["title"])
+        unasked_window_guard(req,binding[1][0],a["title"],h)
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         (req or {}).setdefault("_closed_titles",{})[h]=(binding[1][0],a["title"])
         record=((req or {}).get("_exit_windows") or {}).get(h)
@@ -17014,12 +17033,15 @@ def standard_menu_texts(hwnd):
     try:return {" > ".join([bar]+r["path"]) for bar in [b for b in read_closed_menu(hwnd,None) or [] if b][:4] for r in read_closed_menu(hwnd,bar,True) or []}
     except Exception:check_cancellation();return set()
 
-def unasked_window_guard(req,pid,title=None):
+def unasked_window_guard(req,pid,title=None,hwnd=0):
     """The window that the person named is closed. Another window of the same program, with a name of its own, stays open unless this is asked for again."""
     import win32gui,win32process
     goal=" ".join(str((req or {}).get("goal") or "").split()).casefold()
     names=[" ".join(t.split()).casefold() for h,(p,t) in ((req or {}).get("_closed_titles") or {}).items() if p==pid and not win32gui.IsWindow(h)]
-    names=[n for n in names if n and n in goal]
+    if title is not None and not win32gui.GetWindow(hwnd,4):
+        # The same holds before the named window is closed, and when its closing was finished through its own question. A dialog belongs to its window and is not meant here.
+        names+=[" ".join(str(r.get("title") or "").split()).casefold() for r in ((req or {}).get("_observed_windows") or {}).values() if r.get("binding") and r["binding"][1][0]==pid and r["binding"][0]!=hwnd]
+    names=[n for n in dict.fromkeys(names) if len(n)>3 and n in goal]
     if not names or req.get("_unasked_window_told")==pid:return
     if title is None:
         # Ending the program closes all of its windows.
@@ -17292,6 +17314,13 @@ def settled_target(args,req):
     """A window named by its number or program, when this task already saw exactly one such window, becomes the reference for it.
     The tools still check the identity of that window."""
     said=args.get("target")
+    if isinstance(said,str) and said.startswith("{") and len(said)<300:
+        # The handle and process of a listed window, instead of its reference. Both have to belong together now.
+        try:
+            import win32process
+            named=json.loads(said);handle=named.get("handle",named.get("hwnd",named.get("window_handle")))
+            if type(handle) is int and win32process.GetWindowThreadProcessId(handle)[1]==named.get("pid"):said=str(handle)
+        except Exception:check_cancellation()
     if isinstance(said,str) and said.startswith("window:") and said[7:].isdigit() and len(said)<20:said=said[7:]
     if not isinstance(said,str) or not said or said.startswith("window:") or said=="foreground":return args
     found={}
@@ -19068,7 +19097,12 @@ def model_profile(model):
     try:
         rows=json.loads((Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"model-profiles.json").read_text(encoding="utf-8"))
         row=rows.get(model) if isinstance(rows,dict) else None
-    except (OSError,ValueError):return {}
+    except (OSError,ValueError):row=None
+    try:
+        # The examination tries other settings for one task. They end by themselves, also when the examination was interrupted.
+        trial=json.loads((Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"exam-trial.json").read_text(encoding="utf-8"))
+        if trial.get("model")==model and time.time()<trial.get("until",0)<time.time()+900:row=trial
+    except (OSError,ValueError,AttributeError,TypeError):pass
     if not isinstance(row,dict):return {}
     out={}
     if row.get("effort") in ("none","low","medium","high"):out["effort"]=row["effort"]
@@ -19334,6 +19368,8 @@ def cloud(req,messages,emit=None):
         result=next(p["text"] for p in obj["content"] if p["type"]=="text")
     else:
         result=obj["choices"][0]["message"]["content"]
+        # Some models end a turn without any text. That is an empty answer, which the caller lets the model correct, and no failure of the last action.
+        if not isinstance(result,str):diagnostic("model_empty_answer");result=""
     if emit or (provider==5 and req.get("mode")=="chat"):
         return result.strip()
     return result.strip().removeprefix("```json").removesuffix("```").strip()
