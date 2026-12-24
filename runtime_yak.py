@@ -18955,7 +18955,13 @@ def cloud(req,messages,emit=None):
             return obj,False
     from urllib.error import HTTPError
     try:
-        obj,streamed=fetch()
+        try:obj,streamed=fetch()
+        except ModelOutputTruncated:
+            # The model used up its whole allowance on thinking. A cut answer is never carried out, so asking once more with more room repeats nothing.
+            if provider!=3 or brain_mode() or body.get("max_tokens")!=2048:raise
+            check_cancellation();body["max_tokens"]=4096
+            diagnostic("model_output_retried")
+            obj,streamed=fetch()
         if provider==3 and not brain_mode() and streamed and isinstance(obj,str) and not obj.strip():
             # Nothing arrived, so nothing was decided or done. Ask once more, elsewhere, instead of treating silence as a wrong answer.
             check_cancellation()

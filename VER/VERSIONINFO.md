@@ -2576,3 +2576,15 @@ Files: worker.py.
 - When a menu command made new texts appear and opened no window, one short question decides whether that effect already is the entire request. If so, the task ends with that answer. If anything is missing or unclear, the task goes on as before.
 
 Physical verification on alpha.318, normal mode, requests sent directly: 12 of 12 passed (Audacity, Paint, Calculator). After the menu command the track task ended 1.6 s after its effect was read; on alpha.317 it went on for 40 s and was blocked. The whole track task took 34.5 s, most of it for closing the welcome window first. Line 24.3 s, closing Paint without saving 13.5 s. Brain mode: one request of three parts (skip a message, close the next window, add a track) was completed with the outside agent choosing the steps; the first press was refused because another window was in front, and the repeated press worked. No real API key was found in the files of the bridge. Not tested on this version: quiet mode, and a menu command that is only a part of a longer request.
+
+## Alpha.319 Requested amounts, searches that name the task, and one more try for a cut answer
+
+Evidence from the use of alpha.318 with another model: two tracks were requested, one was added, and the protection against an accidental repetition (alpha.314) refused the second. A request to learn "how to do this" searched for exactly those words. Two answers were cut because the model had used its whole output allowance for thinking, and the task ended.
+
+Files: worker.py, runtime_yak.py.
+
+- When several were asked for, the same menu command is carried out the remaining number of times, each time only after its effect was seen. An unasked repetition is still refused.
+- A search query names the real task and program instead of words such as "this".
+- An answer that was cut by the output limit is asked for once more with twice the room. Nothing of a cut answer is carried out.
+
+Physical verification pending.
