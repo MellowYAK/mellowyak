@@ -1640,4 +1640,17 @@ Files: Calibration.cs (was ClickLab.cs), Extras.cs, build.cmd, tools/YakCompiler
 - A chain of named presses may have 20 names instead of 6.
 - The Stop button is shown only while a test runs.
 
+Physical verification on alpha.327, normal mode, on the practice page: calculation with the keys passed in 75.1 s, but Yak first pressed 7 instead of 1; second key mode 6.9 s; one row from the menu 18.2 s; ten rows from the submenu 28.2 s; name written and saved 34.8 s; line drawn 38.2 s. Failed: choosing row 40 of a long list (110 s without a result, and ten rows were added that nobody asked for) and scrolling the list (the action was refused because of its distance). 6 of 8.
+
+## Alpha.328 Find names in long lists and among many controls
+
+Causes found with the practice page of alpha.327. All corrections hold for every program.
+
+Files: runtime_yak.py.
+
+- Search by name: an exact name comes first, controls before plain texts, and the text inside a button is not listed again. Before, the page of 20 results could miss a button, and another one was pressed.
+- A long list creates only the rows near its visible part. A row that is not there is now asked for by its full name through the accessibility interface of the list and moved into view.
+- A scroll distance above the limit is carried out up to the limit instead of refused.
+- An open window whose name has several words is recognised when the request names it. The search for a program looks at open windows before it searches the disk (13 to 17 s before).
+
 Physical verification pending.

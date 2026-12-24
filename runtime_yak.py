@@ -1705,6 +1705,22 @@ def interface_text(data,limit=900):
         lines.append(line);size+=len(line)
     return lines
 
+def open_windows_named(name,req):
+    """Open windows whose title or program file is exactly this name. Much faster than looking for a file on the disk."""
+    import win32gui,win32process,psutil
+    wanted=str(name).strip().casefold().removesuffix(".exe");found=[]
+    def each(hwnd,_):
+        try:
+            title=win32gui.GetWindowText(hwnd).strip()
+            if not title or win32gui.GetWindow(hwnd,4) or not (win32gui.IsIconic(hwnd) or window_visible_on_desktop(hwnd)):return True
+            pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+            if pid!=(req or {}).get("host") and wanted in (title.casefold(),psutil.Process(pid).name().rsplit(".",1)[0].casefold()):
+                found.append(dict(handle=hwnd,pid=pid,title=title[:200]))
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(each,None)
+    return found[:5]
+
 def named_open_window(req):
     """The one open window of the program that the request names. None when no open program is named, or when more than one window fits."""
     import re,win32gui,win32process,psutil
@@ -1715,8 +1731,11 @@ def named_open_window(req):
         for alias,name in table["apps"].items():
             alias=alias.casefold()
             if any(w==alias or w[:1] in "בלהמ" and w[1:]==alias for w in said):names.add(name.casefold())
-    if not names:return None
-    fits=[];stems={}
+    fits=[];stems={};sentence=" "+" ".join(said)+" "
+    def spoken(title):
+        # A name of several words, such as that of a small tool, has to be said as a whole.
+        parts=re.findall(r"[^\W_]+",title)
+        return len(parts)>1 and len(title)>=8 and " "+" ".join(parts)+" " in sentence
     def each(hwnd,_):
         try:
             title=win32gui.GetWindowText(hwnd).strip()
@@ -1725,7 +1744,7 @@ def named_open_window(req):
             if pid not in stems:stems[pid]=psutil.Process(pid).name().rsplit(".",1)[0].casefold()
             if stems[pid] in ("explorer","heyyak") or pid==req.get("host"):return True
             shown=re.split(r" [-\u2013\u2014] ",title.casefold())[-1].strip("\u200e\u200f\u202a\u202b\u202c")
-            if stems[pid] in names or shown in names:fits.append(hwnd)
+            if stems[pid] in names or shown in names or spoken(shown):fits.append(hwnd)
         except Exception:pass
         return True
     win32gui.EnumWindows(each,None)
@@ -8171,6 +8190,30 @@ def field_state(item,role):
         except Exception:pass
     return host.read_control(item,2001)
 
+def bring_list_rows(lists,names):
+    """Ask long lists for rows by their full names. A row that exists is created and moved into view, so that it can be used like any other. How many were found."""
+    from pywinauto.uia_defines import IUIA
+    api=IUIA().UIA_dll;found=0
+    for item in lists:
+        try:
+            pattern=item.element_info.element.GetCurrentPattern(10019)
+            if not pattern:continue
+            box=pattern.QueryInterface(api.IUIAutomationItemContainerPattern)
+        except Exception:continue
+        for name in names:
+            check_cancellation()
+            try:
+                row=box.FindItemByProperty(None,30005,name)
+                if not row:continue
+                made=row.GetCurrentPattern(10020)
+                if made:made.QueryInterface(api.IUIAutomationVirtualizedItemPattern).Realize()
+                into=row.GetCurrentPattern(10017)
+                if into:into.QueryInterface(api.IUIAutomationScrollItemPattern).ScrollIntoView()
+                found+=1
+            except Exception as exc:diagnostic("list_row_unavailable",type=type(exc).__name__)
+    if found:time.sleep(.15);diagnostic("list_rows_brought",count=found)
+    return found
+
 def texts_after(hwnd,labels):
     """Texts of a window that were not there before a press, such as the result on a display."""
     import win32gui
@@ -8767,6 +8810,8 @@ def prepare_surface_arguments(a):
             for k in ("x","y","end_x","end_y"):a.pop(k,None)
     if "points" in a and (op!="drag" or any(k in a for k in ("x","y","end_x","end_y"))):
         raise NativeActionRejected("operation_unavailable")
+    # A longer way than one call allows is begun, not refused. The result shows how far it went.
+    if op in ("scroll","scroll_horizontal") and type(a.get("ticks")) is int and abs(a["ticks"])>10:a=dict(a,ticks=10 if a["ticks"]>0 else -10)
     if op in ("scroll","scroll_horizontal") and (type(a.get("ticks")) is not int or not 0<abs(a["ticks"])<=10):
         raise NativeActionRejected("operation_unavailable")
     if op=="text":
@@ -11877,10 +11922,25 @@ def ui_action(key,a,req):
                 more,below=inspect(further=True);have={row["ref"] for row in shown}
                 below=[row for row in below if row["ref"] not in have and any(named(row,w) for w in missing)]
                 if below:valid={**more,**valid};shown+=below;further=True
+            # A long list creates only the rows near its visible part. The list itself can still find a row by its full name.
+            asked=[w.strip() for w in a["query"].split("|") if w.strip()]
+            absent=[w for w in asked if not any(" ".join(str(row.get("label") or "").split()).casefold()==w.casefold() for row in [*rows,*shown])]
+            if absent and bring_list_rows([valid[row["ref"]][0] for row in rows if row["role"] in ("List","DataGrid","Table","Tree") and row["ref"] in valid][:4],absent[:10]):
+                valid,rows=inspect(valid[a["scope"]][::-1] if a.get("scope") and a["scope"] in valid else None)
+                snapshot=rows;state=state_digest(rows);shown=[row for row in rows if any(named(row,w) for w in words)]
             if len(words)>1:
                 # A name that fits few controls says more than one that fits many, so its controls come first.
                 hits={w:sum(named(row,w) for row in shown) for w in words}
                 shown.sort(key=lambda row:min(hits[w] for w in words if named(row,w)))
+            # The words on a button are often listed once more as a text of their own. That copy would push other names off the page.
+            plain=lambda row:" ".join(str(row.get("label") or "").split()).casefold()
+            solid=[(plain(row),row["bounds_screen"]) for row in shown if row.get("actions") and row.get("bounds_screen")]
+            def copy(row):
+                b=row.get("bounds_screen")
+                return row["role"]=="Text" and not row.get("actions") and bool(b) and any(t==plain(row) and o[0]<=b[0] and o[1]<=b[1] and b[2]<=o[2] and b[3]<=o[3] for t,o in solid)
+            shown=[row for row in shown if not copy(row)]
+            # The very name comes before names that only contain it, and what can be used before what can only be read.
+            shown.sort(key=lambda row:(plain(row) not in words,not row.get("actions")))
             rows=shown
         else:
             rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
@@ -13498,6 +13558,9 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             if close and closeness==1:candidates.extend(close)
         # Portable executables are not registered anywhere; locate one by name on disk. That takes long, so not when a shortcut has nearly this name.
         if not candidates and not (close and closeness>=.9):
+            windows=open_windows_named(a["name"],req)
+            if windows:return dict(status="already_open",requested_name=a["name"],windows=windows,candidates=[],
+                instruction="No installed program has this name, but a window with exactly this name is open now. Use window_focus with its handle, pid and title and go on there.")
             try:portable=portable_apps(a["name"])
             except Exception as exc:
                 diagnostic("native_failure",tool="yak.app_find",stage="filesystem_discovery",category="native_error",type=type(exc).__name__)
