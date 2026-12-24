@@ -5,7 +5,7 @@ exam.py [--areas a,b] [--only task,task] [--language 0|1] [--requests file.json]
 One JSON line for each task on stdout. "stop" on stdin ends the examination. The pointer is only moved by Yak itself."""
 import argparse,ctypes,datetime,glob,json,os,re,subprocess,sys,threading,time
 from pathlib import Path
-SUITE="4"
+SUITE="5"
 HERE=Path(__file__).resolve().parent
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak";LOGS=HOME/"Logs"
 TEXT={}
@@ -138,6 +138,14 @@ class Places:
                 subprocess.Popen([str(HERE/"YakCalibration.exe")],cwd=str(HERE));wait(lambda:own("clicks.title"),15);time.sleep(.6)
             self.main=element(own("clicks.title")[0])
         self.tab("clicks.tab_practice")
+    def start_over(self):
+        """What an earlier task or an earlier model left behind must not do a part of this one."""
+        import win32gui
+        next(b for b in self.main.descendants(control_type="Button") if b.window_text()==L("practice.start_over")).iface_invoke.Invoke()
+        for handle in self.page():win32gui.PostMessage(handle,16,0,0)
+        titles={L(k) for k in ("studio.title","paint.title","game.title","pfiles.title","command.title","layers.title","maze.title","vision.title","reflex.title","document.title")}
+        if not wait(lambda:not windows(lambda t:t in titles,"yakcalibration.exe") and not self.page(),6):raise Busy("a practice window stays open")
+        time.sleep(.3)
     def tab(self,key):
         # The simple view shows only the guide. Its hidden pages can still be found, but Yak has to meet them the way a person does.
         view=next(b for b in self.main.descendants(control_type="Button") if b.element_info.automation_id=="AdvancedTools")
@@ -441,8 +449,9 @@ def wasted(events):
     return out
 
 def run(yak,task,limit,texts,earlier):
-    P.ready();P.surprise(False)
+    P.ready()
     try:
+        P.start_over()
         if task.prepare:task.prepare()
     except Busy as exc:return dict(task=task.name,area=task.area,passed=False,cause="environment",seen=str(exc),seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
     if not yak.open() or not wait(lambda:yak.idle() and yak.empty(),20):

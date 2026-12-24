@@ -1912,4 +1912,16 @@ Files: runtime_yak.py, worker.py.
 Results on alpha.345, normal mode, qwen/qwen4-35b-a3b: passed track (15 s); not passed file_note (32 s, ended with a report on the way after the file was made) and file_move (46 s, the two menu faults above).
 
 Next action: the same three tasks again, tuning, comparison of models.
+Physical verification on alpha.346: see the results under Alpha.347.
+
+## Alpha.347 Every practice task starts clean
+
+Files: Calibration.cs, exam.py, languages.txt.
+
+- Every practice task starts from the same clean state: a Start over button puts the practice page back as it was, closes the practice programs, and the page in the browser is opened anew. The examination presses it before each task.
+- The suite of tasks is number 5 now. Results of suite 4 are no longer counted, because from the second task on the same window they could be wrong.
+
+Results on alpha.346, normal mode: passed file_note (70 s), file_move (47 s), track (10 s), layer_move (69 s) with qwen/qwen4-35b-a3b. The comparison of seven models (0.31 dollars) is NOT valid: the windows kept what the first model had done, so later models rightly said that row 40 was already chosen and the blue rectangle already drawn, and were marked as failed; the task about removing a track found no track any more. Only tasks that change nothing (see_text, table) are unaffected. A fault of the examination, not of the models.
+
+Next action: the comparison again, tuning, a model of this computer.
 Physical verification pending.

@@ -1216,6 +1216,7 @@ web.done|Done|Готово
 clicks.tab_exam|Examination|Проверка модели
 practice.open_paint|Open practice paint|Открыть учебный рисунок
 practice.open_game|Open practice game|Открыть учебную игру
+practice.start_over|Start over|Начать сначала
 practice.surprise|Unexpected windows|Неожиданные окна
 surprise.title|What is new|Что нового
 surprise.text|This message appears without being asked for. Close it to continue.|Это сообщение появляется без запроса. Закройте его, чтобы продолжить.

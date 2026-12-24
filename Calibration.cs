@@ -90,7 +90,7 @@ sealed partial class Calibration {
         var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=WithStrip(tabs);StopKey(win);
         wizardTab=new TabItem {Header=L("clicks.tab_wizard"),Padding=new Thickness(14,6,14,6),Content=Wizard(win)};tabs.Items.Add(wizardTab);
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
-        tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
+        practiceTab=new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()};tabs.Items.Add(practiceTab);
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_studio"),Padding=new Thickness(14,6,14,6),Content=Studio(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()});
@@ -320,6 +320,13 @@ sealed partial class Calibration {
     }
     PracticePage web;readonly Dictionary<string,System.Windows.Forms.Form> places=new Dictionary<string,System.Windows.Forms.Form>();
     // Each program runs on a thread of its own, as programs do. A question in it does not stop the calibration.
+    TabItem practiceTab;
+    // Everything on the practice page as it was at first. What one task leaves behind would do a part of the next one.
+    void StartOver(){
+        System.Windows.Forms.Form[] open;lock(places)open=places.Values.ToArray();
+        foreach(var form in open)try{form.BeginInvoke(new Action(System.Windows.Forms.Application.ExitThread));}catch(InvalidOperationException){}
+        Surprise.On=false;practiceTab.Content=Practice();
+    }
     void OpenPlace(string name,Func<System.Windows.Forms.Form> make){
         System.Windows.Forms.Form open;lock(places)places.TryGetValue(name,out open);
         if(open!=null){try{open.BeginInvoke(new Action(delegate {open.WindowState=System.Windows.Forms.FormWindowState.Normal;open.Activate();}));}catch(InvalidOperationException){}return;}
@@ -564,8 +571,9 @@ sealed partial class Calibration {
     // Ordinary controls for whole tasks: a keypad with a display, a menu, a long list, a field and a place to draw.
     FrameworkElement Practice(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("practice.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
-        try{web=new PracticePage(L,Note);}catch(System.Net.Sockets.SocketException ex){Note("error",ex.GetType().Name);}
+        if(web==null)try{web=new PracticePage(L,Note);}catch(System.Net.Sockets.SocketException ex){Note("error",ex.GetType().Name);}
         var more_places=new WrapPanel();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_files"),delegate {OpenPlace("files",delegate {return new PracticeFiles(L,Note);});});Add(more_places,L("practice.open_document"),delegate {OpenPlace("document",delegate {return new PracticeDocument(L,Note);});});Add(more_places,L("practice.open_layers"),delegate {OpenPlace("layers",delegate {return new PracticeLayers(L,Note);});});Add(more_places,L("practice.open_reflex"),delegate {OpenPlace("reflex",delegate {return new PracticeReflex(L,Note);});});Add(more_places,L("practice.open_vision"),delegate {OpenPlace("vision",delegate {return new PracticeVision(L,Note);});});Add(more_places,L("practice.open_maze"),delegate {OpenPlace("maze",delegate {return new PracticeMaze(L,Note);});});Add(more_places,L("practice.open_command"),delegate {OpenPlace("command",delegate {return new PracticeCommand(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
+        Add(more_places,L("practice.start_over"),StartOver);
         foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
         var surprise=new CheckBox {Content=L("practice.surprise"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,4)};surprise.Checked+=delegate {Surprise.On=true;};surprise.Unchecked+=delegate {Surprise.On=false;};more_places.Children.Add(surprise);
         DockPanel.SetDock(more_places,Dock.Top);page.Children.Add(more_places);
