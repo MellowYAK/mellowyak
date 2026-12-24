@@ -1115,7 +1115,9 @@ def instant_view(hwnd,rect,req):
         import win32process
         own=win32process.GetWindowThreadProcessId(hwnd)[1]
         covered=[[box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]] for above,box in foreground_capture_regions(hwnd,rect,req)
-                 if win32process.GetWindowThreadProcessId(above)[1]!=own]
+                 if win32process.GetWindowThreadProcessId(above)[1]!=own
+                 # A see-through layer over the whole screen, such as a recorder, a colour filter or a pointer aid, hides nothing. Clicks pass through it as well.
+                 and win32gui.GetWindowLong(above,-20)&0x80020!=0x80020]
         picture.info["covered"]=covered
         for box in covered:draw.rectangle(box,fill=0)
     except Exception:pass
@@ -4296,7 +4298,7 @@ def uncover_field(item,binding,args,frame,req):
     try:
         from pywinauto import Desktop
         rect=item.rectangle();point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
-        if Desktop(backend="uia").from_point(*point).element_info.element.CurrentProcessId!=el.CurrentProcessId:return False
+        if item_at(point).element_info.element.CurrentProcessId!=el.CurrentProcessId:return False
         el.SetFocus();until=time.monotonic()+1;clear=False
         while not clear and time.monotonic()<until:
             check_cancellation();time.sleep(.1)
@@ -4381,7 +4383,7 @@ def prepare_control_operation(args,req):
         guard_implicit_close(scope,req,point=point)
         if not point_hits_control(el,point) and not uncover_field(item,binding,args,frame,req):
             try:
-                above=Desktop(backend="uia").from_point(*point).element_info.element
+                above=item_at(point).element_info.element
                 cover=dict(cover_type=above.CurrentControlType,same_process=above.CurrentProcessId==el.CurrentProcessId,own=above.CurrentProcessId==req.get("host"))
             except Exception:cover={}
             diagnostic("control_point_covered",role=row.get("role"),**cover)
@@ -7311,7 +7313,7 @@ def desktop_observe(a,req):
         host.check_identity(selected[4])
         l,t,r,b=win32gui.GetWindowRect(hwnd)
         monitors=[m for m in monitors if m[0]<r and m[2]>l and m[1]<b and m[3]>t]
-    item=Desktop(backend="uia").from_point(*point)
+    item=item_at(point)
     element=item.element_info.element
     if element.CurrentIsPassword or element.CurrentIsOffscreen or not element.CurrentIsEnabled:raise ValueError("Control unavailable")
     rid=tuple(element.GetRuntimeId())
@@ -7415,7 +7417,7 @@ def desktop_snapshot(a,req):
                     item,_,_,rid=refs[ref]
                     rect=item.rectangle()
                     point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
-                    hit=Desktop(backend="uia").from_point(*point)
+                    hit=item_at(point)
                     el=hit.element_info.element
                     if (meta["enabled"] and not el.CurrentIsPassword and not el.CurrentIsOffscreen and el.CurrentIsEnabled and tuple(el.GetRuntimeId())==rid and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==hwnd):
                         token=uuid.uuid4().hex
@@ -7596,7 +7598,7 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     host.session_gate()
     host.check_identity(target["binding"])
     if win32api.GetCursorPos()!=point or win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=target["binding"][0]:raise InterruptedError("Desktop target changed")
-    item=Desktop(backend="uia").from_point(*point)
+    item=item_at(point)
     el=item.element_info.element
     rect=item.rectangle()
     if tuple(el.GetRuntimeId())!=target["rid"] or [rect.left,rect.top,rect.right,rect.bottom]!=target["bounds"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
@@ -7642,12 +7644,23 @@ def click_through_above(first,element,point):
         return bool(own) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==own
     except Exception:return False
 
+def item_at(point):
+    """The control at a place on the screen. A window that is just appearing or leaving there can make Windows refuse the question for a moment."""
+    from pywinauto import Desktop
+    from comtypes import COMError
+    until=time.monotonic()+.5
+    while True:
+        try:return Desktop(backend="uia").from_point(*point)
+        except COMError:
+            if time.monotonic()>=until:raise
+            check_cancellation();time.sleep(.08)
+
 def point_hits_control(element,point):
     """Whether the control is what a click at this point reaches.
 
     Some programs answer a point with another object for the same control, so one with the same type, name,
     place and process also counts. Classic menus may answer with their menu bar. Anything else covers the control."""
-    from pywinauto import Desktop
+    from comtypes import COMError
     from pywinauto.uia_defines import IUIA
     walker=IUIA().iuia.ControlViewWalker
     expected=tuple(element.GetRuntimeId())
@@ -7656,7 +7669,15 @@ def point_hits_control(element,point):
         return (e.CurrentControlType,e.CurrentName,e.CurrentProcessId,r.left,r.top,r.right,r.bottom)
     menu=element.CurrentControlType==50011 # MenuItem
     wanted=look(element)
-    first=hit=Desktop(backend="uia").from_point(*point).element_info.element
+    try:first=hit=item_at(point).element_info.element
+    except COMError:
+        # Accessibility gives no answer for this place at all. Windows still says which window a click reaches.
+        import win32gui
+        diagnostic("point_not_readable");e=element
+        for _ in range(12):
+            if not e or e.CurrentNativeWindowHandle:break
+            e=walker.GetParentElement(e)
+        return bool(e) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==win32gui.GetAncestor(e.CurrentNativeWindowHandle,2)
     for _ in range(8):
         if not hit:break
         if tuple(hit.GetRuntimeId())==expected or look(hit)==wanted:return True
@@ -10624,7 +10645,7 @@ def hybrid_control_grounding(req,args,row,item,scope_binding,receipt=None):
         foreground=win32gui.GetForegroundWindow()
         if foreground!=scope_binding[0] and scope_binding[0] not in {row[0] for row in host.window_owner_chain(scope_binding)}:
             return None
-        hit=Desktop(backend="uia").from_point(*point).element_info.element
+        hit=item_at(point).element_info.element
         expected=tuple(el.GetRuntimeId())
         walker=IUIA().iuia.ControlViewWalker
         matched=False
@@ -10697,7 +10718,7 @@ def hybrid_revalidate_physical(req,grounding):
         guard_implicit_close(binding,req,point=point,row=grounding.get("row"))
         from pywinauto import Desktop
         from pywinauto.uia_defines import IUIA
-        hit=Desktop(backend="uia").from_point(*point).element_info.element
+        hit=item_at(point).element_info.element
         walker=IUIA().iuia.ControlViewWalker
         current=hit
         matched=False
@@ -10854,7 +10875,7 @@ def control_action_physical_fallback(req,args,row,item,scope_binding,receipt=Non
         rect=item.rectangle()
         if rect.width()<1 or rect.height()<1:return None
         center=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
-        hit=Desktop(backend="uia").from_point(*center)
+        hit=item_at(center)
         from pywinauto.uia_defines import IUIA
         target_id=tuple(el.GetRuntimeId())
         walker=IUIA().iuia.ControlViewWalker
@@ -11845,6 +11866,9 @@ def shortcut_apps(name):
     def norm(value):return re.sub(r"[\W_]+","",str(value)).casefold()
     wanted=norm(name)
     if len(wanted)<2:return [],0
+    # A program name in Latin letters inside a sentence in another script stands for itself.
+    latin=re.findall(r"[a-z0-9]+",str(name).casefold()) if re.search(r"[^\W\d_a-zA-Z]",str(name)) else []
+    words=set(latin if len("".join(latin))>=4 else re.findall(r"\w+",str(name).casefold()))
     shell=win32com.client.Dispatch("WScript.Shell");links=[]
     for special in ("Desktop","AllUsersDesktop","Programs","AllUsersPrograms"):
         root=Path(shell.SpecialFolders(special))
@@ -11855,6 +11879,8 @@ def shortcut_apps(name):
         if own==wanted:return 1
         if len(wanted)<4 or len(own)<4:return 0
         if len(own)==len(wanted) and wanted in own+own:return .95
+        # The whole name as separate words of a longer one. That is close enough to spare the slow search of the disks.
+        if len("".join(words))>=4 and words<=set(re.findall(r"\w+",stem.casefold())):return .9
         value=difflib.SequenceMatcher(None,wanted,own).ratio()
         return max(value if value>=.8 else 0,.8 if wanted in own else 0)
     ranked=sorted(((score(link.stem),desktop,link) for link,desktop in links),key=lambda r:(r[0],r[1]),reverse=True)
@@ -11867,7 +11893,7 @@ def shortcut_apps(name):
             shortcut=shell.CreateShortcut(str(link));target=shortcut.TargetPath
             path=native_path(Path(target)) if target else None
             if not path or path.suffix.lower()!=".exe" or not path.is_file():continue
-            row=dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=link.stem,
+            row=dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=link.stem,found_on="Desktop" if desktop else "Start Menu",
                      match_evidence=("desktop_shortcut" if desktop else "start_menu_shortcut") if value==1 else "similar_name")
             # What the shortcut passes on belongs to it, so the shortcut itself is started.
             if shortcut.Arguments:row.update(shortcut=str(link),shortcut_sha256=file_digest(link))

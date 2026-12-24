@@ -813,7 +813,7 @@ def physical(target,window,op,text,validate,before):
     if target.rectangle()!=rect or validate()!=before:
         raise ValueError()
     from pywinauto import Desktop
-    hit=Desktop(backend="uia").from_point(*end)
+    hit=rt.item_at(end)
     automation=IUIA().iuia
     for _ in range(6):
         if automation.CompareElements(hit.element_info.element,target.element_info.element):

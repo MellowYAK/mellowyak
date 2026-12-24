@@ -1268,3 +1268,15 @@ Files: runtime_yak.py, worker.py, Chat.cs, Companion.cs, languages.txt.
 - While typing, the pointer moves to the field that has the keyboard focus. It does not press anything, and quiet mode does not move it.
 
 Limits: in quiet mode the window of a command line program is not linked to its opening when another program shows it. Only build and language checks were run. Physical verification pending.
+
+## Alpha.298 refused place lookups, close shortcut names and see-through layers
+
+Evidence: physical run of alpha.297. A list item in File Explorer could not be opened because Windows refused the accessibility question for its place. A program name inside a Hebrew sentence cost a 12 second disk search. A key press that did work was reported as having no visible effect.
+
+Files: runtime_yak.py, worker.py.
+
+- Every question which control lies at a place is repeated for up to half a second when Windows refuses it. Before a control action, a place that stays unreadable is decided by the window that Windows gives a click there.
+- A see-through, click-through layer of another program over the screen is no longer treated as covering the window when the effect of an action is measured.
+- A shortcut that contains all words of the requested name is found without searching the disks. Latin words inside a name in another script are used on their own. Each found shortcut says whether it lies on the desktop or in the Start Menu.
+
+Physical verification pending.
