@@ -2500,3 +2500,13 @@ Files: runtime_yak.py, worker.py.
 - In quiet mode the model receives no places on the screen, since nothing is clicked there by its place. The whole list fits instead.
 
 Physical verification pending.
+
+## Alpha.312 Press what is written on it
+
+Evidence from the check of alpha.311: with the names that are visible in the open window the model asked for a whole way in its very first call, a press on one name and then on the next. Yak refused, because it accepted only internal references, and four more questions followed.
+
+Files: runtime_yak.py, worker.py.
+
+- A control may be named by exactly what is written on it. Yak looks it up in the window at that moment and goes on only if exactly one such control is there. After that all checks of an ordinary reference apply. This works for one control, for several in a row and for a whole way.
+
+Physical verification pending.

@@ -6063,7 +6063,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; the same ref may come several times. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -16907,6 +16907,42 @@ def settled_target(args,req):
     if len(found)!=1:return args
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
     return dict(args,target=next(iter(found.values())))
+
+def named_refs(args,req):
+    """A control may be named by exactly what is written on it, as the person sees it, instead of by its reference. Exactly one such control must be there now.
+    From here on it is an ordinary reference with all its checks."""
+    import re
+    target,known=args.get("target"),req.get("_uia_control_refs") or {}
+    many=[x for x in args.get("refs") or [] if isinstance(x,str)] if isinstance(args.get("refs"),list) else []
+    named=lambda x:isinstance(x,str) and 0<len(x.strip())<=80 and x not in known and not re.fullmatch(r"\W*[0-9a-f]{24}\W*",x)
+    plain=lambda x:" ".join(str(x or "").split("\t")[0].replace("&","").split()).casefold()
+    bare=lambda x:re.sub(r"^(?:message: )?(?:(?:button|checkbox|choice|link|item) )?","",x.strip())
+    wanted=list(dict.fromkeys(bare(x) for x in (args.get("ref"),*many) if named(x)))
+    if not wanted or len(wanted)>20 or any("|" in x for x in wanted) or not isinstance(target,str) or not target.startswith("window:"):return args
+    rows=[];offset=0
+    try:
+        for _ in range(4):
+            page=ui_action("control_list",dict(target=target,query="|".join(wanted),limit=20,offset=offset),req)
+            rows+=page["items"];offset=page.get("next_offset")
+            if not offset:break
+    except InterruptedError:raise
+    except Exception as exc:
+        check_cancellation();diagnostic("control_name_unread",type=type(exc).__name__);return args
+    found={}
+    for name in wanted:
+        fits=[r for r in rows if plain(r.get("label"))==plain(name) and [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+        if len(fits)!=1:diagnostic("control_name_unsettled",count=len(fits));return args
+        found[name]=fits[0]
+    ref=lambda x:found[bare(x)]["ref"] if named(x) else x
+    out={k:v for k,v in args.items() if k!="frame"};out.update(ref=ref(args.get("ref")))
+    if many:out["refs"]=[ref(x) for x in many]
+    row=found.get(bare(args["ref"])) if named(args.get("ref")) else None
+    if row and out.get("operation") in ("then","press","click","open"):
+        offered=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])]
+        order=("select","invoke") if row["role"] in ("RadioButton","TabItem","ListItem") else ("expand","invoke") if row["role"] in ("MenuItem","ComboBox","TreeItem") else ("invoke","toggle","select")
+        out["operation"]=next((op for op in order if op in offered),out["operation"])
+    diagnostic("control_named",count=len(found))
+    return out
 
 def settled_refs(args,req):
     """A reference written with a stray sign around it, such as /3dc0..., is the reference that was listed. Nothing is guessed: it must be known exactly."""

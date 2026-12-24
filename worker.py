@@ -4556,6 +4556,7 @@ def run_tools(req,choice):
             forced={}
             continue
         call=dict(name=name,arguments=detail["arguments"])
+        if name=="yak.control_action" and isinstance(call["arguments"],dict):call["arguments"]=rt.named_refs(call["arguments"],req)
         if name=="yak.window_present":
             req.setdefault("_presentation_observed_targets",{}).update(
                 (t,r.get("presentation_state")) for t,r in req.get("_observed_windows",{}).items() if r.get("presentation_state"))
