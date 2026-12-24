@@ -960,6 +960,9 @@ INSTANT_ADDRESS=(
     r"(?:открой|зайди на)(?P<same> в новой вкладке(?: в (?:том же|этом) окне)?)(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)(?P<app>)(?P<new>)",
     r"(?:открой|зайди на)(?: в (?!новом )(?P<app>[\w ]{2,20}?))?(?P<new> в новом окне)?(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)")
 
+# Files that a program shows. Anything that runs by itself is not among them.
+PLAIN_FILES=set(".txt .md .log .csv .json .xml .pdf .doc .docx .odt .rtf .xls .xlsx .ods .ppt .pptx .odp .jpg .jpeg .png .gif .bmp .webp .tif .tiff .heic .mp3 .wav .ogg .flac .m4a .mp4 .mkv .avi .mov .wmv .webm .zip .rar .7z .epub .srt".split())
+
 SETTINGS_WORDS=("settings","the settings","הגדרות","ההגדרות","настройки","параметры")
 
 def instant_parse(goal):
@@ -1018,6 +1021,9 @@ def instant_parse(goal):
           if found:
             folder=named_folder(found["name"]) if kind=="open" else None
             if folder:return dict(kind="folder",path=folder)
+            # A file name with its ending. Whether the folder on the screen holds it is checked before anything is done.
+            wanted=re.fullmatch(r"(?:(?:the )?file |ה?קובץ |файл )?[\"']?(?P<file>[^\\/:*?\"<>|]{1,120}\.(?P<ending>[A-Za-z0-9]{1,8}))[\"']?",found["name"].strip(),flags=re.I) if kind=="open" else None
+            if wanted and not wanted["ending"].isdigit():return dict(kind="file",name=wanted["file"])
             name=words["apps"].get(found["name"].casefold(),found["name"])
             # Without a program in use, "the settings" are those of Windows. Otherwise they may be the program's own.
             if name.casefold() in SETTINGS_WORDS:return dict(kind=kind,name="Settings",windows=True)
@@ -1096,6 +1102,40 @@ def instant_command(source,emit,read):
                 give_front_back(handle_before,req)
                 emit("answer",tr("instant.opened_quietly",plan["path"].name or str(plan["path"])));return True
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
+        if kind=="file":
+            used=program_in_use(req) or {};folder=used.get("folder")
+            # Programs and scripts are left to the usual way, where starting them is decided.
+            if not folder or Path(plan["name"]).suffix.casefold() not in PLAIN_FILES:return False
+            entries=[n for n in folder_entries(folder) if n.casefold()==plan["name"].casefold()]
+            if len(entries)!=1:return False
+            name=entries[0];stem=Path(name).stem;hwnd=used["window_handle"]
+            if sum(Path(n).stem.casefold()==stem.casefold() for n in folder_entries(folder))!=1:return False
+            target=bind_observation_window(host.window_identity(hwnd),req)
+            listed=call("control_list",target=target,query=stem);mark("look")
+            rows=[r for r in listed.get("items",[]) if r["role"]=="ListItem" and r["label"].casefold() in (name.casefold(),stem.casefold()) and "invoke" in r["actions"]]
+            if len(rows)!=1:return False
+            def titles():
+                shown={}
+                def collect(h,_):
+                    if window_visible_on_desktop(h):shown[h]=win32gui.GetWindowText(h)
+                    return True
+                win32gui.EnumWindows(collect,None);return shown
+            before=titles();sent=True # An archive may open in the file window itself, which then has its name.
+            call("control_action",target=target,ref=rows[0]["ref"],operation="invoke");mark("sent")
+            until=time.monotonic()+8;opened=None
+            while time.monotonic()<until and not opened:
+                check_cancellation()
+                fresh=[h for h,t in titles().items() if stem.casefold() in t.casefold() and before.get(h)!=t]
+                opened=fresh[0] if len(fresh)==1 else None
+                if not opened:time.sleep(.15)
+            mark("response");diagnostic("instant_command",kind=kind,verified=bool(opened),**times)
+            if not opened:
+                emit("answer",tr("instant.unchanged",source["goal"]));return True
+            req.pop("_window_noted",None);note_program(req,dict(result=json.dumps(dict(hwnd=opened))))
+            if not quiet_mode(req) and win32gui.GetForegroundWindow()!=opened:
+                try:present_user_window(opened,host.window_identity(opened))
+                except Exception:check_cancellation()
+            emit("answer",tr("instant.opened_quietly" if quiet_mode(req) or win32gui.GetForegroundWindow()!=opened else "instant.opened",win32gui.GetWindowText(opened)[:120]));return True
         if kind=="address":
             try:authorize_app_name(plan["app"],req);web_url(plan["url"]);browser=app_path(dict(name=plan["app"]))
             except (ValueError,PermissionError):return False
@@ -8939,6 +8979,7 @@ def extra_call(key,a,req):
                 record["control_refs"]={item["ref"] for item in controls}
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
                 if sum(c.get("role") in ("ListItem","TreeItem","DataItem") for c in controls)>1 and page.get("drag_hint"):result["drag_hint"]=page["drag_hint"]
+                if page.get("open_hint") and any(c.get("role")=="ListItem" for c in controls):result["open_hint"]=page["open_hint"]
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
                               controls_complete=False,control_window_target=result["target"])
             except Exception as exc:
@@ -10806,7 +10847,8 @@ def ui_action(key,a,req):
                           "TabItem":["select","close"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
                 if role in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):actions=actions+["set"]
-                if role=="ListItem" and value=="":actions=["invoke"]
+                # An entry that can be selected may also open, like a file in a folder. Which of both it really offers is asked below.
+                if role=="ListItem":actions=["invoke"] if value=="" else ["select","invoke"]
                 if role=="Button" and meta.get("bounds_screen"):
                     b=meta["bounds_screen"]
                     if window_close_effect(binding,((b[0]+b[2])//2,(b[1]+b[3])//2)):
@@ -10927,7 +10969,7 @@ def ui_action(key,a,req):
             # Physical fallback is available for the role's advertised actions.
             candidates=set(row["actions"])
             row["actions"]=[op for op in supported if op in candidates]
-            row["unknown_actions"]=sorted(candidates-set(row["actions"]))
+            row["unknown_actions"]=sorted(candidates-set(row["actions"])-({"invoke"} if row["role"]=="ListItem" and "select" in row["actions"] else set()))
             if row["role"]=="ComboBox":row["_choices"]=list_choices(item)
             prior=(req.get("_physical_fallback_marks") or {}).get(row["ref"])
             if prior:row["_physical_fallback"]=dict(prior)
@@ -10942,6 +10984,8 @@ def ui_action(key,a,req):
             result["fields_hint"]="To fill in or choose several of these fields, make one control_action set call with all their refs in refs and their values, in the same order, in values."
         if sum(r["role"]=="Button" and "invoke" in r["actions"] for r in rows[start:end])>4:
             result["buttons_hint"]="To press several buttons of this window in an order that is already known, find them with one query, such as One|Two|Plus, and make one control_action invoke call with all their refs in refs, in that order."
+        if any(r["role"]=="ListItem" and {"select","invoke"}<=set(r["actions"]) for r in rows[start:end]):
+            result["open_hint"]="select only marks a ListItem. invoke opens it, as a double click would: use it to open a file or folder shown here, without clicking on the picture."
         if sum(r["role"] in ("ListItem","TreeItem","DataItem") for r in rows[start:end])>1:
             result["drag_hint"]="To drag one of these entries onto another, make one surface_input call with operation drag, item the ref of the entry to take and onto the ref of the entry to let it go on. Give no x, y or points: places read from the picture often miss."
         if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
@@ -11062,7 +11106,14 @@ def ui_action(key,a,req):
         order=list(a["refs"])
         if ref not in order:order.insert(0,ref)
         return press_buttons(req,binding,order)
-    if op=="invoke" and role in ("Button","Hyperlink","MenuItem","ListItem"):
+    if op=="invoke" and role=="ListItem" and type(row["value"]) is bool:
+        # One click would only mark this entry. Its own function opens it.
+        guard_implicit_close(binding,req,row=row)
+        try:opener=item.iface_invoke
+        except Exception as exc:raise NativeActionRejected("pattern_unavailable") from exc
+        host.check_identity(binding,allow_hidden=allow_hidden)
+        native_invocation("accessibility",opener.Invoke)
+    elif op=="invoke" and role in ("Button","Hyperlink","MenuItem","ListItem"):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
         guard_implicit_close(binding,req,point=point,row=row)

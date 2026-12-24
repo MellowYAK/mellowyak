@@ -2189,3 +2189,14 @@ Source base: alpha.285. File: runtime_yak.py.
 - In quiet mode a tab is closed by its own button through accessibility, without keys and without its window in front, and its absence is confirmed.
 
 Physical verification pending.
+
+## Alpha.287 opening the entries of a list
+
+Physical results of alpha.286. Quiet mode, pointer never moved, all five requests completed: a page opened in a new window in 2.8 s, two more in new tabs in 2.9 s and 2.4 s, two of three tabs closed in one action in 15.0 s and confirmed, and the window closed in 4.5 s. Normal mode: opening a file from a shown folder failed; double clicks were refused several times because the picture had changed, others missed, and the task ended after 61.1 s.
+
+Source base: alpha.286. File: runtime_yak.py.
+
+- An entry of a list that offers its own function to open is opened by it, in any program and in both modes, instead of a double click on the picture.
+- "Open <file name>" is carried out at once when the folder shown in this conversation holds exactly one such file of a kind that a program only shows. Programs and scripts still go the usual way.
+
+Physical verification pending.
