@@ -2123,3 +2123,16 @@ Source base: alpha.279. File: runtime_yak.py.
 - When only some of several searched names are visible, the others are also looked for further down.
 
 Physical verification pending.
+
+## Alpha.281 dragging, best matches first
+
+Physical results of alpha.280. Normal mode: a page opened in a new window in 2.8 s, scrolled in 4.6 s, closed in 4.5 s; a folder opened in 3.5 s; dragging a file onto a folder with the mouse failed after 9.8 s, because the picture of the dragged item was taken for a window in the way, and the file stayed where it was. Quiet mode, pointer never moved: the page opened in 2.8 s, three fields were filled in and saved in 20.9 s, the window closed in 22.6 s; Windows Settings opened in 4.0 s and closed in 2.4 s, but the resolution was not found among many matches and the task ended after 29.5 s.
+
+Source base: alpha.280. File: runtime_yak.py.
+
+- Dragging accepts the picture of the item that Windows shows under the pointer, and lets the target notice the item before it is let go. A drag that cannot be finished is called off with Escape, so nothing is dropped on the way.
+- A search with several names puts the controls of the rarer names first.
+- Closing a window by its exact title no longer depends on the words in it.
+- A terminal that is not there is reported without ending the task.
+
+Physical verification pending.

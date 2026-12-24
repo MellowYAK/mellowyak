@@ -1018,7 +1018,9 @@ def instant_parse(goal):
             name=words["apps"].get(found["name"].casefold(),found["name"])
             # Without a program in use, "the settings" are those of Windows. Otherwise they may be the program's own.
             if name.casefold() in SETTINGS_WORDS:return dict(kind=kind,name="Settings",windows=True)
-            if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name) or any(j in " "+name.casefold()+" " for j in words["joined"]):return None
+            if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name):return None
+            # Closing only ever goes to the one open window that has exactly this name, so its words need no guessing.
+            if kind=="open" and any(j in " "+name.casefold()+" " for j in words["joined"]):return None
             return dict(kind=kind,name=name)
     return None
 
@@ -8112,6 +8114,11 @@ def physical_input(a,req):
     op=a["operation"]
     u=ctypes.windll.user32
     mouse,key,send=native_input_executor()
+    dragging=False
+    def carried(window):
+        """The picture of the dragged item and its hint follow the pointer. They let the mouse through and cover nothing."""
+        try:return win32gui.GetClassName(window)=="SysDragImage" or win32gui.GetWindowLong(window,-20)&0x80020==0x80020
+        except Exception:return False
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
@@ -8123,7 +8130,8 @@ def physical_input(a,req):
         if any(l<=x<r and t<=y<b for l,t,r,b in info["capture"].get("masked_regions",[])):
             raise NativeExecutionError("frame_changed","input_prepare")
         hit=win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)
-        if hit!=hwnd:
+        # The whole way was checked before the button went down.
+        if hit!=hwnd and not (dragging and carried(hit)):
             observed=req.get("_surface_observations",{}).get(a.get("frame"),{})
             overlay=observed.get("owned_overlays",{}).get(hit)
             if not overlay:raise ValueError("Occluded point")
@@ -8280,11 +8288,20 @@ def physical_input(a,req):
             finally:send([mouse(up)])
         elif op=="drag":
             down,up,vk=buttons[drag_button]
-            send([mouse(down)])
+            send([mouse(down)]);dragging=True;arrived=False
             try:
+                time.sleep(.08) # Programs take up the item a moment after the press.
                 segment_ms=max(15,a.get("duration_ms",max(300,60*len(ends)))//len(ends))
                 for end in ends:move_to(end,segment_ms,vk)
-            finally:send([mouse(up)])
+                time.sleep(.15);guard(vk) # The place under the pointer must notice the item before it is let go.
+                arrived=True
+            except (ValueError,NativeExecutionError) as exc:
+                # Escape calls the drag off, so that nothing is dropped on the way.
+                send([key(27),key(27,True)]);diagnostic("drag_called_off",type=type(exc).__name__)
+                raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
+            finally:
+                if not arrived and sys.exc_info()[0] is not None and issubclass(sys.exc_info()[0],InterruptedError):send([key(27),key(27,True)])
+                send([mouse(up)]);dragging=False
         elif op in ("scroll","scroll_horizontal"):
             for n in range(abs(a["ticks"])):
                 guard()
@@ -10783,6 +10800,10 @@ def ui_action(key,a,req):
                 more,below=inspect(further=True);have={row["ref"] for row in shown}
                 below=[row for row in below if row["ref"] not in have and any(named(row,w) for w in missing)]
                 if below:valid={**more,**valid};shown+=below;further=True
+            if len(words)>1:
+                # A name that fits few controls says more than one that fits many, so its controls come first.
+                hits={w:sum(named(row,w) for row in shown) for w in words}
+                shown.sort(key=lambda row:min(hits[w] for w in words if named(row,w)))
             rows=shown
         else:
             rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
@@ -13118,7 +13139,7 @@ def terminal_tool(req,name,args):
         terminal.write(command)
         return text_result(terminal.read())
     if terminal is None or args.get("session",terminal.id)!=terminal.id:
-        raise ValueError("Unknown terminal")
+        raise NotStarted("Unknown terminal")
     if name=="yak.terminal_read":
         return text_result(terminal.read(args.get("offset",0)))
     if name=="yak.terminal_write":
