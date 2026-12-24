@@ -474,7 +474,7 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
     operation=args.get("operation")
     input_operations=("text","keys","click","double","double_primary","right","middle","primary",
                       "secondary","hover","move","drag","minimize","maximize","restore","show")
-    control_operations=("invoke","fill","replace","append","select","close","toggle","expand","collapse","up","down")
+    control_operations=("invoke","fill","replace","append","select","close","toggle","expand","collapse","up","down","set")
     operation_present="operation" in args
     operation_category=("input" if operation in input_operations else
                         "control" if operation in control_operations else "unknown")
@@ -2924,7 +2924,7 @@ HISTORICAL_OBSERVATION_FIELDS={
         "process_state":"code","process_alive":"flag","process_verified":"flag","blocking_window":_HISTORICAL_BLOCKER,
         "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
     "yak.control_action":{
-        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
+        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["text"],"not_set":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL],
         "menu_name":"text","menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
     "yak.surface_input":{**_HISTORICAL_INPUT,"menu_name":"text","menu_entries":[{"label":"text"}],"menu_note":"excluded"},
@@ -5558,7 +5558,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query. Pages use next_offset; omitted controls are not evidence of absence.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -7381,7 +7381,147 @@ def control_capabilities(item,role):
             host.value_writer(item)
             supported.extend(("fill","replace","append"))
         except Exception:unknown.extend(("fill","replace","append"))
+    if role in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):
+        try:
+            if settable(item,role):supported.append("set")
+        except Exception:unknown.append("set")
     return supported,unknown
+
+def writable_range(item):
+    try:
+        pattern=item.iface_range_value
+        return None if pattern.CurrentIsReadOnly or pattern.CurrentMaximum<=pattern.CurrentMinimum else pattern
+    except Exception:return None
+
+def writable_value(item):
+    try:
+        pattern=item.iface_value
+        return None if pattern.CurrentIsReadOnly else pattern
+    except Exception:return None
+
+def settable(item,role):
+    """Whether this field can be given a value and read back through accessibility."""
+    if role=="CheckBox":return item.iface_toggle is not None
+    if role=="RadioButton":return item.iface_selection_item is not None
+    if role=="ComboBox":
+        if writable_value(item):return True
+        return item.iface_expand_collapse is not None
+    if role in ("Slider","Spinner"):return bool(writable_range(item) or writable_value(item))
+    import __main__ as host
+    return host.value_writer(item) is not None
+
+def choose_option(item,binding,wanted):
+    """Open the list of a ComboBox and select the one option with this name."""
+    from pywinauto.uia_defines import IUIA
+    uia=IUIA().iuia;box=item.element_info.element;pattern=item.iface_expand_collapse
+    native_invocation("accessibility",pattern.Expand)
+    try:
+        condition=uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50007),uia.CreatePropertyCondition(30002,box.CurrentProcessId))
+        until=time.monotonic()+1.5
+        while True:
+            check_cancellation();options=[]
+            # The list is a part of the box, or a window of its own that belongs to the same program.
+            for root in (box,uia.GetRootElement()):
+                found=root.FindAll(4,condition) if root is box else uia.ElementFromHandle(binding[0]).FindAll(4,condition)
+                options=[found.GetElement(i) for i in range(min(found.Length,600))]
+                options=[e for e in options if str(e.CurrentName).strip().casefold()==wanted.strip().casefold()]
+                if options:break
+            if options or time.monotonic()>=until:break
+            time.sleep(.1)
+        if len(options)!=1:return False
+        from comtypes.gen.UIAutomationClient import IUIAutomationSelectionItemPattern
+        native_invocation("accessibility",options[0].GetCurrentPattern(10010).QueryInterface(IUIAutomationSelectionItemPattern).Select)
+        return True
+    finally:
+        try:
+            if pattern.CurrentExpandCollapseState==1:native_invocation("accessibility",pattern.Collapse)
+        except Exception:pass
+
+def field_state(item,role):
+    """What a field holds now, for comparison with what it was given."""
+    import __main__ as host
+    if role=="CheckBox":return item.iface_toggle.CurrentToggleState
+    if role=="RadioButton":return int(bool(item.iface_selection_item.CurrentIsSelected))
+    if role in ("Slider","Spinner"):
+        pattern=writable_range(item)
+        if pattern:return pattern.CurrentValue
+    if role=="ComboBox":
+        try:
+            chosen=item.iface_selection.GetCurrentSelection()
+            if chosen.Length==1:return chosen.GetElement(0).CurrentName
+        except Exception:pass
+    return host.read_control(item,2001)
+
+def set_fields(req,binding,refs,values):
+    """Give the listed fields their values one after another without a model call, and read each one back. No button is pressed."""
+    import __main__ as host
+    if not isinstance(values,list) or len(refs)!=len(values) or not 1<=len(refs)<=30 or len(set(refs))!=len(refs):
+        raise NativeActionRejected("invalid_fields")
+    frame=(req.get("_surface_observations") or {});plan=[]
+    # Everything is checked before the first field is changed.
+    for ref,value in zip(refs,values):
+        record=(req.get("_uia_control_refs") or {}).get(ref)
+        if not record or record[2]!=binding:raise NativeActionRejected("identity_mismatch")
+        if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==binding for f in frame.values()):
+            raise NativeActionRejected("identity_mismatch")
+        item,_,_,row=record[:4];role=row["role"]
+        if role not in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):raise NativeActionRejected("operation_unavailable")
+        if item.element_info.element.CurrentIsPassword:raise PermissionError("Protected control")
+        if not isinstance(value,str) or len(value)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in value):raise NativeActionRejected("invalid_text")
+        if role in ("CheckBox","RadioButton"):
+            word=value.strip().casefold()
+            if word not in ("on","off","true","false","1","0","yes","no"):raise NativeActionRejected("invalid_fields")
+            value=int(word in ("on","true","1","yes"))
+            if role=="RadioButton" and not value:raise NativeActionRejected("invalid_fields")
+        elif role in ("Slider","Spinner") and writable_range(item):
+            try:value=float(value.replace(",","."))
+            except ValueError:raise NativeActionRejected("invalid_fields") from None
+            pattern=writable_range(item)
+            if not pattern.CurrentMinimum<=value<=pattern.CurrentMaximum:raise NativeActionRejected("value_out_of_range")
+        plan.append((item,role,str(row["label"])[:80],value,row.get("bounds_screen")))
+    def same(found,value):
+        if isinstance(value,float):return isinstance(found,(int,float)) and abs(found-value)<1e-6
+        if isinstance(value,int):return found==value
+        return isinstance(found,str) and found.replace("\r\n","\n").strip().casefold()==value.replace("\r\n","\n").strip().casefold()
+    done=[];missed=[];stopped=False
+    for item,role,label,value,box in plan:
+        if stopped:missed.append(label+": not reached");continue
+        check_cancellation()
+        try:
+            host.check_identity(binding,allow_hidden=quiet_mode(req))
+            if item.element_info.element.CurrentIsPassword or not item.element_info.element.CurrentIsEnabled:missed.append(label+": not available");continue
+            if same(field_state(item,role),value):done.append(label);continue
+            if box and not quiet_mode(req):
+                # The person sees which field is being filled in.
+                point=((box[0]+box[2])//2,(box[1]+box[3])//2)
+                glide_early(req,lambda point=point:point,binding[0]);finish_glide(req)
+            if role=="CheckBox":
+                for _ in range(2):
+                    native_invocation("accessibility",item.iface_toggle.Toggle);time.sleep(.05)
+                    if item.iface_toggle.CurrentToggleState==value:break
+            elif role=="RadioButton":native_invocation("accessibility",item.iface_selection_item.Select)
+            elif isinstance(value,float):native_invocation("accessibility",writable_range(item).SetValue,value)
+            elif role=="ComboBox":
+                writer=writable_value(item)
+                if writer:
+                    native_invocation("accessibility",writer.SetValue,value);time.sleep(.1)
+                if not same(field_state(item,role),value):choose_option(item,binding,value)
+            else:native_invocation("accessibility",host.value_writer(item),value)
+            good=False;until=time.monotonic()+1.2
+            while not good:
+                good=same(field_state(item,role),value)
+                if good or time.monotonic()>=until:break
+                time.sleep(.05)
+            if good:done.append(label)
+            else:missed.append(label+": holds something else")
+        except (InterruptedError,PermissionError):raise
+        except Exception as exc:
+            check_cancellation();diagnostic("field_not_set",role=role,type=type(exc).__name__)
+            missed.append(label+": could not be set");stopped=True
+    diagnostic("fields_set",count=len(done),missed=len(missed))
+    result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
+    if missed:result.update(not_set=missed,instruction="Set only the fields in not_set, after looking at them again. The others hold their values.")
+    return result
 
 def fill_observed_control(item,binding,text,req,replace=False,force_physical=False):
     import __main__ as host
@@ -8536,6 +8676,7 @@ def extra_call(key,a,req):
                     result=fresh
                     record=req["_surface_observations"][result["frame"]]
                 record["control_refs"]={item["ref"] for item in controls}
+                if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
                               controls_complete=False,control_window_target=result["target"])
             except Exception as exc:
@@ -8629,7 +8770,7 @@ def native_specs():
         props=item["inputSchema"]["properties"]
         if key=="control_list":props["limit"].update(minimum=1,maximum=20)
         if key=="surface_input":props["operation"]["enum"]="move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split()
-        if key=="control_action":props["refs"]["items"]={"type":"string"}
+        if key=="control_action":props["refs"]["items"]=props["values"]["items"]={"type":"string"}
         if key=="window_present":props["operation"]["enum"]=["show","maximize","minimize","restore","unmaximize"]
         yield item
 
@@ -10378,6 +10519,7 @@ def ui_action(key,a,req):
                           "Button":["invoke"],"Hyperlink":["invoke"],"MenuItem":["invoke","expand","collapse"],
                           "TabItem":["select","close"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
+                if role in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):actions=actions+["set"]
                 if role=="Button" and meta.get("bounds_screen"):
                     b=meta["bounds_screen"]
                     if window_close_effect(binding,((b[0]+b[2])//2,(b[1]+b[3])//2)):
@@ -10487,6 +10629,8 @@ def ui_action(key,a,req):
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
         if sum(r["role"]=="TabItem" for r in rows)>1:
             result["tabs_hint"]="To close several tabs, make one control_action close call with the first tab in ref and all the other tabs to close in refs."
+        if sum("set" in r["actions"] for r in rows[start:end])>1:
+            result["fields_hint"]="To fill in or choose several of these fields, make one control_action set call with all their refs in refs and their values, in the same order, in values."
         if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
             # Date and time parts expose no fill action, but accept typed digits like a person would enter them.
             result["input_hint"]="A Spinner without actions is one part of a date or time field. Do not open its picker. Use surface_observe, click the first part with surface_input, type its two digits with operation text, then observe: focus may already have moved to the next part. Type the next part the same way and check the shown value."
@@ -10672,6 +10816,10 @@ def ui_action(key,a,req):
             return action_result(result,op)
     elif op=="close" and role=="TabItem":
         return close_tabs(req,binding,[ref]+[r for r in a.get("refs") or [] if r!=ref])
+    elif op=="set":
+        fields=list(a.get("refs") or [])
+        if ref not in fields:fields.insert(0,ref)
+        return set_fields(req,binding,fields,a.get("values"))
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
     elif op=="expand" and role=="MenuItem" and quiet_mode(req) and ref not in req.setdefault("_menus_read",set()) and (closed_menu:=read_closed_menu(binding[0],row["label"])):
@@ -11165,7 +11313,8 @@ def authorize_app_name(name,req):
         same=[key for key,known in aliases.items() if parts&(set(known)|({key}-{"browser"}))]
         if len(same)==1:name=same[0]
     words=aliases.get(name,(name,))
-    if not name or not any(re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
+    # In Hebrew "in", "to", "the" and similar words are letters joined to the name.
+    if not name or not any(re.search(r"(?<!\w)[ובלהכמש]{0,3}"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
 
 def url_title_evidence(url,title):
     """A bounded title signal, not proof of the exact URL or page contents."""
@@ -15249,7 +15398,7 @@ def menu_in_window(windows):
 
 def effect_watch(name,args,req):
     """Remember the window before a click, key or scroll. The same kind of action that changed nothing twice is not sent a third time."""
-    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace") or req.get("_is_instant"):return None
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace","set") or req.get("_is_instant"):return None
     record=(req.get("_observed_windows") or {}).get(args.get("target")) if isinstance(args.get("target"),str) else None
     if not record or not record.get("binding"):return None
     import win32gui

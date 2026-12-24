@@ -3553,6 +3553,9 @@ def observation_recovery(name,args,req,error):
                          "find its currently observed parent, request a new authorized expansion if needed, and observe again. "
                          "Select the intended control only from the new observation and request fresh authorization. "
                          "Do not replay the old reference or use its previous coordinates. If the parent cannot be confirmed, report the limitation."))
+    if category in ("invalid_fields","value_out_of_range"):
+        return dict(status=category,dispatch_attempted=False,
+            instruction="Nothing was changed. refs and values must have the same length and order, without repeated refs. A CheckBox takes on or off, a RadioButton only on, a Slider or Spinner a number inside its range.")
     if category=="window_access_denied":
         return dict(status=category,dispatch_attempted=False,
             instruction="Windows does not allow Yak to control this program because it runs with higher privileges. Nothing was closed. Do not try input or a forced stop; tell the user that Yak can control it when Yak is started as administrator.")

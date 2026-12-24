@@ -940,3 +940,14 @@ Source base: alpha.268. File: runtime_yak.py.
 - The full product name or the program file name counts as the browser that the person named. A browser that the person did not name is still refused.
 
 Physical verification pending.
+
+## Alpha.270 fill in several fields in one action
+
+Physical results of alpha.269: a folder named by its path opened in 2.9 s without a model (62.8 s in alpha.268); a local page opened in a new Edge window in 17.6 s. Failed: a form with five settings was not finished in 85 s, because every field took its own click, typing and look. Name, city and check box were right by then, the slider was not.
+
+Source base: alpha.269. Files: worker.py, runtime_yak.py.
+
+- control_action has the operation set: text fields, lists, check boxes, options, sliders and number fields get their values in one action, in any program or web form. All fields are checked before the first one is changed, password fields are refused, every field is read back, and fields that do not hold the value are named. No button is pressed by it. It needs neither mouse nor keyboard, so it also works in quiet mode; otherwise the pointer moves to each field.
+- A browser counts as named when a Hebrew preposition is joined to its name, as in "in Yandex" written as one word.
+
+Physical verification pending.
