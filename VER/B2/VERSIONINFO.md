@@ -744,3 +744,9 @@ Physical results of alpha.250 with WinRAR: opening took 3.2 s and closing 1.1 s,
 - The comparison before and after an action leaves out only windows of other programs and of Yak. Menus and messages of the program itself count.
 
 Physical verification pending.
+
+## Alpha.252 the changes that alpha.251 announced
+
+Correction: alpha.251 was built and published with its records only. Its code edit had failed and the build went on, so the program in alpha.251 is the same as in alpha.250. The changes listed under alpha.251 are in this version. Source base: alpha.251. File: runtime_yak.py.
+
+Physical verification pending.

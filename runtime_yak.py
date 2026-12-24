@@ -888,7 +888,11 @@ def instant_view(hwnd,rect,req):
     picture=ImageGrab.grab(tuple(rect),all_screens=True).convert("L")
     draw=ImageDraw.Draw(picture)
     try:
-        covered=[[box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]] for _,box in foreground_capture_regions(hwnd,rect,req)]
+        # A menu or message of the program itself is part of what the action did; only other programs, and Yak, are left out.
+        import win32process
+        own=win32process.GetWindowThreadProcessId(hwnd)[1]
+        covered=[[box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]] for above,box in foreground_capture_regions(hwnd,rect,req)
+                 if win32process.GetWindowThreadProcessId(above)[1]!=own]
         picture.info["covered"]=covered
         for box in covered:draw.rectangle(box,fill=0)
     except Exception:pass
@@ -16041,6 +16045,23 @@ class StreamRecordParser:
             diagnostic("stream_record_incomplete",stage="model_json",length=len(self.buffer),offset=self.error_offset)
 
 @measured("stream_reply")
+_poor_upstreams={}
+def upstream_slug(name):
+    return {"inferencenet":"inference-net"}.get(name.casefold(),"-".join(name.casefold().split()))
+
+def note_poor_upstream(name,reason):
+    """One model is served by many companies. One that was very slow or sent nothing is left out for an hour."""
+    if not name:return
+    _poor_upstreams.pop(name,None);_poor_upstreams[name]=time.monotonic()+3600
+    while len(_poor_upstreams)>6:_poor_upstreams.pop(next(iter(_poor_upstreams)))
+    diagnostic("upstream_avoided",upstream_provider=name,reason=reason,count=len(_poor_upstreams))
+
+def avoid_poor_upstreams(body):
+    now=time.monotonic();poor=[upstream_slug(n) for n,until in _poor_upstreams.items() if until>now]
+    routing=body.get("provider") or {}
+    if "only" in routing:return
+    if poor:body["provider"]=dict(routing,ignore=poor)
+
 def stream_reply(response,provider,emit,req=None,action_record=None):
     # Provider envelopes and model content have separate framing and lifetimes.
     parts=[]
@@ -16079,7 +16100,8 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
             if not req.get("_served_observed") and isinstance(route,str) and re.fullmatch(r"[A-Za-z0-9_. /-]{1,100}",route):
                 diagnostic("model_served",model_call=req.get("_model_call_id"),upstream_provider=route,
                            resolved_model=model if isinstance(model,str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}",model) else None)
-                req["_served_observed"]=True
+                req["_served_observed"]=True;req["_served_by"]=route
+                if time.monotonic()-req.get("_call_started",time.monotonic())>6:note_poor_upstream(route,"slow")
         if count==1:
             diagnostic("stream_first_event",model_call=(req or {}).get("_model_call_id"),
                        elapsed_ms_call=int((time.monotonic()-(req or {}).get("_call_started",time.monotonic()))*1000))
@@ -16658,7 +16680,9 @@ def cloud(req,messages,emit=None):
         req["_call_started"]=time.monotonic()
         req.pop("_generation_id",None)
         req.pop("_served_observed",None)
+        req.pop("_served_by",None)
         req.pop("_first_token_observed",None)
+        if provider==3:avoid_poor_upstreams(body)
         post=urllib.request.Request(endpoint,json.dumps(body).encode(),headers)
         try:
             experiment_reconcile_pending(key)
@@ -16698,6 +16722,11 @@ def cloud(req,messages,emit=None):
     from urllib.error import HTTPError
     try:
         obj,streamed=fetch()
+        if provider==3 and streamed and isinstance(obj,str) and not obj.strip():
+            # Nothing arrived, so nothing was decided or done. Ask once more, elsewhere, instead of treating silence as a wrong answer.
+            check_cancellation()
+            note_poor_upstream(req.get("_served_by"),"empty")
+            obj,streamed=fetch()
     except HTTPError as exc:
         trace("error",{"where":"model_http","status":exc.code})
         if planning_tools and exc.code in (400,422):
