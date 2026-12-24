@@ -1184,3 +1184,15 @@ Source base: alpha.290. File: runtime_yak.py.
 - A click that only marks a tool or an entry is recognised as a change, so it is not reported as "nothing changed".
 
 Physical verification pending: the whole fixed list, normal and quiet, on this one version.
+
+## Alpha.291 file names with a hidden ending
+
+Physical results of alpha.290, normal mode, typed by the test operator and checked separately on the screen or the disk: a straight line was drawn in Paint with the first drag, 47.6 s; a minimized window was closed in 1.1 s (23.5 s in alpha.287). Renaming alpha.txt to gamma.txt gave gamma.txt.txt after 77.0 s, because Windows hides the ending of file names.
+
+Source base: alpha.290. File: runtime_yak.py.
+
+- When the name field of a file does not show the ending, the ending is not typed a second time.
+- A field or button that appears after a button was used can be used at once, in every program. Before, the first attempts were refused until the controls were listed again.
+- After a single field was filled in, the result names the other fields of the window and asks to fill in all wanted ones together. A form had taken 47.2 s, one field after the other.
+
+Physical verification pending: the whole fixed list, normal and quiet, on this one version.

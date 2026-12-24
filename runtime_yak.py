@@ -1378,6 +1378,22 @@ def same_file(path,number):
     try:return os.stat(path,follow_symlinks=False).st_ino==number
     except OSError:return False
 
+def without_hidden_ending(hwnd,current,text):
+    """Windows can hide the ending of file names. The name field then holds "report" for report.txt, and typing report2.txt there would give report2.txt.txt."""
+    try:
+        if not isinstance(current,str) or not current.strip() or "." not in text or "\n" in text:return text
+        folder=shown_folder(hwnd)
+        if not folder:return text
+        current=current.strip().casefold();entries=folder_entries(folder)
+        if any(name.casefold()==current for name in entries):return text
+        endings={Path(name).suffix.casefold() for name,(directory,_) in entries.items() if not directory and Path(name).suffix and Path(name).stem.casefold()==current}
+        if len(endings)!=1:return text
+        ending=endings.pop()
+        if text.casefold().endswith(ending) and len(text)>len(ending):
+            diagnostic("hidden_ending_kept");return text[:-len(ending)]
+    except Exception:check_cancellation()
+    return text
+
 def shown_folder(hwnd):
     """The folder that a file window shows, or None. Only for windows of the Windows file manager with one tab."""
     import win32gui
@@ -7714,6 +7730,15 @@ def press_buttons(req,binding,refs):
     if reason:result.update(not_pressed=[str(row["label"])[:60] for _,row,_ in plan[len(pressed):]],reason=reason)
     return result
 
+def fields_left(req,binding,refs):
+    """After a single field, name the others of the last look, so that they are filled in together and not one by one."""
+    if len(refs)!=1:return ""
+    frames=[f for f in (req.get("_surface_observations") or {}).values() if f.get("binding")==binding]
+    seen=max(frames,key=lambda f:f.get("captured_at",0)).get("control_refs",()) if frames else ()
+    known=req.get("_uia_control_refs") or {};rows=[known[r][3] for r in seen if r in known and r not in refs and known[r][2]==binding]
+    names=[str(row["label"])[:40] for row in rows if "set" in (row.get("actions") or []) and str(row.get("label") or "").strip()]
+    return " This window also has these fields: "+", ".join(names[:8])+". If the request names more than one of them, set all of those with one call now, with refs and values." if len(names)>1 else ""
+
 def set_fields(req,binding,refs,values):
     """Give the listed fields their values one after another without a model call, and read each one back. No button is pressed."""
     import __main__ as host
@@ -7740,6 +7765,7 @@ def set_fields(req,binding,refs,values):
             except ValueError:raise NativeActionRejected("invalid_fields") from None
             pattern=writable_range(item)
             if not pattern.CurrentMinimum<=value<=pattern.CurrentMaximum:raise NativeActionRejected("value_out_of_range")
+        if role=="Edit":value=without_hidden_ending(binding[0],host.read_control(item,300),value)
         plan.append((item,role,str(row["label"])[:80],value,row.get("bounds_screen")))
     def same(found,value):
         if isinstance(value,float):return isinstance(found,(int,float)) and abs(found-value)<1e-6
@@ -7784,7 +7810,7 @@ def set_fields(req,binding,refs,values):
             missed.append(label+": could not be set");stopped=True
     diagnostic("fields_set",count=len(done),missed=len(missed))
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
-    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press."
+    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press."+fields_left(req,binding,refs)
     if missed:result.update(not_set=missed,instruction="Set only the fields in not_set, after looking at them again. The others hold their values.")
     return result
 
@@ -8330,6 +8356,7 @@ def physical_input(a,req):
                 from pywinauto.controls.uiawrapper import UIAWrapper
                 item=UIAWrapper(UIAElementInfo(IUIA().iuia.GetFocusedElement()))
                 before=host.read_control(item,513)
+                text=without_hidden_ending(hwnd,before,text)
             except Exception:pass
             sent=0
             try:
@@ -11179,6 +11206,7 @@ def ui_action(key,a,req):
         if not text or len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
             raise validation_error("invalid_text","Invalid text")
         current=host.read_control(item,2001)
+        if op!="append":text=without_hidden_ending(binding[0],current,text)
         if current is None or len(current)>2000:raise validation_error("content_unavailable","Editable content unavailable or too long")
         if op=="fill" and current not in ("","\r\n","\n"):raise validation_error("control_not_empty","Control is not empty; use replace or append if authorized")
         expected=current+text if op=="append" else text
@@ -11274,7 +11302,7 @@ def ui_action(key,a,req):
         disappeared=post_action_window(binding,req,host,win32gui)
         if disappeared:return disappeared
         if op=="invoke":
-            try:after=inspect()[1]
+            try:shown_now,after=inspect()
             except host.DesktopUnavailable:
                 disappeared=vanished_window(binding,req,host,win32gui)
                 if disappeared:return disappeared
@@ -11282,8 +11310,13 @@ def ui_action(key,a,req):
             before_state,after_state=state_digest(rows),state_digest(after)
             if before_state!=after_state:
                 old={r["ref"]:(r["value"],r["focused"]) for r in rows}
-                changes=[{k:r[k] for k in ("ref","role","label","value","focused")}
-                         for r in after if r["ref"] not in old or old[r["ref"]]!=(r["value"],r["focused"])]
+                differing=[r for r in after if r["ref"] not in old or old[r["ref"]]!=(r["value"],r["focused"])]
+                for r in differing[:8]:
+                    # What is named here can be used at once, such as a field that this action opened.
+                    if r["ref"] not in shown_now:continue
+                    part,its_window=shown_now[r["ref"]];r["actions"]=[x for x in control_capabilities(part,r["role"])[0] if x in set(r["actions"])]
+                    refs[r["ref"]]=(part,its_window,binding,r,after,time.monotonic())
+                changes=[{k:r[k] for k in ("ref","role","label","value","focused","actions")} for r in differing]
                 return dict(dispatched=True,changed=True,verified=False,requires_inspection=True,
                             status="dispatched_unverified",state_before=before_state,state_after=after_state,
                             changes=changes[:8],more_changes=max(0,len(changes)-8),
