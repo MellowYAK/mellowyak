@@ -17541,6 +17541,10 @@ def with_visible_effect(watch,req,result):
         if changed:
             counts.clear()
             if not watch.get("command"):return with_click_trace(watch,req,with_drag_trace(watch,req,result))
+            opened=program_windows(watch["handle"])-watch["windows"]
+            if opened and menu_in_window(opened):
+                # This entry only opened a menu. Nothing was carried out, so it may be opened as often as needed.
+                diagnostic("menu_opened_not_command");return result
             req["_menu_commands"][watch["command"]]="done"
             data=json.loads(result)
             if not isinstance(data,dict) or data.get("target_destroyed"):return result
@@ -17670,6 +17674,27 @@ def named_refs(args,req):
     diagnostic("control_named",count=len(found))
     return out
 
+def reopened_menu(args,req):
+    """An entry of a menu that has closed again is still named in the last list. It is reached the way a person does it: open the menu, then choose the entry."""
+    known=req.get("_uia_control_refs") or {};record=known.get(args.get("ref")) if isinstance(args.get("ref"),str) else None
+    if not record or args.get("operation") not in ("invoke","select","expand") or args.get("refs") or args.get("text") or record[3].get("role")!="MenuItem":return args
+    def hidden(entry):
+        try:
+            rect=entry[0].rectangle();return bool(entry[0].element_info.element.CurrentIsOffscreen) or rect.right<=rect.left or rect.bottom<=rect.top
+        except Exception:check_cancellation();return True
+    path=[];at=record;opener=None
+    for _ in range(4):
+        if not hidden(at):break
+        above=at[3].get("parent") or {}
+        if above.get("role")!="MenuItem" or not above.get("label") or not at[3].get("label"):return args
+        fits=[(ref,entry) for ref,entry in known.items() if entry[2]==record[2] and entry[3].get("role")=="MenuItem" and entry[3].get("label")==above["label"]]
+        if not fits:return args
+        path.insert(0,at[3]["label"]);opener,at=fits[-1]
+    if not path or hidden(at):return args
+    offered=[*(at[3].get("actions") or []),*(at[3].get("unknown_actions") or [])]
+    diagnostic("menu_reopened",depth=len(path))
+    return dict({k:v for k,v in args.items() if k!="frame"},ref=opener,operation=next((op for op in ("invoke","expand") if op in offered),"invoke"),then=path+list(args.get("then") or []))
+
 def settled_refs(args,req):
     """A reference written with a stray sign around it, such as /3dc0..., is the reference that was listed. Nothing is guessed: it must be known exactly."""
     import re
@@ -17682,6 +17707,12 @@ def settled_refs(args,req):
     for key in ("ref","item","onto","scope"):
         if key in settled:settled[key]=plain(settled[key])
     if isinstance(settled.get("refs"),list):settled["refs"]=[plain(ref) for ref in settled["refs"]]
+    row=(known.get(settled.get("ref")) or (0,0,0,None))[3] if isinstance(settled.get("ref"),str) else None
+    if row and settled.get("operation")=="then" and settled.get("then"):
+        # The items that follow were named, only not how the first one is pressed. Its kind says that.
+        offered=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])]
+        settled["operation"]=next((op for op in ("expand","invoke","select","toggle") if op in offered),"then")
+    if row and row.get("role")=="MenuItem":settled=reopened_menu(settled,req)
     if settled!=args:diagnostic("reference_settled")
     return settled
 

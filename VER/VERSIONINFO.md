@@ -2947,4 +2947,18 @@ Files: Wizard.cs, Calibration.cs, runtime_yak.py, languages.txt.
 Results on alpha.344, normal mode, qwen/qwen4-35b-a3b: the short check was started with the button of the guide and ended by itself after 11 minutes, 17 of 19 passed, 0.087 dollars. Not passed: file_note (the two faults above), maze (the model). The guide returned to its page with 93 of 100.
 
 Next action: file_note again, tuning, comparison of models, a model of this computer.
+Physical verification on alpha.345: see the results under Alpha.346.
+
+## Alpha.346 Finish the work, and reopen closed menus
+
+Files: runtime_yak.py, worker.py.
+
+- Any program: when the model calls its own work unfinished right after a step that worked, Yak does the rest instead of ending with a report on the way. Twice at most, and not when something really stands in the way.
+- Any program: an entry of a menu that has closed again is chosen by opening the menu and pressing the entry in one step.
+- Any program: opening a menu is no longer taken for a command that was already carried out.
+- A step that names the following items but not how the first one is pressed is understood.
+
+Results on alpha.345, normal mode, qwen/qwen4-35b-a3b: passed track (15 s); not passed file_note (32 s, ended with a report on the way after the file was made) and file_move (46 s, the two menu faults above).
+
+Next action: the same three tasks again, tuning, comparison of models.
 Physical verification pending.

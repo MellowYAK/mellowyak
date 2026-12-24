@@ -3145,6 +3145,12 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
     ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
+def unfinished_report(req,observations):
+    """Whether an answer that calls the task unfinished came right after a step that worked. Twice at most, and only after a new action in between."""
+    done=req.get("_desktop_last_action");count,at=req.get("_reports_continued",(0,None))
+    if not done or not observations or observations[-1]["failed"] or count>=2 or at==done or (req.get("_planner") or {}).get("remaining",180)<30:return False
+    req["_reports_continued"]=(count+1,done);return True
+
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
@@ -4561,6 +4567,12 @@ def run_tools(req,choice):
                     return
                 break
             if "text" not in choice:
+                continue
+            if choice["status"]=="incomplete" and unfinished_report(req,observations):
+                # Something was done and nothing stands in the way, so this is a report on the way and not an end.
+                rt.diagnostic("unfinished_report_continued",count=req["_reports_continued"][0])
+                choice=agent_json(req,follow+" Your last answer was a report on the way: it said that a part of the request is still to be done, and nothing has stopped you. The person waits for the result, not for a report. Do the next step of that part now with a tool. Never repeat a step that already succeeded. Only if something you cannot change really stops you, or the person has to decide, answer and name exactly that.",
+                                  dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,your_report=choice["text"][:600]),next_valid,stream_validate=stream_next)
                 continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else "conversation" if conversational else choice["status"],evidence=choice["evidence"],verification=verification),True)
             if complete:
