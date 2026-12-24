@@ -5485,6 +5485,17 @@ def run_tools(req,choice):
                 rt.diagnostic("requested_exit_observed",tool=name)
                 emit("answer",closure_text(state),reason="completed")
                 return
+            if (state.get("state")=="absent" and state.get("process_state")=="exited" and req.get("_requested_close") and
+                state.get("hwnd")==req["_requested_close"]):
+                # The whole request was to close this one window. It is gone and its program has ended, so nothing is left to decide.
+                rt.diagnostic("requested_close_proven")
+                rt.trace("task_state",dict(goal=req["goal"],status="reported_complete",evidence=[obs["id"]],verification=dict(observation=obs["id"],typed_proof="window_absence")),True)
+                try:
+                    if rt.brain_learning():rt.save_method(req)
+                except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
+                rt.execution_state(req,"agent","completed",remaining=False,definitions=True)
+                emit("answer",closure_text(state),reason="completed")
+                return
             if (state.get("state")=="absent" and (state.get("window_class")=="#32770" or
                     state.get("hwnd") in req.get("_blocking_dialogs",()))):
                 # A dialog normally closes when one of its buttons is used. The task continues.

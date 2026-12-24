@@ -1398,13 +1398,17 @@ def instant_command(source,emit,read):
             # One that the person sees is meant before one that is minimized.
             fits=[row for row in fits if not row.get("minimized")] or fits
             if len(fits)!=1:return False
-            window=fits[0]["window_handle"];title=win32gui.GetWindowText(window)
+            window=fits[0]["window_handle"];title=win32gui.GetWindowText(window);labels=set(visible_labels(window,3600,.5) or [])
             call("window_close",handle=window,pid=win32process.GetWindowThreadProcessId(window)[1],title=title);mark("sent")
             sent=True;until=time.monotonic()+3
             while True:
                 check_cancellation();state=call("window_status",handle=window)
                 if state.get("state")=="absent" and state.get("process_state")=="exited" or time.monotonic()>=until:break
-                if state.get("state")!="absent" and waiting_message(window):break # The program asks something first.
+                if state.get("state")!="absent":
+                    if waiting_message(window):break # The program asks something first.
+                    # Some programs ask inside their own window. New texts there after the close request mean that it waits for an answer.
+                    if labels and set(visible_labels(window,3600,.5) or [])-labels and win32gui.IsWindow(window):
+                        diagnostic("close_question_inside");break
                 time.sleep(.2)
             mark("response");gone=state.get("state")=="absent"
             diagnostic("instant_command",kind=kind,verified=gone,process=state.get("process_state"),**times)
@@ -8754,6 +8758,13 @@ def prepare_surface_arguments(a):
     return a
 
 def input_surface(a,req):
+    if a.get("visual_ref") and a["visual_ref"] not in (req.get("_visual_targets") or {}) and a.get("frame") in (req.get("_surface_observations") or {}) and (
+            "points" in a or type(a.get("x")) is int and type(a.get("y")) is int):
+        # The place is given directly in an observed frame, so a reference that names nothing adds nothing. Window and picture are still checked below.
+        a={k:v for k,v in a.items() if k!="visual_ref"};diagnostic("visual_ref_dropped")
+    return checked_input_surface(a,req)
+
+def checked_input_surface(a,req):
     """A small help text under the pointer or a short animation is over in a moment. Pointer input waits for it instead of being given up."""
     until=time.monotonic()+1.2;aside=False
     while True:
