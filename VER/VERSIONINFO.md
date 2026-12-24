@@ -1783,3 +1783,13 @@ Physical results of alpha.249 with Audacity: opening took 6.1 s. For "which opti
 Known limits of quiet mode: controls without accessibility actions cannot be used without the mouse, some programs come to the front by themselves when a menu opens, and a minimized window has no picture.
 
 Physical verification pending.
+
+## Alpha.251 slow or silent model servers are skipped, a program's own menu counts as a change
+
+Physical results of alpha.250 with WinRAR: opening took 3.2 s and closing 1.1 s, both without a model and proven. "Which options are in the Tools menu" failed after 33.5 s. Three causes were found in the log: the first model call went to a server that needed 11.3 s, while most servers of the same model answer in 1 to 2 s; the menu opened, but the comparison introduced in alpha.249 left out the program's own menu as if it were another window and reported that nothing had changed; then one server sent an empty reply twice and the task gave up. Source base: alpha.250. File: runtime_yak.py.
+
+- A model server that needs more than 6 s to begin, or that sends an empty reply, is left out for an hour. At most six are left out at a time.
+- After an empty reply the same question is asked once more at another server. Nothing had been decided or done, so nothing is repeated on the computer.
+- The comparison before and after an action leaves out only windows of other programs and of Yak. Menus and messages of the program itself count.
+
+Physical verification pending.
