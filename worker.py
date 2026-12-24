@@ -2210,6 +2210,18 @@ def verified_control_closure(observations,last_action,evidence):
         closed=True
     return closed
 
+def verified_file_work(observations,evidence):
+    """True when everything this task changed was files, and the host itself read each result back."""
+    cited={str(e) for e in evidence};last=None
+    for row in observations:
+        if rt.is_observation(row["tool"]) or row["tool"] in ("yak.window_focus","yak.window_present"):continue
+        if row["failed"] or row["tool"] not in ("yak.file_move","yak.file_copy","yak.folder_create","yak.folder_copy"):return False
+        try:data=json.loads(row["result"])
+        except (ValueError,TypeError):return False
+        if not isinstance(data,dict) or data.get("verified") is not True:return False
+        last=str(row["id"])
+    return last is not None and last in cited
+
 def verified_program_exit(observations,last_action):
     """True when the last action ended one exact process and that process is still gone."""
     row=next((o for o in observations if str(o["id"])==str(last_action)),None)
@@ -3960,7 +3972,7 @@ def run_tools(req,choice):
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_move","file_copy","file_read","app_find","app_open","app_open_url",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
-              "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","process_stop","window_bind","application_graceful_exit"))
+              "control_action","surface_observe","surface_input","window_new_document","window_save_as","window_close","process_list","process_stop","window_bind","application_graceful_exit"))
         published_remote=[name for name,item in catalog.items()
                           if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
                           item[2] in getattr(item[1],"published_tools",set())]
@@ -4177,6 +4189,11 @@ def run_tools(req,choice):
                     candidate=None
                     req.pop("_native_completion_candidate",None)
                     verification=dict(observation=str(last_action),typed_proof="menu_read")
+                elif complete and valid_evidence and not failed and verified_file_work(observations,choice["evidence"]):
+                    quote_ok=True
+                    candidate=None
+                    req.pop("_native_completion_candidate",None)
+                    verification=dict(observation=str(choice["evidence"][-1]),typed_proof="files_read_back")
                 fallback_candidate=None
                 # A native tool completion may cite a valid observation with an
                 # invalid citation. Assess the actual current surface against

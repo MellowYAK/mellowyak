@@ -1010,3 +1010,18 @@ Source base: alpha.274. Files: worker.py, runtime_yak.py.
 - In quiet mode a folder opened by its path stays behind the window of the person.
 
 Physical verification pending.
+
+## Alpha.276 settings pages, search further down, file results
+
+Physical results of alpha.275, all in quiet mode, pointer never moved: a folder opened in 4.6 s and a file in it was renamed in 23.8 s, checked on disk; the folder window closed in 16.7 s; the screen resolution was read in 59.5 s, by way of a script that left Windows Settings in front; Settings closed in 16.1 s; Calculator opened in 2.9 s, worked out 125 times 48 in 25.2 s with one button sequence, and closed in 1.7 s. Opening Settings by its bare name ended without an action.
+
+Source base: alpha.275. Files: worker.py, runtime_yak.py.
+
+- app_open_url also accepts the address of a page of Windows Settings.
+- "Settings" alone means those of Windows when no other program is in use in the conversation.
+- A search for a control that finds nothing on the visible part of a window also looks further down.
+- An entry of a list that has no selected state offers pressing.
+- When a task changed only files and the host read each result back, the answer needs no further quote.
+- In quiet mode a window that a script opened no longer stays in front. window_close is offered directly.
+
+Physical verification pending.

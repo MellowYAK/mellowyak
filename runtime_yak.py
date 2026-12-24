@@ -951,6 +951,8 @@ def show_folder(hwnd,path):
         return False
     finally:pythoncom.CoUninitialize()
 
+SETTINGS_WORDS=("settings","the settings","הגדרות","ההגדרות","настройки","параметры")
+
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
     import re
@@ -1001,6 +1003,8 @@ def instant_parse(goal):
             folder=named_folder(found["name"]) if kind=="open" else None
             if folder:return dict(kind="folder",path=folder)
             name=words["apps"].get(found["name"].casefold(),found["name"])
+            # Without a program in use, "the settings" are those of Windows. Otherwise they may be the program's own.
+            if name.casefold() in SETTINGS_WORDS:return dict(kind=kind,name="Settings",windows=True)
             if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name) or any(j in " "+name.casefold()+" " for j in words["joined"]):return None
             return dict(kind=kind,name=name)
     return None
@@ -1047,6 +1051,12 @@ def instant_command(source,emit,read):
         plan=dict(last[1])
     import win32gui,win32process,win32api,ctypes,re
     import __main__ as host
+    if plan.get("windows"):
+        # Only when nothing else can be meant: the last program used in this conversation is not another one.
+        used=program_in_use(source)
+        try:
+            if used and not frame_aumid(used["window_handle"]).startswith("windows.immersivecontrolpanel_"):return False
+        except Exception:return False
     # Work on a copy, so that a request that goes on to the model starts clean.
     req=dict(source);req["_agent_execution"]=True;req["_is_instant"]=True;req["directVisualProfile"]=False;kind=plan["kind"];times={}
     def call(tool,**arguments):return json.loads(mcp(req,"call",{"name":"yak."+tool,"arguments":arguments},emit,read))
@@ -1109,6 +1119,11 @@ def instant_command(source,emit,read):
             for row in call("list_windows").get("items",[]):
                 title=str(row.get("title","")).casefold()
                 if row.get("user_view")=="overlay" or not row.get("visible"):continue
+                if plan.get("windows"):
+                    try:
+                        if frame_aumid(row["window_handle"]).startswith("windows.immersivecontrolpanel_"):fits.append(row)
+                    except Exception:pass
+                    continue
                 if title==wanted or title.startswith((wanted+" - ",wanted+" \u2013 ",wanted+" \u2014 ")) or re.search(r" [-\u2013\u2014] "+re.escape(wanted)+"$",title) or Path(str(row.get("app",""))).stem.casefold()==wanted:fits.append(row)
             mark("look")
             if len(fits)!=1:return False
@@ -5578,7 +5593,7 @@ def policy_write(category,mode):
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch. An open request is state-changing: discovery alone does not launch anything.","name*"),
  "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation; observing or activating a window does not satisfy an open request. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
- "app_open_url":("system","Open a website. Give the full HTTP(S) URL. Set name to default unless the person named a browser: it uses the browser that is open now, in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
+ "app_open_url":("system","Open a website, or a page of Windows Settings. For Windows Settings give its address, such as ms-settings:display, ms-settings:sound, ms-settings:bluetooth, ms-settings:network, ms-settings:easeofaccess or ms-settings: alone for the start page, with name default. For a website give the full HTTP(S) URL. Set name to default unless the person named a browser: it uses the browser that is open now, in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
@@ -10577,7 +10592,7 @@ def ui_action(key,a,req):
         with path.open("xb") as out:
             out.write(data)
         return dict(path=path.name,sha256=file_digest(path),bytes=len(data))
-    def inspect(subtree=None):
+    def inspect(subtree=None,further=False):
         host.check_identity(binding,allow_hidden=allow_hidden)
         window=Desktop(backend="uia").window(handle=target[0]).wrapper_object()
         scopes=[subtree] if subtree else [(binding,window)]
@@ -10599,7 +10614,7 @@ def ui_action(key,a,req):
         summary=[]
         for scope,root in scopes:
             host.check_identity(scope,allow_hidden=allow_hidden)
-            refs,rows=host.observe(root,1,include_offscreen=allow_hidden)
+            refs,rows=host.observe(root,1,include_offscreen=allow_hidden or further)
             for ref,role,label,value,meta in rows:
                 item,_,_,rid=refs[ref]
                 token=hashlib.sha256(repr((scope,rid,role,label)).encode()).hexdigest()[:24]
@@ -10609,6 +10624,7 @@ def ui_action(key,a,req):
                           "TabItem":["select","close"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
                 if role in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):actions=actions+["set"]
+                if role=="ListItem" and value=="":actions=["invoke"]
                 if role=="Button" and meta.get("bounds_screen"):
                     b=meta["bounds_screen"]
                     if window_close_effect(binding,((b[0]+b[2])//2,(b[1]+b[3])//2)):
@@ -10665,8 +10681,13 @@ def ui_action(key,a,req):
         # Put actionable controls and documents before structural UIA nodes.
         query=a.get("query","").strip().casefold()
         if query:
-            rows=[row for row in rows if any(query in str(row.get(field,"")).casefold()
-                                             for field in ("label","automationId","role"))]
+            def named(row):return any(query in str(row.get(field,"")).casefold() for field in ("label","automationId","role"))
+            further=False
+            if not any(named(row) for row in rows) and not a.get("scope"):
+                # Not on the visible part. A page often continues further down.
+                valid,rows=inspect(further=True);further=True
+            rows=[row for row in rows if named(row)]
+            further=further and bool(rows)
         else:
             rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
                   row.get("focused") and row["role"] in ("Edit","Document"))
@@ -10718,6 +10739,7 @@ def ui_action(key,a,req):
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
+        if query and further:result["further_hint"]="These are in this window but outside its visible part now. Their names and values can be read and their actions used as they are."
         if sum(r["role"]=="TabItem" for r in rows)>1:
             result["tabs_hint"]="To close several tabs, make one control_action close call with the first tab in ref and all the other tabs to close in refs."
         if sum("set" in r["actions"] for r in rows[start:end])>1:
@@ -11068,6 +11090,7 @@ def native_preview(name,a,req):
         if binding[1][0]!=a["pid"] or win32gui.GetWindowText(a["handle"])!=a["title"]:
             raise ValueError("Changed window")
         preview["window_binding"]=binding
+    if key=="app_open_url" and settings_page(a["url"]):return dict(preview,application={"name":"Windows Settings"})
     if key=="app_open_url":
         authorize_app_name(a["name"],req)
         web_url(a["url"])
@@ -11449,8 +11472,39 @@ def page_address_evidence(binding,url):
     except Exception as exc:diagnostic("address_evidence",failed=True,type=type(exc).__name__)
     return False
 
+def settings_page(url):
+    """True for the address of a page of Windows Settings, which only shows that page."""
+    import re
+    return isinstance(url,str) and bool(re.fullmatch(r"ms-settings:[a-z0-9-]{0,60}",url))
+
+def open_settings_page(url,req):
+    import __main__ as host,win32gui
+    host.session_gate();before=win32gui.GetForegroundWindow()
+    native_invocation("window",os.startfile,url)
+    result=dict(dispatched=True,verified=False,window_identified=False,requires_inspection=True,url=url)
+    until=time.monotonic()+8
+    while time.monotonic()<until:
+        check_cancellation();found=[]
+        def collect(hwnd,_):
+            try:
+                if (win32gui.GetClassName(hwnd)=="ApplicationFrameWindow" and window_visible_on_desktop(hwnd) and not win32gui.IsIconic(hwnd)
+                    and frame_aumid(hwnd).startswith("windows.immersivecontrolpanel_")):found.append(hwnd)
+            except Exception:pass
+            return True
+        win32gui.EnumWindows(collect,None)
+        if len(found)==1:
+            time.sleep(.7) # The page itself is drawn a moment after the window.
+            binding=host.window_identity(found[0])
+            result.update(window_identified=True,hwnd=found[0],title=win32gui.GetWindowText(found[0])[:200],target=bind_observation_window(binding,req))
+            break
+        time.sleep(.2)
+    if quiet_mode(req):give_front_back(before,req)
+    diagnostic("settings_page_opened",identified=result["window_identified"])
+    return result
+
 def open_app_url(a,req):
     import __main__ as host,subprocess,psutil,win32gui,win32process,win32con
+    if settings_page(a["url"]):return open_settings_page(a["url"],req)
     host.session_gate()
     authorize_app_name(a["name"],req)
     web_url(a["url"])
@@ -15699,10 +15753,13 @@ def mcp(req,method,params,emit,read,exit_selector=None):
             entry=(req.get("_uia_control_refs") or {}).get(arguments.get("ref"));box=entry[3].get("bounds_screen") if entry else None
             x,y=win32api.GetCursorPos()
             if box and box[0]<=x<=box[2] and box[1]<=y<=box[3]:emit("mouse","")
-        front=win32_front() if name=="yak.control_action" and quiet_mode(req) else None
+        front=win32_front() if name in ("yak.control_action","yak.run_shell") and quiet_mode(req) else None
         try:result=mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
         finally:
-            if front:keep_front(front,arguments,req)
+            if front and name=="yak.run_shell":
+                now=win32_front()
+                if now and now[0]!=front[0]:give_front_back(front[0],req)
+            elif front:keep_front(front,arguments,req)
         if watch:result=with_visible_effect(watch,req,result)
         return with_label_change(name,arguments,req,result)
     finally:own_window_passthrough(req,False)
