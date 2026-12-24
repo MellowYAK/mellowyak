@@ -2632,4 +2632,4 @@ Files: worker.py.
 
 - When a started program was already observed, is still open, visible and not minimized, and only another window is in front of it, the input goes on. The input itself brings the window back and checks it, or refuses before anything is sent.
 
-Physical verification pending.
+Physical verification on alpha.323, normal mode, requests sent directly, with deepseek-v4.1-flash: two Audacity tracks passed (0 to 2, 27.0 s), Paint 3 of 3 (open 3.0 s, line 36.1 s, close without saving 17.4 s). The first line was too low; it was taken back and drawn again in the middle. No other window came in front during this run, so the new rule itself was not seen at work; neither was the waiting before pointer input of alpha.322. Known loss of time: an unknown visual_ref sent with direct coordinates was refused once and cost about 5 s. Calculator and quiet mode were not repeated on this version.
