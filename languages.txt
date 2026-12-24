@@ -141,6 +141,17 @@ provider.local_only|This control requires a local engine.|Эта функция 
 mode.silent|Silent · no pointer input|Тихий режим · без мыши
 window.presented|The application window is visible and in the foreground.|Окно приложения видно и находится на переднем плане.
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
+he.instant.done|בוצע: {0}|בוצע: {0}
+he.instant.opened|{0} פתוח ונמצא מקדימה.|{0} פתוח ונמצא מקדימה.
+he.instant.opened_message|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?
+he.instant.no_window|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?
+he.instant.opened_quietly|{0} פתוח. החלון שלך נשאר מקדימה.|{0} פתוח. החלון שלך נשאר מקדימה.
+he.instant.unchanged|שלחתי "{0}", אבל לא נראה שינוי על המסך.|שלחתי "{0}", אבל לא נראה שינוי על המסך.
+he.instant.unknown|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.
+he.agent.closure_process_exited|החלון נסגר, והתוכנה כבר לא פועלת.|החלון נסגר, והתוכנה כבר לא פועלת.
+he.agent.closure_process_alive|החלון נסגר. התוכנה עדיין פועלת ברקע.|החלון נסגר. התוכנה עדיין פועלת ברקע.
+he.agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.
+he.agent.closure_confirmed|החלון נסגר.|החלון נסגר.
 instant.done|Done: {0}|Готово: {0}
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
 instant.opened_message|{0} is open. A message in it is waiting for your choice: {1}. Tell me what to do with it.|{0} открыт. В нём ожидает вашего выбора сообщение: {1}. Скажите, что с ним сделать.

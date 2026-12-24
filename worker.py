@@ -4805,7 +4805,7 @@ def run_tools(req,choice):
                         if exc.category=="quiet_mode_no_input" else
                         "The window was not brought to the front, because the person is working in another one. Reading and acting do not need it: go on with control_list and control_action. Only if the person asked to see this window, call the same function again."
                         if exc.category=="quiet_mode_no_front" else
-                        "No entry with exactly this name can be carried out in this closed menu now. Nothing was sent. Compare the entries that were read, or expand the menu again to open it."
+                        "No entry with exactly this name can be carried out in this closed menu now. Nothing was sent. Compare the entries that were read and name an entry inside a submenu by its path, for example Submenu name > Entry name."
                         if exc.category=="menu_entry_unavailable" else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
@@ -6249,6 +6249,7 @@ def run(req):
         if sys.platform=="win32":
             try:ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
             except (AttributeError,OSError):pass
+            rt.answer_language(req.get("goal"))
             if rt.instant_command(req,emit,read):return
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):

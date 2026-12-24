@@ -881,3 +881,17 @@ Source base: alpha.263. Files: worker.py, runtime_yak.py.
 - The test build now stops when a function uses a name that exists nowhere or that is not certain at that place.
 
 Physical verification pending.
+
+## Alpha.265 an agreed restart without the model, fixed answers in Hebrew
+
+Physical results of alpha.264: a program that ran without a window was recognised in 8.4 s and the person was asked. After "yes" the program was ended and opened again, but with 14 model calls in 56.3 s, the recovery message was answered without being asked, and the final answer wrongly said that the program was closed. Closing Audacity took 1.2 s without a model call.
+
+Normal mode with WinRAR: opened in 3.0 s; its settings in 13.7 s with 4 calls, without a named way, straight with the way that a lesson had named (Ctrl+S); closed with Cancel in 16.7 s; program closed in 1.0 s. Quiet mode with Audacity: opened in 6.2 s and its waiting message named; Skip chosen in 14.3 s; adding a mono track failed after 105.6 s and 37 calls, because entries inside a submenu could not be chosen; closed without saving in 1.1 s. The pointer did not move.
+
+Source base: alpha.264. Files: worker.py, runtime_yak.py, languages.txt.
+
+- When the person agrees to the offered restart in the same conversation within ten minutes, exactly the named processes are ended, only while they still show no window, and the program is opened once. A message that waits in it is left to the person.
+- Quiet mode reads the entries of submenus too and chooses one of them by its path, for example Submenu name > Entry name, without opening the menu. This holds for every program with standard Windows menus.
+- Fixed answers of short commands and closings are given in Hebrew when the request is written in Hebrew. The interface language does not change.
+
+Physical verification pending.

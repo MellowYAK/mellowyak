@@ -102,8 +102,17 @@ def execution_state(req,route,reason,remaining=False,definitions=False):
                global_tools=global_agent_tools_enabled(),request_tools=agent_tools_allowed(req),
                local_desktop_count=sum(1 for name in NATIVE if name in DESKTOP_AGENT_TOOLS))
 
+_answer_language=""
+
+def answer_language(goal):
+    """Yak's own fixed answers follow the writing of the request where a text for it exists. The interface keeps its chosen language."""
+    global _answer_language
+    text=str(goal or "")
+    _answer_language="he" if any("\u05d0"<=c<="\u05ea" for c in text) else ""
+
 def tr(key,*args):
-    value=strings[key]
+    value=strings.get(_answer_language+"."+key) if _answer_language else None
+    if value is None:value=strings[key]
     return value.format(*args) if args else value
 
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
@@ -838,6 +847,14 @@ INSTANT_KEYS=dict(copy="ctrl c",paste="ctrl v",cut="ctrl x",undo="ctrl z",redo="
  windows_settings="win i",clipboard="win v",quick="win a",notifications="win n",task_view="win tab",snap_left="win left",snap_right="win right")
 INSTANT_BROWSER={"next_tab","previous_tab","new_tab","close_tab","reopen_tab","back","forward","reload","address","downloads","history","zoom_reset"}
 _last_scroll=None
+_restart_offer=None
+
+def agreed_restart(source,offer):
+    """The program whose restart was offered in the answer just before, when the person now simply agrees in the same conversation."""
+    if not offer or time.monotonic()-offer["at"]>600 or offer["conversation"]!=source.get("conversation"):return None
+    said=" ".join("".join(c if c.isalnum() else " " for c in str(source.get("goal","")).casefold()).split())
+    if said not in ("כן","כן בבקשה","כן תעשה את זה","תעשה את זה","בסדר","אוקיי","yes","yes please","ok","okay","sure","do it","yes do it","да","да пожалуйста","хорошо","сделай это"):return None
+    return offer
 
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
@@ -923,9 +940,10 @@ def instant_view(hwnd,rect,req):
 
 def instant_command(source,emit,read):
     """Carry out a short known command without a model. False means that nothing was sent and the model should take the request."""
-    global _last_scroll
+    global _last_scroll,_restart_offer
+    offer,_restart_offer=agreed_restart(source,_restart_offer),None
     # "A little more" continues a scroll only when that was the previous request. People who type slowly get a minute.
-    began=time.monotonic();plan=instant_parse(source.get("goal",""));last,_last_scroll=_last_scroll,None
+    began=time.monotonic();plan=dict(kind="open",name=offer["name"]) if offer else instant_parse(source.get("goal",""));last,_last_scroll=_last_scroll,None
     if not plan:return False
     if plan["kind"]=="again":
         if not last or time.monotonic()-last[0]>60:return False
@@ -943,6 +961,18 @@ def instant_command(source,emit,read):
             found=call("app_find",name=plan["name"]);mark("look")
             choices=found.get("candidates") or []
             if len(choices)!=1 or choices[0].get("match_evidence") not in ("registered_exact_name","registered_display_name","start_menu_shortcut","known_program"):return False
+            if offer:
+                # Only the processes that were named are ended, and only while they still show no window.
+                shown_now=set()
+                def with_window(h,_):
+                    if window_visible_on_desktop(h):shown_now.add(win32process.GetWindowThreadProcessId(h)[1])
+                    return True
+                win32gui.EnumWindows(with_window,None)
+                if any(r["pid"] in shown_now for r in offer["running"]):return False
+                sent=True
+                for row in offer["running"]:
+                    call("process_stop",pid=row["pid"],started_us=row["started_us"])
+                diagnostic("program_without_window_ended",count=len(offer["running"]))
             sent=True
             result=call("app_open",discovery_ref=choices[0]["discovery_ref"],new_window=False);mark("response")
             note_program(req,dict(result=json.dumps(result)))
@@ -954,7 +984,8 @@ def instant_command(source,emit,read):
                 emit("answer",tr("instant.opened_message",plan["name"],message));return True
             if quiet_mode(req) and result.get("window_identified") is True:
                 emit("answer",tr("instant.opened_quietly",plan["name"]));return True
-            if result.get("identity_status")=="running_without_window":
+            if result.get("identity_status")=="running_without_window" and not offer:
+                _restart_offer=dict(at=time.monotonic(),conversation=source.get("conversation"),name=plan["name"],running=result.get("running") or [])
                 emit("answer",tr("instant.no_window",plan["name"]),reason="clarification");return True
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
@@ -10520,7 +10551,7 @@ def ui_action(key,a,req):
         # Opening a menu brings the program in front of the person's own window. Its entries can be read without that.
         req["_menus_read"].add(ref)
         return dict(verified=True,expanded=False,menu_name=row["label"][:80],menu_entries=closed_menu,
-                    menu_note="These are all entries of this menu. They were read without opening it, so that the person is not disturbed. If the person only asked what it contains, answer now, in full. If one of them must be chosen, call control_action again with the ref of this same menu, operation invoke and text set to the entry's name exactly as given here; it is then carried out without opening the menu. An entry marked submenu cannot be chosen that way: expand the same menu again, then it opens.")
+                    menu_note="These are all entries of this menu. They were read without opening it, so that the person is not disturbed. If the person only asked what it contains, answer now, in full. If one of them must be chosen, call control_action again with the ref of this same menu, operation invoke and text set to the entry's name exactly as given here; it is then carried out without opening the menu. Choose an entry inside a submenu in the same single call, with text set to its path, for example Submenu name > Entry name. Only a submenu listed without entries must be opened by expanding the same menu again.")
     elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem"):
         fallback=control_action_physical_fallback(req,a,row,item,binding)
         try:
@@ -14995,25 +15026,36 @@ def read_closed_menu(hwnd,label,identifiers=False):
         if not plain(label) or plain(text(bar,index))!=plain(label):continue
         menu=u.GetSubMenu(bar,index)
         if not menu:return None
-        entries=[]
-        for position in range(min(60,max(0,u.GetMenuItemCount(menu)))):
-            entry=text(menu,position)
-            if not entry:continue
-            submenu=bool(u.GetSubMenu(menu,position));row=dict(label=entry[:120],**({"submenu":True} if submenu else {}))
-            if identifiers and not submenu:row.update(command=u.GetMenuItemID(menu,position),grey=bool(u.GetMenuState(menu,position,0x400)&3))
-            entries.append(row)
+        def read(menu,path):
+            rows=[]
+            for position in range(min(60,max(0,u.GetMenuItemCount(menu)))):
+                entry=text(menu,position)
+                if not entry:continue
+                below=u.GetSubMenu(menu,position);row=dict(label=entry[:120])
+                if below:
+                    inner=read(below,path+[entry[:120]]) if len(path)<2 else []
+                    if identifiers:rows+=inner;continue
+                    row.update(submenu=True,**({"entries":[r["label"]+(" (has a submenu)" if r.get("submenu") else "") for r in inner[:30]]} if inner else {}))
+                elif identifiers:row.update(path=path+[entry[:120]],command=u.GetMenuItemID(menu,position),grey=bool(u.GetMenuState(menu,position,0x400)&3))
+                rows.append(row)
+            return rows
+        entries=read(menu,[])
         diagnostic("closed_menu_read",count=len(entries))
         return entries or None
     return None
 
 def choose_in_closed_menu(hwnd,label,wanted,req):
     """Carry out one entry of a standard menu in the background, exactly as the menu itself would report it to the program."""
-    import win32gui
+    import win32gui,re
     def plain(value):return " ".join(str(value).replace("&","").split("\t")[0].split()).rstrip(".… ").casefold()
-    fits=[r for r in read_closed_menu(hwnd,label,True) or [] if r.get("command") and plain(r["label"])==plain(wanted)]
+    # An entry of a submenu is named by its path, or by its own name alone when that is unique in this menu.
+    parts=[plain(x) for x in re.split(r"\s*(?:>|\u2192|\u00bb)\s*",str(wanted)) if plain(x)]
+    if len(parts)>1 and parts[0]==plain(label):parts=parts[1:]
+    rows=[r for r in read_closed_menu(hwnd,label,True) or [] if r.get("command")]
+    fits=[r for r in rows if [plain(x) for x in r["path"]]==parts] or [r for r in rows if parts and [plain(x) for x in r["path"]][-len(parts):]==parts]
     if len(fits)!=1 or fits[0]["grey"] or fits[0]["command"]>0xEFFF:raise NativeActionRejected("menu_entry_unavailable")
     # A menu command often adds or changes something each time, so a repetition needs a second, deliberate call.
-    done=req.setdefault("_menu_commands",{});key=json.dumps([hwnd,fits[0]["label"],label],ensure_ascii=False)
+    done=req.setdefault("_menu_commands",{});key=json.dumps([hwnd,fits[0]["path"],label],ensure_ascii=False)
     if done.get(key)=="done":
         done[key]="asked_again";diagnostic("menu_command_guard")
         raise NativeActionRejected("menu_command_already_done")
