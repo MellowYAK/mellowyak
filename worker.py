@@ -5182,6 +5182,13 @@ def run_tools(req,choice):
             binding=(req.get("_closed_window_bindings") or {}).get(receipt.get("hwnd"))
             if binding:
                 req["_unexpected_destroyed_window"]=binding[0]
+                try:
+                    data=json.loads(obs["result"])
+                    title=next((r.get("title") for r in reversed(list((req.get("_observed_windows") or {}).values())) if (r.get("binding") or [None])[0]==binding[0] and r.get("title")),"")
+                    if isinstance(data,dict):
+                        data.update(closed_window=str(title)[:120],closed_note="Windows confirms that this window is gone after the input. If closing or answering it was all that was asked, finish now with this observation as evidence; no further check is needed.")
+                        obs["result"]=json.dumps(data,ensure_ascii=False)
+                except (ValueError,TypeError,KeyError):pass
         if name=="yak.window_status" and automatic_check and req.get("_unexpected_destroyed_window")==call["arguments"].get("handle"):
             try:state=json.loads(result)
             except (ValueError,TypeError):state={}

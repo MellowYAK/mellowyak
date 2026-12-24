@@ -946,12 +946,12 @@ def instant_command(source,emit,read):
             note_program(req,dict(result=json.dumps(result)))
             shown=result.get("window_identified") is True and (result.get("foreground_verified") is True or win32gui.GetForegroundWindow()==result.get("hwnd"))
             diagnostic("instant_command",kind=kind,verified=shown,**times)
-            if quiet_mode(req) and result.get("window_identified") is True:
-                emit("answer",tr("instant.opened_quietly",plan["name"]));return True
             message=waiting_message(result.get("hwnd")) if result.get("window_identified") is True else None
             if message:
                 # A message of the program is in front of it. The person decides about it.
                 emit("answer",tr("instant.opened_message",plan["name"],message));return True
+            if quiet_mode(req) and result.get("window_identified") is True:
+                emit("answer",tr("instant.opened_quietly",plan["name"]));return True
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close":
@@ -8860,6 +8860,12 @@ def post_close_evidence(binding,record,req=None,observed_absent=None):
     return evidence
 
 
+def closing_expected(req,binding):
+    """Whether the end of this program is still awaited: its exit was requested, or none of its windows is left."""
+    if binding[1][0] in (req or {}).get("_exit_requested",()) or binding[0] in (req or {}).get("_exit_windows",{}):return True
+    if (req or {}).get("_approved_window_close"):return True
+    return not closed_process_state(binding,0).get("visible_windows")
+
 def closed_process_state(binding,wait=3.0):
     """Report whether the exact process behind a closed window still runs, and its remaining windows."""
     import win32api,win32event,win32gui,win32process,pywintypes
@@ -8980,7 +8986,8 @@ def system_action(key,a,req=None):
                   dict(hwnd=h,pid=retained["pid"],process_stamp=retained["process_stamp"],window_class=retained["class"]))
         if not win32gui.IsWindow(h):
             return dict(original,state="absent",authority="win32_iswindow",
-                        **(closed_process_state(binding) if binding else {}))
+                        # Only a program that was asked to end is given time for it. A message that closed leaves its program running.
+                        **(closed_process_state(binding,3.0 if closing_expected(req,binding) else .1) if binding else {}))
         if not binding:return dict(original,state="unknown",reason="handle_recycled_or_changed")
         try:
             pid=win32process.GetWindowThreadProcessId(h)[1]

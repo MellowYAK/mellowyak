@@ -1895,3 +1895,15 @@ Source base: alpha.260. Files: worker.py, runtime_yak.py.
 - The system menu of a window that opened is no longer reported as a menu with entries.
 
 Physical verification pending.
+
+## Alpha.262 a closed message needs no second look
+
+Physical results of alpha.261 with WinRAR: a shortcut without an effect (F24) was tried, the settings were opened with Ctrl+S and the answer said so, 26.9 s with 9 model calls; the lesson was kept and sent with the next new conversation, which took 16.3 s with 4 calls. Both requests named F24, so it was still tried first. Closing the settings with Cancel took 14.4 s and 20.3 s. Quiet mode with Audacity: opened in 5.5 s behind the window of the person, but its waiting recovery message was not mentioned; the rest was not tested, because the tool of the test operator stopped.
+
+Source base: alpha.261. Files: worker.py, runtime_yak.py.
+
+- After a button closed a message, the result says that Windows confirms the window is gone and which one it was, so the task can finish without looking again.
+- Checking a closed message no longer waits three seconds for its program to end when that was not asked for.
+- Quiet mode also names a message that waits in a program that was just opened.
+
+Physical verification pending.
