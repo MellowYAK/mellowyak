@@ -1813,3 +1813,16 @@ Physical results of alpha.253 with WinRAR: opening took 2.9 s and closing 1.1 s,
 - Menu items that stood at the same place before the menu opened are not reported as its entries.
 
 Physical verification pending.
+
+## Alpha.255 the completion check looks for itself
+
+Over the last 116 tasks in the logs the completion check refused 15 answers, and 6 of those tasks ended without an answer. In 25 of the 33 recorded refusals the reason included the form of the quoted proof, not a proven failure. Each refusal cost another model call. Physical results of alpha.254 with WinRAR: opening 2.9 s; "which options are in the Tools menu" was answered correctly after 29.0 s, but the click that opened the menu was reported as without effect. Source base: alpha.254. Files: worker.py, runtime_yak.py.
+
+- When only the quoted proof is unusable, Yak takes a fresh look at the window itself and an independent check judges the whole request from it. The model is asked again only if that check does not confirm the request. A failed action, an open question or a wrong window is refused as before.
+- The check also receives the proposed answer. When it confirms every statement in it, the person gets that answer without the note that the result may be uncertain.
+- In quiet mode the check works for a window that lies behind the person's own.
+- A window or menu of the program that opened or closed after a click or key counts as an effect at once. It no longer depends on what covers it in the picture. Tooltips do not count, and a menu command is still judged by the window itself.
+- A click that only hides a message window no longer ends the task. This was fixed in alpha.250 for one kind of click; "add a mono track" stopped after 23.4 s in alpha.254 at another one. All of them use the same code now.
+- When a program opens with a message that blocks it, the answer names the message instead of only saying that the program is open.
+
+Physical verification pending.

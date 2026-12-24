@@ -928,7 +928,8 @@ def instant_command(source,emit,read):
             if quiet_mode(req) and result.get("window_identified") is True:
                 emit("answer",tr("instant.opened_quietly",plan["name"]));return True
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
-            emit("answer",tr("instant.opened",plan["name"]));return True
+            message=waiting_message(result.get("hwnd"))
+            emit("answer",tr("instant.opened_message",plan["name"],message) if message else tr("instant.opened",plan["name"]));return True
         if kind=="close":
             wanted=plan["name"].casefold();fits=[]
             for row in call("list_windows").get("items",[]):
@@ -7012,13 +7013,9 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     send([mouse(down),mouse(up)])
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
-    try:observation=bind_observation_window(target["binding"],req)
-    except host.DesktopUnavailable:
-        disappeared=vanished_window(target["binding"],req,host,win32gui)
-        if disappeared:return disappeared
-        # Many programs only hide a dialog when one of its buttons is used. The click was sent; what follows is read from the program's window.
-        if host.read_window_identity(target["binding"][0],require_visible=False)!=target["binding"]:raise
-        diagnostic("clicked_window_hidden")
+    observation,disappeared=window_after_input(target["binding"],req,host,win32gui)
+    if disappeared:return disappeared
+    if not observation:
         return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),requires_inspection=True)
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=observation,requires_inspection=True)
@@ -7720,8 +7717,10 @@ def physical_input(a,req):
                 send([mouse(down),mouse(up)])
     disappeared=post_action_window(binding,req,host,win32gui)
     if disappeared:return disappeared
+    observation,disappeared=window_after_input(binding,req,host,win32gui)
+    if disappeared:return disappeared
     return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),
-                hwnd=hwnd,observation_target=bind_observation_window(binding,req),
+                **(dict(hwnd=hwnd,observation_target=observation) if observation else {}),
                 cursor_screen=list(win32api.GetCursorPos()),text_integrity=text_integrity if op=="text" else None)
 
 
@@ -9481,6 +9480,17 @@ def vanished_window(binding,req,host,win32gui):
         if disappeared:return disappeared
         time.sleep(.1)
     return None
+
+def window_after_input(binding,req,host,win32gui):
+    """The window after an input that was sent, as (reference, receipt of a closed window). Both are empty when the window is only hidden."""
+    try:return bind_observation_window(binding,req),None
+    except host.DesktopUnavailable:
+        disappeared=vanished_window(binding,req,host,win32gui)
+        if disappeared:return None,disappeared
+        # Many programs only hide a dialog when one of its buttons is used. What follows is read from the program's own window.
+        if host.read_window_identity(binding[0],require_visible=False)!=binding:raise
+        diagnostic("clicked_window_hidden")
+        return None,None
 
 def post_action_window(binding,req,host,win32gui):
     """Check the original window after dispatch without authorizing further input."""
@@ -14787,6 +14797,30 @@ def changed_place(before,now):
     w,h=now[0].size
     return f"{box[0]*100//w}-{-(-box[2]*100//w)}% from the left, {box[1]*100//h}-{-(-box[3]*100//h)}% from the top"
 
+def waiting_message(hwnd):
+    """The title of a message that keeps the program from being used. The person must hear of it when the program opens."""
+    try:
+        import win32gui
+        windows=program_windows(hwnd)
+        if all(win32gui.IsWindowEnabled(w) for w in windows):return None
+        for w in sorted(windows,key=lambda w:not win32gui.GetWindow(w,4)):
+            title=win32gui.GetWindowText(w).strip()
+            if title and win32gui.IsWindowEnabled(w):return title[:120]
+    except Exception:pass
+    return None
+
+def program_windows(hwnd):
+    """The visible windows of the program, menus included. A menu that opened shows here at once, whatever lies above it on the screen."""
+    import win32gui,win32process
+    own=win32process.GetWindowThreadProcessId(hwnd)[1];found=set()
+    def add(handle,_):
+        if win32gui.IsWindowVisible(handle) and win32process.GetWindowThreadProcessId(handle)[1]==own and "tooltip" not in win32gui.GetClassName(handle).casefold():
+            l,t,r,b=win32gui.GetWindowRect(handle)
+            if r-l>8 and b-t>8:found.add(handle)
+        return True
+    win32gui.EnumWindows(add,None)
+    return found
+
 def effect_watch(name,args,req):
     """Remember the window before a click, key or scroll. The same kind of action that changed nothing twice is not sent a third time."""
     if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","move","move_relative","hover","fill","append","replace") or req.get("_is_instant"):return None
@@ -14826,7 +14860,7 @@ def effect_watch(name,args,req):
         # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
         known=req.get("_labels_before")
         texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,2400,.8)
-        return dict(key=key,command=command,handle=handle,rect=rect,texts=texts,before=instant_view(handle,rect,req))
+        return dict(key=key,command=command,handle=handle,rect=rect,texts=texts,windows=program_windows(handle),before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
@@ -14841,6 +14875,9 @@ def with_visible_effect(watch,req,result):
         while True:
             check_cancellation()
             changed=not win32gui.IsWindow(watch["handle"])
+            # For a menu command only the window itself counts: its menu closes in any case.
+            if not changed and not watch.get("command") and program_windows(watch["handle"])!=watch["windows"]:
+                changed=True;diagnostic("program_window_changed")
             if not changed:
                 view=instant_view(watch["handle"],watch["rect"],req);changed=screen_differs(watch["before"],view)
             if changed or time.monotonic()>=until:break
