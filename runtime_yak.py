@@ -8171,6 +8171,17 @@ def field_state(item,role):
         except Exception:pass
     return host.read_control(item,2001)
 
+def texts_after(hwnd,labels):
+    """Texts of a window that were not there before a press, such as the result on a display."""
+    import win32gui
+    until=time.monotonic()+.8
+    while win32gui.IsWindow(hwnd):
+        check_cancellation()
+        texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels][:12]
+        if texts or time.monotonic()>=until:return texts
+        time.sleep(.1)
+    return []
+
 def press_buttons(req,binding,refs):
     """Press several buttons of one window in the given order. Stops as soon as the window, a button or the front window is not as expected."""
     import __main__ as host,win32gui
@@ -8186,7 +8197,7 @@ def press_buttons(req,binding,refs):
         point=((box[0]+box[2])//2,(box[1]+box[3])//2) if box else None
         guard_implicit_close(binding,req,point=point,row=row)
         plan.append((item,row,point))
-    quiet=quiet_mode(req);pressed=[];reason=None
+    quiet=quiet_mode(req);pressed=[];reason=None;labels=set(visible_labels(binding[0],6000,.8,True) or [])
     for item,row,point in plan:
         check_cancellation()
         try:
@@ -8209,13 +8220,17 @@ def press_buttons(req,binding,refs):
     diagnostic("buttons_pressed",count=len(pressed),asked=len(plan))
     result=dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified",pressed=pressed,hwnd=binding[0])
     if reason:result.update(not_pressed=[str(row["label"])[:60] for _,row,_ in plan[len(pressed):]],reason=reason)
+    elif labels:
+        # The answer is often already on the display, so it comes with the presses and not with another look.
+        texts=texts_after(binding[0],labels)
+        if texts:result.update(texts_appeared=texts,effect_note="All these buttons were pressed once, in this order, and these texts are new in the window since then. If they show what the person asked for, answer now; do not press again.")
     return result
 
 def press_path(a,req):
     """One press and then, by name, every item that appears after it. Each press passes the same checks as a press of its own."""
     import __main__ as host,win32gui
     names=[" ".join(str(n).replace("&","").split()) for n in a["then"]];first={k:v for k,v in a.items() if k!="then"}
-    if not 1<=len(names)<=6 or not all(0<len(n)<=80 for n in names) or a["operation"] not in ("invoke","select","expand","toggle") or a.get("refs") or a.get("text"):
+    if not 1<=len(names)<=20 or not all(0<len(n)<=80 for n in names) or a["operation"] not in ("invoke","select","expand","toggle") or a.get("refs") or a.get("text"):
         raise NativeActionRejected("invalid_fields")
     record=(req.get("_uia_control_refs") or {}).get(a["ref"])
     if not record:raise NativeActionRejected("identity_mismatch")

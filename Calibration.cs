@@ -13,8 +13,56 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-// Click calibration: real targets, a visible result for every press, and the press settings that the worker reads before each click.
-sealed partial class Yak {
+using System.Web.Script.Serialization;
+// Click calibration, a program of its own: real targets, a visible result for every press, a practice page for whole tasks, and the press settings that Yak reads before each click.
+sealed class Calibration {
+    static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
+    static readonly Dictionary<string,string> labels=new Dictionary<string,string>();
+    static readonly JavaScriptSerializer json=new JavaScriptSerializer();
+    static string python="";
+    static string L(string key){string value;return labels.TryGetValue(key,out value)?value:"["+key+"]";}
+    static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
+    static TextBlock Copy(string key,double size,string color){return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};}
+    static StackPanel Row(){return new StackPanel {Orientation=Orientation.Horizontal};}
+    static CheckBox Option(string key){return new CheckBox {Content=L(key),Margin=new Thickness(4)};}
+    static Button Add(StackPanel row,string caption,Action action){
+        var b=new Button {Content=caption,Background=Brushes.Teal,Foreground=Brushes.White,BorderThickness=new Thickness(0)};b.Click+=delegate {action();};row.Children.Add(b);return b;
+    }
+    // What the controls themselves noticed, so that a check needs no guess. Typed text is not kept.
+    static void Note(string target,string value){
+        try{
+            var folder=Path.Combine(home,"Logs");Directory.CreateDirectory(folder);
+            File.AppendAllText(Path.Combine(folder,"calibration-"+DateTime.Now.ToString("yyyyMMdd")+".jsonl"),json.Serialize(new {time=DateTimeOffset.Now.ToString("o"),target=target,value=value})+Environment.NewLine);
+        }catch(Exception){}
+    }
+    static async Task Write(Process p,object data){
+        byte[] line=Encoding.UTF8.GetBytes(json.Serialize(data)+"\n");var stream=p.StandardInput.BaseStream;
+        await Task.Run(delegate {stream.Write(line,0,line.Length);stream.Flush();});
+    }
+    static string PythonPath(){
+        foreach(var path in new[]{python,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"Python\python.exe"),Path.Combine(home,@"runtime\Scripts\python.exe")})if(path.Length>0 && File.Exists(path))return path;
+        return "";
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int how);
+    [STAThread] static void Main(string[] args){
+        bool first;
+        using(var one=new System.Threading.Mutex(true,"Local\\HeyYak-Calibration",out first)){
+            if(!first){
+                foreach(var other in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))if(other.MainWindowHandle!=IntPtr.Zero){ShowWindow(other.MainWindowHandle,9);SetForegroundWindow(other.MainWindowHandle);}
+                return;
+            }
+            if(args.Length>0)python=args[0];
+            int language=0;
+            try{var prefs=File.ReadAllLines(Path.Combine(home,"preferences.txt"));if(prefs.Length>2)Int32.TryParse(prefs[2],out language);}catch(IOException){}catch(UnauthorizedAccessException){}
+            if(language!=1)language=0;
+            using(var reader=new StreamReader(typeof(Calibration).Assembly.GetManifestResourceStream("languages.txt"))){
+                string line;while((line=reader.ReadLine())!=null){if(line.StartsWith("#") || line.Length==0)continue;var parts=line.Split('|');labels.Add(parts[0],parts[language+1]);}
+            }
+            var program=new Calibration();new Application().Run(program.Build());
+        }
+    }
+    public sealed class Event {public string kind {get;set;} public string text {get;set;}}
     public sealed class ClickSettings {
         public int hold {get;set;} public int gap {get;set;} public int settle {get;set;} public int speed {get;set;} public bool ring {get;set;}
         public ClickSettings(){hold=50;gap=50;settle=0;speed=100;ring=true;}
@@ -25,26 +73,26 @@ sealed partial class Yak {
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetAsyncKeyState")] static extern short ClickKeyState(int key);
     string ClickSettingsPath {get {return Path.Combine(home,"click-settings.json");}}
     ClickSettings clickSettings;
-    Window clickLab;
     ClickSettings ReadClickSettings(){
         if(clickSettings!=null)return clickSettings;
-        try{if(File.Exists(ClickSettingsPath))clickSettings=json.Deserialize<ClickSettings>(File.ReadAllText(ClickSettingsPath));}catch(Exception ex){HostLog(ex.GetType().Name);}
+        try{if(File.Exists(ClickSettingsPath))clickSettings=json.Deserialize<ClickSettings>(File.ReadAllText(ClickSettingsPath));}catch(Exception){}
         return clickSettings=clickSettings??new ClickSettings();
     }
     void SaveClickSettings(){
-        try{Directory.CreateDirectory(home);File.WriteAllText(ClickSettingsPath,json.Serialize(clickSettings));}catch(Exception){status.Text=L("ui.cannot_save_preferences");}
+        try{Directory.CreateDirectory(home);File.WriteAllText(ClickSettingsPath,json.Serialize(clickSettings));}catch(Exception){if(problem!=null)problem.Text=L("ui.cannot_save_preferences");}
     }
-    void ShowClickLab(){
-        if(clickLab!=null){clickLab.Activate();return;}
-        var saved=ReadClickSettings();var targets=new List<ClickTarget>();
-        var win=new Window {Title=L("clicks.title"),Width=980,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14,Topmost=true};
-        clickLab=win;
-        var page=new DockPanel {Margin=new Thickness(20)};win.Content=page;
+    TextBlock problem;
+    Window Build(){
+        ReadClickSettings();var targets=new List<ClickTarget>();
+        var win=new Window {Title=L("clicks.title"),Width=980,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
+        var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=tabs;
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
+        tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         var bottom=new StackPanel {Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);page.Children.Add(bottom);
         var report=new TextBlock {Text=L("clicks.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(2,0,0,8)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(report,System.Windows.Automation.AutomationLiveSetting.Polite);
-        bottom.Children.Add(report);var actions=Row();bottom.Children.Add(actions);
+        problem=report;bottom.Children.Add(report);var actions=Row();bottom.Children.Add(actions);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(300)});page.Children.Add(columns);
         var list=new StackPanel();var scroll=new ScrollViewer {Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,6,16,0)};columns.Children.Add(scroll);
 
@@ -62,7 +110,7 @@ sealed partial class Yak {
         Action<ClickTarget> registered=delegate(ClickTarget t){
             // A click is raised before the release has been timed, therefore the result is written a moment later.
             win.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {
-                t.Done=true;t.Result.Text=String.Format(L("clicks.registered"),(int)Math.Round(Math.Max(0,held)));t.Result.Foreground=Ink("#0B7A3B");t.Row.Background=Ink("#E9F8EE");}));
+                t.Done=true;t.Result.Text=String.Format(L("clicks.registered"),(int)Math.Round(Math.Max(0,held)));t.Result.Foreground=Ink("#0B7A3B");t.Row.Background=Ink("#E9F8EE");Note(t.Key,((int)Math.Round(Math.Max(0,held))).ToString());}));
         };
         Func<string,FrameworkElement,ClickTarget> target=delegate(string key,FrameworkElement control){
             var row=new Grid();row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(210)});row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(150)});row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
@@ -129,8 +177,8 @@ sealed partial class Yak {
         Action fill=delegate {filling=true;foreach(var load in loadSettings)load();filling=false;};fill();
 
         // Yak presses the targets with the same input as in a real task.
-        Process hand=null;bool running=false,stop=false;Button all=null,best=null,reset=null,defaults=null,halt=null;
-        Action<bool> busy=delegate(bool on){running=on;all.IsEnabled=best.IsEnabled=reset.IsEnabled=defaults.IsEnabled=!on;halt.IsEnabled=on;sideFrame.IsEnabled=!on;};
+        Process hand=null;bool running=false,stop=false,closed=false;Button all=null,best=null,reset=null,defaults=null,halt=null;
+        Action<bool> busy=delegate(bool on){running=on;all.IsEnabled=best.IsEnabled=reset.IsEnabled=defaults.IsEnabled=!on;halt.Visibility=on?Visibility.Visible:Visibility.Collapsed;sideFrame.IsEnabled=!on;};
         Action closeHand=delegate {var p=hand;hand=null;if(p!=null)try{p.StandardInput.Close();if(!p.WaitForExit(1500))p.Kill();p.Dispose();}catch(Exception){}};
         Func<object,Task<string>> ask=async delegate(object payload){
             await Write(hand,payload);
@@ -139,7 +187,7 @@ sealed partial class Yak {
                 if(await Task.WhenAny(line,Task.Delay(15000))!=line)return "timeout";
                 var raw=await line;if(raw==null)return "ended";
                 var ev=json.Deserialize<Event>(raw);
-                if(ev.kind=="mouse"){ShowActionRing();continue;}
+                if(ev.kind=="mouse"){ShowRing(win);continue;}
                 if(ev.kind=="clickTest")return json.Deserialize<ClickReply>(ev.text).status??"";
                 if(ev.kind=="error" || ev.kind=="blocked" || ev.kind=="providerError")return "ended";
             }
@@ -147,7 +195,6 @@ sealed partial class Yak {
         Func<Task<bool>> begin=async delegate {
             if(!File.Exists(PythonPath()))return false;
             var start=new ProcessStartInfo(PythonPath(),"-I -B -u worker.py"){WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8};
-            start.EnvironmentVariables.Remove(DeveloperModeEnv);
             hand=Process.Start(start);
             return await ask(new {strings=labels,mode="clickTest",host=Process.GetCurrentProcess().Id})=="ready";
         };
@@ -176,19 +223,18 @@ sealed partial class Yak {
         };
         Func<Func<Task>,Task> guarded=async delegate(Func<Task> work){
             if(running)return;
-            if(child!=null){report.Text=L("clicks.busy");return;}
             stop=false;busy(true);
             try{
                 win.Activate();report.Text=L("clicks.starting");
                 if(!await begin())report.Text=L("clicks.failed");else await work();
-            }catch(Exception ex){HostLog(ex.GetType().Name);report.Text=L("clicks.failed");}
-            finally{closeHand();if(clickLab==win)busy(false);}
+            }catch(Exception ex){Note("error",ex.GetType().Name);report.Text=L("clicks.failed");}
+            finally{closeHand();if(!closed)busy(false);}
         };
         all=Add(actions,L("clicks.test"),async delegate {await guarded(async delegate {
             int good=0,done=0;foreach(var t in targets)clear(t);
             foreach(var t in targets){if(stop)break;report.Text=String.Format(L("clicks.testing"),done+1,targets.Count);var answer=await run(t,clickSettings.hold);if(answer=="ended"||answer=="timeout"){report.Text=L("clicks.failed");return;}if(stop)break;done++;if(answer=="ok")good++;}
             report.Text=stop?L("clicks.stopped"):String.Format(L("clicks.result"),good,targets.Count);
-            HostLog("click_test_"+good+"_of_"+done);
+            Note("test",good+"/"+done);
         });});
         best=Add(actions,L("clicks.find"),async delegate {await guarded(async delegate {
             // The shortest press that every target notices in all rounds. Longer presses can mean something else in some programs.
@@ -208,16 +254,104 @@ sealed partial class Yak {
             if(found==0){report.Text=L("clicks.none");return;}
             // Some distance to the limit, because other programs may be a little slower than this window.
             clickSettings.hold=Math.Min(300,Math.Max(found+20,50));SaveClickSettings();fill();
-            report.Text=String.Format(L("clicks.found"),found,clickSettings.hold);HostLog("click_hold_"+found);
+            report.Text=String.Format(L("clicks.found"),found,clickSettings.hold);Note("best",found.ToString());
         });});
-        halt=Add(actions,L("clicks.stop"),delegate {stop=true;});
         reset=Add(actions,L("clicks.reset"),delegate {foreach(var t in targets)clear(t);popup.IsOpen=false;check.IsChecked=false;report.Text=L("clicks.ready");});
         defaults=Add(actions,L("clicks.defaults"),delegate {clickSettings=new ClickSettings();SaveClickSettings();fill();report.Text=L("clicks.defaults_done");});
+        halt=Add(actions,L("clicks.stop"),delegate {stop=true;});
         foreach(Button b in actions.Children){b.Padding=new Thickness(14,8,14,8);b.Margin=new Thickness(0,0,8,0);}
-        reset.Background=defaults.Background=halt.Background=Ink("#5B7480");
+        reset.Background=defaults.Background=Ink("#5B7480");halt.Background=Ink("#B3261E");
         busy(false);
         win.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.Escape && running){stop=true;e.Handled=true;}};
-        win.Closed+=delegate {stop=true;poll.Stop();popup.IsOpen=false;closeHand();clickLab=null;};
-        win.Show();
+        win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();};
+        return win;
+    }
+    Window ring;DispatcherTimer ringTimer;
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int StyleBits(IntPtr window,int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongW")] static extern int SetStyleBits(IntPtr window,int index,int value);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowPos")] static extern bool Place(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out Spot spot);
+    struct Spot {public int X,Y;}
+    void ShowRing(Window owner){
+        if(!clickSettings.ring)return;
+        const int size=56;Spot at;if(!GetCursorPos(out at))return;
+        if(ring==null){
+            ring=new Window {WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,Width=size,Height=size,Left=-4000,Top=-4000,
+                Content=new System.Windows.Shapes.Ellipse {Stroke=Ink("#FF7A00"),StrokeThickness=5,Margin=new Thickness(2)}};
+            // Transparent for the mouse, no activation, no entry in the window switcher.
+            var handle=new WindowInteropHelper(ring).EnsureHandle();SetStyleBits(handle,-20,StyleBits(handle,-20)|0x20|0x80|0x8000000);
+            ringTimer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(700)};ringTimer.Tick+=delegate {ringTimer.Stop();ring.Hide();};
+        }
+        ring.Show();Place(new WindowInteropHelper(ring).Handle,new IntPtr(-1),at.X-size/2,at.Y-size/2,size,size,0x10);ringTimer.Stop();ringTimer.Start();
+    }
+    // Ordinary controls for whole tasks: a keypad with a display, a menu, a long list, a field and a place to draw.
+    FrameworkElement Practice(){
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("practice.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(340)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});page.Children.Add(columns);
+        var left=new StackPanel();columns.Children.Add(left);var right=new DockPanel {Margin=new Thickness(16,0,0,0)};Grid.SetColumn(right,1);columns.Children.Add(right);
+        Func<string,UIElement,Border> box=delegate(string key,UIElement content){
+            var inside=new DockPanel();var head=new TextBlock {Text=L(key),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#086B67"),Margin=new Thickness(0,0,0,6)};
+            DockPanel.SetDock(head,Dock.Top);inside.Children.Add(head);inside.Children.Add(content);
+            return new Border {Child=inside,Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(14,10,14,12),Margin=new Thickness(0,4,0,8)};
+        };
+        Func<string,string,TextBlock> line=delegate(string id,string text){
+            var t=new TextBlock {Text=text,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,4)};System.Windows.Automation.AutomationProperties.SetAutomationId(t,id);return t;
+        };
+        // Keypad
+        var pad=new StackPanel();var display=line("PracticeDisplay","0");display.FontSize=26;display.TextAlignment=TextAlignment.Right;pad.Children.Add(display);
+        var modes=Row();var simple=new RadioButton {Content=L("practice.simple"),IsChecked=true,Margin=new Thickness(0,0,16,8)};var more=new RadioButton {Content=L("practice.more")};modes.Children.Add(simple);modes.Children.Add(more);pad.Children.Add(modes);
+        var keys=new UniformGrid {Columns=4};var extra=new UniformGrid {Columns=4,Visibility=Visibility.Collapsed};
+        decimal total=0;string typed="",pending="";
+        Func<decimal,string> number=delegate(decimal v){return v.ToString("0.########",System.Globalization.CultureInfo.InvariantCulture);};
+        Func<bool> settle=delegate {
+            decimal value;if(typed.Length==0)return true;
+            if(!Decimal.TryParse(typed,System.Globalization.NumberStyles.Number,System.Globalization.CultureInfo.InvariantCulture,out value))return false;
+            try{total=pending=="+"?total+value:pending=="−"?total-value:pending=="×"?total*value:pending=="÷"?total/value:value;}catch(ArithmeticException){return false;}
+            typed="";return true;
+        };
+        Action<string> press=delegate(string k){
+            Note("key",k);bool fine=true;
+            if(k=="C"){total=0;typed=pending="";}
+            else if("0123456789.".Contains(k)){if(typed.Length<12 && !(k=="." && typed.Contains(".")))typed+=k;if(pending=="=")pending="";}
+            else if(k=="x²"){fine=settle();if(fine)try{total=total*total;pending="=";}catch(ArithmeticException){fine=false;}}
+            else {fine=settle();pending=k;}
+            if(!fine){total=0;typed=pending="";display.Text=L("practice.error");return;}
+            display.Text=typed.Length>0?typed:number(total);
+        };
+        Action<UniformGrid,string> put=delegate(UniformGrid grid,string k){var b=new Button {Content=k,FontSize=18,MinHeight=42,Margin=new Thickness(2)};b.Click+=delegate {press(k);};grid.Children.Add(b);};
+        foreach(var k in new[]{"7","8","9","÷","4","5","6","×","1","2","3","−","0",".","=","+"})put(keys,k);
+        put(extra,"x²");
+        var clearKey=new Button {Content=L("practice.clear"),MinHeight=32,Margin=new Thickness(2)};clearKey.Click+=delegate {press("C");};
+        simple.Checked+=delegate {extra.Visibility=Visibility.Collapsed;Note("keypad","simple");};more.Checked+=delegate {extra.Visibility=Visibility.Visible;Note("keypad","more");};
+        pad.Children.Add(keys);pad.Children.Add(extra);pad.Children.Add(clearKey);left.Children.Add(box("practice.keypad",pad));
+        // Field
+        var form=new StackPanel();var name=new TextBox {MaxLength=80,Padding=new Thickness(4)};System.Windows.Automation.AutomationProperties.SetName(name,L("practice.name"));
+        var saved=line("PracticeSaved",L("practice.not_saved"));var save=new Button {Content=L("practice.save"),MinHeight=32};
+        save.Click+=delegate {saved.Text=String.Format(L("practice.saved"),name.Text);Note("save",name.Text.Length.ToString());};
+        form.Children.Add(new TextBlock {Text=L("practice.name")});form.Children.Add(name);form.Children.Add(saved);form.Children.Add(save);left.Children.Add(box("practice.form",form));
+        // Drawing
+        var sheet=new Canvas {Background=Ink("#FBFDFE"),ClipToBounds=true};var drawn=line("PracticeDrawing",L("practice.not_drawn"));
+        var sheetFrame=new Border {Child=sheet,Height=150,BorderBrush=Ink("#9DB6BF"),BorderThickness=new Thickness(1)};System.Windows.Automation.AutomationProperties.SetName(sheetFrame,L("practice.drawing"));
+        System.Windows.Shapes.Polyline current=null;
+        sheet.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){current=new System.Windows.Shapes.Polyline {Stroke=Ink("#173B40"),StrokeThickness=3};current.Points.Add(e.GetPosition(sheet));sheet.Children.Add(current);sheet.CaptureMouse();};
+        sheet.MouseMove+=delegate(object s,MouseEventArgs e){if(current!=null)current.Points.Add(e.GetPosition(sheet));};
+        sheet.MouseLeftButtonUp+=delegate(object s,MouseButtonEventArgs e){
+            if(current==null)return;current.Points.Add(e.GetPosition(sheet));var a=current.Points[0];var z=current.Points[current.Points.Count-1];int length=(int)(z-a).Length;current=null;sheet.ReleaseMouseCapture();
+            drawn.Text=String.Format(L("practice.drawn"),length);Note("line",length.ToString());
+        };
+        var drawing=new StackPanel();drawing.Children.Add(sheetFrame);drawing.Children.Add(drawn);var drawBox=box("practice.drawing",drawing);DockPanel.SetDock(drawBox,Dock.Bottom);right.Children.Add(drawBox);
+        // List and menu
+        var rows=new DockPanel();var list=new ListBox();System.Windows.Automation.AutomationProperties.SetName(list,L("practice.rows"));int last=0;var state=line("PracticeRows","");
+        Action show=delegate {var chosen=list.SelectedItem as string;state.Text=String.Format(L("practice.row_count"),list.Items.Count)+(chosen==null?"":" · "+String.Format(L("practice.row_chosen"),chosen));};
+        Action<int> grow=delegate(int count){for(int i=0;i<count;i++)list.Items.Add(String.Format(L("practice.row"),++last));show();};
+        Func<string,Action,MenuItem> command=delegate(string text,Action act){var item=new MenuItem {Header=L(text)};item.Click+=delegate {act();};return item;};
+        var menu=new Menu {Background=Ink("#EEF6F8")};var rowMenu=new MenuItem {Header=L("practice.rows")};menu.Items.Add(rowMenu);
+        rowMenu.Items.Add(command("practice.add",delegate {grow(1);Note("rows",list.Items.Count.ToString());}));
+        rowMenu.Items.Add(command("practice.remove",delegate {if(list.Items.Count>0)list.Items.RemoveAt(list.Items.Count-1);show();Note("rows",list.Items.Count.ToString());}));
+        var several=new MenuItem {Header=L("practice.several")};several.Items.Add(command("practice.add_ten",delegate {grow(10);Note("rows",list.Items.Count.ToString());}));rowMenu.Items.Add(several);
+        list.SelectionChanged+=delegate {show();if(list.SelectedItem!=null)Note("row",(list.SelectedIndex+1).ToString());};
+        list.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(delegate(object s,ScrollChangedEventArgs e){if(e.VerticalChange!=0)Note("scroll",((int)e.VerticalOffset).ToString());}));
+        grow(60);DockPanel.SetDock(menu,Dock.Top);DockPanel.SetDock(state,Dock.Bottom);rows.Children.Add(menu);rows.Children.Add(state);rows.Children.Add(list);right.Children.Add(box("practice.list",rows));
+        return page;
     }
 }

@@ -1626,3 +1626,18 @@ Files: ClickLab.cs (new), Companion.cs, Chat.cs, Extras.cs, build.cmd, languages
 - A pointer action also waits when a help text vanishes while the picture is taken.
 
 Physical verification on alpha.326, normal mode. Calibration window: Yak pressed all ten targets and all were noticed (5.2 s, held 46 to 52 ms). Find the best length: a press of 10 ms was not noticed everywhere, 30 ms was noticed by every target in three rounds, and 50 ms was saved (21.6 s). Real programs, one run each: an Audacity menu opened by a mouse click (12.5 s), calculator 5 of 5 (the calculation 37.0 s: all keys were pressed in one step, but the model did not get the display with the result and pressed them again), Paint 3 of 3 (2.7, 37.3 and 9.0 s). Not tested: changed values of the other settings, the stop button, a second display with another scale, quiet mode on alpha.326. Known: the Stop button is hard to see while it is disabled.
+
+## Alpha.327 Calibration program with a practice page
+
+Owner request: test Yak on a calibration program built for this purpose, instead of on the Windows calculator.
+
+Files: Calibration.cs (was ClickLab.cs), Extras.cs, build.cmd, tools/YakCompiler/Compile.ps1, languages.txt, runtime_yak.py, worker.py.
+
+- YakCalibration.exe is a program of its own, in the package beside HeyYak.exe. Settings, Click calibration starts it. Yak sees it like any other program.
+- The new page Practice has a keypad with a display and two modes, a text field, a menu with a submenu, a list of 60 rows and a drawing area.
+- The controls themselves write what they noticed to Logs/calibration-<date>.jsonl. Typed text is not written, only its length.
+- After a series of button presses Yak gets the texts that are new in the window, so that a result on a display does not need another look. This holds for all programs.
+- A chain of named presses may have 20 names instead of 6.
+- The Stop button is shown only while a test runs.
+
+Physical verification pending.

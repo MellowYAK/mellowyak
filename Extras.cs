@@ -38,8 +38,18 @@ sealed partial class Yak {
     static extern bool SetWindowDisplayAffinity(IntPtr window,uint affinity);
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowPos")]
     static extern bool PlaceActionRing(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+    // The calibration is a program of its own, so that Yak can also practise on it like on any other program.
+    void ShowClickLab(){
+        var program=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"YakCalibration.exe");
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program,"\""+PythonPath()+"\""){UseShellExecute=false,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory}).Dispose();}
+        catch(Exception ex){HostLog(ex.GetType().Name);status.Text=L("clicks.failed");}
+    }
+    public sealed class RingChoice {public bool ring {get;set;} public RingChoice(){ring=true;}}
+    bool RingWanted(){
+        try{var path=System.IO.Path.Combine(home,"click-settings.json");return !System.IO.File.Exists(path) || json.Deserialize<RingChoice>(System.IO.File.ReadAllText(path)).ring;}catch(Exception){return true;}
+    }
     void ShowActionRing(){
-        if(!ReadClickSettings().ring)return;
+        if(!RingWanted())return;
         try{
             const int size=56;
             var at=System.Windows.Forms.Cursor.Position;

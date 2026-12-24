@@ -1066,3 +1066,28 @@ clicks.none|No length worked for every target. The red row shows where it stoppe
 clicks.stopped|Stopped.|Остановлено.
 clicks.busy|Yak is working on a task. Try again when it has finished.|Як выполняет задачу. Попробуйте, когда он закончит.
 clicks.failed|The test could not start or ended early.|Проверка не запустилась или прервалась.
+clicks.tab_presses|Presses|Нажатия
+clicks.tab_practice|Practice|Практика
+practice.help|Ask Yak to do a task here, for example: calculate 125 × 48 with the keys, choose row 40, or add a row from the menu.|Попросите Яка выполнить здесь задачу, например: посчитать 125 × 48 клавишами, выбрать строку 40 или добавить строку через меню.
+practice.keypad|Keys|Клавиши
+practice.simple|Simple keys|Простые клавиши
+practice.more|More keys|Больше клавиш
+practice.clear|Clear|Сброс
+practice.error|Error|Ошибка
+practice.form|Text field|Текстовое поле
+practice.name|Name|Имя
+practice.save|Save|Сохранить
+practice.not_saved|Nothing saved yet|Пока ничего не сохранено
+practice.saved|Saved: {0}|Сохранено: {0}
+practice.drawing|Drawing area|Поле для рисования
+practice.not_drawn|Nothing drawn yet|Пока ничего не нарисовано
+practice.drawn|Line drawn, length {0}|Линия нарисована, длина {0}
+practice.list|List and menu|Список и меню
+practice.rows|Rows|Строки
+practice.row|Row {0}|Строка {0}
+practice.row_count|{0} rows|Строк: {0}
+practice.row_chosen|chosen: {0}|выбрано: {0}
+practice.add|Add row|Добавить строку
+practice.remove|Remove last row|Удалить последнюю строку
+practice.several|Several|Несколько
+practice.add_ten|Add ten rows|Добавить десять строк
