@@ -2074,3 +2074,16 @@ Source base: alpha.275. Files: worker.py, runtime_yak.py.
 - In quiet mode a window that a script opened no longer stays in front. window_close is offered directly.
 
 Physical verification pending.
+
+## Alpha.277 scrolling in quiet mode
+
+Physical results of alpha.276, all in quiet mode: Windows Settings opened in 4.6 s, the screen resolution was read on its page in 27.1 s, and it closed in 1.7 s. A page opened in a new Edge window in 15.3 s, but that window stayed in front for 9 s, and scrolling the page did not succeed.
+
+Source base: alpha.276. File: runtime_yak.py.
+
+- "Scroll down" in quiet mode moves the largest scrollable part of the window by accessibility, without pointer, keys or a change of the front window, and reads the position back.
+- Lists, pages and panes that can be scrolled offer up and down.
+- A page opened in quiet mode stays behind the window of the person.
+- Pressing an entry of a list is now accepted, not only offered.
+
+Physical verification pending.

@@ -1154,6 +1154,14 @@ def instant_command(source,emit,read):
             done=result.get("minimized" if kind=="minimize" else "maximized") is True
             diagnostic("instant_command",kind=kind,verified=done,program=exe,**times)
             emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
+        if kind=="scroll" and quiet_mode(req):
+            host.check_identity(binding);persons=win32gui.GetForegroundWindow();sent=True
+            moved=scroll_quietly(handle,plan["ticks"]);mark("response")
+            if persons!=handle:give_front_back(persons,req)
+            diagnostic("instant_command",kind=kind,verified=moved is True,program=exe,quiet=True,**times)
+            if moved is None:return False # Nothing was sent. The model may know another way.
+            _last_scroll=(time.monotonic(),plan)
+            emit("answer",tr("instant.done" if moved else "instant.unchanged",source["goal"]));return True
         if kind=="named":
             wanted=plan["name"].casefold()
             page=call("control_list",target=target,query=plan["name"],limit=20);mark("look")
@@ -7682,6 +7690,37 @@ def set_dialog_filename(item,dialog,text):
     return readback
 
 @serialized_input
+def scroll_quietly(hwnd,ticks):
+    """Scroll the largest part of a window that can be scrolled, by accessibility: no pointer, no keys, no change of the front window.
+    One tick is an eighth of what is visible. Returns True when it moved, False when it is already at that end, None when nothing here can be scrolled this way."""
+    from pywinauto.uia_defines import IUIA
+    from pywinauto.uia_element_info import UIAElementInfo
+    from pywinauto.controls.uiawrapper import UIAWrapper
+    automation=IUIA().iuia;best=None
+    found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(
+        automation.CreatePropertyCondition(30034,True),automation.CreatePropertyCondition(30022,False)))
+    for i in range(min(found.Length,40)):
+        try:
+            element=found.GetElement(i);box=element.CurrentBoundingRectangle;size=(box.right-box.left)*(box.bottom-box.top)
+            if element.GetCurrentPropertyValue(30058) is True and (best is None or size>best[0]):best=(size,element)
+        except Exception:continue
+    if best is None:return None
+    pattern=UIAWrapper(UIAElementInfo(best[1])).iface_scroll
+    before=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize
+    if before<0 or not 0<view<100:return None
+    wanted=max(0.0,min(100.0,before-ticks/8*view/(100-view)*100))
+    if abs(wanted-before)<.0001:return False
+    try:native_invocation("accessibility",pattern.SetScrollPercent,-1,wanted)
+    except Exception:
+        check_cancellation()
+        if pattern.CurrentVerticalScrollPercent==before:native_invocation("accessibility",pattern.Scroll,2,0 if ticks>0 else 3)
+    until=time.monotonic()+1
+    while time.monotonic()<until:
+        check_cancellation()
+        if pattern.CurrentVerticalScrollPercent!=before:return True
+        time.sleep(.04)
+    return False
+
 def scroll_observed_control(item,binding,direction,req):
     import __main__ as host,win32gui,win32api,ctypes
     require_physical_mode(req)
@@ -10642,6 +10681,10 @@ def ui_action(key,a,req):
                         try:editable="native" if item.element_info.element.CurrentIsKeyboardFocusable else "unavailable"
                         except Exception:editable="unavailable"
                     if editable=="unavailable":actions=[]
+                if role in ("Document","List","DataGrid","Table","Tree","Pane","Group","Custom"):
+                    try:
+                        if item.element_info.element.GetCurrentPropertyValue(30058) is True:actions=actions+["up","down"]
+                    except Exception:pass
                 summary.append(dict(ref=token,role=role,label=label,value=value,actions=actions,
                                     focused=focused,editable=editable,**meta))
         return valid,summary
@@ -10862,7 +10905,7 @@ def ui_action(key,a,req):
         order=list(a["refs"])
         if ref not in order:order.insert(0,ref)
         return press_buttons(req,binding,order)
-    if op=="invoke" and role in ("Button","Hyperlink","MenuItem"):
+    if op=="invoke" and role in ("Button","Hyperlink","MenuItem","ListItem"):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
         guard_implicit_close(binding,req,point=point,row=row)
@@ -11528,6 +11571,7 @@ def open_app_url(a,req):
         except Exception:pass
         return True
     win32gui.EnumWindows(existing,None)
+    persons_window=win32gui.GetForegroundWindow()
     # An executable may forward the URL to an existing window. There is no
     # portable way to guarantee a new window for an already-running app.
     if a.get("new_window") and before:
@@ -11582,7 +11626,8 @@ def open_app_url(a,req):
         launch.update(binding=binding,created=created,launch_effect=effect)
         if created:
             native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
-        if win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,binding)
+        if quiet_mode(req):give_front_back(persons_window,req)
+        elif win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,binding)
         launch["address_match"]=page_address_evidence(binding,a["url"])
         host.check_identity(binding)
         result.update(hwnd=hwnd,address_shows_site=launch["address_match"],observation_target=bind_observation_window(binding,req),
