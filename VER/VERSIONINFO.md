@@ -2660,4 +2660,18 @@ Files: runtime_yak.py, worker.py.
 - A mouse press is held for 50 ms. Before, the button went down and up in the same moment, which some programs can miss.
 - The ring that marks a click is not shown for a command that goes directly to a closed menu, because nothing is pressed on the screen there.
 
+Physical verification on alpha.325, one run each. Normal mode: a song on YouTube was opened and played (54.1 s; the click was sent although a help text had appeared beside the place, one earlier click was given up because the help text vanished during the picture), one Audacity track (3 to 4, 11.3 s; 34.8 s before), a menu opened by a real mouse click (26.0 s), calculator 5 of 5 (the calculation 41.9 s, because the model pressed key by key), Paint open and line (the line 103.9 s, because the model drew, undid and chose another tool), Paint close 10.1 s. Quiet mode: calculator 5 of 5, Paint open and close, one Audacity track (20.3 s), two Audacity tracks (5 to 7, 30.4 s; 58.2 s on alpha.321).
+
+## Alpha.326 Click calibration
+
+Owner request: a place to test and adjust how Yak presses, for buttons, menus, submenus and pop-ups, with a visible result and settings that need no change of code.
+
+Files: ClickLab.cs (new), Companion.cs, Chat.cs, Extras.cs, build.cmd, languages.txt, runtime_yak.py, worker.py.
+
+- Settings, Click calibration opens a window with ten targets: ordinary, small, double, checkbox, changing under the mouse, slow program, menu, submenu, right click and pop-up. Each row shows whether the press was noticed and how long the button was held.
+- Yak presses the targets with the same input function as in a task, only inside this window. It stops when the person moves the mouse.
+- Find the best length tries 10, 30, 50, 80 and 120 ms, three rounds each, and saves the first one that always worked, with a reserve.
+- Length of a press, pause in a double click, wait before a press, mouse speed and the ring are saved in the settings folder and used by every task at once.
+- A pointer action also waits when a help text vanishes while the picture is taken.
+
 Physical verification pending.

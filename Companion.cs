@@ -386,7 +386,7 @@ sealed partial class Yak : Window {
             }
             else if(item is Expander && (Object.Equals(((Expander)item).Header,L("chat.skills")) || Object.Equals(((Expander)item).Header,L("bridge.title"))) || item is StackPanel && ((StackPanel)item).Children.Contains(port))skillsGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("scene.settings"))){}
-            else if(button!=null && Object.Equals(button.Content,L("setup.open")))displayGroup.Children.Add(item);
+            else if(button!=null && (Object.Equals(button.Content,L("setup.open")) || Object.Equals(button.Content,L("clicks.title"))))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("speech.setup")))voiceGroup.Children.Add(item);
             else if(item==visualContext || item==visualExternal || item==tone || item==preview || item==locale || item==classic || item==sizeControl || item==autoRest || item==quiet || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("ui.save")))settings.Children.Add(item);

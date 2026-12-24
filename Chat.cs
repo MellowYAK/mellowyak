@@ -1068,6 +1068,7 @@ sealed partial class Yak {
         Add(settings,L("diag.export"),ExportConversation);
         Add(settings,L("chat.usage_title"),ShowUsage);
         Add(settings,L("timing.open"),ShowTaskTiming);
+        Add(settings,L("clicks.title"),ShowClickLab);
         var vault=Row();credentials.Children.Add(vault);
         Add(vault,L("chat.store"),delegate {Vault(false);});
         Add(vault,L("chat.remove"),delegate {Vault(true);});

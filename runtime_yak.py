@@ -7788,7 +7788,7 @@ def pointer_move(a,req):
     monitors=[r for _,_,r in win32api.EnumDisplayMonitors()]
     if not any(l<=end[0]<r and t<=end[1]<b for l,t,r,b in monitors):raise ValueError("Pointer target outside displays")
     distance=((end[0]-start[0])**2+(end[1]-start[1])**2)**.5
-    duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
+    duration=a.get("duration_ms",glide_ms(distance))
     if not 0<=duration<=2000:raise ValueError("Movement duration")
     u=ctypes.windll.user32
     foreground=win32gui.GetForegroundWindow()
@@ -7878,7 +7878,7 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     progress["pressed"]=True
     press_button(send,mouse(down),mouse(up))
     if a.get("count")==2:
-        time.sleep(min(.05,u.GetDoubleClickTime()/2000.0));check_cancellation()
+        time.sleep(min(click_settings()["gap"]/1000,u.GetDoubleClickTime()/2000.0));check_cancellation()
         if win32api.GetCursorPos()==point and win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)==target["binding"][0]:press_button(send,mouse(down),mouse(up))
     disappeared=post_action_window(target["binding"],req,host,win32gui)
     if disappeared:return disappeared
@@ -8795,7 +8795,12 @@ def checked_input_surface(a,req):
     until=time.monotonic()+1.2;aside=False
     while True:
         try:return settled_input_surface(a,req)
-        except NativeExecutionError as exc:
+        except Exception as exc:
+            if not isinstance(exc,NativeExecutionError) or exc.category=="geometry_changed":
+                # A help text can vanish in the middle of the picture. The window itself is checked again by the next try.
+                import __main__ as host
+                if not isinstance(exc,(NativeExecutionError,host.DesktopUnavailable)) or a.get("operation") in ("keys","text") or time.monotonic()>=until:raise
+                check_cancellation();diagnostic("pointer_input_waits",reason="passing_window");time.sleep(.15);continue
             if exc.category!="frame_changed" or a.get("visual_ref") or a.get("operation") not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag") or time.monotonic()>=until:raise
             check_cancellation()
             diagnostic("pointer_input_waits",reason=getattr(exc,"changed",None))
@@ -8809,10 +8814,73 @@ def checked_input_surface(a,req):
                 until=max(until,time.monotonic()+1.2) # A preview needs a moment to go away.
             time.sleep(.15)
 
-def press_button(send,down,up):
+CLICK_DEFAULTS=dict(hold=50,gap=50,settle=0,speed=100)
+CLICK_LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300))
+_click_settings=(None,CLICK_DEFAULTS)
+
+def click_settings():
+    """The person's own press settings from the calibration window. A missing or damaged file means the defaults."""
+    global _click_settings
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"click-settings.json"
+    try:
+        stamp=path.stat().st_mtime_ns
+        if stamp!=_click_settings[0]:
+            data=json.loads(path.read_text(encoding="utf-8-sig"))
+            _click_settings=(stamp,{k:min(high,max(low,data[k])) if type(data.get(k)) is int else CLICK_DEFAULTS[k] for k,(low,high) in CLICK_LIMITS.items()})
+    except (OSError,ValueError,AttributeError):_click_settings=(None,CLICK_DEFAULTS)
+    return _click_settings[1]
+
+def glide_ms(distance):
+    return round(min(350,max(120,distance*.5))*100/click_settings()["speed"])
+
+def click_test(req,emit,read):
+    """Press the targets of the calibration window, one per line of input, with the same input as in a task. It presses only inside Yak's own window."""
+    import __main__ as host,ctypes,win32api,win32gui,win32process
+    u=ctypes.windll.user32;u.GetAsyncKeyState.restype=ctypes.c_short
+    mouse,_,send=native_input_executor();buttons=dict(click=(2,4),double=(2,4),right=(8,16))
+    reply=lambda status:emit("clickTest",json.dumps(dict(status=status)))
+    def go(end):
+        start=last=win32api.GetCursorPos();began=time.monotonic()
+        duration=glide_ms(((end[0]-start[0])**2+(end[1]-start[1])**2)**.5)/1000
+        # A straight way to an entry of an open menu could cross other entries and switch the menu.
+        root=win32gui.GetAncestor(win32gui.WindowFromPoint(end),2)
+        if root!=win32gui.GetAncestor(win32gui.WindowFromPoint(start),2):duration=0
+        while True:
+            if win32api.GetCursorPos()!=last or any(u.GetAsyncKeyState(b)&0x8000 for b in (1,2,4)):return False
+            part=1.0 if not duration else min(1.0,(time.monotonic()-began)/duration);eased=part*part*(3-2*part)
+            pos=tuple(round(p+(q-p)*eased) for p,q in zip(start,end))
+            if pos!=last:win32api.SetCursorPos(pos);last=win32api.GetCursorPos()
+            if part>=1:return last==tuple(end)
+            time.sleep(.012)
+    def one(job):
+        end=(job.get("x"),job.get("y"));keys=buttons.get(job.get("operation"));hold=job.get("hold")
+        if not keys or any(type(v) is not int for v in end):return "invalid"
+        host.session_gate();settings=click_settings()
+        inside=lambda:win32process.GetWindowThreadProcessId(win32gui.WindowFromPoint(end))[1]==req.get("host")
+        if not inside():return "covered"
+        if not go(end):return "moved"
+        send([mouse(1,to=(end[0]+1,end[1])),mouse(1,to=end)]);time.sleep(.02+settings["settle"]/1000)
+        if win32api.GetCursorPos()!=end:return "moved"
+        if not inside():return "covered"
+        emit("mouse","")
+        down,up=(mouse(k) for k in keys);press_button(send,down,up,hold)
+        if job["operation"]=="double":time.sleep(settings["gap"]/1000);press_button(send,down,up,hold)
+        return "sent"
+    try:
+        reply("ready")
+        while True:
+            try:job=read()
+            except EOFError:return
+            try:status=one(job)
+            except InterruptedError:status="moved"
+            diagnostic("click_test",operation=str(job.get("operation"))[:10],status=status)
+            reply(status)
+    finally:finish_input_lifetime()
+
+def press_button(send,down,up,hold=None):
     """One press as a hand does it. Programs that only look at the button now and then miss a press that ends in the same moment."""
     send([down])
-    try:time.sleep(.05)
+    try:time.sleep((min(300,max(10,hold)) if type(hold) is int else click_settings()["hold"])/1000)
     finally:send([up])
 
 def pointer_places(a,info,frame):
@@ -9216,7 +9284,7 @@ def physical_input(a,req):
                 previous=destination
         guard()
         distance=((start[0]-cursor[0])**2+(start[1]-cursor[1])**2)**.5
-        duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
+        duration=a.get("duration_ms",glide_ms(distance))
         move_to(start,duration)
         guard()
         # A program notices the pointer over a part of it only by a real movement. Without one, the first press may be ignored.
@@ -9224,6 +9292,7 @@ def physical_input(a,req):
         until=time.monotonic()+.1
         while win32api.GetCursorPos()!=start and time.monotonic()<until:time.sleep(.002)
         if op=="drag":time.sleep(.05)
+        elif op not in ("move","move_relative","hover","scroll","scroll_horizontal"):time.sleep(click_settings()["settle"]/1000)
         guard()
         point(x,y)
         if op not in ("move","move_relative","hover") and req.get("_surface_review"):
@@ -9271,7 +9340,7 @@ def physical_input(a,req):
             if op in ("double","double_primary"):
                 disappeared=post_action_window(binding,req,host,win32gui)
                 if disappeared:return disappeared
-                time.sleep(min(.05,u.GetDoubleClickTime()/2000.0))
+                time.sleep(min(click_settings()["gap"]/1000,u.GetDoubleClickTime()/2000.0))
                 guard()
                 point(x,y)
                 press_button(send,mouse(down),mouse(up))
@@ -16647,7 +16716,7 @@ def glide_early(req,find,handle,short=0):
             if root!=handle and win32gui.GetAncestor(root,3)!=win32gui.GetAncestor(handle,3):return
             if not _physical_input_lock.acquire(blocking=False):return
             try:
-                last=start;first=time.monotonic();duration=min(.45,max(.16,distance*.0006))
+                last=start;first=time.monotonic();duration=min(.45,max(.16,distance*.0006))*100/click_settings()["speed"]
                 while not stop.is_set():
                     if win32api.GetCursorPos()!=last or any(win32api.GetAsyncKeyState(b)&0x8000 for b in (1,2,4)):return
                     fraction=min(1.0,(time.monotonic()-first)/duration);eased=fraction*fraction*(3-2*fraction)

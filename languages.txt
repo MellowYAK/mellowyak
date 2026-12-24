@@ -1006,3 +1006,63 @@ developer.confirm_all|Enable Developer Mode for all sessions? Until you turn it 
 developer.active_all|Developer Mode active (all sessions)|Режим разработчика включён (все сессии)
 developer.active|Developer Mode active (session only)|Режим разработчика включён (только сессия)
 developer.badge|DEV|РАЗР
+clicks.title|Click calibration|Калибровка нажатий
+clicks.help|Check that every press works. Press the targets yourself, or let Yak press them with the same mouse input as in a real task. A green row was noticed by the control.|Проверьте, что каждое нажатие срабатывает. Нажимайте сами или поручите это Яку: он использует тот же ввод мыши, что и в обычной задаче. Зелёная строка означает, что элемент заметил нажатие.
+clicks.ready|Ready. Choose what to do.|Готово. Выберите действие.
+clicks.waiting|Not pressed yet|Ещё не нажато
+clicks.pressing|Yak is pressing…|Як нажимает…
+clicks.registered|Worked · held {0} ms|Сработало · удержание {0} мс
+clicks.missed|Pressed, but not noticed|Нажато, но не замечено
+clicks.not_opened|The menu or window did not open|Меню или окно не открылось
+clicks.covered|Not pressed: another window is in the way|Не нажато: мешает другое окно
+clicks.moved|Not pressed: the mouse was moved|Не нажато: мышь сдвинули
+clicks.not_sent|Not pressed|Не нажато
+clicks.group_buttons|Buttons|Кнопки
+clicks.group_menus|Menus|Меню
+clicks.group_popups|Pop-up windows|Всплывающие окна
+clicks.button|Ordinary button|Обычная кнопка
+clicks.small|Very small button|Очень маленькая кнопка
+clicks.double|Double click|Двойной щелчок
+clicks.checkbox|Checkbox|Флажок
+clicks.hover|Button that changes under the mouse|Кнопка, меняющаяся под мышью
+clicks.hover_text|A help text that appears at once|Подсказка, которая появляется сразу
+clicks.slow|Slow program that can miss a quick press|Медленная программа, пропускающая быстрые нажатия
+clicks.menu|Menu and entry|Меню и пункт
+clicks.submenu|Menu, submenu and entry|Меню, подменю и пункт
+clicks.right|Right click, then entry|Правый щелчок, затем пункт
+clicks.popup|Open a window, then confirm|Открыть окно и подтвердить
+clicks.press|Press|Нажать
+clicks.press_twice|Press twice|Нажать дважды
+clicks.press_right|Right click|Правый щелчок
+clicks.mark|Mark|Отметить
+clicks.menu_open|Open menu|Открыть меню
+clicks.menu_entry|Choose this|Выбрать это
+clicks.menu_more|More|Ещё
+clicks.menu_other|Another entry|Другой пункт
+clicks.popup_open|Open|Открыть
+clicks.confirm|Confirm|Подтвердить
+clicks.settings|Settings, saved at once|Настройки, сохраняются сразу
+clicks.hold|Length of a press: {0} ms|Длительность нажатия: {0} мс
+clicks.hold_help|Too short can be missed. Too long can count as a long press.|Слишком короткое могут не заметить, слишком долгое может считаться долгим нажатием.
+clicks.gap|Pause in a double click: {0} ms|Пауза в двойном щелчке: {0} мс
+clicks.gap_help|The time between the two presses.|Время между двумя нажатиями.
+clicks.settle|Wait before the press: {0} ms|Ожидание перед нажатием: {0} мс
+clicks.settle_help|Helps when a program needs a moment after the mouse arrives.|Помогает, если программе нужно время после появления мыши.
+clicks.speed|Mouse speed: {0}%|Скорость мыши: {0}%
+clicks.speed_help|100 is the usual speed. Higher is faster.|100 — обычная скорость. Больше — быстрее.
+clicks.ring|Show a ring at every press|Показывать круг при каждом нажатии
+clicks.test|Test everything|Проверить всё
+clicks.find|Find the best length|Подобрать длительность
+clicks.stop|Stop|Стоп
+clicks.reset|Clear results|Очистить результаты
+clicks.defaults|Default settings|Настройки по умолчанию
+clicks.defaults_done|The default settings are back.|Настройки по умолчанию восстановлены.
+clicks.starting|Starting…|Запуск…
+clicks.testing|Testing {0} of {1}. Please leave the mouse alone.|Проверка {0} из {1}. Не трогайте мышь.
+clicks.trying|Trying {0} ms, round {1} of 3. Please leave the mouse alone.|Проба {0} мс, круг {1} из 3. Не трогайте мышь.
+clicks.result|{0} of {1} worked.|Сработало {0} из {1}.
+clicks.found|Every target noticed a press of {0} ms. Saved with a reserve: {1} ms.|Все элементы заметили нажатие в {0} мс. Сохранено с запасом: {1} мс.
+clicks.none|No length worked for every target. The red row shows where it stopped.|Ни одна длительность не сработала везде. Красная строка показывает, где произошла остановка.
+clicks.stopped|Stopped.|Остановлено.
+clicks.busy|Yak is working on a task. Try again when it has finished.|Як выполняет задачу. Попробуйте, когда он закончит.
+clicks.failed|The test could not start or ended early.|Проверка не запустилась или прервалась.

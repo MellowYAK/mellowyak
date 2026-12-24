@@ -39,6 +39,7 @@ sealed partial class Yak {
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowPos")]
     static extern bool PlaceActionRing(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     void ShowActionRing(){
+        if(!ReadClickSettings().ring)return;
         try{
             const int size=56;
             var at=System.Windows.Forms.Cursor.Position;

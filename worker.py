@@ -6657,6 +6657,9 @@ def run(req):
             ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
         except (AttributeError,OSError):
             pass
+    if req["mode"]=="clickTest":
+        rt.click_test(req,emit,read)
+        return
     if req.get("mode")=="chat" and req.get("provider")==3 and not req.get("_planOnly") and not rt.brain_mode():
         kind=rt.generation_kind(req)
         if kind:
