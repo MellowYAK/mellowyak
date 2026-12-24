@@ -2598,3 +2598,14 @@ Files: worker.py, runtime_yak.py.
 - When the work went on in another program after a page or window was opened, that window needs proof from any time in the task, not from the final evidence.
 
 Physical verification on alpha.320, normal mode, requests sent directly, with qwen3.7-flash as the model, tracks counted in the program itself: two tracks passed (3 to 5, 57.9 s), look up how it is done and add three more passed (5 to 8, 195.9 s, 22 model calls), one track passed (8 to 9, 34.7 s, a stereo track because no kind was named). The three-track task looked the way up with the built-in web search and opened no browser, although a search in Google was requested. Most of its time went before the first command: the model used names of controls that do not exist and lost the window several times. Not seen at work: the second try for a cut answer (alpha.319), and the rule for a page opened for reading (alpha.320). Quiet mode and the other programs were not repeated on this version.
+
+## Alpha.321 The completion check sees every effect of the task
+
+Evidence from alpha.320 with deepseek-v4.1-flash: a request to look up how tracks are added and then add three more had its three tracks after 41 s. The completion check saw only the effect of the last command and not that the web search was done, so it answered that the request was not complete. The task went on for two minutes, added a fourth track with a keyboard shortcut, and ended as blocked. The amount was wrong because of this version, not because of the model.
+
+Files: worker.py.
+
+- The completion check receives the effects of all menu commands of the task and the fact that the web search was done.
+- When the requested amount is reached but something else is still open, the next decision is told that the amount is complete and must not be added to.
+
+Physical verification pending.
