@@ -669,3 +669,14 @@ Physical results of alpha.244: opening Audacity took 45.9 s because it asked abo
 - When a window with a proven identity is no longer shown after a button, click or key, the task looks at the windows that are shown now and continues. The input is not repeated. At most four times in one task.
 
 Physical verification pending.
+
+## Alpha.246 the completion check knows the steps, and a menu command is not repeated by mistake
+
+Physical results of alpha.245 with Audacity: opening it through three dialogs took 37.9 s with 11 calls and was reported correctly; the dialog that hides itself no longer ended the task. "Which options are in the Tracks menu" took 29.8 s with 8 calls and named all nine entries correctly; before it ran 82 s without an answer. "Look up how to add a mono track and do it" added the track after about 35 s, but the task did not recognise it, added a second one and ended as not proven after 131 s with 30 calls. The independent completion check saw only the picture and knew neither the recorded steps nor that no web lookup had been made, and its reason did not reach the model. Source base: alpha.245. Files: worker.py, runtime_yak.py.
+
+- The completion check receives the recorded steps and web lookups of the task. When it refuses, the model receives what is missing.
+- A menu command that already changed the program in this task is not sent again at once. A second deliberate call sends it.
+- Entries of an opened menu are listed once, and opening a menu needs no further look.
+- When a control itself confirms its new state, the picture comparison is skipped. It took about 1.1 s and reported "nothing changed" for a menu that had opened.
+
+Physical verification pending.

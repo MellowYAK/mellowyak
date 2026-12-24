@@ -10225,7 +10225,13 @@ def ui_action(key,a,req):
             now_valid,now_rows=inspect()
             known={r["ref"] for r in rows}
             entries=[r for r in now_rows if r["role"]=="MenuItem" and r["ref"] not in known and str(r["label"]).strip()]
-            total=len(entries);entries=entries[:40]
+            # An open menu is seen both inside its window and as a window of its own.
+            seen=set();single=[]
+            for r in entries:
+                place=(r["label"],tuple(r.get("bounds_screen") or ()))
+                if place[1] and place in seen:continue
+                seen.add(place);single.append(r)
+            entries=single;total=len(entries);entries=entries[:40]
             for r in entries:
                 found,scope=now_valid[r["ref"]]
                 supported,unknown=control_capabilities(found,"MenuItem")
@@ -14643,17 +14649,30 @@ def effect_watch(name,args,req):
     ticks=args.get("ticks")
     what=(ticks>0) if type(ticks) is int else [args.get(k) for k in ("keys","visual_ref","ref")]+[round(args[k]/12) if type(args.get(k)) is int else None for k in ("x","y")]
     key=json.dumps([handle,name,args.get("operation"),what])
+    # A menu command often adds or changes something each time, so a repetition needs a second, deliberate call.
+    entry=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if name=="yak.control_action" and args.get("operation")=="invoke" else None
+    command=None
+    if entry and entry[3].get("role")=="MenuItem" and "expand" not in (entry[3].get("actions") or []):
+        command=json.dumps([handle,entry[3].get("label"),entry[3].get("parent")],ensure_ascii=False,sort_keys=True)
+        if req.setdefault("_menu_commands",{}).get(command)=="done":
+            req["_menu_commands"][command]="asked_again"
+            diagnostic("menu_command_guard")
+            raise NativeActionRejected("menu_command_already_done")
     if req.get("_no_effect",{}).get(key,0)>=2:
         diagnostic("no_effect_guard",operation=args.get("operation"))
         raise NativeActionRejected("no_visible_effect")
     try:
         rect=list(win32gui.GetWindowRect(handle))
-        return dict(key=key,handle=handle,rect=rect,texts=visible_labels(handle,2400,.8),before=instant_view(handle,rect,req))
+        return dict(key=key,command=command,handle=handle,rect=rect,texts=visible_labels(handle,2400,.8),before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
     import win32gui
     changed=None
+    # The control itself confirmed its new state. A menu opens as another window, which this picture does not show.
+    try:proven=json.loads(result).get("verified") is True
+    except (ValueError,AttributeError):proven=False
+    if proven:req.setdefault("_no_effect",{}).clear();return result
     try:
         until=time.monotonic()+.7
         while True:
@@ -14667,7 +14686,10 @@ def with_visible_effect(watch,req,result):
         # The tool may have read a change, such as another status text, that is too small for the picture.
         try:changed=changed or json.loads(result).get("changed") is True
         except (ValueError,AttributeError):pass
-        if changed:counts.clear();return result
+        if changed:
+            counts.clear()
+            if watch.get("command"):req["_menu_commands"][watch["command"]]="done"
+            return result
         counts[watch["key"]]=counts.get(watch["key"],0)+1
         diagnostic("no_visible_effect",count=counts[watch["key"]])
         data=json.loads(result)
