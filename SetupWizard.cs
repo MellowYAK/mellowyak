@@ -139,6 +139,8 @@ sealed partial class Yak {
             start.FileName=python; start.Arguments="-I -B -u worker.py";
             start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
             start.EnvironmentVariables.Remove(DeveloperModeEnv);
+            // Setup checks the real provider, also while an outside agent answers the chat.
+            start.EnvironmentVariables.Remove("HEY_YAK_BRAIN_URL");start.EnvironmentVariables.Remove("HEY_YAK_BRAIN_TOKEN");
             start.UseShellExecute=false; start.CreateNoWindow=true;
             start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
             start.StandardOutputEncoding=Encoding.UTF8;

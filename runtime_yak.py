@@ -19,6 +19,60 @@ class LocalOnly(urllib.request.HTTPRedirectHandler):
 
 strings = {}
 
+# Brain mode: an outside agent on this computer answers instead of the configured model. Set only by the environment that started Yak.
+_BRAIN_URL=os.environ.get("HEY_YAK_BRAIN_URL","").strip()
+_BRAIN_TOKEN=os.environ.pop("HEY_YAK_BRAIN_TOKEN","").strip() # Programs that Yak starts do not inherit it.
+BRAIN_STEP_SECONDS=900
+
+def brain_problem():
+    """Why the requested brain mode cannot be used; None when it can or was not requested."""
+    import re
+    if not _BRAIN_URL and not _BRAIN_TOKEN:return None
+    place=re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})/v1/chat/completions",_BRAIN_URL)
+    if not place or not 0<int(place[1])<65536:return "address"
+    if not re.fullmatch(r"[!-~]{1,512}",_BRAIN_TOKEN):return "token"
+    return None
+
+_BRAIN_ACTIVE=bool(_BRAIN_URL or _BRAIN_TOKEN) and brain_problem() is None
+
+def brain_mode():return _BRAIN_ACTIVE
+
+def brain_learning():
+    """Tasks done by an outside agent teach Yak nothing unless that was asked for."""
+    return not _BRAIN_ACTIVE or os.environ.get("HEY_YAK_BRAIN_LEARN")=="1"
+
+def enter_brain_mode(req):
+    """Every model call uses the OpenRouter request shape, whatever provider is configured."""
+    if not _BRAIN_ACTIVE:return
+    req["_brain_configured"]=dict(provider=req.get("provider",0),llama=req.get("llama",False),model=req.get("model",""))
+    req.update(provider=3,llama=False)
+    if not isinstance(req.get("model"),str) or not req["model"]:req["model"]="brain"
+
+def brain_waited(req):return (req.get("_planner") or {}).get("waited",0)
+
+def forgive_brain_wait(req,seconds):
+    """The time an outside agent thinks is not the task's. All marks of when something was seen move together, so their order stays; what they point to is still checked before use."""
+    if not _BRAIN_ACTIVE or seconds<=0:return
+    from types import MappingProxyType
+    budget=req.setdefault("_planner",dict(remaining=180.0,calls=0));budget["waited"]=budget.get("waited",0)+seconds
+    moved=set()
+    def later(value):
+        if type(value) is float:return value+seconds
+        if isinstance(value,tuple) and value and type(value[-1]) is float:return value[:-1]+(value[-1]+seconds,)
+        if isinstance(value,MappingProxyType) and type(value.get("stamp")) is float:return MappingProxyType(dict(value,stamp=value["stamp"]+seconds))
+        if isinstance(value,dict) and id(value) not in moved:
+            moved.add(id(value))
+            for key in ("captured_at","expires","stamp"):
+                if type(value.get(key)) is float:value[key]+=seconds
+        return value
+    stores=[req.get(k) for k in ("_surface_observations","_observed_windows","_desktop_targets","_visual_targets","_blocking_visual_targets",
+                                 "_uia_control_refs","_restored_windows","_app_discovery_refs")]
+    if browser_lane is not None:stores+=[getattr(browser_lane,"refs",None),getattr(browser_lane,"verification_frames",None)]
+    for store in stores:
+        if isinstance(store,dict) and id(store) not in moved:
+            moved.add(id(store))
+            for key in list(store):store[key]=later(store[key])
+
 _DEVELOPER_MODE_ACTIVE=os.environ.get("HEYYAK_DEVELOPER_MODE")=="1"
 
 def developer_mode_active():
@@ -175,6 +229,7 @@ _native_support={}
 _reasoning_support={}
 
 def openrouter_low_effort_supported(model):
+    if brain_mode():return False
     if model not in _reasoning_support:
         supported=False
         try:
@@ -192,6 +247,7 @@ def openrouter_low_effort_supported(model):
     return _reasoning_support[model]
 
 def native_planning_supported(req):
+    if brain_mode():return True
     if req.get("provider")!=3:return False
     if tars_computer_use_protocol(req):return False
     model=req.get("model","")
@@ -1976,6 +2032,7 @@ def diagnostic(event,_detail=None,**fields):
             fields["frames"]=[[Path(f.filename).name,f.lineno] for f in traceback.extract_tb(sys.exc_info()[2])[-8:]]
         row=dict(time=now.isoformat(timespec="milliseconds"),elapsed_ms=int((time.monotonic()-_log_start)*1000),
                  pid=os.getpid(),turn=globals().get("task_id"),event=event,span=_span.get(),seq=next(_sequence),version=APP_VERSION,host_run=_request_tag,**fields)
+        if brain_mode():row["brain_mode"]=True
         ctx=globals().get("trace_context")
         if ctx and ctx[0]:row["conversation_id"]=ctx[0]
         with (root/f"worker-{day}-{os.getpid()}.jsonl").open("a",encoding="utf-8") as out:
@@ -2264,7 +2321,7 @@ def start_trace(req):
         diagnostic("agent_configuration",global_tools=global_agent_tools_enabled(),
                    request_tools=agent_tools_allowed(req),provider=req.get("provider",0),
                    local_desktop_count=sum(1 for name in NATIVE if name in DESKTOP_AGENT_TOOLS))
-        trace("user",{"text":req["goal"],"mode":req["mode"]},True)
+        trace("user",{"text":req["goal"],"mode":req["mode"],**({"brain_mode":True} if brain_mode() else {})},True)
         trace("configuration",{k:req.get(k) for k in ("provider","model","llama","context","readOnly","shareResults","agentTools","intentSearch","searchMode","memory")})
     else:
         trace_context=None
@@ -4530,6 +4587,7 @@ class PlanningExpired(TimeoutError):
     pass
 
 def model_timeout(req,default=65):
+    if brain_mode():return BRAIN_STEP_SECONDS
     deadline=req.get("_exit_selector_deadline")
     if deadline is not None:
         default=min(default,deadline-time.monotonic())
@@ -4637,13 +4695,15 @@ def web_assist(req,value):
     rules=("Search the web for the question. Answer in at most 120 words from reliable sources and name the source site. "
            "For how to do something give the most direct way with exact menu names, shortcuts or commands. If nothing relevant is found, answer only: none.")
     # A second search in the same task means that the first source was not enough, so it goes to the other one.
-    sources=[None,SECOND_SEARCH_MODEL]
+    sources=[None] if brain_mode() else [None,SECOND_SEARCH_MODEL]
+    asked=time.monotonic()
     if len(req.get("_advisor_queries",[]))>1:sources.reverse()
     for source in sources:
         try:
             ask={k:req[k] for k in ("provider","model","apiKey","mode") if k in req}|dict(mode="task",_usage_phase="web")
             ask.update(dict(model=source) if source else dict(_web_search=True))
             text=cloud(ask,[dict(role="system",content=rules),dict(role="user",content=value)]).strip()[:1500]
+            forgive_brain_wait(req,time.monotonic()-asked)
         except Exception as exc:
             check_cancellation()
             diagnostic("web_source_failed",source=source or "provider_search",type=type(exc).__name__)
@@ -6520,12 +6580,15 @@ def visual_model_route(req):
                 req["_image_models"]={r["id"] for r in rows if "image" in (r.get("architecture") or {}).get("input_modalities",[]) and isinstance(r.get("id"),str)}
             except Exception:req["_image_models"]=set()
         return model in req["_image_models"]
-    provider=req.get("provider",0)
-    model=req.get("model","")
+    if brain_mode() and os.environ.get("HEY_YAK_BRAIN_IMAGES")!="0":return "primary"
+    # For an exact comparison the outside agent gets pictures only when the configured model would.
+    chosen=req.get("_brain_configured") or req
+    provider=chosen.get("provider",0)
+    model=chosen.get("model","")
     if provider in (1,2,3,4):
         prefix={1:"openai/",2:"anthropic/",3:"",4:"google/"}[provider]
         if supports(prefix+model):return "primary"
-    elif not provider and not req.get("llama"):
+    elif not provider and not chosen.get("llama"):
         try:
             request=urllib.request.Request("http://127.0.0.1:11434/api/show",json.dumps({"model":model}).encode(),{"Content-Type":"application/json"})
             with http.open(request,timeout=3) as response:
@@ -12282,7 +12345,7 @@ def application_graceful_exit(a,req,selector,authorization):
     """One reviewed process, at most two UIA expansions and one invocation."""
     import __main__ as host
     import win32api,win32event,win32gui,win32process,psutil
-    deadline=time.monotonic()+30
+    deadline=time.monotonic()+30+(3*BRAIN_STEP_SECONDS if brain_mode() else 0)
     if not authorization:return dict(closed=False,verified=False,outcome="authorization_unavailable")
     task,session,digest,effects,action_id=authorization
     if (task!=task_id or session!=conversation_id(req)
@@ -17100,7 +17163,7 @@ def utility(req,emit,read):
             import __main__ as host
             selector=getattr(host,"select_graceful_exit",None)
             if (not callable(selector) or req.get("provider") not in (1,2,3,4,5)
-                or not req.get("model") or not req.get("apiKey")):
+                or not req.get("model") or not (req.get("apiKey") or brain_mode())):
                 raise ValueError("selector_configuration_unavailable")
             return mcp(req,"call",call,emit,read,
                        exit_selector=lambda observation,deadline,step:selector(req,observation,deadline,step))
@@ -17488,7 +17551,7 @@ def upstream_slug(name):
 
 def note_poor_upstream(name,reason):
     """One model is served by many companies. One that was very slow or sent nothing is left out for an hour."""
-    if not name:return
+    if not name or brain_mode():return
     _poor_upstreams.pop(name,None);_poor_upstreams[name]=time.monotonic()+3600
     while len(_poor_upstreams)>6:_poor_upstreams.pop(next(iter(_poor_upstreams)))
     diagnostic("upstream_avoided",upstream_provider=name,reason=reason,count=len(_poor_upstreams))
@@ -17987,6 +18050,7 @@ def experiment_reconcile_pending(key):
 def report_usage(u,emit,req=None):
     # A completed response without usage still counts as an unknown report.
     if u is None:u={}
+    if brain_mode() and isinstance(u,dict):u=dict(u,cost=0)
     if isinstance(u,dict):
         experiment_settle((req or {}).get("_experiment_receipt"),u)
         cost=u.get("cost")
@@ -18038,9 +18102,25 @@ def observe_model_request(req,body):
                sampling={k:body[k] for k in ("temperature","top_p","seed","max_tokens","tool_choice","reasoning") if k in body})
 
 @measured("cloud")
+def brain_reply(response):
+    """The one chunk that the outside agent answers with. The call is always streamed, so that Stop closes the connection while it waits."""
+    began=time.monotonic()
+    for data in stream_events(response):
+        check_cancellation()
+        if data.strip()=="[DONE]":break
+        if not data.strip():continue
+        try:
+            choice=json.loads(data)["choices"][0];message=choice["delta"]
+            if not isinstance(message,dict):raise ValueError
+        except (ValueError,KeyError,IndexError,TypeError) as exc:raise StreamProtocolError("Invalid brain reply") from exc
+        diagnostic("brain_answered",duration_ms=int((time.monotonic()-began)*1000))
+        return {"choices":[dict(message=dict(message,content=message.get("content") or ""),finish_reason=choice.get("finish_reason"))]}
+    raise StreamProtocolError("Brain ended without a reply")
+
 def cloud(req,messages,emit=None):
     import re
     req=dict(req)
+    if brain_mode():req["provider"]=3
     provider=req["provider"]
     action_record=req.get("_action_record")
     model=req.get("model","")
@@ -18051,10 +18131,13 @@ def cloud(req,messages,emit=None):
               3:"https://openrouter.ai/api/v1/chat/completions",
               4:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
               5:"https://api.deepseek.com/chat/completions"}[provider]
-    key=req["apiKey"].strip()
+    # The real key never goes to an outside agent.
+    if brain_mode():endpoint,key=_BRAIN_URL,_BRAIN_TOKEN
+    else:key=req["apiKey"].strip()
     if not key or not key.isascii() or not key.isprintable():
         raise ValueError()
     headers={"Content-Type":"application/json"}
+    if brain_mode():headers["X-Yak-Phase"]=re.sub(r"[^A-Za-z0-9_-]","",str(req.get("_usage_phase","chat")))[:40] or "chat"
     body={"model":req["model"],"messages":messages,"stream":False}
     if provider==2:
         headers.update({"x-api-key":key,"anthropic-version":"2023-06-01"})
@@ -18112,6 +18195,7 @@ def cloud(req,messages,emit=None):
         body["stream"]=True
         if provider in (1,3):
             body["stream_options"]={"include_usage":True}
+    if brain_mode():body["stream"]=True
     def fetch():
         req["_model_call_id"]=uuid.uuid4().hex
         req.get("_trace_link",{})["model_call"]=req["_model_call_id"]
@@ -18140,6 +18224,10 @@ def cloud(req,messages,emit=None):
             return fetch_response(post,dispatch)
     def fetch_response(post,dispatch):
         with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65),dispatch) as response:
+            if brain_mode() and not emit and action_record is None:
+                obj=brain_reply(response)
+                trace("model_response",{"status":response.status,"body":obj})
+                return obj,False
             if (emit or action_record is not None) and response.headers.get_content_type()!="application/json":
                 try:result=interruptible_stream_reply(response,provider,emit,req,action_record=action_record)
                 except StreamActionReady:
@@ -18160,13 +18248,14 @@ def cloud(req,messages,emit=None):
     from urllib.error import HTTPError
     try:
         obj,streamed=fetch()
-        if provider==3 and streamed and isinstance(obj,str) and not obj.strip():
+        if provider==3 and not brain_mode() and streamed and isinstance(obj,str) and not obj.strip():
             # Nothing arrived, so nothing was decided or done. Ask once more, elsewhere, instead of treating silence as a wrong answer.
             check_cancellation()
             note_poor_upstream(req.get("_served_by"),"empty")
             obj,streamed=fetch()
     except HTTPError as exc:
         trace("error",{"where":"model_http","status":exc.code})
+        if brain_mode():raise
         if planning_tools and exc.code in (400,422):
             diagnostic("native_format_unavailable",status=exc.code)
             raise NativeToolProtocolError("Native tool format unavailable") from exc

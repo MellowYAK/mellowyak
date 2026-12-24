@@ -91,6 +91,10 @@ sealed partial class Yak : Window {
             File.AppendAllText(Path.Combine(folder,"host-"+now.ToString("yyyyMMdd")+"-"+System.Diagnostics.Process.GetCurrentProcess().Id+".jsonl"),json.Serialize(record)+Environment.NewLine);
         } catch(Exception) {}
     }
+    /// <summary>An outside agent answers instead of the configured model. Set only by the environment that started Yak; the worker checks the address and token.</summary>
+    static readonly bool OutsideBrain=!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("HEY_YAK_BRAIN_URL")) || !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("HEY_YAK_BRAIN_TOKEN"));
+    /// <summary>A step after which the model may be asked again. An outside agent can need minutes; Stop still works at once.</summary>
+    void StepTimeout(int seconds){TimeoutAfter(OutsideBrain?Math.Max(seconds,930):seconds);}
     void TimeoutAfter(int seconds) {
         deadline.Stop();
         deadline.Interval=TimeSpan.FromSeconds(seconds);
@@ -466,7 +470,12 @@ sealed partial class Yak : Window {
         settingsPage.Content=settingsBody;
         planningTimer.Tick+=delegate {PlanningTick();};
         pages.Children.Add(feed);pages.Children.Add(toolPage);pages.Children.Add(settingsPage);
-        DockPanel.SetDock(pane,Dock.Bottom);shellView.Children.Add(pane);shellView.Children.Add(pages);
+        DockPanel.SetDock(pane,Dock.Bottom);shellView.Children.Add(pane);
+        if(OutsideBrain){
+            var notice=new TextBlock {Text=L("outside_brain.notice"),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Padding=new Thickness(10,6,10,6),Background=Ink("#FFF1CC"),Foreground=Ink("#5A3E00")};
+            AutoDirection(notice);DockPanel.SetDock(notice,Dock.Top);shellView.Children.Add(notice);
+        }
+        shellView.Children.Add(pages);
         settings.Visibility=Visibility.Collapsed;
         var watch=System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty,typeof(UIElement));
         EventHandler refresh=delegate {RefreshPages();};
@@ -654,7 +663,7 @@ sealed partial class Yak : Window {
         var connection=Add(top,L("setup.open"),ShowSetup);
         connection.Background=Ink("#E3F3F1");connection.Foreground=Ink("#175451");connection.FontSize=12;RoundButton(connection);
         Action refreshConnection=delegate {
-            connection.Content=new TextBlock {Text=String.Format(L("desktop.connection"),provider.SelectedItem,
+            connection.Content=new TextBlock {Text=OutsideBrain?L("outside_brain.connection"):String.Format(L("desktop.connection"),provider.SelectedItem,
                 provider.SelectedIndex>0 && secret.Password.Length==0?L("desktop.key"):model.Text),
                 TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=310};
         };
@@ -926,7 +935,7 @@ sealed partial class Yak : Window {
         if((mode=="task" && fileLabel.Text.Length>0) || (mode=="chat" && photo.Length>0 && visionChoice.Length==0 && (provider.SelectedIndex<1 || provider.SelectedIndex>3))){
             status.Text=L("chat.chatOnly");return;
         }
-        if(managedSelected && (mode=="task" || mode=="chat" || mode=="ready") &&
+        if(managedSelected && !OutsideBrain && (mode=="task" || mode=="chat" || mode=="ready") &&
            provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias){
             if(!await EnsureManaged())return;
         }
@@ -963,7 +972,7 @@ sealed partial class Yak : Window {
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         if(mode=="chat" || mode=="task" || mode=="review")ShowTools(false);
-        lastObservation="";attemptedTool=false;workerPhase="start";mutationUncertain=true;cancelPending=false;timeoutPending=false;authoritativeTerminal=false; activity.Items.Clear(); TimeoutAfter(mode=="media"?540:mode=="tune"?240:110);
+        lastObservation="";attemptedTool=false;workerPhase="start";mutationUncertain=true;cancelPending=false;timeoutPending=false;authoritativeTerminal=false; activity.Items.Clear(); StepTimeout(mode=="media"?540:mode=="tune"?240:110);
         try {
             if(!reuseCore)p.Start();
             runTag=Guid.NewGuid().ToString("N");HostLog("start");
@@ -995,7 +1004,7 @@ sealed partial class Yak : Window {
                     case "planning":
                         int budget;
                         if(!Int32.TryParse(ev.token,out budget))budget=18;
-                        planningLimit=Math.Max(1,Math.Min(93,budget+3));
+                        planningLimit=Math.Max(1,Math.Min(OutsideBrain?910:93,budget+3));
                         planningLabel=ev.text;
                         State(Mood.Think,ev.text);
                         planningWatch.Restart();planningTimer.Start();TimeoutAfter(planningLimit+1);break;
@@ -1004,11 +1013,11 @@ sealed partial class Yak : Window {
                         lastObservation=ev.text;
                         if(pendingText!=null)pendingText.Text=ev.text;
                         activity.Items.Add(ev.text);activity.ScrollIntoView(ev.text);
-                        State(Mood.Work,ev.text);TimeoutAfter(25);break;
+                        State(Mood.Work,ev.text);StepTimeout(25);break;
                     case "runningTool":
                         if(active)desktopPresentation=true;
                         attemptedTool=true;
-                        TimeoutAfter(115);State(Mood.Work,ev.text);break;
+                        StepTimeout(115);State(Mood.Work,ev.text);break;
                     case "approvalAck": TimeoutAfter(30);State(Mood.Work,L("ui.applying"));break;
                     case "coreReady":coreReady=true;terminalActive=ev.token=="terminal";break;
                     case "partial":
@@ -1018,7 +1027,7 @@ sealed partial class Yak : Window {
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; ShowActionRing(); break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
-                    case "step": TimeoutAfter(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
+                    case "step": StepTimeout(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
                         if(mode!="review" || String.IsNullOrEmpty(ev.token)){ Stop(); return; }
                         reviewToken=ev.token;reviewDetail=ev.text;
@@ -1027,7 +1036,7 @@ sealed partial class Yak : Window {
                         riskReview.Visibility=ev.riskEligible?Visibility.Visible:Visibility.Collapsed;
                         revokeReview.Visibility=ev.riskAccepted?Visibility.Visible:Visibility.Collapsed;
                         TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
-                    case "toolStep": TimeoutAfter(110);State(Mood.Work,ev.text);break;
+                    case "toolStep": StepTimeout(110);State(Mood.Work,ev.text);break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
@@ -1053,18 +1062,18 @@ sealed partial class Yak : Window {
                             Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                         }
                         pending=ev.token; TimeoutAfter(30); State(Mood.Ask,ev.text); break;
-                    case "dispatch": TimeoutAfter(mode=="media"?540:115);State(Mood.Work,L("ui.applying_step")+ev.text); break;
+                    case "dispatch": StepTimeout(mode=="media"?540:115);State(Mood.Work,L("ui.applying_step")+ev.text); break;
                     case "verified":
                         if(!approved) { Finish(Mood.Sigh,L("ui.target_changed_refresh")); return; }
                         approved=false;
                         string lineItem=L("ui.verified")+ev.text;
                         activity.Items.Add(lineItem); activity.ScrollIntoView(lineItem);
-                        State(Mood.Work,lineItem); TimeoutAfter(110); break;
+                        State(Mood.Work,lineItem); StepTimeout(110); break;
                     case "repeat": Finish(Mood.Halt,L("ui.stopped_to_avoid_repeating_a_step")); return;
                     case "limit": Finish(Mood.Halt,L("ui.stopped_at_six_changes_check_progress")); return;
                     case "readonly": Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                     case "changed": approved=false; Finish(Mood.Halt,L("ui.target_changed_refresh")); return;
-                    case "receipt": TimeoutAfter(110);approved=false; break;
+                    case "receipt": StepTimeout(110);approved=false; break;
                     case "blocked":
                         if(executingStep!=null){
                             if(!UpdatePlan(delegate(PlanData d){d.Steps[0].Review=false;})){

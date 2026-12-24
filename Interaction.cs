@@ -450,8 +450,8 @@ sealed partial class Yak {
         if(provider.SelectedIndex==0) return true;
         if(mode=="models" || mode=="reset" || mode=="tune" || mode=="results" || mode=="rollback"){status.Text=L("provider.local_only");return false;}
         if(mode!="task" && mode!="chat") return true;
-        if(WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
-        if(secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text)){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
+        if(!OutsideBrain && WrongRouterKey(provider.SelectedIndex,secret.Password)){status.Text=L("router.wrong");return false;}
+        if(!OutsideBrain && (secret.Password.Length==0 || String.IsNullOrWhiteSpace(model.Text))){status.Text=L("provider.key")+" / "+L("provider.model");return false;}
         if((mode=="chat" || mode=="task") && shareResults.IsChecked==true && askResultSharing.IsChecked==true && !resultConsent.Contains(provider.SelectedIndex)){
             if(MessageBox.Show(this,String.Format(L("agent.share_consent"),provider.SelectedItem),Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.Yes)==MessageBoxResult.Yes)
                 resultConsent.Add(provider.SelectedIndex);

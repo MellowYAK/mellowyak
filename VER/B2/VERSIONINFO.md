@@ -1240,3 +1240,17 @@ Source base: alpha.294. Files: runtime_yak.py, worker.py.
 - The next request, such as closing it, works on that window and not on the file window it was opened from.
 
 Published as source only: not built, not installed and not tested on the screen, because the owner is using the computer. Physical verification of alpha.294 and alpha.295 is pending.
+
+## Alpha.296 an outside agent can answer instead of the configured model
+
+Goal: run a failed task again with a strong model on the same input, to tell a weak model from a fault in the program.
+
+Source base: alpha.295, which this build contains as well. Files: runtime_yak.py, worker.py, Companion.cs, Interaction.cs, SetupWizard.cs, languages.txt.
+
+- Off unless Yak is started with an address on 127.0.0.1 and a token in its environment. Anything else is refused with a reason, and nothing is sent. Nothing is stored in the settings.
+- Every model call then goes to that address in one request shape, with the token of the agent and never with the key of the provider. Each call names its phase.
+- The agent may think up to 15 minutes per call. This time does not count for the task, and what was seen before it does not become too old by it alone; targets are still checked before use. Stop closes the waiting connection.
+- Approvals, Developer Mode, screen sharing and the refusal to repeat an uncertain action are unchanged.
+- The chat shows a notice, every log row carries brain_mode, the cost is 0, and nothing is learned or rated from such a task unless that is asked for.
+
+Physical verification pending.

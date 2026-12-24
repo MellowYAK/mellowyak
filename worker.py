@@ -1800,10 +1800,11 @@ def tool_turn(req,choice):
         run_tools(req,choice)
         if terminal_buffer and terminal_buffer[-1]["kind"]=="answer":
             try:
-                rt.finalize_tool_shape(req)
+                if rt.brain_learning():rt.finalize_tool_shape(req)
             except Exception:
                 pass # Learning metadata must not invalidate completed work.
         memory_question(req,"",True)
+        if not rt.brain_learning():return # An outside agent did this task; nothing of it counts as learned or rated.
         try:rt.save_lessons(req,bool(terminal_buffer and terminal_buffer[-1]["kind"]=="answer" and req.get("_reported_status")=="complete"))
         except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
         try:rt.save_interface(req)
@@ -1906,7 +1907,7 @@ def planned_chat(req,messages,schema=None):
     if budget["remaining"]<.5:raise rt.PlanningExpired()
     budget["calls"]+=1
     if req.get("_core"):
-        emit("planning",rt.tr("speed.wait",budget["calls"]),str(max(1,int(budget["remaining"]))))
+        emit("planning",rt.tr("speed.wait",budget["calls"]),str(rt.BRAIN_STEP_SECONDS if rt.brain_mode() else max(1,int(budget["remaining"]))))
     budget["start"]=time.monotonic()
     try:
         result=rt.chat(dict(req,mode="task",_selected_schema=schema),messages)
@@ -1917,7 +1918,8 @@ def planned_chat(req,messages,schema=None):
         raise rt.PlanningExpired() from exc
     finally:
         elapsed=time.monotonic()-budget["start"]
-        budget["remaining"]-=elapsed
+        if rt.brain_mode():rt.forgive_brain_wait(req,elapsed)
+        else:budget["remaining"]-=elapsed
         rt.diagnostic("model_latency",duration_ms=int(elapsed*1000),attempt=budget["calls"])
         rt.diagnostic("planning_time",remaining_ms=max(0,int(1000*budget["remaining"])),attempt=budget["calls"])
     if budget["remaining"]<=0:raise rt.PlanningExpired()
@@ -2409,7 +2411,7 @@ def delivered_visual_reference(verification,row,observations,req):
     binding=row.get("binding") or {}
     if (not visual or row["failed"] or not binding.get("current") or binding.get("scope")!="window" or
         binding.get("revision")!=visual["frame"] or
-        not 0<=time.monotonic()-visual["captured_at"]<=60):return False
+        not 0<=time.monotonic()-visual["captured_at"]<=60+rt.brain_waited(req)):return False
     if verification.get("cursor") is True and not visual["cursor_valid"]:return False
     # A later desktop observation can contradict the image even without an input.
     for later in observations:
@@ -2530,7 +2532,7 @@ def launch_observation_evidence(req,launch,observations,evidence=None):
             title_match=title_match or bool(launch.get("url") and (launch.get("address_match") or rt.url_title_evidence(launch["url"],title)))
             delivered=row.get("_delivered_visual") or {}
             if (delivered.get("frame")==data.get("frame") and frame.get("binding")==expected
-                and 0<=time.monotonic()-delivered.get("captured_at",0)<=60):
+                and 0<=time.monotonic()-delivered.get("captured_at",0)<=60+rt.brain_waited(req)):
                 visual=True
         except (ValueError,TypeError,KeyError):continue
     readiness.update(visual_ready=bool(visual),technical_ready=bool(technical),
@@ -3325,6 +3327,10 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             record_host_delivery()
             if not native_tools or attempt:raise
             rt.diagnostic("native_format_unavailable",stage="planning")
+            if rt.brain_mode():
+                native_meta.clear()
+                messages.append(dict(role="user",content="That call did not match the schema of the function and nothing was done. Call it again with valid arguments."))
+                continue
             req["_native_tools_unavailable"]=True
             native_tools={}
             native_meta.clear()
@@ -4369,7 +4375,8 @@ def run_tools(req,choice):
                     evidence_ids=[str(e) for e in choice.get("evidence",[])],
                     verification=completion_verification_type(verification),
                     launch=bool(launch_ok),closure=bool(closure_ok))
-                try:rt.save_method(req)
+                try:
+                    if rt.brain_learning():rt.save_method(req)
                 except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
                 rt.diagnostic("objective_verified",observed_ms=evidence_row.get("elapsed_ms") if evidence_row else None,
                               verified_ms=int((time.monotonic()-started)*1000))
@@ -4386,7 +4393,7 @@ def run_tools(req,choice):
             emit("answer",answer,reason="completed" if complete or conversational else "clarification")
             if complete:rt.diagnostic("objective_response",duration_ms=int((time.monotonic()-started)*1000))
             return
-        if time.monotonic()-started>540:
+        if time.monotonic()-started>540+rt.brain_waited(req):
             break
         name=choice.get("name")
         if name not in catalog:
@@ -6180,6 +6187,14 @@ def dispatch_request(req):
     task_started=time.monotonic()
     rt.step_start()
     rt.start_trace(req)
+    if isinstance(req,dict) and req.get("mode") in ("chat","task","call","interpret","route"):
+        problem=rt.brain_problem()
+        if problem:
+            rt.diagnostic("brain_refused",reason=problem)
+            emit("blocked",rt.tr("outside_brain."+problem),reason="configuration")
+            rt.trace_context=None
+            return
+        rt.enter_brain_mode(req)
     if req.get("mode")=="chat":rt.sample_preparation(req)
     try:
         run(req)
@@ -6206,9 +6221,12 @@ def dispatch_request(req):
         if not req.get("provider"):
             raise
         rt.trace("error",{"where":"dispatch","status":exc.code})
-        emit("providerError",http_message(exc.code,req["provider"]))
+        emit("providerError",rt.tr("outside_brain.unreachable") if rt.brain_mode() else http_message(exc.code,req["provider"]))
     except Exception as exc:
         rt.trace("error",{"where":"dispatch","type":type(exc).__name__})
+        if rt.brain_mode() and isinstance(exc,(rt.urllib.error.URLError,ConnectionError)):
+            emit("providerError",rt.tr("outside_brain.unreachable"))
+            return
         rt.trace("terminal",{"kind":"error","text":type(exc).__name__},True)
         raise
     finally:
@@ -6380,7 +6398,7 @@ def run(req):
             ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
         except (AttributeError,OSError):
             pass
-    if req.get("mode")=="chat" and req.get("provider")==3 and not req.get("_planOnly"):
+    if req.get("mode")=="chat" and req.get("provider")==3 and not req.get("_planOnly") and not rt.brain_mode():
         kind=rt.generation_kind(req)
         if kind:
             if not kind or req.get("document") or req.get("readOnly"):
@@ -6430,7 +6448,9 @@ def run(req):
         rt.task_id=uuid.UUID(req["checkpoint"]).hex
     import hashlib
     account=hashlib.sha256(req["apiKey"].strip().encode()).hexdigest()[:24] if req.get("apiKey") else ""
-    rt.scope=json.dumps([req.get("provider",0),req.get("llama",False),req.get("model",""),req["mode"],account])
+    # The outside agent reads the same saved context as the configured model would.
+    chosen=req.get("_brain_configured") or req
+    rt.scope=json.dumps([chosen.get("provider",0),chosen.get("llama",False),chosen.get("model",""),req["mode"],account])
     if req["mode"]=="chat" and req.get("conversation"):
         rt.scope+=":"+req["conversation"]
     mutable=req["mode"] in ("task","call","selectTab","media") and not req["readOnly"]
@@ -6633,7 +6653,7 @@ def run_window(req):
     started=time.monotonic()
     repairs=0
     for revision in range(1, 8):
-        if time.monotonic()-started>600:
+        if time.monotonic()-started>600+rt.brain_waited(req):
             emit("limit","")
             return
         window = check_window()

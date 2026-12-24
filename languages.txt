@@ -343,6 +343,11 @@ rate.no_picture|No picture was added.|Изображение не добавле
 rate.private|This stays on this computer.|Это остаётся на этом компьютере.
 rate.send|Send|Отправить
 rate.details_saved|Thank you. The details were saved.|Спасибо. Подробности сохранены.
+outside_brain.notice|An outside agent on this computer answers instead of your model.|Вместо вашей модели отвечает внешний агент на этом компьютере.
+outside_brain.connection|Outside agent (your model is not used)|Внешний агент (ваша модель не используется)
+outside_brain.address|The outside agent was not used: its address must be on this computer (127.0.0.1). Nothing was sent.|Внешний агент не использован: его адрес должен быть на этом компьютере (127.0.0.1). Ничего не отправлено.
+outside_brain.token|The outside agent was not used: its access token is missing or not valid. Nothing was sent.|Внешний агент не использован: ключ доступа отсутствует или неверен. Ничего не отправлено.
+outside_brain.unreachable|The outside agent does not answer. Start it and try again.|Внешний агент не отвечает. Запустите его и повторите попытку.
 instant.opened_through|{0} was opened. It shows itself in this window: {1}|{0} открыт. Он показан в этом окне: {1}
 memory.counts|Worked: {0} · Failed: {1}|Успешно: {0} · Неудачно: {1}
 goal.label|Expected visible text (optional)|Ожидаемый видимый текст (необязательно)
