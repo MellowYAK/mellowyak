@@ -1,6 +1,7 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
 """Bounded Windows Graphics Capture of one authorized window into memory."""
 import ctypes as c
+import threading
 import time
 import uuid
 
@@ -53,8 +54,23 @@ def query(ptr,iid):
     return out
 
 
+_device=None
+_device_lock=threading.Lock()
+
 def capture_window(hwnd,cancel):
     """Return target pixels only. The caller validates identity, visibility and coordinates."""
+    global _device
+    with _device_lock:
+        reused=_device is not None
+        try:return capture_once(hwnd,cancel)
+        except OSError:
+            # The graphics device may have been reset, for example after sleep. The old one is left alone.
+            _device=None
+            if not reused:raise
+        return capture_once(hwnd,cancel)
+
+def capture_once(hwnd,cancel):
+    global _device
     from PIL import Image
     combase=c.WinDLL("combase");d3d=c.WinDLL("d3d11")
     combase.RoInitialize.argtypes=[U];combase.RoInitialize.restype=H
@@ -87,13 +103,16 @@ def capture_window(hwnd,cancel):
         checked(method(item,7,H,c.POINTER(Size))(item,c.byref(size)))
         if not (0<size.width<=8192 and 0<size.height<=8192 and size.width*size.height<=50000000):
             raise OSError("Invalid capture size")
-        device=P();context=P()
-        checked(d3d.D3D11CreateDevice(None,1,None,0x20,None,0,7,c.byref(device),None,c.byref(context)))
-        keep(device);keep(context)
-        dxgi=keep(query(device,"54ec77fa-1377-44e6-8c32-88fd5f44c84c"))
-        win_device=P()
-        checked(d3d.CreateDirect3D11DeviceFromDXGIDevice(dxgi,c.byref(win_device)))
-        keep(win_device)
+        if _device is None:
+            # Creating the device takes most of the time of a picture, so it is kept for the next one.
+            usage=P();checked(c.WinDLL("ole32").CoIncrementMTAUsage(c.byref(usage)))
+            device=P();context=P()
+            checked(d3d.D3D11CreateDevice(None,1,None,0x20,None,0,7,c.byref(device),None,c.byref(context)))
+            dxgi=keep(query(device,"54ec77fa-1377-44e6-8c32-88fd5f44c84c"))
+            win_device=P()
+            checked(d3d.CreateDirect3D11DeviceFromDXGIDevice(dxgi,c.byref(win_device)))
+            _device=(device,context,win_device)
+        device,context,win_device=_device
         statics=factory("Windows.Graphics.Capture.Direct3D11CaptureFramePool","589b103f-6bbc-5df5-a991-02e28b3b66d5")
         pool=P()
         checked(method(statics,6,H,P,I,I,Size,c.POINTER(P))(statics,win_device,87,2,size,c.byref(pool)))

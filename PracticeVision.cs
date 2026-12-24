@@ -41,12 +41,12 @@ sealed class PracticeVision : Forms.Form {
 sealed class PracticeReflex : Forms.Form {
     public PracticeReflex(Func<string,string> text,Action<string,string> note){
         Text=text("reflex.title");ClientSize=new Size(620,420);FormBorderStyle=Forms.FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=Forms.FormStartPosition.CenterScreen;
-        var random=new Random();var lamp=new Rectangle(230+random.Next(-120,120),130,150,150);int state=0;string result="";var since=new System.Diagnostics.Stopwatch();
+        var random=new Random();var lamp=new Rectangle(230+random.Next(-120,120),130,150,150);int state=0;string result="";int late=0;var since=new System.Diagnostics.Stopwatch();
         var sheet=new PaintedSurface {Dock=Forms.DockStyle.Fill,BackColor=Color.FromArgb(24,32,38)};Controls.Add(sheet);ActiveControl=sheet;
         // The lamp stays grey until the pointer rests on it, so that thinking time before that is not counted.
         var clock=new Forms.Timer {Interval=1500};clock.Tick+=delegate {
             if(state==0){if(!lamp.Contains(sheet.PointToClient(Forms.Cursor.Position)))return;state=1;clock.Interval=1000+random.Next(1500);return;}
-            if(state==1){state=2;clock.Interval=1200+random.Next(2500);}else if(state==2){state=3;clock.Stop();since.Restart();}
+            if(state==1){state=2;clock.Interval=1200+random.Next(2500);}else if(state==2){state=3;clock.Interval=1200;since.Restart();}else if(state==3){state=0;late++;clock.Interval=400;result=text("reflex.late");note("reflex_late",late.ToString());} // Missed: it starts again, as in most games.
             sheet.Invalidate();if(state==3)sheet.Update();
         };clock.Start();FormClosed+=delegate {clock.Dispose();};
         sheet.Paint+=delegate(object s,Forms.PaintEventArgs e){

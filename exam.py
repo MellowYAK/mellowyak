@@ -271,8 +271,8 @@ def switches(n):
 def pointed(n):
     presses=n.all("vision_press");off=max(abs(int(v)) for v in presses[0].split()) if presses else 99;return 100 if off<=6 else max(0,100-off*3),""
 def reacted(n):
-    """300 ms is what a quick person needs. Too early is no reaction."""
-    times=[int(v) for v in n.all("reflex_ms")];return (100 if times[0]<=300 else max(0,round(100-(times[0]-300)/17))) if times and not n.all("reflex_early") else 0,(str(times[0])+" ms" if times else "")
+    """300 ms is what a quick person needs. A press that is too early ends the game, so then there is no time."""
+    times=[int(v) for v in n.all("reflex_ms")];return (100 if times[0]<=300 else max(0,round(100-(times[0]-300)/17))) if times else 0,(str(times[0])+" ms" if times else "")
 PRICES={f"{kind}-{i}":20+((i*37+place*13)%71) for place,kind in enumerate(("lamp","chair","clock","bag")) for i in range(1,16)}
 CHEAPEST=min((k for k in PRICES if k.startswith("clock")),key=PRICES.get)
 class Task:
@@ -459,6 +459,7 @@ def run(yak,task,limit,texts,earlier):
     if task.score:
         try:score,detail=task.score(rows)
         except Exception:score=0
+        if not good:score=min(score,50) # Seen, but not finished.
     events=worker_events(began,time.time()+1);thought=sorted(e["duration_ms"] for e in events if e["event"]=="model_latency" and e.get("duration_ms"));use=[e for e in events if e["event"]=="usage"]
     if good and task.again and earlier.get(task.again):
         # The same request as before. A method that was learned should not make it slower.

@@ -15,7 +15,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Web.Script.Serialization;
 // Click calibration, a program of its own: real targets, a visible result for every press, a practice page for whole tasks, and the press settings that Yak reads before each click.
-sealed class Calibration {
+sealed partial class Calibration {
     static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     static readonly Dictionary<string,string> labels=new Dictionary<string,string>();
     static readonly JavaScriptSerializer json=new JavaScriptSerializer();
@@ -26,7 +26,7 @@ sealed class Calibration {
     static StackPanel Row(){return new StackPanel {Orientation=Orientation.Horizontal};}
     static CheckBox Option(string key){return new CheckBox {Content=L(key),Margin=new Thickness(4)};}
     static Button Add(Panel row,string caption,Action action){
-        var b=new Button {Content=caption,Background=Brushes.Teal,Foreground=Brushes.White,BorderThickness=new Thickness(0)};b.Click+=delegate {action();};row.Children.Add(b);return b;
+        var b=new Button {Content=caption,Background=Brushes.Teal,Foreground=Brushes.White,BorderThickness=new Thickness(0),Padding=new Thickness(12,6,12,6),Margin=new Thickness(0,0,6,4)};b.IsEnabledChanged+=delegate {b.Foreground=b.IsEnabled?Brushes.White:Ink("#5B6B73");};b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
     // What the controls themselves noticed, so that a check needs no guess. Typed text is not kept.
     static readonly object noteLock=new object();static event Action<string> Noted;
@@ -87,7 +87,8 @@ sealed class Calibration {
     Window Build(){
         ReadClickSettings();var targets=new List<ClickTarget>();
         var win=new Window {Title=L("clicks.title"),Width=980,Height=Math.Min(740,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
-        var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=tabs;
+        var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=WithStrip(tabs);
+        wizardTab=new TabItem {Header=L("clicks.tab_wizard"),Padding=new Thickness(14,6,14,6),Content=Wizard(win)};tabs.Items.Add(wizardTab);
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_studio"),Padding=new Thickness(14,6,14,6),Content=Studio(win)});
@@ -446,10 +447,11 @@ sealed class Calibration {
     // Runs one of the scripts and hands over every line that it reports.
     bool RunScript(Window win,string name,string arguments,Action<Dictionary<string,object>> show,Action ended){
         var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name);if(exam!=null || program.Length==0 || !File.Exists(script))return false;
+        show=Watched(arguments,show,ref ended);
         var p=new Process {EnableRaisingEvents=true,StartInfo=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --language "+language+" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8}};
         p.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data==null)return;win.Dispatcher.BeginInvoke(new Action(delegate {try{show(json.Deserialize<Dictionary<string,object>>(e.Data));}catch(ArgumentException){}catch(InvalidOperationException){}}));};
         p.Exited+=delegate {win.Dispatcher.BeginInvoke(new Action(delegate {if(exam==p)exam=null;ended();}));};
-        exam=p;try{p.Start();p.BeginOutputReadLine();return true;}catch(System.ComponentModel.Win32Exception){exam=null;return false;}
+        exam=p;try{p.Start();p.BeginOutputReadLine();return true;}catch(System.ComponentModel.Win32Exception){exam=null;strip.Visibility=Visibility.Collapsed;return false;}
     }
     static string Value(Dictionary<string,object> row,string key){object v;return row!=null && row.TryGetValue(key,out v) && v!=null?Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture):"";}
     static string SettingName(string key){return L("setting."+key);}
@@ -542,7 +544,7 @@ sealed class Calibration {
             if(names.Length==0 || names.Any(x=>!System.Text.RegularExpressions.Regex.IsMatch(x,@"^[A-Za-z0-9_.:/-]{1,160}$"))){state.Text=L("studio2.models_wrong");return;}
             run("--compare \""+String.Join(",",names)+"\"");
         });
-        page.Loaded+=delegate {if(map.Children.Count==0)refresh();};
+        page.IsVisibleChanged+=delegate {if(page.IsVisible)refresh();};
         return page;
     }
     // One row for every examination: which model worked, how well, how fast and how costly.

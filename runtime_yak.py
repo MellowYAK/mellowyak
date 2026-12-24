@@ -9186,7 +9186,8 @@ def settled_input_surface(a,req):
                     for px,py in points:
                         if not (0<=px<frame.width and 0<=py<frame.height):raise NativeExecutionError("frame_changed","input_prepare")
                         box=(max(0,px-12),max(0,py-12),min(frame.width,px+13),min(frame.height,py+13))
-                        if previous.crop(box).tobytes()!=frame.crop(box).tobytes() and not lit_by_pointer(previous,frame,box,info,(px,py)):
+                        # A place that is watched for a change may already look different. That it changes is what the click waits for.
+                        if "when_changed_s" not in a and previous.crop(box).tobytes()!=frame.crop(box).tobytes() and not lit_by_pointer(previous,frame,box,info,(px,py)):
                             wide=(px-36,py-36,px+37,py+37);whole=wide[0]>=0 and wide[1]>=0 and wide[2]<=frame.width and wide[3]<=frame.height
                             raise differs("picture",**pointer_rest(observed,info,[(px,py)]),**(dict(patch=previous.crop(wide).convert("RGB"),place=(px,py),info=info,binding=binding) if whole else {}))
         return info,binding

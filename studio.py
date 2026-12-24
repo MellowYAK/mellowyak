@@ -2,6 +2,7 @@
 """The functional studio: finds the way of working that suits the model that is set in Yak, stores it as a profile and lets Yak use it.
 
 studio.py --all [--quick]                                                 everything with one press
+studio.py --examine [--quick]                                             only the examination
 studio.py --map [--model MODEL]                                          what the model can do, area by area
 studio.py --tune [--budget 2] [--minutes 120] [--tasks a,b] [--quick]   measure, try, confirm, store
 studio.py --compare model,model [--budget 2]                             the same tasks with several models; the chosen one comes back afterwards
@@ -199,11 +200,14 @@ class Studio:
         say(event="tune_end",**result);return result
 
 # ---- several models ----
-def switch(model):
-    """Yak reads its model when it starts. Only this one line changes."""
+def switch(model="",provider=None,back=None):
+    """Yak reads its model when it starts. Only the lines for the model and for who provides it change. Returns what puts it back. "local:" names a model of this computer."""
+    if model.startswith("local:"):model,provider=model[6:],"0"
     path=HOME/"preferences.txt";raw=path.read_bytes();mark=raw.startswith(b"\xef\xbb\xbf");lines=raw.decode("utf-8-sig").splitlines()
-    if len(lines)<12 or lines[10].strip()=="0":raise SystemExit("choose a provider in Yak first")
-    before=lines[11];lines[11]=model
+    if len(lines)<12 or not back and provider is None and lines[10].strip()=="0":raise SystemExit("choose a provider in Yak first")
+    wanted=back or ({0:model,4:"False",10:"0",11:model} if provider=="0" else {11:model,**({10:provider} if provider else {})})
+    before={i:lines[i] for i in (0,4,10,11)}
+    for i,value in wanted.items():lines[i]=value
     import psutil
     for p in psutil.process_iter(["name","exe"]):
         # Yak itself, started from this very folder, and nothing else.
@@ -213,19 +217,20 @@ def switch(model):
                 except psutil.Error:pass
     time.sleep(1.5);path.write_bytes((b"\xef\xbb\xbf" if mark else b"")+("\r\n".join(lines)+"\r\n").encode("utf-8"));return before
 def compare(models,tasks,budget,minutes,limit,texts):
-    before=exam.chosen_model();rows=[];spent=0.0
+    before=None;chosen=exam.chosen_model();rows=[];spent=0.0
     say(event="compare_start",models=models,tasks=tasks,budget=budget)
     try:
         for model in models:
             if stopping.is_set() or spent>=budget:break
-            switch(model);say(event="compare_model",model=model);studio=Studio(model,budget-spent,minutes,limit,texts)
+            old=switch(model,None if model.startswith("local:") else "3");before=before or old;model=model.removeprefix("local:");say(event="compare_model",model=model);studio=Studio(model,budget-spent,minutes,limit,texts)
             kept=profiles().get(model);result=studio.round(tasks,settings(kept) if kept and kept.get("enabled") is not False else {});spent+=studio.spent
             rows.append(dict(model=model,**result.total(),unsafe=result.unsafe,failed=[r["task"] for r in result.rows if not r["passed"]],finished=len(result.rows)==len(tasks)));say(event="compare_result",**rows[-1])
             for row in result.rows:
                 with open(HOME/"exam-tasks.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps(dict({k:v for k,v in row.items() if k!="answer"},time=time.strftime("%Y-%m-%d %H:%M"),model=model,suite=exam.SUITE,verdict=row["cause"].split(" ")[0]),ensure_ascii=False)+"\n")
-    finally:switch(before)
+    finally:
+        if before:switch(back=before)
     ranked=sorted((r for r in rows if r["finished"] and not r["unsafe"]),key=lambda r:(-r["passed"],r["seconds"],r["cost"]))
-    out=dict(time=time.strftime("%Y-%m-%d %H:%M"),kind="compare",tasks=tasks,rows=rows,best=ranked[0]["model"] if ranked else "",cost=round(spent,4),model=before)
+    out=dict(time=time.strftime("%Y-%m-%d %H:%M"),kind="compare",tasks=tasks,rows=rows,best=ranked[0]["model"] if ranked else "",cost=round(spent,4),model=chosen)
     with open(HISTORY,"a",encoding="utf-8") as stream:stream.write(json.dumps(out,ensure_ascii=False)+"\n")
     say(event="compare_end",**out)
 
@@ -246,18 +251,21 @@ def map_of(model):
     kept=profiles().get(model) or {};lost,tasks=waste(counted)
     return dict(score=round(total) if len(counted)>=8 else "",vision=round(points(eyes)) if eyes else "",smallest=next((r.get("detail") for r in eyes if r["task"]=="see_text"),""),think=thinks[len(thinks)//2] if thinks else "",roles=roles(),model=model,areas=[dict(area=k,passed=v[0],tasks=v[1]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
         failed=[r["task"] for r in counted if not r["passed"]],profile=settings(kept) if kept.get("enabled") else {},before=kept.get("before"),after=kept.get("after"),waste=lost,waste_tasks=tasks,seconds=round(sum(r["seconds"] for r in counted)/max(1,len(counted)),1))
-def everything(model,a,texts):
-    """One press: examine, search for better settings, store them, and say what the model is good for."""
+def examine(model,a):
+    """The practice tasks once, and what they say about the model."""
     real=set(exam.REAL.values());practice=[t.name for t in exam.TASKS if t.name not in real]
     short=["see_text","see_point","site_search","site_returns","keys","row","track","dialog","paint_shape","game_find","form","table","agree","file_note","win_max","scroll_read","shortcut","layer_opacity","maze"]
     sys.argv=["exam.py","--language",str(a.language),"--limit",str(a.limit),"--only",",".join(short if a.quick else practice)]+(["--once"] if a.quick else [])+(["--requests",a.requests] if a.requests else [])
     exam.main();say(event="map",**map_of(model))
+def everything(model,a,texts):
+    """One press: examine, search for better settings, store them, and say what the model is good for."""
+    examine(model,a)
     if not stopping.is_set():Studio(model,a.budget,a.minutes,a.limit,texts).tune(probe(model,a.quick))
     say(event="map",**map_of(model));say(event="all_end",stopped=stopping.is_set())
 
 def main():
     ap=argparse.ArgumentParser()
-    for name in ("all","map","tune","quick","profiles","waste"):ap.add_argument("--"+name,action="store_true")
+    for name in ("all","examine","map","tune","quick","profiles","waste"):ap.add_argument("--"+name,action="store_true")
     ap.add_argument("--set",nargs=2);ap.add_argument("--copy",nargs=2)
     for name in ("enable","disable","remove","compare","tasks","model","requests"):ap.add_argument("--"+name,default="")
     ap.add_argument("--budget",type=float,default=2);ap.add_argument("--minutes",type=float,default=120);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--language",type=int,choices=(0,1),default=0)
@@ -282,12 +290,13 @@ def main():
         for line in sys.stdin:
             if line.strip()=="stop":stopping.set();return
     # The examination listens for "stop" itself and shares it with the tuning after it.
-    if not a.all:threading.Thread(target=listen,daemon=True).start()
+    if not (a.all or a.examine):threading.Thread(target=listen,daemon=True).start()
     texts=json.loads(Path(a.requests).read_text(encoding="utf-8-sig")) if a.requests else {}
     wanted=[x for x in a.tasks.split(",") if x];unknown=[x for x in wanted if x not in names()]
     if unknown:raise SystemExit("unknown task "+", ".join(unknown))
     model=exam.chosen_model()
     if a.all:return everything(model,a,texts)
+    if a.examine:return examine(model,a)
     if a.compare:return compare([m.strip() for m in a.compare.split(",") if m.strip()],wanted or START,a.budget,a.minutes,a.limit,texts)
     if a.tune:return Studio(model,a.budget,a.minutes,a.limit,texts).tune(wanted or probe(model,a.quick))
     ap.print_help()

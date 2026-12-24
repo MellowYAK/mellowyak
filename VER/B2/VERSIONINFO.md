@@ -1819,4 +1819,20 @@ Files: runtime_yak.py, exam.py, studio.py, Calibration.cs, PracticeVision.cs, la
 
 Results on alpha.338, normal mode: passed scroll_read 10 s, see_text 10 s (all lines, down to 9 pixels), see_count 14 s, see_switches 8 s, site_search 61 s (slow), site_returns 12 s, site_review 15 s, site_where 5 s; see_gauge named several numbers and counts as failed now; failed see_point (the model did not find the small red square), site_cheapest (it compared only a part of the pages).
 
-Next action: reaction task, studio page on the screen, comparison of affordable models, full run with tuning. Physical verification pending.
+Next action: reaction task, studio page on the screen, comparison of affordable models, full run with tuning. Physical verification on alpha.339: see the results under Alpha.340.
+
+## Alpha.340 One guide from the choice of a model to daily work
+
+Files: graphics_capture.py, Wizard.cs (new), models.py (new), Calibration.cs, studio.py, exam.py, runtime_yak.py, PracticeVision.cs, languages.txt, build.cmd, Compile.ps1.
+
+- The calibration program is called Yak Studio now and opens with a guide of five steps: choose a model, speed, what it can do, improve, ready. Models on this computer and on the internet share the same way.
+- Models on this computer: what is installed, whether it fits the graphics card, a search in the public Ollama library, a download, and a search for the quickest settings that still answer correctly. The settings before stay stored. No other program than Ollama is needed.
+- A strip at the bottom shows what runs and stops it. Afterwards the person is back on the page where it was started.
+- Models on this computer can be compared with models on the internet (local:NAME).
+- A click that waits for a change no longer gives up because the place already looks different. The reaction game starts again when the moment was missed.
+- Buttons that are switched off stay readable.
+- A picture of a window takes about 0.07 s, before 0.2 s: the graphics device is kept (graphics_capture.py). Checked by 60 pictures from four threads and a renewed device.
+
+Results on alpha.339, normal mode: Results of the single tasks so far, qwen/qwen4-35b-a3b: passed site_back; not passed react (the game had started before Yak was ready), see_gauge (named several numbers), see_point (out of time). A comparison was stopped after five tasks of deepseek/deepseek-v4.1-flash-1214 (passed see_point, paint_shape and form, not passed see_text and row) to continue on the faster alpha.340.
+
+Next action: pictures of the guide, an independent review of it, full run with tuning. Physical verification pending.
