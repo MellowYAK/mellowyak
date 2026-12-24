@@ -6,7 +6,9 @@ import io
 import json
 import os
 from pathlib import Path
+import secrets
 import sqlite3
+import sys
 import time
 import urllib.request
 import uuid
@@ -10068,7 +10070,7 @@ def physical_fallback_observation(fallback,req,args,before_state):
     except Exception:
         after_rows=None
     after_state=after_rows.get("state") if after_rows is not None else None
-    post=observe_post_action_window(binding)
+    post=host.observe_post_action_window(binding)
     result=dict(dispatched=True,verified=False,requires_inspection=True,
                 status="target_hidden_after_input" if post.get("hidden") else
                 "target_identity_unavailable" if post.get("identity_matches") is False else
@@ -10076,7 +10078,7 @@ def physical_fallback_observation(fallback,req,args,before_state):
                 window_state=post,state_before=before_state,state_after=after_state)
     if post.get("exists") is False:
         result.update(status="window_destroyed",changed=True)
-        host.record_disappeared_window(binding,req,host,__import__("win32gui"))
+        record_disappeared_window(binding,req,host,__import__("win32gui"))
     if post.get("exists") is False or (after_state and before_state and after_state!=before_state):
         result["changed"]=True
     return result

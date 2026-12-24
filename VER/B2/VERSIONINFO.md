@@ -869,3 +869,15 @@ Source base: alpha.262. Files: worker.py, runtime_yak.py, languages.txt.
 - Looks that show exactly the same as before are counted. After four, the model is told to act differently or to finish; after nine, the task ends. An action starts the count again.
 
 Physical verification pending.
+
+## Alpha.264 repairs alpha.263
+
+Alpha.263 must not be used: a name was missing in the new count of repeated looks, so every task that used the model stopped at its first look. Found in the first physical test. The part without a model worked: a program that ran without a window was recognised in 8.5 s and the person was asked what to do.
+
+Source base: alpha.263. Files: worker.py, runtime_yak.py.
+
+- The missing name is available in the whole task.
+- Three more places used names that did not exist: the check after a click that replaces a refused control action, and two places of the sign-in of external connections.
+- The test build now stops when a function uses a name that exists nowhere or that is not certain at that place.
+
+Physical verification pending.

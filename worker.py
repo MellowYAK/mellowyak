@@ -3870,7 +3870,7 @@ def observed_visual(req,result,tool="yak.surface_observe"):
 @rt.measured("run_tools")
 def run_tools(req,choice):
     # Provider-neutral text-to-tool protocol, including models without native function calling.
-    import hashlib
+    import hashlib,re
     seen=set()
     observations=[]
     host_emit=globals()["emit"]
@@ -4482,7 +4482,6 @@ def run_tools(req,choice):
             batch_current=batch_group[0]
             batch_queue=list(batch_group[1:])
         if name=="yak.browser_inspect":
-            import re
             if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
                 call["arguments"].setdefault("query","log in|login|sign in|sign-in|התחברות|כניסה|войти|вход")
         inventory_redirected_from=None
