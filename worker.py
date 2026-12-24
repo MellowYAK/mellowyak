@@ -3910,6 +3910,15 @@ def observation_recovery(name,args,req,error):
     if (name=="yak.control_action" and getattr(error,"category",None)=="frame_changed" and
         getattr(error,"stage",None)=="input_prepare" and
         str(args.get("target","")).startswith("window:")):
+        over=getattr(error,"covered_by",None)
+        if over:
+            try:
+                import win32gui
+                target=rt.bind_observation_window(window_identity(over),req)
+                return dict(status="control_covered",dispatch_attempted=False,covered_by=win32gui.GetWindowText(over)[:120],
+                            next_observation=dict(name="yak.surface_observe",arguments={"target":target}),
+                            instruction="Nothing was sent: the window named in covered_by lies over this control, so looking again and repeating gives the same. Move that window aside, or finish and close it if this task opened it and nothing is lost, or use another control or a keyboard shortcut of the window you need.")
+            except Exception:rt.check_cancellation()
         return dict(status="frame_changed",dispatch_attempted=False,
                     next_observation=dict(name="yak.surface_observe",arguments={"target":args["target"]}),
                     instruction="The referenced frame or control reference changed before dispatch. Observe the same window again and use the frame and control refs it returns. Never replay input automatically.")

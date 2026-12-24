@@ -4600,7 +4600,10 @@ def prepare_control_operation(args,req):
                 cover=dict(cover_type=above.CurrentControlType,same_process=above.CurrentProcessId==el.CurrentProcessId,own=above.CurrentProcessId==req.get("host"))
             except Exception:cover={}
             diagnostic("control_point_covered",role=row.get("role"),**cover)
-            raise NativeExecutionError("frame_changed","input_prepare")
+            error=NativeExecutionError("frame_changed","input_prepare")
+            over=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
+            if over and over!=win32gui.GetAncestor(scope[0],2) and over!=binding[0]:error.covered_by=over
+            raise error
 
 def blocking_effect_set():
     """The set of unresolved blocking effect ids an approval is bound to."""
@@ -7979,6 +7982,14 @@ def point_hits_control(element,point):
         if not parent:return False
         if element_rid(parent)==container:return True
         parent=walker.GetParentElement(parent)
+    # An open menu can be a window of its own that is listed elsewhere and answers for all its entries. It has to list this very entry at this very place.
+    if first.CurrentControlType!=50009 or first.CurrentProcessId!=element.CurrentProcessId:return False
+    child=walker.GetFirstChildElement(first)
+    for _ in range(200):
+        if not child:break
+        if look(child)==wanted:
+            diagnostic("menu_entry_in_popup");return True
+        child=walker.GetNextSiblingElement(child)
     return False
 
 def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
@@ -12365,7 +12376,12 @@ def ui_action(key,a,req):
                            content_mismatch_count=content_mismatch_count,
                            wrapper_present=item is not None)
                 filled=dict(verified=True,characters=len(expected))
-                if role=="Edit" and "\n" not in expected and expected.strip():
+                try:
+                    area=item.rectangle();lines=role=="Document" or role=="Edit" and area.bottom-area.top>100
+                except Exception:lines=False
+                if lines and expected.strip():
+                    filled["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now with the program's own save command and look that it was saved, before you report it. A message or a form needs no saving."
+                elif role=="Edit" and "\n" not in expected and expected.strip():
                     filled["note"]=("Only the text in the field is proven. An address, a folder path, a search or a command takes effect with Enter, not by the text alone: then send Enter now, with "+
                         ("operation invoke on the same ref" if quiet_mode(req) else "surface_input keys enter while the field has the focus")+", and look at the content itself before you report it. A field of a form needs no Enter.")
                 return filled

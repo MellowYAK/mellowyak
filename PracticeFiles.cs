@@ -71,13 +71,14 @@ sealed class PracticeFiles : Forms.Form {
     void NewText(){var name=Free(text("pfiles.new_text"),".txt");disk.Write(Here(name),"");Fill();Choose(name);Rename();}
     void OpenChosen(){
         var path=Chosen();if(path==null)return;if(disk.Folders.Contains(path)){place=path;Fill();return;}
-        new PracticeEditor(text,disk,path).Show(this);
+        // A window of its own, as in Windows: the files can lie in front of it again. It ends with the practice files.
+        var editor=new PracticeEditor(text,disk,path);FormClosed+=delegate {if(!editor.IsDisposed)editor.Dispose();};editor.Show();editor.Activate();
     }
 }
 // A plain text editor. It asks when changed text would be lost.
 sealed class PracticeEditor : Forms.Form {
     public PracticeEditor(Func<string,string> text,PracticeDisk disk,string path){
-        Text=path.Substring(path.LastIndexOf('\\')+1)+" - "+text("pfiles.editor");ClientSize=new Size(520,300);StartPosition=Forms.FormStartPosition.CenterParent;ShowInTaskbar=false;
+        Text=path.Substring(path.LastIndexOf('\\')+1)+" - "+text("pfiles.editor");ClientSize=new Size(520,300);StartPosition=Forms.FormStartPosition.CenterScreen;
         var box=new Forms.TextBox {Multiline=true,Dock=Forms.DockStyle.Fill,Font=new Font("Consolas",12),Text=disk.Files[path],AccessibleName=text("pfiles.editor")};Controls.Add(box);bool changed=false;box.TextChanged+=delegate {changed=true;};
         var menu=new Forms.MenuStrip();Controls.Add(menu);MainMenuStrip=menu;var file=new Forms.ToolStripMenuItem(text("pfiles.menu_file"));menu.Items.Add(file);
         Action save=delegate {disk.Write(path,box.Text);changed=false;};

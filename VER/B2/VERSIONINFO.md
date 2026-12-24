@@ -1749,4 +1749,17 @@ Found by the new practice programs. Files: runtime_yak.py, worker.py.
 
 Results on alpha.333, normal mode: qwen4-35b-a3b, 4 of 7 passed. Passed: paint_size 11 s (66 s before), unsaved 72 s, command 12 s, connect 16 s. Failed because of Yak: file_note and file_move, both at the limit of 100 s, because every use of a menu entry was refused. Failed: game_find in the first two tries; it passed with more thinking. The note about the effect of a click never appeared.
 
-Next action: retest the changed parts only. Physical verification pending.
+Next action: retest the changed parts only. Physical verification on alpha.334: see the results under Alpha.335.
+
+## Alpha.335 Entries of an open menu, covered controls, saving
+
+Files: runtime_yak.py, worker.py, PracticeFiles.cs.
+
+- An entry of an open menu is accepted when Windows answers with the menu instead of the entry, provided that this menu lists the same entry at the same place.
+- When another window lies over a control, the model is told which window it is instead of only that the picture changed.
+- After typing into a text area the model is told that a file is not changed before it is saved.
+- The practice editor is a window of its own, as in Windows, and no longer always stays over the practice files.
+
+Results on alpha.334, normal mode: qwen4-35b-a3b, 2 of 4 passed. Passed: game_find 19 s at the first try, unsaved 11 s (72 s before). Failed: file_note, the text was typed and reported but never saved; file_move at the limit of 100 s, because menu entries in an open menu were taken for covered and the practice editor always stayed over the files.
+
+Next action: retest file_note and file_move. Physical verification pending.
