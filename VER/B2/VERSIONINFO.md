@@ -1526,4 +1526,4 @@ Files: worker.py.
 
 - When a menu command made new texts appear and opened no window, one short question decides whether that effect already is the entire request. If so, the task ends with that answer. If anything is missing or unclear, the task goes on as before.
 
-Physical verification pending.
+Physical verification on alpha.318, normal mode, requests sent directly: 12 of 12 passed (Audacity, Paint, Calculator). After the menu command the track task ended 1.6 s after its effect was read; on alpha.317 it went on for 40 s and was blocked. The whole track task took 34.5 s, most of it for closing the welcome window first. Line 24.3 s, closing Paint without saving 13.5 s. Brain mode: one request of three parts (skip a message, close the next window, add a track) was completed with the outside agent choosing the steps; the first press was refused because another window was in front, and the repeated press worked. No real API key was found in the files of the bridge. Not tested on this version: quiet mode, and a menu command that is only a part of a longer request.
