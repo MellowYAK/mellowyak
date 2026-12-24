@@ -2199,4 +2199,4 @@ Source base: alpha.286. File: runtime_yak.py.
 - An entry of a list that offers its own function to open is opened by it, in any program and in both modes, instead of a double click on the picture.
 - "Open <file name>" is carried out at once when the folder shown in this conversation holds exactly one such file of a kind that a program only shows. Programs and scripts still go the usual way.
 
-Physical verification pending.
+Physical results of alpha.287, all eight requests completed. Normal mode: a folder opened in 4.6 s, an archive in it opened by name in 3.6 s, its contents were named in 8.8 s and the window closed in 4.5 s. Quiet mode, pointer never moved: the folder opened in 4.0 s, a folder inside it in 16.8 s, its contents were named in 17.6 s and the window closed in 4.5 s. Only these programs and requests were tried; this does not prove every program.
