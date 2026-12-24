@@ -7419,23 +7419,39 @@ def choose_option(item,binding,wanted):
         condition=uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50007),uia.CreatePropertyCondition(30002,box.CurrentProcessId))
         until=time.monotonic()+1.5
         while True:
-            check_cancellation();options=[]
+            check_cancellation();options=[];offered=[]
             # The list is a part of the box, or a window of its own that belongs to the same program.
             for root in (box,uia.GetRootElement()):
                 found=root.FindAll(4,condition) if root is box else uia.ElementFromHandle(binding[0]).FindAll(4,condition)
                 options=[found.GetElement(i) for i in range(min(found.Length,600))]
+                offered=[str(e.CurrentName)[:60] for e in options[:40]] or offered
                 options=[e for e in options if str(e.CurrentName).strip().casefold()==wanted.strip().casefold()]
                 if options:break
             if options or time.monotonic()>=until:break
             time.sleep(.1)
-        if len(options)!=1:return False
+        if len(options)!=1:return offered
         from comtypes.gen.UIAutomationClient import IUIAutomationSelectionItemPattern
         native_invocation("accessibility",options[0].GetCurrentPattern(10010).QueryInterface(IUIAutomationSelectionItemPattern).Select)
-        return True
+        return None
     finally:
         try:
             if pattern.CurrentExpandCollapseState==1:native_invocation("accessibility",pattern.Collapse)
         except Exception:pass
+
+def list_choices(item):
+    """What a ComboBox has chosen and which options it offers, as far as the program tells this without opening it."""
+    from pywinauto.uia_defines import IUIA
+    out={}
+    try:
+        chosen=field_state(item,"ComboBox")
+        if isinstance(chosen,str) and chosen.strip():out["chosen"]=chosen[:100]
+        uia=IUIA().iuia;cache=uia.CreateCacheRequest();cache.AddProperty(30005)
+        found=item.element_info.element.FindAllBuildCache(4,uia.CreatePropertyCondition(30003,50007),cache)
+        names=[str(found.GetElement(i).CachedName or "")[:80] for i in range(min(found.Length,30))]
+        if any(names):out["options"]=names
+        if found.Length>30:out["more_options"]=found.Length-30
+    except Exception:pass
+    return out
 
 def field_state(item,role):
     """What a field holds now, for comparison with what it was given."""
@@ -7495,6 +7511,7 @@ def set_fields(req,binding,refs,values):
                 # The person sees which field is being filled in.
                 point=((box[0]+box[2])//2,(box[1]+box[3])//2)
                 glide_early(req,lambda point=point:point,binding[0]);finish_glide(req)
+            offered=None
             if role=="CheckBox":
                 for _ in range(2):
                     native_invocation("accessibility",item.iface_toggle.Toggle);time.sleep(.05)
@@ -7505,7 +7522,7 @@ def set_fields(req,binding,refs,values):
                 writer=writable_value(item)
                 if writer:
                     native_invocation("accessibility",writer.SetValue,value);time.sleep(.1)
-                if not same(field_state(item,role),value):choose_option(item,binding,value)
+                if not same(field_state(item,role),value):offered=choose_option(item,binding,value)
             else:native_invocation("accessibility",host.value_writer(item),value)
             good=False;until=time.monotonic()+1.2
             while not good:
@@ -7513,7 +7530,7 @@ def set_fields(req,binding,refs,values):
                 if good or time.monotonic()>=until:break
                 time.sleep(.05)
             if good:done.append(label)
-            else:missed.append(label+": holds something else")
+            else:missed.append(label+(": no such option, it offers "+", ".join(offered) if offered else ": holds something else"))
         except (InterruptedError,PermissionError):raise
         except Exception as exc:
             check_cancellation();diagnostic("field_not_set",role=role,type=type(exc).__name__)
@@ -10604,6 +10621,7 @@ def ui_action(key,a,req):
             if row.get("unknown_actions"):out["unknown_actions"]=row["unknown_actions"]
             if row.get("automationId"):out["automationId"]=row["automationId"]
             if row.get("value") not in ("",None):out["value"]=row["value"]
+            out.update(row.get("_choices") or {})
             if row.get("focused"):out["focused"]=True
             if not row.get("enabled"):out["enabled"]=False
             if row.get("editable"):out["editable"]=row["editable"]
@@ -10621,6 +10639,7 @@ def ui_action(key,a,req):
             candidates=set(row["actions"])
             row["actions"]=[op for op in supported if op in candidates]
             row["unknown_actions"]=sorted(candidates-set(row["actions"]))
+            if row["role"]=="ComboBox":row["_choices"]=list_choices(item)
             prior=(req.get("_physical_fallback_marks") or {}).get(row["ref"])
             if prior:row["_physical_fallback"]=dict(prior)
             refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
@@ -10819,7 +10838,9 @@ def ui_action(key,a,req):
     elif op=="set":
         fields=list(a.get("refs") or [])
         if ref not in fields:fields.insert(0,ref)
-        return set_fields(req,binding,fields,a.get("values"))
+        values=a.get("values")
+        if not values and len(fields)==1 and isinstance(a.get("text"),str):values=[a["text"]]
+        return set_fields(req,binding,fields,values)
     elif op=="toggle" and role=="CheckBox" and row["value"] in (0,1):
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
     elif op=="expand" and role=="MenuItem" and quiet_mode(req) and ref not in req.setdefault("_menus_read",set()) and (closed_menu:=read_closed_menu(binding[0],row["label"])):

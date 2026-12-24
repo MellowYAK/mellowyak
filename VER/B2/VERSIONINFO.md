@@ -962,3 +962,15 @@ Source base: alpha.270. Files: worker.py, runtime_yak.py.
 - When a browser opens together with a small window of its own, such as an offer to translate the page, the browser window is recognised as the opened one.
 
 Physical verification pending.
+
+## Alpha.272 lists in forms
+
+Physical results of alpha.271: the test page opened in 7.6 s and was recognised (17.6 s in alpha.269). Name, check box and slider were set and read back by one action in 2 s. The form was still not finished in 85 s, because the list with the city was left out and later attempts for it were refused.
+
+Source base: alpha.271. Files: worker.py, runtime_yak.py.
+
+- A list shows what it has chosen and, where the program tells it, which options it has.
+- When a list has no option with the asked name, the answer names the options that it offers.
+- A single field may be set with text alone, and a refused set action says what was wrong with it.
+
+Physical verification pending.

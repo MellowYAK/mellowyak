@@ -4826,6 +4826,8 @@ def run_tools(req,choice):
                         if exc.category=="quiet_mode_no_front" else
                         "No entry with exactly this name can be carried out in this closed menu now. Nothing was sent. Compare the entries that were read and name an entry inside a submenu by its path, for example Submenu name > Entry name."
                         if exc.category=="menu_entry_unavailable" else
+                        "Nothing was changed. For set, refs and values must have the same length and order, without repeated refs. A CheckBox takes on or off, a RadioButton only on, a Slider or Spinner a number inside its range."
+                        if exc.category in ("invalid_fields","value_out_of_range") else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
