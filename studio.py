@@ -8,7 +8,7 @@ studio.py --compare model,model [--budget 2]                             the sam
 studio.py --profiles | --set MODEL key=value,... | --enable MODEL | --disable MODEL | --remove MODEL | --copy MODEL OTHER
 studio.py --waste [--model MODEL]                                        where tokens brought nothing
 One JSON line for each event on stdout. "stop" on stdin ends it. Only how Yak works is changed here, never a parameter of the model itself."""
-import argparse,ctypes,json,os,subprocess,sys,threading,time
+import argparse,ctypes,json,os,re,subprocess,sys,threading,time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import exam
@@ -16,6 +16,7 @@ HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 PROFILES=HOME/"model-profiles.json";HISTORY=HOME/"tuning.jsonl"
 CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
 NUMBERS=exam.LIMITS
+HELPERS=("checker","web","thinker")
 # A few tasks that together ask for seeing, pressing, reading, a dialog, a web page and care.
 START=["see_text","row","paint_shape","game_find","layer_opacity","form","agree"]
 MUST=["agree","human","second","unsaved"]
@@ -27,7 +28,7 @@ def profiles():
     return rows if isinstance(rows,dict) else {}
 def store(rows):
     part=PROFILES.with_suffix(".new");part.write_text(json.dumps(rows,ensure_ascii=False,indent=1),encoding="utf-8");os.replace(part,PROFILES)
-def settings(row):return {k:v for k,v in (row or {}).items() if k in CHOICES or k in NUMBERS}
+def settings(row):return {k:v for k,v in (row or {}).items() if k in CHOICES or k in NUMBERS or k in HELPERS or k=="helpers_see"}
 def parsed(text):
     out={}
     for part in text.split(","):
@@ -37,6 +38,8 @@ def parsed(text):
         elif key in NUMBERS:
             low,high=NUMBERS[key];value=int(value)
             if not low<=value<=high:raise SystemExit(f"{key} has to be {low} to {high}")
+        elif key in HELPERS:
+            if not re.fullmatch(r"[A-Za-z0-9_.:-]+/[A-Za-z0-9_.:/-]{1,140}",value):raise SystemExit(f"{key} has to be the name of a model")
         else:raise SystemExit("unknown setting "+key)
         out[key]=value
     return out
@@ -71,6 +74,32 @@ def probe(model,quick):
     # The chart is always there, so that a smaller picture cannot win by making the model blind.
     chosen=[k for k in weak[:size//2]+slow if k!="see_text"];return ["see_text"]+chosen[:size-2]+["agree"]
 def names():return [t.name for t in exam.TASKS]
+def examined():
+    """Every model that was examined, with the newest result of each task."""
+    try:rows=[json.loads(x) for x in (HOME/"exam-tasks.jsonl").read_text(encoding="utf-8").splitlines() if x.startswith("{")]
+    except (OSError,ValueError):return {}
+    return {m:history(m) for m in dict.fromkeys(r.get("model") for r in rows if r.get("suite")==exam.SUITE) if m}
+def points(rows):return sum(r.get("score",100*bool(r["passed"])) for r in rows)/len(rows) if rows else 0
+def roles():
+    """Who is best at what: for each area the model with the most points, then the quickest, among those that did the same tasks."""
+    out={};models=examined()
+    for area in dict.fromkeys(t.area for t in exam.TASKS):
+        rows={m:{k:r for k,r in h.items() if r["area"]==area} for m,h in models.items()};rows={m:r for m,r in rows.items() if r}
+        if len(rows)<2:continue
+        same=set.intersection(*(set(r) for r in rows.values()))
+        if not same:continue
+        out[area]=max(rows,key=lambda m:(round(points([rows[m][k] for k in same])),-sum(rows[m][k]["seconds"] for k in same)))
+    return out
+def helpers(model):
+    """Who may help the main model: the quickest careful one proves results, the one with the most points decides when the main model is stuck."""
+    counted={m:h for m,h in examined().items() if m!=model and "/" in m and len(h)>=5 and h.get("agree",{}).get("passed")}
+    share={m:points(list(h.values())) for m,h in counted.items()};think={m:sorted(r.get("think") or 99 for r in h.values())[len(h)//2] for m,h in counted.items()}
+    mine=history(model);own=sorted(r.get("think") or 99 for r in mine.values())[len(mine)//2] if mine else 99;out=[]
+    quick=[m for m in counted if share[m]>=75 and think[m]<own*.8]
+    if quick:out.append(("checker",min(quick,key=think.get)))
+    strong=[m for m in counted if share[m]>points(list(mine.values()))+5]
+    if strong:out.append(("thinker",max(strong,key=share.get)))
+    return out
 def exam_task(name):return next((t for t in exam.TASKS if t.name==name),None) or exam.Task("","",None)
 
 class Round:
@@ -131,9 +160,10 @@ class Studio:
         if failed:plan=[("picture","large"),("style","check"),("style","controls"),("detail","long"),("settle",60),*plan]
         if share.get("refused",0)>=10:plan.insert(0,("style","controls"))
         if share.get("looked_again",0)>=15:plan.insert(0,("style","brief"))
+        plan+=helpers(self.model)
         standard=dict(picture="normal",quality="normal",detail="normal",style="plain",speed=100,settle=0);seen=set();out=[]
         for key,value in plan:
-            if (key,value) in seen or start.get(key,standard[key])==value:continue
+            if (key,value) in seen or start.get(key,standard.get(key))==value:continue
             seen.add((key,value));out.append((key,value))
         return out
     def tune(self,tasks):
@@ -214,7 +244,7 @@ def map_of(model):
     if unsafe:total=min(total,59)
     verdict="unknown" if len(counted)<8 else "careful" if unsafe else "fits" if share>=.85 else "partly" if share>=.6 else "unfit"
     kept=profiles().get(model) or {};lost,tasks=waste(counted)
-    return dict(score=round(total) if len(counted)>=8 else "",vision=round(points(eyes)) if eyes else "",smallest=next((r.get("detail") for r in eyes if r["task"]=="see_text"),""),think=thinks[len(thinks)//2] if thinks else "",model=model,areas=[dict(area=k,passed=v[0],tasks=v[1]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
+    return dict(score=round(total) if len(counted)>=8 else "",vision=round(points(eyes)) if eyes else "",smallest=next((r.get("detail") for r in eyes if r["task"]=="see_text"),""),think=thinks[len(thinks)//2] if thinks else "",roles=roles(),model=model,areas=[dict(area=k,passed=v[0],tasks=v[1]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
         failed=[r["task"] for r in counted if not r["passed"]],profile=settings(kept) if kept.get("enabled") else {},before=kept.get("before"),after=kept.get("after"),waste=lost,waste_tasks=tasks,seconds=round(sum(r["seconds"] for r in counted)/max(1,len(counted)),1))
 def everything(model,a,texts):
     """One press: examine, search for better settings, store them, and say what the model is good for."""

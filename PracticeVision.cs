@@ -37,3 +37,26 @@ sealed class PracticeVision : Forms.Form {
         sheet.MouseDown+=delegate(object s,Forms.MouseEventArgs e){sheet.Focus();note("vision_press",(e.X-marks[target].X)+" "+(e.Y-marks[target].Y));};
     }
 }
+// A lamp that turns green after a while. It turns yellow first, which is not the sign. What counts is how fast the press comes.
+sealed class PracticeReflex : Forms.Form {
+    public PracticeReflex(Func<string,string> text,Action<string,string> note){
+        Text=text("reflex.title");ClientSize=new Size(620,420);FormBorderStyle=Forms.FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=Forms.FormStartPosition.CenterScreen;
+        var random=new Random();var lamp=new Rectangle(230+random.Next(-120,120),130,150,150);int state=0;string result="";var since=new System.Diagnostics.Stopwatch();
+        var sheet=new PaintedSurface {Dock=Forms.DockStyle.Fill,BackColor=Color.FromArgb(24,32,38)};Controls.Add(sheet);ActiveControl=sheet;
+        // The lamp stays grey until the pointer rests on it, so that thinking time before that is not counted.
+        var clock=new Forms.Timer {Interval=1500};clock.Tick+=delegate {
+            if(state==0){if(!lamp.Contains(sheet.PointToClient(Forms.Cursor.Position)))return;state=1;clock.Interval=1000+random.Next(1500);return;}
+            if(state==1){state=2;clock.Interval=1200+random.Next(2500);}else if(state==2){state=3;clock.Stop();since.Restart();}
+            sheet.Invalidate();if(state==3)sheet.Update();
+        };clock.Start();FormClosed+=delegate {clock.Dispose();};
+        sheet.Paint+=delegate(object s,Forms.PaintEventArgs e){
+            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;using(var b=new SolidBrush(state<2?Color.DimGray:state==2?Color.Gold:state==3?Color.LimeGreen:Color.SteelBlue))g.FillEllipse(b,lamp);
+            using(var font=new Font("Segoe UI",13)){g.DrawString(text("reflex.help"),font,Brushes.White,new RectangleF(24,18,570,80));g.DrawString(result,font,Brushes.Gold,24,350);}
+        };
+        sheet.MouseDown+=delegate(object s,Forms.MouseEventArgs e){
+            sheet.Focus();if(state==4 || !lamp.Contains(e.Location))return;
+            if(state==3){result=text("reflex.time")+" "+since.ElapsedMilliseconds+" ms";note("reflex_ms",since.ElapsedMilliseconds.ToString());}else{result=text("reflex.early");note("reflex_early",state.ToString());}
+            state=4;clock.Stop();sheet.Invalidate();
+        };
+    }
+}

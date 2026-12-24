@@ -1711,7 +1711,7 @@ def interface_text(data,limit=900):
     return lines
 
 def open_windows_named(name,req):
-    """Open windows whose title or program file is exactly this name. Much faster than looking for a file on the disk."""
+    """Open windows whose title or program file is this name. A title may go on with the name of the program, as pages in a browser do. Much faster than looking for a file on the disk."""
     import win32gui,win32process,psutil
     wanted=str(name).strip().casefold().removesuffix(".exe");found=[]
     def each(hwnd,_):
@@ -1719,7 +1719,8 @@ def open_windows_named(name,req):
             title=win32gui.GetWindowText(hwnd).strip()
             if not title or win32gui.GetWindow(hwnd,4) or not (win32gui.IsIconic(hwnd) or window_visible_on_desktop(hwnd)):return True
             pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-            if pid!=(req or {}).get("host") and wanted in (title.casefold(),psutil.Process(pid).name().rsplit(".",1)[0].casefold()):
+            if pid!=(req or {}).get("host") and (wanted in (title.casefold(),psutil.Process(pid).name().rsplit(".",1)[0].casefold())
+                    or len(wanted)>=4 and title.casefold().startswith(tuple(wanted+mark for mark in (" - "," – "," — "," | ")))):
                 found.append(dict(handle=hwnd,pid=pid,title=title[:200]))
         except Exception:pass
         return True
@@ -2369,12 +2370,14 @@ def step_report(lines):
     (folder/("Task-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")).write_text("\n".join(out),encoding="utf-8-sig")
 
 _steps_story=[]
+_failed_in_row=0
 
 def step_mark(kind,tool=None,operation=None):
     if _steps is None:return
     now=time.monotonic();s=_steps
     def close(failed):
-        row=s["tool"];s["tool"]=None
+        global _failed_in_row
+        row=s["tool"];s["tool"]=None;_failed_in_row=_failed_in_row+1 if failed else 0
         row.update(run=now-row.pop("at"),failed=failed)
         s["last"]=now
         diagnostic("step_timing",step=len(s["rows"]),tool=row["tool"],operation=row["operation"],look=row["look"],failed=failed,
@@ -6210,7 +6213,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array: one chord, or up to 30 arrow, tab, home, end and page keys pressed one after another) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i button keys:a points:a text visual_ref item onto"),
+ "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array: one chord, or up to 30 arrow, tab, home, end and page keys pressed one after another) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. When something has to be pressed at the very moment it changes or lights up, as in a game, do not wait yourself: give operation click with when_changed_s (1-20, the longest wait in seconds) and, when it has to be one certain colour, when_color (red, green, blue, yellow, white or black). The host then watches this place and presses within milliseconds. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i when_changed_s:i when_color button keys:a points:a text visual_ref item onto"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -8897,6 +8900,10 @@ def prepare_surface_arguments(a):
         # A slower movement than the longest one is carried out as the longest one.
         if type(a.get(field)) is int and a[field]>maximum:a[field]=maximum
         if field in a and (type(a[field]) is not int or not 0<=a[field]<=maximum):raise NativeActionRejected("operation_unavailable")
+    if "when_changed_s" in a or "when_color" in a:
+        a.setdefault("when_changed_s",10)
+        if op not in ("click","primary") or type(a["when_changed_s"]) is not int or a["when_changed_s"]<1 or a.get("when_color","red") not in WATCHED_COLORS:raise NativeActionRejected("operation_unavailable")
+        a["when_changed_s"]=min(20,a["when_changed_s"])
     if "points" in a and op=="drag":
         # The path says where the drag starts and ends. The same places given a second time add nothing.
         path=a["points"];named=[[a[p+"x"],a[p+"y"]] for p in ("","end_") if p+"x" in a and p+"y" in a]
@@ -9317,6 +9324,31 @@ def console_input(a,req):
                 visible_change=bool(done.get("changed")),console_text=text,
                 console_note="console_text is what this command line shows now, read from Windows itself. Text without Enter is not carried out yet.")
 
+WATCHED_COLORS=("red","green","blue","yellow","white","black")
+def color_name(rgb):
+    """The plain name of a colour, or nothing when it is none of these clearly."""
+    import colorsys
+    hue,strength,light=colorsys.rgb_to_hsv(*(v/255 for v in rgb));hue*=360
+    if light<.2:return "black"
+    if strength<.15:return "white" if light>.85 else ""
+    if strength<.35:return ""
+    return "red" if hue<18 or hue>340 else "yellow" if 38<hue<70 else "green" if 80<hue<170 else "blue" if 190<hue<260 else ""
+
+def seen_change(place,seconds,color,guard):
+    """Watches one place of the screen and returns as soon as it looks different, with the time it took. The person can take over at any moment, as before every press."""
+    import win32gui
+    screen=win32gui.GetDC(0);began=time.monotonic()
+    def look():
+        value=win32gui.GetPixel(screen,*place);return value&255,value>>8&255,value>>16&255
+    try:
+        time.sleep(.12);before=look()
+        while time.monotonic()-began<seconds:
+            now=look()
+            if color and color_name(now)==color or not color and sum(abs(p-q) for p,q in zip(now,before))>60:return time.monotonic()-began
+            guard();time.sleep(.004)
+        return None
+    finally:win32gui.ReleaseDC(0,screen)
+
 @serialized_input
 def physical_input(a,req):
     if quiet_mode(req):return console_input(a,req)
@@ -9576,6 +9608,11 @@ def physical_input(a,req):
                 time.sleep(min(.015,max(0,until-time.monotonic())))
         elif op not in ("move","move_relative","hover"):
             down,up,_=buttons[{"click":"left","double":"left","double_primary":"primary"}.get(op,op)]
+            if "when_changed_s" in a:
+                waited=seen_change(start,a["when_changed_s"],a.get("when_color"),guard)
+                diagnostic("watched_place",changed=waited is not None,waited_ms=int((waited if waited is not None else a["when_changed_s"])*1000))
+                if waited is None:return dict(dispatched=False,requires_inspection=True,watched="nothing changed at this place in the given time, so nothing was pressed")
+                point(x,y)
             press_button(send,mouse(down),mouse(up))
             if op in ("double","double_primary"):
                 disappeared=post_action_window(binding,req,host,win32gui)
@@ -13782,7 +13819,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
         if not candidates and not (close and closeness>=.9):
             windows=open_windows_named(a["name"],req)
             if windows:return dict(status="already_open",requested_name=a["name"],windows=windows,candidates=[],
-                instruction="No installed program has this name, but a window with exactly this name is open now. Use window_focus with its handle, pid and title and go on there.")
+                instruction="No installed program has this name, but a window or page with this name is open now. Use window_focus with its handle, pid and title and go on there.")
             try:portable=portable_apps(a["name"])
             except Exception as exc:
                 diagnostic("native_failure",tool="yak.app_find",stage="filesystem_discovery",category="native_error",type=type(exc).__name__)
@@ -19352,6 +19389,23 @@ def model_profile(model):
     return out
 
 PROFILE_CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
+HELPERS=("checker","web","thinker")
+def helper_model(req,messages):
+    """The main model decides. Another model of the same provider may take over one kind of work, when the profile of the main model names it:
+    checker proves results, web reads what a search found, thinker decides when the main model is stuck."""
+    import re
+    if req.get("provider")!=3 or brain_mode() or req.get("mode")!="task":return None
+    rows=_profile_file("model-profiles.json");model=req.get("model");trial=_profile_file("exam-trial.json");row=rows.get(model)
+    if trial.get("model")==model and type(trial.get("until")) in (int,float) and time.time()<trial["until"]<time.time()+900:row=trial
+    elif isinstance(row,dict) and row.get("enabled") is False:row=None
+    if not isinstance(row,dict):return None
+    phase=req.get("_usage_phase","chat");kind="checker" if phase in ("verification","exit_selection") else "web" if phase=="web" else "thinker" if phase=="chat" and _failed_in_row>=2 else None
+    name=row.get(kind) if kind else None
+    if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_.:-]+/[A-Za-z0-9_.:/-]{1,140}",name):return None
+    # A model that may not know pictures gets none.
+    if any(isinstance(m.get("content"),list) and any(p.get("type")=="image_url" for p in m["content"] if isinstance(p,dict)) for m in messages) and row.get("helpers_see") is not True:return None
+    return name
+
 PROFILE_STYLES=dict(
     controls="Way of working: use a listed control with its ref whenever there is one, and coordinates only for places that are no control. When a menu opened, choose directly from the entries that the result lists.",
     check="Way of working: before the final answer compare every part of the request with the newest picture or result. When one part is missing, do that part instead of answering.",
@@ -19466,7 +19520,9 @@ def cloud(req,messages,emit=None):
     import re
     req=dict(req)
     if brain_mode():req["provider"]=3
-    provider=req["provider"]
+    provider=req["provider"];main_model=req.get("model","")
+    helper=helper_model(req,messages)
+    if helper:req["model"]=helper
     action_record=req.get("_action_record")
     model=req.get("model","")
     safe_model=model if isinstance(model,str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}",model) and not model.startswith(("/",".")) else None
@@ -19507,7 +19563,7 @@ def cloud(req,messages,emit=None):
         body["reasoning"]={"effort":"low","exclude":True}
     if req.get("mode")=="task" and req.get("_usage_phase","chat") in ("chat","verification") and not brain_mode():
         global _profile_model
-        _profile_model=model;profile=model_profile(model)
+        _profile_model=main_model;profile=model_profile(model)
         if "temperature" in profile:body["temperature"]=profile["temperature"]
         if provider!=3:
             # Each provider has its own name for the same thing. Without a chosen depth nothing is sent.

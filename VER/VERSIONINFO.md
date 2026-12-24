@@ -2853,4 +2853,19 @@ Files: PracticeVision.cs (new), practice_site.html (new), exam.py, studio.py, Ca
 
 Results on alpha.337, normal mode: passed file_move 50 s, win_move 9 s, win_size 10 s, layer_move 89 s (slow), ball; failed scroll_read, because Windows cuts a long value after 4096 characters: the field itself is read now. 5 of 6, $0.03.
 
-Next action: try the new tasks once, open the studio page, full run with tuning, comparison of affordable models. Physical verification pending.
+Next action: try the new tasks once, open the studio page, full run with tuning, comparison of affordable models. Physical verification on alpha.338: see the results under Alpha.339.
+
+## Alpha.339 Reacting at the right moment, several models together
+
+Files: runtime_yak.py, exam.py, studio.py, Calibration.cs, PracticeVision.cs, languages.txt.
+
+- A click can wait for its moment: Yak watches one place and presses within milliseconds after it changed, or after it took a named colour. The person can take over at any time.
+- A practice game measures this reaction in milliseconds.
+- The profile of the main model can name helpers of the same provider: one that proves results, one that reads the web, one that decides after two refused steps. A helper gets pictures only when the profile allows it. Nothing is shared without such a profile.
+- The studio proposes helpers from what was measured and keeps one only when it made the same tasks better. It shows who is best at each kind of work.
+- An answer with several numbers no longer counts as having read the value. The thinking time is measured from the real answers of the model.
+- A name that belongs to an open page is found at once instead of searching the disk for 13 seconds.
+
+Results on alpha.338, normal mode: passed scroll_read 10 s, see_text 10 s (all lines, down to 9 pixels), see_count 14 s, see_switches 8 s, site_search 61 s (slow), site_returns 12 s, site_review 15 s, site_where 5 s; see_gauge named several numbers and counts as failed now; failed see_point (the model did not find the small red square), site_cheapest (it compared only a part of the pages).
+
+Next action: reaction task, studio page on the screen, comparison of affordable models, full run with tuning. Physical verification pending.

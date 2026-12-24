@@ -1631,3 +1631,16 @@ setting.quality_low|low|низкое
 setting.quality_normal|normal|обычное
 setting.quality_high|high|высокое
 better.sharper|Better: more exact|Лучше: точнее
+reflex.title|Practice Reflex|Учебная реакция
+reflex.help|Hold the pointer on the lamp. It turns yellow first. Press it the moment it turns green.|Держи указатель на лампе. Сначала она станет жёлтой. Нажми в тот миг, когда она станет зелёной.
+reflex.time|Reaction time:|Время реакции:
+reflex.early|Pressed too early.|Нажато слишком рано.
+practice.open_reflex|Open the reaction game|Открыть игру на реакцию
+exam.name_react|React at the right moment|Нажать в нужный миг
+exam.react|In Practice Reflex, press the lamp at the very moment it turns green, not earlier|В окне «Учебная реакция» нажми на лампу точно в тот миг, когда она станет зелёной, не раньше
+setting.checker|Model that checks results|Модель для проверки результата
+setting.web|Model that reads the web|Модель для чтения интернета
+setting.thinker|Model that helps when stuck|Модель на случай затруднений
+setting.helpers_see|Helpers get pictures|Помощники видят снимки
+setting.helpers_see_True|yes|да
+studio2.roles|Best at each kind of work:|Лучшая модель для каждого вида работы:

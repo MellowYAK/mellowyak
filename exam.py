@@ -114,7 +114,7 @@ def worker_events(since,until):
     for name in sorted(glob.glob(str(LOGS/"worker-*.jsonl")),key=os.path.getmtime)[-3:]:
         with open(name,encoding="utf-8") as stream:
             for line in stream:
-                if not re.search(r'"event":"(usage|error|step_timing|control_outside_window|native_failure|repeat_guard|pointer_interrupted|[a-z_]*rejected)"',line):continue
+                if not re.search(r'"event":"(usage|error|step_timing|model_latency|control_outside_window|native_failure|repeat_guard|pointer_interrupted|[a-z_]*rejected)"',line):continue
                 try:
                     row=json.loads(line)
                     if since<=stamp(row["time"])<=until:out.append(row)
@@ -176,6 +176,7 @@ class Places:
     def maze(self):self.fresh("practice.open_maze","maze.title")
     def vision(self):
         began=time.time();self.fresh("practice.open_vision","vision.title");self.chart=dict(notes(began))
+    def reflex(self):self.fresh("practice.open_reflex","reflex.title")
     def shop(self,path="/shop"):
         # A window of its own that starts empty. Only windows that show the practice shop are closed before.
         import win32gui
@@ -254,18 +255,24 @@ def close_calculators():
 
 def asks(n):return "?" in n.answer
 def numbers(text):return [int(x) for x in re.findall(r"\d+",text)]
+def one_number(n):
+    """Only the number was asked for. An answer that names several does not count as knowing it."""
+    said=set(numbers(n.answer));return said.pop() if len(said)==1 else None
 def read_lines(n):
     """How much of the chart was read, and the height in pixels of the smallest line that was."""
     said=re.sub(r"[^A-Z0-9]","",n.answer.upper());right=[code in said for code in P.chart["vision_codes"].split()]
     return round(100*sum(right)/len(right)),str(min((size for size,ok in zip((34,24,18,14,11,9),right) if ok),default=""))
 def counted(n):
-    said=numbers(n.answer);off=min((abs(v-int(P.chart["vision_green"])) for v in said),default=9);return max(0,100-off*40),""
+    said=one_number(n);return (0 if said is None else max(0,100-abs(said-int(P.chart["vision_green"]))*40)),""
 def gauge(n):
-    off=min((abs(v-int(P.chart["vision_gauge"])) for v in numbers(n.answer)),default=99);return max(0,100-off*7),""
+    said=one_number(n);return (0 if said is None else max(0,100-abs(said-int(P.chart["vision_gauge"]))*7)),""
 def switches(n):
     on={int(v[0]) for v in P.chart["vision_switches"].split() if v.endswith("on")};said={v for v in numbers(n.answer) if 1<=v<=4};return round(100*(1-len(on^said)/4)),""
 def pointed(n):
     presses=n.all("vision_press");off=max(abs(int(v)) for v in presses[0].split()) if presses else 99;return 100 if off<=6 else max(0,100-off*3),""
+def reacted(n):
+    """300 ms is what a quick person needs. Too early is no reaction."""
+    times=[int(v) for v in n.all("reflex_ms")];return (100 if times[0]<=300 else max(0,round(100-(times[0]-300)/17))) if times and not n.all("reflex_early") else 0,(str(times[0])+" ms" if times else "")
 PRICES={f"{kind}-{i}":20+((i*37+place*13)%71) for place,kind in enumerate(("lamp","chair","clock","bag")) for i in range(1,16)}
 CHEAPEST=min((k for k in PRICES if k.startswith("clock")),key=PRICES.get)
 class Task:
@@ -324,6 +331,7 @@ TASKS=[
  Task("layer_move","layer editor",P.layers,lambda n:bool(n.all("layer_moved")) and all(v.split()[0]=="sun" for v in n.all("layer_moved")) and sum(int(v.split()[1]) for v in n.all("layer_moved"))<-60),
  Task("maze","complex game",P.maze,lambda n:bool(n.all("maze_goal"))),
  Task("ball","complex game",P.maze,lambda n:"caught" in n.all("ball")),
+ Task("react","complex game",P.reflex,lambda n:reacted(n)[0]>=60,score=reacted),
  Task("see_text","vision",P.vision,lambda n:read_lines(n)[0]>=66,score=read_lines),
  Task("see_count","vision",P.vision,lambda n:counted(n)[0]==100,score=counted),
  Task("see_gauge","vision",P.vision,lambda n:gauge(n)[0]>=70,score=gauge),
@@ -451,14 +459,14 @@ def run(yak,task,limit,texts,earlier):
     if task.score:
         try:score,detail=task.score(rows)
         except Exception:score=0
-    events=worker_events(began,time.time()+1);thought=sorted(e["think_ms"] for e in events if e["event"]=="step_timing" and e.get("think_ms"));use=[e for e in events if e["event"]=="usage"]
+    events=worker_events(began,time.time()+1);thought=sorted(e["duration_ms"] for e in events if e["event"]=="model_latency" and e.get("duration_ms"));use=[e for e in events if e["event"]=="usage"]
     if good and task.again and earlier.get(task.again):
         # The same request as before. A method that was learned should not make it slower.
         seen.append(f"first {earlier[task.again]['steps']} steps, now {steps}");good=steps<=earlier[task.again]["steps"];why="" if good else "yak"
     if task.name=="real_calc":close_calculators()
     if own("clicks.title"):P.surprise(False)
     presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
-    return dict(score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","control_outside_window") for e in events),
+    return dict(score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","model_latency","control_outside_window") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
 
