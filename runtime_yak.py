@@ -875,7 +875,9 @@ def instant_view(hwnd,rect,req):
     picture=ImageGrab.grab(tuple(rect),all_screens=True).convert("L")
     draw=ImageDraw.Draw(picture)
     try:
-        for _,box in foreground_capture_regions(hwnd,rect,req):draw.rectangle([box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]],fill=0)
+        covered=[[box[0]-rect[0],box[1]-rect[1],box[2]-rect[0],box[3]-rect[1]] for _,box in foreground_capture_regions(hwnd,rect,req)]
+        picture.info["covered"]=covered
+        for box in covered:draw.rectangle(box,fill=0)
     except Exception:pass
     return picture,win32gui.GetForegroundWindow(),bool(win32gui.IsIconic(hwnd)),win32gui.GetWindowText(hwnd)
 
@@ -1070,9 +1072,11 @@ def clicked_label(req,args):
     if space=="screen":x,y=args["x"],args["y"]
     elif space=="normalized_10000":x,y=l+args["x"]*(r-l)/10000,t+args["y"]*(b-t)/10000
     else:x,y=l+args["x"],t+args["y"]
-    hits=[]
-    for ref in frame.get("control_refs",()):
-        record=(req.get("_uia_control_refs") or {}).get(ref);row=record[3] if record else {}
+    hits=[];shown=set(frame.get("control_refs",()))
+    for ref,record in list((req.get("_uia_control_refs") or {}).items()):
+        row=record[3] if record else {}
+        # The entries of an open menu are read when it opens and do not belong to a picture.
+        if ref not in shown and not (row.get("role")=="MenuItem" and time.monotonic()-record[5]<60):continue
         box=row.get("bounds_screen")
         if box and row.get("label") and row.get("role") in INTERFACE_ROLES and box[0]<=x<=box[2] and box[1]<=y<=box[3]:
             hits.append(((box[2]-box[0])*(box[3]-box[1]),row["label"]))
@@ -4227,6 +4231,7 @@ def goal_context(req):
             if labels:current["visible_now"]=labels
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
+        if not current["minimized"]:glide_to_named_control(req,current["window_handle"])
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
@@ -14623,6 +14628,96 @@ def ensure_front(name,args,req):
     except host.DesktopUnavailable:return
     diagnostic("window_returned",attempt=req["_front_returns"],confirmed=returned)
 
+def glide_early(req,find,handle,short=0):
+    """Move the pointer towards the next target while Yak still checks it, so that the person sees at once that the request was understood.
+    It never presses anything. It stops as soon as the person moves the mouse, and every check before the action stays as it is."""
+    import threading
+    if desktop_mode(req)==1 or req.get("_is_instant"):return
+    stop=threading.Event();began=time.monotonic()
+    def run():
+        import win32api,win32gui
+        moved=False
+        try:
+            start=win32api.GetCursorPos();end=find()
+            if not end or stop.is_set() or win32api.GetCursorPos()!=start:return
+            distance=((end[0]-start[0])**2+(end[1]-start[1])**2)**.5
+            if distance<=max(40,short):return
+            end=tuple(round(q-(q-p)*short/distance) for p,q in zip(start,end))
+            # Crossing an open menu would switch or close it.
+            menu=win32gui.FindWindow("#32768",None)
+            if menu and win32gui.IsWindowVisible(menu):return
+            root=win32gui.GetAncestor(win32gui.WindowFromPoint(end),2)
+            if root!=handle and win32gui.GetAncestor(root,3)!=win32gui.GetAncestor(handle,3):return
+            if not _physical_input_lock.acquire(blocking=False):return
+            try:
+                last=start;first=time.monotonic();duration=min(.45,max(.16,distance*.0006))
+                while not stop.is_set():
+                    if win32api.GetCursorPos()!=last or any(win32api.GetAsyncKeyState(b)&0x8000 for b in (1,2,4)):return
+                    fraction=min(1.0,(time.monotonic()-first)/duration);eased=fraction*fraction*(3-2*fraction)
+                    pos=tuple(round(p+(q-p)*eased) for p,q in zip(start,end))
+                    if pos!=last:
+                        win32api.SetCursorPos(pos);moved=True;last=win32api.GetCursorPos()
+                        if last!=pos:return
+                    if fraction>=1:break
+                    time.sleep(.012)
+            finally:_physical_input_lock.release()
+        except Exception as exc:diagnostic("early_pointer_failed",type=type(exc).__name__)
+        finally:
+            if moved:diagnostic("early_pointer",after_ms=round((time.monotonic()-began)*1000))
+    thread=threading.Thread(target=run,daemon=True);req["_early_pointer"]=(thread,stop);thread.start()
+
+def finish_glide(req):
+    """The pointer rests before any tool runs, because the tools compare its place."""
+    glide=req.pop("_early_pointer",None)
+    if not glide:return
+    glide[0].join(.5)
+    if glide[0].is_alive():glide[1].set();glide[0].join(1)
+
+def glide_to_action(name,args,req):
+    """The place of a control or click that the model has just chosen."""
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("keys","text","move","move_relative","scroll","scroll_horizontal"):return
+    record=(req.get("_observed_windows") or {}).get(args.get("target")) if isinstance(args.get("target"),str) else None
+    if not record or not record.get("binding") or record.get("hidden"):return
+    if name=="yak.control_action":
+        entry=(req.get("_uia_control_refs") or {}).get(args.get("ref"));box=entry[3].get("bounds_screen") if entry else None
+        if not box or box[2]<=box[0] or box[3]<=box[1]:return
+        point=((box[0]+box[2])//2,(box[1]+box[3])//2);short=0
+    else:
+        frame=(req.get("_surface_observations") or {}).get(args.get("frame"));x,y=args.get("x"),args.get("y")
+        if not frame or type(x) is not int or type(y) is not int:return
+        l,t,r,b=frame["rect"];space=args.get("coordinate_space","window")
+        if space=="screen":point=(x,y)
+        elif space=="normalized_10000":point=(l+x*(r-l)//10000,t+y*(b-t)//10000)
+        else:point=(l+x,t+y)
+        # The picture around a click is compared once more before it. Resting on the target would light it up and spoil that check.
+        short=60
+    glide_early(req,lambda:point,record["binding"][0],short)
+
+def glide_to_named_control(req,handle):
+    """While the model still thinks: when the request names a button or menu that is visible now, the pointer sets out for it."""
+    import re
+    goal=" "+" ".join(re.findall(r"\w+",str(req.get("goal","")).casefold()))+" "
+    def find():
+        import comtypes
+        comtypes.CoInitialize()
+        try:
+            from pywinauto.uia_defines import IUIA
+            uia=IUIA().iuia;cache=uia.CreateCacheRequest()
+            for prop in (30001,30005):cache.AddProperty(prop)
+            wanted=None
+            for kind in (50000,50002,50011,50013,50019,50031):
+                one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
+            wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
+            items=uia.ElementFromHandle(handle).FindAllBuildCache(4,wanted,cache);best=None
+            for i in range(min(items.Length,250)):
+                row=items.GetElement(i);label=" ".join(re.findall(r"\w+",str(row.CachedName or "").split("\t")[0].casefold()))
+                if len(label)<3 or f" {label} " not in goal or best and len(best[0])>=len(label):continue
+                box=row.CachedBoundingRectangle
+                if box.right>box.left and box.bottom>box.top:best=(label,((box.left+box.right)//2,(box.top+box.bottom)//2))
+            return best[1] if best else None
+        finally:comtypes.CoUninitialize()
+    glide_early(req,find,handle)
+
 def yield_to_person(name,req):
     """When the person uses the mouse or keyboard during a task, wait until they pause. Yak's own input is marked as injected and does not count."""
     if name not in ("yak.surface_input","yak.control_action","yak.pointer_move","yak.desktop_click") or req.get("_is_instant"):return
@@ -14642,16 +14737,22 @@ def note_labels_before(name,args,req):
         try:req["_labels_before"]=(record["binding"][0],visible_labels(record["binding"][0],2400,.8))
         except Exception:req.pop("_labels_before",None)
 
+def visible_difference(before,now):
+    """What changed in the window itself. Windows above it, such as Yak's moving character, are left out where they were and where they are."""
+    from PIL import ImageChops,ImageDraw
+    delta=ImageChops.difference(now[0],before[0]).convert("L");draw=ImageDraw.Draw(delta)
+    for view in (before,now):
+        for box in view[0].info.get("covered",()):draw.rectangle(box,fill=0)
+    return delta
+
 def screen_differs(before,now):
     """Compared at full size: a list that moves by whole rows looks the same in a small copy. A blinking caret stays below the limit."""
-    from PIL import ImageChops
-    return now[1:]!=before[1:] or now[0].size!=before[0].size or sum(ImageChops.difference(now[0],before[0]).histogram()[25:])>250
+    return now[1:]!=before[1:] or now[0].size!=before[0].size or sum(visible_difference(before,now).histogram()[25:])>250
 
 def changed_place(before,now):
     """Where a window differs from the earlier picture, in percent of its width and height."""
-    from PIL import ImageChops
     if now[0].size!=before[0].size:return None
-    delta=ImageChops.difference(now[0],before[0]).convert("L").point(lambda v:255 if v>25 else 0)
+    delta=visible_difference(before,now).point(lambda v:255 if v>25 else 0)
     box=delta.getbbox()
     if not box:return None
     w,h=now[0].size
@@ -14731,11 +14832,13 @@ def with_visible_effect(watch,req,result):
             while win32gui.IsWindow(watch["handle"]):
                 check_cancellation()
                 view=instant_view(watch["handle"],watch["rect"],req)
-                if last and screen_differs(watch["before"],view) and not screen_differs(last,view):
+                late=time.monotonic()>=until
+                if last and screen_differs(watch["before"],view) and (late or not screen_differs(last,view)):
                     place=changed_place(watch["before"],view);break
-                if time.monotonic()>=until:break
+                if late:break
                 last=view;time.sleep(.1)
             diagnostic("menu_command_effect",located=bool(place))
+            req["_menu_command_landed"]=True
             data["visible_change"]=True
             data["visible_change_note"]=("The menu command was carried out and the window changed"+(f", mainly in this part of it: {place}" if place else "")+
                 ". Look at that part in the next picture. If it shows what was asked for, this step is done: do not choose the command again.")
@@ -14815,8 +14918,18 @@ def mcp(req,method,params,emit,read,exit_selector=None):
         yield_to_person(name,req)
         ensure_front(name,params.get("arguments") or {},req)
         arguments=params.get("arguments") or {}
-        note_labels_before(name,arguments,req)
-        watch=effect_watch(name,arguments,req)
+        finish_glide(req)
+        glide_to_action(name,arguments,req)
+        try:
+            note_labels_before(name,arguments,req)
+            watch=effect_watch(name,arguments,req)
+        finally:finish_glide(req)
+        if watch and name=="yak.control_action" and desktop_mode(req)!=1:
+            # A control that is used through accessibility gets the same visible ring as a mouse click, when the pointer is on it.
+            import win32api
+            entry=(req.get("_uia_control_refs") or {}).get(arguments.get("ref"));box=entry[3].get("bounds_screen") if entry else None
+            x,y=win32api.GetCursorPos()
+            if box and box[0]<=x<=box[2] and box[1]<=y<=box[3]:emit("mouse","")
         result=mcp_request(req,method,params,emit,ask,exit_selector=exit_selector)
         if watch:result=with_visible_effect(watch,req,result)
         return with_label_change(name,arguments,req,result)
@@ -14986,6 +15099,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         (not req.get("provider") or req.get("shareResults") is True))
     if primary_visual_observation:review=False
     browser_preview=None
+    rechecked=None
     if review and not call and name[4:] in NATIVE:
         try:browser_preview=native_preview(name,args,req)
         except Exception as exc:
@@ -15132,6 +15246,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                     prepare_control_operation(args,req)
                     if browser_preview is not None and native_preview(name,args,req)!=browser_preview:
                         raise NativeActionRejected("authorization_changed")
+                    rechecked=(token,time.monotonic())
                 except NativeExecutionError as exc:
                     exc.input_not_started=True
                     native_failure(exc,name,"input_prepare",args,input_started=False)
@@ -15248,7 +15363,9 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     else:
         if browser_preview is not None and name not in ("yak.app_open","yak.surface_input"):
             try:
-                current=native_preview(name,args,req) if name[4:] in NATIVE else browser_lane.preview(name,args)
+                # The same reading was compared a moment ago, and the action itself reads the control once more before it acts.
+                current=(browser_preview if rechecked and time.monotonic()-rechecked[1]<1.2 else
+                         native_preview(name,args,req) if name[4:] in NATIVE else browser_lane.preview(name,args))
                 if current!=browser_preview:
                     raise ValueError("Browser review changed")
             except Exception:

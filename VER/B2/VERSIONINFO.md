@@ -706,3 +706,19 @@ Physical results of alpha.247 with Audacity: "close it without saving" was corre
 This version is the checkpoint before the early pointer movement of alpha.249.
 
 Physical verification pending.
+
+## Alpha.249 the pointer sets out early, Yak's own windows no longer hide a result
+
+Physical results of alpha.248 with Audacity: opening took 5.8 s without a model. "Which options are in the Tracks menu" closed two startup messages and answered with all nine entries in 45.7 s with 12 calls. "Look up how to add a mono track and do it" added the track after 36 s, but the model did not recognise it, added a second one by pointing at the command and reported both after 116.0 s with 26 calls: a failure. A picture of the screen showed the cause: Yak's own moving character and chat lie above the window, so the comparison never came to rest and could not say where the result appeared. Source base: alpha.248, marked before-early-pointer. Files: worker.py, runtime_yak.py.
+
+- As soon as the model has chosen a control, the pointer moves towards it while Yak still checks the target. For a click by picture it stops a short way before it, so that the check of the picture stays valid. It never presses, stops when the person moves the mouse, does not cross an open menu, and stays still in programmatic mode.
+- When the request names a button or menu that is visible in the window in use, the pointer sets out for it while the model still thinks.
+- A control that is used through accessibility shows the same ring as a mouse click when the pointer is on it.
+- The comparison before and after an action leaves out the windows above the program, such as Yak's own. After a menu command Yak looks at the result at once.
+- After a message was answered, the window that remains in front is looked at directly, without listing all windows.
+- One of three identical readings before a control action is left out when the previous one is less than 1.2 s old. The action itself still reads the control again.
+- The guard against repeating a menu command also recognises entries of an open menu that are clicked by position.
+
+Known limit: programmatic mode does not use the mouse or keyboard, but it still brings the window to the front. Working entirely behind the person's own window is the next change.
+
+Physical verification pending.

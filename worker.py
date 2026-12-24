@@ -236,6 +236,26 @@ def read_window_identity(hwnd, *, require_visible=True):
     return (hwnd,owner,win32gui.GetClassName(hwnd),hosted)
 
 
+def front_after_message(req):
+    """A message was answered and the same program shows another window in front: its reference, so that no list of windows is needed to find it."""
+    receipt=req.get("_native_receipt") or {};gone=receipt.get("hwnd")
+    # While a window is being closed the evidence of its end matters more than the next picture.
+    if not gone or req.get("_approved_window_close"):return None
+    try:
+        import win32gui,win32process
+        pid=next((r["binding"][1][0] for r in (req.get("_observed_windows") or {}).values() if r.get("binding") and r["binding"][0]==gone),None)
+        until=time.monotonic()+.4
+        while pid and time.monotonic()<until:
+            rt.check_cancellation()
+            front=win32gui.GetForegroundWindow()
+            if front and front!=gone and win32gui.IsWindowVisible(front) and win32process.GetWindowThreadProcessId(front)[1]==pid:
+                token=rt.bind_observation_window(window_identity(front),req)
+                rt.diagnostic("front_after_message",found=True)
+                return token
+            time.sleep(.04)
+    except (DesktopUnavailable,OSError,ValueError,TypeError,KeyError) as exc:rt.diagnostic("front_after_message",found=False,type=type(exc).__name__)
+    return None
+
 def message_window(req,token):
     """The dialog or message that currently blocks an observed window, as an observation to continue with."""
     try:
@@ -5415,13 +5435,20 @@ def run_tools(req,choice):
             a=call["arguments"]
             check=None
             hidden_pid=hidden_target_pid(req,a.get("target")) if name=="yak.control_action" and a.get("operation")=="invoke" else None
-            if hidden_pid:
+            answered=(req.get("_native_receipt") or {}) if name in ("yak.control_action","yak.surface_input","yak.desktop_click") else {}
+            front=(front_after_message(req) if not hidden_pid and rt.visual_context_enabled(req) and
+                   (answered.get("target_destroyed") is True or answered.get("status")=="window_hidden_after_input") else None)
+            if front:
+                check=("yak.surface_observe",{"target":front})
+            elif hidden_pid:
                 req["_verify_next"]=True
                 check=("yak.process_list",{"pid":hidden_pid,"_hidden_exit_pid":hidden_pid})
             elif name in ("yak.control_action","yak.surface_input","yak.desktop_click") and (req.get("_native_receipt") or {}).get("target_destroyed") is True:
                 check=("yak.window_status",{"handle":(req.get("_native_receipt") or {})["hwnd"]})
             elif (req.get("_native_receipt") or {}).get("status")=="window_hidden_after_input" and name in ("yak.control_action","yak.surface_input","yak.desktop_click"):
                 check=("yak.list_windows",{"refresh":True})
+            elif name=="yak.control_action" and req.pop("_menu_command_landed",None):
+                check=("yak.surface_observe",{"target":a["target"]}) # See the effect at once, without another decision.
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("menu_entries"):
                 check=None # The action already returned the entries of the menu that it opened.
             elif name in ("yak.process_stop","yak.process_close"):
