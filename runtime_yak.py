@@ -7470,6 +7470,22 @@ def validate_keyboard_focus(hwnd):
         raise InterruptedError("Keyboard focus outside target")
     return int(info.focus)
 
+def list_focus(child,previous=None):
+    """Focus inside a standard Windows list, asked from the list itself. A list with thousands of rows can need ten seconds to describe its focused row to UI Automation.
+    These controls hold rows only; an entry that is being renamed has the focus in an edit control of its own."""
+    import ctypes,win32gui
+    message=dict(SysListView32=(0x100C,-1,1),SysTreeView32=(0x110A,9,0),ListBox=(0x188,0,0)).get(win32gui.GetClassName(child))
+    if message is None:return None
+    result=ctypes.c_size_t(0);send=ctypes.WinDLL("user32").SendMessageTimeoutW
+    send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)]
+    send.restype=ctypes.c_ssize_t
+    answered=send(child,message[0],message[1]&(2**(8*ctypes.sizeof(ctypes.c_size_t))-1),message[2],2,400,ctypes.byref(result))
+    if not answered:
+        # A busy list gives no row. Without an earlier answer for the same list the slower way decides.
+        diagnostic("list_focus_busy")
+        return previous if previous and previous[:2]==(-1,child) else None
+    return (-1,child,int(result.value))
+
 @measured("observe_focus")
 def observe_focus(binding,req):
     # A focus generation changes whenever a different scoped focus is observed.
@@ -7480,11 +7496,17 @@ def observe_focus(binding,req):
         hwnd=binding[0]
         if win32gui.GetForegroundWindow()==hwnd:
             child=validate_keyboard_focus(hwnd)
-            item=IUIA().iuia.GetFocusedElement()
             allowed={binding[1][0]}
             if binding[3]:allowed.add(binding[3][0])
-            if item.CurrentProcessId in allowed and not item.CurrentIsPassword:
-                state=(binding,child,tuple(item.GetRuntimeId()))
+            import win32process
+            before=req.get("_focus_state");row=None
+            if win32process.GetWindowThreadProcessId(child)[1] in allowed:
+                row=list_focus(child,before[2] if before and before[0]==binding and before[1]==child else None)
+            if row:state=(binding,child,row)
+            else:
+                item=IUIA().iuia.GetFocusedElement()
+                if item.CurrentProcessId in allowed and not item.CurrentIsPassword:
+                    state=(binding,child,tuple(item.GetRuntimeId()))
     except Exception:
         state=None
     if state!=req.get("_focus_state"):
@@ -8882,6 +8904,11 @@ def physical_input(a,req):
         """The picture of the dragged item and its hint follow the pointer. They let the mouse through and cover nothing."""
         try:return win32gui.GetClassName(window)=="SysDragImage" or win32gui.GetWindowLong(window,-20)&0x80020==0x80020
         except Exception:return False
+    def shown_by_target(window):
+        """While the button is down, a program may show a small window of its own, such as the size of what is drawn. A title bar means a dialog, and that stops the drag."""
+        import win32process
+        try:return win32process.GetWindowThreadProcessId(window)[1]==binding[1][0] and win32gui.GetWindowLong(window,-16)&0xC00000!=0xC00000
+        except Exception:return False
     def point(x,y):
         pos=(rect[0]+x,rect[1]+y)
         if not (0<=x<rect[2]-rect[0] and 0<=y<rect[3]-rect[1]):raise ValueError("Point")
@@ -8894,7 +8921,11 @@ def physical_input(a,req):
             raise NativeExecutionError("frame_changed","input_prepare")
         hit=win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)
         # The whole way was checked before the button went down.
-        if hit!=hwnd and not (dragging and carried(hit)):
+        if hit!=hwnd and not (dragging and (carried(hit) or shown_by_target(hit))):
+            if dragging:
+                import win32process
+                try:diagnostic("drag_covered",window_class=win32gui.GetClassName(hit),same_program=win32process.GetWindowThreadProcessId(hit)[1]==binding[1][0])
+                except Exception:pass
             observed=req.get("_surface_observations",{}).get(a.get("frame"),{})
             overlay=observed.get("owned_overlays",{}).get(hit)
             if not overlay:raise ValueError("Occluded point")

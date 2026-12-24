@@ -1486,3 +1486,14 @@ Files: runtime_yak.py.
 - Limit: a click on a point of the picture is not recognized as a menu entry.
 
 Verified physically on 2026-12-24, normal mode: one audio track was requested and one was added, in 28.7 s. The new refusal itself was not needed in that run, so it has not been seen at work. The full list was not repeated on this version.
+
+## Alpha.315 Drags are not broken off by the program itself, and long lists answer quickly
+
+Evidence from the check of alpha.314 with an outside operator: six of eight tasks passed. Drawing a line stopped a moment after the press, because a point on the way was reported as covered; what covered it was not recorded. Reading which row has the focus took about 10 s each time in a list with thousands of rows, so one scroll took 42 s. A scroll in quiet mode was reported by Yak, but the checker got no answer from the program within a second, so it was not proven.
+
+Files: runtime_yak.py.
+
+- While the button is down, a small window of the same program does not stop a drag. A window with a title bar, or a window of another program, still does, and its kind is recorded.
+- The focus in a standard Windows list or tree is asked from the list itself, with a time limit.
+
+Physical verification pending.
