@@ -10254,7 +10254,8 @@ def ui_action(key,a,req):
             known={r["ref"] for r in rows}
             entries=[r for r in now_rows if r["role"]=="MenuItem" and r["ref"] not in known and str(r["label"]).strip()]
             # An open menu is seen both inside its window and as a window of its own.
-            seen=set();single=[]
+            # The menu bar was there before; some programs give its items new references once a menu is open.
+            seen={(r["label"],tuple(r.get("bounds_screen") or ())) for r in rows if r["role"]=="MenuItem" and r.get("bounds_screen")};single=[]
             for r in entries:
                 place=(r["label"],tuple(r.get("bounds_screen") or ()))
                 if place[1] and place in seen:continue

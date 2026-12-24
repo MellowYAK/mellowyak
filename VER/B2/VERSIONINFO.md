@@ -756,3 +756,11 @@ Physical verification pending.
 Correction: alpha.252 was pushed with a syntax error in runtime_yak.py, and its package was not built. The build steps now stop when a source file does not parse or when a version contains no code change. This version contains the changes listed under alpha.251. Source base: alpha.252. File: runtime_yak.py.
 
 Physical verification pending.
+
+## Alpha.254 the menu bar is not part of the menu that opened
+
+Physical results of alpha.253 with WinRAR: opening took 2.9 s and closing 1.1 s, both proven. "Which options are in the Tools menu" had read the menu after 10 s, but the answer was refused three times and the task ended after 16.3 s without one: the program gives its menu bar new references when a menu opens, so File, Commands and Help were taken for entries of the Tools menu that the answer had left out. Source base: alpha.253. File: runtime_yak.py.
+
+- Menu items that stood at the same place before the menu opened are not reported as its entries.
+
+Physical verification pending.
