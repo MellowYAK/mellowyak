@@ -2674,4 +2674,4 @@ Files: ClickLab.cs (new), Companion.cs, Chat.cs, Extras.cs, build.cmd, languages
 - Length of a press, pause in a double click, wait before a press, mouse speed and the ring are saved in the settings folder and used by every task at once.
 - A pointer action also waits when a help text vanishes while the picture is taken.
 
-Physical verification pending.
+Physical verification on alpha.326, normal mode. Calibration window: Yak pressed all ten targets and all were noticed (5.2 s, held 46 to 52 ms). Find the best length: a press of 10 ms was not noticed everywhere, 30 ms was noticed by every target in three rounds, and 50 ms was saved (21.6 s). Real programs, one run each: an Audacity menu opened by a mouse click (12.5 s), calculator 5 of 5 (the calculation 37.0 s: all keys were pressed in one step, but the model did not get the display with the result and pressed them again), Paint 3 of 3 (2.7, 37.3 and 9.0 s). Not tested: changed values of the other settings, the stop button, a second display with another scale, quiet mode on alpha.326. Known: the Stop button is hard to see while it is disabled.
