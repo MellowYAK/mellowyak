@@ -2476,3 +2476,15 @@ Files: runtime_yak.py, worker.py.
 - A long list is first made shorter per row and only then cut.
 
 Physical verification pending.
+
+## Alpha.310 The first look is really used
+
+Evidence from the check of alpha.309: after opening a navigation pane the next press followed directly, without a list in between. Two faults remained. The first look at the open window was replaced by a question to the model, because the picture of the whole screen was still waiting. The controls of a look in quiet mode came back empty, because more rows were requested than the list allowed.
+
+Files: runtime_yak.py, worker.py.
+
+- When Yak already knows which window to read, it reads it and does not ask where to look.
+- After a repeated action was refused, the model may look for another tool. Yak took that reply for a dead end and stopped, although the work was done.
+- The look at a window may read up to 60 controls, so quiet mode receives them with usable references.
+
+Physical verification pending.

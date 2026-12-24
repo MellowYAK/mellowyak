@@ -11585,7 +11585,7 @@ def ui_action(key,a,req):
         item,scope_binding=valid[ref]
         valid,rows=inspect((scope_binding,item))
     if key=="control_list":
-        n=native_limit(a,20,20)
+        n=native_limit(a,20,60 if a.get("_surface_rect") else 20)
         start=a.get("offset",0)
         state=state_digest(rows)
         try:note_interface(req,binding[0],binding[1][0],rows)

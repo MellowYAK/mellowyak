@@ -4150,6 +4150,10 @@ def run_tools(req,choice):
         if used.get("target") and not used.get("minimized") and rt.visual_context_enabled(req):
             choice,forced={"name":"yak.surface_observe"},dict(target=used["target"]);req["_desktop_context_ready"]=True
             rt.diagnostic("window_in_use_read",selected=True)
+    if forced is not None:
+        # This window is read first. The picture of the whole screen would only bring back the question where to look.
+        for key in ("_desktop_context_packet","_host_context_pending","_next_visual"):req.pop(key,None)
+        req["_desktop_context_ready"]=True
     if choice is None:
         try:
             interface=rt.known_interface(req)
@@ -4821,6 +4825,10 @@ def run_tools(req,choice):
                 if choice.get("text") and choice.get("status")=="complete":
                     # A finished answer still passes the ordinary completion checks.
                     failed=False
+                    forced=None
+                    continue
+                if any(isinstance(choice.get(k),str) for k in ("search_query","recall","open_conversation")):
+                    # Looking for another tool or in the memory is a new step, not a dead end.
                     forced=None
                     continue
             report=closure_report(req,closure_checks,observations)
