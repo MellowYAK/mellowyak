@@ -2138,6 +2138,16 @@ def locate_cited_control(verification,observations,last_action):
         if observation_reference_matches(cited,row):return row["id"]
     return None
 
+def answered_from_menu(observations,last_action,text):
+    """The last action opened a menu and returned its entries, and the answer names them. That reading is the proof for what the menu contains."""
+    row=next((o for o in observations if str(o["id"])==str(last_action)),None)
+    if not row or row["failed"] or row["tool"]!="yak.control_action":return False
+    try:data=json.loads(row["result"])
+    except (ValueError,TypeError):return False
+    names={" ".join(str(e.get("label","")).split("\t")[0].replace("&","").split()).rstrip(".… ").casefold() for e in data.get("menu_entries") or []}-{""}
+    said=" ".join(str(text).replace("&","").split()).casefold()
+    return data.get("verified") is True and len(names)>1 and sum(n in said for n in names)>=.8*len(names)
+
 def verified_control_closure(observations,last_action,evidence):
     """True when everything this task changed was closing tabs or similar items, and the host itself confirmed each one is gone."""
     if str(last_action) not in [str(e) for e in evidence]:return False
@@ -4036,6 +4046,12 @@ def run_tools(req,choice):
                     candidate=None
                     req.pop("_native_completion_candidate",None)
                     verification=dict(observation=str(last_action),typed_proof="control_closed")
+                elif complete and last_action and not failed and answered_from_menu(observations,last_action,choice["text"]):
+                    choice=dict(choice,evidence=list(dict.fromkeys([*map(str,choice.get("evidence") or []),str(last_action)])))
+                    valid_evidence=quote_ok=True
+                    candidate=None
+                    req.pop("_native_completion_candidate",None)
+                    verification=dict(observation=str(last_action),typed_proof="menu_read")
                 fallback_candidate=None
                 # A native tool completion may cite a valid observation with an
                 # invalid citation. Assess the actual current surface against

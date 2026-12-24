@@ -693,3 +693,16 @@ Physical results of alpha.246 with Audacity: "close it without saving" answered 
 - The visible labels before an action are read once instead of twice.
 
 Physical verification pending.
+
+## Alpha.248 a read menu counts as proof, a blocking message comes to the front, the effect of a menu command is located
+
+Physical results of alpha.247 with Audacity: "close it without saving" was correct in 24.9 s with 9 calls; opening took 5.6 s without a model. "Which options are in the Tracks menu" closed two startup messages by itself and read the menu, but the completion check refused the answer three times for its form of citation and the task ended after 46.8 s without an answer. "Look up how to add a mono track and do it" added exactly one track after 26 s and answered correctly, but only after 84.6 s with 19 calls: the comparison of the pictures ran before the program had painted the track, so the model did not learn where to look. The filtered window list failed once with an internal error that alpha.247 had introduced. Source base: alpha.247. Files: worker.py, runtime_yak.py.
+
+- An answer that names the entries of the menu that the last action opened is accepted with that reading as its proof.
+- When a message blocks a window of the task, that message is brought to the front before it is looked at or used.
+- After a menu command the pictures are compared once the window has changed and rests, at most 1.5 s, and the result names the part that changed.
+- The number of a message window is accepted when its owner was already seen in this task. The filtered window list works again.
+
+This version is the checkpoint before the early pointer movement of alpha.249.
+
+Physical verification pending.

@@ -12075,7 +12075,8 @@ def desktop_tool(req,name,args,exit_selector=None,exit_authorization=None):
             raise ValueError("pids")
         def owner(number):
             # A window number given in place of a process number means the process of that window.
-            if psutil.pid_exists(number) or not win32gui.IsWindow(number):return number
+            import psutil as processes
+            if processes.pid_exists(number) or not win32gui.IsWindow(number):return number
             return win32process.GetWindowThreadProcessId(number)[1]
         filter_pids=frozenset(owner(number) for number in requested_pids or ())
         filter_key=tuple(sorted(filter_pids))
@@ -14599,17 +14600,21 @@ def ensure_front(name,args,req):
     if not binding or record.get("hidden"):return
     if name=="yak.window_present" and args.get("operation")!="minimize":fronts.add(binding[0])
     if name not in ("yak.surface_observe","yak.surface_input","yak.control_action"):return
+    try:owners={owner[0] for owner in host.window_owner_chain(binding)}
+    except Exception:owners=set()
     if name=="yak.surface_observe":
         # A plain look never changes focus. Only a window that this task already opened or used returns.
         launched={l["binding"][0] for l in req.get("_launch_targets",[]) if l.get("binding")}|{req.get("_in_use_window")}
-        if binding[0] not in fronts|launched:return
+        if not ({binding[0]}|owners)&(fronts|launched):return # A message over such a window counts as well.
     elif not developer_mode_active() and binding[0] not in fronts:return
     fronts.add(binding[0])
     foreground=win32gui.GetForegroundWindow()
     if foreground==binding[0] or win32gui.IsIconic(binding[0]) or req.get("_front_returns",0)>=6:return
     try:
         # A menu or dialog of the same program belongs to the task and keeps the focus.
-        if foreground and (host.window_identity(foreground)[1][:2]==binding[1][:2] or
+        # Unless the wanted window is itself the message over a window that it blocks: then the message comes to the front.
+        blocks=foreground in owners and not win32gui.IsWindowEnabled(foreground) and win32gui.IsWindowEnabled(binding[0])
+        if foreground and not blocks and (host.window_identity(foreground)[1][:2]==binding[1][:2] or
                            binding in host.window_owner_chain(host.window_identity(foreground))):return
     except Exception:pass
     check_cancellation()
@@ -14721,7 +14726,16 @@ def with_visible_effect(watch,req,result):
             data=json.loads(result)
             if not isinstance(data,dict) or data.get("target_destroyed"):return result
             # The menu is gone now, so what still differs is what the command did.
-            place=changed_place(watch["before"],instant_view(watch["handle"],watch["rect"],req)) if win32gui.IsWindow(watch["handle"]) else None
+            place=last=None;until=time.monotonic()+1.5
+            # The program closes the menu and paints its result a moment later: wait until the picture has changed and rests.
+            while win32gui.IsWindow(watch["handle"]):
+                check_cancellation()
+                view=instant_view(watch["handle"],watch["rect"],req)
+                if last and screen_differs(watch["before"],view) and not screen_differs(last,view):
+                    place=changed_place(watch["before"],view);break
+                if time.monotonic()>=until:break
+                last=view;time.sleep(.1)
+            diagnostic("menu_command_effect",located=bool(place))
             data["visible_change"]=True
             data["visible_change_note"]=("The menu command was carried out and the window changed"+(f", mainly in this part of it: {place}" if place else "")+
                 ". Look at that part in the next picture. If it shows what was asked for, this step is done: do not choose the command again.")
@@ -14776,7 +14790,11 @@ def settled_target(args,req):
         # The window of the previous request is named to the model by its number before this task has looked at it.
         try:
             import __main__ as host
-            if (program_in_use(req) or {}).get("window_handle")==int(said):found[int(said)]=bind_observation_window(host.window_identity(int(said)),req)
+            import win32gui
+            # The same goes for a message that belongs to a window which this task has looked at.
+            looked={record["binding"][0] for record in (req.get("_observed_windows") or {}).values() if record.get("binding")}
+            if (program_in_use(req) or {}).get("window_handle")==int(said) or win32gui.IsWindow(int(said)) and win32gui.GetWindow(int(said),4) in looked:
+                found[int(said)]=bind_observation_window(host.window_identity(int(said)),req)
         except Exception:check_cancellation()
     if len(found)!=1:return args
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
