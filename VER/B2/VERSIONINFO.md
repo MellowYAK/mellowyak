@@ -974,3 +974,14 @@ Source base: alpha.271. Files: worker.py, runtime_yak.py.
 - A single field may be set with text alone, and a refused set action says what was wrong with it.
 
 Physical verification pending.
+
+## Alpha.273 sliders and number fields show their value
+
+Physical results of alpha.272: all four fields of the test form, the list included, were set and read back in one action, 8 s after the request. The task still did not end in 85 s: the slider showed no value, so it was set and looked up again instead of pressing the button.
+
+Source base: alpha.272. Files: worker.py, runtime_yak.py.
+
+- Sliders, number fields and progress bars show their value and range.
+- After several fields were set, the answer of the action says what each one holds and that they need no further check.
+
+Physical verification pending.

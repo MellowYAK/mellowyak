@@ -2924,7 +2924,7 @@ HISTORICAL_OBSERVATION_FIELDS={
         "process_state":"code","process_alive":"flag","process_verified":"flag","blocking_window":_HISTORICAL_BLOCKER,
         "recovery_evidence":_HISTORICAL_CLOSE_EVIDENCE,"retained_evidence":_HISTORICAL_CLOSE_EVIDENCE},
     "yak.control_action":{
-        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["text"],"not_set":["text"],"selected":"flag","expanded":"flag","state":"int","position":"number",
+        **_HISTORICAL_INPUT,"characters":"int","closed":["text"],"not_closed":["text"],"set":["excluded"],"not_set":["text"],"note":"excluded","selected":"flag","expanded":"flag","state":"int","position":"number",
         "more_changes":"int","changes":[_HISTORICAL_CONTROL],
         "menu_name":"text","menu_entries":[{"ref":"excluded","label":"text","submenu":"flag","enabled":"flag"}],"menu_note":"excluded"},
     "yak.surface_input":{**_HISTORICAL_INPUT,"menu_name":"text","menu_entries":[{"label":"text"}],"menu_note":"excluded"},
@@ -7506,7 +7506,8 @@ def set_fields(req,binding,refs,values):
         try:
             host.check_identity(binding,allow_hidden=quiet_mode(req))
             if item.element_info.element.CurrentIsPassword or not item.element_info.element.CurrentIsEnabled:missed.append(label+": not available");continue
-            if same(field_state(item,role),value):done.append(label);continue
+            shown=("on" if value else "off") if role in ("CheckBox","RadioButton") else f"{value:g}" if isinstance(value,float) else value[:60]
+            if same(field_state(item,role),value):done.append(label+" = "+shown);continue
             if box and not quiet_mode(req):
                 # The person sees which field is being filled in.
                 point=((box[0]+box[2])//2,(box[1]+box[3])//2)
@@ -7529,7 +7530,7 @@ def set_fields(req,binding,refs,values):
                 good=same(field_state(item,role),value)
                 if good or time.monotonic()>=until:break
                 time.sleep(.05)
-            if good:done.append(label)
+            if good:done.append(label+" = "+shown)
             else:missed.append(label+(": no such option, it offers "+", ".join(offered) if offered else ": holds something else"))
         except (InterruptedError,PermissionError):raise
         except Exception as exc:
@@ -7537,6 +7538,7 @@ def set_fields(req,binding,refs,values):
             missed.append(label+": could not be set");stopped=True
     diagnostic("fields_set",count=len(done),missed=len(missed))
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
+    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press."
     if missed:result.update(not_set=missed,instruction="Set only the fields in not_set, after looking at them again. The others hold their values.")
     return result
 

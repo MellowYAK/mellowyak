@@ -624,6 +624,11 @@ def observe(window, revision, include_offscreen=False):
                 value=item.iface_toggle.CurrentToggleState
             elif role in ("ListItem","TabItem","RadioButton"):
                 value=bool(item.iface_selection_item.CurrentIsSelected)
+            elif role in ("Slider","Spinner","ProgressBar"):
+                try:
+                    held=item.iface_range_value
+                    value=f"{held.CurrentValue:g} (from {held.CurrentMinimum:g} to {held.CurrentMaximum:g})"
+                except Exception:value=read_control(item,100) or ""
             elif role in ("ComboBox","MenuItem","TreeItem"):
                 try:
                     value=item.iface_expand_collapse.CurrentExpandCollapseState
