@@ -1399,7 +1399,7 @@ Files: runtime_yak.py, worker.py.
 - The sorting of a request into talk or action is shorter for actions; memory is handled by the final answer.
 - The names on the screen are read once at the start of a request, not twice.
 
-Physical verification pending.
+Checked on 2026-12-24 with requests through the chat of Yak: six groups in quiet mode passed.
 
 ## Alpha.308 A whole way of presses in one step, and the open window read at once
 
@@ -1413,7 +1413,7 @@ Files: runtime_yak.py, worker.py.
 - The final check of an answer uses the same bounded thinking as every other question. Without it single checks took 12 to 40 s.
 - The picture of the screen is now really part of the first question; in 307 a later line undid it.
 
-Physical verification pending.
+Checked on 2026-12-24: four groups in quiet mode passed.
 
 ## Alpha.309 A press tells at once what it changed
 
@@ -1426,7 +1426,7 @@ Files: runtime_yak.py, worker.py.
 - What is new since the last action starts with texts, such as a heading or a state.
 - A long list is first made shorter per row and only then cut.
 
-Physical verification pending.
+Checked on 2026-12-24 in quiet mode: passed except one task in an audio program that was done but reported as stopped, corrected in alpha.310.
 
 ## Alpha.310 The first look is really used
 
@@ -1438,7 +1438,7 @@ Files: runtime_yak.py, worker.py.
 - After a repeated action was refused, the model may look for another tool. Yak took that reply for a dead end and stopped, although the work was done.
 - The look at a window may read up to 60 controls, so quiet mode receives them with usable references.
 
-Physical verification pending.
+Checked on 2026-12-24: five groups in quiet mode passed.
 
 ## Alpha.311 Items that are still moving, and room for the whole list
 
@@ -1450,7 +1450,7 @@ Files: runtime_yak.py, worker.py.
 - What an action changed now includes new and removed entries of lists, trees, tables and drawn parts. A track that was added in an audio program was not named before, and the model searched for proof for 50 s.
 - In quiet mode the model receives no places on the screen, since nothing is clicked there by its place. The whole list fits instead.
 
-Physical verification pending.
+Checked on 2026-12-24: 29 requests in normal mode passed. Quiet mode was not run on this version.
 
 ## Alpha.312 Press what is written on it
 
@@ -1460,7 +1460,7 @@ Files: runtime_yak.py, worker.py.
 
 - A control may be named by exactly what is written on it. Yak looks it up in the window at that moment and goes on only if exactly one such control is there. After that all checks of an ordinary reference apply. This works for one control, for several in a row and for a whole way.
 
-Physical verification pending.
+Checked on 2026-12-24 with the full list: 112 of 115 requests passed, all in normal mode; the three failures were in quiet mode, see alpha.313.
 
 ## Alpha.313 A name that fits several controls
 
@@ -1485,4 +1485,4 @@ Files: runtime_yak.py.
 - An entry pressed in an open menu is refused once when the same command of the same program was already carried out in this task. A second, deliberate call is still possible.
 - Limit: a click on a point of the picture is not recognized as a menu entry.
 
-Physical verification pending.
+Verified physically on 2026-12-24, normal mode: one audio track was requested and one was added, in 28.7 s. The new refusal itself was not needed in that run, so it has not been seen at work. The full list was not repeated on this version.
