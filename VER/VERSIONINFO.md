@@ -1771,3 +1771,15 @@ Physical results of alpha.248 with Audacity: opening took 5.8 s without a model.
 Known limit: programmatic mode does not use the mouse or keyboard, but it still brings the window to the front. Working entirely behind the person's own window is the next change.
 
 Physical verification pending.
+
+## Alpha.250 quiet mode stays behind the person's window, unrelated messages are only postponed
+
+Physical results of alpha.249 with Audacity: opening took 6.1 s. For "which options are in the Tracks menu" the pointer set out 0.8 s after the request, while the model was still thinking, and the remaining window was found directly after each startup message. The request then failed after 28.0 s: the click on OK worked, but the program hides that dialog instead of destroying it, and this was reported as an error. Yak also answered the recovery message with Recover although nobody had asked for it. The test was stopped at that point, before "close without saving" could discard the recovered project. The new comparison of the pictures and the look after a menu command were therefore not reached. Source base: alpha.249. Files: worker.py, runtime_yak.py, languages.txt.
+
+- Programmatic mode is a quiet mode: no mouse, no keyboard, and windows are read, pictured and used where they are, without bringing them to the front. A program that takes the front when it starts gives it back to the person's window, and the answer says so. A minimized window is restored without being activated.
+- A click whose dialog is only hidden counts as sent, and the task goes on from the program's window.
+- A message or start screen that has nothing to do with the request is only closed or postponed. Yak does not restore, discard, install or change anything there, and mentions the offer.
+
+Known limits of quiet mode: controls without accessibility actions cannot be used without the mouse, some programs come to the front by themselves when a menu opens, and a minimized window has no picture.
+
+Physical verification pending.

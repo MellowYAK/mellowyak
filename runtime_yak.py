@@ -30,6 +30,19 @@ def desktop_mode(req):
     mode=req.get("interactionMode",req.get("browserMode",0))
     return mode if type(mode) is int and mode in (0,1,2) else 0
 
+def quiet_mode(req):
+    """The person goes on using the computer: no mouse, no keyboard, and no window comes in front of theirs."""
+    return desktop_mode(req)==1
+
+def give_front_back(previous,req):
+    """A program that was just started takes the front by itself. In quiet mode the person's own window gets it back."""
+    import __main__ as host,win32gui
+    try:
+        if previous and win32gui.IsWindow(previous) and win32gui.GetForegroundWindow()!=previous:
+            diagnostic("quiet_front_returned",confirmed=bool(present_user_window(previous,host.window_identity(previous))))
+    except Exception as exc:
+        check_cancellation();diagnostic("quiet_front_returned",confirmed=False,type=type(exc).__name__)
+
 def physical_preferred(req):
     import re
     if desktop_mode(req)==2:return True
@@ -908,6 +921,8 @@ def instant_command(source,emit,read):
             note_program(req,dict(result=json.dumps(result)))
             shown=result.get("window_identified") is True and (result.get("foreground_verified") is True or win32gui.GetForegroundWindow()==result.get("hwnd"))
             diagnostic("instant_command",kind=kind,verified=shown,**times)
+            if quiet_mode(req) and result.get("window_identified") is True:
+                emit("answer",tr("instant.opened_quietly",plan["name"]));return True
             if not shown:return False # Opening again reuses the window that is already there, so the model can continue safely.
             emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close":
@@ -3675,7 +3690,7 @@ def refresh_control_execution_frame(args,req):
     if not target:raise NativeActionRejected("identity_mismatch")
     binding=target[4]
     if host.target_is_hidden(req,args["target"]):return args
-    if win32gui.GetForegroundWindow()!=binding[0]:
+    if win32gui.GetForegroundWindow()!=binding[0] and not quiet_mode(req):
         raise NativeExecutionError("foreground_mismatch","input_prepare")
     frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
     restored=(req.get("_restored_windows") or {}).get(binding[0])
@@ -3716,7 +3731,7 @@ def prepare_control_operation(args,req):
     record=req["_uia_control_refs"][args["ref"]]
     item,scope,_,row,_,observed_at=record
     host.check_identity(scope,allow_hidden=hidden)
-    if not hidden and win32gui.GetForegroundWindow()!=binding[0]:
+    if not hidden and win32gui.GetForegroundWindow()!=binding[0] and not quiet_mode(req):
         try:shown=win32gui.IsWindowEnabled(binding[0]) and present_user_window(binding[0],binding)
         except (host.DesktopUnavailable,OSError):shown=False
         if not shown:raise NativeExecutionError("foreground_mismatch","input_prepare")
@@ -5883,7 +5898,8 @@ def foreground_capture_regions(hwnd,rect,req,owned=()):
                (("externalWindow","externalPid","externalStamp"),("linkedWindow","linkedPid","linkedStamp")))
     diagnostic("visual_capture",scope="window",foreground_target=foreground==hwnd,
                foreground_host=foreground_pid==req.get("host"),linked=linked)
-    if foreground!=hwnd and not (foreground_pid==req.get("host") and linked):
+    # In quiet mode the window may lie behind others. Whatever covers it is masked below like any other window above it.
+    if foreground!=hwnd and not (foreground_pid==req.get("host") and linked) and not quiet_mode(req):
         diagnostic("foreground_mismatch",target_hwnd=hwnd,foreground_hwnd=int(foreground or 0))
         raise NativeExecutionError("foreground_mismatch","surface")
     affinity=ctypes.c_ulong()
@@ -6196,7 +6212,7 @@ def surface_once(a,req,save=False,pixels=False):
     # pixels independently of desktop overlays. Input still checks the live hit target.
     if not owned and visual_context_enabled(req) and (not req.get("provider") or req.get("shareResults") is True):
         import ctypes,win32gui
-        if (win32gui.GetForegroundWindow()==hwnd and window_visible_on_desktop(hwnd)
+        if ((win32gui.GetForegroundWindow()==hwnd or quiet_mode(req)) and window_visible_on_desktop(hwnd)
             and not win32gui.IsIconic(hwnd)):
             affinity=ctypes.c_ulong()
             if ctypes.windll.user32.GetWindowDisplayAffinity(ctypes.c_void_p(hwnd),ctypes.byref(affinity)) and affinity.value:
@@ -6996,7 +7012,10 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     except host.DesktopUnavailable:
         disappeared=vanished_window(target["binding"],req,host,win32gui)
         if disappeared:return disappeared
-        raise
+        # Many programs only hide a dialog when one of its buttons is used. The click was sent; what follows is read from the program's window.
+        if host.read_window_identity(target["binding"][0],require_visible=False)!=target["binding"]:raise
+        diagnostic("clicked_window_hidden")
+        return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),requires_inspection=True)
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(win32api.GetCursorPos()),
                 hwnd=target["binding"][0],observation_target=observation,requires_inspection=True)
 
@@ -9991,7 +10010,7 @@ def ui_action(key,a,req):
     if key=="control_action":
         host.session_gate()
         frame=req.get("_surface_observations",{}).get(a.get("frame"))
-        if not host.target_is_hidden(req,a.get("target")):
+        if not host.target_is_hidden(req,a.get("target")) and not quiet_mode(req):
             if not win32gui.GetForegroundWindow()==binding[0]:
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
         if frame and isinstance(frame.get("focus"),dict) and frame.get("focus"):
@@ -10221,7 +10240,7 @@ def ui_action(key,a,req):
     before_state=state_digest(rows)
     if key=="control_action":
         host.session_gate()
-        if not host.target_is_hidden(req,a.get("target")):
+        if not host.target_is_hidden(req,a.get("target")) and not quiet_mode(req):
             if not win32gui.GetForegroundWindow()==binding[0]:
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
     def opened_menu():
@@ -11548,6 +11567,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except Exception:pass
                 return True
             win32gui.EnumWindows(snapshot,None)
+            persons_window=win32gui.GetForegroundWindow()
             existing=[]
             def open_already(hwnd,_):
                 # Starting some programs again gives a second window. Without a request for a new one, the window in use is shown.
@@ -11561,8 +11581,10 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             if not a["new_window"] and not a.get("additional_window"):win32gui.EnumWindows(open_already,None)
             if existing:
                 child_pid=existing[0][1]
-                if win32gui.IsIconic(existing[0][0]):native_invocation("window",win32gui.ShowWindow,existing[0][0],win32con.SW_RESTORE)
-                try:present_user_window(existing[0][0],host.window_identity(existing[0][0]))
+                if win32gui.IsIconic(existing[0][0]):native_invocation("window",win32gui.ShowWindow,existing[0][0],
+                    win32con.SW_SHOWNOACTIVATE if quiet_mode(req) else win32con.SW_RESTORE)
+                try:
+                    if not quiet_mode(req):present_user_window(existing[0][0],host.window_identity(existing[0][0]))
                 except Exception as exc:diagnostic("window_presentation_failed",type=type(exc).__name__)
                 diagnostic("open_window_reused",count=len(existing))
             elif executable:
@@ -11665,7 +11687,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                         return info
                 info["creation_verified"]=created
                 try:
-                    foreground=(win32gui.GetForegroundWindow()==hwnd if a["new_window"] and not created
+                    if quiet_mode(req):give_front_back(persons_window,req)
+                    foreground=(win32gui.GetForegroundWindow()==hwnd if a["new_window"] and not created or quiet_mode(req)
                                 else present_user_window(hwnd,binding))
                 except Exception as exc:
                     diagnostic("window_presentation_failed",type=type(exc).__name__)
@@ -14596,6 +14619,7 @@ def own_window_passthrough(req,enabled):
 
 def ensure_front(name,args,req):
     """Return the window that this task works on to the front without another model decision."""
+    if quiet_mode(req):return
     import __main__ as host,win32gui
     fronts=req.setdefault("_front_windows",set())
     if name=="yak.window_focus" and type(args.get("handle")) is int:fronts.add(args["handle"])
@@ -14765,6 +14789,8 @@ def effect_watch(name,args,req):
     if not record or not record.get("binding"):return None
     import win32gui
     handle=record["binding"][0]
+    # A window behind the person's own one is not on the screen, so a picture of the screen says nothing about it.
+    if quiet_mode(req) and win32gui.GetForegroundWindow()!=handle:return None
     # Two scrolls in the same direction are the same attempt. A click counts by its place or control.
     ticks=args.get("ticks")
     what=(ticks>0) if type(ticks) is int else [args.get(k) for k in ("keys","visual_ref","ref")]+[round(args[k]/12) if type(args.get(k)) is int else None for k in ("x","y")]

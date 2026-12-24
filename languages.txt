@@ -143,6 +143,7 @@ window.presented|The application window is visible and in the foreground.|Окн
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
 instant.done|Done: {0}|Готово: {0}
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
+instant.opened_quietly|{0} is open. Your own window stayed in front.|{0} открыт. Ваше окно осталось впереди.
 instant.unchanged|I sent "{0}", but nothing visible changed on the screen.|Я отправил «{0}», но на экране ничего видимо не изменилось.
 instant.unknown|I started "{0}" but could not confirm the result. Please check the screen before trying again.|Я начал «{0}», но не смог подтвердить результат. Проверьте экран перед повтором.
 desktop.fast_moved|The pointer reached the requested position.|Указатель достиг заданного положения.
