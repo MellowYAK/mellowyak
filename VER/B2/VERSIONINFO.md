@@ -1326,3 +1326,16 @@ Files: runtime_yak.py, languages.txt.
 - After a menu command the result says which texts and menu entries changed in the program, so that no further search for proof is needed.
 
 Physical verification pending.
+
+## Alpha.302 folders and messages without a model step
+
+Evidence: physical check of alpha.301. Dragging a file into a folder took 4.0 seconds instead of 37. Renaming still took 43.9 seconds, because control by screen and accessibility was treated like the mouse-only mode. Entering a folder took 17.8 seconds and choosing a button in a message 21.3 seconds.
+
+Files: runtime_yak.py.
+
+- Direct renaming and closed menus also work in the mode for control by screen and accessibility. Only the mouse-and-keyboard mode excludes them.
+- Entering a folder that is shown in the file window is carried out directly and confirmed by the window.
+- "Choose X in the message" presses the one button with that name directly. When no window or several windows have it, the model decides as before.
+- The list of texts that appeared after a menu command is compared line by line.
+
+Physical verification pending.

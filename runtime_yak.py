@@ -1022,6 +1022,9 @@ INSTANT_ADDRESS=(
 
 # "Rename A to B", "move A into the folder B" and "drag A into B". Both names are compared with the folder on the screen before anything is done.
 INSTANT_FILE_WORK=(
+    ("enter",r"(?:go (?:in)?to|enter|open) (?:the )?folder (?P<a>[^\\/:]+)"),
+    ("enter",r"(?:ת?היכנס|תיכנס|כנס|ת?עבור|ת?פתח)(?: לי)?(?: ל| אל ה| את ה)(?:תיקייה|תיקיה|תיקיית) (?P<a>[^\\/:]+)"),
+    ("enter",r"(?:зайди в|открой|перейди в) папку (?P<a>[^\\/:]+)"),
     ("rename",r"rename(?: the)?(?: (?:file|folder))? (?P<a>.+?) to (?P<b>.+)"),
     ("rename",r"(?:ת?שנה|לשנות)(?: לי)?(?: את)? ה?שם(?: של)?(?: ה?(?:קובץ|תיקייה|תיקיה))? (?P<a>.+?) ל-? ?(?P<b>.+)"),
     ("rename",r"переименуй(?: (?:файл|папку))? (?P<a>.+?) в (?P<b>.+)"),
@@ -1031,6 +1034,11 @@ INSTANT_FILE_WORK=(
     ("drag",r"drag(?: the)?(?: file)? (?P<a>.+?) (?:into|onto|to)(?: the)?(?: folder)? (?P<b>.+?)(?: folder)?(?: with the mouse)?"),
     ("drag",r"(?:ת?גרור|לגרור)(?: לי)?(?: עם העכבר| בעכבר)?(?: את)?(?: הקובץ)? (?P<a>.+?) (?:ל|אל ה|לתוך ה|על ה)(?:תיקייה|תיקיה|תיקיית) (?P<b>.+)"),
     ("drag",r"перетащи(?: мышью)?(?: файл)? (?P<a>.+?) (?:в|на)(?: папку)? (?P<b>.+)"))
+
+# "Choose X in the message": the one button with this name in any window of the program in use.
+INSTANT_CHOICE=(r"(?:choose|press|click|select) (?P<a>.+?) (?:in|on) the (?:message|dialog|window|popup)",
+    r"(?:ת?בחר|תבחר|ת?לחץ)(?: על)?(?: את)? (?P<a>.+?) ב(?:הודעה|חלונית|חלון|תיבת הדו-שיח)(?: הזו| הזאת| הזה)?",
+    r"(?:выбери|нажми) (?P<a>.+?) в (?:сообщении|окне|диалоге)")
 
 def named_entry(entries,name,folders=None):
     """The one entry of a folder that has this name, with or without its ending, or None."""
@@ -1044,6 +1052,7 @@ def file_work_plan(plan,folder):
     import re
     entries=folder_entries(folder);name=named_entry(entries,plan["a"])
     if not name:return None
+    if plan["work"]=="enter":return dict(source=Path(folder),target=Path(folder)/name,name=name,into=name) if entries[name][0] else None
     if plan["work"]!="rename":
         into=named_entry(entries,plan["b"],True)
         if not into or into==name:return None
@@ -1083,7 +1092,10 @@ def instant_parse(goal):
         if bare.casefold().endswith(" "+word):bare=bare[:-len(word)].strip()
     for work,pattern in INSTANT_FILE_WORK:
         found=re.fullmatch(pattern,bare,flags=re.I)
-        if found:return dict(kind="file_work",work=work,a=found["a"],b=found["b"])
+        if found:return dict(kind="file_work",work=work,a=found["a"],b=found.groupdict().get("b"))
+    for pattern in INSTANT_CHOICE:
+        found=re.fullmatch(pattern,bare,flags=re.I)
+        if found and len(found["a"])<=60:return dict(kind="named",name=found["a"].strip(" \"'"),message=True)
     for words in INSTANT_WORDS.values():
         whole=said
         for word in words["polite"]:
@@ -1212,8 +1224,12 @@ def instant_command(source,emit,read):
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
         if kind=="file_work":
             used=program_in_use(req) or {};folder=used.get("folder");work=file_work_plan(plan,folder) if folder else None
-            if not work or desktop_mode(req)==2 and plan["work"]!="drag":return False
+            if not work or only_physical(source) and plan["work"]!="drag":return False
             mark("look")
+            if plan["work"]=="enter":
+                sent=True;good=show_folder(used["window_handle"],work["target"])
+                mark("response");diagnostic("instant_command",kind="enter",verified=good,**times)
+                emit("answer",tr(("instant.opened_quietly" if quiet_mode(req) else "instant.opened") if good else "instant.unchanged",work["name"] if good else source["goal"]));return True
             if plan["work"]=="drag" and not quiet_mode(req):
                 target=bind_observation_window(host.window_identity(used["window_handle"]),req);req["_in_use_window"]=used["window_handle"]
                 seen=call("surface_observe",target=target)
@@ -1389,6 +1405,14 @@ def instant_command(source,emit,read):
             emit("answer",tr("instant.done" if moved else "instant.unchanged",source["goal"]));return True
         if kind=="named":
             wanted=plan["name"].casefold()
+            if plan.get("message"):
+                # The message can be a window of its own. Exactly one window of the program may have such a button.
+                holders=[]
+                for hwnd in program_windows(handle):
+                    if win32gui.IsIconic(hwnd) or not win32gui.IsWindowEnabled(hwnd):continue
+                    if any(line.casefold()=="button "+wanted for line in visible_labels(hwnd,6000,.8) or []):holders.append(hwnd)
+                if len(holders)!=1:return False
+                handle=holders[0];binding=host.window_identity(handle);target=bind_observation_window(binding,req);req["_in_use_window"]=handle
             page=call("control_list",target=target,query=plan["name"],limit=20);mark("look")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
                   and x.get("role") in ("Button","MenuItem","TabItem","SplitButton") and "invoke" in (x.get("actions") or [])]
@@ -16422,7 +16446,11 @@ def program_windows(hwnd):
 
 def closed_menus(req):
     """Reading a standard menu and choosing its entry without opening it is faster in every mode. Only purely physical work opens it."""
-    return desktop_mode(req)!=2
+    return not only_physical(req)
+
+def only_physical(req):
+    """The person chose the mouse and keyboard for everything. Control by screen and accessibility may use the quicker way."""
+    return desktop_mode(req)==2 and req.get("directVisualProfile") is not True
 
 def read_closed_menu(hwnd,label,identifiers=False):
     """The entries of a standard Windows menu, read from the window while the menu stays closed. None when the program draws its own menus.
@@ -16485,7 +16513,7 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
     if done.get(key)=="done":
         done[key]="asked_again";diagnostic("menu_command_guard")
         raise NativeActionRejected("menu_command_already_done")
-    before=program_windows(hwnd);menus=standard_menu_texts(hwnd);labels=set(str(visible_labels(hwnd,6000,.8) or "").splitlines())
+    before=program_windows(hwnd);menus=standard_menu_texts(hwnd);labels=set(visible_labels(hwnd,6000,.8) or [])
     done[key]="done"
     native_invocation("accessibility",win32gui.PostMessage,hwnd,0x111,fits[0]["command"],0)
     until=time.monotonic()+1.5;opened=set()
@@ -16499,7 +16527,7 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
         until=time.monotonic()+1
         while True:
             check_cancellation()
-            entries=sorted(standard_menu_texts(hwnd)-menus)[:6];texts=[x for x in str(visible_labels(hwnd,6000,.8) or "").splitlines() if x not in labels][:12]
+            entries=sorted(standard_menu_texts(hwnd)-menus)[:6];texts=[x for x in visible_labels(hwnd,6000,.8) or [] if x not in labels][:12]
             if entries or texts or time.monotonic()>=until:break
             time.sleep(.1)
         if entries:appeared["menu_entries_changed"]=entries
