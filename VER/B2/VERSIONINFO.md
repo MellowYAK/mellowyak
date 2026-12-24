@@ -895,3 +895,15 @@ Source base: alpha.264. Files: worker.py, runtime_yak.py, languages.txt.
 - Fixed answers of short commands and closings are given in Hebrew when the request is written in Hebrew. The interface language does not change.
 
 Physical verification pending.
+
+## Alpha.266 long lists
+
+Physical results of alpha.265. Quiet mode with Audacity, all four requests done: opened in 6.4 s, Skip in 44.3 s, one mono track added through the closed submenu in 53.6 s (failed in alpha.264), closed without saving in 11.3 s including the question about saving. The pointer did not move. Restart of a program without a window: asked in 8.3 s; after "yes" ended and opened again in 6.5 s without a model call, and its message was left to the person. Fixed answers came in Hebrew. After Skip in normal mode, Yak also closed the welcome window without being asked. Failed: in WinRAR with C:\Windows\System32 one look took 20 to 26 s and "scroll down" took 207 s, because every row of the list was read, also those not shown, which kept the program itself busy.
+
+Source base: alpha.265. Files: worker.py, runtime_yak.py, languages.txt.
+
+- Standard lists and trees with more than 150 rows are not read as a whole any more. Only the rows on the screen are read, by their place. The rest of the window is read as before.
+- After a message was answered, another message or welcome window is left open and only mentioned.
+- Two more fixed answers in Hebrew.
+
+Physical verification pending.

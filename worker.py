@@ -633,7 +633,14 @@ def observe(window, revision, include_offscreen=False):
             nodes.append([ref,role,name,value,{"parent":parent,"depth":depth,"automationId":(el.CachedAutomationId or "")[:160],
                 "className":(el.CachedClassName or "")[:100],
                 "framework":(el.CachedFrameworkId or "")[:60],"enabled":bool(el.CachedIsEnabled),"bounds_screen":bounds}])
-            if depth<9:
+            handle=0
+            if role in ("List","Tree","DataGrid","Table","Pane","Custom"):
+                try:handle=el.CurrentNativeWindowHandle or 0
+                except Exception:handle=0
+            if depth<9 and handle and rt.long_list(handle):
+                # Only the rows on the screen. The first rows of a scrolled list are not what the person sees.
+                queue.extend((row,depth+1,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}) for row in rt.shown_rows(automation,handle,req)[:max(0,180-len(queue))])
+            elif depth<9:
                 child=walker.GetFirstChildElementBuildCache(el,req)
                 count=0
                 while child and len(queue)<180 and count<60 and time.monotonic()<deadline:
@@ -5200,7 +5207,7 @@ def run_tools(req,choice):
                     data=json.loads(obs["result"])
                     title=next((r.get("title") for r in reversed(list((req.get("_observed_windows") or {}).values())) if (r.get("binding") or [None])[0]==binding[0] and r.get("title")),"")
                     if isinstance(data,dict):
-                        data.update(closed_window=str(title)[:120],closed_note="Windows confirms that this window is gone after the input. If closing or answering it was all that was asked, finish now with this observation as evidence; no further check is needed.")
+                        data.update(closed_window=str(title)[:120],closed_note="Windows confirms that this window is gone after the input. If closing or answering it was all that was asked, finish now with this observation as evidence; no further check is needed. Another message or welcome window that shows now was not part of the request: leave it open and only mention it.")
                         obs["result"]=json.dumps(data,ensure_ascii=False)
                 except (ValueError,TypeError,KeyError):pass
         if name=="yak.window_status" and automatic_check and req.get("_unexpected_destroyed_window")==call["arguments"].get("handle"):

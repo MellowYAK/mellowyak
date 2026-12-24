@@ -152,6 +152,8 @@ he.agent.closure_process_exited|החלון נסגר, והתוכנה כבר לא 
 he.agent.closure_process_alive|החלון נסגר. התוכנה עדיין פועלת ברקע.|החלון נסגר. התוכנה עדיין פועלת ברקע.
 he.agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.
 he.agent.closure_confirmed|החלון נסגר.|החלון נסגר.
+he.agent.no_progress|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.
+he.agent.observed_assessment|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}
 instant.done|Done: {0}|Готово: {0}
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
 instant.opened_message|{0} is open. A message in it is waiting for your choice: {1}. Tell me what to do with it.|{0} открыт. В нём ожидает вашего выбора сообщение: {1}. Скажите, что с ним сделать.

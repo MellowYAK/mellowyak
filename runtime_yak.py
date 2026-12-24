@@ -687,6 +687,64 @@ def note_program(req,obs):
                         c.execute("DELETE FROM window_in_use WHERE stamp<?",(time.time()-7200,))
     except Exception as exc:diagnostic("window_in_use_failed",type=type(exc).__name__) if not isinstance(exc,(ValueError,StopIteration,KeyError,TypeError)) else None
 
+def long_list(hwnd):
+    """Whether this window is a standard list or tree with so many rows that reading all of them would block its program."""
+    import ctypes,win32gui
+    try:name=win32gui.GetClassName(hwnd)
+    except Exception:return False
+    message=next((m for part,m in (("SysListView32",0x1004),("SysTreeView32",0x1105),("ListBox",0x18B)) if part.casefold() in name.casefold()),None)
+    if message is None:return False
+    result=ctypes.c_size_t(0);send=ctypes.WinDLL("user32").SendMessageTimeoutW
+    send.argtypes=(ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t));send.restype=ctypes.c_ssize_t
+    return not send(hwnd,message,0,0,2,300,ctypes.byref(result)) or 150<result.value<0x7fffffff
+
+def shown_rows(uia,hwnd,cache,limit=60):
+    """The rows of a long list that are on the screen now, found by their place instead of reading every row."""
+    import win32gui
+    from ctypes import wintypes
+    rows=[];seen=set();left,top,right,bottom=win32gui.GetWindowRect(hwnd);y=top+4;until=time.monotonic()+1.5
+    while y<bottom-4 and len(rows)<limit and time.monotonic()<until:
+        step=10
+        try:
+            if win32gui.WindowFromPoint((left+40,y))==hwnd:
+                row=uia.ElementFromPointBuildCache(wintypes.POINT(left+40,y),cache)
+                if row.CurrentControlType not in (50007,50024,50029):
+                    up=uia.ControlViewWalker.GetParentElementBuildCache(row,cache)
+                    if up and up.CurrentControlType in (50007,50024,50029):row=up
+                if row.CurrentControlType in (50007,50024,50029):
+                    box=row.CurrentBoundingRectangle;key=(box.top,row.CurrentName)
+                    if key not in seen:seen.add(key);rows.append(row)
+                    step=max(4,box.bottom-y+3)
+        except Exception:pass
+        y+=step
+    return rows
+
+def find_shown(uia,handle,wanted,cache):
+    """Matching elements of a window. Long lists are left out, because asking for them reads every row that is not shown too."""
+    import win32gui
+    children=[];long=set()
+    def collect(h,_):
+        if win32gui.IsWindowVisible(h):children.append(h)
+        return True
+    try:win32gui.EnumChildWindows(handle,collect,None)
+    except Exception:pass
+    for h in children[:400]:
+        if long_list(h):long.add(h)
+    def rows(items,cap=300):return [items.GetElement(i) for i in range(min(items.Length,cap))]
+    if not long:return rows(uia.ElementFromHandle(handle).FindAllBuildCache(4,wanted,cache))
+    diagnostic("long_list_skipped",count=len(long))
+    above=set()
+    for h in long:
+        while h and h!=handle:
+            h=win32gui.GetParent(h)
+            if h:above.add(h)
+    above.add(handle);found=[]
+    for h in [handle]+children:
+        parent=win32gui.GetParent(h) if h!=handle else None
+        if h in long or parent is not None and parent not in above:continue # The whole branch of the parent was read already.
+        found+=rows(uia.ElementFromHandle(h).FindAllBuildCache(3 if h in above else 7,wanted,cache))
+    return found[:300]
+
 def visible_labels(handle,limit=1200,seconds=1.5):
     """What the person sees now in a window and the messages over it: texts and names of buttons, never field contents. Messages come first."""
     import threading,win32gui
@@ -712,9 +770,8 @@ def visible_labels(handle,limit=1200,seconds=1.5):
                 one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
             wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
             for hwnd in windows[:4]:
-                items=uia.ElementFromHandle(hwnd).FindAllBuildCache(4,wanted,cache)
-                for i in range(min(items.Length,120)):
-                    row=items.GetElement(i);name=" ".join(str(row.CachedName or "").split())[:80]
+                for row in find_shown(uia,hwnd,wanted,cache)[:120]:
+                    name=" ".join(str(row.CachedName or "").split())[:80]
                     if name:found.append((hwnd!=handle,kinds.get(row.CachedControlType,"text"),name))
         except Exception as exc:diagnostic("visible_labels_failed",type=type(exc).__name__)
         finally:comtypes.CoUninitialize()
@@ -14930,9 +14987,9 @@ def glide_to_named_control(req,handle):
             for kind in (50000,50002,50011,50013,50019,50031):
                 one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
             wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
-            items=uia.ElementFromHandle(handle).FindAllBuildCache(4,wanted,cache);best=None
-            for i in range(min(items.Length,250)):
-                row=items.GetElement(i);label=" ".join(re.findall(r"\w+",str(row.CachedName or "").split("\t")[0].casefold()))
+            best=None
+            for row in find_shown(uia,handle,wanted,cache)[:250]:
+                label=" ".join(re.findall(r"\w+",str(row.CachedName or "").split("\t")[0].casefold()))
                 if len(label)<3 or f" {label} " not in goal or best and len(best[0])>=len(label):continue
                 box=row.CachedBoundingRectangle
                 if box.right>box.left and box.bottom>box.top:best=(label,((box.left+box.right)//2,(box.top+box.bottom)//2))
