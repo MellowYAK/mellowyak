@@ -1057,13 +1057,16 @@ def instant_command(source,emit,read):
         if kind=="folder":
             choices=call("app_find",name="explorer").get("candidates") or [];mark("look")
             if len(choices)!=1:return False
-            sent=True
+            sent=True;handle_before=win32gui.GetForegroundWindow()
             result=call("app_open",discovery_ref=choices[0]["discovery_ref"],new_window=True);mark("sent")
             if result.get("window_identified") is not True:return False
             shown=show_folder(result["hwnd"],plan["path"]);mark("response")
             note_program(req,dict(result=json.dumps(result)))
             diagnostic("instant_command",kind=kind,verified=shown,**times)
             if not shown:return False # Only an empty file window was opened. The model can go on from it.
+            if quiet_mode(req):
+                give_front_back(handle_before,req)
+                emit("answer",tr("instant.opened_quietly",plan["path"].name or str(plan["path"])));return True
             emit("answer",tr("instant.opened",plan["path"].name or str(plan["path"])));return True
         if kind=="open":
             found=call("app_find",name=plan["name"]);mark("look")
@@ -1099,10 +1102,14 @@ def instant_command(source,emit,read):
             emit("answer",tr("instant.opened",plan["name"]));return True
         if kind=="close":
             wanted=plan["name"].casefold();fits=[]
+            # "The window of the folder X" is the window X.
+            words=wanted.split()
+            while len(words)>1 and words[0] in ("window","folder","the","of","חלון","החלון","תיקייה","התיקייה","תיקיה","התיקיה","של","окно","папку","папки"):words.pop(0)
+            wanted=" ".join(words)
             for row in call("list_windows").get("items",[]):
                 title=str(row.get("title","")).casefold()
                 if row.get("user_view")=="overlay" or not row.get("visible"):continue
-                if title==wanted or re.search(r" [-\u2013\u2014] "+re.escape(wanted)+"$",title) or Path(str(row.get("app",""))).stem.casefold()==wanted:fits.append(row)
+                if title==wanted or title.startswith((wanted+" - ",wanted+" \u2013 ",wanted+" \u2014 ")) or re.search(r" [-\u2013\u2014] "+re.escape(wanted)+"$",title) or Path(str(row.get("app",""))).stem.casefold()==wanted:fits.append(row)
             mark("look")
             if len(fits)!=1:return False
             window=fits[0]["window_handle"];title=win32gui.GetWindowText(window)
@@ -1207,8 +1214,28 @@ def program_in_use(req):
         handle,pid,created,name,stamp=row
         if time.time()-stamp>7200 or not win32gui.IsWindow(handle) or not win32gui.IsWindowVisible(handle):return None
         if win32process.GetWindowThreadProcessId(handle)[1]!=pid or psutil.Process(pid).create_time()!=created:return None
-        return dict(program=name,title=win32gui.GetWindowText(handle)[:120],window_handle=handle,minimized=bool(win32gui.IsIconic(handle)))
+        window=dict(program=name,title=win32gui.GetWindowText(handle)[:120],window_handle=handle,minimized=bool(win32gui.IsIconic(handle)))
+        folder=shown_folder(handle)
+        return dict(window,folder=folder) if folder else window
     except Exception:return None
+
+def shown_folder(hwnd):
+    """The folder that a file window shows, or None. Only for windows of the Windows file manager with one tab."""
+    import win32gui
+    if win32gui.GetClassName(hwnd) not in ("CabinetWClass","ExploreWClass"):return None
+    import pythoncom
+    from win32com.client import Dispatch
+    pythoncom.CoInitialize()
+    try:
+        views=Dispatch("Shell.Application").Windows();found=[]
+        for i in range(views.Count):
+            try:
+                view=views.Item(i)
+                if view is not None and int(view.HWND)==hwnd:found.append(str(view.Document.Folder.Self.Path))
+            except Exception:continue
+        return found[0] if len(found)==1 and Path(found[0]).is_dir() else None
+    except Exception:return None
+    finally:pythoncom.CoUninitialize()
 
 def with_window_target(req,window):
     """Give the model the reference that the tools accept, so that it need not list the windows to find this one again."""
@@ -5566,7 +5593,7 @@ NATIVE={
  "file_create":("write_reversible","Create a new text file using the selected encoding at an explicit path; existing files are never overwritten. Preserve an explicitly supplied filename, or choose a meaningful unique one, then read back to verify content.","path* text* encoding"),
  "file_replace":("write_reversible","Patch exactly one occurrence in a file matching the supplied SHA-256. Never overwrite an existing file without the current digest and appropriate authorization; read back to verify the result.","path* sha256* before* after* encoding"),
  "file_copy":("write_reversible","Copy a local file without replacing an existing file and verify the digest.","path* destination*"),
- "file_move":("write_reversible","Move or rename a file or directory on one volume without replacement.","path* destination*"),
+ "file_move":("write_reversible","Move or rename a file or directory on one volume without replacement, with a check of the result. When the folder is known, for example from folder of program_in_use, this is the quickest and surest way to rename or move, and the file window shows the result by itself. Look up the full name with directory_scan first, because windows may hide the end of a file name.","path* destination*"),
  "folder_create":("write_reversible","Create a single directory under an observed existing parent. Inspect the parent first; preserve existing directories and do not create unrelated paths.","path*"),
  "file_recycle":("destructive","Move a file matching SHA-256 to the Windows Recycle Bin.","path* sha256*"),
  "process_list":("read","Look up running process identity by PID, executable name, or application display name, including background and notification-area processes without a window. Reports visible_windows, hidden_windows and unowned top-level window handles. Process state is distinct from window state: a running process can have zero windows, and a closed window does not prove the process stopped. Use exact pid and started_us for process actions.","pid:i query limit:i"),
@@ -7475,8 +7502,8 @@ def press_buttons(req,binding,refs):
     frames=req.get("_surface_observations") or {};plan=[]
     for ref in refs:
         record=(req.get("_uia_control_refs") or {}).get(ref)
-        if not record or record[2]!=binding:raise NativeActionRejected("identity_mismatch")
-        if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==binding for f in frames.values()):
+        if not record or record[1]!=binding:raise NativeActionRejected("identity_mismatch")
+        if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==record[2] for f in frames.values()):
             raise NativeActionRejected("identity_mismatch")
         item,_,_,row=record[:4];box=row.get("bounds_screen")
         if row["role"]!="Button" or "invoke" not in row.get("actions",[]) or row.get("window_close"):raise NativeActionRejected("operation_unavailable")
@@ -7517,8 +7544,8 @@ def set_fields(req,binding,refs,values):
     # Everything is checked before the first field is changed.
     for ref,value in zip(refs,values):
         record=(req.get("_uia_control_refs") or {}).get(ref)
-        if not record or record[2]!=binding:raise NativeActionRejected("identity_mismatch")
-        if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==binding for f in frame.values()):
+        if not record or record[1]!=binding:raise NativeActionRejected("identity_mismatch")
+        if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==record[2] for f in frame.values()):
             raise NativeActionRejected("identity_mismatch")
         item,_,_,row=record[:4];role=row["role"]
         if role not in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):raise NativeActionRejected("operation_unavailable")
@@ -10500,6 +10527,9 @@ def close_tabs(req,binding,refs):
     result=dict(dispatched=True,verified=not reason,closed=closed,not_closed=[label for _,label in plan[len(closed):]],
                 requires_inspection=bool(reason),hwnd=binding[0])
     if reason:result["reason"]=reason
+    if reason=="last_tab_use_window_close":
+        result.update(next_action=dict(name="yak.window_close",arguments=dict(handle=binding[0],pid=binding[1][0],title=win32gui.GetWindowText(binding[0]))),
+                      instruction="Nothing was closed: this is the only tab, so closing it means closing the window. If that is what the person asked, call next_action now.")
     return result
 
 def ui_action(key,a,req):

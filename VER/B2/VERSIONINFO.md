@@ -996,3 +996,17 @@ Source base: alpha.273. File: runtime_yak.py.
 - The description of the set action says that a list need not be opened first.
 
 Physical verification pending.
+
+## Alpha.275 list entries, renaming and quiet mode
+
+Physical results of alpha.274: closing the form window took 11.3 s and opening Calculator 2.9 s. A sequence of seven calculator buttons was refused before any press, because the comparison used the wrong window reference; the calculation did not finish within 70 s. In quiet mode a folder opened in 2.9 s. Renaming a file there ended as gamma.txt.txt with an unconfirmed result, closing the folder window took 75 s, and the display page of Windows Settings was not reached within 75 s. The pointer did not move.
+
+Source base: alpha.274. Files: worker.py, runtime_yak.py.
+
+- An entry of a list that can only be pressed, not selected, was dropped from what Yak reads. This hid, for example, all pages listed in Windows Settings. It is now read and can be pressed.
+- The button sequence and the filling of several fields compare the right window reference.
+- Moving, renaming and copying files are offered directly, and the folder that a file window shows is known.
+- A request to close the window of a folder finds the window. When a close button is refused, or the only tab is to be closed, the exact call that closes the window is returned.
+- In quiet mode a folder opened by its path stays behind the window of the person.
+
+Physical verification pending.

@@ -621,9 +621,12 @@ def observe(window, revision, include_offscreen=False):
             if role in ("Edit","Document"):
                 value=read_control(item,900)
             elif role=="CheckBox":
-                value=item.iface_toggle.CurrentToggleState
+                try:value=item.iface_toggle.CurrentToggleState
+                except Exception:pass
             elif role in ("ListItem","TabItem","RadioButton"):
-                value=bool(item.iface_selection_item.CurrentIsSelected)
+                # An entry that is only pressed, not selected, has no such state. It is still there and usable.
+                try:value=bool(item.iface_selection_item.CurrentIsSelected)
+                except Exception:pass
             elif role in ("Slider","Spinner","ProgressBar"):
                 try:
                     held=item.iface_range_value
@@ -3612,6 +3615,11 @@ def observation_recovery(name,args,req,error):
                 check_identity(binding)
                 target=rt.bind_observation_window(binding,req)
             except DesktopUnavailable:pass
+        if target and category=="use_window_close":
+            import win32gui
+            return dict(status=category,dispatch_attempted=False,
+                next_action=dict(name="yak.window_close",arguments=dict(handle=binding[0],pid=binding[1][0],title=win32gui.GetWindowText(binding[0]))),
+                instruction="No input was performed. This control closes the window. If the person asked to close this window, call next_action now, without looking again. Otherwise leave the window open.")
         return dict(status=category,dispatch_attempted=False,
             next_observation=dict(name="yak.target_window_observe",arguments={"target":target}) if target else
                              dict(name="yak.list_windows",arguments={}),
@@ -3950,7 +3958,7 @@ def run_tools(req,choice):
         core=(("app_find","app_open","app_open_url","list_windows","target_window_observe","window_present",
                "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","process_list","process_stop","window_bind") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
-              "folder_create","file_create","file_read","app_find","app_open","app_open_url",
+              "folder_create","file_create","file_move","file_copy","file_read","app_find","app_open","app_open_url",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list",
               "control_action","surface_observe","surface_input","window_new_document","window_save_as","process_list","process_stop","window_bind","application_graceful_exit"))
         published_remote=[name for name,item in catalog.items()
