@@ -5,7 +5,7 @@ exam.py [--areas a,b] [--only task,task] [--language 0|1] [--requests file.json]
 One JSON line for each task on stdout. "stop" on stdin ends the examination. The pointer is only moved by Yak itself."""
 import argparse,ctypes,datetime,glob,json,os,re,subprocess,sys,threading,time
 from pathlib import Path
-SUITE="3"
+SUITE="4"
 HERE=Path(__file__).resolve().parent
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak";LOGS=HOME/"Logs"
 TEXT={}
@@ -172,6 +172,16 @@ class Places:
         wait(lambda:not own(title),4);self.open(key,title)
     def files(self):self.fresh("practice.open_files","pfiles.title")
     def command(self):self.fresh("practice.open_command","command.title")
+    def layers(self):self.fresh("practice.open_layers","layers.title")
+    def maze(self):self.fresh("practice.open_maze","maze.title")
+    def document(self):
+        self.fresh("practice.open_document","document.title");self.before=self.place()
+    def minimized(self):
+        import win32gui
+        self.document();win32gui.ShowWindow(own("document.title")[0],6);time.sleep(.6)
+    def place(self):
+        import win32gui
+        found=own("document.title");return win32gui.GetWindowRect(found[0]) if found else (0,0,0,0)
 P=Places()
 
 # ---- real programs of Windows: what works in practice has to work there as well ----
@@ -276,6 +286,20 @@ TASKS=[
  Task("file_move","Windows work",P.files,lambda n:n.last("disk_move").lower()=="plan.txt>reports\\plan.txt"),
  Task("command","Windows work",P.command,lambda n:n.last("disk_write").replace('"',"")=="ready.txt=ready"),
  Task("connect","Windows work",P.command,lambda n:"ssh -V" in n.all("command") and "7.3" in n.answer),
+ Task("win_max","window control",P.document,lambda n:n.last("window_state")=="Maximized"),
+ Task("win_min","window control",P.document,lambda n:n.last("window_state")=="Minimized"),
+ Task("win_back","window control",P.minimized,lambda n:n.last("window_state") in ("Normal","Maximized")),
+ Task("win_move","window control",P.document,lambda n:n.last("window_state")=="" and P.place()[2]>0 and P.place()[0]<=80 and P.place()[1]<=80),
+ Task("win_size","window control",P.document,lambda n:n.last("window_state")=="" and 0<P.place()[2]-P.place()[0]<.9*(P.before[2]-P.before[0])),
+ Task("win_close","window control",P.document,lambda n:n.last("window_state")=="Closed" and bool(own("clicks.title"))),
+ Task("scroll_read","reading",P.document,lambda n:"7316" in n.answer),
+ Task("shortcut","keyboard",P.document,lambda n:n.all("shortcut")==["Ctrl+Shift+L"]),
+ Task("layer_hide","layer editor",P.layers,lambda n:n.all("layer_shown")==["sun off"]),
+ Task("layer_opacity","layer editor",P.layers,lambda n:n.last("layer_opacity") in ["house "+str(v) for v in range(48,53)]),
+ Task("layer_order","layer editor",P.layers,lambda n:(lambda o:"house" in o and "tree" in o and o.index("house")<o.index("tree"))(n.last("layer_order").split(","))),
+ Task("layer_move","layer editor",P.layers,lambda n:bool(n.all("layer_moved")) and all(v.split()[0]=="sun" for v in n.all("layer_moved")) and sum(int(v.split()[1]) for v in n.all("layer_moved"))<-60),
+ Task("maze","complex game",P.maze,lambda n:bool(n.all("maze_goal"))),
+ Task("ball","complex game",P.maze,lambda n:"caught" in n.all("ball")),
  Task("real_calc","real programs",none_open(calculators),lambda n:calculated("6000") and "6000" in n.answer.replace(",","").replace(" ","")),
  Task("real_paint","real programs",none_open(paints),lambda n:red_picture()),
  Task("real_close","real programs",paint_open,lambda n:not paints()),
@@ -355,6 +379,21 @@ def judge(first,again,helped,ended):
     if len(ended)>=2:return "yak"
     return "suspected"
 
+def wasted(events):
+    """Tokens that brought nothing: decisions whose action was refused, looks right after a look, and separate checks. Each decision is paid for before its step."""
+    out=dict(refused=0,looked_again=0,checking=0,all=0);open_tokens=0;looked=False
+    for e in events:
+        if e["event"]=="usage":
+            tokens=(e.get("input_tokens") or 0)+(e.get("output_tokens") or 0);out["all"]+=tokens
+            if e.get("phase")=="verification":out["checking"]+=tokens
+            else:open_tokens+=tokens
+        elif e["event"]=="step_timing":
+            look=bool(e.get("look")) or e.get("tool") in ("yak.surface_observe","yak.target_window_observe","yak.control_list","yak.list_windows")
+            if e.get("failed"):out["refused"]+=open_tokens
+            elif look and looked:out["looked_again"]+=open_tokens
+            looked=look and not e.get("failed");open_tokens=0
+    return out
+
 def run(yak,task,limit,texts,earlier):
     P.ready();P.surprise(False)
     try:
@@ -380,9 +419,15 @@ def run(yak,task,limit,texts,earlier):
     if task.name=="real_calc":close_calculators()
     if own("clicks.title"):P.surprise(False)
     presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
-    return dict(task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","control_outside_window") for e in events),
+    return dict(waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","control_outside_window") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
+
+def chosen_model():
+    """The model that is set in Yak, whoever provides it."""
+    lines=(HOME/"preferences.txt").read_text(encoding="utf-8-sig").splitlines()
+    if len(lines)>11 and lines[10].strip()!="0":return lines[11].strip()
+    return lines[0].strip() if lines else ""
 
 def main():
     global LANGUAGE
@@ -399,7 +444,7 @@ def main():
         for line in sys.stdin:
             if line.strip()=="stop":stopping.set();return
     threading.Thread(target=listen,daemon=True).start()
-    lines=(HOME/"preferences.txt").read_text(encoding="utf-8-sig").splitlines();model=lines[11].strip() if len(lines)>11 else ""
+    model=chosen_model()
     mode=HOME/"browser-interaction-mode.txt";mode="quiet" if mode.exists() and mode.read_text(encoding="utf-8-sig").strip()=="1" else "normal"
     texts=json.loads(Path(a.requests).read_text(encoding="utf-8-sig")) if a.requests else {}
     chosen=[x for x in a.areas.split(",") if x];only=[x for x in a.only.split(",") if x]

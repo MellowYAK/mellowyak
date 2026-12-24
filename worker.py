@@ -3268,7 +3268,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     if visual:
         images=visual.get("images") or [visual["data"]]
         content=[dict(type="text",text=content)]+[dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}) for data in images]
-    messages=[dict(role="system",content=prompt),dict(role="user",content=content)]
+    messages=[dict(role="system",content=prompt+rt.profile_style(req)),dict(role="user",content=content)]
     if visual and not req.get("provider") and not req.get("llama"):
         messages[1]["content"]=json.dumps(packet,ensure_ascii=False)
         messages[1]["images"]=visual.get("images") or [visual["data"]]
@@ -3597,6 +3597,7 @@ def compact_observations(req,observations,reserved=0):
     # Keep actual evidence in the event store; inference sees bounded excerpts.
     try: budget=max(700,min(6500,int(req.get("context",8192))//2))
     except (TypeError,ValueError): budget=3000
+    budget=int(budget*rt.profile_detail(req))
     budget-=reserved
     if budget<300:return []
     rows=[]
@@ -4028,7 +4029,7 @@ def visual_checkpoint(req,step_name):
     if scope=="window":
         check_identity(target[4])
         if win32gui.GetWindowRect(foreground)!=rect:raise ValueError("Window geometry changed")
-    image.thumbnail((1440,1000))
+    image=rt.fit_picture(image,req)
     relative=(cursor[0]-rect[0],cursor[1]-rect[1])
     inside=0<=relative[0]<original[0] and 0<=relative[1]<original[1]
     cursor_image=[relative[0]*image.width//original[0],relative[1]*image.height//original[1]] if inside else None
@@ -4058,7 +4059,7 @@ def observed_visual(req,result,tool="yak.surface_observe"):
     with Image.open(io.BytesIO(record["png"])) as source:
         image=source.convert("RGB")
     original=list(image.size)
-    image.thumbnail((1440,1000))
+    image=rt.fit_picture(image,req)
     cursor=row.get("cursor") or {}
     cursor_image=None
     if cursor.get("within_capture") and cursor.get("over_target") and cursor.get("stable_during_capture"):
@@ -4493,6 +4494,11 @@ def run_tools(req,choice):
                 blocking_failure=blocking_failure or not closure_ok
                 launch_ok=launch_evidence_valid(req,observations,choice["evidence"],closure_checks) if complete else True
                 blocking_failure=blocking_failure or not launch_ok
+                if complete and req.pop("_typed_document",None) and quote_ok:
+                    # Asked once: a text that was only typed is easily reported as a finished file.
+                    quote_ok=False;req["_repair_verification"]=req.get("_repair_verification",0)-1
+                    req["_assessment_missing"]="The last action typed text into a document window, and nothing was saved after it. If the request is about a file, a document or a note that is to be kept, save it now with the program's own save command and look at the result. If the request needs no saving, give the same final answer again."
+                    rt.diagnostic("unsaved_text_asked")
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or host_claim_blocked or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     reasons=[]
                     if failed:reasons.append("observed_failure")
@@ -5444,6 +5450,7 @@ def run_tools(req,choice):
             for surface in req.get("_surface_observations",{}).values():
                 surface.pop("delivered_frame",None)
             req["_desktop_last_action"]=index+1
+            req["_typed_document"]=index+1 if req.get("_typed_document") is True else None
             req["_visual_action_hwnd"]=(req.get("_native_receipt") or {}).get("hwnd")
             frame_record=req.get("_surface_observations",{}).get(call["arguments"].get("frame"))
             req["_visual_action_context"]=frame_record if frame_record else None

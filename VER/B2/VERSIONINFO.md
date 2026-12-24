@@ -1762,4 +1762,19 @@ Files: runtime_yak.py, worker.py, PracticeFiles.cs.
 
 Results on alpha.334, normal mode: qwen4-35b-a3b, 2 of 4 passed. Passed: game_find 19 s at the first try, unsaved 11 s (72 s before). Failed: file_note, the text was typed and reported but never saved; file_move at the limit of 100 s, because menu entries in an open menu were taken for covered and the practice editor always stayed over the files.
 
-Next action: retest file_note and file_move. Physical verification pending.
+Next action: retest file_note and file_move. Physical verification on alpha.335: see the results under Alpha.336.
+
+## Alpha.336 Functional studio
+
+Files: studio.py (new), PracticeSkills.cs (new), exam.py, Calibration.cs, runtime_yak.py, worker.py, languages.txt, build.cmd, Compile.ps1.
+
+- Studio page in Click calibration: one button examines the chosen model, tries other ways of working, measures the old and the new settings again, and stores a profile only when the improvement repeats. Spending limit, stop, ability map, before and after, manual settings, switching off, deleting, comparison of models.
+- A profile changes how Yak works for one model with any provider or a local model: picture size, detail, way of working, press settings. Without a profile nothing changes.
+- New practice programs: a document window, a layer editor, a first-person maze with a moving ball. New tasks for windows, long reading, shortcuts, layers and the maze. The suite number is 4, so older results are not mixed in.
+- The examination counts tokens of refused actions, repeated looks and separate checks.
+- Entries of a popup menu that lists nothing are accepted when they fill exactly that menu. A menu is no longer named as a covering window.
+- After text was typed into a document and nothing followed, the model is asked once whether it has to be saved.
+
+Results on alpha.335, normal mode: file_move passed in 92.6 s; file_note failed twice (once reported as done without saving, once the menu entries were taken for covered).
+
+Next action: retest file_note and file_move, try the new tasks, then one full run with tuning. Physical verification pending.

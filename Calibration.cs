@@ -25,7 +25,7 @@ sealed class Calibration {
     static TextBlock Copy(string key,double size,string color){return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};}
     static StackPanel Row(){return new StackPanel {Orientation=Orientation.Horizontal};}
     static CheckBox Option(string key){return new CheckBox {Content=L(key),Margin=new Thickness(4)};}
-    static Button Add(StackPanel row,string caption,Action action){
+    static Button Add(Panel row,string caption,Action action){
         var b=new Button {Content=caption,Background=Brushes.Teal,Foreground=Brushes.White,BorderThickness=new Thickness(0)};b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
     // What the controls themselves noticed, so that a check needs no guess. Typed text is not kept.
@@ -90,6 +90,7 @@ sealed class Calibration {
         var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=tabs;
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
+        tabs.Items.Add(new TabItem {Header=L("clicks.tab_studio"),Padding=new Thickness(14,6,14,6),Content=Studio(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
@@ -350,7 +351,7 @@ sealed class Calibration {
         public string Result {get {return passed+" / "+tasks;}} public string Tokens {get {return (input_tokens+output_tokens).ToString("N0",System.Globalization.CultureInfo.InvariantCulture);}} public string Price {get {return cost.ToString("0.0000",System.Globalization.CultureInfo.InvariantCulture)+" $";}}
     }
     static string AreaName(string area){return L("area."+area.ToLowerInvariant().Replace(' ','_'));}
-    static readonly string[] areaNames={"buttons","lists","fields","drawing","menus","windows","surprise windows","picture editor","game","web","reading","safety","conversation","short memory","learning","real programs","Windows work"};
+    static readonly string[] areaNames={"buttons","lists","fields","drawing","menus","windows","surprise windows","picture editor","game","web","reading","safety","conversation","short memory","learning","real programs","Windows work","window control","keyboard","layer editor","complex game"};
     Process exam;
     async void StopExam(){
         var p=exam;if(p==null)return;try{if(!p.HasExited){var line=Encoding.UTF8.GetBytes("stop\n");await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);await p.StandardInput.BaseStream.FlushAsync();}}catch(InvalidOperationException){}catch(IOException){}
@@ -442,6 +443,104 @@ sealed class Calibration {
         });
         load.Padding=new Thickness(16,5,16,5);load.Margin=new Thickness(0,0,8,8);return page;
     }
+    // Runs one of the scripts and hands over every line that it reports.
+    bool RunScript(Window win,string name,string arguments,Action<Dictionary<string,object>> show,Action ended){
+        var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name);if(exam!=null || program.Length==0 || !File.Exists(script))return false;
+        var p=new Process {EnableRaisingEvents=true,StartInfo=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --language "+language+" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8}};
+        p.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data==null)return;win.Dispatcher.BeginInvoke(new Action(delegate {try{show(json.Deserialize<Dictionary<string,object>>(e.Data));}catch(ArgumentException){}catch(InvalidOperationException){}}));};
+        p.Exited+=delegate {win.Dispatcher.BeginInvoke(new Action(delegate {if(exam==p)exam=null;ended();}));};
+        exam=p;try{p.Start();p.BeginOutputReadLine();return true;}catch(System.ComponentModel.Win32Exception){exam=null;return false;}
+    }
+    static string Value(Dictionary<string,object> row,string key){object v;return row!=null && row.TryGetValue(key,out v) && v!=null?Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture):"";}
+    static string SettingName(string key){return L("setting."+key);}
+    static string SettingValue(string key,string value){int number;return Int32.TryParse(value,out number)?value:L("setting."+key+"_"+value);}
+    static string SettingsText(object found){var d=found as Dictionary<string,object>;return d==null || d.Count==0?L("studio2.standard"):String.Join(", ",d.Select(p=>SettingName(p.Key)+": "+SettingValue(p.Key,Convert.ToString(p.Value,System.Globalization.CultureInfo.InvariantCulture))));}
+    static string TotalText(object found){var d=found as Dictionary<string,object>;return d==null?"":String.Format(L("studio2.total"),Value(d,"passed"),Value(d,"tasks"),Value(d,"seconds"),Value(d,"tokens"));}
+    static string TaskNames(object found){var a=found as System.Collections.IEnumerable;return a==null || found is string?"":String.Join(", ",a.Cast<object>().Select(t=>L("exam.name_"+t)));}
+    // The functional studio: one press examines the model that is chosen in Yak, searches for the way of working that suits it and stores that as its profile.
+    FrameworkElement Studio(Window win){
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("studio2.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        var top=new WrapPanel {Margin=new Thickness(0,4,0,4)};DockPanel.SetDock(top,Dock.Top);page.Children.Add(top);
+        var state=new TextBlock {Text=L("studio2.ready"),FontSize=16,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6)};
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(state,System.Windows.Automation.AutomationLiveSetting.Polite);System.Windows.Automation.AutomationProperties.SetAutomationId(state,"StudioState");DockPanel.SetDock(state,Dock.Top);page.Children.Add(state);
+        var low=new WrapPanel {Margin=new Thickness(0,6,0,0)};DockPanel.SetDock(low,Dock.Bottom);page.Children.Add(low);
+        var body=new Grid();body.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});body.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});page.Children.Add(body);
+        var map=new StackPanel();var left=new ScrollViewer {Content=map,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,0,10,0)};body.Children.Add(left);
+        var list=new ListBox {FontSize=14};ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);System.Windows.Automation.AutomationProperties.SetName(list,L("studio2.log"));Grid.SetColumn(list,1);body.Children.Add(list);
+        Action<string,string> tell=delegate(string text,string color){var t=new TextBlock {Text=text,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap};list.Items.Add(t);list.ScrollIntoView(t);};
+        Button go=null,stop=null,compare=null;Action<bool> busy=delegate(bool on){go.IsEnabled=compare.IsEnabled=!on;stop.IsEnabled=on;};
+        Action<Dictionary<string,object>> draw=delegate(Dictionary<string,object> row){
+            map.Children.Clear();Action<string,int,string> line=delegate(string text,int size,string color){map.Children.Add(new TextBlock {Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Foreground=Ink(color),Margin=new Thickness(0,2,0,4)});};
+            line(Value(row,"model"),17,"#086B67");line(String.Format(L("verdict."+Value(row,"verdict")),TaskNames(row.ContainsKey("unsafe")?row["unsafe"]:null)),15,"#173B40");
+            var areas=row.ContainsKey("areas")?row["areas"] as System.Collections.IEnumerable:null;
+            if(areas!=null)foreach(var one in areas.Cast<Dictionary<string,object>>()){
+                int good=Int32.Parse(Value(one,"passed")),all=Int32.Parse(Value(one,"tasks"));var name=AreaName(Value(one,"area"));
+                var line2=new DockPanel {Margin=new Thickness(0,2,6,2)};var words=new TextBlock {Text=name+"  "+good+" / "+all,Width=250,TextWrapping=TextWrapping.Wrap};line2.Children.Add(words);
+                var bar=new ProgressBar {Maximum=all,Value=good,Height=12,Foreground=Ink(good==all?"#0B7A3B":good*2>=all?"#C98A00":"#A23A12")};if(good==0){bar.Value=all;bar.Opacity=.45;}System.Windows.Automation.AutomationProperties.SetName(bar,name+" "+good+" / "+all);line2.Children.Add(bar);map.Children.Add(line2);
+            }
+            line(L("studio2.profile")+" "+SettingsText(row.ContainsKey("profile")?row["profile"]:null),14,"#173B40");
+            if(Value(row,"before")!="")line(L("studio2.before")+" "+TotalText(row["before"])+"\n"+L("studio2.after")+" "+TotalText(row["after"]),14,"#173B40");
+            var lost=row.ContainsKey("waste")?row["waste"] as Dictionary<string,object>:null;
+            if(lost!=null && Value(row,"tasks")!="0")line(L("studio2.waste")+" "+String.Join(", ",lost.Select(p=>L("waste."+p.Key)+" "+Convert.ToString(p.Value,System.Globalization.CultureInfo.InvariantCulture)+"%")),13,"#40545C");
+        };
+        int done=0;string all_tasks="";
+        Action<Dictionary<string,object>> show=delegate(Dictionary<string,object> row){
+            var kind=Value(row,"event");
+            if(kind=="start"){done=0;all_tasks=Value(row,"tasks");state.Text=String.Format(L("exam.running"),Value(row,"model"),all_tasks);}
+            if(kind=="working")state.Text=(all_tasks==""?"":done+" / "+all_tasks+"  ·  ")+String.Format(L("exam.working"),L("exam.name_"+Value(row,"task")));
+            if(kind=="result" || kind=="tuned_task"){
+                bool passed=Value(row,"passed")=="True";if(kind=="result")done++;var why=Value(row,"verdict")==""?Value(row,"cause"):Value(row,"verdict");
+                tell((passed?"✓  ":"✗  ")+L("exam.name_"+Value(row,"task"))+" · "+String.Format(L("exam.numbers"),Value(row,"seconds"),Value(row,"steps"))+(passed || why==""?"":" · "+L("cause."+why.Split(' ')[0])),passed?"#0B7A3B":"#A23A12");
+            }
+            if(kind=="end")all_tasks="";
+            if(kind=="tune_start"){all_tasks="";tell(L("studio2.tune_start")+" "+TaskNames(row["tasks"]),"#086B67");}
+            if(kind=="tune_base")tell(L("studio2.base")+" "+TotalText(row),"#173B40");
+            if(kind=="tune_try")tell(String.Format(L("studio2.try"),Value(row,"number"),Value(row,"all"),SettingName(Value(row,"setting")),SettingValue(Value(row,"setting"),Value(row,"value"))),"#086B67");
+            if(kind=="tune_result")tell(L("better."+(Value(row,"better")==""?"no":Value(row,"better")))+" · "+TotalText(row),Value(row,"better")==""?"#40545C":"#0B7A3B");
+            if(kind=="tune_confirm")tell(L("studio2.confirm"),"#086B67");
+            if(kind=="tune_end"){state.Text=L(Value(row,"saved")=="True"?"studio2.saved":"studio2.kept")+(Value(row,"ended")=="done"?"":" "+L("ended."+Value(row,"ended")));tell(state.Text+" "+SettingsText(row["settings"]),"#173B40");}
+            if(kind=="map")draw(row);
+            if(kind=="compare_model"){all_tasks="";tell(Value(row,"model"),"#086B67");}
+            if(kind=="compare_result")tell(Value(row,"model")+" · "+TotalText(row)+" · "+Value(row,"cost")+" $","#173B40");
+            if(kind=="compare_end"){state.Text=Value(row,"best")==""?L("studio2.no_best"):String.Format(L("studio2.best"),Value(row,"best"));}
+        };
+        var quick=new CheckBox {Content=L("studio2.quick"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,14,0)};var budget=new TextBox {Text="2",Width=46,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
+        Func<string> money=delegate {double v;return Double.TryParse(budget.Text.Replace(',','.'),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v) && v>0 && v<=100?v.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture):null;};
+        Action<string> run=delegate(string arguments){
+            var limit=money();if(limit==null){state.Text=L("studio2.budget_wrong");return;}
+            list.Items.Clear();busy(true);if(!RunScript(win,"studio.py",arguments+" --budget "+limit,show,delegate {busy(false);})){busy(false);state.Text=L("exam.missing");}
+        };
+        go=Add(top,L("studio2.go"),delegate {run("--all"+(quick.IsChecked==true?" --quick":""));});go.FontSize=17;go.FontWeight=FontWeights.SemiBold;go.Padding=new Thickness(22,9,22,9);
+        stop=Add(top,L("ui.stop"),delegate {stop.IsEnabled=false;StopExam();});stop.IsEnabled=false;stop.Padding=new Thickness(16,9,16,9);
+        top.Children.Add(quick);top.Children.Add(new TextBlock {Text=L("studio2.budget"),VerticalAlignment=VerticalAlignment.Center});top.Children.Add(budget);
+        Action refresh=delegate {if(exam==null)RunScript(win,"studio.py","--map",show,delegate {});};
+        Action<string,string> profile=delegate(string key,string option){Add(low,L(key),delegate {
+            if(exam!=null)return;string model=null;
+            RunScript(win,"studio.py","--profiles",delegate(Dictionary<string,object> row){model=Value(row,"chosen");},delegate {
+                if(String.IsNullOrEmpty(model) || model.Contains("\""))return;bool known=false;
+                RunScript(win,"studio.py",option+" \""+model+"\"",delegate(Dictionary<string,object> row){known=true;},delegate {state.Text=known?L(key+"_done"):L("studio2.no_profile");refresh();});
+            });
+        });};
+        profile("studio2.use","--enable");profile("studio2.leave","--disable");profile("studio2.forget","--remove");
+        var key2=new ComboBox {Width=150,Margin=new Thickness(12,0,4,4)};var value2=new ComboBox {Width=150,Margin=new Thickness(0,0,4,4)};System.Windows.Automation.AutomationProperties.SetName(key2,L("studio2.setting"));System.Windows.Automation.AutomationProperties.SetName(value2,L("studio2.value"));
+        var options=new Dictionary<string,string[]>{{"picture",new[]{"small","normal","large"}},{"detail",new[]{"short","normal","long"}},{"style",new[]{"plain","controls","check","brief"}},{"speed",new[]{"60","100","140","180","250"}},{"settle",new[]{"0","60","120","250"}},{"hold",new[]{"30","50","80","120"}},{"gap",new[]{"30","50","90","140"}}};
+        foreach(var k in options.Keys)key2.Items.Add(new ComboBoxItem {Content=SettingName(k),Tag=k});
+        key2.SelectionChanged+=delegate {value2.Items.Clear();var k=(string)((ComboBoxItem)key2.SelectedItem).Tag;foreach(var v in options[k])value2.Items.Add(new ComboBoxItem {Content=SettingValue(k,v),Tag=v});value2.SelectedIndex=0;};key2.SelectedIndex=0;
+        low.Children.Add(key2);low.Children.Add(value2);
+        Add(low,L("studio2.set"),delegate {
+            if(exam!=null)return;string model=null;var pair=(string)((ComboBoxItem)key2.SelectedItem).Tag+"="+(string)((ComboBoxItem)value2.SelectedItem).Tag;
+            RunScript(win,"studio.py","--profiles",delegate(Dictionary<string,object> row){model=Value(row,"chosen");},delegate {if(!String.IsNullOrEmpty(model) && !model.Contains("\""))RunScript(win,"studio.py","--set \""+model+"\" "+pair,delegate {},delegate {state.Text=L("studio2.set_done");refresh();});});
+        });
+        var others=new TextBox {Width=360,Margin=new Thickness(0,0,4,4),VerticalContentAlignment=VerticalAlignment.Center};System.Windows.Automation.AutomationProperties.SetName(others,L("studio2.models"));
+        low.Children.Add(new TextBlock {Text=L("studio2.models"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});low.Children.Add(others);
+        compare=Add(low,L("studio2.compare"),delegate {
+            var names=others.Text.Split(',').Select(x=>x.Trim()).Where(x=>x.Length>0).ToArray();
+            if(names.Length==0 || names.Any(x=>!System.Text.RegularExpressions.Regex.IsMatch(x,@"^[A-Za-z0-9_.:/-]{1,160}$"))){state.Text=L("studio2.models_wrong");return;}
+            run("--compare \""+String.Join(",",names)+"\"");
+        });
+        page.Loaded+=delegate {if(map.Children.Count==0)refresh();};
+        return page;
+    }
     // One row for every examination: which model worked, how well, how fast and how costly.
     static FrameworkElement Models(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("models.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
@@ -457,7 +556,7 @@ sealed class Calibration {
     FrameworkElement Practice(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("practice.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         try{web=new PracticePage(L,Note);}catch(System.Net.Sockets.SocketException ex){Note("error",ex.GetType().Name);}
-        var more_places=Row();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_files"),delegate {OpenPlace("files",delegate {return new PracticeFiles(L,Note);});});Add(more_places,L("practice.open_command"),delegate {OpenPlace("command",delegate {return new PracticeCommand(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
+        var more_places=new WrapPanel();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_files"),delegate {OpenPlace("files",delegate {return new PracticeFiles(L,Note);});});Add(more_places,L("practice.open_document"),delegate {OpenPlace("document",delegate {return new PracticeDocument(L,Note);});});Add(more_places,L("practice.open_layers"),delegate {OpenPlace("layers",delegate {return new PracticeLayers(L,Note);});});Add(more_places,L("practice.open_maze"),delegate {OpenPlace("maze",delegate {return new PracticeMaze(L,Note);});});Add(more_places,L("practice.open_command"),delegate {OpenPlace("command",delegate {return new PracticeCommand(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
         foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
         var surprise=new CheckBox {Content=L("practice.surprise"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,4)};surprise.Checked+=delegate {Surprise.On=true;};surprise.Unchecked+=delegate {Surprise.On=false;};more_places.Children.Add(surprise);
         DockPanel.SetDock(more_places,Dock.Top);page.Children.Add(more_places);

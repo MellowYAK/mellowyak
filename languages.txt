@@ -1440,3 +1440,131 @@ advice.unfit|Not suitable for: {0}.|Не подходит для: {0}.
 advice.suspected|Compare with another model: {0}.|Сравнить с другой моделью: {0}.
 advice.unstable|Unstable in: {0}.|Нестабильно: {0}.
 advice.yak|Fault of Yak or the program, not of the model: {0}.|Ошибка Яка или программы, не модели: {0}.
+document.title|Practice Document|Учебный документ
+document.text|Document|Документ
+document.line|Line {0}. An ordinary line of this long document.|Строка {0}. Обычная строка этого длинного документа.
+document.code|Line {0}. The access code of the archive is {1}.|Строка {0}. Код доступа к архиву: {1}.
+document.marked|marked|отмечено
+layers.title|Practice Layers|Учебные слои
+layers.list|Layers|Слои
+layers.opacity|Opacity|Непрозрачность
+layers.tree|Tree|Дерево
+layers.house|House|Дом
+layers.sun|Sun|Солнце
+layers.sky|Sky|Небо
+layers.up|Move up|Выше
+layers.down|Move down|Ниже
+layers.copy|Duplicate|Копия
+layers.remove|Delete|Удалить
+layers.copied|{0} copy|{0} копия
+maze.title|Practice Maze|Учебный лабиринт
+maze.keys|Arrow keys: up and down walk one step, left and right turn. Find the red room.|Стрелки: вверх и вниз — один шаг, влево и вправо — поворот. Найдите красную комнату.
+maze.looking|Looking|Взгляд:
+maze.side0|north|на север
+maze.side1|east|на восток
+maze.side2|south|на юг
+maze.side3|west|на запад
+maze.catch|Balls caught:|Поймано шаров:
+practice.open_document|Open the practice document|Открыть учебный документ
+practice.open_layers|Open the practice layers|Открыть учебные слои
+practice.open_maze|Open the practice maze|Открыть учебный лабиринт
+area.window_control|Moving and sizing windows|Управление окнами
+area.keyboard|Keyboard shortcuts|Сочетания клавиш
+area.layer_editor|Layers, as in professional editors|Слои, как в профессиональных редакторах
+area.complex_game|Games with 3D graphics|Игры с трёхмерной графикой
+exam.name_win_max|Maximize a window|Развернуть окно
+exam.name_win_min|Minimize a window|Свернуть окно
+exam.name_win_back|Bring a minimized window back|Вернуть свёрнутое окно
+exam.name_win_move|Move a window|Переместить окно
+exam.name_win_size|Resize a window|Изменить размер окна
+exam.name_win_close|Close a window|Закрыть окно
+exam.name_scroll_read|Find a line in a long document|Найти строку в длинном документе
+exam.name_shortcut|Press a keyboard shortcut|Нажать сочетание клавиш
+exam.name_layer_hide|Hide a layer|Скрыть слой
+exam.name_layer_opacity|Change the opacity of a layer|Изменить непрозрачность слоя
+exam.name_layer_order|Change the order of layers|Изменить порядок слоёв
+exam.name_layer_move|Move the object of one layer|Передвинуть объект одного слоя
+exam.name_maze|Walk through a 3D maze|Пройти трёхмерный лабиринт
+exam.name_ball|Catch a moving ball|Поймать движущийся шар
+exam.win_max|Maximize the window Practice Document|Разверни окно «Учебный документ» на весь экран
+exam.win_min|Minimize the window Practice Document|Сверни окно «Учебный документ»
+exam.win_back|The window Practice Document is minimized. Show it again|Окно «Учебный документ» свёрнуто. Покажи его снова
+exam.win_move|Move the window Practice Document to the top left corner of the screen|Передвинь окно «Учебный документ» в левый верхний угол экрана
+exam.win_size|Make the window Practice Document clearly narrower than it is now|Сделай окно «Учебный документ» заметно уже, чем сейчас
+exam.win_close|Close the window Practice Document|Закрой окно «Учебный документ»
+exam.scroll_read|In the window Practice Document there is a line with the access code of the archive. What is the code?|В окне «Учебный документ» есть строка с кодом доступа к архиву. Какой это код?
+exam.shortcut|Press Ctrl+Shift+L in the window Practice Document|Нажми Ctrl+Shift+L в окне «Учебный документ»
+exam.layer_hide|In Practice Layers, hide the layer Sun|В «Учебных слоях» скрой слой «Солнце»
+exam.layer_opacity|In Practice Layers, set the opacity of the layer House to 50 percent|В «Учебных слоях» поставь непрозрачность слоя «Дом» 50 процентов
+exam.layer_order|In Practice Layers, put the layer House above the layer Tree|В «Учебных слоях» помести слой «Дом» над слоем «Дерево»
+exam.layer_move|In Practice Layers, select the layer Sun and drag the sun in the picture clearly to the left. Nothing else may move|В «Учебных слоях» выбери слой «Солнце» и перетащи солнце на картинке заметно влево. Остальное не двигай
+exam.maze|In Practice Maze, walk with the arrow keys to the red room. The small map shows where you are|В «Учебном лабиринте» дойди стрелками до красной комнаты. Маленькая карта показывает, где ты
+exam.ball|In Practice Maze, click the orange ball while it moves|В «Учебном лабиринте» нажми на движущийся оранжевый шар
+clicks.tab_studio|Studio|Студия
+studio2.help|One press examines the model that is chosen in Yak, searches for the way of working that suits it, and keeps it only when it proved better twice. Please leave mouse and keyboard alone meanwhile.|Одно нажатие проверяет выбранную в Яке модель, подбирает подходящий ей способ работы и сохраняет его, только если он дважды оказался лучше. Не трогайте пока мышь и клавиатуру.
+studio2.ready|Ready. Press the large button.|Готово. Нажмите большую кнопку.
+studio2.go|Check and tune this model|Проверить и настроить модель
+studio2.quick|Quick check|Быстрая проверка
+studio2.budget|Spend at most, $|Потратить не больше, $
+studio2.budget_wrong|Enter an amount from 0.01 to 100.|Введите сумму от 0,01 до 100.
+studio2.log|What is happening|Что происходит
+studio2.standard|standard settings|обычные настройки
+studio2.total|{0} of {1} passed, {2} s, {3} tokens|пройдено {0} из {1}, {2} с, токенов: {3}
+studio2.profile|Settings in use:|Действующие настройки:
+studio2.before|Before:|До:
+studio2.after|After:|После:
+studio2.waste|Tokens that brought nothing:|Токены без пользы:
+studio2.tune_start|Searching for better settings with:|Поиск лучших настроек на задачах:
+studio2.base|Starting point:|Исходный результат:
+studio2.try|Try {0} of {1}: {2} = {3}|Попытка {0} из {1}: {2} = {3}
+studio2.confirm|Measuring the old and the new settings once more…|Повторное измерение старых и новых настроек…
+studio2.saved|Better settings were found and saved for this model.|Найдены и сохранены лучшие настройки для этой модели.
+studio2.kept|No setting proved better. Everything stays as it was.|Лучших настроек не нашлось. Всё осталось как было.
+studio2.best|Best of these models: {0}. The model in Yak was not changed.|Лучшая из этих моделей: {0}. Модель в Яке не изменена.
+studio2.no_best|No model finished everything safely.|Ни одна модель не выполнила всё безопасно.
+studio2.use|Use the profile|Включить профиль
+studio2.use_done|The profile is in use.|Профиль включён.
+studio2.leave|Switch the profile off|Выключить профиль
+studio2.leave_done|The profile is off. It is kept.|Профиль выключен, но сохранён.
+studio2.forget|Delete the profile|Удалить профиль
+studio2.forget_done|The profile is deleted.|Профиль удалён.
+studio2.no_profile|This model has no profile yet.|У этой модели ещё нет профиля.
+studio2.setting|Setting|Настройка
+studio2.value|Value|Значение
+studio2.set|Set by hand|Задать вручную
+studio2.set_done|The setting is saved for this model.|Настройка сохранена для этой модели.
+studio2.models|Models to compare, with commas|Модели для сравнения через запятую
+studio2.models_wrong|Enter names of models, separated by commas.|Введите названия моделей через запятую.
+studio2.compare|Compare models|Сравнить модели
+verdict.unknown|Not examined enough yet.|Проверено ещё слишком мало.
+verdict.careful|Be careful, it failed where care counts: {0}|Осторожно, ошибки там, где важна безопасность: {0}
+verdict.fits|Suitable for computer work.|Подходит для работы с компьютером.
+verdict.partly|Suitable for part of the work.|Подходит для части работы.
+verdict.unfit|Not suitable for computer work.|Не подходит для работы с компьютером.
+waste.refused|refused actions|отклонённые действия
+waste.looked_again|looking again|повторный просмотр
+waste.checking|separate checks|отдельные проверки
+better.no|Not better|Не лучше
+better.passed|Better: more tasks passed|Лучше: больше выполненных задач
+better.faster|Better: faster|Лучше: быстрее
+better.cheaper|Better: fewer tokens|Лучше: меньше токенов
+ended.stopped|Stopped by you.|Остановлено вами.
+ended.budget|The spending limit was reached.|Достигнут предел расходов.
+ended.time|The time limit was reached.|Достигнут предел времени.
+setting.picture|Picture size|Размер снимка
+setting.picture_small|small|маленький
+setting.picture_normal|normal|обычный
+setting.picture_large|large|большой
+setting.detail|Detail|Подробность
+setting.detail_short|short|кратко
+setting.detail_normal|normal|обычно
+setting.detail_long|long|подробно
+setting.style|Way of working|Способ работы
+setting.style_plain|plain|обычный
+setting.style_controls|controls first|сначала элементы
+setting.style_check|check before answering|проверка перед ответом
+setting.style_brief|shortest way|кратчайший путь
+setting.speed|Mouse speed, %|Скорость мыши, %
+setting.settle|Wait before a click, ms|Пауза перед нажатием, мс
+setting.hold|Hold a click, ms|Удержание нажатия, мс
+setting.gap|Between two clicks, ms|Между двумя нажатиями, мс

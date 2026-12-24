@@ -4602,7 +4602,8 @@ def prepare_control_operation(args,req):
             diagnostic("control_point_covered",role=row.get("role"),**cover)
             error=NativeExecutionError("frame_changed","input_prepare")
             over=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
-            if over and over!=win32gui.GetAncestor(scope[0],2) and over!=binding[0]:error.covered_by=over
+            # A menu or a help text has no title and is gone in a moment. It is no window to work in.
+            if over and over!=win32gui.GetAncestor(scope[0],2) and over!=binding[0] and win32gui.GetWindowText(over).strip():error.covered_by=over
             raise error
 
 def blocking_effect_set():
@@ -4841,7 +4842,9 @@ def local_chat_response(port,route,body,format_key,timeout):
 def chat(req,messages,threads=None):
     if req.get("provider"):
         return cloud(req,messages)
-    model=req["model"]
+    global _profile_model
+    model=_profile_model=req["model"];profile=model_profile(model) if req.get("mode")=="task" else {};deeper=profile.get("effort") in ("medium","high")
+    if profile:diagnostic("model_profile",**profile)
     if req.get("llama"):
         data=dict(model=model,messages=messages,temperature=0,max_tokens=750,
                   response_format={"type":"json_object"})
@@ -4849,6 +4852,8 @@ def chat(req,messages,threads=None):
             row=c.execute("SELECT options FROM optimized WHERE model=?",("llama:"+model,)).fetchone()
         if row:
             data["cache_prompt"]=bool(json.loads(row[0])["cache_prompt"])
+        if "temperature" in profile:data["temperature"]=profile["temperature"]
+        if deeper:data["max_tokens"]=3000
         return local_chat_response(8080,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
     if threads is None:
         with db() as c:
@@ -4862,7 +4867,10 @@ def chat(req,messages,threads=None):
         if optimized:
             opts.pop("num_thread",None)
             opts.update(json.loads(optimized[0]))
-    return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
+    if "temperature" in profile:opts["temperature"]=profile["temperature"]
+    if deeper:opts["num_predict"]=max(3000,opts.get("num_predict",0))
+    thinking={"think":profile["effort"]!="none"} if "effort" in profile else {}
+    return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.
 def layout_candidates(value):
@@ -7984,13 +7992,28 @@ def point_hits_control(element,point):
         parent=walker.GetParentElement(parent)
     # An open menu can be a window of its own that is listed elsewhere and answers for all its entries. It has to list this very entry at this very place.
     if first.CurrentControlType!=50009 or first.CurrentProcessId!=element.CurrentProcessId:return False
-    child=walker.GetFirstChildElement(first)
+    child=walker.GetFirstChildElement(first);listed=bool(child)
     for _ in range(200):
         if not child:break
         if look(child)==wanted:
-            diagnostic("menu_entry_in_popup");return True
+            diagnostic("menu_entry_in_popup",listed=True);return True
         child=walker.GetNextSiblingElement(child)
-    return False
+    if listed:return False
+    # Some open menus list nothing at all. Then the entry and all its visible neighbours have to fill exactly this menu window.
+    import win32gui
+    popup=win32gui.WindowFromPoint(tuple(point));parent=walker.GetParentElement(element)
+    if not parent or first.CurrentNativeWindowHandle!=popup:return False
+    try:left,top,right,bottom=win32gui.GetWindowRect(popup)
+    except Exception:return False
+    child=walker.GetFirstChildElement(parent);places=[]
+    for _ in range(200):
+        if not child:break
+        box=child.CurrentBoundingRectangle
+        if child.CurrentControlType in (50011,50038) and box.right>box.left and box.bottom>box.top:places.append((box.left,box.top,box.right,box.bottom))
+        child=walker.GetNextSiblingElement(child)
+    inside=bool(places) and all(l>=left-1 and t>=top-1 and r<=right+1 and b<=bottom+1 for l,t,r,b in places) and tuple(wanted[3:]) in places
+    fills=inside and max(p[2] for p in places)-min(p[0] for p in places)>=.7*(right-left) and max(p[3] for p in places)-min(p[1] for p in places)>=.7*(bottom-top)
+    diagnostic("menu_entry_in_popup",listed=False,accepted=bool(fills));return bool(fills)
 
 def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     # Bind the UIA control to the existing physical pointer dispatcher.
@@ -8461,6 +8484,7 @@ def set_fields(req,binding,refs,values):
             check_cancellation();diagnostic("field_not_set",role=role,type=type(exc).__name__)
             missed.append(label+": could not be set");stopped=True
     diagnostic("fields_set",count=len(done),missed=len(missed))
+    if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
     if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
     if typed:result.update(typed_text_in=typed,typed_note="This box takes free text. If it takes effect only with Enter, such as an address or a search, send Enter now: "+
@@ -8942,7 +8966,9 @@ def click_settings():
             data=json.loads(path.read_text(encoding="utf-8-sig"))
             _click_settings=(stamp,{k:min(high,max(low,data[k])) if type(data.get(k)) is int else CLICK_DEFAULTS[k] for k,(low,high) in CLICK_LIMITS.items()})
     except (OSError,ValueError,AttributeError):_click_settings=(None,CLICK_DEFAULTS)
-    return _click_settings[1]
+    # What suited the model that works at the moment comes before the general settings.
+    own=model_profile(_profile_model) if _profile_model else {}
+    return {**_click_settings[1],**{k:own[k] for k in CLICK_LIMITS if k in own}}
 
 def glide_ms(distance):
     return round(min(350,max(120,distance*.5))*100/click_settings()["speed"])
@@ -12380,6 +12406,7 @@ def ui_action(key,a,req):
                     area=item.rectangle();lines=role=="Document" or role=="Edit" and area.bottom-area.top>100
                 except Exception:lines=False
                 if lines and expected.strip():
+                    req["_typed_document"]=True
                     filled["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now with the program's own save command and look that it was saved, before you report it. A message or a form needs no saving."
                 elif role=="Edit" and "\n" not in expected and expected.strip():
                     filled["note"]=("Only the text in the field is proven. An address, a folder path, a search or a command takes effect with Enter, not by the text alone: then send Enter now, with "+
@@ -19203,21 +19230,54 @@ def experiment_reconcile_pending(key):
         experiment_reconcile_generation(receipt,generation,model,key)
 
 def model_profile(model):
-    """Settings that worked best for this model in the examination. A model without a profile works as before."""
-    try:
-        rows=json.loads((Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"model-profiles.json").read_text(encoding="utf-8"))
-        row=rows.get(model) if isinstance(rows,dict) else None
-    except (OSError,ValueError):row=None
-    try:
-        # The examination tries other settings for one task. They end by themselves, also when the examination was interrupted.
-        trial=json.loads((Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"exam-trial.json").read_text(encoding="utf-8"))
-        if trial.get("model")==model and time.time()<trial.get("until",0)<time.time()+900:row=trial
-    except (OSError,ValueError,AttributeError,TypeError):pass
+    """Settings that worked best for this model in the studio, whoever provides it. A model without a profile works as before."""
+    rows=_profile_file("model-profiles.json");row=rows.get(model)
+    if isinstance(row,dict) and row.get("enabled") is False:row=None
+    # The studio tries other settings for one task. They end by themselves, also when it was interrupted.
+    trial=_profile_file("exam-trial.json")
+    if model and trial.get("model")==model and type(trial.get("until")) in (int,float) and time.time()<trial["until"]<time.time()+900:row=trial
     if not isinstance(row,dict):return {}
-    out={}
+    out={k:row[k] for k,allowed in PROFILE_CHOICES.items() if row.get(k) in allowed}
+    out.update({k:row[k] for k,(low,high) in CLICK_LIMITS.items() if type(row.get(k)) is int and low<=row[k]<=high})
     if row.get("effort") in ("none","low","medium","high"):out["effort"]=row["effort"]
     if type(row.get("temperature")) in (int,float) and 0<=row["temperature"]<=1:out["temperature"]=row["temperature"]
     return out
+
+PROFILE_CHOICES=dict(picture=("small","normal","large"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
+PROFILE_STYLES=dict(
+    controls="Way of working: use a listed control with its ref whenever there is one, and coordinates only for places that are no control. When a menu opened, choose directly from the entries that the result lists.",
+    check="Way of working: before the final answer compare every part of the request with the newest picture or result. When one part is missing, do that part instead of answering.",
+    brief="Way of working: choose the one next action at once. Do not look again when the last result already shows what is needed, and give the final answer as soon as the result proves it.")
+_profile_files={}
+_profile_model=""
+
+def _profile_file(name):
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/name
+    try:
+        stamp=path.stat().st_mtime_ns;kept=_profile_files.get(name)
+        if not kept or kept[0]!=stamp:
+            value=json.loads(path.read_text(encoding="utf-8-sig"));kept=(stamp,value if isinstance(value,dict) else {});_profile_files[name]=kept
+        return kept[1]
+    except (OSError,ValueError):return {}
+
+def profile_style(req):
+    """The way of working that suited this model best, as one more sentence of the instructions."""
+    if brain_mode():return ""
+    text=PROFILE_STYLES.get(model_profile(req.get("model")).get("style"));return "\n"+text if text else ""
+
+def profile_detail(req):
+    return 1 if brain_mode() else dict(short=.6,long=1.6).get(model_profile(req.get("model")).get("detail"),1)
+
+def fit_picture(image,req):
+    """The size of the picture that the model gets. Small windows are shown larger only when that suited this model better."""
+    from PIL import Image
+    size=None if brain_mode() else model_profile(req.get("model")).get("picture")
+    if size=="small":image.thumbnail((1024,720))
+    elif size=="large":
+        scale=min(2,1920/image.width,1200/image.height)
+        if scale!=1:image=image.resize((max(1,round(image.width*scale)),max(1,round(image.height*scale))),Image.LANCZOS)
+    else:image.thumbnail((1440,1000))
+    return image
 
 def report_usage(u,emit,req=None):
     # A completed response without usage still counts as an unknown report.
@@ -19332,10 +19392,15 @@ def cloud(req,messages,emit=None):
         body["max_tokens"]=2048
     if provider==3 and req.get("mode")=="task" and (req.get("_primary_agent_execution") is True or req.get("_usage_phase","chat") in ("chat","verification")) and openrouter_low_effort_supported(model):
         body["reasoning"]={"effort":"low","exclude":True}
-    if provider==3 and req.get("mode")=="task" and req.get("_usage_phase","chat") in ("chat","verification") and not brain_mode():
-        profile=model_profile(model)
+    if req.get("mode")=="task" and req.get("_usage_phase","chat") in ("chat","verification") and not brain_mode():
+        global _profile_model
+        _profile_model=model;profile=model_profile(model)
         if "temperature" in profile:body["temperature"]=profile["temperature"]
-        if profile.get("effort")=="none":body["reasoning"]={"enabled":False}
+        if provider!=3:
+            # Each provider has its own name for the same thing. Without a chosen depth nothing is sent.
+            if "effort" in profile and provider in (1,4):body["reasoning_effort"]=profile["effort"]
+            elif "effort" in profile and provider==5:body["thinking"]={"type":"disabled" if profile["effort"]=="none" else "enabled"}
+        elif profile.get("effort")=="none":body["reasoning"]={"enabled":False}
         elif "effort" in profile and "reasoning" in body:
             body["reasoning"]={"effort":profile["effort"],"exclude":True}
             # Longer thinking needs room, otherwise the action itself is cut off.
