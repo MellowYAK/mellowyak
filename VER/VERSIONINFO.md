@@ -2222,3 +2222,14 @@ Source base: alpha.288. File: runtime_yak.py.
 - While a mouse button is held, the pointer now moves with real mouse movements instead of being put from place to place, in every program. Programs that draw or drag follow only these reliably.
 
 Physical verification pending: the whole fixed list, normal and quiet, on this one version.
+
+## Alpha.290 a real movement before every press
+
+Physical result of alpha.289, normal mode: a straight line was drawn in Paint with the second drag, 57.4 s. The first press after the pointer reached the page had no effect in alpha.287 to alpha.289.
+
+Source base: alpha.290. File: runtime_yak.py.
+
+- Before every click, press and drag the pointer now arrives with a real mouse movement, in every program. A program that did not see the pointer arrive could ignore the first press.
+- A click that only marks a tool or an entry is recognised as a change, so it is not reported as "nothing changed".
+
+Physical verification pending: the whole fixed list, normal and quiet, on this one version.

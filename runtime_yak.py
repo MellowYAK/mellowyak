@@ -8395,6 +8395,12 @@ def physical_input(a,req):
         duration=a.get("duration_ms",min(350,max(120,round(distance*.5))))
         move_to(start,duration)
         guard()
+        # A program notices the pointer over a part of it only by a real movement. Without one, the first press may be ignored.
+        send([mouse(1,to=(start[0]+(1 if start[0]+1<rect[2] else -1),start[1])),mouse(1,to=start)])
+        until=time.monotonic()+.1
+        while win32api.GetCursorPos()!=start and time.monotonic()<until:time.sleep(.002)
+        if op=="drag":time.sleep(.05)
+        guard()
         point(x,y)
         if op not in ("move","move_relative","hover") and req.get("_surface_review"):
             req["_surface_review"][0]("mouse","") # The person sees a ring where Yak acts.
@@ -15760,9 +15766,9 @@ def visible_difference(before,now):
         for box in view[0].info.get("covered",()):draw.rectangle(box,fill=0)
     return delta
 
-def screen_differs(before,now):
+def screen_differs(before,now,limit=250):
     """Compared at full size: a list that moves by whole rows looks the same in a small copy. A blinking caret stays below the limit."""
-    return now[1:]!=before[1:] or now[0].size!=before[0].size or sum(visible_difference(before,now).histogram()[25:])>250
+    return now[1:]!=before[1:] or now[0].size!=before[0].size or sum(visible_difference(before,now).histogram()[25:])>limit
 
 def changed_place(before,now):
     """Where a window differs from the earlier picture, in percent of its width and height."""
@@ -15938,7 +15944,7 @@ def effect_watch(name,args,req):
         # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
         known=req.get("_labels_before")
         texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,2400,.8)
-        return dict(call=(name,args),key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
+        return dict(call=(name,args),key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,click=args.get("operation") in ("click","press","invoke","select"),windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
     except Exception:return None
 
 def with_visible_effect(watch,req,result):
@@ -15971,7 +15977,8 @@ def with_visible_effect(watch,req,result):
                             result=json.dumps(data,ensure_ascii=False)
                             if isinstance(req.get("_native_receipt"),dict):req["_native_receipt"].update(menu)
             if not changed:
-                view=instant_view(watch["handle"],watch["rect"],req);changed=screen_differs(watch["before"],view)
+                # A click that only marks a tool or an entry changes little more than a thin frame around it.
+                view=instant_view(watch["handle"],watch["rect"],req);changed=screen_differs(watch["before"],view,60 if watch.get("click") else 250)
             if changed or time.monotonic()>=until:break
             time.sleep(.05)
         if not changed and watch["texts"]:
