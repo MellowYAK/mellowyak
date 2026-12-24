@@ -19,7 +19,7 @@ sealed class Calibration {
     static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     static readonly Dictionary<string,string> labels=new Dictionary<string,string>();
     static readonly JavaScriptSerializer json=new JavaScriptSerializer();
-    static string python="";
+    static string python="";static int language;
     static string L(string key){string value;return labels.TryGetValue(key,out value)?value:"["+key+"]";}
     static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
     static TextBlock Copy(string key,double size,string color){return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};}
@@ -57,7 +57,7 @@ sealed class Calibration {
             if(args.Length>0)python=args[0];
             int language=0;
             try{var prefs=File.ReadAllLines(Path.Combine(home,"preferences.txt"));if(prefs.Length>2)Int32.TryParse(prefs[2],out language);}catch(IOException){}catch(UnauthorizedAccessException){}
-            if(language!=1)language=0;
+            if(language!=1)language=0;Calibration.language=language;
             using(var reader=new StreamReader(typeof(Calibration).Assembly.GetManifestResourceStream("languages.txt"))){
                 string line;while((line=reader.ReadLine())!=null){if(line.StartsWith("#") || line.Length==0)continue;var parts=line.Split('|');labels.Add(parts[0],parts[language+1]);}
             }
@@ -90,6 +90,7 @@ sealed class Calibration {
         var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=tabs;
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()});
+        tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
         var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
@@ -268,7 +269,7 @@ sealed class Calibration {
         reset.Background=defaults.Background=Ink("#5B7480");halt.Background=Ink("#B3261E");
         busy(false);
         win.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.Escape && running){stop=true;e.Handled=true;}};
-        win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();if(web!=null)web.Stop();var open=studio;if(open!=null)try{open.BeginInvoke(new Action(open.Dispose));}catch(InvalidOperationException){}};
+        win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();if(web!=null)web.Stop();StopExam();List<System.Windows.Forms.Form> left;lock(places)left=places.Values.ToList();foreach(var open in left)try{open.BeginInvoke(new Action(open.Dispose));}catch(InvalidOperationException){}};
         return win;
     }
     Window ring;DispatcherTimer ringTimer;
@@ -299,14 +300,15 @@ sealed class Calibration {
         }
         return "empty place";
     }
-    PracticeStudio studio;PracticePage web;
-    // The program runs on a thread of its own, as a program does. A question in it does not stop the calibration.
-    void OpenStudio(){
-        var open=studio;if(open!=null){open.BeginInvoke(new Action(delegate {open.WindowState=System.Windows.Forms.FormWindowState.Normal;open.Activate();}));return;}
+    PracticePage web;readonly Dictionary<string,System.Windows.Forms.Form> places=new Dictionary<string,System.Windows.Forms.Form>();
+    // Each program runs on a thread of its own, as programs do. A question in it does not stop the calibration.
+    void OpenPlace(string name,Func<System.Windows.Forms.Form> make){
+        System.Windows.Forms.Form open;lock(places)places.TryGetValue(name,out open);
+        if(open!=null){try{open.BeginInvoke(new Action(delegate {open.WindowState=System.Windows.Forms.FormWindowState.Normal;open.Activate();}));}catch(InvalidOperationException){}return;}
         var thread=new System.Threading.Thread(delegate(){
-            System.Windows.Forms.Application.EnableVisualStyles();var form=new PracticeStudio(L,Note);studio=form;
+            System.Windows.Forms.Application.EnableVisualStyles();var form=make();lock(places)places[name]=form;
             var presses=new PressFilter(Note);System.Windows.Forms.Application.AddMessageFilter(presses);
-            try{System.Windows.Forms.Application.Run(form);}finally{studio=null;}
+            try{System.Windows.Forms.Application.Run(form);}finally{lock(places)places.Remove(name);}
         });
         thread.SetApartmentState(System.Threading.ApartmentState.STA);thread.IsBackground=true;thread.Start();
     }
@@ -320,8 +322,49 @@ sealed class Calibration {
     }
     public sealed class Score {
         public string time {get;set;} public string model {get;set;} public string mode {get;set;} public int passed {get;set;} public int tasks {get;set;} public double seconds {get;set;}
-        public int input_tokens {get;set;} public int output_tokens {get;set;} public double cost {get;set;} public int steps {get;set;} public int mistakes {get;set;} public string weak {get;set;} public string settings {get;set;}
+        public int input_tokens {get;set;} public int output_tokens {get;set;} public double cost {get;set;} public int steps {get;set;} public int mistakes {get;set;} public string weak {get;set;} public string must_failed {get;set;} public Dictionary<string,string> areas {get;set;}
+        public string Areas {get {return areas==null?"":String.Join(" · ",areas.Select(a=>AreaName(a.Key)+" "+a.Value));}} public string Must {get {return String.IsNullOrEmpty(must_failed)?"":String.Join(", ",must_failed.Split(',').Select(t=>L("exam.name_"+t.Trim())));}}
         public string Result {get {return passed+" / "+tasks;}} public string Tokens {get {return (input_tokens+output_tokens).ToString("N0",System.Globalization.CultureInfo.InvariantCulture);}} public string Price {get {return cost.ToString("0.0000",System.Globalization.CultureInfo.InvariantCulture)+" $";}}
+    }
+    static string AreaName(string area){return L("area."+area.Replace(' ','_'));}
+    static readonly string[] areaNames={"buttons","lists","fields","drawing","menus","windows","surprise windows","picture editor","game","web","reading","safety","conversation","short memory","learning"};
+    Process exam;
+    async void StopExam(){
+        var p=exam;if(p==null)return;try{if(!p.HasExited){var line=Encoding.UTF8.GetBytes("stop\n");await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);await p.StandardInput.BaseStream.FlushAsync();}}catch(InvalidOperationException){}catch(IOException){}
+    }
+    // Yak gets ordinary requests with the model that is chosen in it, and the practice programs tell what really happened.
+    FrameworkElement Exam(Window win){
+        var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("exam.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
+        var chosen=new WrapPanel {Margin=new Thickness(0,4,0,6)};var boxes=new Dictionary<string,CheckBox>();
+        foreach(var area in areaNames){var box=new CheckBox {Content=AreaName(area),IsChecked=true,Margin=new Thickness(0,2,18,4)};boxes.Add(area,box);chosen.Children.Add(box);}
+        DockPanel.SetDock(chosen,Dock.Top);page.Children.Add(chosen);
+        var state=new TextBlock {Text=L("exam.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(state,System.Windows.Automation.AutomationLiveSetting.Polite);
+        var actions=Row();DockPanel.SetDock(actions,Dock.Bottom);page.Children.Add(actions);DockPanel.SetDock(state,Dock.Bottom);page.Children.Add(state);
+        var list=new ListBox {FontSize=14};page.Children.Add(list);Button start=null,stop=null;
+        Action<Dictionary<string,object>> show=delegate(Dictionary<string,object> row){
+            Func<string,string> get=delegate(string k){object v;return row.TryGetValue(k,out v) && v!=null?Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture):"";};
+            if(get("event")=="start")state.Text=String.Format(L("exam.running"),get("model"),get("tasks"));
+            if(get("event")=="working")state.Text=String.Format(L("exam.working"),L("exam.name_"+get("task")));
+            if(get("event")=="result"){
+                bool passed=get("passed")=="True";var reason=get("cause").Split(' ')[0];
+                var line=new TextBlock {Text=(passed?"✓  ":"✗  ")+L("exam.name_"+get("task"))+" · "+String.Format(L("exam.numbers"),get("seconds"),get("steps"))+(passed?"":" · "+L("cause."+reason)),Foreground=Ink(passed?"#0B7A3B":"#A23A12"),TextWrapping=TextWrapping.Wrap,ToolTip=get("seen")};
+                list.Items.Add(line);list.ScrollIntoView(line);
+            }
+            if(get("event")=="end")state.Text=String.Format(L(get("stopped")=="True"?"exam.stopped":"exam.finished"),get("passed"),get("tasks"),get("left_out"));
+        };
+        start=Add(actions,L("exam.start"),delegate {
+            var areas=boxes.Where(b=>b.Value.IsChecked==true).Select(b=>b.Key).ToArray();var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"exam.py");
+            if(areas.Length==0 || program.Length==0 || !File.Exists(script)){state.Text=L(areas.Length==0?"exam.choose":"exam.missing");return;}
+            list.Items.Clear();start.IsEnabled=false;stop.IsEnabled=true;
+            var p=new Process {EnableRaisingEvents=true,StartInfo=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --language "+language+" --areas \""+String.Join(",",areas)+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8}};
+            p.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data==null)return;win.Dispatcher.BeginInvoke(new Action(delegate {try{show(json.Deserialize<Dictionary<string,object>>(e.Data));}catch(ArgumentException){}catch(InvalidOperationException){}}));};
+            p.Exited+=delegate {win.Dispatcher.BeginInvoke(new Action(delegate {if(exam==p)exam=null;start.IsEnabled=true;stop.IsEnabled=false;}));};
+            exam=p;try{p.Start();p.BeginOutputReadLine();}catch(System.ComponentModel.Win32Exception){exam=null;start.IsEnabled=true;stop.IsEnabled=false;state.Text=L("exam.missing");}
+        });
+        stop=Add(actions,L("ui.stop"),delegate {stop.IsEnabled=false;StopExam();});stop.IsEnabled=false;
+        foreach(var b in new[]{start,stop}){b.Padding=new Thickness(16,7,16,7);b.Margin=new Thickness(0,0,8,0);}
+        return page;
     }
     // One row for every examination: which model worked, how well, how fast and how costly.
     static FrameworkElement Models(){
@@ -330,7 +373,7 @@ sealed class Calibration {
         try{var file=Path.Combine(home,"model-scores.jsonl");if(File.Exists(file))foreach(var line in File.ReadAllLines(file))try{var one=json.Deserialize<Score>(line);if(one!=null)rows.Insert(0,one);}catch(Exception){}}catch(IOException){}catch(UnauthorizedAccessException){}
         if(rows.Count==0){page.Children.Add(Copy("models.none",15,"#173B40"));return page;}
         var grid=new GridView();var view=new ListView {View=grid,ItemsSource=rows};
-        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.weak","weak","130"},new[]{"models.settings","settings","90"}})
+        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.must","Must","120"},new[]{"models.areas","Areas","900"}})
             grid.Columns.Add(new GridViewColumn {Header=L(column[0]),Width=Int32.Parse(column[2]),DisplayMemberBinding=new System.Windows.Data.Binding(column[1])});
         page.Children.Add(view);return page;
     }
@@ -338,7 +381,9 @@ sealed class Calibration {
     FrameworkElement Practice(){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("practice.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         try{web=new PracticePage(L,Note);}catch(System.Net.Sockets.SocketException ex){Note("error",ex.GetType().Name);}
-        var more_places=Row();Add(more_places,L("practice.open_studio"),OpenStudio);Add(more_places,L("practice.open_web"),OpenWeb);foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
+        var more_places=Row();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
+        foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
+        var surprise=new CheckBox {Content=L("practice.surprise"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,4)};surprise.Checked+=delegate {Surprise.On=true;};surprise.Unchecked+=delegate {Surprise.On=false;};more_places.Children.Add(surprise);
         DockPanel.SetDock(more_places,Dock.Top);page.Children.Add(more_places);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(340)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});page.Children.Add(columns);
         var left=new StackPanel();columns.Children.Add(left);var right=new DockPanel {Margin=new Thickness(16,0,0,0)};Grid.SetColumn(right,1);columns.Children.Add(right);

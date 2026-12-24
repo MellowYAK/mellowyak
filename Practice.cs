@@ -19,6 +19,7 @@ sealed class PracticeStudio : Forms.Form {
         this.text=text;this.note=note;Text=text("studio.title");ClientSize=new Size(900,560);StartPosition=Forms.FormStartPosition.CenterScreen;MinimumSize=new Size(560,360);
         sheet.Dock=Forms.DockStyle.Fill;sheet.BackColor=Color.FromArgb(200,204,208);sheet.Paint+=Draw;sheet.Resize+=delegate {sheet.Invalidate();};
         state.Dock=Forms.DockStyle.Bottom;Controls.Add(sheet);Controls.Add(state);
+        tracks.Add(text("studio.mono"));changed=true;Surprise.Watch(this,text,note); // As after a recovery: one track that was never saved.
         var menu=new Forms.MainMenu();
         var fileMenu=Top(menu,"studio.file");
         Item(fileMenu,"studio.new",Forms.Shortcut.CtrlN,delegate {if(MayLeave()){Keep();tracks.Clear();changed=false;file="";}});

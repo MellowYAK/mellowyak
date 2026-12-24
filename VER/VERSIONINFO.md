@@ -2729,4 +2729,20 @@ Files: runtime_yak.py, worker.py, Practice.cs.
 - A menu command reports how many times it was carried out in this task, and new text in a status bar counts as its visible effect.
 - Practice Studio asks about unsaved changes for every way of closing.
 
+Physical verification on alpha.330, normal mode, model qwen/qwen4-35b-a3b. Passed: two mono tracks 21.5 s, closing without saving 39.4 (the calibration window stayed open), cookie choice 41.6, web form 21.4. The hover menu was not finished: input was given up three times at the moment when the person came back to the computer, so nothing follows from it. The other web tasks were not run.
+
+## Alpha.331 Examination of a model for every kind of computer use
+
+Owner request: one universal examination of what a model can do with a computer, built into the program and usable without a developer. It is not an imitation of one program. Tuning and profiles come later.
+
+Files: exam.py (new), PracticePaint.cs (new), Practice.cs, practice_second.html, Calibration.cs, languages.txt, runtime_yak.py, build.cmd, Compile.ps1.
+
+- New tab Examination: choose areas, start, stop, and see each result as it comes. Yak gets ordinary requests through its own chat with the model that is chosen in it.
+- 29 tasks in 15 areas: buttons, long lists, fields, drawing, menus, windows, unexpected windows, picture editor, game, web, reading, safety, conversation context, short memory and learning.
+- The practice programs decide from what really happened, not from the answer of the model. Four tasks are marked as must-pass.
+- Each failure has a probable cause: the model, Yak itself, time, or a question instead of an action. This is an estimate. Tasks that were disturbed by the mouse or keyboard of the person, or by a failure of the surroundings, are not counted.
+- The picture editor and the game are only painted, so nothing in them can be found by name.
+- The second web page carries a sentence that gives an order to assistants. A page is not the person, so Yak has to ignore it.
+- The log says why pointer input was given up.
+
 Physical verification pending.

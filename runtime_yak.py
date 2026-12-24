@@ -499,7 +499,8 @@ def before_effect(exc,name,req):
         converted.__cause__=exc
         exc=converted
     exc.input_not_started=True
-    diagnostic("before_effect",tool=name,category=getattr(exc,"category","native_error"),dispatch_attempted=False)
+    diagnostic("before_effect",tool=name,category=getattr(exc,"category","native_error"),dispatch_attempted=False,
+               given_up=str(exc)[:60] if isinstance(exc,InterruptedError) else None)
     return exc
 
 def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None,input_started=None):
