@@ -1154,7 +1154,7 @@ Physical results of alpha.287, all eight requests completed. Normal mode: a fold
 
 ## Alpha.288 one fixed list of checks for every version
 
-First run of the fixed list on alpha.287 in the normal mode, typed by the test operator, every result checked separately on the screen or the disk: 34 of 37 steps that were reached were right. Closing a minimized window took 23.5 s. A web form was filled in and saved correctly, but the task ended as blocked. No line was drawn in Paint, and the task ended after two rejected calls. In a list of about 5000 rows every look took 20 s and scrolling had no effect.
+First run of the fixed list on alpha.287 in the normal mode, typed by the test operator, every result checked separately on the screen or the disk: 37 of 40 steps that were reached were right. Closing a minimized window took 23.5 s. A web form was filled in and saved correctly, but the task ended as blocked. No line was drawn in Paint, and the task ended after two rejected calls. In a list of about 5000 rows every look took 20 s and scrolling had no effect.
 
 Source base: alpha.287. File: runtime_yak.py.
 
@@ -1163,3 +1163,13 @@ Source base: alpha.287. File: runtime_yak.py.
 - A pointer action that is refused before it is sent now names the field that is missing or wrong. A too long duration is shortened, and a place given twice for a drag is accepted.
 
 Physical verification pending.
+
+## Alpha.289 real mouse movements while dragging
+
+Physical result of alpha.288, normal mode: a straight line was drawn in Paint only with the third drag, 87.6 s; the first two drags had no effect, as in alpha.287. The rest of the fixed list was not run on this version.
+
+Source base: alpha.288. File: runtime_yak.py.
+
+- While a mouse button is held, the pointer now moves with real mouse movements instead of being put from place to place, in every program. Programs that draw or drag follow only these reliably.
+
+Physical verification pending: the whole fixed list, normal and quiet, on this one version.

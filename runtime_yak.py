@@ -7344,7 +7344,12 @@ def native_input_executor():
         if accepted!=len(events):
             release_owned_input()
             raise OSError("Input partially delivered; application effect unknown")
-    def mouse(flag,data=0):
+    def mouse(flag,data=0,to=None):
+        if to:
+            # A real movement to one exact point of the whole desktop, as a mouse makes it.
+            left,top,width,height=(u.GetSystemMetrics(i) for i in (76,77,78,79))
+            x,y=(-(-(p*65536)//size) for p,size in ((to[0]-left,width),(to[1]-top,height)))
+            return Input(0,Payload(mouse=Mouse(x,y,0,0xC001,0,0x59414B)))
         return Input(0,Payload(mouse=Mouse(0,0,data,flag,0,0x59414B)))
     def key(v,up=False,unicode=False):
         extended=not unicode and v in (33,34,35,36,37,38,39,40,45,46,91,92,111,144)
@@ -8283,8 +8288,13 @@ def physical_input(a,req):
             eased=fraction*fraction*(3-2*fraction)
             pos=tuple(round(x+(y-x)*eased) for x,y in zip(origin,destination))
             if pos!=cursor:
-                if drag_button is not None:point(pos[0]-rect[0],pos[1]-rect[1])
-                native_invocation("mouse",win32api.SetCursorPos,pos)
+                if drag_button is not None:
+                    point(pos[0]-rect[0],pos[1]-rect[1])
+                    # Many programs that draw or drag follow only real movements while the button is down, not a pointer that was put somewhere.
+                    send([mouse(1,to=pos)])
+                    until=time.monotonic()+.05
+                    while win32api.GetCursorPos()!=pos and time.monotonic()<until:time.sleep(.001)
+                if win32api.GetCursorPos()!=pos:native_invocation("mouse",win32api.SetCursorPos,pos)
                 actual=win32api.GetCursorPos()
                 if actual!=pos:raise InterruptedError("Cursor position changed or clipped")
                 cursor=actual
