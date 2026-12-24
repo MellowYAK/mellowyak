@@ -1196,3 +1196,15 @@ Source base: alpha.290. File: runtime_yak.py.
 - After a single field was filled in, the result names the other fields of the window and asks to fill in all wanted ones together. A form had taken 47.2 s, one field after the other.
 
 Physical verification pending: the whole fixed list, normal and quiet, on this one version.
+
+## Alpha.292 questions inside the window that is being closed
+
+Physical results of alpha.291, normal mode, checked separately on the screen or the disk: the file was renamed to gamma.txt and dragged into the folder; the form was filled in and saved in 20.6 s (47.2 s in alpha.290). Closing Paint without saving failed: the question about unsaved work was shown inside the window itself, Yak did not see it and sent a second close request. The likely effect is that this took the question back; the task ended as blocked.
+
+Source base: alpha.291. Files: runtime_yak.py, worker.py.
+
+- A window that stays open after a close request is looked at before anything else is sent, in every program, also after the fast command without a model.
+- The same window is not asked to close a second time before it was looked at.
+- A text field that shows parts of its own on top, such as the path in the address bar of a file window, gets the focus first. Before, writing into it was refused three times and entering a folder took 70.1 s.
+
+Physical verification pending: the whole fixed list, normal and quiet, on this one version.

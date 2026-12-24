@@ -2760,6 +2760,14 @@ def question_in_front(req,handle):
     rt.diagnostic("closing_question_read",selected=True)
     return found["next_observation"]["arguments"]["target"]
 
+def closing_look(req,handle):
+    """The window that was asked to close and stayed: one look at it, because it can show its question inside itself."""
+    try:target=rt.bind_observation_window(window_identity(handle),req)
+    except (DesktopUnavailable,KeyError,TypeError,ValueError):return None
+    rt.diagnostic("closing_window_looked_at",selected=True)
+    if req.get("directVisualProfile") is True or rt.visual_context_enabled(req):return {"name":"yak.surface_observe"},dict(target=target)
+    return {"name":"yak.control_list"},dict(target=target,limit=20)
+
 def closing_question(req,handle,receipt):
     """A message that the program shows because it was asked to close, as a target that can be read at once."""
     evidence=((req.get("_exit_windows") or {}).get(handle,{}).get("recovery_evidence") or (req.get("_post_close_evidence") or {}).get(handle)
@@ -3587,6 +3595,13 @@ def observation_recovery(name,args,req,error):
     if category in ("invalid_fields","value_out_of_range"):
         return dict(status=category,dispatch_attempted=False,
             instruction="Nothing was changed. refs and values must have the same length and order, without repeated refs. A CheckBox takes on or off, a RadioButton only on, a Slider or Spinner a number inside its range.")
+    if category=="close_already_sent":
+        target=None
+        try:target=rt.bind_observation_window(window_identity(args["handle"]),req)
+        except (DesktopUnavailable,KeyError,TypeError,ValueError):pass
+        return dict(status=category,dispatch_attempted=False,
+            next_observation=dict(name="yak.surface_observe",arguments={"target":target}) if target else dict(name="yak.list_windows",arguments={}),
+            instruction="This window was already asked to close and stayed open. Closing it once more can take back the question it now shows, so nothing was sent. Look at the window first. If it asks about unsaved work and the person's request already says what to do with it, choose exactly that.")
     if category=="window_access_denied":
         return dict(status=category,dispatch_attempted=False,
             instruction="Windows does not allow Yak to control this program because it runs with higher privileges. Nothing was closed. Do not try input or a forced stop; tell the user that Yak can control it when Yak is started as administrator.")
@@ -4032,6 +4047,12 @@ def run_tools(req,choice):
     closing=req.pop("_closing_window",None)
     question=question_in_front(req,closing) if choice is None and closing else None
     if question:choice={"name":"yak.control_list"};forced=dict(target=question,limit=20)
+    elif choice is None and closing:
+        # The window stayed without a message window of its own. The question can be inside the window, so look before anything else is sent.
+        look=closing_look(req,closing)
+        if look:
+            choice,forced=look
+            req.setdefault("_steps_done",[]).append(dict(action="window_close",note="The close request was already sent to this window and it stayed open."))
     if choice is None:
         try:
             interface=rt.known_interface(req)
@@ -4841,7 +4862,7 @@ def run_tools(req,choice):
                     else:
                         emit("blocked",rt.tr("agent.unverified"),reason="recovery_required",outcome=blocked)
                     return
-                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","use_window_close","window_blocked_by_dialog","window_access_denied","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
+                recovery=observation_recovery(name,call["arguments"],req,exc) if exc.category in ("launch_already_attempted","close_already_sent","use_window_close","window_blocked_by_dialog","window_access_denied","new_window_unavailable_existing_instance","window_close_ineffective","process_close_ineffective","observation_changed","control_scope_hidden","stale_control","stale_control_target") else None
                 recovery=recovery or dict(status=exc.category,dispatch_attempted=False,
                     instruction=("Inspect the unresolved operation using authorized read-only observations or request the supported review."
                         if exc.category=="unresolved_effect" else
@@ -4868,6 +4889,9 @@ def run_tools(req,choice):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)
+                if exc.category=="close_already_sent":
+                    # Nothing was sent. After a look the same close is possible.
+                    seen.discard(fingerprint);seen.discard(repeat_fingerprint)
                 if exc.category=="window_blocked_by_dialog":
                     # Nothing was dispatched, so the same close is allowed after the dialog is handled.
                     blocked_closes=req["_blocked_closes"]=req.get("_blocked_closes",0)+1
@@ -5314,6 +5338,8 @@ def run_tools(req,choice):
             req["_last_successful_tool"]=name
         binding=observation_binding(req,name,call["arguments"],result) if not failed else None
         if binding:obs["binding"]=binding
+        if binding and not failed and name in ("yak.surface_observe","yak.surface_visual_observe","yak.control_list"):
+            (req.get("_close_sent") or {}).pop(binding[0],None)
         if binding and observational and not failed:
             resolve_pending_control_effect(req,name,result,binding,index+1)
         if not observational and not automatic_check and name in desktop_effects:
@@ -5675,6 +5701,8 @@ def run_tools(req,choice):
                     not (receipt.get("outcome")=="window_close_unverified" and receipt.get("verification")=="hidden")):
                     question=closing_question(req,a["handle"],receipt)
                     check=("yak.control_list",dict(target=question,limit=20)) if question else None
+                    look=closing_look(req,a["handle"]) if not question and receipt.get("verification")=="visible" else None
+                    if look:check=(look[0]["name"],look[1])
                 else:
                     check=("yak.window_status",{"handle":a["handle"]})
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("status")=="menu_command_sent" and req["_native_receipt"].get("observation_target"):

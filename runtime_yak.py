@@ -3528,7 +3528,7 @@ def support_zip(conv,path):
     technical.update("observation_id image_count image_width image_height control_count".split())
     flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
     allowed.update("verification_consumed verification_structure_invalid verification_target_mismatch".split())
-    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close window_blocked_by_dialog window_access_denied launch_already_attempted unexpected_window_disappearance".split())
+    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close close_already_sent window_blocked_by_dialog window_access_denied launch_already_attempted unexpected_window_disappearance".split())
     technical.update("action_observation_id".split())
     technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
@@ -4182,6 +4182,27 @@ def refresh_control_execution_frame(args,req):
     return updated
 
 
+def uncover_field(item,binding,args,frame,req):
+    """A text field can show parts of its own on top until it has the focus, like the path in the address bar of a file window. Give it the focus and look again."""
+    if args.get("operation") not in ("fill","replace","append","set"):return False
+    el=item.element_info.element
+    if el.CurrentControlType!=50004:return False # Edit
+    try:
+        from pywinauto import Desktop
+        rect=item.rectangle();point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+        if Desktop(backend="uia").from_point(*point).element_info.element.CurrentProcessId!=el.CurrentProcessId:return False
+        el.SetFocus();until=time.monotonic()+1;clear=False
+        while not clear and time.monotonic()<until:
+            check_cancellation();time.sleep(.1)
+            clear=item.rectangle()==rect and point_hits_control(el,point)
+        # The focus moved because of this step itself, so the frame stays valid.
+        if clear and isinstance(frame,dict) and frame.get("focus"):frame["focus"]=observe_focus(binding,req)
+        diagnostic("field_uncovered",verified=clear)
+        return clear
+    except InterruptedError:raise
+    except Exception as exc:
+        diagnostic("field_not_uncovered",type=type(exc).__name__);return False
+
 def prepare_control_operation(args,req):
     """Preflight. The window of an authorized control is brought forward when another one covers it; every check below still applies afterwards."""
     import __main__ as host,win32gui
@@ -4252,7 +4273,7 @@ def prepare_control_operation(args,req):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
-        if not point_hits_control(el,point):
+        if not point_hits_control(el,point) and not uncover_field(item,binding,args,frame,req):
             try:
                 above=Desktop(backend="uia").from_point(*point).element_info.element
                 cover=dict(cover_type=above.CurrentControlType,same_process=above.CurrentProcessId==el.CurrentProcessId,own=above.CurrentProcessId==req.get("host"))
@@ -9948,6 +9969,9 @@ def system_action(key,a,req=None):
                 exc=NativeActionRejected("window_blocked_by_dialog")
                 exc.reference_binding=popup[4]
                 raise exc
+        if ((req or {}).get("_close_sent") or {}).get(h)==binding:
+            # A second request can take back the question that the first one brought up. Look first.
+            raise NativeActionRejected("close_already_sent")
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         record=((req or {}).get("_exit_windows") or {}).get(h)
         retained="ineffective" in (record or {})
@@ -9957,6 +9981,7 @@ def system_action(key,a,req=None):
             # Windows does not let an ordinary program control a more privileged window.
             req["_closed_window_bindings"].pop(h,None)
             raise NativeActionRejected("window_access_denied")
+        if req is not None:req.setdefault("_close_sent",{})[h]=binding
         for _ in range(20):
             check_cancellation()
             if not win32gui.IsWindow(h):
