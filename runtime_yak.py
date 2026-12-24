@@ -805,8 +805,9 @@ def find_shown(uia,handle,wanted,cache):
         found+=rows(uia.ElementFromHandle(h).FindAllBuildCache(3 if h in above else 7,wanted,cache))
     return found[:300]
 
-def visible_labels(handle,limit=1200,seconds=1.5):
-    """What the person sees now in a window and the messages over it: texts and names of buttons, never field contents. Messages come first."""
+def visible_labels(handle,limit=1200,seconds=1.5,content=False):
+    """What the person sees now in a window and the messages over it: texts and names of buttons, never field contents. Messages come first.
+    With content also the entries of lists, trees, tables and drawn parts, to see what an action added or removed."""
     import threading,win32gui
     windows=[handle]
     def owned(hwnd,_):
@@ -823,6 +824,7 @@ def visible_labels(handle,limit=1200,seconds=1.5):
             from pywinauto.uia_defines import IUIA
             api=IUIA();uia=api.iuia
             kinds={50000:"button",50002:"checkbox",50013:"choice",50005:"link",50020:"text"}
+            if content:kinds.update({50007:"item",50024:"item",50029:"item",50025:"item",50019:"item"})
             cache=uia.CreateCacheRequest()
             for prop in (30003,30005):cache.AddProperty(prop)
             wanted=None
@@ -830,7 +832,7 @@ def visible_labels(handle,limit=1200,seconds=1.5):
                 one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
             wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
             for hwnd in windows[:4]:
-                for row in find_shown(uia,hwnd,wanted,cache)[:120]:
+                for row in find_shown(uia,hwnd,wanted,cache)[:240 if content else 120]:
                     name=" ".join(str(row.CachedName or "").split())[:80]
                     if name:found.append((hwnd!=handle,kinds.get(row.CachedControlType,"text"),name))
         except Exception as exc:diagnostic("visible_labels_failed",type=type(exc).__name__)
@@ -838,7 +840,7 @@ def visible_labels(handle,limit=1200,seconds=1.5):
     started=time.monotonic()
     worker=threading.Thread(target=read,daemon=True);worker.start();worker.join(seconds)
     lines=[];size=0
-    for over,kind,name in sorted(dict.fromkeys(list(found)),key=lambda r:(not r[0],["button","checkbox","choice","text","link"].index(r[1]) if not r[0] else 0)):
+    for over,kind,name in sorted(dict.fromkeys(list(found)),key=lambda r:(not r[0],["button","checkbox","choice","text","item","link"].index(r[1]) if not r[0] else 0)):
         line=("message: " if over else "")+(name if kind=="text" else kind+" "+name)
         if private_text(name):continue
         if size+len(line)>limit:break
@@ -4500,7 +4502,16 @@ def prepare_control_operation(args,req):
         raise NativeExecutionError("frame_changed","input_prepare")
     bounds=row.get("bounds_screen")
     if bounds and list(bounds)!=[rect.left,rect.top,rect.right,rect.bottom]:
-        raise NativeExecutionError("frame_changed","input_prepare")
+        # A pane or menu that was still sliding open when it was read has the same item at another place now. Its identity was checked above;
+        # wait until it rests and use the place where it is. The click below still has to hit exactly this item.
+        until=time.monotonic()+1.2;last=None;place=[rect.left,rect.top,rect.right,rect.bottom]
+        while place!=last:
+            if time.monotonic()>=until:raise NativeExecutionError("frame_changed","input_prepare")
+            check_cancellation();time.sleep(.08);last=place;rect=item.rectangle();place=[rect.left,rect.top,rect.right,rect.bottom]
+        if rect.right<=rect.left or rect.bottom<=rect.top or el.CurrentIsOffscreen or abs((bounds[2]-bounds[0])-(rect.right-rect.left))>40 or abs((bounds[3]-bounds[1])-(rect.bottom-rect.top))>12:
+            raise NativeExecutionError("frame_changed","input_prepare")
+        row["bounds_screen"]=place
+        diagnostic("control_moved",settled=True)
     if physical_preferred(req) or args.get("operation") not in row.get("actions",[]):
         if desktop_mode(req)==1:raise NativeActionRejected("physical_fallback_unavailable")
         from pywinauto import Desktop
@@ -16529,7 +16540,7 @@ def note_labels_before(name,args,req):
     if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("text","scroll","scroll_horizontal","move","hover") or req.get("_is_instant"):return
     record=(req.get("_observed_windows") or {}).get(args.get("target")) if isinstance(args.get("target"),str) else None
     if record and record.get("binding"):
-        try:req["_labels_before"]=(record["binding"][0],visible_labels(record["binding"][0],2400,.8))
+        try:req["_labels_before"]=(record["binding"][0],visible_labels(record["binding"][0],3600,.8,True))
         except Exception:req.pop("_labels_before",None)
 
 def visible_difference(before,now):
@@ -16633,14 +16644,14 @@ def enter_in_field(item,binding,req):
     except Exception:field=0
     # Only a field that is a window of its own inside the observed window can take a key this way.
     if not field or field==binding[0] or not win32gui.IsChild(binding[0],field) or not win32gui.IsWindowEnabled(binding[0]):raise NativeActionRejected("operation_unavailable")
-    before=program_windows(binding[0]);labels=set(visible_labels(binding[0],6000,.8) or []);title=win32gui.GetWindowText(binding[0])
+    before=program_windows(binding[0]);labels=set(visible_labels(binding[0],6000,.8,True) or []);title=win32gui.GetWindowText(binding[0])
     native_invocation("accessibility",win32gui.PostMessage,field,0x100,13,0x1C0001)
     win32gui.PostMessage(field,0x101,13,0xC01C0001-0x100000000)
     until=time.monotonic()+2;changed={}
     while time.monotonic()<until and not changed:
         check_cancellation();time.sleep(.1)
         if not win32gui.IsWindow(binding[0]):changed=dict(window_closed=True);break
-        now=win32gui.GetWindowText(binding[0]);texts=[x for x in visible_labels(binding[0],6000,.8) or [] if x not in labels][:12]
+        now=win32gui.GetWindowText(binding[0]);texts=[x for x in visible_labels(binding[0],6000,.8,True) or [] if x not in labels][:12]
         opened=[win32gui.GetWindowText(w).strip()[:120] for w in program_windows(binding[0])-before]
         if now!=title:changed["window_title_now"]=now[:200]
         if texts:changed["texts_appeared"]=texts
@@ -16670,7 +16681,7 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
     if done.get(key)=="done":
         done[key]="asked_again";diagnostic("menu_command_guard")
         raise NativeActionRejected("menu_command_already_done")
-    before=program_windows(hwnd);menus=standard_menu_texts(hwnd);labels=set(visible_labels(hwnd,6000,.8) or [])
+    before=program_windows(hwnd);menus=standard_menu_texts(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or [])
     done[key]="done"
     native_invocation("accessibility",win32gui.PostMessage,hwnd,0x111,fits[0]["command"],0)
     until=time.monotonic()+1.5;opened=set()
@@ -16684,8 +16695,8 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
         until=time.monotonic()+1
         while True:
             check_cancellation()
-            entries=sorted(standard_menu_texts(hwnd)-menus)[:6];texts=[x for x in visible_labels(hwnd,6000,.8) or [] if x not in labels][:12]
-            if entries or texts or time.monotonic()>=until:break
+            entries=sorted(standard_menu_texts(hwnd)-menus)[:6];texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels][:12]
+            if texts or entries and time.monotonic()>=until-.5 or time.monotonic()>=until:break
             time.sleep(.1)
         if entries:appeared["menu_entries_changed"]=entries
         if texts:appeared["texts_appeared"]=texts
@@ -16767,7 +16778,7 @@ def effect_watch(name,args,req):
         rect=list(win32gui.GetWindowRect(handle))
         # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
         known=req.get("_labels_before")
-        texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,2400,.8)
+        texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,3600,.8,True)
         return dict(call=(name,args),key=key,state=state,command=command,handle=handle,rect=rect,texts=texts,click=args.get("operation") in ("click","press","invoke","select"),windows=program_windows(handle),pointed=name=="yak.surface_input" and args.get("operation") in ("click","press","keys"),before=instant_view(handle,rect,req))
     except Exception:return None
 
@@ -16806,7 +16817,7 @@ def with_visible_effect(watch,req,result):
             if changed or time.monotonic()>=until:break
             time.sleep(.05)
         if not changed and watch["texts"]:
-            now=visible_labels(watch["handle"],2400,.8);changed=bool(now) and now!=watch["texts"]
+            now=visible_labels(watch["handle"],3600,.8,True);changed=bool(now) and now!=watch["texts"]
         counts=req.setdefault("_no_effect",{})
         # The tool may have read a change, such as another status text, that is too small for the picture.
         try:changed=changed or json.loads(result).get("changed") is True
@@ -16854,7 +16865,7 @@ def with_label_change(name,args,req,result):
         handle,before=req["_labels_before"]
         if not record or record["binding"][0]!=handle or not before:return result
         req.pop("_labels_before")
-        after=visible_labels(handle,2400,.8)
+        after=visible_labels(handle,3600,.8,True)
         if not after:return result
         # A new heading or state text says more about the result than another button, so the texts come first.
         kind=lambda x:x.startswith(("button ","checkbox ","choice ","link "))

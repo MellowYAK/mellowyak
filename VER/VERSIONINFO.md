@@ -2488,3 +2488,15 @@ Files: runtime_yak.py, worker.py.
 - The look at a window may read up to 60 controls, so quiet mode receives them with usable references.
 
 Physical verification pending.
+
+## Alpha.311 Items that are still moving, and room for the whole list
+
+Evidence from the check of alpha.310: the first look is used now and the first press follows it directly. Two causes for extra questions remained. A chosen entry of a pane that was still sliding open was refused, because it had moved by a few pixels since it was read. Of 40 controls in a look only 17 reached the model, because places on the screen filled the room.
+
+Files: runtime_yak.py, worker.py.
+
+- An item that moved is used when it rests, if it is the same item with the same size. A click still has to hit exactly this item.
+- What an action changed now includes new and removed entries of lists, trees, tables and drawn parts. A track that was added in an audio program was not named before, and the model searched for proof for 50 s.
+- In quiet mode the model receives no places on the screen, since nothing is clicked there by its place. The whole list fits instead.
+
+Physical verification pending.

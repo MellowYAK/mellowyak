@@ -3575,6 +3575,11 @@ def compact_observations(req,observations,reserved=0):
                 field="controls" if obs["tool"]=="yak.surface_observe" else "items"
                 entries=data.get(field,[])
                 # Shorter rows first, fewer rows last: an entry that is left out has to be asked for again.
+                if field=="controls" and rt.quiet_mode(req):
+                    # Nothing is clicked by its place in this mode, so places only take room.
+                    for spare in ("capture","cursor","display_topology","masked_regions","owned_overlays","dpi","rect","window_rect","input_owner_pid","started_us","vision_profiles","owner_handles","focus"):data.pop(spare,None)
+                    for entry in entries:
+                        for extra in ("bounds_normalized","bounds_image","bounds_screen"):entry.pop(extra,None)
                 for spare in (("bounds_image","bounds_screen"),("automationId","parent")):
                     if len(json.dumps(data,ensure_ascii=False))<=size:break
                     for entry in entries:
