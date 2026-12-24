@@ -2899,4 +2899,15 @@ Files: Wizard.cs, Calibration.cs, exam.py, studio.py, models.py, languages.txt.
 
 Results on alpha.340, normal mode, qwen/qwen4-35b-a3b: passed row (14 s), react (the lamp was pressed 32 ms after it turned green, at the second try of the game; 23 s in all), see_gauge (21 s) and see_point (60 s; the right figure was pressed, but the closing words of Yak were confused and did not say so).
 
-Next action: second look by the reviewer, speed search with a model of this computer, full run with tuning, comparison of models. Physical verification pending.
+Next action: second look by the reviewer, speed search with a model of this computer, full run with tuning, comparison of models. Physical verification on alpha.341: see the results under Alpha.342.
+
+## Alpha.342 The guide stays readable for screen readers
+
+Files: Wizard.cs, PracticeVision.cs.
+
+- In the simple view the guide could not be found by screen readers and by Yak itself, because its tab was hidden. The tab stays visible now.
+- The practice picture shows where it was pressed, as most programs do.
+
+Results on alpha.341: the search for the quickest settings of a model on this computer ran to its end (qwen3.5:4b on the graphics card, 6 settings tried, both control questions right each time): a step takes 3.4 s, before 3.5 s, so the ordinary settings were already nearly the best.
+
+Next action: full run with tuning, comparison of models. Physical verification pending.

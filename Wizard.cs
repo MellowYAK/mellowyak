@@ -21,9 +21,10 @@ sealed partial class Calibration {
         top.Children.Add(Words(L("clicks.title"),20,"#086B67",true));
         var all=new DockPanel();all.Children.Add(strip);all.Children.Add(top);all.Children.Add(tabs);tabs.Loaded+=delegate {if(simple)Simple(true);};return all;
     }
+    // The guide keeps its tab, because screen readers and Yak itself find the content of a page below its tab.
     // The simple view is the guide alone. The other pages are for people who want to see and change the details.
     void Simple(bool on){
-        simple=on;toolsButton.Content=L(on?"wizard.advanced":"wizard.simple");foreach(TabItem page in pages.Items)page.Visibility=on?Visibility.Collapsed:Visibility.Visible;if(on)pages.SelectedItem=wizardTab;
+        simple=on;toolsButton.Content=L(on?"wizard.advanced":"wizard.simple");foreach(TabItem page in pages.Items)page.Visibility=on && page!=wizardTab?Visibility.Collapsed:Visibility.Visible;if(on)pages.SelectedItem=wizardTab;
     }
     // Every long piece of work goes through here: the strip appears, and afterwards the person is back on the page where it was started.
     Action<Dictionary<string,object>> Watched(string arguments,Action<Dictionary<string,object>> show,ref Action ended){

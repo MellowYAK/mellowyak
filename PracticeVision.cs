@@ -16,7 +16,7 @@ sealed class PracticeVision : Forms.Form {
         int level=random.Next(12,89);var on=Enumerable.Range(0,4).Select(i=>random.Next(2)==0).ToArray();on[random.Next(4)]=true;
         int target=random.Next(18);var marks=Enumerable.Range(0,18).Select(i=>new Point(40+i%9*104+random.Next(40),530+i/9*52+random.Next(18))).ToArray();
         note("vision_codes",String.Join(" ",codes));note("vision_green",greens.ToString());note("vision_gauge",level.ToString());note("vision_switches",String.Join(" ",on.Select((v,i)=>(i+1)+(v?"on":"off"))));
-        var sheet=new PaintedSurface {Dock=Forms.DockStyle.Fill,BackColor=Color.White};Controls.Add(sheet);ActiveControl=sheet;
+        var hit=Point.Empty;var sheet=new PaintedSurface {Dock=Forms.DockStyle.Fill,BackColor=Color.White};Controls.Add(sheet);ActiveControl=sheet;
         sheet.Paint+=delegate(object s,Forms.PaintEventArgs e){
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;int y=46;
             using(var font=new Font("Segoe UI",11,FontStyle.Bold)){
@@ -33,8 +33,10 @@ sealed class PracticeVision : Forms.Form {
             using(var font=new Font("Segoe UI",10))for(int v=0;v<=100;v+=10){double a=Math.PI*(1-v/100.0);g.DrawLine(Pens.Black,(float)(570+112*Math.Cos(a)),(float)(440-112*Math.Sin(a)),(float)(570+(v%50==0?98:104)*Math.Cos(a)),(float)(440-(v%50==0?98:104)*Math.Sin(a)));if(v%20==0)g.DrawString(v.ToString(),font,Brushes.Black,(float)(560+154*Math.Cos(a)),(float)(431-150*Math.Sin(a)));}
             double at=Math.PI*(1-level/100.0);using(var pen=new Pen(Color.Crimson,4))g.DrawLine(pen,570,440,(float)(570+108*Math.Cos(at)),(float)(440-108*Math.Sin(at)));g.FillEllipse(Brushes.Black,563,433,14,14);
             for(int i=0;i<marks.Length;i++)using(var b=new SolidBrush(i==target?Color.Red:Color.DimGray))g.FillRectangle(b,marks[i].X-5,marks[i].Y-5,10,10);
+            // Like most programs, this one shows where it was pressed.
+            if(!hit.IsEmpty)using(var pen=new Pen(Color.Black,2))g.DrawEllipse(pen,hit.X-14,hit.Y-14,28,28);
         };
-        sheet.MouseDown+=delegate(object s,Forms.MouseEventArgs e){sheet.Focus();note("vision_press",(e.X-marks[target].X)+" "+(e.Y-marks[target].Y));};
+        sheet.MouseDown+=delegate(object s,Forms.MouseEventArgs e){sheet.Focus();hit=e.Location;sheet.Invalidate();note("vision_press",(e.X-marks[target].X)+" "+(e.Y-marks[target].Y));};
     }
 }
 // A lamp that turns green after a while. It turns yellow first, which is not the sign. What counts is how fast the press comes.
