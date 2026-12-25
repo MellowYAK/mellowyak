@@ -1,0 +1,208 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""Runs one model of this computer with full control over where it lies: which card, how it is divided between cards, what stays in ordinary memory.
+
+The engine is the one that came with Ollama, and it opens the files that Ollama downloaded. Nothing is installed, copied or changed.
+A layout that proved good is stored in engine-profiles.json. Yak then starts the model with it, and goes back to Ollama when that fails.
+engine.py --serve MODEL        holds the model for Yak and ends by itself when it is not used"""
+import json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
+from pathlib import Path
+HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
+OLLAMA="http://127.0.0.1:11434"
+PROFILES=HOME/"engine-profiles.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
+IDLE_SECONDS=900;QUIET=0x08000000
+_program=None
+
+def web(url,body=None,timeout=20):
+    data=None if body is None else json.dumps(body).encode()
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({})) # The model is on this computer. No proxy ever sees it.
+    with opener.open(urllib.request.Request(url,data,{"Content-Type":"application/json"}),timeout=timeout) as reply:return json.loads(reply.read())
+def read(path):
+    try:
+        rows=json.loads(path.read_text(encoding="utf-8"));return rows if isinstance(rows,dict) else {}
+    except (OSError,ValueError):return {}
+def write(path,rows):
+    path.parent.mkdir(parents=True,exist_ok=True);fresh=path.with_suffix(".new");fresh.write_text(json.dumps(rows,ensure_ascii=False),encoding="utf-8");os.replace(fresh,path)
+
+# ---- the engine and the cards ----
+def surroundings(folder,extra):
+    env=dict(os.environ)
+    if extra:env["PATH"]=os.pathsep.join([str(extra),str(folder),env.get("PATH","")]);env["GGML_BACKEND_PATH"]=str(next(extra.glob("ggml-*.dll")))
+    env["CUDA_DEVICE_ORDER"]="PCI_BUS_ID"
+    return env
+def listed(exe,env):
+    try:text=subprocess.run([str(exe),"--list-devices"],capture_output=True,text=True,errors="replace",timeout=40,env=env,stdin=subprocess.DEVNULL,creationflags=QUIET);text=text.stdout+text.stderr
+    except (OSError,subprocess.SubprocessError):return []
+    return [dict(id=a,name=b.strip(),total=int(c),free=int(d)) for a,b,c,d in re.findall(r"^\s+(\w+\d+): (.+) \((\d+) MiB, (\d+) MiB free\)",text,re.M)]
+def program():
+    """The engine, what it needs around it, and the cards that it can use."""
+    global _program
+    if _program:return _program
+    import psutil
+    folders=[Path(os.environ["LOCALAPPDATA"])/"Programs"/"Ollama"]
+    for p in psutil.process_iter(["name","exe"]):
+        if (p.info["name"] or "").lower().startswith("ollama") and p.info["exe"]:folders.insert(0,Path(p.info["exe"]).parent)
+    for folder in dict.fromkeys(folders):
+        exe=folder/"lib"/"ollama"/"llama-server.exe"
+        if not exe.is_file():continue
+        best=None
+        for extra in sorted((d for d in exe.parent.iterdir() if d.is_dir() and any(d.glob("ggml-*.dll"))),key=lambda d:("cuda" not in d.name,d.name)):
+            env=surroundings(exe.parent,extra);cards=listed(exe,env)
+            if cards and (best is None or len(cards)>len(best[2])):best=(exe,env,cards)
+            if best and "cuda" in extra.name:break # Another way to the same cards is never faster on them.
+        _program=best or (exe,surroundings(exe.parent,None),[]);return _program
+    return None
+def cards_free():
+    found=program();return listed(found[0],found[1]) if found and found[2] else []
+def fingerprint():
+    """A layout belongs to these cards. With other cards it is not used."""
+    found=program();return "|".join(f"{c['id']}:{c['name']}:{c['total']}" for c in found[2]) if found else ""
+
+# ---- the model ----
+def facts(model):
+    """The files and the build of a model that Ollama has."""
+    row=web(OLLAMA+"/api/show",dict(model=model));info=row.get("model_info") or {};value=lambda end:next((v for k,v in info.items() if k.endswith(end) and isinstance(v,int)),0)
+    files=[Path(x.strip().strip('"')) for x in re.findall(r"^FROM (.+)$",row.get("modelfile") or "",re.M)];files=[f for f in files if f.is_file()]
+    if not files:return None
+    # The part that reads pictures is a file of its own.
+    eyes=next((f for f in files if kind(f)=="clip"),None);body=next((f for f in files if f!=eyes),None)
+    if not body or re.search(r"^ADAPTER ",row.get("modelfile") or "",re.M):return None
+    return dict(model=model,file=str(body),eyes=str(eyes) if eyes else "",mb=round(body.stat().st_size/2**20),eyes_mb=round(eyes.stat().st_size/2**20) if eyes else 0,layers=value(".block_count"),experts=value(".expert_count"),context=value(".context_length"),sees=bool(eyes) or "vision" in (row.get("capabilities") or []))
+def kind(file):
+    """The first text values of a GGUF file say what it is."""
+    with open(file,"rb") as stream:head=stream.read(4096)
+    if head[:4]!=b"GGUF":return ""
+    at=head.find(b"general.architecture")
+    if at<0:return ""
+    at+=20+4;size=int.from_bytes(head[at:at+8],"little");return head[at+8:at+8+min(size,64)].decode("utf-8","replace")
+
+# A layout holds only these names. Everything else is refused, so a damaged file cannot start anything else.
+def arguments(about,layout,port):
+    cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:max(low,min(high,int(layout.get(key,standard))))
+    out=["-m",about["file"],"--alias",about["model"],"--host","127.0.0.1","--port",str(port),"-np","1","-fit","off","--no-webui","--jinja","--cache-ram","1024",
+        "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(2048,number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
+        "--reasoning","on" if layout.get("think") else "off"]
+    if len(cards)>1:
+        out+=["-sm",layout["way"] if layout.get("way") in ("layer","row") else "layer"]
+        if layout.get("split"):out+=["-ts",",".join(str(max(0,float(x))) for x in layout["split"])]
+    if layout.get("experts_out"):out+=["-ncmoe",str(number("experts_out",0,999,0))]
+    if layout.get("talk")=="memory":out+=["-nkvo"]
+    if layout.get("pack") in ("q8_0","q4_0"):out+=["-ctk",layout["pack"],"-ctv",layout["pack"],"-fa","on"]
+    if layout.get("threads"):out+=["-t",str(number("threads",1,256,4))]
+    if layout.get("guess"):out+=["--spec-type","ngram-mod"]
+    if about["eyes"]:
+        out+=["-mm",about["eyes"]]
+        if layout.get("eyes"):out+=["-mmdev",layout["eyes"] if re.fullmatch(r"[A-Za-z]+\d+|none",layout["eyes"]) else "none"]
+    return out
+
+def free_port():
+    with socket.socket() as s:s.bind(("127.0.0.1",0));return s.getsockname()[1]
+class Server:
+    """One running model. It ends together with the program that started it."""
+    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
+        found=program()
+        if not found:raise RuntimeError("no engine")
+        self.port=free_port();self.about=about;self.layout=layout;self.log=HOME/"Logs"/"Private"/"LocalAI"/"engine.log";self.log.parent.mkdir(parents=True,exist_ok=True);began=time.monotonic()
+        with open(self.log,"wb") as out:self.process=subprocess.Popen([str(found[0]),*arguments(about,layout,self.port),*(["-lv","4"] if record else [])],env=found[1],cwd=str(found[0].parent),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=QUIET)
+        try:
+            self.together();self.ready=False
+            while time.monotonic()-began<limit and self.process.poll() is None and not stop():
+                try:
+                    if web(f"http://127.0.0.1:{self.port}/health",timeout=3).get("status")=="ok":self.ready=True;break
+                except (OSError,ValueError):pass
+                time.sleep(.2)
+        except BaseException:self.close();raise
+        self.seconds=round(time.monotonic()-began,1)
+        if not self.ready:self.close()
+    def together(self):
+        import win32api,win32con,win32job
+        self.job=win32job.CreateJobObject(None,"");limits=win32job.QueryInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation);limits["BasicLimitInformation"]["LimitFlags"]|=win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        win32job.SetInformationJobObject(self.job,win32job.JobObjectExtendedLimitInformation,limits);win32job.AssignProcessToJobObject(self.job,win32api.OpenProcess(win32con.PROCESS_ALL_ACCESS,False,self.process.pid))
+    def chat(self,messages,most=160,limit=120,**more):
+        return web(f"http://127.0.0.1:{self.port}/v1/chat/completions",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
+    def places(self):
+        """What really lies where, in MB, from the engine's own record."""
+        out={}
+        try:text=self.log.read_text(encoding="utf-8",errors="replace")
+        except OSError:return out
+        for place,size in re.findall(r"(\w+)\s+(?:model|KV|RS|compute) buffer size\s*=\s*([\d.]+) MiB",text):
+            name=place if re.search(r"\d$",place) and not place.startswith("CPU") else "memory";out[name]=out.get(name,0)+float(size)
+        return {k:round(v) for k,v in out.items() if v>=1}
+    def close(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:self.process.wait(10)
+            except subprocess.TimeoutExpired:self.process.kill()
+
+# ---- what is stored ----
+def profiles(model):return read(PROFILES).get(model) or dict(chosen="",profiles={})
+def chosen(model):
+    """The layout that Yak uses for this model, or nothing when Ollama runs it."""
+    row=profiles(model);one=(row.get("profiles") or {}).get(row.get("chosen") or "")
+    return one if isinstance(one,dict) and isinstance(one.get("layout"),dict) else None
+def store(model,name,layout,result):
+    rows=read(PROFILES);row=rows.setdefault(model,dict(chosen="",profiles={}));row["profiles"][name]=dict(layout=layout,result=result,cards=fingerprint(),time=time.strftime("%Y-%m-%d %H:%M"));row["chosen"]=name;write(PROFILES,rows)
+def choose(model,name):
+    rows=read(PROFILES);row=rows.get(model)
+    if not row or name and name not in row["profiles"]:return False
+    row["chosen"]=name;write(PROFILES,rows);release();return True
+def forget(model,name):
+    rows=read(PROFILES);row=rows.get(model)
+    if not row or name not in row["profiles"]:return False
+    row["profiles"].pop(name)
+    if row["chosen"]==name:row["chosen"]="";release()
+    write(PROFILES,rows);return True
+
+# ---- daily work ----
+def alive(now):
+    try:return bool(now.get("port")) and web(f"http://127.0.0.1:{now['port']}/health",timeout=3).get("status")=="ok"
+    except (OSError,ValueError):return False
+def release():
+    """The holder sees that its note is gone, ends the model and frees the cards."""
+    now=read(NOW)
+    try:NOW.unlink()
+    except OSError:return
+    import psutil
+    until=time.monotonic()+15
+    while now.get("holder") and psutil.pid_exists(now["holder"]) and time.monotonic()<until:time.sleep(.1)
+def ensure(model,check=lambda:None,limit=240):
+    """The port where this model answers with its stored layout. Nothing when there is none, or when it could not start."""
+    one=chosen(model)
+    if not one:return None
+    now=read(NOW);mark=json.dumps(one["layout"],sort_keys=True)
+    if now.get("model")==model and now.get("mark")==mark and alive(now):USED.touch();return now["port"]
+    if now.get("failed")==[model,mark] and time.time()-now.get("time",0)<600:return None # It failed a moment ago. Ollama does the work meanwhile.
+    release();USED.touch()
+    holder=subprocess.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
+    until=time.monotonic()+limit
+    while time.monotonic()<until:
+        check();now=read(NOW)
+        if now.get("holder")==holder.pid and now.get("port"):return now["port"]
+        if holder.poll() is not None:break
+        time.sleep(.2)
+    if holder.poll() is None:holder.kill()
+    write(NOW,dict(failed=[model,mark],time=time.time()));return None
+def serve(model):
+    one=chosen(model)
+    if not one or one.get("cards")!=fingerprint():raise SystemExit(3)
+    about=facts(model)
+    if not about:raise SystemExit(4)
+    try:web(OLLAMA+"/api/generate",dict(model=model,keep_alive=0)) # The same model does not have to lie on the cards twice.
+    except (OSError,ValueError):pass
+    server=Server(about,one["layout"])
+    if not server.ready:raise SystemExit(5)
+    me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,holder=me))
+    try:
+        while server.process.poll() is None and read(NOW).get("holder")==me:
+            try:quiet=time.time()-USED.stat().st_mtime
+            except OSError:quiet=0
+            if quiet>IDLE_SECONDS:break
+            time.sleep(.5)
+    finally:
+        server.close()
+        if read(NOW).get("holder")==me:NOW.unlink(missing_ok=True)
+def messages_for(rows):
+    """Ollama takes pictures beside the text, the engine takes them inside it."""
+    return [dict(role=m["role"],content=[dict(type="text",text=m["content"])]+[dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+x)) for x in m["images"]]) if m.get("images") else {k:v for k,v in m.items() if k!="images"} for m in rows]
+
+if __name__=="__main__":
+    if len(sys.argv)==3 and sys.argv[1]=="--serve":serve(sys.argv[2])
