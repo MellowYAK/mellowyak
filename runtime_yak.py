@@ -8386,6 +8386,76 @@ def press_buttons(req,binding,refs):
         if texts:result.update(texts_appeared=texts,effect_note="All these buttons were pressed once, in this order, and these texts are new in the window since then. If they show what the person asked for, answer now; do not press again.")
     return result
 
+def quiet_menu_path(hwnd,item,label,names,req):
+    """Quiet mode: go through a menu that the program draws itself in one go, by accessibility alone. Left open in the background such a menu closes before the next look."""
+    import win32gui
+    from pywinauto import Desktop
+    plain=lambda text:" ".join(str(text or "").split("\t")[0].replace("&","").split()).casefold().rstrip(".\u2026")
+    if not win32gui.IsWindowEnabled(hwnd):raise NativeActionRejected("element_disabled")
+    done=req.setdefault("_menu_commands",{});key=json.dumps([hwnd,names,label],ensure_ascii=False)
+    if done.get(key)=="done":
+        done[key]="asked_again";diagnostic("menu_command_guard")
+        raise NativeActionRejected("menu_command_already_done")
+    front=win32_front();before=program_windows(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or []);desk=Desktop(backend="uia")
+    def pattern(element,name):
+        try:return getattr(element,name)
+        except Exception:check_cancellation();return None
+    def press(element,last):
+        opener=None if last else pattern(element,"iface_expand_collapse")
+        call=opener.Expand if opener else getattr(pattern(element,"iface_invoke"),"Invoke",None)
+        if call is None:raise NativeActionRejected("operation_unavailable")
+        native_invocation("accessibility",call)
+    def entries():
+        found={}
+        for handle in [hwnd,*sorted(program_windows(hwnd)-before)]:
+            try:
+                for x in desk.window(handle=handle).wrapper_object().descendants(control_type="MenuItem"):
+                    text=" ".join(str(x.element_info.name or "").split("\t")[0].split())
+                    if text:found.setdefault(text,x)
+            except Exception:check_cancellation()
+        return found
+    known=set(entries());pressed=[label];press(item,False);reason=None;listed=[]
+    for position,name in enumerate(names):
+        until=time.monotonic()+1.5;match=None
+        while True:
+            check_cancellation();now=entries();listed=[x for x in now if x not in known];match=next((x for t,x in now.items() if t in listed and plain(t)==plain(name)),None)
+            if match is not None or time.monotonic()>=until:break
+            time.sleep(.05)
+        if match is None:reason="no entry with this name is in the open menu";break
+        last=position==len(names)-1
+        try:
+            if not match.is_enabled():reason="this entry is not available now";break
+            if last:done[key]="done"
+            known|=set(now);press(match,last)
+        except (InterruptedError,PermissionError):raise
+        except Exception as exc:
+            check_cancellation();diagnostic("press_path_stopped",type=type(exc).__name__);reason="this entry could not be pressed, or the press could not be confirmed";break
+        pressed.append(name)
+    out=dict(dispatched=True,verified=False,requires_inspection=True,pressed_in_order=pressed)
+    if reason is None:
+        # The last name may itself open a further menu. Then its entries are the answer, and nothing was carried out yet.
+        until=time.monotonic()+1.2;texts=opened=()
+        while time.monotonic()<until and win32gui.IsWindow(hwnd):
+            check_cancellation();now=entries();listed=[x for x in now if x not in known]
+            opened=[t for t in (win32gui.GetWindowText(w).strip()[:120] for w in program_windows(hwnd)-before) if t]
+            texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels and x not in now][:12]
+            if listed or opened or texts:break
+            time.sleep(.08)
+        if listed:done.pop(key,None)
+        else:listed=[];out["status"]="menu_command_sent";out["chosen"]=names[-1]
+        if opened:out["opened_windows"]=opened
+        if texts:out["texts_appeared"]=texts
+    else:out.update(not_pressed=names[len(pressed)-1:],reason=reason)
+    if listed:
+        out.update(menu_entries=[dict(label=x[:80]) for x in listed][:40],menu_note="These entries are in the menu that was reached. It closes by itself in this mode. To choose one, call control_action once more on the first menu, operation invoke, with then holding every name up to that entry, exactly as written here: "+json.dumps([*pressed[1:],"<entry>"],ensure_ascii=False)+".")
+        # Nothing stays open in front of the person's work.
+        for handle in program_windows(hwnd)-before:
+            if win32gui.IsWindow(handle) and not win32gui.GetWindowText(handle):win32gui.PostMessage(handle,0x100,27,0x10001)
+    after=win32_front()
+    if front and after and after[0]!=front[0] and after[1]!=front[1]:give_front_back(front[0],req)
+    diagnostic("quiet_menu_path",count=len(pressed)-1,asked=len(names),listed=len(listed))
+    return out
+
 def press_path(a,req):
     """One press and then, by name, every item that appears after it. Each press passes the same checks as a press of its own."""
     import __main__ as host,win32gui
@@ -8397,13 +8467,19 @@ def press_path(a,req):
     origin=host.resolve_target(req,a["target"])[4];label=str(record[3].get("label") or "")[:80]
     if record[3].get("role")=="MenuItem" and closed_menus(req) and read_closed_menu(origin[0],record[3]["label"]):
         return ui_action("control_action",dict(first,operation="invoke",text=" > ".join(names)),req) # The whole menu can be chosen without opening it.
+    if record[3].get("role")=="MenuItem" and quiet_mode(req):return quiet_menu_path(origin[0],record[0],label,names,req)
     def menu_names(query=None):
         """The entries that can be read now. A menu may close as soon as the program is left alone, so they are read at once."""
-        try:page=ui_action("control_list",dict(target=a["target"],limit=60,**({"query":query} if query else {})),req)
-        except InterruptedError:raise
-        except Exception:check_cancellation();return []
-        return [str(x["label"])[:80] for x in page["items"] if x.get("role")=="MenuItem" and str(x.get("label") or "").strip()]
-    in_menu=record[3].get("role")=="MenuItem";at_start=menu_names() if in_menu else []
+        names=[];offset=0
+        for _ in range(3):
+            try:page=ui_action("control_list",dict(target=a["target"],limit=20,offset=offset,**({"query":query} if query else {})),req)
+            except InterruptedError:raise
+            except Exception:check_cancellation();break
+            names+=[str(x["label"])[:80] for x in page["items"] if x.get("role")=="MenuItem" and str(x.get("label") or "").strip()]
+            offset=page.get("next_offset")
+            if not offset:break
+        return names
+    in_menu=record[3].get("role")=="MenuItem"
     before=program_windows(origin[0]);result=ui_action("control_action",first,req);done=[label];reason=None;seen=[]
     plain=lambda text:" ".join(str(text or "").split("\t")[0].replace("&","").split()).casefold().rstrip(".\u2026")
     def places():
@@ -8447,7 +8523,7 @@ def press_path(a,req):
         done.append(name)
     diagnostic("press_path",count=len(done)-1,asked=len(names))
     result=dict(result if isinstance(result,dict) else {},dispatched=True,requires_inspection=True,pressed_in_order=done)
-    listed=[x for x in menu_names() if x not in at_start and x not in done] if in_menu and (reason or role=="MenuItem") else []
+    listed=[x for x in menu_names() if x not in done] if in_menu and reason else []
     if listed:
         result.update(menu_entries=[dict(label=x) for x in dict.fromkeys(listed)][:40],menu_note="These entries were open just now. The menu can close by itself. To choose one, call control_action once more on the first menu with then holding every name up to that entry, exactly as written here: "+json.dumps([*done[1:],"<entry>"],ensure_ascii=False)+".")
     if reason:

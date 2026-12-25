@@ -809,7 +809,7 @@ sealed partial class Yak {
     bool imageUseMain,videoUseMain;
     string MediaSettingsFile(){return Path.Combine(home,"media-preferences.json");}
     void UpdateMediaChoice(){
-        generationButton.Content=L("gen.title");
+        generationButton.Content=L("word.media");
         generationButton.ToolTip=L("gen.image")+" · "+imageChoice+Environment.NewLine+L("gen.video")+" · "+videoChoice;
     }
     void SaveMediaChoice(){
@@ -1023,16 +1023,16 @@ sealed partial class Yak {
         dismiss.Tick+=delegate {bubble.IsOpen=false;dismiss.Stop();};
         Closed+=delegate {dismiss.Stop();bubble.IsOpen=false;};
         IsVisibleChanged+=delegate {if(!IsVisible)bubble.IsOpen=false;};
-        feed.Content=thread;
+        var talk=new StackPanel();talk.Children.Add(welcome);talk.Children.Add(thread);feed.Content=talk;
         var bar=footer;
-        Icon(Add(bar,L("chat.new"),NewChat),"glyph.new","chat.new");
+        Labelled(Add(bar,L("chat.new"),NewChat),"glyph.new","chat.new","chat.new",false);
         var attachButton=Add(bar,L("chat.attach"),delegate {
             if(child!=null)return;
             var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("chat.files")+"|*.txt;*.md;*.csv;*.json;*.png;*.jpg;*.jpeg;*.wav;*.mp3;*.ogg;*.flac"};
             if(pick.ShowDialog(this)==true)Attach(pick.FileName);
         });
-        Icon(attachButton,"glyph.attach","chat.attach");
-        generationButton=Add(bar,L("gen.title"),PickGeneration);
+        Labelled(attachButton,"glyph.attach","word.file","chat.attach",false);
+        generationButton=Add(bar,L("gen.title"),PickGeneration);generationButton.Background=Brushes.Transparent;generationButton.Foreground=Ink("#086B67");generationButton.Padding=new Thickness(9,6,9,6);
         try{
             var choices=json.Deserialize<string[]>(File.ReadAllText(MediaSettingsFile()));
             if(choices.Length>=2){imageChoice=choices[0]??"";videoChoice=choices[1]??"";}

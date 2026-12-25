@@ -381,7 +381,7 @@ sealed partial class Calibration {
             if(get("event")=="start")state.Text=String.Format(L("exam.running"),get("model"),get("tasks"));
             if(get("event")=="working")state.Text=String.Format(L("exam.working"),L("exam.name_"+get("task")));
             if(get("event")=="again" || get("event")=="helped")state.Text=String.Format(L("exam."+get("event")),L("exam.name_"+get("task")));
-            if(get("event")=="skipped")list.Items.Add(new TextBlock {Text=String.Format(L("exam.skipped"),L("exam.name_"+get("task")),L("exam.name_"+get("practice"))),Foreground=Ink("#40545C"),TextWrapping=TextWrapping.Wrap});
+            if(get("event")=="skipped")list.Items.Add(new TextBlock {Text=get("practice")=="mouse"?String.Format(L("exam.skipped_mouse"),L("exam.name_"+get("task"))):String.Format(L("exam.skipped"),L("exam.name_"+get("task")),L("exam.name_"+get("practice"))),Foreground=Ink("#40545C"),TextWrapping=TextWrapping.Wrap});
             if(get("event")=="result"){
                 bool passed=get("passed")=="True";var reason=get("cause").Split(' ')[0];
                 var line=new TextBlock {Text=(passed?"✓  ":"✗  ")+L("exam.name_"+get("task"))+" · "+String.Format(L("exam.numbers"),get("seconds"),get("steps"))+(passed?"":" · "+L("cause."+(get("verdict")==""?reason:get("verdict")))+(get("fact")==""?"":" · "+L("fact."+get("fact")))),Foreground=Ink(passed?"#0B7A3B":"#A23A12"),TextWrapping=TextWrapping.Wrap,ToolTip=get("seen")};

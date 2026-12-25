@@ -220,6 +220,7 @@ def prepared(*names,without=()):
                 if old.is_file():old.unlink()
         if "plan.txt" in names:(root/"plan.txt").write_text("Plan",encoding="utf-8")
     return make
+POINTER={"draw","paint_color","paint_shape","game_find","game_move","drag","hover","win_move","win_size","layer_move","maze","ball","react","see_point","real_paint"}
 def content(name):
     for path in (folder()/name,folder()/(name+".txt")):
         for code in ("utf-8-sig","utf-16"):
@@ -519,6 +520,11 @@ def main():
     texts=json.loads(Path(a.requests).read_text(encoding="utf-8-sig")) if a.requests else {}
     chosen=[x for x in a.areas.split(",") if x];only=[x for x in a.only.split(",") if x]
     todo=[t for t in TASKS if (not chosen or t.area in chosen) and (not only or t.name in only)]
+    if mode=="quiet":
+        # The mouse stays with the person. What is only a place in a picture cannot be done then, by no model.
+        for t in todo:
+            if t.name in POINTER:say(event="skipped",task=t.name,practice="mouse")
+        todo=[t for t in todo if t.name not in POINTER]
     say(event="start",model=model,mode=mode,tasks=len(todo),suite=SUITE);yak=Yak();done=[]
     for task in todo:
         if stopping.is_set():break

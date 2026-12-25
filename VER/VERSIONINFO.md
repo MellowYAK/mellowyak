@@ -3095,4 +3095,19 @@ Files: worker.py, runtime_yak.py.
 Results on alpha.355: not measured; only wording had changed.
 
 Next action: dialog in normal mode, the file tasks and drawing in quiet mode, then the interface.
+Physical verification on alpha.356: see the results under Alpha.357.
+
+## Alpha.357 A window that explains itself
+
+Files: Companion.cs, Chat.cs, Calibration.cs, runtime_yak.py, worker.py, exam.py, languages.txt.
+
+- The chat window greets with what Yak can do and four examples. Talk, Send, Stop, History, Settings and Hide carry their word, not only a sign. Rare tools moved to Advanced & help.
+- The settings start with language, size and getting started. Everything that Yak may do is on one page, Permissions, and every page says what it is for.
+- In quiet mode a menu that a program draws itself is walked through in one go, because it closes by itself in the background.
+- A result that the program itself read back from a field stays proven after its window is closed.
+- In quiet mode Yak says at once that drawing and dragging need the mouse, and the examination leaves such tasks out.
+
+Results on alpha.356: dialog passed in normal mode in 39 s (75 s before), with a wrong final sentence. Quiet mode: drawing, creating a file and moving a file failed.
+
+Next action: pictures of the new windows, dialog, and the file tasks in quiet mode.
 Physical verification pending.
