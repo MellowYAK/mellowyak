@@ -482,9 +482,9 @@ timing.stalled|Delay or obstacle|Задержка или препятствие
 timing.server|Model server: {0} calls · waiting for the first token {1} s in total, typically {2} s, longest {3} s ({4}) · server changes {5} · input from cache {6}% · hidden thinking tokens {7}|Сервер модели: обращений {0} · ожидание первого токена всего {1} с, обычно {2} с, максимум {3} с ({4}) · смен сервера {5} · ввод из кэша {6}% · токенов скрытых рассуждений {7}
 timing.server_call|{0} · first token after {1} s · input tokens {2}, cached {3} · output {4}, hidden thinking {5}|{0} · первый токен через {1} с · токенов на входе {2}, из кэша {3} · на выходе {4}, скрытые рассуждения {5}
 timing.server_title|Model server|Сервер модели
-timing.open|Last task timing report|Отчёт о времени последней задачи
+timing.open|How long the last task took|Сколько заняла последняя задача
 timing.none|There is no task timing report yet.|Отчёта о времени задачи пока нет.
-chat.usage_title|Token and cost usage|Использование токенов и стоимость
+chat.usage_title|What Yak has cost|Сколько стоил Yak
 chat.usage_notice|Totals cover recorded provider reports. Missing values are shown separately.|Итоги основаны на сохранённых отчётах провайдера. Отсутствующие данные указаны отдельно.
 chat.wake|Listen for “Hey Yak” this session|Слушать «Hey Yak» в этом сеансе
 chat.rest|Hide idle yak during fullscreen apps|Скрывать яка в полноэкранном режиме
@@ -667,11 +667,11 @@ speech.install.failed|Some selected speech components failed. Repair is required
 speech.install.runtime_missing|Speech runtime or Hebrew model missing.|Отсутствует среда речи или модель иврита.
 speech.install.done|Speech installation provisioned. Models are local; inference has not been tested.|Установка речи завершена. Модели локальные; обработка речи не проверена.
 speech.install.full_python|Choose a trusted full Python 3.12 interpreter for speech installation.|Выберите доверенный интерпретатор полной версии Python 3.12 для установки речи.
-speech.input_title|Microphone and recognition|Микрофон и распознавание
-speech.output_title|Speech and dubbing|Речь и озвучивание
+speech.input_title|How Yak hears you|Как Yak вас слышит
+speech.output_title|How Yak speaks|Как Yak говорит
 speech.microphone|Microphone|Микрофон
 speech.gain|How loud the microphone hears you|Чувствительность микрофона
-speech.language|Speech language|Язык речи
+speech.language|You speak|Вы говорите
 speech.english|English|Английский
 speech.russian|Russian|Русский
 speech.hebrew|Hebrew|Иврит
@@ -745,7 +745,7 @@ intent.off|Disabled|Отключено
 intent.manual|Only when I ask|Только когда я прошу
 intent.auto|Automatic advisor|Автоматический помощник
 intent.research|Research first|Сначала поиск
-diag.capture|Private live logs with chat and tool activity|Личные журналы с перепиской и действиями инструментов
+diag.capture|Keep a private record on this computer, for repairs|Вести личный журнал на этом компьютере для исправлений
 diag.export|Save this conversation as a file|Сохранить разговор в файл
 diag.notice|Private files may include chat, commands, model replies and personal data. Keep them local. Use Support ZIP to share technical events.|Личные файлы могут содержать переписку, команды, ответы модели и личные данные. Храните их локально. Для передачи технических событий используйте архив поддержки.
 diag.filters|Private chat (*.md)¦*.md¦Private diagnostics (*.json)¦*.json|Личная беседа (*.md)¦*.md¦Личная диагностика (*.json)¦*.json
@@ -957,7 +957,7 @@ animation.mouth|Show curious mouth|Показать любопытный рот
 animation.sleep|Preview sleep|Показать сон
 animation.readout|Pose: {0} · gaze: {1}, {2} · asleep: {3} · mouth: {4}|Поза: {0} · взгляд: {1}, {2} · сон: {3} · рот: {4}
 speech.local_models_folder|Local Whisper models and runtime folder|Папка локальных моделей и среды Whisper
-speech.output_language|Speech output language|Язык синтеза речи
+speech.output_language|Yak speaks|Yak говорит
 speech.whisper_cuda|Use NVIDIA CUDA for local Whisper|Использовать NVIDIA CUDA для локального Whisper
 personality.eye_speed|Eye tracking speed|Скорость движения глаз
 personality.body_speed|Body turning speed|Скорость поворота тела
@@ -1779,15 +1779,15 @@ welcome.try_open|Open the calculator|Открой калькулятор
 welcome.try_screen|What is on my screen now?|Что сейчас на экране?
 welcome.try_web|What will the weather be tomorrow?|Какая завтра будет погода?
 welcome.try_write|Open Notepad and write a shopping list|Открой Блокнот и напиши список покупок
-welcome.then|The example goes into the box. Then press Send.|Пример попадёт в поле. Затем нажмите «Отправить».
+welcome.then|Press one and Yak starts. Stop always ends it.|Нажмите, и Yak начнёт. «Стоп» всегда прерывает.
 compose.empty|Write here what I should do|Напишите здесь, что мне сделать
 word.talk|Talk|Говорить
 word.file|Add a file|Файл
 word.media|Pictures & video|Фото и видео
 word.hide_help|Hide this window. Click Yak to open it again.|Скрыть это окно. Нажмите на Yak, чтобы открыть снова.
-connection.brain|Brain: {0} · {1}|Модель: {0} · {1}
+connection.brain|Yak is ready · works through the {1} · {0}|Yak готов · работает через {1} · {0}
 connection.net|internet|интернет
-connection.here|this computer|этот компьютер
+connection.here|own computer|свой компьютер
 connection.missing|Yak has no brain yet. Press here to connect one.|У Yak ещё нет модели. Нажмите, чтобы подключить.
 settings.general_help|Language, size and getting started.|Язык, размер и начало работы.
 settings.brain_help|The model that understands you and decides what to press.|Модель, которая понимает вас и решает, что нажать.
@@ -1797,7 +1797,7 @@ settings.memory_help|What Yak remembers, and earlier conversations.|Что Yak �
 settings.personality_help|How Yak looks at you, moves and talks.|Как Yak смотрит, двигается и говорит.
 settings.skills_help|You never have to change anything here.|Здесь ничего менять не обязательно.
 settings.advanced_help|Something does not work, or you want to know the cost.|Что-то не работает или нужно узнать стоимость.
-settings.save|Save and close|Сохранить и закрыть
+settings.save|Done|Готово
 exam.skipped_mouse|{0}: left out, because it needs the mouse and Yak works quietly now|{0}: пропущено, нужна мышь, а Yak сейчас работает тихо
 group.guide|Set up step by step|Пошаговая настройка
 group.guide_help|The guide finds the right model, checks what it can do and makes it better.|Помощник подберёт модель, проверит её возможности и улучшит её работу.
@@ -1828,3 +1828,6 @@ group.delete|Delete|Удаление
 group.mouse|What Yak does when you move the mouse|Что делает Yak, когда вы двигаете мышь
 brain.by_hand|Choose by hand (for experts)|Выбрать вручную (для специалистов)
 speech.inside|How it works inside (for experts)|Как это устроено (для специалистов)
+glyph.help||
+speech.level|Your voice|Ваш голос
+group.delete_help|Deleted conversations cannot be brought back. Yak asks once more before it deletes.|Удалённые разговоры вернуть нельзя. Перед удалением Yak спросит ещё раз.

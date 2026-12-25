@@ -113,11 +113,13 @@ sealed partial class Yak {
     }
     void BuildVoiceOptions(){
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.input_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),Margin=new Thickness(4,3,0,8)});
+        var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;test.FontSize=15;test.Padding=new Thickness(18,9,18,9);
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.level"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneLevel);
+        voiceOptionsPanel.Children.Add(microphoneReport);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.microphone"),Margin=new Thickness(4)});
         microphone.ItemsSource=MicrophoneCapture.Devices();microphone.SelectedIndex=microphone.Items.Count>0?0:-1;
         voiceOptionsPanel.Children.Add(microphone);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.gain"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneGain);
-        voiceOptionsPanel.Children.Add(microphoneLevel);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.language"),Margin=new Thickness(4)});
         speechLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};speechLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(speechLanguage);
         var inside=new StackPanel {Margin=new Thickness(6)};
@@ -128,8 +130,7 @@ sealed partial class Yak {
         recognitionEngine.ItemsSource=new[]{L("speech.windows"),L("speech.whisper"),L("speech.api")};recognitionEngine.SelectedIndex=0;inside.Children.Add(recognitionEngine);inside.Children.Add(whisperCuda);
         speechLanguage.SelectionChanged+=delegate {if(speechLanguage.SelectedIndex==2 && recognitionEngine.SelectedIndex==0)recognitionEngine.SelectedIndex=1;};
         inside.Children.Add(new TextBlock {Text=L("voice.label"),Margin=new Thickness(4)});inside.Children.Add(voice);
-        var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;
-        voiceOptionsPanel.Children.Add(microphoneReport);voiceOptionsPanel.Children.Add(autoSendSpeech);
+        voiceOptionsPanel.Children.Add(autoSendSpeech);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.listen_shortcut"),Margin=new Thickness(4)});
         listenShortcut.ItemsSource=new[]{L("speech.shortcut_off"),L("speech.shortcut_modifiers"),L("speech.shortcut_space")};listenShortcut.SelectedIndex=1;voiceOptionsPanel.Children.Add(listenShortcut);
         listenSound.IsChecked=true;voiceOptionsPanel.Children.Add(listenSound);

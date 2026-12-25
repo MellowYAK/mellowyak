@@ -2115,4 +2115,21 @@ Files: runtime_yak.py, worker.py.
 Results on alpha.360: renaming in quiet mode works. Creating a file with text failed at opening it, moving a file failed at the time limit after too many looks at the menus.
 
 Next action: the two file tasks in quiet mode, then one main model against a main model with a helper.
+Physical verification on alpha.361: see the results under Alpha.362.
+
+## Alpha.362 Opening entries in quiet mode, help in the chat
+
+Files: Companion.cs, VoiceOptions.cs, runtime_yak.py, worker.py, languages.txt.
+
+- In quiet mode an entry of a list or tree opens in the background, by messages to the list itself.
+- An example in the chat starts at once. Help has its own button in the chat.
+- Changes in the settings count however the window is closed. Deleting conversations is red and says that it cannot be undone.
+- The microphone can be tried at the top of the Voice page. Plainer names for cost, time and the private record.
+- The record of a task says that a thing clicked in a picture may have moved or vanished since.
+- When Yak waited for a change that did not come, it looks again and no longer ends the task.
+- A single word of another language that slipped into an answer is put into the language of the person.
+
+Results on alpha.361: in quiet mode a folder or file gets its name in the command that makes it, and renaming takes one step. Both file tasks still failed, because an entry was marked and not opened. In normal mode the drawing, the game and the maze passed with one model (3 of 3); with a second model that checks and helps 1 of 3 passed at twice the cost, so one main model stays the rule.
+
+Next action: the two file tasks in quiet mode, pictures of the new pages.
 Physical verification pending.

@@ -239,7 +239,7 @@ sealed partial class Yak : Window {
         welcome.Children.Add(new TextBlock {Text=L("welcome.how"),FontSize=14,Foreground=Ink("#3F5862"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,10)});
         foreach(var key in new[]{"welcome.try_open","welcome.try_screen","welcome.try_web","welcome.try_write"}){
             string words=L(key);
-            var line=Add(welcome,words,delegate {if(child!=null || input.IsReadOnly)return;input.Text=words;input.CaretIndex=words.Length;input.Focus();});
+            var line=Add(welcome,words,delegate {if(child!=null || input.IsReadOnly || input.Text.Length>0)return;input.Text=words;input.CaretIndex=words.Length;if(send.IsEnabled)Run();else input.Focus();});
             line.Background=Ink("#E3F3F1");line.Foreground=Ink("#0B4F4B");line.FontSize=15;line.Padding=new Thickness(14,9,14,9);line.Margin=new Thickness(0,0,0,6);line.HorizontalContentAlignment=HorizontalAlignment.Left;
         }
         welcome.Children.Add(new TextBlock {Text=L("welcome.then"),FontSize=13,Foreground=Ink("#3F5862"),TextWrapping=TextWrapping.Wrap});
@@ -332,6 +332,8 @@ sealed partial class Yak : Window {
         win.PreviewMouseDown+=delegate {MarkActive();};
         win.PreviewKeyDown+=delegate {MarkActive();};
         win.MouseMove+=delegate {MarkActive();};
+        // What was changed counts, however the window is closed.
+        win.Closing+=delegate {if(settings.Visibility!=Visibility.Visible || child!=null)return;settingsWindow=null;Save();};
         win.Closed+=delegate {settingsWindow=null;settings.Visibility=Visibility.Collapsed;win.Content=null;settingsPage.Content=settingsBody;};
         win.Show();
     }
@@ -462,7 +464,8 @@ sealed partial class Yak : Window {
         Bundle(memoryGroup,"group.know",useNotes,Find(memoryGroup,"notes.title"));
         Bundle(memoryGroup,"group.talks",Find(memoryGroup,"chat.archive"),Find(memoryGroup,"diag.export"),Find(memoryGroup,"memory.recent"));
         // Deleting stands alone. A hand that slips must not hit it.
-        Bundle(memoryGroup,"group.delete",Find(extraGroup,"memory.delete"));
+        var deleting=Bundle(memoryGroup,"group.delete",Note("group.delete_help"),Find(extraGroup,"memory.delete"));
+        var deleteRow=deleting.Children[deleting.Children.Count-1] as StackPanel;if(deleteRow!=null)foreach(var one in deleteRow.Children)if(one is Button){((Button)one).Background=Ink("#AC4120");((Button)one).Padding=new Thickness(14,8,14,8);}
         accessGroup.Children.Remove(autoApproveActions);accessGroup.Children.Remove(developerMode);
         Bundle(personalityGroup,"group.tone",tone,preview);
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
@@ -750,6 +753,7 @@ sealed partial class Yak : Window {
         historyButton=Add(head,L("ui.history"),Archive);Labelled(historyButton,"glyph.history","ui.history","ui.history",true);
         gear=Add(head,L("ui.settings"),delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});
         Labelled(gear,"glyph.settings","ui.settings","ui.settings",true);
+        Labelled(Add(head,L("settings.advanced"),delegate {ShowSettings();OpenSettingsPage("settings.advanced");}),"glyph.help","settings.advanced","settings.advanced",true);
         Labelled(Add(head,L("ui.hide"),delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","ui.hide","word.hide_help",true);
         var connection=Add(top,L("setup.open"),ShowSetup);
         connection.Background=Ink("#E3F3F1");connection.Foreground=Ink("#175451");connection.FontSize=12;RoundButton(connection);

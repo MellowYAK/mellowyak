@@ -8440,6 +8440,41 @@ def plain_name(text):
     if not text or len(text)>255 or any(ord(c)<32 for c in text):raise NativeActionRejected("invalid_fields")
     return text
 
+def open_entry(entry,binding,req):
+    """Quiet mode: open one entry of a list as a double press would, by messages to the list itself. The pointer and the person's window stay where they are."""
+    import win32gui
+    hwnd=binding[0];place=entry.rectangle();middle=((place.left+min(place.right,place.left+160))//2,(place.top+place.bottom)//2);owner=0;element=entry
+    for _ in range(6):
+        try:owner=int(element.element_info.element.CurrentNativeWindowHandle or 0)
+        except Exception:check_cancellation();owner=0
+        if owner:break
+        element=element.parent()
+        if element is None:break
+    # Only the standard lists and trees of Windows are known to take this. Others say so, and their menus remain.
+    kind=win32gui.GetClassName(owner).casefold() if owner else ""
+    if not owner or owner==hwnd or not win32gui.IsChild(hwnd,owner) or "syslistview32" not in kind and "systreeview32" not in kind or not win32gui.IsWindowEnabled(hwnd):return None
+    l,t,r,b=win32gui.GetWindowRect(owner)
+    if not (l<middle[0]<r and t<middle[1]<b):return None
+    before=program_windows(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or []);front=win32_front()
+    x,y=win32gui.ScreenToClient(owner,middle);spot=(y&0xFFFF)<<16|x&0xFFFF
+    native_invocation("accessibility",win32gui.PostMessage,owner,0x201,1,spot)
+    for message,keys in ((0x202,0),(0x203,1),(0x202,0)):win32gui.PostMessage(owner,message,keys,spot)
+    until=time.monotonic()+2;opened=[];texts=[]
+    while time.monotonic()<until and not opened and not texts:
+        check_cancellation();time.sleep(.1)
+        if not win32gui.IsWindow(hwnd):break
+        opened=[w for w in program_windows(hwnd)-before if win32gui.GetWindowText(w).strip()]
+        texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels][:12]
+    after=win32_front()
+    if front and after and after[0]!=front[0] and after[1]!=front[1]:give_front_back(front[0],req)
+    diagnostic("entry_opened",opened=len(opened),texts=len(texts));follow={}
+    if len(opened)==1:
+        import __main__ as host
+        try:follow=dict(observation_target=bind_observation_window(host.window_identity(opened[0]),req))
+        except (host.DesktopUnavailable,OSError,ValueError):pass
+    return dict(**follow,dispatched=True,verified=False,requires_inspection=True,status="open_sent",**({"opened_windows":[win32gui.GetWindowText(w).strip()[:120] for w in opened if win32gui.IsWindow(w)]} if opened else {}),**({"texts_appeared":texts} if texts else {}),
+        **({} if opened or texts else {"note":"Nothing opened that can be seen. Use the command of this program for opening, such as Open in its File menu."}))
+
 def rename_in_list(item,binding,text,req):
     """Quiet mode: give an entry of a list or tree another name. The program's own command opens the field; it is filled and confirmed at once, because it closes when its window is left."""
     plain_name(text);hwnd=binding[0];place=lambda:(lambda r:(r.left,r.top,r.right,r.bottom))(item.rectangle())
@@ -9853,7 +9888,12 @@ def physical_input(a,req):
             if "when_changed_s" in a:
                 waited=seen_change(start,a["when_changed_s"],a.get("when_color"),guard)
                 diagnostic("watched_place",changed=waited is not None,waited_ms=int((waited if waited is not None else a["when_changed_s"])*1000))
-                if waited is None:return dict(dispatched=False,requires_inspection=True,watched="nothing changed at this place in the given time, so nothing was pressed")
+                if waited is None:
+                    # Nothing was pressed. The task goes on with a new look at the same window.
+                    observation,disappeared=window_after_input(binding,req,host,win32gui)
+                    if disappeared:return disappeared
+                    return dict(dispatched=False,requires_inspection=True,hwnd=hwnd,**(dict(observation_target=observation) if observation else {}),cursor_screen=list(win32api.GetCursorPos()),
+                        watched="nothing changed at this place in the given time, so nothing was pressed. If an earlier press already did what was asked, finish.")
                 point(x,y)
             press_button(send,mouse(down),mouse(up))
             if op in ("double","double_primary"):
@@ -12612,6 +12652,9 @@ def ui_action(key,a,req):
     if op in ("set","replace","fill") and quiet_mode(req) and op not in (row.get("actions") or []) and (entry:=list_entry(item,row)) is not None:
         text=a.get("text") if isinstance(a.get("text"),str) else (a.get("values") or [""])[0]
         return rename_in_list(entry,control_binding,str(text),req)
+    if op=="invoke" and role in ("ListItem","Edit") and quiet_mode(req) and (entry:=list_entry(item,row)) is not None:
+        result=open_entry(entry,control_binding,req)
+        if result is not None:return result
     if op=="invoke" and role in ("Edit","ComboBox") and quiet_mode(req):
         return enter_in_field(item if role=="Edit" else typed_part(item) or item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
