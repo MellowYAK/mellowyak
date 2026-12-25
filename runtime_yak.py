@@ -8402,6 +8402,11 @@ def name_field(hwnd,place=None):
         if place[1]<=middle<=place[3] and l<place[2] and r>place[0] and b-t<=2*(place[3]-place[1]):return handle
     return None
 
+def top_menu(item):
+    """An entry of the menu bar itself, not one inside an open menu."""
+    try:return item.parent().element_info.control_type=="MenuBar"
+    except Exception:check_cancellation();return False
+
 def list_entry(item,row):
     """The entry of a list or tree that is meant: the entry itself, or the one that holds the cell with its name."""
     if row.get("role") in ("ListItem","TreeItem","DataItem"):return item
@@ -8458,7 +8463,7 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
     from pywinauto import Desktop
     plain=lambda text:" ".join(str(text or "").split("\t")[0].replace("&","").split()).casefold().rstrip(".\u2026")
     if not win32gui.IsWindowEnabled(hwnd):raise NativeActionRejected("element_disabled")
-    done=req.setdefault("_menu_commands",{});key=json.dumps([hwnd,names,label],ensure_ascii=False)
+    done=req.setdefault("_menu_commands",{});key=json.dumps([hwnd,[*names,*([text] if text else [])],label],ensure_ascii=False)
     if done.get(key)=="done":
         done[key]="asked_again";diagnostic("menu_command_guard")
         raise NativeActionRejected("menu_command_already_done")
@@ -8493,7 +8498,16 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
             except (InterruptedError,PermissionError):raise
             except Exception:check_cancellation()
         return found
-    known=set();pressed=[label];press(item,False);reason=None;listed=[];current=item
+    def below(element,depth):
+        found=[]
+        try:
+            for x in element.children():
+                if x.element_info.control_type=="MenuItem":found.append(" ".join(str(x.element_info.name or "").split("\t")[0].split()))
+                elif depth<4:found+=below(x,depth+1)
+        except (InterruptedError,PermissionError):raise
+        except Exception:check_cancellation()
+        return [x for x in found if x]
+    known=set();now={};pressed=[label];press(item,False);reason=None;listed=[];current=item
     for position,name in enumerate(names):
         until=time.monotonic()+1.5;match=None
         while True:
@@ -8542,14 +8556,21 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
                 req.setdefault("_name_commands",{})[hwnd]=(item,label,names);done.pop(key,None)
                 out["next"]="This command opened a small field for a name. To write the name, make the same call again with text holding the whole new name, or call control_action on the entry in the list, operation set. The field is opened, filled and confirmed for you."
         elif text:out["not_written"]="No field for a name opened, so the text was not written anywhere."
-        if text and out.get("status","").startswith("name_"):opened=texts=();out["chosen"]=names[-1]
+        if text and out.get("status","").startswith("name_"):opened=texts=();out["chosen"]=names[-1] if names else label
         if listed:done.pop(key,None)
-        else:listed=[];out.setdefault("status","menu_command_sent");out["chosen"]=names[-1]
+        else:
+            listed=[];out.setdefault("status","menu_command_sent");out["chosen"]=names[-1] if names else label
+            if not names:done[key]="done"
         if opened:out["opened_windows"]=opened
         if texts:out["texts_appeared"]=texts
     else:out.update(not_pressed=names[len(pressed)-1:],reason=reason)
     if listed:
-        out.update(menu_entries=[dict(label=x[:80]) for x in listed][:40],menu_note="These entries are in the menu that was reached. It closes by itself in this mode. To choose one, call control_action once more on the first menu, operation invoke, with then holding every name up to that entry, exactly as written here: "+json.dumps([*pressed[1:],"<entry>"],ensure_ascii=False)+". If the entry makes or renames something that needs a name, add text with the whole name to that same call.")
+        # What a further menu holds is often readable at once. Naming it here saves another look.
+        shown=[];until=time.monotonic()+.6
+        for x in listed[:40]:
+            deeper=[d[:80] for d in below(now[x],1)][:20] if time.monotonic()<until and x in now else []
+            shown.append(dict(label=x[:80],**({"entries":deeper} if deeper else {})))
+        out.update(menu_entries=shown,menu_note="These entries are in the menu that was reached; entries inside an entry are its further menu. It closes by itself in this mode, so nothing needs to be opened first. To choose one, call control_action once more on the first menu, operation invoke, with then holding every name up to that entry, exactly as written here: "+json.dumps([*pressed[1:],"<entry>"],ensure_ascii=False)+". If the entry makes or renames something that needs a name, add text with the whole name to that same call.")
         # Nothing stays open in front of the person's work.
         for handle in program_windows(hwnd)-before:
             if win32gui.IsWindow(handle) and not win32gui.GetWindowText(handle):win32gui.PostMessage(handle,0x100,27,0x10001)
@@ -12595,12 +12616,15 @@ def ui_action(key,a,req):
         return enter_in_field(item if role=="Edit" else typed_part(item) or item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):
         return choose_in_closed_menu(binding[0],row["label"],a["text"],req)
+    if op=="invoke" and role=="MenuItem" and quiet_mode(req) and top_menu(item) and not read_closed_menu(binding[0],row["label"]):
+        return quiet_menu_path(binding[0],item,str(row["label"])[:80],[],req)
     if op=="invoke" and role=="MenuItem":menu_command_repeated(binding[0],row["label"],req)
     if op=="invoke" and len(a.get("refs") or [])>1:
         order=list(a["refs"])
         if ref not in order:order.insert(0,ref)
         return press_buttons(req,binding,order)
     opening=op=="invoke" and role=="ListItem" and shows_files(binding[0]) and not quiet_mode(req)
+    windows_before=program_windows(binding[0]) if op=="invoke" and role=="ListItem" and quiet_mode(req) else set()
     in_front=front_window(req) if opening else None
     if op=="invoke" and role=="ListItem" and type(row["value"]) is bool:
         # One click would only mark this entry. Its own function opens it.
@@ -12753,7 +12777,8 @@ def ui_action(key,a,req):
                     part,its_window=shown_now[r["ref"]];r["actions"]=[x for x in control_capabilities(part,r["role"])[0] if x in set(r["actions"])]
                     refs[r["ref"]]=(part,its_window,binding,r,after,time.monotonic())
                 changes=[{k:r[k] for k in ("ref","role","label","value","focused","actions") if r[k] or k not in ("value","focused")} for r in differing]
-                return dict(dispatched=True,changed=True,verified=False,requires_inspection=True,
+                marked=role=="ListItem" and quiet_mode(req) and {str(r.get("label") or "") for r in after}<={str(r.get("label") or "") for r in rows} and program_windows(binding[0])<=windows_before
+                return dict(dispatched=True,changed=True,**({"note":"The entry is now marked, but it did not open: no window and no new content appeared. To open it, use the command of this program for that, such as Open in its File menu: control_action on that menu, operation invoke, with then."} if marked else {}),verified=False,requires_inspection=True,
                             status="dispatched_unverified",state_before=before_state,state_after=after_state,
                             changes=changes[:24],more_changes=max(0,len(changes)-24),
                             **(opened_menu() if role=="MenuItem" else {}),**(came_to_front(in_front,req,binding[0]) if opening else {}))

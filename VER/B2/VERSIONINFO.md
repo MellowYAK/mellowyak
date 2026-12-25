@@ -2102,4 +2102,17 @@ Files: Companion.cs, Interaction.cs, runtime_yak.py.
 Results on alpha.359: the pages for permissions, voice, brain and help are as planned. In quiet mode creating a file failed at its name; the rest of that run was stopped.
 
 Next action: the two file tasks in quiet mode, then the second look by a separate reviewer.
+Physical verification on alpha.360: see the results under Alpha.361.
+
+## Alpha.361 Menus in quiet mode in one step
+
+Files: runtime_yak.py, worker.py.
+
+- In quiet mode one press on a menu gives all its entries at once, with those of further menus, and leaves nothing open.
+- Yak is told when an entry of a list was only marked and did not open, and which way opens it.
+- A command that makes something new takes its name in the same call.
+
+Results on alpha.360: renaming in quiet mode works. Creating a file with text failed at opening it, moving a file failed at the time limit after too many looks at the menus.
+
+Next action: the two file tasks in quiet mode, then one main model against a main model with a helper.
 Physical verification pending.
