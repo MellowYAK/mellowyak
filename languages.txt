@@ -1683,14 +1683,14 @@ wizard.not_got|The download did not finish. It continues from here when you pres
 wizard.net_help|Quicker and more capable. Each task costs a little money, and what you say and pictures of the window in use go to the provider.|Быстрее и способнее. Каждая задача стоит немного денег, а ваши слова и снимки используемого окна отправляются поставщику.
 wizard.not_used|The model could not be chosen. Check the name and try again.|Не удалось выбрать модель. Проверьте имя и попробуйте снова.
 wizard.speed|Make it quick on this computer|Ускорить на этом компьютере
-wizard.speed_help|Yak tries several ways to run the model here and keeps the quickest one that still answers correctly. It takes up to 15 minutes.|Yak пробует разные способы запуска и оставляет самый быстрый с верными ответами. Это займёт до 15 минут.
+wizard.speed_help|Yak tries where the model runs best: each graphics card alone, divided between them, partly in ordinary memory. It keeps the quickest way that still answers correctly. It takes up to 15 minutes.|Yak проверяет, где модель работает лучше: на каждой видеокарте, разделённой между ними, частично в обычной памяти. Остаётся самый быстрый способ с верными ответами. Это занимает до 15 минут.
 wizard.speed_go|Find the quickest settings|Найти самые быстрые настройки
 wizard.speed_back|Go back to normal settings|Вернуть обычные настройки
 wizard.standard|The normal settings are in use again.|Снова используются обычные настройки.
 wizard.suits_yes|Quick enough for daily work.|Достаточно быстро для ежедневной работы.
 wizard.suits_slow|It works, but you will wait at every step.|Работает, но на каждом шаге придётся ждать.
 wizard.suits_no|Too slow for daily work here. Choose a smaller model.|Слишком медленно для этого компьютера. Выберите модель поменьше.
-wizard.speed_result|One step of a task took {0} s before and takes {1} s now. It writes {2} tokens a second, {3}% of it on the graphics card.|Один шаг задачи занимал {0} с, теперь {1} с. Пишет {2} токенов в секунду, {3}% на видеокарте.
+wizard.speed_result|One step of a task took {0} s before and takes {1} s now. It writes {3} tokens a second (before {2}) and reads {5} (before {4}).|Один шаг задачи занимал {0} с, теперь {1} с. Пишет {3} токенов в секунду (раньше {2}), читает {5} (раньше {4}).
 wizard.speed_saved|These settings are stored and Yak uses them.|Эти настройки сохранены, и Yak их использует.
 wizard.speed_kept|Nothing better was found, so the settings stay as they were.|Лучшего не нашлось, настройки остались прежними.
 wizard.check|What can this model do?|Что умеет эта модель?
@@ -1853,3 +1853,44 @@ clicks.effect|Wait for the result of an action: {0} ms|Ожидание резу
 clicks.effect_help|Raise it when Yak says that nothing happened although the program was only slow.|Увеличьте, если Yak говорит, что ничего не произошло, хотя программа просто работала медленно.
 setting.menu|Wait for a menu, ms|Ожидание меню, мс
 setting.effect|Wait for a result, ms|Ожидание результата, мс
+layout.pace|reads {0} and writes {1} tokens a second, one step takes {2} s|читает {0} и пишет {1} токенов в секунду, один шаг занимает {2} с
+layout.memory|ordinary memory|обычная память
+layout.batch|reads at once|читает за раз
+layout.threads|processor threads|потоки процессора
+layout.talk|Conversation in ordinary memory|Разговор в обычной памяти
+layout.pack|Packed conversation, needs less memory|Сжатый разговор, нужно меньше памяти
+layout.guess|Guesses repeated text ahead|Угадывает повторяющийся текст заранее
+layout.eyes|pictures on another card|снимки на другой карте
+layout.tried|What was tried, the quickest first|Что было испробовано, самое быстрое первым
+layout.profiles|Saved ways to run this model|Сохранённые способы запуска этой модели
+layout.usual|The usual way|Обычный способ
+layout.fast|The quickest that was found|Самый быстрый из найденных
+layout.own|Your own numbers|Ваши собственные числа
+layout.use|Use this|Использовать
+layout.forget|Remove|Удалить
+layout.why_no_room|did not start, there is not enough room|не запустилась, не хватает места
+layout.why_slow|stopped, much slower than the best|остановлено, намного медленнее лучшего
+layout.why_failed|did not answer|не ответила
+layout.why_stopped|Stopped. Nothing was changed.|Остановлено. Ничего не изменено.
+layout.why_engine|This model cannot be divided by hand here.|Эту модель нельзя разделить вручную на этом компьютере.
+layout.hand|Divide the model by hand|Разделить модель вручную
+layout.hand_help|Yak measures your numbers first and stores them only when the model works with them. Graphics cards in order:|Yak сначала измеряет ваши числа и сохраняет их, только если модель с ними работает. Видеокарты по порядку:
+layout.hand_shares|Share of each graphics card, for example 1/3 (0 = do not use this card)|Доля каждой видеокарты, например 1/3 (0 = не использовать)
+layout.hand_layers|Layers on the graphics cards, the rest stays in ordinary memory|Слои на видеокартах, остальное в обычной памяти
+layout.hand_experts_out|Layers whose experts stay in ordinary memory|Слои, эксперты которых остаются в обычной памяти
+layout.hand_context|How much the model can keep in mind (tokens)|Сколько модель может держать в памяти (токены)
+layout.hand_batch|How much it reads at once|Сколько читается за один раз
+layout.hand_threads|Processor threads|Потоки процессора
+layout.hand_go|Measure and save|Измерить и сохранить
+layout.hand_saved|Saved and in use.|Сохранено и используется.
+see.title|How well it sees|Насколько хорошо она видит
+see.help|Yak shows the model pictures with a known answer: small letters, buttons, boxes, colours. Nothing opens on the screen.|Yak показывает модели снимки с известным ответом: мелкие буквы, кнопки, флажки, цвета. На экране ничего не открывается.
+see.go|Check its sight|Проверить зрение
+see.blind|This model cannot see pictures at all. Yak can only use the texts and buttons that programs report.|Эта модель совсем не видит изображений. Yak может использовать только тексты и кнопки, о которых сообщают программы.
+see.score|Sight {0} of 100: {1} of {2} right, {3} s for one picture.|Зрение {0} из 100: верно {1} из {2}, {3} с на один снимок.
+see.letters|The smallest letters it read are {0} pixels high.|Самые мелкие прочитанные буквы — {0} пикселей.
+see.no_letters|It read none of the codes.|Она не прочитала ни одного кода.
+see.points_0|It does not find the place of a button in a picture.|Она не находит место кнопки на снимке.
+see.points_1|It finds the place of a button only sometimes.|Она находит место кнопки лишь иногда.
+see.points_2|It finds the place of a button in a picture.|Она находит место кнопки на снимке.
+wizard.see_try|Looking at picture {0} of {1}…|Смотрит снимок {0} из {1}…

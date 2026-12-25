@@ -2319,7 +2319,7 @@ Physical verification on alpha.382: see the results under Alpha.383.
 The examination no longer waits for the ssh program: that program shared the input of the examination and hung. A right answer was counted as wrong because of this.
 Results on alpha.382: a profile stored by hand (menu 3000 ms, result 1500 ms, press 80 ms) was used in every decision, and after switching it off no profile was used. Submenus passed with and without it. Paint drew the line, was closed without saving, and Yak now says that the window is closed. The ssh version was answered correctly.
 The long tuning on alpha.381 tried ten settings on three tasks and stored nothing. Only the short detail was quicker at first; its check ran out of time.
-Physical verification pending.
+Physical verification on alpha.383: see the results under Alpha.384.
 
 Physical results on alpha.383, functional studio:
 - The ssh task passed; with it all eight tasks in real programs passed once each on 380 to 383 (calculator, web page, note, file move and command on 380, Paint on 381 and 382, closing on 382, ssh on 383).
@@ -2327,3 +2327,12 @@ Physical results on alpha.383, functional studio:
 - The settings, the model connection and the studio windows were drawn correctly. No entry of the old account runtime is shown. The two new waits were changed by their buttons, stored, and put back.
 Known limits: the last full examination (59 practice tasks) was on 378, 51 passed. The maze and the cheapest item still fail because of wrong choices of the model or time. The quiet mode has no right click in web pages, no shortcuts and no coloured squares without a control. A tuning that stores an improvement by itself was not seen yet. The notice for a program that does not respond was not seen in practice yet. The white window did not come back and its cause is unknown. No person has tried the windows yet.
 Next action: the model studio (speed, memory, context), after the owner's word.
+
+## Alpha.384 Model studio: the quickest layout, sight check and saved profiles
+
+The studio now finds where a model of this computer runs best. It tries each graphics card alone, several divisions between the cards, a part in ordinary memory, the experts of a large model in ordinary memory, several reading sizes, another card for pictures, packed conversation and guessing ahead. It measures the usual way through Ollama first and stores a layout only when a second measurement confirms that it is quicker and answers at least as well.
+The engine is the one that came with Ollama and it opens the files that Ollama downloaded; nothing is installed or copied. Yak starts the model with the stored layout (new file engine.py), ends it after 15 minutes without use, and goes back to Ollama when it does not start.
+A sight check shows the model pictures with a known answer: letters of four sizes, places of buttons, a checked box, a disabled button, colours and shapes. The result stands beside the model.
+Saved ways to run a model can be chosen and removed in the guide, and a layout can be typed by hand; it is measured before it is stored.
+First measurements with a 4B model: the usual way took 12.1 s for one step, the quickest card alone 8.3 s, an equal division 8.1 s. With the conversation in ordinary memory writing fell from 38 to 14 tokens a second, and on the processor alone to 7.
+Physical verification pending.

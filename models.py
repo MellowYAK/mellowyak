@@ -12,11 +12,11 @@ One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is dele
 import argparse,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import exam,studio
+import engine,exam,studio
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 SERVER="http://127.0.0.1:11434"
 # What a request of Yak really needs: its rules, the screen and the last steps.
-NEEDED_CONTEXT=16384
+NEEDED_CONTEXT=16384;SEEN=HOME/"model-sight.json"
 
 def ask(path,body=None,timeout=20):
     data=None if body is None else json.dumps(body).encode()
@@ -26,22 +26,24 @@ def running():
     except (OSError,ValueError):return False
 def hardware():
     import psutil
-    memory=psutil.virtual_memory();out=dict(cpu=psutil.cpu_count(logical=False) or 1,threads=psutil.cpu_count() or 1,ram_gb=round(memory.total/2**30,1),ram_free_gb=round(memory.available/2**30,1),card="",card_gb=0.0,card_free_gb=0.0)
+    memory=psutil.virtual_memory();out=dict(cpu=psutil.cpu_count(logical=False) or 1,threads=psutil.cpu_count() or 1,ram_gb=round(memory.total/2**30,1),ram_free_gb=round(memory.available/2**30,1),card="",card_gb=0.0,card_free_gb=0.0,all_gb=0.0)
     try:
         rows=subprocess.run(["nvidia-smi","--query-gpu=name,memory.total,memory.free","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=8,creationflags=0x08000000).stdout.strip().splitlines()
-        cards=[[x.strip() for x in r.split(",")] for r in rows];best=max(cards,key=lambda r:float(r[1]));out.update(card=best[0],card_gb=round(float(best[1])/1024,1),card_free_gb=round(float(best[2])/1024,1))
+        cards=[[x.strip() for x in r.split(",")] for r in rows];best=max(cards,key=lambda r:float(r[1]));out.update(card=best[0],card_gb=round(float(best[1])/1024,1),card_free_gb=round(float(best[2])/1024,1),all_gb=round(sum(float(c[1]) for c in cards)/1024-.9*(len(cards)-1),1))
     except (OSError,ValueError,IndexError,subprocess.SubprocessError):pass
+    found=engine.program();out["cards"]=[dict(id=c["id"],name=c["name"],gb=round(c["total"]/1024,1)) for c in found[2]] if found else []
     return out
 def fit(size_gb,pc):
     """Where a model of this size would run. A little room stays for the conversation itself and for Windows."""
-    if pc["card_gb"] and size_gb*1.1+1.2<=pc["card_gb"]:return "card"
-    if size_gb*1.1+1.2<=pc["card_gb"]+pc["ram_gb"]*.6:return "shared" if pc["card_gb"] else "memory"
+    room=max(pc["card_gb"],pc["all_gb"]) # Several cards hold one model together.
+    if room and size_gb*1.1+1.2<=room:return "card"
+    if size_gb*1.1+1.2<=room+pc["ram_gb"]*.6:return "shared" if room else "memory"
     return "too_big"
 def installed():
     pc=hardware();out=[]
     for m in ask("/api/tags").get("models",[]):
         size=round(m.get("size",0)/2**30,1);kinds=m.get("capabilities") or []
-        out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),settings=stored(m["name"])))
+        out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),settings=stored(m["name"]),layout=engine.profiles(m["name"]),sight=engine.read(SEEN).get(m["name"])))
     return pc,sorted(out,key=lambda m:({"card":0,"shared":1,"memory":1,"too_big":2}[m["fit"]],not m["sees"],-m["gb"]))
 
 # ---- settings, in the place where Yak reads them ----
@@ -133,6 +135,213 @@ def speed(model,minutes):
         if saved:keep(model,now)
     say(event="speed_end",model=model,saved=saved,settings=now if saved else start,before=first,after=again or best,tried=tried,ended="stopped" if stopping.is_set() else "done",suits="yes" if (again or best)["step"]<=5 else "slow" if (again or best)["step"]<=20 else "no")
 
+# ---- layouts: which card, how divided, what stays in ordinary memory ----
+class Ollama:
+    """The usual way, as Yak works without a stored layout. It answers in the same form as the engine."""
+    def __init__(self,model,options):self.model=model;self.options=options
+    def chat(self,messages,most=160,limit=120,**more):
+        rows=[]
+        for m in messages:
+            if isinstance(m["content"],str):rows.append(m);continue
+            rows.append(dict(role=m["role"],content=" ".join(p["text"] for p in m["content"] if p["type"]=="text"),images=[p["image_url"]["url"].split(",",1)[1] for p in m["content"] if p["type"]=="image_url"]))
+        body=dict(model=self.model,stream=False,think=False,keep_alive="10m",options=dict(self.options,temperature=0,num_predict=most),messages=rows)
+        if more.get("response_format"):body["format"]="json"
+        try:reply=ask("/api/chat",body,limit)
+        except urllib.error.HTTPError as exc:
+            if exc.code!=400 or "think" not in exc.read().decode("utf-8","replace"):raise
+            body.pop("think");reply=ask("/api/chat",body,limit)
+        rate=lambda n,t:reply.get(n,0)*1e9/max(1,reply.get(t,0) or 1)
+        return dict(choices=[dict(message=dict(content=reply["message"]["content"]))],timings=dict(prompt_n=reply.get("prompt_eval_count",0),prompt_per_second=rate("prompt_eval_count","prompt_eval_duration"),predicted_n=reply.get("eval_count",0),predicted_per_second=rate("eval_count","eval_duration")))
+    def places(self):
+        try:row=next(m for m in ask("/api/ps").get("models",[]) if m.get("name")==self.model)
+        except (OSError,ValueError,StopIteration):return {}
+        out={"cards":round(row.get("size_vram",0)/2**20),"memory":round((row.get("size",0)-row.get("size_vram",0))/2**20)};return {k:v for k,v in out.items() if v>0}
+def say_json(content):
+    try:row=json.loads(content);return row if isinstance(row,dict) else {}
+    except ValueError:return {}
+def picture(draw_on,size=(1280,720)):
+    """A test picture, packed as Yak packs the screen."""
+    import base64,io
+    from PIL import Image,ImageDraw
+    image=Image.new("RGB",size,"#F3F6F8");draw_on(ImageDraw.Draw(image));out=io.BytesIO();image.save(out,"JPEG",quality=88);return dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+base64.b64encode(out.getvalue()).decode()))
+def letters(size):
+    from PIL import ImageFont
+    return ImageFont.truetype(str(Path(__import__("os").environ["SystemRoot"])/"Fonts"/"segoeui.ttf"),size)
+def button(d,box,text,size=20,fill="#E1E6EA",ink="#1B1B1B"):d.rectangle(box,fill=fill,outline="#8A959C");d.text(((box[0]+box[2])/2,(box[1]+box[3])/2),text,fill=ink,font=letters(size),anchor="mm")
+def workload(talk,sees,best=None):
+    """What one step of Yak needs, measured the same way for every setting: reading a long description, writing a decision, looking at a picture."""
+    begin=lambda:dict(role="system",content=f"Request {time.time_ns()}. "+FILLER);form=dict(response_format=dict(type="json_object"));rows=[];right=0
+    talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. One plus one.")],24,240,**form) # Loading is not measured.
+    for question,answer in TESTS[:2]:
+        if stopping.is_set():return None
+        reply=talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. "+question)],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
+        if best and 12000/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
+    if stopping.is_set():return None
+    # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
+    long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],128,120)["timings"]
+    look=0
+    if sees:
+        frame=picture(lambda d:[button(d,(60+i%6*200,60+i//6*110,220+i%6*200,110+i//6*110),f"Item {i}") for i in range(30)]);times=[]
+        for n in range(2):
+            began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
+        look=round(min(times),2)
+    out=dict(ok=True,why="",right=right,reading=round(statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look);out["step"]=round(12000/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
+def lay(about,layout,best=None):
+    """Starts the model with this layout, measures, and frees the cards again."""
+    server=None
+    try:
+        server=engine.Server(about,layout,240,stopping.is_set,record=True)
+        if not server.ready:return None if stopping.is_set() else dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
+        out=workload(server,bool(about["eyes"]),best)
+        if out is not None:out.update(places=server.places(),load=server.seconds)
+        return out
+    except (OSError,ValueError,KeyError,RuntimeError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
+    finally:
+        if server:server.close()
+def layouts(about,cards,context):
+    """What is worth trying on these cards. Each card alone comes first, because two unequal cards are often slower than the better one."""
+    need=about["mb"]*1.04+about["eyes_mb"]+900+context*.03;base=dict(context=context,batch=512);out=[]
+    for c in sorted(cards,key=lambda c:-c["free"]):
+        if need<=c["free"]:out.append(("one_card",dict(base,cards=[c["id"]])))
+    if len(cards)>1:
+        ids=[c["id"] for c in cards];free=[max(1,c["free"]-900) for c in cards]
+        if need<=sum(free):
+            shares=[[round(f/1000,1) for f in free]]
+            if need/len(cards)<=min(free):shares.append([1]*len(cards))
+            for i in range(len(cards)):
+                # One card takes as much as it can, the others take the rest.
+                part=min(.92,(free[i]-about["eyes_mb"]-500)/need)
+                if part>.1:shares.append([round(part*100) if j==i else round((1-part)*100*f/max(1,sum(free)-free[i])) for j,f in enumerate(free)])
+            seen=set()
+            for s in shares:
+                key=tuple(round(x/sum(s),1) for x in s)
+                if key not in seen:seen.add(key);out.append(("several_cards",dict(base,cards=ids,split=s)))
+    if not out or all(k!="one_card" for k,_ in out):
+        # It does not fit one card. The rest may lie in ordinary memory, for some models only the parts that are rarely needed.
+        for ids,room in [([c["id"]],c["free"]) for c in sorted(cards,key=lambda c:-c["free"])]+([([c["id"] for c in cards],sum(c["free"] for c in cards)-900*len(cards))] if len(cards)>1 else []):
+            share=(room-about["eyes_mb"]-1400-context*.03)/max(1,about["mb"]*1.04);extra=dict(split=[max(1,c["free"]) for c in cards]) if len(ids)>1 else {}
+            if share>=1 or share<.1 or not about["layers"]:continue
+            if about["experts"]:out.append(("experts_memory",dict(base,cards=ids,experts_out=min(about["layers"],round(about["layers"]*(1-share)*1.15)+1),**extra)))
+            out.append(("with_memory",dict(base,cards=ids,layers=max(1,int(about["layers"]*share)),**extra)))
+    if not cards or not out:out.append(("memory_only",dict(base,cards=[])))
+    return out
+def finer(about,layout,cards,places):
+    """Smaller changes of the best division."""
+    out=[("batch",dict(batch=1024)),("batch",dict(batch=2048))] if layout.get("cards") else []
+    if about["eyes"]:out+=[("eyes",dict(eyes=c["id"])) for c in cards if c["id"]!=(layout.get("cards") or [""])[0]]
+    if places.get("memory",0)>about["mb"]*.1:
+        import psutil
+        cores=psutil.cpu_count(logical=False) or 1;out+=[("threads",dict(threads=n)) for n in dict.fromkeys((cores,max(1,cores-1),psutil.cpu_count() or 1))]
+        if layout.get("layers") and layout["layers"]<about["layers"]:out+=[("more_layers",dict(layers=layout["layers"]+max(1,about["layers"]//12)))]
+        if layout.get("experts_out",0)>2:out+=[("more_layers",dict(experts_out=max(0,layout["experts_out"]-max(1,about["layers"]//12))))]
+    out+=[("pack",dict(pack="q8_0")),("guess",dict(guess=True))];return out
+def fastest(model,minutes):
+    """Tries the layouts, improves the best one, measures it once more, and stores it only when it is really better than the usual way."""
+    about=engine.facts(model);found=engine.program()
+    if not about or not found:return speed(model,minutes)
+    until=time.time()+minutes*60;engine.release();before=engine.chosen(model);tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT)
+    say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"])
+    usual=Ollama(model,dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0))));first=None
+    try:first=workload(usual,about["sees"]);first and first.update(places=usual.places())
+    except (OSError,ValueError,KeyError):first=dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
+    finally:
+        try:ask("/api/generate",dict(model=model,keep_alive=0),20);time.sleep(1.5)
+        except (OSError,ValueError):pass
+    if first is None:return say(event="speed_end",model=model,saved=False,ended="stopped",tried=0)
+    say(event="speed_base",**first);cards=engine.cards_free();plan=layouts(about,cards,context);best=None;now=None
+    def attempt(number,all_,name,layout):
+        nonlocal best,now
+        say(event="speed_try",setting=name,value=layout,number=number,all=all_);result=lay(about,layout,best)
+        if result is None:return False
+        good=result["ok"] and (best is None or result["right"]>=best["right"] and result["step"]<best["step"]*.96);tried.append(dict(setting=name,layout=layout,**result));say(event="speed_result",setting=name,value=layout,better=good,**result)
+        if good:best,now=result,layout
+        return True
+    more=5
+    for n,(name,layout) in enumerate(plan,1):
+        if stopping.is_set() or time.time()>until or not attempt(n,len(plan)+more,name,layout):break
+    if best and not stopping.is_set():
+        steps=finer(about,now,cards,best["places"])
+        for n,(name,change) in enumerate(steps,len(plan)+1):
+            if stopping.is_set() or time.time()>until or not attempt(n,len(plan)+len(steps),name,dict(now,**change)):break
+    again=None;saved=False
+    if best and not stopping.is_set():
+        say(event="speed_confirm");again=lay(about,now)
+        saved=bool(again and again["ok"] and again["right"]>=first["right"] and (not first["ok"] or again["step"]<first["step"]*.95))
+        if saved:engine.store(model,"fast",now,dict(again,usual=first["step"]))
+    after=again if again and again["ok"] else best or first
+    say(event="speed_end",model=model,saved=saved,settings=now if saved else {},before=first,after=after,tried=len(tried),rows=[{k:t[k] for k in ("setting","layout","ok","why","step","reading","writing","look")} for t in tried],ended="stopped" if stopping.is_set() else "done",suits="yes" if after["step"]<=10 else "slow" if after["step"]<=25 else "no")
+
+# ---- what the model sees ----
+def see(model):
+    """Pictures with a known answer: small letters, places, small differences. Nothing on the screen is touched."""
+    import random
+    about=engine.facts(model)
+    if not about or not about["sees"]:return say(event="see_end",model=model,score=0,passed=0,tests=0,sees=False)
+    dice=random.Random(7);word=lambda:"".join(dice.choice("ABCDEFHKLMNPRTUVWXYZ234679") for _ in range(6));tests=[]
+    for size in (28,18,13,10):
+        w=word();tests.append((f"read_{size}",f"Read the code that stands in the middle of the picture.",picture(lambda d,w=w,size=size:d.text((640,360),w,fill="#202020",font=letters(size),anchor="mm")),lambda v,w=w:str(v).replace(" ","").upper()==w))
+    def scene(d):
+        for i,name in enumerate(("Open","Save","Print","Share","Close","Help")):button(d,(140+i%3*360,150+i//3*260,360+i%3*360,220+i//3*260),name,24)
+    for name,(x,y) in (("Print",(970,185)),("Close",(610,445))):
+        tests.append(("point",f"Where is the middle of the button {name}? The answer is a list of two numbers from 0 to 1000: how far from the left edge and how far from the top edge, in thousandths of the picture.",picture(scene),lambda v,x=x,y=y:isinstance(v,list) and len(v)==2 and all(isinstance(n,(int,float)) for n in v) and abs(v[0]*1.28-x)<=70 and abs(v[1]*.72-y)<=30))
+    def boxes(d):
+        for i,name in enumerate(("Sound","Light","Alarm","Clock")):
+            y=140+i*110;d.rectangle((400,y,430,y+30),outline="#404040",width=2,fill="white");d.text((460,y+15),name,fill="#202020",font=letters(24),anchor="lm")
+            if name=="Alarm":d.line((406,y+15,413,y+24,425,y+6),fill="#0B6E4F",width=4)
+    tests.append(("marked","Which one of the four boxes is checked? Answer with its name.",picture(boxes),lambda v:str(v).strip().lower()=="alarm"))
+    def pale(d):button(d,(200,300,440,370),"Next",24);button(d,(520,300,760,370),"Install",24,"#F0F2F3","#B9C0C4");button(d,(840,300,1080,370),"Cancel",24)
+    tests.append(("disabled","One button is pale because it cannot be pressed now. Answer with the text on it.",picture(pale),lambda v:str(v).strip().lower()=="install"))
+    def colours(d):
+        for i,c in enumerate(("#C62828","#2E7D32","#1565C0","#F9A825")):d.ellipse((140+i*280,280,260+i*280,400),fill=c)
+    tests.append(("colour","Which circle from the left is green? Answer with its number, 1 for the first.",picture(colours),lambda v:str(v).strip()=="2"))
+    def count(d):
+        for x,y in ((200,150),(500,420),(820,200),(1050,520),(300,560)):d.polygon([(x,y-45),(x+45,y+40),(x-45,y+40)],fill="#7B1FA2")
+        for x,y in ((700,560),(1000,120)):d.rectangle((x-35,y-35,x+35,y+35),fill="#7B1FA2")
+    tests.append(("count","How many triangles are there? Do not count other shapes.",picture(count),lambda v:str(v).strip()=="5"))
+    say(event="see_start",model=model,tests=len(tests));one=engine.chosen(model);server=None;rows=[]
+    try:
+        port=one and engine.release();server=engine.Server(about,one["layout"],240,stopping.is_set) if one else None
+        talk=server if server and server.ready else Ollama(model,dict(stored(model),num_ctx=max(8192,stored(model).get("num_ctx",0))))
+        for name,question,image,right in tests:
+            if stopping.is_set():break
+            began=time.monotonic();answer=""
+            try:answer=say_json(talk.chat([dict(role="user",content=[dict(type="text",text=question+' Answer only with JSON that has one field named result.'),image])],60,180,response_format=dict(type="json_object"))["choices"][0]["message"]["content"]).get("result","")
+            except (OSError,ValueError,KeyError):pass
+            rows.append(dict(test=name,passed=bool(right(answer)),answer=str(answer)[:40],seconds=round(time.monotonic()-began,1)));say(event="see_result",number=len(rows),tests=len(tests),**rows[-1])
+    finally:
+        if server:server.close()
+    good=sum(r["passed"] for r in rows);small=[int(r["test"][5:]) for r in rows if r["test"].startswith("read_") and r["passed"]]
+    out=dict(model=model,score=round(100*good/max(1,len(rows))),passed=good,tests=len(rows),smallest=min(small) if small else 0,points=sum(r["passed"] for r in rows if r["test"]=="point"),seconds=round(statistics.median([r["seconds"] for r in rows] or [0]),1),time=time.strftime("%Y-%m-%d %H:%M"))
+    if len(rows)==len(tests):seen=engine.read(SEEN);seen[model]=out;engine.write(SEEN,seen)
+    say(event="see_end",sees=True,**out)
+
+def own_layout(model,values):
+    """A layout that a person typed. It is measured before it is stored, so that a model which does not start never becomes the one in use."""
+    about=engine.facts(model);found=engine.program();wrong=""
+    if not about or not found:return say(event="layout_end",model=model,saved=False,wrong="engine")
+    typed={}
+    for part in values.split(","):
+        key,_,value=part.partition("=")
+        if value.strip():typed[key.strip()]=value.strip()
+    layout=dict(context=NEEDED_CONTEXT,batch=512,cards=[c["id"] for c in found[2]][:1])
+    try:
+        if "shares" in typed:
+            wrong="shares";shares=[float(x) for x in typed["shares"].split("/")]
+            if len(shares)!=len(found[2]) or min(shares)<0 or max(shares)>1000:raise ValueError
+            layout["cards"]=[c["id"] for c,s in zip(found[2],shares) if s>0]
+            if len(layout["cards"])>1:layout["split"]=[s for s in shares if s>0]
+        for key,low,high in (("layers",0,999),("context",2048,262144),("batch",32,8192),("threads",1,256),("experts_out",0,999)):
+            if key in typed:
+                wrong=key;layout[key]=int(typed[key])
+                if not low<=layout[key]<=high:raise ValueError
+        for key,name,value in (("talk","talk","memory"),("pack","pack","q8_0"),("guess","guess",True)):
+            if typed.get(key)=="1":layout[name]=value
+    except ValueError:return say(event="layout_end",model=model,saved=False,wrong=wrong)
+    engine.release();say(event="speed_try",number=1,all=1,setting="own",value=layout);result=lay(about,layout)
+    saved=bool(result and result["ok"])
+    if saved:engine.store(model,"own",layout,result)
+    say(event="layout_end",model=model,saved=saved,wrong="" if saved else "stopped" if result is None else result["why"],after=result,**engine.profiles(model))
+
 BY_HAND=dict(num_ctx=(4096,262144),num_gpu=(0,200),num_batch=(32,4096),num_thread=(1,256),temperature=(0,1))
 def by_hand(model,text):
     """Settings that a person typed. Only known names and sensible numbers are stored; everything else stays as it was."""
@@ -180,7 +389,7 @@ def get(model):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values")]
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout")]
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -190,9 +399,13 @@ def main():
     if a.use_cloud:return say(event="used",model=a.use_cloud,before=studio.switch(a.use_cloud,"3")[11])
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
-    if a.speed:return speed(a.speed,a.minutes)
+    if a.speed:return fastest(a.speed,a.minutes)
+    if a.see:return see(a.see)
+    if a.choose:return say(event="layout",model=a.choose,done=engine.choose(a.choose,a.name),**engine.profiles(a.choose))
+    if a.forget:return say(event="layout",model=a.forget,done=engine.forget(a.forget,a.name),**engine.profiles(a.forget))
     if a.set:return by_hand(a.set,a.values)
-    if a.standard:keep(a.standard,None);return say(event="standard",model=a.standard)
+    if a.layout:return own_layout(a.layout,a.values)
+    if a.standard:keep(a.standard,None);engine.choose(a.standard,"");return say(event="standard",model=a.standard)
     if a.use:
         if not any(m["name"]==a.use for m in installed()[1]):raise SystemExit("not installed")
         return say(event="used",model=a.use,before=studio.switch(a.use,"0")[11])

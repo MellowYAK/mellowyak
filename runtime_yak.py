@@ -4839,6 +4839,16 @@ def local_chat_response(port,route,body,format_key,timeout):
         else:raise
         return measured_result(request(port,route,compatible,timeout=timeout)[0])
 
+def engine_port(model):
+    """The model studio may have found a quicker layout for this model. Without one, or when it does not start, Ollama runs the model."""
+    try:
+        import engine
+        if not engine.chosen(model):return None
+        began=time.monotonic();port=engine.ensure(model,check_cancellation)
+        diagnostic("engine_layout",used=bool(port),elapsed_ms=round((time.monotonic()-began)*1000));return port
+    except (ImportError,OSError,ValueError,KeyError) as exc:
+        diagnostic("engine_layout",used=False,error=type(exc).__name__);return None
+
 @measured("chat")
 def chat(req,messages,threads=None):
     if req.get("provider"):
@@ -4872,6 +4882,10 @@ def chat(req,messages,threads=None):
     if deeper:opts["num_predict"]=max(3000,opts.get("num_predict",0))
     # Hidden thinking took more than half of each step on an ordinary computer, and a short decision was sometimes cut off by it. A profile can switch it on.
     thinking={"think":profile.get("effort","none")!="none"}
+    port=engine_port(model)
+    if port:
+        data=dict(model=model,messages=__import__("engine").messages_for(messages),temperature=opts["temperature"],max_tokens=opts["num_predict"],response_format={"type":"json_object"},chat_template_kwargs=dict(enable_thinking=thinking["think"]))
+        return local_chat_response(port,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
     return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.
