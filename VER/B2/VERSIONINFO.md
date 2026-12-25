@@ -2203,4 +2203,11 @@ Results on alpha.368, all passed without touching the owner's windows: command i
 A tester who played a first-time user could not find the test of the model: Yak Studio opened behind the settings, which stay above every window. The settings now close first.
 "Results of the model tests" did nothing with an internet model. It now opens the results page of Yak Studio, also when Yak Studio is already open.
 The help page has a button that tests how well Yak and its model work, and three texts say more plainly what they do.
+Physical verification on alpha.369: see the results under Alpha.370.
+
+## Alpha.370 Stored test results are shown, Yak Studio beside the conversation
+
+The page with the results of model tests showed "No model has been examined yet" although results were stored. Two names that differ only in a capital letter made every stored line unreadable, without a message. The results are shown now.
+Yak Studio opens beside the conversation of Yak where there is room, not under it. The score says in plain words what it counts.
+Checked on alpha.369: the results button brings Yak Studio to the front with the results page, both when it was closed and when it was already open. A tester who played a first-time user finished the guide (7 of 10) and found both faults above.
 Physical verification pending.

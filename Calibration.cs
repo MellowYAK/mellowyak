@@ -52,6 +52,19 @@ sealed partial class Calibration {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int message,IntPtr w,IntPtr l);
     static readonly int ResultsMessage=RegisterWindowMessage("HeyYak-Calibration-Results");
     static bool showResults;TabItem modelsTab;
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string kind,string title);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Edges {public int Left,Top,Right,Bottom;}
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Edges edges);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    // The conversation of Yak stays above every window. Where there is room, this window opens beside it and not under it.
+    void BesideYak(Window win){
+        Edges yak;var other=FindWindow(null,L("app.name"));var source=PresentationSource.FromVisual(win);
+        if(other==IntPtr.Zero || !IsWindowVisible(other) || source==null || !GetWindowRect(other,out yak))return;
+        var scale=source.CompositionTarget.TransformFromDevice;double left=yak.Left*scale.M11,right=yak.Right*scale.M11;var area=SystemParameters.WorkArea;
+        if(right<=win.Left || left>=win.Left+win.ActualWidth)return;
+        if(left-area.Left>=area.Right-right)win.Left=Math.Max(area.Left,left-win.ActualWidth-8);
+        else win.Left=Math.Min(area.Right-win.ActualWidth,right+8);
+    }
     void ShowResults(){Simple(false);modelsTab.Content=Models();pages.SelectedItem=modelsTab;}
     [STAThread] static void Main(string[] args){
         bool first;
@@ -96,6 +109,7 @@ sealed partial class Calibration {
         ReadClickSettings();var targets=new List<ClickTarget>();
         var win=new Window {Title=L("clicks.title"),Width=1000,Height=Math.Min(840,SystemParameters.WorkArea.Height-24),MinWidth=860,MinHeight=520,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=14};
         var tabs=new TabControl {Margin=new Thickness(12),Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0,1,0,0),BorderBrush=Ink("#D5E2E8")};win.Content=WithStrip(tabs);StopKey(win);
+        win.Loaded+=delegate {BesideYak(win);};
         wizardTab=new TabItem {Header=L("clicks.tab_wizard"),Padding=new Thickness(14,6,14,6),Content=Wizard(win)};tabs.Items.Add(wizardTab);
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         practiceTab=new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()};tabs.Items.Add(practiceTab);
@@ -356,7 +370,8 @@ sealed partial class Calibration {
     public sealed class Score {
         public string time {get;set;} public string model {get;set;} public string mode {get;set;} public int passed {get;set;} public int tasks {get;set;} public double seconds {get;set;}
         public int input_tokens {get;set;} public int output_tokens {get;set;} public double cost {get;set;} public int steps {get;set;} public int mistakes {get;set;} public string weak {get;set;} public string must_failed {get;set;} public Dictionary<string,string> areas {get;set;}
-        public string Areas {get {return areas==null?"":String.Join(" · ",areas.Select(a=>AreaName(a.Key)+" "+a.Value));}} public string Must {get {return Tasks(must_failed);}}
+        // The reader of the file takes no notice of capitals, so this must not be called like the field itself.
+        public string AreaList {get {return areas==null?"":String.Join(" · ",areas.Select(a=>AreaName(a.Key)+" "+a.Value));}} public string Must {get {return Tasks(must_failed);}}
         public string unfit {get;set;} public string suspected {get;set;} public string tunable {get;set;} public string unstable {get;set;} public string yak_faults {get;set;}
         // What to do with this model. A failure of Yak or of the program says nothing about it.
         public string Advice {get {
@@ -572,7 +587,7 @@ sealed partial class Calibration {
         try{var file=Path.Combine(home,"model-scores.jsonl");if(File.Exists(file))foreach(var line in File.ReadAllLines(file))try{var one=json.Deserialize<Score>(line);if(one!=null)rows.Insert(0,one);}catch(Exception){}}catch(IOException){}catch(UnauthorizedAccessException){}
         if(rows.Count==0){page.Children.Add(Copy("models.none",15,"#173B40"));return page;}
         var grid=new GridView();var view=new ListView {View=grid,ItemsSource=rows};
-        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.must","Must","120"},new[]{"models.unproven","Unproven","140"},new[]{"models.advice","Advice","360"},new[]{"models.areas","Areas","900"}})
+        foreach(var column in new[]{new[]{"models.time","time","115"},new[]{"models.model","model","170"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","60"},new[]{"models.must","Must","120"},new[]{"models.unproven","Unproven","140"},new[]{"models.advice","Advice","360"},new[]{"models.areas","AreaList","900"}})
             grid.Columns.Add(new GridViewColumn {Header=L(column[0]),Width=Int32.Parse(column[2]),DisplayMemberBinding=new System.Windows.Data.Binding(column[1])});
         page.Children.Add(view);return page;
     }

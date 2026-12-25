@@ -1740,7 +1740,7 @@ wizard.reads_small|It reads even small text on the screen.|Она читает �
 wizard.reads_normal|It reads text of normal size on the screen.|Она читает текст обычного размера на экране.
 wizard.reads_large|It reads only large text on the screen.|Она читает только крупный текст на экране.
 wizard.decides|It thinks about {0} s before each step.|Перед каждым шагом думает около {0} с.
-wizard.score|Compared with a person who does everything right: {0} of 100.|По сравнению с человеком, который делает всё верно: {0} из 100.
+wizard.score|Practice tasks: {0} points of 100. Someone who does every task right gets 100.|Учебные задачи: {0} баллов из 100. Кто сделает все задачи верно, получит 100.
 wizard.stop_help|To stop, press the Stop button in the dark bar that appears at the bottom while Yak works, or Ctrl + Alt + End.|Чтобы остановить, нажмите «Стоп» в тёмной полосе, которая появляется внизу во время работы, или Ctrl + Alt + End.
 wizard.free|This is free.|Это бесплатно.
 wizard.check_cost|With an internet model the check usually costs a few cents.|С моделью из интернета проверка обычно стоит несколько центов.
