@@ -3312,4 +3312,13 @@ Physical verification on alpha.375: see the results under Alpha.376.
 
 A window of another program that was open before the request no longer counts as proof that the task is done. On alpha.375 one run of three reported a finished text file, because an older file with the same name and text was open in another program.
 Results on alpha.375 in quiet mode: command passed in 23 seconds without a mistake, text file passed twice (53 and 54 seconds, no mistake) and failed once with that wrong report.
+Physical verification on alpha.376: see the results under Alpha.377.
+
+## Alpha.377 Proof of a saved file, real practice files
+
+A command that the model wrote out as text is understood and checked like every other command. On alpha.376 three such replies ended a task. A reply that cannot be read is asked for again twice instead of once.
+After a text was typed into a document, Yak looks by itself for the file on the disk that now holds exactly this text and says so. No search through drives is needed.
+The practice files are real files in a temporary folder of their own, with whole paths. The examination judges what the folder holds at the end and not the order of the steps.
+The old entry that started another program for a DeepSeek account was removed from the settings and the first setup. The DeepSeek API stays.
+Results on alpha.376 in quiet mode: the text file failed four times of four by the examination; in one of them the file was right and the examination was wrong.
 Physical verification pending.

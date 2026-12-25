@@ -20,95 +20,8 @@ sealed partial class Yak {
         try{ShowSetup();}finally{openManagedSetup=false;}
     }
     Process setupProcess;
-    Process harnessHost;
-    Uri harnessPage;
-    bool launching;
-    void StopHarness(){
-        var host=harnessHost;harnessHost=null;harnessPage=null;
-        if(host==null)return;
-        try{if(!host.HasExited)host.Kill();}catch(Exception){}
-        host.Dispose();
-    }
-    static Uri HarnessAddress(string line){
-        if(String.IsNullOrEmpty(line))return null;
-        var text=System.Text.RegularExpressions.Regex.Replace(line,@"\x1B\[[0-9;]*m","");
-        int marker=text.IndexOf("dsh web:",StringComparison.OrdinalIgnoreCase);
-        if(marker<0)return null;
-        Uri address;
-        string value=text.Substring(marker+8).Trim();
-        if(!Uri.TryCreate(value,UriKind.Absolute,out address) || address.Scheme!="http" ||
-           address.Host!="127.0.0.1" || address.UserInfo.Length!=0 || address.Port<=0)return null;
-        return address;
-    }
-    async void OpenHarness(Window owner,TextBlock report){
-        if(launching)return;
-        launching=true;
-        try{
-            if(harnessHost!=null && !harnessHost.HasExited && harnessPage!=null){
-                Process.Start(new ProcessStartInfo(harnessPage.AbsoluteUri){UseShellExecute=true});
-                report.Text=L("account.started");return;
-            }
-            StopHarness();
-            string state=Path.Combine(home,"Harness");
-            Directory.CreateDirectory(state);
-            string saved=Path.Combine(state,"runtime.txt");
-            string runtime=File.Exists(saved)?File.ReadAllText(saved).Trim():@"D:\MellowYak\runtime";
-            const string entry=@"node_modules\@deepseek-ai\dsh\lib\bin.js";
-            if(!File.Exists(Path.Combine(runtime,"node.exe")) || !File.Exists(Path.Combine(runtime,entry))){
-                var select=new Microsoft.Win32.OpenFileDialog {Title=L("account.locate"),Filter=L("account.node")+"|node.exe"};
-                if(select.ShowDialog(owner)!=true)return;
-                runtime=Path.GetDirectoryName(select.FileName);
-            }
-            string node=Path.Combine(runtime,"node.exe"), script=Path.Combine(runtime,entry);
-            if(!Path.IsPathRooted(runtime) || !File.Exists(node) || !File.Exists(script)){
-                report.Text=L("account.missing");return;
-            }
-            if(MessageBox.Show(owner,String.Format(L("account.launch"),runtime),L("account.title"),
-                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            var start=new ProcessStartInfo(node,"\""+script+"\" --profile web --no-open --host 127.0.0.1 --port 0"){
-                WorkingDirectory=state,UseShellExecute=false,CreateNoWindow=true,
-                RedirectStandardOutput=true,RedirectStandardError=true
-            };
-            start.EnvironmentVariables.Remove("DEEPSEEK_API_KEY");
-            start.EnvironmentVariables["DSH_HOME"]=Path.Combine(state,"profile");
-            var ready=new TaskCompletionSource<Uri>();
-            var host=new Process {StartInfo=start};
-            DataReceivedEventHandler read=delegate(object sender,DataReceivedEventArgs e){
-                var uri=HarnessAddress(e.Data);
-                if(uri!=null)ready.TrySetResult(uri);
-            };
-            host.OutputDataReceived+=read;host.ErrorDataReceived+=read;
-            harnessHost=host;
-            if(!host.Start())throw new InvalidOperationException();
-            host.BeginOutputReadLine();host.BeginErrorReadLine();
-            File.WriteAllText(saved,runtime);
-            var timer=Stopwatch.StartNew();
-            while(!ready.Task.IsCompleted){
-                if(host!=harnessHost)return;
-                if(!owner.IsVisible || host.HasExited || timer.Elapsed.TotalSeconds>=60){
-                    report.Text=host.HasExited?String.Format(L("account.exit"),host.ExitCode):L("account.timeout");
-                    StopHarness();return;
-                }
-                report.Text=String.Format(L("account.wait"),(int)timer.Elapsed.TotalSeconds);
-                report.BringIntoView();
-                await Task.WhenAny(ready.Task,Task.Delay(500));
-            }
-            if(host!=harnessHost)return;
-            if(!owner.IsVisible || host.HasExited){StopHarness();report.Text=L("account.missing");return;}
-            harnessPage=await ready.Task;
-            Process.Start(new ProcessStartInfo(harnessPage.AbsoluteUri){UseShellExecute=true});
-            report.Text=L("account.started");
-            report.BringIntoView();
-            if(owner!=this)owner.Topmost=false;
-        }catch(Exception){
-            report.Text=L(harnessPage==null?"account.missing":"account.browser");StopHarness();
-        }finally{launching=false;}
-    }
     void SetupEntry(){
         Add(settings,L("setup.open"),ShowSetup);
-        Add(settings,L("account.title"),delegate {OpenHarness(this,status);});
-        Add(settings,L("account.stop"),delegate {StopHarness();status.Text=L("ui.stopped");});
-        Closed+=delegate {StopHarness();};
         Closed+=delegate {StopManaged();};
         Loaded+=delegate {
             if(showingSetup) return;
@@ -314,9 +227,6 @@ sealed partial class Yak {
                 }
                 var api=Add(body,L("provider.deepseek"),delegate {cloud=true;engine.SelectedIndex=4;draw(1);});
                 api.Background=Ink("#115A56");api.FontSize=17;api.Height=45;
-                var account=Add(body,L("account.title"),delegate {OpenHarness(win,report);});
-                account.Background=Ink("#2356A3");account.FontSize=17;account.Height=45;
-                body.Children.Add(Copy("account.help",13,"#536563"));
                 Add(body,L("provider.gemini"),delegate {cloud=true;engine.SelectedIndex=3;draw(1);});
                 Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
                 Add(body,L("local.managed"),startManaged);

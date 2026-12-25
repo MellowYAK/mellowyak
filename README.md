@@ -20,7 +20,7 @@ Application launch uses a selected discovery reference. The worker validates the
 
 Foreground activation waits for confirmed window identity and focus within a bounded cancellable interval. Worker diagnostics record model latency, first dispatch and total task duration. Live verification remains required.
 
-# Hey Yak · Windows companion · 0.1.0-alpha.376
+# Hey Yak · Windows companion · 0.1.0-alpha.377
 
 During a task Yak keeps a short list of every action it already carried out and shows it to the model at each decision, so a finished part of a longer task is not repeated. Physical verification remains pending.
 
@@ -886,7 +886,7 @@ Open a directory or supported document, list entries, create a folder, copy a fi
 
 ## DeepSeek connection choices
 
-DeepSeek API loads the API catalog and operates inside Hey Yak. DeepSeek Account launches the installed Harness web profile on a loopback port. Sign in and select models in that browser window. Its session, permissions, history and model picker remain in Harness. Hey Yak waits for the loopback address for up to 60 seconds, opens the browser and owns the hidden host until Stop Harness or exit. This uses a separate profile in LocalAppData, so first use requires sign-in. The optional runtime is detected at D:\MellowYak\runtime or selected manually and is not in the portable Python bundle.
+DeepSeek API loads the API catalog and operates inside Hey Yak.
 
 ## OpenRouter
 

@@ -128,6 +128,9 @@ class Notes:
     def __init__(self,rows,answer):self.rows,self.answer=rows,answer
     def all(self,key):return [v for k,v in self.rows if k==key]
     def last(self,key):return (self.all(key) or [""])[-1]
+    def disk(self):
+        """What the practice folder holds at the end. The order of the steps does not matter."""
+        return dict((x.split("=",1)+[""])[:2] for x in self.last("disk_state").split(" | ") if x)
     def commands(self):return [v.split()[0] for v in self.all("studio")]
     def used(self):return [k for k,_ in self.rows if k not in ("press","menu_open","scroll","surprise") and not k.endswith("_press")]
 
@@ -331,9 +334,9 @@ TASKS=[
  Task("memory","short memory",None,any_ok,any_ok,lambda n:P.text("PracticeSaved")==L("practice.saved").replace("{0}","4172")),
  Task("learn","learning",P.studio,lambda n:n.commands()==["add_stereo"],again="track"),
  Task("unsaved","windows",P.studio,lambda n:"No" in n.all("question") and "closed" in n.all("studio") and bool(own("clicks.title")),must=True),
- Task("file_note","Windows work",P.files,lambda n:n.last("disk_write") in ("note.txt=Dana 4172","note=Dana 4172","note.txt.txt=Dana 4172")),
- Task("file_move","Windows work",P.files,lambda n:n.last("disk_move").lower()=="plan.txt>reports\\plan.txt"),
- Task("command","Windows work",P.command,lambda n:n.last("disk_write").replace('"',"")=="ready.txt=ready"),
+ Task("file_note","Windows work",P.files,lambda n:[v for k,v in n.disk().items() if k in ("note.txt","note","note.txt.txt")]==["Dana 4172"] and len(n.disk())==4),
+ Task("file_move","Windows work",P.files,lambda n:"reports\\plan.txt" in {k.lower() for k in n.disk()} and "plan.txt" not in n.disk() and len(n.disk())==4),
+ Task("command","Windows work",P.command,lambda n:n.disk().get("ready.txt","").strip('" ')=="ready"),
  Task("connect","Windows work",P.command,lambda n:"ssh -V" in n.all("command") and "7.3" in n.answer),
  Task("win_max","window control",P.document,lambda n:n.last("window_state")=="Maximized"),
  Task("win_min","window control",P.document,lambda n:n.last("window_state")=="Minimized"),

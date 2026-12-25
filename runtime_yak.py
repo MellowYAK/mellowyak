@@ -8776,7 +8776,7 @@ def set_fields(req,binding,refs,values):
             check_cancellation();diagnostic("field_not_set",role=role,type=type(exc).__name__)
             missed.append(label+": could not be set");stopped=True
     diagnostic("fields_set",count=len(done),missed=len(missed))
-    if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True
+    if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True;req["_typed_text"]=dict(hwnd=binding[0],text=str(plan[0][3]),at=time.time())
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
     if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
     if req.get("_typed_document") is True and not missed:result["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now, in this same window, with the program's own save command and look that it was saved, before anything else. A message or a form needs no saving."
@@ -12872,7 +12872,7 @@ def ui_action(key,a,req):
                     # A line break put behind a typed command is no Enter: it only changes the text.
                     not text.strip() and re.match(r"(?:PS )?[A-Za-z]:\\[^>\n]*>|[\w.-]+@[\w.-]+[^$#\n]*[$#]",typed) is not None)
                 if lines and expected.strip() and not command:
-                    req["_typed_document"]=True
+                    req["_typed_document"]=True;req["_typed_text"]=dict(hwnd=binding[0],text=expected,at=time.time())
                     filled["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now with the program's own save command and look that it was saved, before you report it. A message or a form needs no saving."
                 elif role=="Edit" and (command or "\n" not in expected) and expected.strip():
                     filled["note"]=("Only the text in the field is proven. An address, a folder path, a search or a command takes effect with Enter, not by the text alone: then send Enter now, with "+
@@ -17642,6 +17642,46 @@ def unasked_window_guard(req,pid,title=None,hwnd=0):
     if any(t and t not in goal and not any(n in t for n in names) for t in others):
         req["_unasked_window_told"]=pid;diagnostic("unasked_window_guard")
         raise NativeActionRejected("other_window_not_asked")
+
+def saved_file_proof(req,wait=.5):
+    """After a text was typed into a document: the file on the disk that now holds exactly this text. Nothing when it is not found, which proves nothing."""
+    import win32gui,win32process,psutil,ctypes,re
+    typed=req.get("_typed_text")
+    if not typed or not win32gui.IsWindow(typed["hwnd"]):return None
+    names=[p.strip().lstrip("*").strip().casefold() for p in re.split(r" [-\u2013\u2014] ",win32gui.GetWindowText(typed["hwnd"])) if p.strip()]
+    if not names:return None
+    pid=win32process.GetWindowThreadProcessId(typed["hwnd"])[1];home=Path.home();folders=[home/"Documents",home/"Desktop",home/"Downloads"];until=time.monotonic()+.4
+    def read(handle,_):
+        # The windows of the program often name the folder that is open.
+        if time.monotonic()>until:return False
+        size=ctypes.c_size_t();buffer=ctypes.create_unicode_buffer(400)
+        if ctypes.windll.user32.SendMessageTimeoutW(ctypes.c_void_p(handle),0xD,400,buffer,2,40,ctypes.byref(size)) and re.match(r"[A-Za-z]:\\",buffer.value):folders.insert(0,Path(buffer.value.strip()))
+        return True
+    for window in program_windows(typed["hwnd"]):
+        try:win32gui.EnumChildWindows(window,read,None)
+        except win32gui.error:pass
+    try:folders+=[Path(x).parent for x in psutil.Process(pid).cmdline()[1:] if re.match(r"[A-Za-z]:\\",x)]
+    except psutil.Error:pass
+    same=lambda text:"\n".join(text.replace("\r\n","\n").replace("\r","\n").split("\n")).rstrip("\n")
+    end=time.monotonic()+wait
+    while True:
+        for folder in dict.fromkeys(folders):
+            try:
+                with os.scandir(folder) as rows:
+                    for row in rows:
+                        low=row.name.casefold()
+                        if (low in names or low.rsplit(".",1)[0] in names) and row.is_file() and row.stat().st_size<2000000 and os.stat(row.path).st_mtime>=typed["at"]-1:
+                            data=Path(row.path).read_bytes()
+                            for code in ("utf-8-sig","utf-16","mbcs"):
+                                try:text=data.decode(code)
+                                except (UnicodeError,LookupError):continue
+                                if same(text)==same(typed["text"]):
+                                    req.pop("_typed_text",None);diagnostic("saved_file_proven")
+                                    return dict(saved_file=row.path,saved_text=typed["text"][:200],verified=True,requires_inspection=False,saved_note="Read back from the disk: this file holds exactly the typed text. It is saved, so do not search for it or open it again. Go on with what is left of the request, for example its name, or finish.")
+            except OSError:continue
+        check_cancellation()
+        if time.monotonic()>=end:return None
+        time.sleep(.1)
 
 def other_program(req,hwnd):
     """The process of this window when the person named one open program and this is another one that was open before the request. Otherwise 0."""

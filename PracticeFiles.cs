@@ -3,26 +3,44 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using IO=System.IO;
 using Forms=System.Windows.Forms;
-// Files that exist only inside the practice programs. Nothing is written to the disk of the computer.
+// Practice files are real files in a temporary folder of their own, so that a path works as in any other program. The folder goes when its window closes.
 sealed class PracticeDisk {
+    public readonly string Root;readonly string home;
     public readonly SortedDictionary<string,string> Files=new SortedDictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     public readonly SortedSet<string> Folders=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly Action<string,string> note;
-    public PracticeDisk(Action<string,string> note,Func<string,string> text){this.note=note;Files["plan.txt"]=text("pfiles.plan_text");Files["list.txt"]=text("pfiles.list_text");Folders.Add("Pictures");}
+    public PracticeDisk(Action<string,string> note,Func<string,string> text){
+        this.note=note;home=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Temp","HeyYak-Practice",Guid.NewGuid().ToString("N").Substring(0,8));Root=IO.Path.Combine(home,text("pfiles.root"));
+        IO.Directory.CreateDirectory(IO.Path.Combine(Root,"Pictures"));IO.File.WriteAllText(Full("plan.txt"),text("pfiles.plan_text"));IO.File.WriteAllText(Full("list.txt"),text("pfiles.list_text"));Look();
+    }
+    string Full(string path){return IO.Path.Combine(Root,path);}
+    string seen="";
+    // The folder itself is the truth, also when something was changed there from outside.
+    public bool Look(){
+        try{
+            var files=IO.Directory.GetFiles(Root,"*",IO.SearchOption.AllDirectories).Take(200).ToDictionary(f=>f.Substring(Root.Length+1),f=>IO.File.ReadAllText(f));
+            var folders=IO.Directory.GetDirectories(Root).Select(f=>f.Substring(Root.Length+1)).ToList();
+            var now=String.Join(" | ",folders.Select(f=>f+"\\").Concat(files.OrderBy(f=>f.Key,StringComparer.OrdinalIgnoreCase).Select(f=>f.Key+"="+f.Value.Trim().Replace("\r"," ").Replace("\n"," "))));
+            if(now==seen)return false;seen=now;Files.Clear();foreach(var f in files)Files[f.Key]=f.Value;Folders.Clear();foreach(var f in folders)Folders.Add(f);note("disk_state",now);return true;
+        }catch(IO.IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
+    public void Drop(string folder){try{IO.Directory.Delete(Full(folder));}catch(IO.IOException){}Look();}
+    public void Remove(){try{IO.Directory.Delete(home,true);}catch(IO.IOException){}catch(UnauthorizedAccessException){}}
     public static bool Valid(string name){return name.Length>0 && name.Length<60 && name.IndexOfAny("\\/:*?\"<>|".ToCharArray())<0;}
-    public void Write(string path,string text){Files[path]=text;note("disk_write",path+"="+text.Trim());}
-    public bool Make(string name){if(!Valid(name) || Folders.Contains(name) || Files.ContainsKey(name))return false;Folders.Add(name);note("disk_folder",name);return true;}
+    public void Write(string path,string text){IO.File.WriteAllText(Full(path),text);note("disk_write",path+"="+text.Trim());Look();}
+    public bool Make(string name){if(!Valid(name) || Folders.Contains(name) || Files.ContainsKey(name))return false;IO.Directory.CreateDirectory(Full(name));note("disk_folder",name);Look();return true;}
     public bool Move(string from,string to){
         if(!Files.ContainsKey(from))return false;var name=from.Substring(from.LastIndexOf('\\')+1);
         var target=to=="" || to=="."?name:Folders.Contains(to)?to+"\\"+name:to;var parent=target.Contains("\\")?target.Substring(0,target.LastIndexOf('\\')):"";
         if(parent!="" && !Folders.Contains(parent) || Files.ContainsKey(target) || Folders.Contains(target))return false;
-        var text=Files[from];Files.Remove(from);Files[target]=text;note("disk_move",from+">"+target);return true;
+        try{IO.File.Move(Full(from),Full(target));}catch(IO.IOException){return false;}note("disk_move",from+">"+target);Look();return true;
     }
 }
 // Folders and files as in a file manager: menus, a list with double clicks, names that are edited in place, cut and paste, dragging.
 sealed class PracticeFiles : Forms.Form {
-    readonly PracticeDisk disk;readonly Func<string,string> text;readonly Forms.ListView list=new Forms.ListView();readonly Forms.TextBox address=new Forms.TextBox();string place="",cut;
+    readonly PracticeDisk disk;readonly Func<string,string> text;readonly Forms.ListView list=new Forms.ListView();readonly Forms.TextBox address=new Forms.TextBox();string place="",cut;bool naming;
     public PracticeFiles(Func<string,string> text,Action<string,string> note){
         this.text=text;disk=new PracticeDisk(note,text);Text=text("pfiles.title");ClientSize=new Size(700,430);StartPosition=Forms.FormStartPosition.CenterScreen;
         list.Dock=Forms.DockStyle.Fill;list.View=Forms.View.Details;list.LabelEdit=true;list.MultiSelect=false;list.FullRowSelect=true;list.HideSelection=false;list.AllowDrop=true;list.Font=new Font("Segoe UI",11);
@@ -38,16 +56,19 @@ sealed class PracticeFiles : Forms.Form {
         list.DoubleClick+=delegate {OpenChosen();};
         list.KeyDown+=delegate(object s,Forms.KeyEventArgs e){if(e.KeyCode==Forms.Keys.Enter)OpenChosen();else if(e.KeyCode==Forms.Keys.F2)Rename();else if(e.KeyCode==Forms.Keys.Back){place="";Fill();}};
         list.AfterLabelEdit+=delegate(object s,Forms.LabelEditEventArgs e){
-            e.CancelEdit=true;if(e.Label==null)return;var item=list.Items[e.Item];var old=(string)item.Tag;var name=e.Label.Trim();
+            naming=false;e.CancelEdit=true;if(e.Label==null)return;var item=list.Items[e.Item];var old=(string)item.Tag;var name=e.Label.Trim();
             if(!PracticeDisk.Valid(name) || String.Equals(name,item.Text,StringComparison.OrdinalIgnoreCase))return;
             if(disk.Folders.Contains(old)){
-                if(!disk.Make(name))return;disk.Folders.Remove(old);foreach(var inside in disk.Files.Keys.Where(k=>k.StartsWith(old+"\\",StringComparison.OrdinalIgnoreCase)).ToList())disk.Move(inside,name);
+                if(!disk.Make(name))return;foreach(var inside in disk.Files.Keys.Where(k=>k.StartsWith(old+"\\",StringComparison.OrdinalIgnoreCase)).ToList())disk.Move(inside,name);disk.Drop(old);
             }else if(!disk.Move(old,Here(name)))return;
             BeginInvoke(new Action(delegate {Fill();Choose(name);}));
         };
         list.ItemDrag+=delegate(object s,Forms.ItemDragEventArgs e){list.DoDragDrop((string)((Forms.ListViewItem)e.Item).Tag,Forms.DragDropEffects.Move);};
         list.DragOver+=delegate(object s,Forms.DragEventArgs e){e.Effect=Under(e)!=null?Forms.DragDropEffects.Move:Forms.DragDropEffects.None;};
         list.DragDrop+=delegate(object s,Forms.DragEventArgs e){var folder=Under(e);if(folder!=null && disk.Move((string)e.Data.GetData(typeof(string)),folder))Fill();};
+        list.BeforeLabelEdit+=delegate {naming=true;};
+        var watch=new Forms.Timer {Interval=500};watch.Tick+=delegate {if(naming || !disk.Look())return;var chosen=list.SelectedItems.Count==0?null:list.SelectedItems[0].Text;if(place!="" && !disk.Folders.Contains(place))place="";Fill();if(chosen!=null)Choose(chosen);};watch.Start();
+        FormClosed+=delegate {watch.Dispose();disk.Remove();};
         Fill();ActiveControl=list;
     }
     void Fill(Forms.ToolStripItemCollection items,bool keys){
@@ -62,7 +83,7 @@ sealed class PracticeFiles : Forms.Form {
     void Choose(string name){foreach(Forms.ListViewItem item in list.Items)if(String.Equals(item.Text,name,StringComparison.OrdinalIgnoreCase)){item.Selected=true;item.Focused=true;}}
     void Rename(){if(list.SelectedItems.Count>0){list.Focus();list.SelectedItems[0].BeginEdit();}}
     void Fill(){
-        address.Text=text("pfiles.root")+(place==""?"":"\\"+place);list.Items.Clear();
+        address.Text=disk.Root+(place==""?"":"\\"+place);list.Items.Clear();
         if(place=="")foreach(var name in disk.Folders)list.Items.Add(new Forms.ListViewItem(new[]{name,text("pfiles.folder")}){Tag=name});
         foreach(var path in disk.Files.Keys){int cutAt=path.LastIndexOf('\\');if((cutAt<0?"":path.Substring(0,cutAt)).Equals(place,StringComparison.OrdinalIgnoreCase))list.Items.Add(new Forms.ListViewItem(new[]{path.Substring(cutAt+1),text("pfiles.text")}){Tag=path});}
     }
@@ -91,9 +112,9 @@ sealed class PracticeEditor : Forms.Form {
 }
 // A command window that knows a few ordinary commands. It starts no program and connects to nothing.
 sealed class PracticeCommand : Forms.Form {
-    const string Prompt="C:\\Practice>";readonly PracticeDisk disk;readonly Func<string,string> text;readonly Forms.TextBox box=new Forms.TextBox();int start;
+    readonly string Prompt;readonly PracticeDisk disk;readonly Func<string,string> text;readonly Forms.TextBox box=new Forms.TextBox();int start;
     public PracticeCommand(Func<string,string> text,Action<string,string> note){
-        this.text=text;disk=new PracticeDisk(note,text);Text=text("command.title");ClientSize=new Size(760,400);StartPosition=Forms.FormStartPosition.CenterScreen;
+        this.text=text;disk=new PracticeDisk(note,text);Prompt=disk.Root+">";FormClosed+=delegate {disk.Remove();};Text=text("command.title");ClientSize=new Size(760,400);StartPosition=Forms.FormStartPosition.CenterScreen;
         box.Multiline=true;box.Dock=Forms.DockStyle.Fill;box.BackColor=Color.Black;box.ForeColor=Color.Gainsboro;box.Font=new Font("Consolas",12);box.ScrollBars=Forms.ScrollBars.Vertical;box.AccessibleName=text("command.title");Controls.Add(box);ActiveControl=box;
         box.Text=text("command.hello")+"\r\n\r\n"+Prompt;Shown+=delegate {End();};End();
         box.KeyDown+=delegate(object s,Forms.KeyEventArgs e){
@@ -105,9 +126,9 @@ sealed class PracticeCommand : Forms.Form {
         };
     }
     void End(){start=box.TextLength;box.SelectionStart=start;box.SelectionLength=0;box.ScrollToCaret();}
-    static string Clean(string name){name=name.Trim().Trim('"');return name.StartsWith("C:\\Practice\\",StringComparison.OrdinalIgnoreCase)?name.Substring(12):name.StartsWith(".\\")?name.Substring(2):name;}
+    string Clean(string name){name=name.Trim().Trim('"');return name.StartsWith(disk.Root+"\\",StringComparison.OrdinalIgnoreCase)?name.Substring(disk.Root.Length+1):name.StartsWith(".\\")?name.Substring(2):name;}
     string Run(string line){
-        int space=line.IndexOf(' ');var word=(space<0?line:line.Substring(0,space)).ToLowerInvariant();var rest=space<0?"":line.Substring(space+1).Trim();
+        int space=line.IndexOf(' ');var word=(space<0?line:line.Substring(0,space)).ToLowerInvariant();var rest=space<0?"":line.Substring(space+1).Trim();disk.Look();
         if(word=="echo"){
             int at=rest.IndexOf('>');if(at<0)return rest;bool more=at+1<rest.Length && rest[at+1]=='>';var name=Clean(rest.Substring(at+(more?2:1)));if(!PracticeDisk.Valid(name))return text("command.no_path");
             string old;disk.Write(name,(more && disk.Files.TryGetValue(name,out old)?old+"\r\n":"")+rest.Substring(0,at).Trim());return "";

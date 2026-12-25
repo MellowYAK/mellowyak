@@ -1860,6 +1860,11 @@ def tool_turn(req,choice):
 def structured_object(raw):
     import re
     raw=raw.strip()
+    called=re.fullmatch(r"(yak\.[\w.]+)\s*\((\{.*\})\)",raw,re.S)
+    if called:
+        # The call was written out as text. It passes the same checks as every other call.
+        try:return {"name":called[1],"arguments":json.loads(called[2])}
+        except json.JSONDecodeError:pass
     fenced=re.fullmatch(r"```(?:json)?\s*(.*?)\s*```",raw,re.S|re.I)
     text=fenced[1] if fenced else raw
     try:
@@ -1867,6 +1872,7 @@ def structured_object(raw):
     except json.JSONDecodeError:
         # Tolerate surrounding prose: parse the last balanced top-level object.
         obj=last_json_object(text)
+        if obj=={} and text.rstrip().endswith("({})"):obj=last_json_object(text.rstrip()[:-4])
     if not isinstance(obj,dict):
         raise ValueError("Expected object")
     return obj
@@ -3400,7 +3406,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     rt.trace("context",packet)
     plan_req=dict(plan_req,_visual_diagnostic=visual_request_metadata(req,visual,
         packet.get("visual_capture",{}).get("observation")))
-    for attempt in range(2):
+    for attempt in range(3):
         stream_rejection[0]=None
         rt.diagnostic("model_wait",attempt=attempt+1)
         selected=packet.get("tool")
@@ -3465,7 +3471,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                 exc=rt.ActionContractError("invalid_json" if isinstance(exc,json.JSONDecodeError) else "invalid_decision","envelope")
             rt.contract_diagnostic(exc)
             rt.diagnostic("contract_rejected",attempt=attempt+1,operation="arguments" if native else "decision",type=type(exc).__name__)
-            if attempt:
+            if attempt>=(1 if native else 2):
                 raise exc
             instruction=("The proposed action was rejected before dispatch. No external effect occurred from this proposal. "
                 "Reassess the original goal using the latest available evidence. If the goal is already satisfied, "
@@ -5547,6 +5553,12 @@ def run_tools(req,choice):
             # A text that was typed and not saved stays open while other windows are used. Only an action in its own window can have saved it.
             acted=(req.get("_native_receipt") or {}).get("hwnd")
             if acted:req.setdefault("_acted_windows",[]).append(acted)
+            if not failed and name in ("yak.control_action","yak.surface_input") and req.get("_typed_document") is not True:
+                saved=rt.saved_file_proof(req)
+                if saved:
+                    req["_typed_document"]=None
+                    try:obs["result"]=json.dumps(dict(json.loads(obs["result"]),**saved),ensure_ascii=False)
+                    except (ValueError,TypeError):obs["result"]=json.dumps(saved,ensure_ascii=False)
             if req.get("_typed_document") is True:req["_typed_document"]=index+1;req["_typed_window"]=acted
             elif not (req.get("_typed_document") and acted and req.get("_typed_window") and acted!=req["_typed_window"]):req["_typed_document"]=None
             req["_visual_action_hwnd"]=(req.get("_native_receipt") or {}).get("hwnd")
