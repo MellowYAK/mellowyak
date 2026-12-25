@@ -3450,4 +3450,12 @@ Physical verification on alpha.392: see the results under Alpha.393.
 The practice task that ended with StopIteration: after the task the examination looked for a control of the practice page while another page was open, and the finished result was lost. It now opens that page first, waits for the control, and keeps the result even when tidying up fails.
 The search for the quickest settings compares a try with the best one by the same amount of text. In alpha.392 a good setting could be stopped as too slow.
 Checks on alpha.392 with the 4B model: the first step of a real task read 12908 tokens, the later ones about 5500 to 7700. The task "row" took 73 s with loading, 93 s on alpha.387.
+Physical verification on alpha.393: see the results under Alpha.394.
+
+## Alpha.394 Plainer words on the Speed page
+
+The Speed page says how long a search may take without the word rounds, which saved way is in use now, and which computer is quicker and by how much.
+Checks on alpha.393, time for one step with the unchanged part kept: 4B model 7.1 s the usual way and 4.9 s with the stored layout, both cards 68/32. 30B model 6.3 s and 5.8 s, both cards 29/71. On alpha.388 the usual way took 12.0 and 11.3 s, counted without keeping anything.
+The same eight practice tasks with the 4B model, one run each: 3 passed in 376 s with the new order of the request, 1 passed in 647 s with the old one. The model on the internet passed 3 of 3 tasks. The practice task "row" now keeps its result.
+Limit: the small model still fails most tasks, and one run is not proof of a better success rate.
 Physical verification pending.

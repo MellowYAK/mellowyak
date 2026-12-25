@@ -1903,13 +1903,13 @@ wizard.speed_numbers|It writes {1} tokens a second (before {0}) and reads {3} (b
 see.letters_tiny|It reads even very small letters.|Она читает даже очень мелкие буквы.
 see.letters_menu|It reads letters as small as in an ordinary menu, but not the very small ones.|Она читает буквы размером как в обычном меню, но не самые мелкие.
 see.letters_large|It reads only large letters. It can misread ordinary buttons and menus.|Она читает только крупные буквы и может ошибаться в обычных кнопках и меню.
-wizard.rounds|How long may the search take?|Сколько может длиться поиск?
-wizard.rounds_1|Short: {0} round, up to about 20 minutes|Коротко: {0} круг, примерно до 20 минут
-wizard.rounds_3|Normal: {0} rounds, up to about 50 minutes|Обычно: {0} круга, примерно до 50 минут
-wizard.rounds_5|Long: {0} rounds, up to about 80 minutes|Долго: {0} кругов, примерно до 80 минут
-wizard.rounds_10|Very long: {0} rounds, up to about 3 hours|Очень долго: {0} кругов, примерно до 3 часов
+wizard.rounds|How long may the search take at most?|Сколько поиск может длиться самое большее?
+wizard.rounds_1|Short: up to about 20 minutes|Коротко: примерно до 20 минут
+wizard.rounds_3|Normal: up to about 50 minutes|Обычно: примерно до 50 минут
+wizard.rounds_5|Long: up to about 80 minutes|Долго: примерно до 80 минут
+wizard.rounds_10|Very long: up to about 3 hours|Очень долго: примерно до 3 часов
 wizard.web|Also try what other people recommend on the internet|Попробовать и то, что советуют люди в интернете
-wizard.speed_round|Round {0} of {1}…|Круг {0} из {1}…
+wizard.speed_round|Trying new combinations, part {0} of {1}…|Пробую новые сочетания, часть {0} из {1}…
 wizard.speed_web|Reading what other people recommend for this model…|Читаю, что люди советуют для этой модели…
 wizard.web_used|{0} pages on the internet were read. Every piece of advice was measured here before it could be used.|Прочитано страниц в интернете: {0}. Каждый совет сначала измерен здесь.
 wizard.web_none|{0} pages on the internet were read. They had no new advice for this computer.|Прочитано страниц в интернете: {0}. Нового для этого компьютера там не нашлось.
@@ -1935,3 +1935,7 @@ wizard.speed_other|Trying the settings of the other engine…|Пробую на�
 wizard.busy|Another measurement is still running. Two at once would give wrong numbers. Wait until it ends, or stop it.|Другое измерение ещё идёт. Два сразу дали бы неверные числа. Дождитесь конца или остановите его.
 places.best|Quickest here: {0}|Быстрее всего здесь: {0}
 others.none|There is no file from another computer yet.|Файлов с других компьютеров пока нет.
+layout.now|in use now|используется сейчас
+others.quicker|{0} is quicker than this computer by about {1} s for each action.|{0} быстрее этого компьютера примерно на {1} с на каждое действие.
+others.slower|This computer is quicker than {0} by about {1} s for each action.|Этот компьютер быстрее, чем {0}, примерно на {1} с на каждое действие.
+others.same|{0} and this computer are about equally quick.|{0} и этот компьютер примерно одинаково быстры.

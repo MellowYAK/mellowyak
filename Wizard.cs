@@ -189,7 +189,7 @@ sealed partial class Calibration {
                     work("models.py","--share \""+model+"\" --name "+n+" --file \""+ask.FileName+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="share_end")told=L(Value(r,"done")=="True"?"layout.shared":"layout.share_failed");},delegate {note=told;draw();});
                 });System.Windows.Automation.AutomationProperties.SetName(b,L("layout.share")+" "+says);}
                 if(n!=""){var b=soft(side,"layout.forget",delegate {work("models.py","--forget \""+model+"\" --name "+n,delegate {},refresh);});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.forget")+" "+says);}
-                line.Children.Add(side);var text=new StackPanel();text.Children.Add(Words((n==now?"✓  ":"")+says,15,n==now?"#0B7A3B":"#173B40",true));if(one!=null)text.Children.Add(Words(place(Part(one,"layout"),null)+" · "+pace(Part(one,"result")),14,"#2F444C"));line.Children.Add(text);box.Children.Add(line);
+                line.Children.Add(side);var text=new StackPanel();text.Children.Add(Words((n==now?"✓  ":"")+says+(n==now?" · "+L("layout.now"):""),15,n==now?"#0B7A3B":"#173B40",true));if(one!=null)text.Children.Add(Words(place(Part(one,"layout"),null)+" · "+pace(Part(one,"result")),14,"#2F444C"));line.Children.Add(text);box.Children.Add(line);
             }
             body.Children.Add(card(box,"#D5E2E8"));
         };
@@ -203,6 +203,8 @@ sealed partial class Calibration {
                 rows.Add(Tuple.Create(Number(Part(r,"result"),"step"),String.Join(" + ",named),false));
             }
             if(rows.Count(r=>!r.Item3)==0)box.Children.Add(Words(L("others.none"),15,"#173B40"));
+            var here=rows.FirstOrDefault(r=>r.Item3);var far1=rows.Where(r=>!r.Item3).OrderBy(r=>r.Item1).FirstOrDefault();
+            if(here!=null && far1!=null)box.Children.Add(Words(String.Format(L(Math.Abs(here.Item1-far1.Item1)<.5?"others.same":far1.Item1<here.Item1?"others.quicker":"others.slower"),far1.Item2,Math.Max(1,Math.Round(Math.Abs(here.Item1-far1.Item1)))),16,"#173B40",true));
             foreach(var r in rows.OrderBy(r=>r.Item1))box.Children.Add(Words(r.Item2+" · "+String.Format(L("others.wait"),Math.Max(1,Math.Round(r.Item1))),14,r.Item3?"#0B7A3B":"#173B40",r.Item3));
             var row=Row();soft(row,"others.take",delegate {
                 var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("layout.share_kind")+"|*.json"};if(ask.ShowDialog(win)!=true)return;string told="";
