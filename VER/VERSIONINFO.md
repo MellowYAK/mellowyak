@@ -3306,4 +3306,10 @@ When the request names one open program, an action in a window of another progra
 A path that is not whole no longer ends the task as an uncertain action. Yak says that nothing was sent and goes on in the program.
 After a new entry has its name, Yak says how to write into it.
 Results on alpha.374 in quiet mode: the text file passed once in three runs (78 seconds, no mistake).
+Physical verification on alpha.375: see the results under Alpha.376.
+
+## Alpha.376 Proof only from the program that was named
+
+A window of another program that was open before the request no longer counts as proof that the task is done. On alpha.375 one run of three reported a finished text file, because an older file with the same name and text was open in another program.
+Results on alpha.375 in quiet mode: command passed in 23 seconds without a mistake, text file passed twice (53 and 54 seconds, no mistake) and failed once with that wrong report.
 Physical verification pending.

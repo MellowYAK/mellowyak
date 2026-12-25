@@ -4554,6 +4554,14 @@ def run_tools(req,choice):
                 blocking_failure=blocking_failure or not closure_ok
                 launch_ok=launch_evidence_valid(req,observations,choice["evidence"],closure_checks) if complete else True
                 blocking_failure=blocking_failure or not launch_ok
+                if complete and quote_ok and req.get("_desktop_last_action"):
+                    # A window that was open before and belongs to another program can show the same name or text without anything having been done.
+                    cited={str(e) for e in choice["evidence"]}|{str((verification or {}).get("observation","")) if isinstance(verification,dict) else ""}
+                    shown=[(o.get("binding") or {}).get("hwnd") for o in observations if str(o["id"]) in cited]
+                    if any(h and h not in req.get("_acted_windows",[]) and rt.other_program(req,h) for h in shown):
+                        quote_ok=False
+                        req["_assessment_missing"]="The proof that was named comes from a window of another program that was open before this request, so it proves nothing about this task. Go back to the program that the person named, do there what is still missing, and take the proof from its own window."
+                        rt.diagnostic("proof_from_other_program")
                 if complete and req.pop("_typed_document",None) and quote_ok:
                     # Asked once: a text that was only typed is easily reported as a finished file.
                     quote_ok=False;req["_repair_verification"]=req.get("_repair_verification",0)-1
@@ -5538,6 +5546,7 @@ def run_tools(req,choice):
             req["_desktop_last_action"]=index+1
             # A text that was typed and not saved stays open while other windows are used. Only an action in its own window can have saved it.
             acted=(req.get("_native_receipt") or {}).get("hwnd")
+            if acted:req.setdefault("_acted_windows",[]).append(acted)
             if req.get("_typed_document") is True:req["_typed_document"]=index+1;req["_typed_window"]=acted
             elif not (req.get("_typed_document") and acted and req.get("_typed_window") and acted!=req["_typed_window"]):req["_typed_document"]=None
             req["_visual_action_hwnd"]=(req.get("_native_receipt") or {}).get("hwnd")

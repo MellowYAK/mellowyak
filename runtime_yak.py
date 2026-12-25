@@ -17643,18 +17643,20 @@ def unasked_window_guard(req,pid,title=None,hwnd=0):
         req["_unasked_window_told"]=pid;diagnostic("unasked_window_guard")
         raise NativeActionRejected("other_window_not_asked")
 
-def other_program_guard(req,hwnd):
-    """The person named one open program. A window of another program that was open before the request holds their own work, so an action there is refused once."""
-    import win32process,psutil
+def other_program(req,hwnd):
+    """The process of this window when the person named one open program and this is another one that was open before the request. Otherwise 0."""
+    import win32gui,win32process,psutil
     began=(req or {}).get("_task_began")
-    if not began:return
-    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
-    if pid in req.setdefault("_other_programs_told",[]):return
-    named=named_open_window(req)
-    if named is None or win32process.GetWindowThreadProcessId(named)[1]==pid:return
-    try:
-        if psutil.Process(pid).create_time()>=began:return
-    except psutil.Error:return
+    if not began or not hwnd or not win32gui.IsWindow(hwnd):return 0
+    pid=win32process.GetWindowThreadProcessId(hwnd)[1];named=named_open_window(req)
+    if named is None or win32process.GetWindowThreadProcessId(named)[1]==pid:return 0
+    try:return 0 if psutil.Process(pid).create_time()>=began else pid
+    except psutil.Error:return 0
+
+def other_program_guard(req,hwnd):
+    """A window of another program that was open before the request holds the person's own work, so an action there is refused once."""
+    pid=other_program(req,hwnd)
+    if not pid or pid in req.setdefault("_other_programs_told",[]):return
     req["_other_programs_told"].append(pid);diagnostic("other_program_guard")
     raise NativeActionRejected("other_program_not_asked")
 
