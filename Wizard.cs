@@ -42,8 +42,8 @@ sealed partial class Calibration {
     // Every long piece of work goes through here: the strip appears, and afterwards the person is back on the page where it was started.
     Action<Dictionary<string,object>> Watched(string arguments,Action<Dictionary<string,object>> show,ref Action ended){
         if(pages==null || !LongWork.Any(w=>(" "+arguments+" ").Contains(" "+w+" ")))return show;
-        var from=pages.SelectedItem;bool plain=simple;var after=ended;int done=0;string all="";Strip(true);stripStop.IsEnabled=true;stripText.Text=L("wizard.starting");
-        ended=delegate {Strip(false);pages.SelectedItem=from;if(plain)Simple(true);after();};
+        var from=pages.SelectedItem;bool plain=simple,busy=false;var after=ended;int done=0;string all="";Strip(true);stripStop.IsEnabled=true;stripText.Text=L("wizard.starting");
+        ended=delegate {Strip(false);pages.SelectedItem=from;if(plain)Simple(true);after();if(busy)MessageBox.Show(Window.GetWindow(pages),L("wizard.busy"),L("wizard.speed"),MessageBoxButton.OK,MessageBoxImage.Information);};
         return delegate(Dictionary<string,object> row){
             var kind=Value(row,"event");
             if(kind=="start"){all=Value(row,"tasks");done=0;}
@@ -54,6 +54,7 @@ sealed partial class Calibration {
                 if(kind=="speed_try")stripText.Text=String.Format(L("wizard.speed_try"),Value(row,"number"),Value(row,"all"));
                 if(kind=="speed_round")stripText.Text=String.Format(L("wizard.speed_round"),Value(row,"number"),Value(row,"all"));
                 if(kind=="speed_start" || kind=="speed_confirm" || kind=="speed_web" || kind=="speed_other")stripText.Text=L("wizard."+kind);
+                if(kind=="busy")busy=true;
                 if(kind=="see_result")stripText.Text=String.Format(L("wizard.see_try"),Value(row,"number"),Value(row,"tests"));
                 if(kind=="get")stripText.Text=String.Format(L("wizard.get"),Value(row,"model"),Value(row,"percent"),Value(row,"gb"));
             }
@@ -201,6 +202,7 @@ sealed partial class Calibration {
                 var far=Part(r,"computer");var named=Rows(far,"cards").Select(c=>Value(c,"name").Replace("NVIDIA ","").Replace("GeForce ","")).ToList();if(named.Count==0)named.Add(Value(far,"processor"));
                 rows.Add(Tuple.Create(Number(Part(r,"result"),"step"),String.Join(" + ",named),false));
             }
+            if(rows.Count(r=>!r.Item3)==0)box.Children.Add(Words(L("others.none"),15,"#173B40"));
             foreach(var r in rows.OrderBy(r=>r.Item1))box.Children.Add(Words(r.Item2+" · "+String.Format(L("others.wait"),Math.Max(1,Math.Round(r.Item1))),14,r.Item3?"#0B7A3B":"#173B40",r.Item3));
             var row=Row();soft(row,"others.take",delegate {
                 var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("layout.share_kind")+"|*.json"};if(ask.ShowDialog(win)!=true)return;string told="";
@@ -211,6 +213,7 @@ sealed partial class Calibration {
         Action divide=delegate {
             var box=new StackPanel();box.Children.Add(Words(L("places.title"),17,"#173B40",true));box.Children.Add(Words(L("places.help"),15,"#2F444C"));
             if(Value(divided,"model")==model){
+                var top=Rows(divided,"rows").Where(r=>Value(r,"ok")=="True").OrderBy(r=>Number(r,"step")).FirstOrDefault();if(top!=null)box.Children.Add(Words(String.Format(L("places.best"),place(Part(top,"layout"),top)),16,"#0B7A3B",true));
                 foreach(var r in Rows(divided,"rows").OrderBy(r=>Number(r,"step")))box.Children.Add(Words(place(Part(r,"layout"),r)+" · "+pace(r),14,Value(r,"ok")=="True"?"#173B40":"#A23A12"));
                 if(Value(divided,"ended")=="engine")box.Children.Add(Words(L("layout.why_engine"),15,"#A23A12"));
             }
@@ -231,7 +234,7 @@ sealed partial class Calibration {
         Action quick=delegate {
             title("wizard.speed","wizard.speed_help");var mineNow=mine.FirstOrDefault(m=>Value(m,"name")==model);var stored=Part(mineNow,"settings");body.Children.Add(Words(L((stored==null || stored.Count==0) && Value(Part(mineNow,"layout"),"chosen")==""?"wizard.speed_is_standard":"wizard.speed_is_own"),15,"#173B40"));
             var extent=new WrapPanel {Margin=new Thickness(0,6,0,2)};extent.Children.Add(new TextBlock {Text=L("wizard.rounds"),FontSize=15,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});
-            var many=new ComboBox {FontSize=15,Padding=new Thickness(8,5,8,5),Width=230,Margin=new Thickness(0,0,16,0)};foreach(var n in Rounds)many.Items.Add(new ComboBoxItem {Content=String.Format(L("wizard.rounds_"+n),n),Tag=n});many.SelectedIndex=Array.IndexOf(Rounds,rounds);many.SelectionChanged+=delegate {rounds=Rounds[many.SelectedIndex];};System.Windows.Automation.AutomationProperties.SetName(many,L("wizard.rounds"));extent.Children.Add(many);
+            var many=new ComboBox {FontSize=15,Padding=new Thickness(8,5,8,5),Width=300,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,16,0)};foreach(var n in Rounds)many.Items.Add(new ComboBoxItem {Content=String.Format(L("wizard.rounds_"+n),n),Tag=n});many.SelectedIndex=Array.IndexOf(Rounds,rounds);many.SelectionChanged+=delegate {rounds=Rounds[many.SelectedIndex];};System.Windows.Automation.AutomationProperties.SetName(many,L("wizard.rounds"));extent.Children.Add(many);
             var tips=new CheckBox {Content=Words(L("wizard.web"),15,"#173B40"),IsChecked=web,VerticalContentAlignment=VerticalAlignment.Center};tips.Click+=delegate {web=tips.IsChecked==true;};System.Windows.Automation.AutomationProperties.SetName(tips,L("wizard.web"));extent.Children.Add(tips);body.Children.Add(extent);
             var row=new WrapPanel();big(row,"wizard.speed_go",delegate {work("models.py","--speed \""+model+"\" --rounds "+rounds+(web?" --web":""),delegate(Dictionary<string,object> r){if(Value(r,"event")=="speed_end")speed=r;},refresh);});soft(row,"wizard.speed_back",delegate {speed=null;work("models.py","--standard \""+model+"\"",delegate {},delegate {refresh();note=L("wizard.standard");});});body.Children.Add(row);
             var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){ways();abroad();seeing();divide();byHand();layoutHand();return;}

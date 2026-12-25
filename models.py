@@ -480,6 +480,12 @@ def get(model):
     except (OSError,ValueError):return say(event="get_end",model=model,ok=False,why="failed")
     say(event="get_end",model=model,ok=any(m["name"].split(":latest")[0]==model.split(":latest")[0] for m in installed()[1]))
 
+def alone():
+    """Two measurements at the same time would falsify each other, so only one may run on this computer. Windows gives the lock back when the program ends, whatever the reason."""
+    import msvcrt
+    file=open(HOME/"model-studio.lock","a+b");file.seek(0)
+    try:msvcrt.locking(file.fileno(),msvcrt.LK_NBLCK,1);return file
+    except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
     ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
@@ -492,6 +498,9 @@ def main():
     if a.use_cloud:return say(event="used",model=a.use_cloud,before=studio.switch(a.use_cloud,"3")[11])
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
+    if a.speed or a.see or a.places or a.layout:
+        lock=alone()
+        if not lock:return say(event="busy")
     if a.speed:return fastest(a.speed,a.minutes,a.rounds,a.web)
     if a.share:return share(a.share,a.name,a.file)
     if a.take:return take(a.take)

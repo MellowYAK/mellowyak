@@ -2386,4 +2386,11 @@ The spacing of context checkpoints is no longer varied, because the measurement 
 Advice about processor threads is only measured when the processor does a part of the work.
 Checks on alpha.389, 4B model, two rounds with advice from the internet (71 pages, 15 pieces of advice): 12.1 s for one step the usual way, 8.2 s with the stored layout. None of the advice was clearly quicker on this computer. A file with unknown settings was read without them, a wrong file was refused.
 A layout that is quicker only by chance no longer replaces a simpler one: the second candidate has to be 3 percent quicker when both are measured again.
+Physical verification on alpha.390: see the results under Alpha.391.
+
+## Alpha.391 One measurement at a time and a clearer Speed page
+
+Only one measurement of the model studio runs at a time on this computer. A second one says so and does not start, because two at once give wrong numbers.
+After a person-like look at the Speed page on alpha.390 (design 8, clarity 6, ease 7): the length of a search is given in minutes, the quickest way in the comparison stands first in its own line, and the page says in plain words what a settings file from another person is.
+Checks on alpha.390: the search on the 30B model ran to its end with one round and advice from the internet (77 pages): 11.3 s for one step the usual way, 10.6 s with both cards and the stored layout. A comparison was started by the tester during that search, so single results in the middle may be too slow; the stored result was measured again afterwards.
 Physical verification pending.
