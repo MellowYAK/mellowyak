@@ -2312,4 +2312,11 @@ The examination waits longer for the first answer of the ssh program and leaves 
 Real programs on alpha.381: Paint drew the red line and was closed without saving. The closing itself worked, but the answer was wrong; this version corrects the answer.
 Two more settings can be changed without changing the program: how long Yak waits for a menu to open and how long it waits for the result of an action. They are in the calibration window for everything and in the studio for one model. The defaults keep the earlier behaviour. The tuning tries them, and a longer press, when an action seemed to have no effect.
 The tuning keeps time and money back for measuring what it found once more. Before, the time could run out during that check, and a real improvement was not stored.
+Physical verification on alpha.382: see the results under Alpha.383.
+
+## Alpha.383 The examination checks ssh by itself
+
+The examination no longer waits for the ssh program: that program shared the input of the examination and hung. A right answer was counted as wrong because of this.
+Results on alpha.382: a profile stored by hand (menu 3000 ms, result 1500 ms, press 80 ms) was used in every decision, and after switching it off no profile was used. Submenus passed with and without it. Paint drew the line, was closed without saving, and Yak now says that the window is closed. The ssh version was answered correctly.
+The long tuning on alpha.381 tried ten settings on three tasks and stored nothing. Only the short detail was quicker at first; its check ran out of time.
 Physical verification pending.

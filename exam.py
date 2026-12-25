@@ -240,7 +240,7 @@ def ssh_versions():
     for place in dict.fromkeys([str(Path(os.environ["SystemRoot"])/"System32"/"OpenSSH")]+[p.strip('" ') for p in os.environ.get("PATH","").split(os.pathsep) if p.strip('" ')]):
         path=Path(place)/"ssh.exe"
         if not path.is_file():continue
-        try:out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=25,creationflags=0x08000000)
+        try:out=subprocess.run([str(path),"-V"],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=25,creationflags=0x08000000)
         except subprocess.TimeoutExpired:continue
         found=re.search(r"_(\d+\.\d+)",out.stderr+out.stdout)
         if found:versions.add(found[1])
