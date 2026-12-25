@@ -9,7 +9,7 @@ using System.Windows.Media;
 // One way for a new model from the first choice to daily work: choose it, make it quick on this computer, see what it can do, improve the way Yak works with it, use it.
 sealed partial class Calibration {
     TabControl pages;Border strip;UIElement stripInside;Action<bool> stopKey;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;Action redraw;
-    static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get","--see","--layout"};
+    static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get","--see","--layout","--places"};
     static TextBlock Words(string text,double size,string color,bool strong=false){return new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,Margin=new Thickness(0,3,0,5)};}
     // Shown under every page while something long runs, because the check itself moves to the practice page.
     FrameworkElement WithStrip(TabControl tabs){
@@ -158,7 +158,7 @@ sealed partial class Calibration {
             object v;var cards=layout!=null && layout.TryGetValue("cards",out v)?((System.Collections.IEnumerable)v).Cast<object>().Select(c=>CardName(pc,Convert.ToString(c))).ToList():new List<string>();
             var split=layout!=null && layout.TryGetValue("split",out v)?((System.Collections.IEnumerable)v).Cast<object>().Select(x=>Convert.ToDouble(x,CultureInfo.InvariantCulture)).ToList():null;double all=split==null?0:split.Sum();
             var text=cards.Count==0?L("layout.memory"):split!=null && split.Count==cards.Count && all>0?String.Join(" + ",cards.Select((c,i)=>c+" "+Math.Round(100*split[i]/all)+"%")):String.Join(" + ",cards);
-            if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+L("layout.memory");
+            if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+L("layout.memory")+(Number(layout,"experts_out")>0?" ("+L("layout.experts")+")":Value(r,"on_cards")==""?"":" "+(100-Number(r,"on_cards"))+"%");
             foreach(var key in new[]{"batch","threads"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text+=", "+L("layout."+key)+" "+Value(layout,key);
             foreach(var key in new[]{"talk","pack","guess","eyes"})if(Value(layout,key)!="")text+=", "+L("layout."+key);
             return text;
@@ -185,6 +185,15 @@ sealed partial class Calibration {
             }
             body.Children.Add(card(box,"#D5E2E8"));
         };
+        Dictionary<string,object> divided=null;
+        Action divide=delegate {
+            var box=new StackPanel();box.Children.Add(Words(L("places.title"),17,"#173B40",true));box.Children.Add(Words(L("places.help"),15,"#2F444C"));
+            if(Value(divided,"model")==model){
+                foreach(var r in Rows(divided,"rows").OrderBy(r=>Number(r,"step")))box.Children.Add(Words(place(Part(r,"layout"),r)+" · "+pace(r),14,Value(r,"ok")=="True"?"#173B40":"#A23A12"));
+                if(Value(divided,"ended")=="engine")box.Children.Add(Words(L("layout.why_engine"),15,"#A23A12"));
+            }
+            var row=Row();soft(row,"places.go",delegate {work("models.py","--places \""+model+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="places_end")divided=r;},delegate {});});box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
+        };
         Action layoutHand=delegate {
             if(simple || !hand)return;var box=new StackPanel();box.Children.Add(Words(L("layout.hand"),17,"#173B40",true));box.Children.Add(Words(L("layout.hand_help")+" "+String.Join(", ",Rows(pc,"cards").Select(c=>Value(c,"name"))),15,"#2F444C"));
             var kept=Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"layout");var start=Part(Part(Part(kept,"profiles"),Value(kept,"chosen")),"layout");var fields=new Dictionary<string,TextBox>();var ticks=new Dictionary<string,CheckBox>();
@@ -200,12 +209,12 @@ sealed partial class Calibration {
         Action quick=delegate {
             title("wizard.speed","wizard.speed_help");var mineNow=mine.FirstOrDefault(m=>Value(m,"name")==model);var stored=Part(mineNow,"settings");body.Children.Add(Words(L((stored==null || stored.Count==0) && Value(Part(mineNow,"layout"),"chosen")==""?"wizard.speed_is_standard":"wizard.speed_is_own"),15,"#173B40"));
             var row=new WrapPanel();big(row,"wizard.speed_go",delegate {work("models.py","--speed \""+model+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="speed_end")speed=r;},refresh);});soft(row,"wizard.speed_back",delegate {speed=null;work("models.py","--standard \""+model+"\"",delegate {},delegate {refresh();note=L("wizard.standard");});});body.Children.Add(row);
-            var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){ways();seeing();byHand();layoutHand();return;}
+            var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){ways();divide();seeing();byHand();layoutHand();return;}
             var box=new StackPanel();box.Children.Add(Words(L("wizard.suits_"+Value(speed,"suits")),18,Value(speed,"suits")=="yes"?"#0B7A3B":"#A23A12",true));
             box.Children.Add(Words(String.Format(L("wizard.speed_result"),Value(before,"step"),Value(after,"step"),Value(before,"writing"),Value(after,"writing"),Value(before,"reading"),Value(after,"reading")),15,"#173B40"));
             box.Children.Add(Words(L(Value(speed,"saved")=="True"?"wizard.speed_saved":"wizard.speed_kept"),15,"#2F444C"));
             var rows=Rows(speed,"rows").OrderBy(r=>Number(r,"step")).ToList();if(rows.Count>0){box.Children.Add(Words(L("layout.tried"),15,"#173B40",true));foreach(var r in rows.Take(simple?4:99))box.Children.Add(Words(place(Part(r,"layout"),r)+" · "+pace(r),14,"#2F444C"));}
-            body.Children.Add(card(box,"#D5E2E8"));ways();seeing();byHand();layoutHand();
+            body.Children.Add(card(box,"#D5E2E8"));ways();divide();seeing();byHand();layoutHand();
         };
         // ---- 3 what it can do ----
         Action check=delegate {

@@ -2343,4 +2343,12 @@ A large model that is built to think before every answer gave no answers through
 The writing speed is measured with new text. The earlier test asked for repeated words, which guessing ahead made look twice as quick as a real decision.
 A sight check frees the graphics card afterwards. All graphics cards of the computer are named in the guide.
 Sight of two 4B models: 80 and 90 of 100.
+Physical verification on alpha.385: see the results under Alpha.386.
+
+## Alpha.386 Model studio: processor and graphics cards compared
+
+The guide compares every way to divide a model on this computer: the processor alone, each graphics card alone, both cards, the processor with each card, both cards with the processor, and the rarely needed parts of a large model on the processor. It shows reading, writing and the time of one step for each, and changes nothing. A division that does not fit the free memory is not tried and is named.
+The search for the quickest settings tries processor threads only when the processor really takes part.
+Codex used the page with the mouse on alpha.385: choosing between saved ways, the sight check and the page for typing numbers by hand all passed; one sentence that was hard to understand is simpler now.
+Search on alpha.385 with a 4B model: one step 12.0 s before, about 8.2 s on the quicker card alone, stored as a profile.
 Physical verification pending.

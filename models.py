@@ -172,17 +172,17 @@ def letters(size):
     from PIL import ImageFont
     return ImageFont.truetype(str(Path(__import__("os").environ["SystemRoot"])/"Fonts"/"segoeui.ttf"),size)
 def button(d,box,text,size=20,fill="#E1E6EA",ink="#1B1B1B"):d.rectangle(box,fill=fill,outline="#8A959C");d.text(((box[0]+box[2])/2,(box[1]+box[3])/2),text,fill=ink,font=letters(size),anchor="mm")
-def workload(talk,sees,best=None):
+def workload(talk,sees,best=None,short=False):
     """What one step of Yak needs, measured the same way for every setting: reading a long description, writing a decision, looking at a picture."""
-    begin=lambda:dict(role="system",content=f"Request {time.time_ns()}. "+FILLER);form=dict(response_format=dict(type="json_object"));rows=[];right=0
+    text=FILLER[:len(FILLER)//5] if short else FILLER;begin=lambda:dict(role="system",content=f"Request {time.time_ns()}. "+text);form=dict(response_format=dict(type="json_object"));rows=[];right=0
     talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. One plus one.")],24,240,**form) # Loading is not measured.
-    for question,answer in TESTS[:2]:
+    for question,answer in TESTS[:1 if short else 2]:
         if stopping.is_set():return None
         reply=talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. "+question)],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
         if best and 12000/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
     if stopping.is_set():return None
     # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
-    long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],128,120)["timings"]
+    long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,120)["timings"]
     look=0
     if sees:
         frame=picture(lambda d:[button(d,(60+i%6*200,60+i//6*110,220+i%6*200,110+i//6*110),f"Item {i}") for i in range(30)]);times=[]
@@ -190,13 +190,13 @@ def workload(talk,sees,best=None):
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
         look=round(min(times),2)
     out=dict(ok=True,why="",right=right,reading=round(statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look);out["step"]=round(12000/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
-def lay(about,layout,best=None):
+def lay(about,layout,best=None,short=False):
     """Starts the model with this layout, measures, and frees the cards again."""
     server=None
     try:
         server=engine.Server(about,layout,240,stopping.is_set,record=True)
         if not server.ready:return None if stopping.is_set() else dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
-        out=workload(server,bool(about["eyes"]),best)
+        out=workload(server,bool(about["eyes"]) and not short,best,short)
         if out is not None:out.update(places=server.places(),load=server.seconds)
         return out
     except (OSError,ValueError,KeyError,RuntimeError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
@@ -229,11 +229,38 @@ def layouts(about,cards,context):
             out.append(("with_memory",dict(base,cards=ids,layers=max(1,int(about["layers"]*share)),**extra)))
     if not cards or not out:out.append(("memory_only",dict(base,cards=[])))
     return out
-def finer(about,layout,cards,places):
+def divisions(about,cards,context):
+    """One example of every way to divide a model between the processor and the cards, so that a person can compare them."""
+    base=dict(context=context,batch=512);layers=about["layers"] or 1;need=about["mb"]*1.04+900+context*.03;out=[];by=sorted(cards,key=lambda c:-c["free"])
+    part=lambda room,wish:max(1,min(round(layers*wish),int(layers*(room-900-context*.03)/max(1,about["mb"]*1.04))))
+    for c in by:
+        if need<=c["free"]:out.append(("one_card",dict(base,cards=[c["id"]])))
+    both=dict(cards=[c["id"] for c in cards],split=[max(1,round(c["free"]/1000,1)) for c in cards]);room=sum(max(0,c["free"]-900) for c in cards)
+    if len(cards)>1 and need<=room:out.append(("several_cards",dict(base,**both)))
+    for c in by:out.append(("with_memory",dict(base,cards=[c["id"]],layers=part(c["free"],.5))))
+    if len(cards)>1:out.append(("several_with_memory",dict(base,layers=part(room,.75),**both)))
+    if about["experts"] and by:out.append(("experts_memory",dict(base,cards=[by[0]["id"]],experts_out=layers)))
+    out.append(("memory_only",dict(base,cards=[])));return out
+def compare_places(model):
+    """Shorter measurements than the search, because the processor alone is slow. Nothing is stored."""
+    import psutil
+    about=engine.facts(model);found=engine.program()
+    if not about or not found:return say(event="places_end",model=model,rows=[],ended="engine")
+    engine.release();unload(model);cards=engine.cards_free();plan=divisions(about,cards,8192);rows=[];say(event="places_start",model=model,cards=cards)
+    for n,(name,layout) in enumerate(plan,1):
+        if stopping.is_set():break
+        say(event="speed_try",setting=name,value=layout,number=n,all=len(plan));on=100 if layout["cards"] and "layers" not in layout and "experts_out" not in layout else round(100*layout.get("layers",0)/max(1,about["layers"]))
+        # What stays outside the cards must fit in the free memory. Otherwise Windows starts to swap and everything stands still.
+        if about["mb"]*(100-on)/100*1.05+500>psutil.virtual_memory().available/2**20:result=dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
+        else:result=lay(about,layout,short=True)
+        if result is None:break
+        rows.append(dict(setting=name,layout=layout,on_cards=on,**result));say(event="speed_result",setting=name,value=layout,**result)
+    say(event="places_end",model=model,rows=rows,ended="stopped" if stopping.is_set() else "done")
+def finer(about,layout,cards):
     """Smaller changes of the best division."""
     out=[("batch",dict(batch=1024)),("batch",dict(batch=2048))] if layout.get("cards") else []
     if about["eyes"]:out+=[("eyes",dict(eyes=c["id"])) for c in cards if c["id"]!=(layout.get("cards") or [""])[0]]
-    if places.get("memory",0)>about["mb"]*.1:
+    if not layout.get("cards") or layout.get("experts_out") or layout.get("layers",999)<about["layers"]:
         import psutil
         cores=psutil.cpu_count(logical=False) or 1;out+=[("threads",dict(threads=n)) for n in dict.fromkeys((cores,max(1,cores-1),psutil.cpu_count() or 1))]
         if layout.get("layers") and layout["layers"]<about["layers"]:out+=[("more_layers",dict(layers=layout["layers"]+max(1,about["layers"]//12)))]
@@ -263,7 +290,7 @@ def fastest(model,minutes):
     for n,(name,layout) in enumerate(plan,1):
         if stopping.is_set() or time.time()>until or not attempt(n,len(plan)+more,name,layout):break
     if best and not stopping.is_set():
-        steps=finer(about,now,cards,best["places"])
+        steps=finer(about,now,cards)
         for n,(name,change) in enumerate(steps,len(plan)+1):
             if stopping.is_set() or time.time()>until or not attempt(n,len(plan)+len(steps),name,dict(now,**change)):break
     again=None;saved=False
@@ -395,7 +422,7 @@ def get(model):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout")]
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places")]
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -407,6 +434,7 @@ def main():
     if a.get:return get(a.get)
     if a.speed:return fastest(a.speed,a.minutes)
     if a.see:return see(a.see)
+    if a.places:return compare_places(a.places)
     if a.choose:return say(event="layout",model=a.choose,done=engine.choose(a.choose,a.name),**engine.profiles(a.choose))
     if a.forget:return say(event="layout",model=a.forget,done=engine.forget(a.forget,a.name),**engine.profiles(a.forget))
     if a.set:return by_hand(a.set,a.values)
