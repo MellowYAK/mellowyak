@@ -8389,7 +8389,7 @@ def press_buttons(req,binding,refs):
 def press_path(a,req):
     """One press and then, by name, every item that appears after it. Each press passes the same checks as a press of its own."""
     import __main__ as host,win32gui
-    names=[" ".join(str(n).replace("&","").split()) for n in a["then"]];first={k:v for k,v in a.items() if k!="then"}
+    role="";names=[" ".join(str(n).replace("&","").split()) for n in a["then"]];first={k:v for k,v in a.items() if k!="then"}
     if not 1<=len(names)<=20 or not all(0<len(n)<=80 for n in names) or a["operation"] not in ("invoke","select","expand","toggle") or a.get("refs") or a.get("text"):
         raise NativeActionRejected("invalid_fields")
     record=(req.get("_uia_control_refs") or {}).get(a["ref"])
@@ -8397,6 +8397,13 @@ def press_path(a,req):
     origin=host.resolve_target(req,a["target"])[4];label=str(record[3].get("label") or "")[:80]
     if record[3].get("role")=="MenuItem" and closed_menus(req) and read_closed_menu(origin[0],record[3]["label"]):
         return ui_action("control_action",dict(first,operation="invoke",text=" > ".join(names)),req) # The whole menu can be chosen without opening it.
+    def menu_names(query=None):
+        """The entries that can be read now. A menu may close as soon as the program is left alone, so they are read at once."""
+        try:page=ui_action("control_list",dict(target=a["target"],limit=60,**({"query":query} if query else {})),req)
+        except InterruptedError:raise
+        except Exception:check_cancellation();return []
+        return [str(x["label"])[:80] for x in page["items"] if x.get("role")=="MenuItem" and str(x.get("label") or "").strip()]
+    in_menu=record[3].get("role")=="MenuItem";at_start=menu_names() if in_menu else []
     before=program_windows(origin[0]);result=ui_action("control_action",first,req);done=[label];reason=None;seen=[]
     plain=lambda text:" ".join(str(text or "").split("\t")[0].replace("&","").split()).casefold().rstrip(".\u2026")
     def places():
@@ -8440,6 +8447,9 @@ def press_path(a,req):
         done.append(name)
     diagnostic("press_path",count=len(done)-1,asked=len(names))
     result=dict(result if isinstance(result,dict) else {},dispatched=True,requires_inspection=True,pressed_in_order=done)
+    listed=[x for x in menu_names() if x not in at_start and x not in done] if in_menu and (reason or role=="MenuItem") else []
+    if listed:
+        result.update(menu_entries=[dict(label=x) for x in dict.fromkeys(listed)][:40],menu_note="These entries were open just now. The menu can close by itself. To choose one, call control_action once more on the first menu with then holding every name up to that entry, exactly as written here: "+json.dumps([*done[1:],"<entry>"],ensure_ascii=False)+".")
     if reason:
         try:seen=[x["label"] for token in places()[:1] for x in ui_action("control_list",dict(target=token,limit=20),req)["items"] if str(x.get("label") or "").strip()]
         except Exception:check_cancellation()

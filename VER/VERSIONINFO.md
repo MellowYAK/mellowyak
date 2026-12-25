@@ -3083,4 +3083,16 @@ Independent look, an AI playing a non-technical person with pictures only: 7.5 o
 Open: creating and moving a file in quiet mode in the practice file program; the maze; combinations of several models were not measured; writing a note, a terminal command and ssh in the real programs were not run because the owner's windows are open; local 4B models did 1 of 6.
 
 Next action: the owner tries the guide.
+Physical verification on alpha.355: see the results under Alpha.356.
+
+## Alpha.356 Filled fields and open menus are reported in full
+
+Files: worker.py, runtime_yak.py.
+
+- When one action fills several fields, the record of the task now names every field and its value. The final judge got no word of them before and rejected finished work.
+- Pressing through a menu step by step now returns the entries that are open at that moment, also when an entry was not found. A menu of a program in the background closes soon after, and later looks found nothing.
+
+Results on alpha.355: not measured; only wording had changed.
+
+Next action: dialog in normal mode, the file tasks and drawing in quiet mode, then the interface.
 Physical verification pending.

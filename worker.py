@@ -3577,6 +3577,12 @@ def remember_step(req,name,args,obs):
         if record and record[3].get("label"):step["control"]=str(record[3]["label"])[:100]
     except (IndexError,AttributeError,TypeError):pass
     try:
+        # What the host read back belongs to the step: a call that filled several fields must name all of them.
+        told=json.loads(obs["result"])
+        for key in ("set","pressed_in_order","chosen","closed_window"):
+            if told.get(key):step["read_back" if key=="set" else key]=[str(x)[:120] for x in told[key]][:20] if isinstance(told[key],list) else str(told[key])[:120]
+    except (AttributeError,TypeError,ValueError):pass
+    try:
         import win32gui
         handle=json.loads(obs["result"]).get("hwnd")
         if type(handle) is int and win32gui.IsWindow(handle):
