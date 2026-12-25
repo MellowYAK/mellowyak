@@ -66,7 +66,7 @@ def facts(model):
     # The part that reads pictures is a file of its own.
     eyes=next((f for f in files if kind(f)=="clip"),None);body=next((f for f in files if f!=eyes),None)
     if not body or re.search(r"^ADAPTER ",row.get("modelfile") or "",re.M):return None
-    return dict(model=model,file=str(body),eyes=str(eyes) if eyes else "",mb=round(body.stat().st_size/2**20),eyes_mb=round(eyes.stat().st_size/2**20) if eyes else 0,layers=value(".block_count"),experts=value(".expert_count"),context=value(".context_length"),sees=bool(eyes) or "vision" in (row.get("capabilities") or []))
+    return dict(model=model,file=str(body),eyes=str(eyes) if eyes else "",mb=round(body.stat().st_size/2**20),eyes_mb=round(eyes.stat().st_size/2**20) if eyes else 0,layers=value(".block_count"),quiet=quiet_template(body),experts=value(".expert_count"),context=value(".context_length"),sees=bool(eyes) or "vision" in (row.get("capabilities") or []))
 def kind(file):
     """The first text values of a GGUF file say what it is."""
     with open(file,"rb") as stream:head=stream.read(4096)
@@ -75,12 +75,48 @@ def kind(file):
     if at<0:return ""
     at+=20+4;size=int.from_bytes(head[at:at+8],"little");return head[at+8:at+8+min(size,64)].decode("utf-8","replace")
 
+def text_value(file,wanted):
+    """One text of the description at the head of a GGUF file."""
+    import struct
+    sizes={0:1,1:1,2:2,3:2,4:4,5:4,6:4,7:1,10:8,11:8,12:8}
+    with open(file,"rb",buffering=1<<20) as f:
+        number=lambda form:struct.unpack("<"+form,f.read(struct.calcsize(form)))[0]
+        if f.read(4)!=b"GGUF" or number("I")<2:return ""
+        number("Q")
+        for _ in range(min(number("Q"),5000)):
+            key=f.read(number("Q")).decode("utf-8","replace");sort=number("I")
+            if sort==8:
+                size=number("Q")
+                if key==wanted:return f.read(min(size,2**20)).decode("utf-8","replace")
+                f.seek(size,1)
+            elif sort==9:
+                inner=number("I");count=number("Q")
+                if inner==8:
+                    for _ in range(count):f.seek(number("Q"),1)
+                elif inner in sizes:f.seek(sizes[inner]*count,1)
+                else:return ""
+            elif sort in sizes:f.seek(sizes[sort],1)
+            else:return ""
+    return ""
+def quiet_template(file):
+    """Some models are built to think before every answer and know no switch for it. Their thinking is closed before it begins, because a short decision was lost in it."""
+    import hashlib
+    try:text=text_value(file,"tokenizer.chat_template")
+    except (OSError,ValueError,__import__("struct").error):return ""
+    if "enable_thinking" in text:return ""
+    closed,found=re.subn(r"<think>\\n(['\"]\s*-?\}\}\s*\{%-?\s*endif\s*-?%\}\s*)$",lambda m:"<think>\\n\\n</think>\\n\\n"+m.group(1),text)
+    if not found:return ""
+    path=HOME/"engine-templates"/(hashlib.sha256(closed.encode()).hexdigest()[:16]+".jinja")
+    if not path.exists():path.parent.mkdir(parents=True,exist_ok=True);path.write_text(closed,encoding="utf-8",newline="\n")
+    return str(path)
+
 # A layout holds only these names. Everything else is refused, so a damaged file cannot start anything else.
 def arguments(about,layout,port):
     cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:max(low,min(high,int(layout.get(key,standard))))
     out=["-m",about["file"],"--alias",about["model"],"--host","127.0.0.1","--port",str(port),"-np","1","-fit","off","--no-webui","--jinja","--cache-ram","1024",
         "-c",str(number("context",2048,262144,16384)),"-ngl",str(number("layers",0,999,999) if cards else 0),"-dev",",".join(cards) or "none","-b",str(max(2048,number("batch",32,8192,512))),"-ub",str(number("batch",32,8192,512)),
         "--reasoning","on" if layout.get("think") else "off"]
+    if about.get("quiet") and not layout.get("think"):out+=["--chat-template-file",about["quiet"]]
     if len(cards)>1:
         out+=["-sm",layout["way"] if layout.get("way") in ("layer","row") else "layer"]
         if layout.get("split"):out+=["-ts",",".join(str(max(0,float(x))) for x in layout["split"])]

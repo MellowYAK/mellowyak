@@ -3377,4 +3377,12 @@ The engine is the one that came with Ollama and it opens the files that Ollama d
 A sight check shows the model pictures with a known answer: letters of four sizes, places of buttons, a checked box, a disabled button, colours and shapes. The result stands beside the model.
 Saved ways to run a model can be chosen and removed in the guide, and a layout can be typed by hand; it is measured before it is stored.
 First measurements with a 4B model: the usual way took 12.1 s for one step, the quickest card alone 8.3 s, an equal division 8.1 s. With the conversation in ordinary memory writing fell from 38 to 14 tokens a second, and on the processor alone to 7.
+Physical verification on alpha.384: see the results under Alpha.385.
+
+## Alpha.385 Model studio: large thinking models answer, fair writing test
+
+A large model that is built to think before every answer gave no answers through the engine, because its thinking used up the room. Its thinking is now closed before it begins, for every model of that kind, unless thinking is wanted.
+The writing speed is measured with new text. The earlier test asked for repeated words, which guessing ahead made look twice as quick as a real decision.
+A sight check frees the graphics card afterwards. All graphics cards of the computer are named in the guide.
+Sight of two 4B models: 80 and 90 of 100.
 Physical verification pending.

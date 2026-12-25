@@ -136,6 +136,10 @@ def speed(model,minutes):
     say(event="speed_end",model=model,saved=saved,settings=now if saved else start,before=first,after=again or best,tried=tried,ended="stopped" if stopping.is_set() else "done",suits="yes" if (again or best)["step"]<=5 else "slow" if (again or best)["step"]<=20 else "no")
 
 # ---- layouts: which card, how divided, what stays in ordinary memory ----
+def unload(model):
+    """Frees the cards of a model that Ollama holds, so that the next one finds room."""
+    try:ask("/api/generate",dict(model=model,keep_alive=0),20);time.sleep(1.5)
+    except (OSError,ValueError):pass
 class Ollama:
     """The usual way, as Yak works without a stored layout. It answers in the same form as the engine."""
     def __init__(self,model,options):self.model=model;self.options=options
@@ -245,8 +249,7 @@ def fastest(model,minutes):
     try:first=workload(usual,about["sees"]);first and first.update(places=usual.places())
     except (OSError,ValueError,KeyError):first=dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
     finally:
-        try:ask("/api/generate",dict(model=model,keep_alive=0),20);time.sleep(1.5)
-        except (OSError,ValueError):pass
+        unload(model)
     if first is None:return say(event="speed_end",model=model,saved=False,ended="stopped",tried=0)
     say(event="speed_base",**first);cards=engine.cards_free();plan=layouts(about,cards,context);best=None;now=None
     def attempt(number,all_,name,layout):
@@ -299,6 +302,8 @@ def see(model):
         for x,y in ((700,560),(1000,120)):d.rectangle((x-35,y-35,x+35,y+35),fill="#7B1FA2")
     tests.append(("count","How many triangles are there? Do not count other shapes.",picture(count),lambda v:str(v).strip()=="5"))
     say(event="see_start",model=model,tests=len(tests));one=engine.chosen(model);server=None;rows=[]
+    try:held=any(m.get("name")==model for m in ask("/api/ps").get("models",[]))
+    except (OSError,ValueError):held=True
     try:
         port=one and engine.release();server=engine.Server(about,one["layout"],240,stopping.is_set) if one else None
         talk=server if server and server.ready else Ollama(model,dict(stored(model),num_ctx=max(8192,stored(model).get("num_ctx",0))))
@@ -310,6 +315,7 @@ def see(model):
             rows.append(dict(test=name,passed=bool(right(answer)),answer=str(answer)[:40],seconds=round(time.monotonic()-began,1)));say(event="see_result",number=len(rows),tests=len(tests),**rows[-1])
     finally:
         if server:server.close()
+        if not (server and server.ready) and not held:unload(model)
     good=sum(r["passed"] for r in rows);small=[int(r["test"][5:]) for r in rows if r["test"].startswith("read_") and r["passed"]]
     out=dict(model=model,score=round(100*good/max(1,len(rows))),passed=good,tests=len(rows),smallest=min(small) if small else 0,points=sum(r["passed"] for r in rows if r["test"]=="point"),seconds=round(statistics.median([r["seconds"] for r in rows] or [0]),1),time=time.strftime("%Y-%m-%d %H:%M"))
     if len(rows)==len(tests):seen=engine.read(SEEN);seen[model]=out;engine.write(SEEN,seen)
