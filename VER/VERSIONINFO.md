@@ -3321,4 +3321,11 @@ After a text was typed into a document, Yak looks by itself for the file on the 
 The practice files are real files in a temporary folder of their own, with whole paths. The examination judges what the folder holds at the end and not the order of the steps.
 The old entry that started another program for a DeepSeek account was removed from the settings and the first setup. The DeepSeek API stays.
 Results on alpha.376 in quiet mode: the text file failed four times of four by the examination; in one of them the file was right and the examination was wrong.
+Physical verification on alpha.377: see the results under Alpha.378.
+
+## Alpha.378 The look for a saved file cannot stop a task
+
+The look for a saved file no longer ends a task when it fails itself. On alpha.377 it stopped a finished task with an error.
+The text that names a new entry is described as the name only, never as what is written inside.
+Results on alpha.377 in quiet mode: the text file was made, named, written and saved in 48 seconds, but Yak ended with an error of its own look. The series was stopped after that.
 Physical verification pending.

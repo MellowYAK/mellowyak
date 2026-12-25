@@ -8597,7 +8597,7 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
         for x in listed[:40]:
             deeper=[d[:80] for d in below(now[x],1)][:20] if time.monotonic()<until and x in now else []
             shown.append(dict(label=x[:80],**({"entries":deeper} if deeper else {})))
-        out.update(menu_entries=shown,menu_note="These entries are in the menu that was reached; entries inside an entry are its further menu. It closes by itself in this mode, so nothing needs to be opened first. To choose one, call control_action once more on the first menu, operation invoke, with then holding every name up to that entry, exactly as written here: "+json.dumps([*pressed[1:],"<entry>"],ensure_ascii=False)+". If the entry makes or renames something that needs a name, add text with the whole name to that same call.")
+        out.update(menu_entries=shown,menu_note="These entries are in the menu that was reached; entries inside an entry are its further menu. It closes by itself in this mode, so nothing needs to be opened first. To choose one, call control_action once more on the first menu, operation invoke, with then holding every name up to that entry, exactly as written here: "+json.dumps([*pressed[1:],"<entry>"],ensure_ascii=False)+". If the entry makes or renames something that needs a name, add text with the whole name to that same call. This text is only the name, never what is to be written inside.")
         # Nothing stays open in front of the person's work.
         for handle in program_windows(hwnd)-before:
             if win32gui.IsWindow(handle) and not win32gui.GetWindowText(handle):win32gui.PostMessage(handle,0x100,27,0x10001)
@@ -17643,7 +17643,14 @@ def unasked_window_guard(req,pid,title=None,hwnd=0):
         req["_unasked_window_told"]=pid;diagnostic("unasked_window_guard")
         raise NativeActionRejected("other_window_not_asked")
 
-def saved_file_proof(req,wait=.5):
+def saved_file_proof(req):
+    """A failed look proves nothing and must not disturb the task."""
+    try:return find_saved_file(req)
+    except (InterruptedError,PermissionError):raise
+    except Exception as exc:
+        check_cancellation();diagnostic("saved_file_look_failed",type=type(exc).__name__);return None
+
+def find_saved_file(req,wait=.5):
     """After a text was typed into a document: the file on the disk that now holds exactly this text. Nothing when it is not found, which proves nothing."""
     import win32gui,win32process,psutil,ctypes,re
     typed=req.get("_typed_text")
@@ -17651,11 +17658,13 @@ def saved_file_proof(req,wait=.5):
     names=[p.strip().lstrip("*").strip().casefold() for p in re.split(r" [-\u2013\u2014] ",win32gui.GetWindowText(typed["hwnd"])) if p.strip()]
     if not names:return None
     pid=win32process.GetWindowThreadProcessId(typed["hwnd"])[1];home=Path.home();folders=[home/"Documents",home/"Desktop",home/"Downloads"];until=time.monotonic()+.4
+    send=ctypes.WinDLL("user32").SendMessageTimeoutW # Its own copy: the argument types of the shared one are set elsewhere.
+    send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_wchar_p,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)];send.restype=ctypes.c_ssize_t
     def read(handle,_):
         # The windows of the program often name the folder that is open.
         if time.monotonic()>until:return False
         size=ctypes.c_size_t();buffer=ctypes.create_unicode_buffer(400)
-        if ctypes.windll.user32.SendMessageTimeoutW(ctypes.c_void_p(handle),0xD,400,buffer,2,40,ctypes.byref(size)) and re.match(r"[A-Za-z]:\\",buffer.value):folders.insert(0,Path(buffer.value.strip()))
+        if send(handle,0xD,400,buffer,2,40,ctypes.byref(size)) and re.match(r"[A-Za-z]:\\",buffer.value):folders.insert(0,Path(buffer.value.strip()))
         return True
     for window in program_windows(typed["hwnd"]):
         try:win32gui.EnumChildWindows(window,read,None)
