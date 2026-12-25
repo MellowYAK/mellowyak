@@ -571,7 +571,7 @@ sealed partial class Yak {
         var find=new TextBox {Padding=new Thickness(8,6,8,6),Margin=new Thickness(0,0,0,12)};
         System.Windows.Automation.AutomationProperties.SetName(find,L("mem.find"));DockPanel.SetDock(find,Dock.Top);right.Children.Add(find);
         var cards=new StackPanel();right.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-        MemoryScreen data=null;string group="all";bool filling=false;string launcher="";
+        const int page=6;int most=page;MemoryScreen data=null;string group="all";bool filling=false;string launcher="";
         Func<string,string> nameOf=delegate(string key){
             if(key=="*")return L("mem.general");
             foreach(var person in data.people)if(person.key==(key??""))return person.name;
@@ -611,12 +611,15 @@ sealed partial class Yak {
         draw=delegate {
             cards.Children.Clear();if(data==null)return;
             var words=find.Text.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);int shown=0;
-            foreach(var item in data.rows){
+            int found=0;
+            // What belongs to people comes first. A long list is shown in short parts.
+            foreach(var item in data.rows.OrderBy(r=>personal(r)?0:1)){
                 var row=item;if(group!="all" && groupOf(row)!=group)continue;
                 string belongs=personal(row)?nameOf(row.person):String.IsNullOrEmpty(row.program)?L("mem.general"):programName(row.program);
                 string all=row.title+" "+row.view+" "+belongs;bool match=true;
                 foreach(var word in words)if(all.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0)match=false;
                 if(!match)continue;
+                found++;if(found>most)continue;
                 shown++;var panel=card();
                 var badges=new WrapPanel();panel.Children.Add(badges);
                 badges.Children.Add(MemoryBadge(belongs,personal(row)?"#DDF3EF":"#E4ECF7",personal(row)?"#075B55":"#274B7A"));
@@ -625,11 +628,11 @@ sealed partial class Yak {
                 var heading=new TextBlock {Text=row.kind=="map"?programName(row.title):row.title,FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
                 Direction(heading,heading.Text);panel.Children.Add(heading);
                 if(row.view!=row.title){
-                    var text=new TextBlock {Text=row.view,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=108,Foreground=Ink("#193747"),Margin=new Thickness(0,0,0,4)};
+                    var text=new TextBlock {Text=row.view,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=56,FontSize=14,Foreground=Ink("#193747"),Margin=new Thickness(0,0,0,4)};
                     Direction(text,row.view);panel.Children.Add(text);
-                    if(row.view.Length>420 || row.view.Split('\n').Length>6){
+                    if(row.view.Length>200 || row.view.Split('\n').Length>3){
                         var more=new ShownButton {Content=L("mem.more"),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Ink("#00766D"),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(0,2,8,4)};
-                        more.Click+=delegate {bool open=Double.IsInfinity(text.MaxHeight);text.MaxHeight=open?108:Double.PositiveInfinity;more.Content=L(open?"mem.more":"mem.less");};panel.Children.Add(more);
+                        more.Click+=delegate {bool open=Double.IsInfinity(text.MaxHeight);text.MaxHeight=open?56:Double.PositiveInfinity;more.Content=L(open?"mem.more":"mem.less");};panel.Children.Add(more);
                     }
                 }
                 string origin=L("memory.source."+row.source)+" · "+new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("d");
@@ -654,8 +657,11 @@ sealed partial class Yak {
                 remove.Background=Brushes.White;remove.Foreground=Ink("#A54615");remove.BorderBrush=Ink("#D9A58C");remove.BorderThickness=new Thickness(1);
                 System.Windows.Automation.AutomationProperties.SetName(remove,L("chat.delete")+" "+row.title);actions.Children.Add(remove);
             }
+            if(found>shown){
+                var further=MemoryButton(String.Format(L("mem.next"),Math.Min(page,found-shown)),"#008E83",delegate {most+=page;draw();});further.FontSize=15;further.Padding=new Thickness(22,10,22,10);further.HorizontalAlignment=HorizontalAlignment.Left;cards.Children.Add(further);
+            }
             if(shown==0)cards.Children.Add(new TextBlock {Text=L(words.Length>0?"mem.none_found":"mem.none"),Foreground=Ink("#527481"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
-            report.Text=String.Format(L("mem.count"),shown);
+            report.Text=String.Format(L("mem.count_of"),shown,found);
         };
         Action fill=delegate {
             filling=true;groups.Items.Clear();
@@ -697,8 +703,8 @@ sealed partial class Yak {
             draw();cards.Children.Insert(0,new Border {Child=panel,Background=Brushes.White,BorderBrush=Ink("#008E83"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(12),Margin=new Thickness(0,0,8,10)});
             edit(panel,null);
         };
-        groups.SelectionChanged+=delegate {var item=groups.SelectedItem as ListBoxItem;if(filling || item==null || item.Tag==null)return;group=(string)item.Tag;draw();};
-        find.TextChanged+=delegate {draw();};
+        groups.SelectionChanged+=delegate {var item=groups.SelectedItem as ListBoxItem;if(filling || item==null || item.Tag==null)return;group=(string)item.Tag;most=page;draw();};
+        find.TextChanged+=delegate {most=page;draw();};
         win.PreviewKeyDown+=delegate(object sender,System.Windows.Input.KeyEventArgs e){if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;win.Close();}};
         win.Loaded+=async delegate {
             report.Text=L("task.wait");

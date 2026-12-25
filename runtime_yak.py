@@ -10626,8 +10626,21 @@ def native_limit(a,default=40,cap=200):
 
 DIRECTORY_SEARCH_SECONDS=12
 
+def folder_absent(folder):
+    """A plain local folder that is not there. A program can show a path that exists only inside itself."""
+    import ctypes
+    p=Path(folder)
+    try:return p.is_absolute() and bool(p.drive) and not p.drive.startswith("\\") and ":" not in str(p)[2:] and ctypes.windll.kernel32.GetDriveTypeW(str(p.anchor))==3 and not os.path.lexists(p)
+    except (OSError,ValueError):return False
+
 def native_files(key,a):
     import itertools,fnmatch,shutil,hashlib
+    if key in ("directory_scan","path_info"):
+        folder=Path(a["path"]) if key=="directory_scan" else Path(a["path"]).parent
+        if folder_absent(folder):
+            # That nothing is there is an answer, not a failure.
+            return dict(path=str(a["path"]),exists=False,**({"entries":[],"next_offset":None} if key=="directory_scan" else {}),
+                note="The folder "+str(folder)+" is not on this computer. If a program shows this path, it is a place inside that program or on another computer: what that window shows is then the evidence, and looking for it with file tools does not help.")
     if key=="directory_scan":
         root=Path(command_directory(a["path"]))
         limit=native_limit(a)
@@ -12861,6 +12874,7 @@ def ui_action(key,a,req):
                 elif role=="Edit" and (command or "\n" not in expected) and expected.strip():
                     filled["note"]=("Only the text in the field is proven. An address, a folder path, a search or a command takes effect with Enter, not by the text alone: then send Enter now, with "+
                         ("operation invoke on the same ref" if quiet_mode(req) else "surface_input keys enter while the field has the focus")+", and look at the content itself before you report it. A field of a form needs no Enter.")
+                    if command and quiet_mode(req):filled["next_call"]=dict(name="yak.control_action",arguments=dict(target=a["target"],ref=ref,operation="invoke"))
                 return filled
             elif isinstance(actual,str):
                 if actual=="":

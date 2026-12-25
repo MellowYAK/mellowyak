@@ -857,6 +857,8 @@ mem.keep|Keep it|Оставить
 mem.none|Nothing is saved here yet.|Здесь пока ничего не сохранено.
 mem.none_found|No memory matches this search.|По этому запросу ничего не найдено.
 mem.count|Memories shown: {0}|Показано записей: {0}
+mem.count_of|Memories shown: {0} of {1}|Показано записей: {0} из {1}
+mem.next|Show {0} more|Показать ещё {0}
 mem.saved|Saved.|Сохранено.
 mem.deleted|Deleted.|Удалено.
 notes.use|Remember what I tell you and what worked|Запоминать, что я говорю и что сработало

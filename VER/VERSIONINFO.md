@@ -3259,7 +3259,7 @@ Physical verification on alpha.369: see the results under Alpha.370.
 The page with the results of model tests showed "No model has been examined yet" although results were stored. Two names that differ only in a capital letter made every stored line unreadable, without a message. The results are shown now.
 Yak Studio opens beside the conversation of Yak where there is room, not under it. The score says in plain words what it counts.
 Checked on alpha.369: the results button brings Yak Studio to the front with the results page, both when it was closed and when it was already open. A tester who played a first-time user finished the guide (7 of 10) and found both faults above.
-Physical verification pending.
+Physical verification on alpha.370: see the results under Alpha.371.
 
 ## Alpha.370 results
 
@@ -3271,3 +3271,10 @@ Physical results on the built program, owner settings unchanged afterwards.
 - Not checked again: the tester did not repeat the way from the settings to Yak Studio on alpha.370; it was checked by pressing the buttons through Windows.
 - Open: the memory list shows many entries at once; Yak in quiet mode still tries refused steps before Enter in a command line. No person has tried the screens yet.
 - Next: these two open points, then a trial by a real person.
+
+## Alpha.371 Short memory list, fewer needless steps
+
+The memory window shows six entries at a time, what belongs to people first, with a large button for more and shorter texts.
+In quiet mode the result of a typed command names the exact next call for Enter.
+A folder that is not on this computer is an answer of the file tools and no longer a failure, so a path that exists only inside a program does not lead to repeated tries.
+Physical verification pending.
