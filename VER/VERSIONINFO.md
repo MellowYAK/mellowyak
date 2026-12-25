@@ -3235,4 +3235,13 @@ The file tools of alpha.366 now really reach the model that works from pictures;
 Reading a window includes the contents of programs that call them by another kind, such as command windows. Before, only the names of tabs and buttons were read.
 The examination accepts the ssh that a command window of this computer really starts, not only the one of Windows.
 Results on alpha.365 and alpha.366: text file in quiet mode passed in 43 seconds without a mistake (81 before); command in a real command window passed in 36 seconds; ssh was answered rightly in 19 seconds.
+Physical verification on alpha.367: see the results under Alpha.368.
+
+## Alpha.368 Files without a window, terminal windows, Enter in quiet mode
+
+The mode "Looks at the screen and uses everything it needs" may now really make, move and read files directly, as its name says. "Always with mouse and keyboard" stays as it was.
+A window that one program shows for another, such as the terminal for a command prompt, now counts as the window that this task opened. Before, Yak refused to type there when another terminal had been looked at first.
+In quiet mode Yak now says how Enter is given to a field without the keyboard, and that a line break behind a command does not run it.
+When a menu entry already made something new but the rest of the request was no menu entry, Yak now says so. Before, a second file could be made.
+Results on alpha.367: command in a real command window passed in 32 seconds; ssh, the text file and both quiet tests failed and led to these corrections.
 Physical verification pending.

@@ -8586,7 +8586,11 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
             if not names:done[key]="done"
         if opened:out["opened_windows"]=opened
         if texts:out["texts_appeared"]=texts
-    else:out.update(not_pressed=names[len(pressed)-1:],reason=reason)
+    else:
+        out.update(not_pressed=names[len(pressed)-1:],reason=reason)
+        if len(pressed)>1 and win32gui.IsWindow(hwnd) and name_field(hwnd)-fields:
+            # The part that was pressed was carried out. Without this it looks as if nothing was made, and it is made a second time.
+            out["next"]="The entry pressed last was already carried out and opened a small field for a name. Do not call it again. What is left over in then is no entry of the menu. If it was meant as the name, call the rename command of this program in the same way, with text holding the whole new name: it is written and confirmed in one go."
     if listed:
         # What a further menu holds is often readable at once. Naming it here saves another look.
         shown=[];until=time.monotonic()+.6
@@ -12847,7 +12851,10 @@ def ui_action(key,a,req):
                 except Exception:lines=False
                 # Text put behind a prompt is a command, also when the window shows many lines.
                 import re
-                command=op=="append" and "\n" not in text and re.search(r"[>$#%]\s?$",(current or "").replace("\r\n","\n").rsplit("\n",1)[-1]) is not None
+                typed=(current or "").replace("\r\n","\n").rstrip("\n").rsplit("\n",1)[-1]
+                command=op=="append" and (re.search(r"[>$#%]\s?$",typed) is not None and "\n" not in text.strip("\r\n") or
+                    # A line break put behind a typed command is no Enter: it only changes the text.
+                    not text.strip() and re.match(r"(?:PS )?[A-Za-z]:\\[^>\n]*>|[\w.-]+@[\w.-]+[^$#\n]*[$#]",typed) is not None)
                 if lines and expected.strip() and not command:
                     req["_typed_document"]=True
                     filled["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now with the program's own save command and look that it was saved, before you report it. A message or a form needs no saving."
@@ -13686,6 +13693,8 @@ def guard_launch_target(req,hwnd,binding):
     """A different window of the launched app cannot stand in for its target."""
     import __main__ as host
     follow_startup_window(req)
+    # Exactly the window that an opening of this task showed, also when another program shows it, such as a terminal.
+    if any(l.get("binding")==binding and (l["created"] or not l["requested_new"]) for l in (req or {}).get("_launch_targets",[])):return
     for launch in (req or {}).get("_launch_targets",[]):
         if not launch_application_matches(launch["application"],hwnd,binding):continue
         if launch["requested_new"] and not launch["created"]:continue
@@ -18242,7 +18251,8 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                    "yak.target_window_observe","yak.window_text","yak.pending_verification_observe","yak.surface_observe",
                    "yak.surface_locate","yak.surface_visual_observe","yak.surface_visual_target",
                    "yak.blocking_visual_target","yak.window_capture"}
-    if desktop_mode(req)==2 and (call is not None or risk in ("shell","write_reversible") or
+    # The mode that looks at the screen uses everything it needs, so it may do work on files directly. "Always with mouse and keyboard" may not.
+    if desktop_mode(req)==2 and not (req.get("directVisualProfile") is True and call is None and name in ("yak.file_create","yak.folder_create","yak.file_move")) and (call is not None or risk in ("shell","write_reversible") or
             risk=="system" and name not in physical_lane):
         raise PermissionError("Programmatic changes are disabled in physical interaction mode; use observed desktop controls")
     if call is not None and desktop_mode(req)==1:
