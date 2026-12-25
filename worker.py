@@ -3182,6 +3182,21 @@ def unfinished_report(req,observations):
     if not done or not observations or observations[-1]["failed"] or count>=2 or at==done or (req.get("_planner") or {}).get("remaining",180)<30:return False
     req["_reports_continued"]=(count+1,done);return True
 
+STEADY_FIELDS=("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures","known_interface","steps_instruction","progress_instruction")
+def steady_request(req,prompt,packet):
+    """For a model on this computer: the rules and the tool list stand first and stay the same from step to step, so that the engine keeps them and reads only what is new. What belongs to this one step comes last."""
+    rules,tools=req.get("_steady_rules"),packet.get("tool_contracts")
+    if req.get("provider") or rt.brain_mode() or not rules or not tools or not prompt.startswith(rules):return prompt,packet
+    # A tool that is left out for one decision is named beside it. Leaving it out of the list would make the engine read everything again.
+    whole=req.get("_steady_tools") or [];known={t["name"]:t for t in whole};offered={t["name"] for t in tools}
+    if any(known.get(t["name"])!=t for t in tools):whole=req["_steady_tools"]=tools
+    absent=[t["name"] for t in whole if t["name"] not in offered];now=prompt[len(rules):].strip()
+    sent={k:packet[k] for k in STEADY_FIELDS if k in packet};sent.update((k,v) for k,v in packet.items() if k not in STEADY_FIELDS and k not in ("tool_contracts","first_decision"))
+    if absent:sent["tools_not_available_now"]=absent
+    if now:sent["instruction_for_this_step"]=now
+    if "first_decision" in packet:sent["first_decision"]=packet["first_decision"]
+    return rules+rt.profile_style(req)+"\ntool_contracts: "+json.dumps(whole,ensure_ascii=False),sent
+
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
     req.setdefault("_planner",dict(remaining=180.0,calls=0))
@@ -3304,13 +3319,15 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             finally:rt.diagnostic("visual_inference",duration_ms=int((time.monotonic()-stamp)*1000))
             visual=None
         elif route!="primary":visual=None
-    content=json.dumps(packet,ensure_ascii=False)
+    rules,sent=steady_request(req,prompt,packet)
+    if sent is packet:rules=prompt+rt.profile_style(req)
+    content=json.dumps(sent,ensure_ascii=False)
     if visual:
         images=visual.get("images") or [visual["data"]]
         content=[dict(type="text",text=content)]+[dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}) for data in images]
-    messages=[dict(role="system",content=prompt+rt.profile_style(req)),dict(role="user",content=content)]
+    messages=[dict(role="system",content=rules),dict(role="user",content=content)]
     if visual and not req.get("provider") and not req.get("llama"):
-        messages[1]["content"]=json.dumps(packet,ensure_ascii=False)
+        messages[1]["content"]=json.dumps(sent,ensure_ascii=False)
         messages[1]["images"]=visual.get("images") or [visual["data"]]
     def record_host_delivery():
         if context is not None and host_observation is not None:
@@ -4268,6 +4285,7 @@ def run_tools(req,choice):
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close tabs in a browser, editor or file manager, list the controls of that window and use one control_action close with the first tab in ref and all the others in refs; this needs no image, selection or earlier focus. Only when a tab offers no close action, select it, confirm from the window title that it is active and send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. When a close result has verified true and an empty not_closed list, that result is the proof: cite it and finish without looking again. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+rt.with_labels(req,FINAL_RESULT_ENVELOPE)+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. A message that only states something, greets, talks with you or asks what you remember is conversation, not a task: do not look at the screen for it and answer at once without calling a function. If neither this conversation nor memory holds what they ask about themselves, say so plainly; if they tell you a secret or a code, say that you do not keep it. For conversation use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.search_rules(req)+rt.memory_rules(req)
+    req["_steady_rules"]=follow
     def args_valid(obj,item):
         if isinstance(obj.get("question"),str) and obj["question"].strip():
             return obj

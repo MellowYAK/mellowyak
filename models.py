@@ -183,6 +183,11 @@ def workload(talk,sees,best=None,short=False):
         reply=talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. "+question)],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
         if best and 12000/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
     if stopping.is_set():return None
+    # The rules and the tool list are the same in every step of Yak. A good setting keeps them and reads only what is new.
+    same=begin();question,answer=TESTS[0];part=[]
+    for n in range(2):part.append(talk.chat([same,dict(role="user",content=f"Answer only with JSON that has one numeric field named result. Step {n+1}. "+question)],40,120,**form)["timings"])
+    full=statistics.median(r["prompt_n"]/max(.1,r["prompt_per_second"]) for r in rows);kept=part[1].get("prompt_n",0)/max(.1,part[1]["prompt_per_second"])<full/2
+    if stopping.is_set():return None
     # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
     long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,120)["timings"]
     look=0
@@ -191,7 +196,7 @@ def workload(talk,sees,best=None,short=False):
         for n in range(2):
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
         look=round(min(times),2)
-    out=dict(ok=True,why="",right=right,reading=round(statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look);out["step"]=round(12000/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
+    out=dict(ok=True,why="",right=right,reading=round(statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look,kept=kept);out["step"]=round((5000 if kept else 12000)/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
 def fitted(about,layout):
     """The part outside the cards is normally kept twice, once rearranged for the processor. When that would leave Windows without memory it is kept once, and when even that is too much the layout is not tried."""
     import psutil
@@ -338,7 +343,7 @@ def fastest(model,minutes,rounds=1,web=False):
         again=by_ollama(usual["options"])
         if again and again["ok"] and again["right"]>=first["right"] and again["step"]<first["step"]*.95:keep(model,usual["options"]);engine.choose(model,"");saved=True;way="ollama";kept={}
     after=again if again and again["ok"] else best or first
-    say(event="speed_end",model=model,saved=saved,way=way,settings=kept if saved else {},before=first,after=after,tried=len(tried),rounds=rounds,pages=looked,rows=[{k:t[k] for k in ("setting","layout","source","ok","why","step","reading","writing","look")} for t in tried],ended="stopped" if stopping.is_set() else "done",suits="yes" if after["step"]<=10 else "slow" if after["step"]<=25 else "no")
+    say(event="speed_end",model=model,saved=saved,way=way,settings=kept if saved else {},before=first,after=after,tried=len(tried),rounds=rounds,pages=looked,rows=[{k:t.get(k) for k in ("setting","layout","source","ok","why","step","reading","writing","look","kept")} for t in tried],ended="stopped" if stopping.is_set() else "done",suits="yes" if after["step"]<=10 else "slow" if after["step"]<=25 else "no")
 
 # ---- profiles for other people ----
 def share(model,name,file):

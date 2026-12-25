@@ -2393,4 +2393,12 @@ Physical verification on alpha.390: see the results under Alpha.391.
 Only one measurement of the model studio runs at a time on this computer. A second one says so and does not start, because two at once give wrong numbers.
 After a person-like look at the Speed page on alpha.390 (design 8, clarity 6, ease 7): the length of a search is given in minutes, the quickest way in the comparison stands first in its own line, and the page says in plain words what a settings file from another person is.
 Checks on alpha.390: the search on the 30B model ran to its end with one round and advice from the internet (77 pages): 11.3 s for one step the usual way, 10.6 s with both cards and the stored layout. A comparison was started by the tester during that search, so single results in the middle may be too slow; the stored result was measured again afterwards.
+Physical verification on alpha.391: see the results under Alpha.392.
+
+## Alpha.392 Local models read only what is new
+
+A model on this computer no longer reads the whole request again in every step. The rules and the tool list stand first and stay the same, and what belongs to one step stands last. A tool that is left out for one decision is named there instead of changing the list. Requests to models on the internet are not changed.
+Cause: a sentence for the single step stood at the end of the rules, before everything else, so the engine could keep only the first 3000 of about 12000 tokens.
+Measured by replaying eight real requests on the 4B model: 52.7 s before, 44.4 s after, with 6948 tokens kept in the later steps.
+The model studio measures whether an engine keeps the unchanged part and counts only what is really read. Results of earlier versions show longer times and are measured again by the next search.
 Physical verification pending.
