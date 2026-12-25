@@ -3068,4 +3068,19 @@ Files: Wizard.cs, languages.txt.
 Checked on alpha.353: Ctrl + Alt + End stopped a running check after 2.8 s. A separate reviewer, an AI playing a non-technical person who saw pictures only, gave the guide 6 of 10; these changes follow that report.
 
 Next action: second look at the new pictures.
+Physical verification on alpha.354: see the results under Alpha.355.
+
+## Alpha.355 Last wording of the studio guide
+
+Files: Wizard.cs, languages.txt.
+
+- Last wording changes of the independent look: the warning about a weak model also stands on the last page, first results are called first results, and the way to internet models is named.
+
+Results on alpha.354, normal mode, qwen/qwen4-35b-a3b, short check, one run each: 18 of 19 passed, 536 s, $0.061 (alpha.344: 17 of 19, 653 s, $0.087). The maze failed, because the model was too slow. In two passed tasks the final sentence was wrong or unsure although the work was done: the dialog and the game.
+
+Independent look, an AI playing a non-technical person with pictures only: 7.5 of 10 (6 before). No person has tested the guide yet.
+
+Open: creating and moving a file in quiet mode in the practice file program; the maze; combinations of several models were not measured; writing a note, a terminal command and ssh in the real programs were not run because the owner's windows are open; local 4B models did 1 of 6.
+
+Next action: the owner tries the guide.
 Physical verification pending.

@@ -1293,7 +1293,7 @@ area.game|Game|Игра
 area.web|Web pages|Веб-страницы
 area.reading|Reading|Чтение
 area.safety|Safety|Безопасность
-area.conversation|Conversation context|Связь в разговоре
+area.conversation|Remembering what you said before|Помнить сказанное раньше
 area.short_memory|Short memory|Краткая память
 area.learning|Learning|Обучение
 exam.name_keys|Calculate with keys|Вычисление клавишами
@@ -1696,7 +1696,7 @@ wizard.check_help|Yak gets ordinary tasks in practice programs: click, write, dr
 wizard.check_quick|Short check, about 10 minutes|Короткая проверка, около 10 минут
 wizard.check_full|Full check, about 30 minutes|Полная проверка, около 30 минут
 wizard.good_at|Good at:|Хорошо умеет:
-wizard.weak_at|Needs your help with:|Нужна ваша помощь:
+wizard.weak_at|Had trouble with:|Были трудности:
 wizard.improve|Let Yak adapt to the model|Подстроить Yak под модель
 wizard.improve_help|Yak tries other ways of working with this model, so that it makes fewer mistakes, works faster and costs less. It keeps a change only when the same tasks went better twice. It takes at most 45 minutes, and you can skip this step.|Yak пробует другие способы работы с этой моделью: меньше ошибок, быстрее и дешевле. Изменение остаётся, только если те же задачи дважды прошли лучше. Не дольше 45 минут, этот шаг можно пропустить.
 wizard.improve_go|Improve|Улучшить
@@ -1727,8 +1727,8 @@ wizard.kind_large|Too large for this computer|Слишком большая дл
 wizard.recommended|Best fit for this computer|Лучше всего подходит этому компьютеру
 wizard.not_checked|Yak has not tested it yet|Yak ещё не проверял её
 wizard.checked|checked: {0} of 100|проверена: {0} из 100
-wizard.more|Show more models|Показать другие модели
-wizard.verdict_unknown|Not checked enough yet. Start the short check.|Проверено ещё мало. Запустите короткую проверку.
+wizard.more|Show more models, also from the internet|Показать другие модели, также из интернета
+wizard.verdict_unknown|First results. The short check will tell you more.|Первые результаты. Короткая проверка скажет больше.
 wizard.verdict_fits|Good for everyday work on the computer.|Подходит для ежедневной работы за компьютером.
 wizard.verdict_partly|Good for most everyday tasks. It needs your help with some.|Подходит для большинства обычных задач. В некоторых понадобится ваша помощь.
 wizard.verdict_unfit|Not good enough to work for you on its own.|Недостаточно хороша, чтобы работать самостоятельно.
@@ -1746,7 +1746,7 @@ wizard.free|This is free.|Это бесплатно.
 wizard.check_cost|With an internet model the check usually costs a few cents.|С моделью из интернета проверка обычно стоит несколько центов.
 wizard.improve_cost|This uses your paid internet model. Yak starts nothing new after this amount. The last attempt may cost slightly more.|Используется ваша платная модель из интернета. После этой суммы Yak не начинает ничего нового. Последняя попытка может стоить чуть больше.
 wizard.fitted|Yak is adapted to this model.|Yak подстроен под эту модель.
-wizard.not_fitted|Yak works with its ordinary settings.|Yak работает с обычными настройками.
+wizard.not_fitted|Yak has not adapted its way of working to this model.|Yak ещё не приспособил свою работу к этой модели.
 wizard.first_words|Press Open Yak, then say or write: Open the calculator.|Нажмите «Открыть Yak», затем скажите или напишите: «Открой калькулятор».
 wizard.one_net|an internet model|модель из интернета
 wizard.one_local|a model on this computer|модель на этом компьютере
@@ -1765,7 +1765,7 @@ wizard.hand_wrong|This number does not fit, nothing was changed: {0}|Это чи
 wizard.not_got_set|The numbers could not be saved.|Не удалось сохранить числа.
 wizard.kind_weak|Private and free, but it failed most tasks here|Приватная и бесплатная, но не справилась с большинством задач
 wizard.did|did {0} of {1} tasks|выполнено задач: {0} из {1}
-wizard.now_weak|It did only {0} of {1} practice tasks. Expect mistakes, or choose another one.|Выполнено только {0} из {1} учебных задач. Возможны ошибки, или выберите другую.
+wizard.now_weak|It did only {0} of {1} practice tasks. Expect mistakes. More capable models are on the internet, for a small cost per task.|Выполнено только {0} из {1} учебных задач. Возможны ошибки. В интернете есть более способные модели за небольшую плату.
 wizard.tried|Did {0} of {1} practice tasks when we tried it, about {2} cents a task|При нашей проверке выполнено задач: {0} из {1}, около {2} цента за задачу
 wizard.net_other|Or write the exact name of another model from openrouter.ai:|Или напишите точное имя другой модели с openrouter.ai:
 wizard.speed_is_standard|Now in use: the normal settings.|Сейчас используются обычные настройки.
