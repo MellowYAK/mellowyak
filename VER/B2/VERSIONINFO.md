@@ -2440,4 +2440,11 @@ Physical verification on alpha.397: see the results under Alpha.398.
 Choosing a tab, entry or option that is chosen already now says so and names the way to read more, instead of only refusing.
 In quiet mode and with a model that sees no pictures, Yak says when its list of controls is not complete and how to read the rest.
 The model studio now measures at the depth of real work: rules that stay the same first, a new description after them. The old measurement used a short text and promised too much. It read 1385 tokens per second for the 30B model, real steps showed 420 to 610.
+Physical verification on alpha.398: see the results under Alpha.399.
+
+## Alpha.399 No repeated attempts that lead nowhere
+
+When a control does not know an operation, Yak names what it does know, and for a list how to reach an entry in it.
+A window that is already as wished: Yak says that nothing changed, and does not send the same wish a third time. A model had asked for that 14 times.
+The model studio no longer takes text that Ollama had kept as text that was read. It had made the usual way look almost three times as quick.
 Physical verification pending.

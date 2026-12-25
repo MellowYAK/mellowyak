@@ -12882,6 +12882,7 @@ def ui_action(key,a,req):
             return dict(dispatched=True,requires_inspection=True)
         else:raise validation_error("pattern_unavailable","Programmatic scrolling unavailable")
     else:
+        req["_offered"]=dict(role=role,label=str(row.get("label") or "")[:80],actions=[x for x in row.get("actions") or [] if x!=op])
         raise NativeActionRejected("operation_unavailable")
     if fast_ref:
         diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
@@ -14139,6 +14140,11 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                  "restore":win32con.SW_RESTORE,"show":win32con.SW_SHOW,"place":win32con.SW_SHOW}[operation]
         # restore brings a minimized window back. On a window already on screen it must not shrink it.
         if operation=="restore" and not win32gui.IsIconic(target[0]):command=win32con.SW_SHOW
+        # The same wish for a window that is like that already leads nowhere, however often it is sent.
+        look=lambda:(bool(win32gui.IsIconic(target[0])),bool(window_is_maximized(target[0])),win32gui.GetForegroundWindow()==target[0]);before=look();idle=req.setdefault("_window_idle",{});wish=(target[0],operation,before)
+        if idle.get(wish,0)>=2:
+            diagnostic("same_state_guard",operation=operation)
+            raise NativeActionRejected("same_state_again")
         previous=native_invocation("window",win32gui.ShowWindow,target[0],command)
         diagnostic("window_presentation_dispatch",stage="returned",previous_visible=bool(previous) if previous is not None else None)
         receipt=dict(dispatched=True,operation=operation,hwnd=target[0],requires_inspection=not placement.get("placement_verified"),**placement)
@@ -14182,6 +14188,9 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
             if operation!="minimize" and state["association_verified"]:
                 try:native_invocation("window",win32gui.SetForegroundWindow,target[0])
                 except Exception:pass
+            if operation in ("minimize","maximize","unmaximize","restore") and look()==before:
+                idle[wish]=idle.get(wish,0)+1
+                receipt.update(changed=False,note="The window was like this already, so nothing changed. Do not send this again. minimize puts the window away to the taskbar, maximize makes it fill the screen, unmaximize gives it its normal size, restore only brings a minimized window back. Compare this with what the person asked.")
         except Exception as exc:
             import traceback
             frame=traceback.extract_tb(exc.__traceback__)[-1]

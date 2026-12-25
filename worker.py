@@ -5277,6 +5277,11 @@ def run_tools(req,choice):
                         "Nothing was changed. For set, refs and values must have the same length and order, without repeated refs. A CheckBox takes on or off, a RadioButton only on, a Slider or Spinner a number inside its range."
                         if exc.category in ("invalid_fields","value_out_of_range") else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
+                offered=req.pop("_offered",None)
+                if offered and exc.category=="operation_unavailable" and name=="yak.control_action":
+                    inside=offered["role"] in ("List","Tree","Tab","DataGrid","Table","Menu","MenuBar")
+                    recovery.update(control=dict(role=offered["role"],label=offered["label"]),accepts=offered["actions"],instruction="Nothing was sent. This control does not know that operation; accepts lists what it knows."+
+                        (" It only holds entries. To use one of them, call control_list with query set to the name of the entry and then use the reference of that entry." if inside else " Use one of these, or find the right control by its name with control_list."))
                 result=json.dumps(recovery)
                 failed=True
                 if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked"):

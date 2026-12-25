@@ -187,6 +187,8 @@ def workload(talk,sees,best=None,short=False):
     if stopping.is_set():return None
     # A good setting keeps what stays the same and reads only what is new.
     spent=[r.get("prompt_n",0)/max(.1,r["prompt_per_second"]) for r in rows];kept=spent[1]<spent[0]*.7
+    # Ollama counts what it kept as read. Only one of the three parts of the text was new.
+    if kept and rows[1]["prompt_n"]>rows[0]["prompt_n"]*.8:rows[1]=dict(rows[1],prompt_per_second=rows[1]["prompt_per_second"]/3)
     # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
     long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,120)["timings"]
     look=0
