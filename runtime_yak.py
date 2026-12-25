@@ -8466,7 +8466,8 @@ def open_entry(entry,binding,req):
         check_cancellation();time.sleep(.1)
         if not win32gui.IsWindow(hwnd):break
         opened=[w for w in program_windows(hwnd)-before if win32gui.GetWindowText(w).strip()]
-        texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels][:12]
+        now=visible_labels(hwnd,6000,.8,True) or [];texts=[x for x in now if x not in labels][:12]
+        if now and not texts and len(labels-set(now))>1:texts=["The earlier entries are gone: this window shows another place now."]
     after=win32_front()
     if front and after and after[0]!=front[0] and after[1]!=front[1]:give_front_back(front[0],req)
     diagnostic("entry_opened",opened=len(opened),texts=len(texts));follow={}

@@ -85,7 +85,7 @@ ui.select_trusted_llama_server_exe|Select trusted llama-server.exe|Выбери�
 ui.port_in_use|Port in use|Порт занят
 ui.loading_model|Loading model|Загрузка модели
 ui.no_saved_actions|No saved actions|Нет сохранённых действий
-ui.reuse_request|Reuse request|Повторить запрос
+ui.reuse_request|Do an earlier request again|Повторить прежний запрос
 ui.choose_trusted_python_3_12|Choose trusted Python 3.12|Выбрать доверенный Python 3.12
 ui.chat_without_window|Chat without window|Чат без окна
 ui.missing_dependency|Missing dependency|Нет зависимости
@@ -282,7 +282,7 @@ setup.pass|Checking prompt cache · {0}/8|Проверка кэша · {0}/8
 setup.cache|Prompt cache request: {0} · median {1} s|Запрос кэширования: {0} · медиана {1} с
 setup.on|On|Вкл.
 setup.off|Off|Выкл.
-lab.results|Tuning results|Результаты настройки
+lab.results|Results of the model tests|Результаты проверки моделей
 lab.rollback|Restore previous|Вернуть прежние
 lab.none|No previous profile for this model.|Нет предыдущего профиля для этой модели.
 lab.restored|Profile restored for the next request.|Профиль восстановлен для следующего запроса.
@@ -528,7 +528,7 @@ account.exit|Harness exited with code {0} before opening the page. Check the sel
 account.timeout|Harness did not provide a local address in 60 seconds. Try again.|Harness не передал локальный адрес за 60 секунд. Повторите попытку.
 account.wait|Starting Harness · {0} of 60 seconds|Запуск Harness · {0} из 60 секунд
 account.browser|Cannot open the local page. Check the Windows default browser.|Не удалось открыть страницу. Проверьте браузер по умолчанию в Windows.
-account.stop|Stop Harness|Остановить Harness
+account.stop|Close the DeepSeek connection|Закрыть соединение DeepSeek
 api.balance|DeepSeek reports insufficient API balance for this key (HTTP {0}). Check the account linked to the key.|DeepSeek сообщает о нехватке средств на счёте API для этого ключа (HTTP {0}). Проверьте аккаунт ключа.
 api.http|Provider request failed (HTTP {0}).|Ошибка запроса к провайдеру (HTTP {0}).
 router.auto|Let OpenRouter choose|Пусть выберет OpenRouter
@@ -1779,13 +1779,13 @@ welcome.try_open|Open the calculator|Открой калькулятор
 welcome.try_screen|What is on my screen now?|Что сейчас на экране?
 welcome.try_web|What will the weather be tomorrow?|Какая завтра будет погода?
 welcome.try_write|Open Notepad and write a shopping list|Открой Блокнот и напиши список покупок
-welcome.then|Press one and Yak starts. Stop always ends it.|Нажмите, и Yak начнёт. «Стоп» всегда прерывает.
+welcome.then|Press one and Yak starts. To stop: Ctrl + Alt + Esc.|Нажмите, и Yak начнёт. Остановить: Ctrl + Alt + Esc.
 compose.empty|Write here what I should do|Напишите здесь, что мне сделать
 word.talk|Talk|Говорить
 word.file|Add a file|Файл
 word.media|Pictures & video|Фото и видео
 word.hide_help|Hide this window. Click Yak to open it again.|Скрыть это окно. Нажмите на Yak, чтобы открыть снова.
-connection.brain|Yak is ready · works through the {1} · {0}|Yak готов · работает через {1} · {0}
+connection.brain|Yak is ready · works through the {1}|Yak готов · работает через {1}
 connection.net|internet|интернет
 connection.here|own computer|свой компьютер
 connection.missing|Yak has no brain yet. Press here to connect one.|У Yak ещё нет модели. Нажмите, чтобы подключить.
@@ -1814,7 +1814,7 @@ group.talks|Conversations|Разговоры
 group.tone|How Yak talks|Как говорит Yak
 group.help|Something does not work?|Что-то не работает?
 group.cost|Cost and time|Стоимость и время
-memory.recent|Show the last ones here|Показать последние здесь
+memory.recent|Show the last tasks in the chat|Показать последние задачи в чате
 memory.delete|Delete all conversations|Удалить все разговоры
 ask.each|Ask me before every step|Спрашивать перед каждым шагом
 ask.risky|Do what I asked, and ask only before something risky|Выполнять мою просьбу и спрашивать только перед рискованным
@@ -1831,3 +1831,5 @@ speech.inside|How it works inside (for experts)|Как это устроено (
 glyph.help||
 speech.level|Your voice|Ваш голос
 group.delete_help|Deleted conversations cannot be brought back. Yak asks once more before it deletes.|Удалённые разговоры вернуть нельзя. Перед удалением Yak спросит ещё раз.
+group.how|How to use Yak|Как пользоваться Yak
+group.how_help|1. Press Talk and say what you want, or write it. 2. Yak does it on this computer and tells you when it is done. 3. To stop at any moment, press Ctrl + Alt + Esc. 4. If something went wrong, just say what should be different.|1. Нажмите «Говорить» и скажите, что нужно, или напишите. 2. Yak сделает это на этом компьютере и сообщит, когда закончит. 3. Остановить можно в любой момент: Ctrl + Alt + Esc. 4. Если что-то не так, просто скажите, что должно быть иначе.

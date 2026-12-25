@@ -2145,4 +2145,18 @@ Files: Companion.cs, runtime_yak.py.
 Results on alpha.362: in quiet mode a text file was created, named, written and saved (66 s). Moving a file into a new folder still failed.
 
 Next action: move a file in quiet mode, pictures of the chat window, the dialog task in normal mode.
+Physical verification on alpha.363: see the results under Alpha.364.
+
+## Alpha.364 Settings that are easier to hit, short help
+
+Files: Companion.cs, runtime_yak.py, languages.txt.
+
+- Boxes, lists and sliders in the settings are larger and easier to hit, also with a weak hand.
+- Help begins with four short steps on how to use Yak. The chat names the keys that stop it.
+- Plainer names on the Memory page and the page for experts.
+- In quiet mode Yak notices that a folder was opened, also when it is empty.
+
+Results on alpha.363: moving a file into a new folder in quiet mode passed (55 s, no mistakes). An independent look at the pictures: chat 8 of 10, settings 6 of 10 before this change.
+
+Next action: pictures of the new pages.
 Physical verification pending.

@@ -327,7 +327,7 @@ sealed partial class Yak : Window {
         var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=680,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
         settingsLayout.Height=win.Height-100;
         win.SizeChanged+=delegate {settingsLayout.Height=Math.Max(380,win.ActualHeight-100);};
-        settingsWindow=win;
+        settingsWindow=win;EasyToHit(win.Resources);
         settings.Visibility=Visibility.Visible;
         win.PreviewMouseDown+=delegate {MarkActive();};
         win.PreviewKeyDown+=delegate {MarkActive();};
@@ -336,6 +336,16 @@ sealed partial class Yak : Window {
         win.Closing+=delegate {if(settings.Visibility!=Visibility.Visible || child!=null)return;settingsWindow=null;Save();};
         win.Closed+=delegate {settingsWindow=null;settings.Visibility=Visibility.Collapsed;win.Content=null;settingsPage.Content=settingsBody;};
         win.Show();
+    }
+    // Larger boxes, lists and sliders: they are meant for a weak or shaking hand too. A press anywhere on the line counts.
+    static void EasyToHit(ResourceDictionary all){
+        foreach(var kind in new[]{typeof(CheckBox),typeof(RadioButton),typeof(ComboBox),typeof(Slider)}){
+            var style=new Style(kind,Application.Current==null?null:Application.Current.TryFindResource(kind) as Style);
+            bool bar=kind==typeof(Slider);double scale=bar?1.5:kind==typeof(ComboBox)?1:1.2;
+            if(scale!=1)style.Setters.Add(new Setter(FrameworkElement.LayoutTransformProperty,new ScaleTransform(scale,scale)));
+            if(!bar){style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,kind==typeof(ComboBox)?36.0:28.0));style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty,VerticalAlignment.Center));}
+            all[kind]=style;
+        }
     }
     void RefreshPages(){
         if(settingsWindow!=null && settings.Visibility==Visibility.Collapsed){settingsWindow.Close();return;}
@@ -469,6 +479,7 @@ sealed partial class Yak : Window {
         accessGroup.Children.Remove(autoApproveActions);accessGroup.Children.Remove(developerMode);
         Bundle(personalityGroup,"group.tone",tone,preview);
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
+        Bundle(extraGroup,"group.how",Note("group.how_help"));
         Bundle(extraGroup,"group.help",Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
         Bundle(extraGroup,"group.cost",Find(extraGroup,"chat.usage_title"),Find(extraGroup,"timing.open"));
         // Cards with a heading stand before the single settings.
