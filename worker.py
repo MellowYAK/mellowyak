@@ -610,7 +610,9 @@ def observe(window, revision, include_offscreen=False):
     deadline=time.monotonic()+8
     # What a page or document shows matters more than the buttons around it, so it is read first, within its own limit.
     page=deque();shown=0
+    top=window.handle
     while (queue or page) and visited<420 and len(nodes)<150 and time.monotonic()<deadline:
+        if top and rt.hung_window(top):raise rt.NativeActionRejected("program_not_responding")
         inside=bool(page) and (shown<90 or not queue)
         el,depth,parent=(page if inside else queue).popleft()
         visited+=1
@@ -5215,6 +5217,8 @@ def run_tools(req,choice):
                         if exc.category=="other_program_not_asked" else
                         "Nothing was sent. A path has to be whole and start with a drive. If the place on the disk is not known, do not guess it: do this step in the window of the program that was named, with its own menu commands. To write into an entry that a program lists, open that entry there with operation invoke."
                         if exc.category=="path_not_whole" else
+                        "Nothing was sent. Windows reports that this program does not respond: it is busy or stuck. This is not a fault of the request. If it was only just asked to do something long, look once more. Otherwise finish now with status blocked and tell the person plainly that the program is stuck, that it can still recover by itself, and that Yak can end it if they say so, which loses what is not saved in it. Do not end it without their word, unless they already asked to close it without saving; then use process_stop for this exact process."
+                        if exc.category=="program_not_responding" else
                         "Nothing was closed now. The window that the person named is already closed. What is still open is another window of the same program with a different name, and the person did not ask to close it. Finish now and say that the named window is closed. Only if the person's own words also cover the other window, make the same call again."
                         if exc.category=="other_window_not_asked" else
                         "In this same state the same input only opened a message of the program, so it was not sent again. It does something else than intended. Choose a different way, for example find the control by its name with control_list and use control_action."

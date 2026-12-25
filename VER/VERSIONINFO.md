@@ -3345,4 +3345,11 @@ A mouse action without a place gets a plain explanation of what is missing and o
 A window that stays open because nobody asked to close it no longer counts as a failure of the task. A reading of the file that was proven to be saved counts as proof.
 Results on alpha.379: of the eight tasks that failed in normal mode on alpha.378, four passed (message in front, web form, table, moving a file); the text file, the game, the maze and the cheapest item did not. Presses on named controls were no longer refused.
 In quiet mode of five tasks three passed (text file, ssh, gauge); the layer opacity and the shortcut did not.
+Physical verification on alpha.380: see the results under Alpha.381.
+
+## Alpha.381 Say when a program does not respond
+
+Yak recognizes a program that stopped responding. Windows itself reports this, so Yak waits a moment for the program to recover and then says plainly that it is stuck, instead of waiting for it in silence. Ending such a program stays the person's decision.
+Results on alpha.380: the layer opacity passed in quiet and in normal mode, and the text file passed in both. The game, the maze and the cheapest item still failed; in these the model chose a wrong step or ran out of time.
+Real programs on alpha.380: the calculator, a web page, a note, moving a file and a command passed. Both Paint tasks failed because Paint stopped responding when its colour window opened. The ssh task did not run, because the command window of the task before it was still open.
 Physical verification pending.

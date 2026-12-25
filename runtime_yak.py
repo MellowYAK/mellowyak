@@ -14077,7 +14077,24 @@ def application_graceful_exit(a,req,selector,authorization):
 
 
 @measured("native_call")
+def hung_window(hwnd):
+    import ctypes
+    return bool(hwnd) and bool(ctypes.windll.user32.IsHungAppWindow(ctypes.c_void_p(hwnd)))
+
+def responding_guard(key,a,req):
+    """Windows itself knows when a program no longer answers. Asking such a program anything can block for minutes, so Yak waits a moment and then says so."""
+    if key not in ("surface_observe","control_list","control_action","surface_input","window_text","surface_visual_observe"):return
+    record=((req or {}).get("_observed_windows") or {}).get(a.get("target")) or {};binding=record.get("binding")
+    if not binding or not hung_window(binding[0]):return
+    until=time.monotonic()+(1 if req.get("_program_hung")==binding[0] else 6);diagnostic("program_not_responding",tool=key)
+    while hung_window(binding[0]):
+        check_cancellation()
+        if time.monotonic()>=until:req["_program_hung"]=binding[0];raise NativeActionRejected("program_not_responding")
+        time.sleep(.2)
+    req.pop("_program_hung",None)
+
 def native_call(key,a,req,exit_selector=None,exit_authorization=None):
+    responding_guard(key,a,req)
     if (req or {}).get("_launch_targets") and key in ("control_action","surface_input","window_new_document","window_save_as"):
         import __main__ as host
         target=host.resolve_target(req,a["target"])
