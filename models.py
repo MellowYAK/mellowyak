@@ -176,18 +176,17 @@ def letters(size):
 def button(d,box,text,size=20,fill="#E1E6EA",ink="#1B1B1B"):d.rectangle(box,fill=fill,outline="#8A959C");d.text(((box[0]+box[2])/2,(box[1]+box[3])/2),text,fill=ink,font=letters(size),anchor="mm")
 def workload(talk,sees,best=None,short=False):
     """What one step of Yak needs, measured the same way for every setting: reading a long description, writing a decision, looking at a picture."""
-    text=FILLER[:len(FILLER)//5] if short else FILLER;begin=lambda:dict(role="system",content=f"Request {time.time_ns()}. "+text);form=dict(response_format=dict(type="json_object"));rows=[];right=0
-    talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. One plus one.")],24,240,**form) # Loading is not measured.
-    for question,answer in TESTS[:1 if short else 2]:
+    text=FILLER[:len(FILLER)//5] if short else FILLER;form=dict(response_format=dict(type="json_object"));rows=[];right=0;ask="Answer only with JSON that has one numeric field named result. "
+    talk.chat([dict(role="user",content=ask+"One plus one.")],24,240,**form) # Loading is not measured.
+    # As in the work of Yak: rules and tools that stay the same, and in every step a new description after them. A model reads the more slowly the more it already holds, so a short text alone would promise too much.
+    same=dict(role="system",content=f"Request {time.time_ns()}. {text} {text}")
+    for question,answer in TESTS[:2]:
         if stopping.is_set():return None
-        reply=talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. "+question)],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
+        reply=talk.chat([same,dict(role="user",content=f"Step {time.time_ns()}. {text} {ask}{question}")],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
         if best and (5000 if best.get("kept") else 12000)/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
     if stopping.is_set():return None
-    # The rules and the tool list are the same in every step of Yak. A good setting keeps them and reads only what is new.
-    same=begin();question,answer=TESTS[0];part=[]
-    for n in range(2):part.append(talk.chat([same,dict(role="user",content=f"Answer only with JSON that has one numeric field named result. Step {n+1}. "+question)],40,120,**form)["timings"])
-    full=statistics.median(r["prompt_n"]/max(.1,r["prompt_per_second"]) for r in rows);kept=part[1].get("prompt_n",0)/max(.1,part[1]["prompt_per_second"])<full/2
-    if stopping.is_set():return None
+    # A good setting keeps what stays the same and reads only what is new.
+    spent=[r.get("prompt_n",0)/max(.1,r["prompt_per_second"]) for r in rows];kept=spent[1]<spent[0]*.7
     # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
     long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,120)["timings"]
     look=0
@@ -196,7 +195,7 @@ def workload(talk,sees,best=None,short=False):
         for n in range(2):
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
         look=round(min(times),2)
-    out=dict(ok=True,why="",right=right,reading=round(statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look,kept=kept);out["step"]=round((5000 if kept else 12000)/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
+    out=dict(ok=True,why="",right=right,reading=round(rows[1]["prompt_per_second"] if kept else statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look,kept=kept);out["step"]=round((5000 if kept else 12000)/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
 def fitted(about,layout):
     """The part outside the cards is normally kept twice, once rearranged for the processor. When that would leave Windows without memory it is kept once, and when even that is too much the layout is not tried."""
     import psutil

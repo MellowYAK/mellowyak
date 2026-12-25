@@ -3475,4 +3475,11 @@ Physical verification on alpha.396: see the results under Alpha.397.
 A model that sees no pictures got references of controls that could not be pressed. It now gets the same list that works in quiet mode, and a new list when a reference is old.
 No picture is sent to such a model any more. When Yak checks a result with it, the model is told to judge only by the texts and controls.
 The examination no longer waits after a task that ended with an error.
+Physical verification on alpha.397: see the results under Alpha.398.
+
+## Alpha.398 Honest measurement and clearer answers
+
+Choosing a tab, entry or option that is chosen already now says so and names the way to read more, instead of only refusing.
+In quiet mode and with a model that sees no pictures, Yak says when its list of controls is not complete and how to read the rest.
+The model studio now measures at the depth of real work: rules that stay the same first, a new description after them. The old measurement used a short text and promised too much. It read 1385 tokens per second for the 30B model, real steps showed 420 to 610.
 Physical verification pending.

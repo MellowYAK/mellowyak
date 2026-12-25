@@ -10522,6 +10522,8 @@ def extra_call(key,a,req):
                 if page.get("open_hint") and any(c.get("role")=="ListItem" for c in controls):result["open_hint"]=page["open_hint"]
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
                               controls_complete=False,control_window_target=result["target"])
+                if listed and page.get("next_offset"):
+                    result["controls_hint"]=f"Only {len(controls)} of {page['total']} controls are listed. If the one you need is missing, call control_list with query set to its name, or with offset {page['next_offset']}."
             except Exception as exc:
                 check_cancellation()
                 result.update(controls=[],controls_scope="unavailable",controls_complete=False)
@@ -12833,6 +12835,8 @@ def ui_action(key,a,req):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
             if result is None:raise
             return action_result(result,op)
+    elif op=="select" and role in ("ListItem","TabItem","RadioButton") and row["value"]:
+        return dict(verified=True,selected=True,label=row["label"][:80],note="This was selected already, so nothing was sent. Selecting it again changes nothing. If what you need is not in the list you have, read more of it with control_list, by query with its name or by offset.")
     elif op=="close" and role=="TabItem":
         return close_tabs(req,binding,[ref]+[r for r in a.get("refs") or [] if r!=ref])
     elif op=="set":
