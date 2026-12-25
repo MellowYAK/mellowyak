@@ -3138,4 +3138,17 @@ Files: Companion.cs, Interaction.cs, Studio.cs, VoiceOptions.cs, runtime_yak.py,
 Results on alpha.358: in quiet mode the menu entries were found and used at once; creating a file and moving a file still failed at the new name.
 
 Next action: the two file tasks in quiet mode, pictures of all pages.
+Physical verification on alpha.359: see the results under Alpha.360.
+
+## Alpha.360 Names in quiet mode
+
+Files: Companion.cs, Interaction.cs, runtime_yak.py.
+
+- In quiet mode a command that makes or renames an entry takes the name in the same call. The cell with the name counts as its entry.
+- The same creating command is never used again to write a name, so nothing is made twice.
+- The delete button stands on its own card on the Memory page.
+
+Results on alpha.359: the pages for permissions, voice, brain and help are as planned. In quiet mode creating a file failed at its name; the rest of that run was stopped.
+
+Next action: the two file tasks in quiet mode, then the second look by a separate reviewer.
 Physical verification pending.

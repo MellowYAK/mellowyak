@@ -462,7 +462,7 @@ sealed partial class Yak : Window {
         Bundle(memoryGroup,"group.know",useNotes,Find(memoryGroup,"notes.title"));
         Bundle(memoryGroup,"group.talks",Find(memoryGroup,"chat.archive"),Find(memoryGroup,"diag.export"),Find(memoryGroup,"memory.recent"));
         // Deleting stands alone. A hand that slips must not hit it.
-        Bundle(memoryGroup,"group.delete",Find(memoryGroup,"memory.delete"));
+        Bundle(memoryGroup,"group.delete",Find(extraGroup,"memory.delete"));
         accessGroup.Children.Remove(autoApproveActions);accessGroup.Children.Remove(developerMode);
         Bundle(personalityGroup,"group.tone",tone,preview);
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);

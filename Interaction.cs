@@ -212,9 +212,9 @@ sealed partial class Yak {
         SyncAskChoice();
     }
     // One question instead of two boxes that sound alike: when does Yak ask? The two stored choices behind it stay the same.
-    readonly RadioButton askEach=new RadioButton {Content=L("ask.each"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"},
-        askRisky=new RadioButton {Content=L("ask.risky"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"},
-        askNever=new RadioButton {Content=L("ask.never"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"};
+    readonly RadioButton askEach=new RadioButton {VerticalContentAlignment=VerticalAlignment.Center,Content=L("ask.each"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"},
+        askRisky=new RadioButton {VerticalContentAlignment=VerticalAlignment.Center,Content=L("ask.risky"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"},
+        askNever=new RadioButton {VerticalContentAlignment=VerticalAlignment.Center,Content=L("ask.never"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"};
     void SyncAskChoice(){
         bool never=developerMode.IsChecked==true;
         (never?askNever:autoApproveActions.IsChecked==true?askRisky:askEach).IsChecked=true;
