@@ -4167,6 +4167,8 @@ def run_tools(req,choice):
     uncertain=None
     direct=req.get("directVisualProfile") is True
     share=not req.get("provider") or req.get("shareResults") is True
+    # Work on files that names no open program needs no window: the file tools do it in one step and check it.
+    file_work=direct and entry_kind(req["goal"]) is not None and rt.named_open_window(req) is None
     catalog=rt.capabilities(req)
     if not share or rt.desktop_mode(req)!=0:
         catalog={name:item for name,item in catalog.items() if item[1] is None}
@@ -4194,13 +4196,11 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","app_open_url","list_windows","target_window_observe",
-                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","window_text","process_list","process_stop","window_bind")}
+                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","window_text","process_list","process_stop","window_bind",*(FILE_TOOLS if file_work else ()))}
         published_auth={name for name,item in catalog.items()
                         if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
                         item[2] in getattr(item[1],"published_tools",set())}
         catalog={name:item for name,item in catalog.items() if name in allowed or name in published_auth}
-    # Work on files that names no open program needs no window: the file tools do it in one step and check it.
-    file_work=direct and entry_kind(req["goal"]) is not None and rt.named_open_window(req) is None
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","app_open_url","list_windows","target_window_observe","window_present",

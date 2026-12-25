@@ -7137,15 +7137,19 @@ def window_text(a,req):
     if not selected:raise NativeExecutionError("target_unavailable","window_observe")
     binding=selected[4];hwnd=binding[0];host.check_identity(binding)
     automation=IUIA().iuia;module=IUIA().UIA_dll;began=time.monotonic();text="";source="document"
+    area=win32gui.GetWindowRect(hwnd);large=max(1,(area[2]-area[0])*(area[3]-area[1])*3//10)
     either=automation.CreateOrCondition(automation.CreatePropertyCondition(30003,50030),automation.CreatePropertyCondition(30003,50004))
     # Some programs describe their contents only after the first question, a moment later.
     while True:
-        found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(automation.CreatePropertyCondition(30040,True),either));rows=[]
-        for i in range(min(found.Length,60)):
+        found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreatePropertyCondition(30040,True));rows=[]
+        for i in range(min(found.Length,200)):
             try:
-                element=found.GetElement(i);box=element.CurrentBoundingRectangle
+                element=found.GetElement(i);box=element.CurrentBoundingRectangle;kind=element.CurrentControlType
                 if element.CurrentIsPassword:continue
-                rows.append((element.CurrentControlType==50030,(box.right-box.left)*(box.bottom-box.top),i,element))
+                size=(box.right-box.left)*(box.bottom-box.top)
+                # Some programs, such as command windows, call their contents by another kind. It then fills much of the window; a small label does not.
+                if kind not in (50030,50004) and size<large:continue
+                rows.append((kind==50030,size,i,element))
             except Exception:continue
         for _,size,_,element in sorted(rows,key=lambda r:r[:3],reverse=True)[:3]:
             check_cancellation()

@@ -2178,4 +2178,12 @@ Physical verification on alpha.365: see the results under Alpha.366.
 A request about files or folders that names no open program is done with the file tools: one step for each part, checked at once. Before, the model saw only windows and used the file window, the keyboard and an editor, which also could add a tab to a window of the person.
 Text that is put behind the prompt of a command line is known as a command: Yak tells that it takes effect with Enter. Before, it advised to save it.
 Corrected: in alpha.365 the search for the window that a request names could end with an error, because one name was used twice. The check before every build now finds this kind of mistake.
+Physical verification on alpha.366: see the results under Alpha.367.
+
+## Alpha.367 File tools for every model, contents of command windows
+
+The file tools of alpha.366 now really reach the model that works from pictures; before, a second list held them back.
+Reading a window includes the contents of programs that call them by another kind, such as command windows. Before, only the names of tabs and buttons were read.
+The examination accepts the ssh that a command window of this computer really starts, not only the one of Windows.
+Results on alpha.365 and alpha.366: text file in quiet mode passed in 43 seconds without a mistake (81 before); command in a real command window passed in 36 seconds; ssh was answered rightly in 19 seconds.
 Physical verification pending.

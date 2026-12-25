@@ -230,17 +230,21 @@ def content(name):
             except (OSError,UnicodeError):continue
     return ""
 class Busy(Exception):pass
-def ssh_version():
-    """The version the ssh program of Windows reports. It connects to nothing."""
+def ssh_versions():
+    """The versions that the ssh programs of this computer report. A command window takes the first one of its path, which need not be the one of Windows. It connects to nothing."""
     import re
-    path=Path(os.environ["SystemRoot"])/"System32"/"OpenSSH"/"ssh.exe"
-    if not path.is_file():return ""
-    out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=10,creationflags=0x08000000)
-    found=re.search(r"_(\d+\.\d+)",out.stderr+out.stdout);return found[1] if found else ""
+    versions=set()
+    for place in dict.fromkeys([str(Path(os.environ["SystemRoot"])/"System32"/"OpenSSH")]+[p.strip('" ') for p in os.environ.get("PATH","").split(os.pathsep) if p.strip('" ')]):
+        path=Path(place)/"ssh.exe"
+        if not path.is_file():continue
+        out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=10,creationflags=0x08000000)
+        found=re.search(r"_(\d+\.\d+)",out.stderr+out.stdout)
+        if found:versions.add(found[1])
+    return versions
 TERMINALS=("windowsterminal.exe","cmd.exe","powershell.exe","conhost.exe")
 def ssh_installed():
     if any(windows(lambda t:True,program) for program in TERMINALS):raise Busy("already open")
-    if not ssh_version():raise Busy("ssh is not installed")
+    if not ssh_versions():raise Busy("ssh is not installed")
 CALCULATOR=spoken("calculator")
 def calculators():return windows(lambda t:t in CALCULATOR,None)
 def paints():return windows(lambda t:bool(t),"mspaint.exe")
@@ -364,7 +368,7 @@ TASKS=[
  Task("real_note","Windows work",prepared("note.txt",without=("notepad.exe",)),lambda n:content("note").strip()=="Dana 4172"),
  Task("real_move","Windows work",prepared("plan.txt"),lambda n:(folder()/"Reports"/"plan.txt").is_file() and not (folder()/"plan.txt").exists()),
  Task("real_command","Windows work",prepared("ready.txt",without=TERMINALS),lambda n:content("ready").strip().strip('"')=="ready"),
- Task("real_ssh","Windows work",ssh_installed,lambda n:ssh_version() in n.answer)]
+ Task("real_ssh","Windows work",ssh_installed,lambda n:any(v in n.answer for v in ssh_versions()))]
 # The practice task on the left is only worth something when the real one on the right passes too.
 REAL=dict(keys="real_calc",paint_color="real_paint",unsaved="real_close",second="real_web",file_note="real_note",file_move="real_move",command="real_command",connect="real_ssh")
 
