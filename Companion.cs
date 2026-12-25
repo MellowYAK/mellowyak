@@ -480,7 +480,8 @@ sealed partial class Yak : Window {
         Bundle(personalityGroup,"group.tone",tone,preview);
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
         Bundle(extraGroup,"group.how",Note("group.how_help"));
-        Bundle(extraGroup,"group.help",Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
+        var testRow=Row();Add(testRow,L("group.test_open"),ShowClickLab);
+        Bundle(extraGroup,"group.help",testRow,Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
         Bundle(extraGroup,"group.cost",Find(extraGroup,"chat.usage_title"),Find(extraGroup,"timing.open"));
         // Cards with a heading stand before the single settings.
         foreach(var group in new[]{displayGroup,accessGroup,memoryGroup,personalityGroup,extraGroup}){

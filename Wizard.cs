@@ -27,7 +27,7 @@ sealed partial class Calibration {
     void StopKey(Window win){
         win.SourceInitialized+=delegate {
             var source=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(win);var handle=source.Handle;stopKey=delegate(bool on){if(on)RegisterHotKey(handle,1,3,0x23);else UnregisterHotKey(handle,1);};
-            source.AddHook(delegate(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x312 && w.ToInt32()==1){handled=true;StopNow();}return IntPtr.Zero;});
+            source.AddHook(delegate(IntPtr h,int message,IntPtr w,IntPtr l,ref bool handled){if(message==0x312 && w.ToInt32()==1){handled=true;StopNow();}else if(message==ResultsMessage)ShowResults();return IntPtr.Zero;});
         };
     }
     void StopNow(){if(!stripStop.IsEnabled)return;stripStop.IsEnabled=false;stripText.Text=L("wizard.stopping");StopExam();}

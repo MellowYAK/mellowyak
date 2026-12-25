@@ -39,9 +39,12 @@ sealed partial class Yak {
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowPos")]
     static extern bool PlaceActionRing(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
     // The calibration is a program of its own, so that Yak can also practise on it like on any other program.
-    void ShowClickLab(){
+    void ShowClickLab(){OpenStudio("");}
+    void OpenStudio(string page){
+        // The settings stay above every window, so they would hide the one that opens now.
+        if(settingsWindow!=null)settingsWindow.Close();
         var program=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"YakCalibration.exe");
-        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program,"\""+PythonPath()+"\""){UseShellExecute=false,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory}).Dispose();}
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program,"\""+PythonPath()+"\""+(page.Length>0?" "+page:"")){UseShellExecute=false,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory}).Dispose();}
         catch(Exception ex){HostLog(ex.GetType().Name);status.Text=L("clicks.failed");}
     }
     public sealed class RingChoice {public bool ring {get;set;} public RingChoice(){ring=true;}}

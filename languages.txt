@@ -182,7 +182,7 @@ tune.context|Long context|Длинный контекст
 tune.resources|Low resources|Экономия ресурсов
 tune.summary|{0} · {1} threads · batch {2} · context {3} · {4} → {5} tokens/s · {6}/3 correct|{0} · потоков: {1} · пакет: {2} · контекст: {3} · {4} → {5} токенов/с · верно: {6}/3
 tune.failed|No valid configuration. Previous settings retained.|Нет подходящей конфигурации. Сохранены прежние настройки.
-ready.check|Check whether everything works|Проверить, всё ли работает
+ready.check|Check that all parts of Yak are in place|Проверить, всё ли у Yak на месте
 ready.python|Python {0} · {1} logical CPUs|Python {0} · логических процессоров: {1}
 ready.ram|RAM available {0} / {1} GiB|Доступно ОЗУ {0} / {1} ГиБ
 ready.gpu|{0} · free VRAM {1} / {2} MiB|{0} · свободно видеопамяти {1} / {2} МиБ
@@ -1003,8 +1003,8 @@ developer.persist|Keep it that way after a restart|Сохранять это п�
 developer.warning|Yak will not ask, not even before commands, downloads or closing programs. Unsaved work can be lost. Stop always works, and what you forbid stays forbidden.|Yak не будет спрашивать даже перед командами, загрузками и закрытием программ. Несохранённая работа может пропасть. Кнопка «Стоп» работает всегда, а запрещённое вами остаётся запрещённым.
 developer.confirm|Enable Developer Mode for this session? Until Yak restarts, every operation of a task, including commands, network access, external tools and forced process termination, runs without an approval dialog. Unsaved work can be lost. Explicit denials, read-only mode, identity checks, records, cancellation and outcome verification remain active.|Включить режим разработчика на эту сессию? До перезапуска Yak все операции задач, включая команды, доступ к сети, внешние инструменты и принудительное завершение процессов, выполняются без окна подтверждения. Несохранённая работа может быть потеряна. Явные запреты, режим только для чтения, проверка идентичности, записи, отмена и проверка результата сохраняются.
 developer.confirm_all|Enable Developer Mode for all sessions? Until you turn it off, including after Yak restarts, every operation of a task, including commands, network access, external tools and forced process termination, runs without an approval dialog. Unsaved work can be lost. Explicit denials, read-only mode, identity checks, records, cancellation and outcome verification remain active.|Включить режим разработчика для всех сессий? Пока вы его не выключите, в том числе после перезапуска Yak, все операции задач, включая команды, доступ к сети, внешние инструменты и принудительное завершение процессов, выполняются без окна подтверждения. Несохранённая работа может быть потеряна. Явные запреты, режим только для чтения, проверка идентичности, записи, отмена и проверка результата сохраняются.
-developer.active_all|Yak acts without asking you first|Yak действует без вопросов
-developer.active|Yak acts without asking you first, until it is closed|Yak действует без вопросов до закрытия
+developer.active_all|Yak does what you ask without checking with you first|Yak выполняет ваши просьбы, не переспрашивая
+developer.active|Yak does what you ask without checking with you first, until it is closed|Yak выполняет ваши просьбы, не переспрашивая, пока не закрыт
 developer.badge|DEV|РАЗР
 clicks.title|Yak Studio|Студия Yak
 clicks.help|Check that every press works. Press the targets yourself, or let Yak press them with the same mouse input as in a real task. A green row was noticed by the control.|Проверьте, что каждое нажатие срабатывает. Нажимайте сами или поручите это Яку: он использует тот же ввод мыши, что и в обычной задаче. Зелёная строка означает, что элемент заметил нажатие.
@@ -1820,7 +1820,8 @@ ask.each|Ask me before every step|Спрашивать перед каждым �
 ask.risky|Do what I asked, and ask only before something risky|Выполнять мою просьбу и спрашивать только перед рискованным
 ask.never|Never ask me|Никогда не спрашивать
 ask.change|Change this|Изменить
-group.guide_open|Help me set up Yak|Помогите мне настроить Yak
+group.guide_open|Choose and test Yak's model|Выбрать и проверить модель Yak
+group.test_open|Test how well Yak and its model work|Проверить, как хорошо работают Yak и его модель
 group.guide_self|I know my model, let me enter it|Я знаю свою модель и введу её сам
 pet.smaller|Smaller|Меньше
 pet.larger|Larger|Больше

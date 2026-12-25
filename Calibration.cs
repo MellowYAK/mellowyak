@@ -47,10 +47,18 @@ sealed partial class Calibration {
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int how);
+    // A second start only tells the open window which page is wanted.
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int message,IntPtr w,IntPtr l);
+    static readonly int ResultsMessage=RegisterWindowMessage("HeyYak-Calibration-Results");
+    static bool showResults;TabItem modelsTab;
+    void ShowResults(){Simple(false);modelsTab.Content=Models();pages.SelectedItem=modelsTab;}
     [STAThread] static void Main(string[] args){
         bool first;
         using(var one=new System.Threading.Mutex(true,"Local\\HeyYak-Calibration",out first)){
+            showResults=args.Length>1 && args[1]=="--results";
             if(!first){
+                if(showResults)PostMessage(new IntPtr(0xFFFF),ResultsMessage,IntPtr.Zero,IntPtr.Zero);
                 foreach(var other in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))if(other.MainWindowHandle!=IntPtr.Zero){ShowWindow(other.MainWindowHandle,9);SetForegroundWindow(other.MainWindowHandle);}
                 return;
             }
@@ -95,7 +103,7 @@ sealed partial class Calibration {
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()});
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
-        var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);Simple(true);
+        var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);modelsTab=models;Simple(true);if(showResults)ShowResults();
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         var bottom=new StackPanel {Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);page.Children.Add(bottom);
         var report=new TextBlock {Text=L("clicks.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(2,0,0,8)};

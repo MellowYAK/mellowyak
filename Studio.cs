@@ -98,7 +98,7 @@ sealed partial class Yak {
         };
         Closed+=delegate { UnregisterHotKey(hookWindow,41); if(speaker!=null) speaker.Dispose(); };
         var results=Row();
-        Add(results,L("lab.results"),delegate { Execute("results"); });
+        Add(results,L("lab.results"),delegate { OpenStudio("--results"); });
         Add(results,L("lab.rollback"),delegate { Execute("rollback"); });
         settings.Children.Add(results);
         var models=Row(); models.Children.Add(llama);

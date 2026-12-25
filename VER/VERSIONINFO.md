@@ -3244,4 +3244,12 @@ A window that one program shows for another, such as the terminal for a command 
 In quiet mode Yak now says how Enter is given to a field without the keyboard, and that a line break behind a command does not run it.
 When a menu entry already made something new but the rest of the request was no menu entry, Yak now says so. Before, a second file could be made.
 Results on alpha.367: command in a real command window passed in 32 seconds; ssh, the text file and both quiet tests failed and led to these corrections.
+Physical verification on alpha.368: see the results under Alpha.369.
+
+## Alpha.369 The model test is found and opens in front
+
+Results on alpha.368, all passed without touching the owner's windows: command in a real command window 25 s, ssh version 25 s, text file 7 s (82 before), each without a mistake; in quiet mode text file 66 s without a mistake, and command 36 s with 6 refused steps.
+A tester who played a first-time user could not find the test of the model: Yak Studio opened behind the settings, which stay above every window. The settings now close first.
+"Results of the model tests" did nothing with an internet model. It now opens the results page of Yak Studio, also when Yak Studio is already open.
+The help page has a button that tests how well Yak and its model work, and three texts say more plainly what they do.
 Physical verification pending.
