@@ -6,6 +6,7 @@ models.py --search WORDS                           models of the public Ollama l
 models.py --get MODEL                              download one model through Ollama
 models.py --speed MODEL [--minutes 15]             measure, search for faster settings, confirm, store
 models.py --standard MODEL                         back to the settings before
+models.py --set MODEL --values num_ctx=16384,temperature=0   settings by hand; an empty value removes one
 models.py --use MODEL | --use-cloud MODEL          the model that Yak works with
 One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is deleted here."""
 import argparse,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
@@ -82,8 +83,8 @@ def once(model,options,question,answer,limit):
     rate=lambda n,t:reply.get(n,0)*1e9/max(1,reply.get(t,0) or 1)
     return dict(right=bool(right),reading=rate("prompt_eval_count","prompt_eval_duration"),writing=rate("eval_count","eval_duration"),seconds=time.monotonic()-began)
 def step_seconds(row):
-    """The same work for every setting: read 3000 tokens and write 120. That is about one step of Yak."""
-    return 3000/max(.1,row["reading"])+120/max(.1,row["writing"])
+    """The same work for every setting: read 12000 tokens and write 110. Measured in real tasks, that is one step of Yak."""
+    return 12000/max(.1,row["reading"])+110/max(.1,row["writing"])
 def measure(model,options,limit,best=None):
     """Loads with these settings, then three requests. It gives up early when it is clearly slower than the best."""
     rows=[]
@@ -130,7 +131,25 @@ def speed(model,minutes):
         # Measured once more, so that chance does not decide.
         say(event="speed_confirm");again=measure(model,now,120,best);saved=bool(again and again["ok"] and again["right"]>=first["right"] and (again["step"]<=first["step"]*1.05 or now["num_ctx"]>start.get("num_ctx",4096) and again["step"]<=first["step"]*1.6))
         if saved:keep(model,now)
-    say(event="speed_end",model=model,saved=saved,settings=now if saved else start,before=first,after=again or best,tried=tried,ended="stopped" if stopping.is_set() else "done",suits="yes" if (again or best)["step"]<=8 else "slow" if (again or best)["step"]<=25 else "no")
+    say(event="speed_end",model=model,saved=saved,settings=now if saved else start,before=first,after=again or best,tried=tried,ended="stopped" if stopping.is_set() else "done",suits="yes" if (again or best)["step"]<=5 else "slow" if (again or best)["step"]<=20 else "no")
+
+BY_HAND=dict(num_ctx=(4096,262144),num_gpu=(0,200),num_batch=(32,4096),num_thread=(1,256),temperature=(0,1))
+def by_hand(model,text):
+    """Settings that a person typed. Only known names and sensible numbers are stored; everything else stays as it was."""
+    row=next((m for m in installed()[1] if m["name"]==model),None);new=stored(model);wrong=""
+    if not row:raise SystemExit("not installed")
+    for part in filter(None,text.split(",")):
+        key,_,value=part.partition("=")
+        if key not in BY_HAND:wrong=wrong or key;continue
+        if not value:new.pop(key,None);continue
+        low,high=BY_HAND[key]
+        try:number=float(value) if key=="temperature" else int(value)
+        except ValueError:wrong=wrong or key;continue
+        if key=="num_ctx" and row["context"]:high=min(high,row["context"])
+        if low<=number<=high:new[key]=number
+        else:wrong=wrong or key
+    if not wrong:keep(model,new or None)
+    say(event="by_hand",model=model,saved=not wrong,wrong=wrong,settings=stored(model))
 
 # ---- finding and downloading ----
 def search(words):
@@ -161,7 +180,7 @@ def get(model):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud")]
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values")]
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -172,6 +191,7 @@ def main():
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
     if a.speed:return speed(a.speed,a.minutes)
+    if a.set:return by_hand(a.set,a.values)
     if a.standard:keep(a.standard,None);return say(event="standard",model=a.standard)
     if a.use:
         if not any(m["name"]==a.use for m in installed()[1]):raise SystemExit("not installed")

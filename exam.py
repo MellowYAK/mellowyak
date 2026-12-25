@@ -458,6 +458,7 @@ def run(yak,task,limit,texts,earlier):
     except Busy as exc:return dict(task=task.name,area=task.area,passed=False,cause="environment",seen=str(exc),seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
     if not yak.open() or not wait(lambda:yak.idle() and yak.empty(),20):
         return dict(task=task.name,area=task.area,passed=False,cause="environment",seen="chat not free",seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
+    if local_model():limit*=2 # A free model on this computer may be slower. Its time is shown, and only a hopeless one fails for it.
     began=time.time();good=True;why=fact="";seen=[];steps=0;seconds=0;answer=""
     for number,(key,check) in enumerate(zip(task.requests(),task.checks)):
         since=time.time();mark=HOME/"exam-now.json"
@@ -489,6 +490,9 @@ def run(yak,task,limit,texts,earlier):
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
 
+def local_model():
+    try:return (HOME/"preferences.txt").read_text(encoding="utf-8-sig").splitlines()[10].strip()=="0"
+    except (OSError,IndexError):return False
 def chosen_model():
     """The model that is set in Yak, whoever provides it."""
     lines=(HOME/"preferences.txt").read_text(encoding="utf-8-sig").splitlines()

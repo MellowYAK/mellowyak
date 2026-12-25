@@ -61,7 +61,7 @@ sealed partial class Calibration {
     static Dictionary<string,object> Part(Dictionary<string,object> row,string key){object v;return row!=null && row.TryGetValue(key,out v)?v as Dictionary<string,object>:null;}
     static List<Dictionary<string,object>> Rows(Dictionary<string,object> row,string key){object v;var many=row!=null && row.TryGetValue(key,out v)?v as System.Collections.IEnumerable:null;return many==null?new List<Dictionary<string,object>>():many.OfType<Dictionary<string,object>>().ToList();}
     FrameworkElement Wizard(Window win){
-        int step=0;string model="";bool local=false;Dictionary<string,object> map=null,speed=null,tuned=null;var pc=new Dictionary<string,object>();var mine=new List<Dictionary<string,object>>();var library=new List<Dictionary<string,object>>();string note="";bool server=true,loaded=false,more=false;
+        int step=0;string model="";bool local=false,hand=false;Dictionary<string,object> map=null,speed=null,tuned=null;var pc=new Dictionary<string,object>();var mine=new List<Dictionary<string,object>>();var library=new List<Dictionary<string,object>>();string note="";bool server=true,loaded=false,more=false;
         var page=new DockPanel {Margin=new Thickness(10,8,10,8)};var bar=new WrapPanel {Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(bar,Dock.Top);page.Children.Add(bar);
         var foot=new DockPanel {Margin=new Thickness(0,10,0,0)};DockPanel.SetDock(foot,Dock.Bottom);page.Children.Add(foot);
         var state=Words("",15,"#A23A12",true);System.Windows.Automation.AutomationProperties.SetAutomationId(state,"WizardState");System.Windows.Automation.AutomationProperties.SetLiveSetting(state,System.Windows.Automation.AutomationLiveSetting.Polite);DockPanel.SetDock(state,Dock.Bottom);page.Children.Add(state);
@@ -128,13 +128,27 @@ sealed partial class Calibration {
             var cloud=new WrapPanel();var id=new TextBox {Width=380,FontSize=15,Padding=new Thickness(6),Margin=new Thickness(0,4,10,4),Text=local?"":model};System.Windows.Automation.AutomationProperties.SetName(id,L("wizard.on_net"));cloud.Children.Add(id);big(cloud,"wizard.take",delegate {use(id.Text.Trim(),false);});body.Children.Add(cloud);
         };
         // ---- 2 speed ----
+        // For people who know these numbers. Everybody else never needs to open it.
+        Action byHand=delegate {
+            if(!hand){var open=Row();soft(open,"wizard.hand",delegate {hand=true;draw();});body.Children.Add(open);return;}
+            var set=Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"settings");var box=new StackPanel();box.Children.Add(Words(L("wizard.hand"),17,"#173B40",true));box.Children.Add(Words(L("wizard.hand_help"),15,"#2F444C"));var fields=new Dictionary<string,TextBox>();
+            foreach(var key in new[]{"num_ctx","num_gpu","num_batch","num_thread","temperature"}){
+                var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var field=new TextBox {Width=120,FontSize=15,Padding=new Thickness(6),Text=set==null?"":Value(set,key)};System.Windows.Automation.AutomationProperties.SetName(field,L("wizard.hand_"+key));DockPanel.SetDock(field,Dock.Right);line.Children.Add(field);line.Children.Add(Words(L("wizard.hand_"+key),15,"#173B40"));fields[key]=field;box.Children.Add(line);
+            }
+            var row=Row();big(row,"wizard.hand_save",delegate {
+                var typed=String.Join(",",fields.Select(f=>f.Key+"="+System.Text.RegularExpressions.Regex.Replace(f.Value.Text.Replace(',','.'),@"[^0-9.\-]","")));string wrong="";bool saved=false;Dictionary<string,object> now=null;
+                work("models.py","--set \""+model+"\" --values \""+typed+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="by_hand"){saved=Value(r,"saved")=="True";wrong=Value(r,"wrong");now=Part(r,"settings");}},delegate {
+                    if(saved){var own=mine.FirstOrDefault(m=>Value(m,"name")==model);if(own!=null)own["settings"]=now;speed=null;note=L("wizard.hand_saved");}else note=wrong==""?L("wizard.not_got_set"):String.Format(L("wizard.hand_wrong"),L("wizard.hand_"+wrong));
+                });
+            });box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
+        };
         Action quick=delegate {
             title("wizard.speed","wizard.speed_help");
             var row=new WrapPanel();big(row,"wizard.speed_go",delegate {work("models.py","--speed \""+model+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="speed_end")speed=r;},delegate {});});soft(row,"wizard.speed_back",delegate {speed=null;work("models.py","--standard \""+model+"\"",delegate {},delegate {note=L("wizard.standard");});});body.Children.Add(row);
-            var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null)return;
+            var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){byHand();return;}
             var box=new StackPanel();box.Children.Add(Words(L("wizard.suits_"+Value(speed,"suits")),18,Value(speed,"suits")=="yes"?"#0B7A3B":"#A23A12",true));
             box.Children.Add(Words(String.Format(L("wizard.speed_result"),Value(before,"step"),Value(after,"step"),Value(after,"writing"),Value(after,"card")),15,"#173B40"));
-            box.Children.Add(Words(L(Value(speed,"saved")=="True"?"wizard.speed_saved":"wizard.speed_kept"),15,"#2F444C"));body.Children.Add(card(box,"#D5E2E8"));
+            box.Children.Add(Words(L(Value(speed,"saved")=="True"?"wizard.speed_saved":"wizard.speed_kept"),15,"#2F444C"));body.Children.Add(card(box,"#D5E2E8"));byHand();
         };
         // ---- 3 what it can do ----
         Action check=delegate {

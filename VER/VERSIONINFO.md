@@ -3026,4 +3026,21 @@ Files: runtime_yak.py, exam.py.
 Results on alpha.350, normal mode, qwen/qwen4-35b-a3b: drawing in practice and in the real Paint passed. Moving a file did not run to its end: the provider was silent for 95 seconds. The real file task was therefore skipped.
 
 Next action: file tasks in normal mode, table and file in quiet mode.
+Physical verification on alpha.351: see the results under Alpha.352.
+
+## Alpha.352 Local models without hidden thinking, honest speed, settings by hand
+
+Files: runtime_yak.py, models.py, exam.py.
+
+- A local model decides without hidden thinking unless its profile asks for it. Thinking took more than half of each step and once used up the whole answer.
+- The speed estimate for a local model now counts what a real step needs (12,000 tokens read, 110 written). The old estimate said 3.4 seconds where real steps took 12 to 15.
+- In the examination a local model gets twice the time. The time stays visible.
+
+Results on alpha.351, normal mode, qwen/qwen4-35b-a3b: moving a file passed in practice (48 s) and in the real Windows folder (20 s). Quiet mode: see the stage record.
+
+Next action: the six tasks again with the local model.
+
+The guide got "Set the numbers by hand" for local models (Wizard.cs, models.py --set, languages.txt): context, layers on the card, batch, threads, temperature, each checked before it is stored.
+
+Quiet mode on alpha.351: the table passed (17 s, failed before) and the settings dialog passed (53 s). Creating and moving a file failed twice: the submenu of the practice file program closes while its window is not in front. This limit stays open; normal mode does both.
 Physical verification pending.

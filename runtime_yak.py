@@ -4855,10 +4855,10 @@ def local_chat_response(port,route,body,format_key,timeout):
             raise
         detail=exc.read(8192).decode("utf-8",errors="replace")
         trace("error",{"where":"local_model_format","status":exc.code,"body":detail})
-        if not any(marker in detail.casefold() for marker in ("response_format","json mode","json_object","format","structured output")):
-            raise
         compatible=dict(body)
-        compatible.pop(format_key)
+        if "think" in body and "think" in detail.casefold():compatible.pop("think")
+        elif any(marker in detail.casefold() for marker in ("response_format","json mode","json_object","format","structured output")):compatible.pop(format_key)
+        else:raise
         return measured_result(request(port,route,compatible,timeout=timeout)[0])
 
 @measured("chat")
@@ -4892,7 +4892,8 @@ def chat(req,messages,threads=None):
             opts.update(json.loads(optimized[0]))
     if "temperature" in profile:opts["temperature"]=profile["temperature"]
     if deeper:opts["num_predict"]=max(3000,opts.get("num_predict",0))
-    thinking={"think":profile["effort"]!="none"} if "effort" in profile else {}
+    # Hidden thinking took more than half of each step on an ordinary computer, and a short decision was sometimes cut off by it. A profile can switch it on.
+    thinking={"think":profile.get("effort","none")!="none"}
     return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.

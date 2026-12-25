@@ -1752,3 +1752,14 @@ wizard.one_net|an internet model|модель из интернета
 wizard.one_local|a model on this computer|модель на этом компьютере
 wizard.net_short|It works over the internet. Each task costs a little money.|Работает через интернет. Каждая задача стоит немного денег.
 wizard.kind_small|Smaller, private and free|Поменьше, приватная и бесплатная
+wizard.hand|Set the numbers by hand|Задать числа вручную
+wizard.hand_help|Only for people who know them. An empty field means automatic. Press the button above afterwards to measure.|Только для тех, кто их знает. Пустое поле значит автоматически. Затем нажмите кнопку выше, чтобы измерить.
+wizard.hand_num_ctx|How much the model can keep in mind (tokens, 16384 fits Yak)|Сколько модель может держать в памяти (токены, для Yak подходит 16384)
+wizard.hand_num_gpu|Layers on the graphics card|Слои на видеокарте
+wizard.hand_num_batch|How much it reads at once|Сколько читается за один раз
+wizard.hand_num_thread|Processor threads|Потоки процессора
+wizard.hand_temperature|Freedom of the answers (0 to 1, 0 is the most exact)|Свобода ответов (от 0 до 1, 0 — самое точное)
+wizard.hand_save|Save these numbers|Сохранить эти числа
+wizard.hand_saved|Saved. Yak uses these numbers from now on.|Сохранено. Теперь Yak использует эти числа.
+wizard.hand_wrong|This number does not fit, nothing was changed: {0}|Это число не подходит, ничего не изменено: {0}
+wizard.not_got_set|The numbers could not be saved.|Не удалось сохранить числа.
