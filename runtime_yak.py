@@ -8146,6 +8146,39 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
     if mode==1:raise NativeActionRejected("physical_fallback_unavailable")
     click_observed_control(item,binding,req,count=2 if operation=="invoke" and shows_files(binding[0]) and item.element_info.element.CurrentControlType==50007 else 1) # ListItem
 
+class ChecklistRow:
+    """A row with a check box in a standard Windows list. The row can be marked by the list itself, which leaves its check as it is."""
+    def __init__(self,item):
+        import win32gui
+        parent=item.parent()
+        if parent is None or parent.element_info.control_type!="List":raise NativeActionRejected("pattern_unavailable")
+        self.item=item;self.list=parent.handle
+        if not self.list or "LISTBOX" not in win32gui.GetClassName(self.list).upper():raise NativeActionRejected("pattern_unavailable")
+        rows=[element_rid(x.element_info.element) for x in parent.children() if x.element_info.control_type=="CheckBox"]
+        if len(rows)!=self.ask(0x18B):raise NativeActionRejected("pattern_unavailable")
+        self.index=rows.index(element_rid(item.element_info.element))
+    def ask(self,message,wparam=0,lparam=0,handle=None):
+        import ctypes
+        send=ctypes.WinDLL("user32").SendMessageTimeoutW;answer=ctypes.c_size_t()
+        send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)];send.restype=ctypes.c_ssize_t
+        if not send(handle or self.list,message,wparam,lparam,2,1500,ctypes.byref(answer)):raise NativeExecutionError("execution_incomplete","native_dispatch")
+        return answer.value&0xFFFFFFFF
+    def marked(self):return self.ask(0x188)==self.index
+    def select(self):
+        """Mark the row and tell the program, as a press on its name does. Some lists change the check of a row that is marked; then the check is put back."""
+        import win32gui
+        if self.marked():return True
+        before=self.item.iface_toggle.CurrentToggleState
+        self.ask(0x186,self.index)
+        self.ask(0x111,win32gui.GetDlgCtrlID(self.list)&0xFFFF|1<<16,self.list,win32gui.GetParent(self.list))
+        if self.item.iface_toggle.CurrentToggleState!=before:self.item.iface_toggle.Toggle();diagnostic("checklist_check_restored")
+        return self.marked() and self.item.iface_toggle.CurrentToggleState==before
+
+def checklist_row(item):
+    try:return ChecklistRow(item)
+    except (InterruptedError,PermissionError):raise
+    except Exception:check_cancellation();return None
+
 def control_capabilities(item,role):
     # Query the actual UIA patterns. A role alone is not evidence of support.
     from pywinauto.uia_defines import NoPatternInterfaceError
@@ -8162,6 +8195,9 @@ def control_capabilities(item,role):
         except NoPatternInterfaceError:pass
         except Exception:unknown.append(op)
     if role=="TabItem" and "select" in supported:supported.append("close")
+    if role=="CheckBox":
+        supported=[x for x in supported if x!="select"];unknown=[x for x in unknown if x!="select"]
+        if checklist_row(item):supported.append("select")
     if role in ("Edit","Document"):
         try:
             import __main__ as host
@@ -12534,7 +12570,7 @@ def ui_action(key,a,req):
             supported,unknown=control_capabilities(item,row["role"])
             # The control action dispatcher also constrains operations by role.
             # Physical fallback is available for the role's advertised actions.
-            candidates=set(row["actions"])
+            candidates=set(row["actions"])|({"select"} if row["role"]=="CheckBox" and "select" in supported else set())
             row["actions"]=[op for op in supported if op in candidates]
             row["unknown_actions"]=sorted(candidates-set(row["actions"])-({"invoke"} if row["role"]=="ListItem" and "select" in row["actions"] else set()))
             if row["role"]=="ComboBox":row["_choices"]=list_choices(item)
@@ -12672,6 +12708,10 @@ def ui_action(key,a,req):
         # Many menus only know a press. Opening such an entry is pressing it, with the same care as every press.
         try:item.iface_expand_collapse
         except Exception:op="invoke";diagnostic("menu_opened_by_press")
+    if op=="select" and role=="CheckBox" and (marked:=checklist_row(item)) is not None:
+        if native_invocation("accessibility",marked.select):
+            return dict(verified=True,selected=True,chosen=str(row["label"])[:120],note="This row is now the marked one of its list and its check is unchanged. What the window sets for the marked row now applies to it.")
+        return dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
     if op=="select" and (role=="ListItem" and row["value"] is True or op not in (row.get("actions") or [])) and (entry:=list_entry(item,row)) is not None:
         # The entry is marked already, or the name inside it was meant. Marking an entry twice changes nothing.
         native_invocation("accessibility",entry.iface_selection_item.Select)
@@ -14602,6 +14642,7 @@ def contract_feedback(exc,contract=None):
         missing=list(exc.missing),unexpected=[k for k in exc.unexpected if k in contract_field_names()],
         unexpected_count=len(exc.unexpected),field=exc.field,
         required=schema.get("required",[]),properties=fields,
+        **({"hint":"This operation needs a place: whole numbers x and y, in pixels of the last picture of this window with coordinate_space vision_image. If the thing has a name, do not give a place: call control_action with its ref or its exact name as ref and operation invoke. For a menu command name the menu as ref and the command in then."} if item.get("name")=="yak.surface_input" and {"x","y"}&set(exc.missing) else {}),
         contract=contract or 'Return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types. Use the original goal and prior observations.'),
         ensure_ascii=True)
 

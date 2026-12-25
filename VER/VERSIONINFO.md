@@ -3336,4 +3336,13 @@ A press on a named control hands the recorded approval to the last check before 
 A message window that was closed on the way and is proven gone no longer has to be named by the model for the task to end.
 Results on alpha.378, one full examination without changes in between: normal mode 51 of 59 tasks, quiet mode 39 of 45. Writing a text file in quiet mode passed 5 of 5. The settings and memory windows opened correctly 10 of 10 times after fresh starts; the white window did not come back and its cause is not known.
 Known limits: quiet mode sends no mouse or keyboard input, so a right click, a shortcut and painted colour squares without a control stay out of reach there.
+Physical verification on alpha.379: see the results under Alpha.380.
+
+## Alpha.380 Mark rows of a checklist and explain a missing place
+
+A row with a check box in a standard Windows list can be marked with operation select. The list itself marks the row, and its check stays as it is. Until now such a row could only be checked or unchecked, so a setting for the marked row went to the wrong one in quiet mode.
+A mouse action without a place gets a plain explanation of what is missing and one more correction before the task stops.
+A window that stays open because nobody asked to close it no longer counts as a failure of the task. A reading of the file that was proven to be saved counts as proof.
+Results on alpha.379: of the eight tasks that failed in normal mode on alpha.378, four passed (message in front, web form, table, moving a file); the text file, the game, the maze and the cheapest item did not. Presses on named controls were no longer refused.
+In quiet mode of five tasks three passed (text file, ssh, gauge); the layer opacity and the shortcut did not.
 Physical verification pending.

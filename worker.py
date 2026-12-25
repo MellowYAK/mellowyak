@@ -2948,6 +2948,12 @@ def expand_closure_citation(checks,observations,evidence,last_action):
     if not named or not closure_evidence_valid(checks,observations,expanded):return None
     return expanded,dict(observation=latest["id"],typed_proof="window_absence")
 
+def closing_declined(observations):
+    """The last step was only Yak's own notice that a window stays open because nobody asked to close it. Nothing was sent, so nothing failed; what came before still counts."""
+    if len(observations)<2 or not observations[-1]["failed"] or observations[-2]["failed"]:return False
+    try:return json.loads(observations[-1]["result"]).get("status")=="other_window_not_asked"
+    except (ValueError,TypeError,AttributeError):return False
+
 def with_proven_closures(checks,observations,evidence,last_action):
     """A window that was closed on the way, such as a message in front, and is proven gone needs no mention by the model once the work went on after it."""
     if not checks or not evidence or int(last_action or 0)<=max(check["action"] for check in checks.values()):return evidence
@@ -3455,7 +3461,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             continue
         except rt.ActionContractError as exc:
             record_host_delivery()
-            if attempt:raise
+            if attempt>1:raise
             rt.contract_diagnostic(exc)
             native_meta.clear()
             instruction=("The proposed action was rejected before dispatch. No external effect occurred from this proposal. "
@@ -4391,6 +4397,7 @@ def run_tools(req,choice):
                     verification=None
                     pending_saved=False
                     break
+                if failed and closing_declined(observations):failed=False
                 if complete:
                     expanded=expand_closure_citation(closure_checks,observations,choice["evidence"],req.get("_desktop_last_action"))
                     if expanded:
@@ -5566,7 +5573,7 @@ def run_tools(req,choice):
             if not failed and name in ("yak.control_action","yak.surface_input") and req.get("_typed_document") is not True:
                 saved=rt.saved_file_proof(req)
                 if saved:
-                    req["_typed_document"]=None
+                    req["_typed_document"]=None;req["_saved_document_path"]=str(Path(saved["saved_file"]).resolve())
                     try:obs["result"]=json.dumps(dict(json.loads(obs["result"]),**saved),ensure_ascii=False)
                     except (ValueError,TypeError):obs["result"]=json.dumps(saved,ensure_ascii=False)
             if req.get("_typed_document") is True:req["_typed_document"]=index+1;req["_typed_window"]=acted
