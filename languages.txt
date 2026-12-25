@@ -1847,3 +1847,9 @@ command.unknown|'{0}' is not recognized as an internal or external command, oper
 studio.bits_16|16-bit|16 бит
 studio.bits_24|24-bit|24 бита
 studio.bits_32|32-bit float|32 бита, с плавающей точкой
+clicks.menu_wait|Wait for a menu to open: {0} ms|Ожидание открытия меню: {0} мс
+clicks.menu_wait_help|Raise it when Yak misses entries of slow menus.|Увеличьте, если Yak не успевает увидеть пункты медленных меню.
+clicks.effect|Wait for the result of an action: {0} ms|Ожидание результата действия: {0} мс
+clicks.effect_help|Raise it when Yak says that nothing happened although the program was only slow.|Увеличьте, если Yak говорит, что ничего не произошло, хотя программа просто работала медленно.
+setting.menu|Wait for a menu, ms|Ожидание меню, мс
+setting.effect|Wait for a result, ms|Ожидание результата, мс

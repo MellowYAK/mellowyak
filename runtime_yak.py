@@ -8568,7 +8568,7 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
         return [x for x in found if x]
     known=set();now={};pressed=[label];press(item,False);reason=None;listed=[];current=item
     for position,name in enumerate(names):
-        until=time.monotonic()+1.5;match=None
+        until=time.monotonic()+click_settings()["menu"]/1000;match=None
         while True:
             check_cancellation();now=entries(current);listed=[x for x in now if x not in known];match=next((x for t,x in now.items() if t in listed and plain(t)==plain(name)),None)
             if match is not None or time.monotonic()>=until:break
@@ -8590,7 +8590,7 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
     out=dict(dispatched=True,verified=False,requires_inspection=True,pressed_in_order=pressed)
     if reason is None:
         # The last name may itself open a further menu. Then its entries are the answer, and nothing was carried out yet.
-        until=time.monotonic()+1.2;texts=opened=();writing=set()
+        until=time.monotonic()+click_settings()["menu"]*.0008;texts=opened=();writing=set()
         while time.monotonic()<until and win32gui.IsWindow(hwnd):
             check_cancellation();now=entries(current);listed=[x for x in now if x not in known]
             opened=[t for t in (win32gui.GetWindowText(w).strip()[:120] for w in program_windows(hwnd)-before) if t]
@@ -9289,8 +9289,8 @@ def checked_input_surface(a,req):
                 until=max(until,time.monotonic()+1.2) # A preview needs a moment to go away.
             time.sleep(.15)
 
-CLICK_DEFAULTS=dict(hold=50,gap=50,settle=0,speed=100)
-CLICK_LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300))
+CLICK_DEFAULTS=dict(hold=50,gap=50,settle=0,speed=100,menu=1500,effect=700)
+CLICK_LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300),menu=(500,6000),effect=(300,5000))
 _click_settings=(None,CLICK_DEFAULTS)
 
 def click_settings():
@@ -12263,7 +12263,7 @@ def physical_fallback_observation(fallback,req,args,before_state):
                 "dispatched_unverified",
                 window_state=post,state_before=before_state,state_after=after_state)
     if post.get("exists") is False:
-        result.update(status="window_destroyed",changed=True)
+        result.update(status="target_disappeared",target_destroyed=True,hwnd=binding[0],changed=True)
         record_disappeared_window(binding,req,host,__import__("win32gui"))
     if post.get("exists") is False or (after_state and before_state and after_state!=before_state):
         result["changed"]=True
@@ -17805,7 +17805,7 @@ def choose_in_closed_menu(hwnd,label,wanted,req):
     before=program_windows(hwnd);menus=standard_menu_texts(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or [])
     done[key]="done"
     native_invocation("accessibility",win32gui.PostMessage,hwnd,0x111,fits[0]["command"],0)
-    until=time.monotonic()+1.5;opened=set()
+    until=time.monotonic()+click_settings()["menu"]/1000;opened=set()
     while time.monotonic()<until and win32gui.IsWindow(hwnd):
         check_cancellation();opened=program_windows(hwnd)-before
         if opened:break
@@ -17983,7 +17983,7 @@ def with_visible_effect(watch,req,result):
     except (ValueError,AttributeError):proven=False
     if proven:req.setdefault("_no_effect",{}).clear();return result
     try:
-        until=time.monotonic()+.7
+        until=time.monotonic()+click_settings()["effect"]/1000
         while True:
             check_cancellation()
             changed=not win32gui.IsWindow(watch["handle"])

@@ -3352,4 +3352,13 @@ Physical verification on alpha.380: see the results under Alpha.381.
 Yak recognizes a program that stopped responding. Windows itself reports this, so Yak waits a moment for the program to recover and then says plainly that it is stuck, instead of waiting for it in silence. Ending such a program stays the person's decision.
 Results on alpha.380: the layer opacity passed in quiet and in normal mode, and the text file passed in both. The game, the maze and the cheapest item still failed; in these the model chose a wrong step or ran out of time.
 Real programs on alpha.380: the calculator, a web page, a note, moving a file and a command passed. Both Paint tasks failed because Paint stopped responding when its colour window opened. The ssh task did not run, because the command window of the task before it was still open.
+Physical verification on alpha.381: see the results under Alpha.382.
+
+## Alpha.382 Waits as settings, a safe check at the end of tuning
+
+When a request is to close one window and Yak answers the question of that window, Yak now sees that the window ended a moment later and says that it is closed, instead of saying that it could not go on.
+The examination waits longer for the first answer of the ssh program and leaves out one that does not answer.
+Real programs on alpha.381: Paint drew the red line and was closed without saving. The closing itself worked, but the answer was wrong; this version corrects the answer.
+Two more settings can be changed without changing the program: how long Yak waits for a menu to open and how long it waits for the result of an action. They are in the calibration window for everything and in the studio for one model. The defaults keep the earlier behaviour. The tuning tries them, and a longer press, when an action seemed to have no effect.
+The tuning keeps time and money back for measuring what it found once more. Before, the time could run out during that check, and a real improvement was not stored.
 Physical verification pending.

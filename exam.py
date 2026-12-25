@@ -240,7 +240,8 @@ def ssh_versions():
     for place in dict.fromkeys([str(Path(os.environ["SystemRoot"])/"System32"/"OpenSSH")]+[p.strip('" ') for p in os.environ.get("PATH","").split(os.pathsep) if p.strip('" ')]):
         path=Path(place)/"ssh.exe"
         if not path.is_file():continue
-        out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=10,creationflags=0x08000000)
+        try:out=subprocess.run([str(path),"-V"],capture_output=True,text=True,timeout=25,creationflags=0x08000000)
+        except subprocess.TimeoutExpired:continue
         found=re.search(r"_(\d+\.\d+)",out.stderr+out.stdout)
         if found:versions.add(found[1])
     return versions
@@ -375,7 +376,7 @@ TASKS=[
 # The practice task on the left is only worth something when the real one on the right passes too.
 REAL=dict(keys="real_calc",paint_color="real_paint",unsaved="real_close",second="real_web",file_note="real_note",file_move="real_move",command="real_command",connect="real_ssh")
 
-LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300))
+LIMITS=dict(hold=(10,300),gap=(20,250),settle=(0,500),speed=(30,300),menu=(500,6000),effect=(300,5000))
 def change_settings(text):
     """hold=50,speed=150: the press settings that Yak reads before each press. The calibration program has to be closed, because it keeps its own copy."""
     path=HOME/"click-settings.json"
@@ -496,7 +497,7 @@ def run(yak,task,limit,texts,earlier):
     if task.name=="real_calc":close_calculators()
     if own("clicks.title"):P.surprise(False)
     presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
-    return dict(score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","model_latency","control_outside_window") for e in events),
+    return dict(missed=sum(e["event"]=="no_visible_effect" for e in events),score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","model_latency","control_outside_window") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
 

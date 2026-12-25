@@ -5642,6 +5642,18 @@ def run_tools(req,choice):
             if isinstance(evidence,dict):
                 obs["recovery_evidence"]=evidence
                 obs["verification"]=evidence.get("outcome","ambiguous")
+        if name in ("yak.control_action","yak.surface_input") and not failed and req.get("_requested_close") and receipt.get("target_destroyed") is not True:
+            # The window that was to be closed often ends a moment after its question was answered.
+            import win32gui
+            shown=((req.get("_observed_windows") or {}).get(call["arguments"].get("target")) or {}).get("binding")
+            if shown and shown[0]==req["_requested_close"]:
+                until=time.monotonic()+1.2
+                while win32gui.IsWindow(shown[0]) and time.monotonic()<until:rt.check_cancellation();time.sleep(.05)
+                if not win32gui.IsWindow(shown[0]):
+                    req.setdefault("_closed_window_bindings",{})[shown[0]]=shown;req.pop("_pending_effect_verification",None)
+                    receipt=req.setdefault("_native_receipt",receipt) or receipt
+                    receipt.update(status="target_disappeared",target_destroyed=True,requires_inspection=True,hwnd=shown[0]);req["_native_receipt"]=receipt
+                    rt.diagnostic("requested_window_closed_after_input")
         if name in ("yak.control_action","yak.surface_input","yak.desktop_click") and not failed and receipt.get("target_destroyed") is True:
             binding=(req.get("_closed_window_bindings") or {}).get(receipt.get("hwnd"))
             if binding:

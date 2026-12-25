@@ -87,8 +87,8 @@ sealed partial class Calibration {
     }
     public sealed class Event {public string kind {get;set;} public string text {get;set;}}
     public sealed class ClickSettings {
-        public int hold {get;set;} public int gap {get;set;} public int settle {get;set;} public int speed {get;set;} public bool ring {get;set;}
-        public ClickSettings(){hold=50;gap=50;settle=0;speed=100;ring=true;}
+        public int hold {get;set;} public int gap {get;set;} public int settle {get;set;} public int speed {get;set;} public int menu {get;set;} public int effect {get;set;} public bool ring {get;set;}
+        public ClickSettings(){hold=50;gap=50;settle=0;speed=100;menu=1500;effect=700;ring=true;}
     }
     public sealed class ClickReply {public string status {get;set;}}
     sealed class ClickStep {public Func<FrameworkElement> Place;public string Operation;}
@@ -207,6 +207,8 @@ sealed partial class Calibration {
         slider("clicks.gap","clicks.gap_help",20,250,5,delegate {return clickSettings.gap;},delegate(int v){clickSettings.gap=v;});
         slider("clicks.settle","clicks.settle_help",0,500,10,delegate {return clickSettings.settle;},delegate(int v){clickSettings.settle=v;});
         slider("clicks.speed","clicks.speed_help",30,300,10,delegate {return clickSettings.speed;},delegate(int v){clickSettings.speed=v;});
+        slider("clicks.menu_wait","clicks.menu_wait_help",500,6000,100,delegate {return clickSettings.menu;},delegate(int v){clickSettings.menu=v;});
+        slider("clicks.effect","clicks.effect_help",300,5000,100,delegate {return clickSettings.effect;},delegate(int v){clickSettings.effect=v;});
         var ring=Option("clicks.ring");ring.Click+=delegate {clickSettings.ring=ring.IsChecked==true;SaveClickSettings();};side.Children.Add(ring);loadSettings.Add(delegate {ring.IsChecked=clickSettings.ring;});
         Action fill=delegate {filling=true;foreach(var load in loadSettings)load();filling=false;};fill();
 
@@ -272,7 +274,7 @@ sealed partial class Calibration {
         });});
         best=Add(actions,L("clicks.find"),async delegate {await guarded(async delegate {
             // The shortest press that every target notices in all rounds. Longer presses can mean something else in some programs.
-            var old=new ClickSettings {hold=clickSettings.hold,gap=clickSettings.gap,settle=clickSettings.settle,speed=clickSettings.speed,ring=clickSettings.ring};
+            var old=new ClickSettings {hold=clickSettings.hold,gap=clickSettings.gap,settle=clickSettings.settle,speed=clickSettings.speed,menu=clickSettings.menu,effect=clickSettings.effect,ring=clickSettings.ring};
             int found=0;bool kept=false,broken=false;
             Func<int,int,string,Task<bool>> clean=async delegate(int hold,int rounds,string words){
                 for(int round=0;round<rounds;round++)foreach(var t in targets){
@@ -563,7 +565,7 @@ sealed partial class Calibration {
         });};
         profile("studio2.use","--enable");profile("studio2.leave","--disable");profile("studio2.forget","--remove");
         var key2=new ComboBox {Width=150,Margin=new Thickness(12,0,4,4)};var value2=new ComboBox {Width=150,Margin=new Thickness(0,0,4,4)};System.Windows.Automation.AutomationProperties.SetName(key2,L("studio2.setting"));System.Windows.Automation.AutomationProperties.SetName(value2,L("studio2.value"));
-        var options=new Dictionary<string,string[]>{{"picture",new[]{"tiny","small","normal","large"}},{"quality",new[]{"low","normal","high"}},{"detail",new[]{"short","normal","long"}},{"style",new[]{"plain","controls","check","brief"}},{"speed",new[]{"60","100","140","180","250"}},{"settle",new[]{"0","60","120","250"}},{"hold",new[]{"30","50","80","120"}},{"gap",new[]{"30","50","90","140"}}};
+        var options=new Dictionary<string,string[]>{{"picture",new[]{"tiny","small","normal","large"}},{"quality",new[]{"low","normal","high"}},{"detail",new[]{"short","normal","long"}},{"style",new[]{"plain","controls","check","brief"}},{"speed",new[]{"60","100","140","180","250"}},{"settle",new[]{"0","60","120","250"}},{"hold",new[]{"30","50","80","120"}},{"gap",new[]{"30","50","90","140"}},{"menu",new[]{"1000","1500","3000","5000"}},{"effect",new[]{"500","700","1500","3000"}}};
         foreach(var k in options.Keys)key2.Items.Add(new ComboBoxItem {Content=SettingName(k),Tag=k});
         key2.SelectionChanged+=delegate {value2.Items.Clear();var k=(string)((ComboBoxItem)key2.SelectedItem).Tag;foreach(var v in options[k])value2.Items.Add(new ComboBoxItem {Content=SettingValue(k,v),Tag=v});value2.SelectedIndex=0;};key2.SelectedIndex=0;
         low.Children.Add(key2);low.Children.Add(value2);

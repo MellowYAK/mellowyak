@@ -163,8 +163,10 @@ class Studio:
         if failed:plan=[("picture","large"),("style","check"),("style","controls"),("detail","long"),("settle",60),*plan]
         if share.get("refused",0)>=10:plan.insert(0,("style","controls"))
         if share.get("looked_again",0)>=15:plan.insert(0,("style","brief"))
+        # Actions that seemed to do nothing: the program may only be slower than Yak expected.
+        if any(r.get("missed") for r in first.rows):plan=[("effect",1500),("menu",3000),("hold",100),*plan]
         plan+=helpers(self.model)
-        standard=dict(picture="normal",quality="normal",detail="normal",style="plain",speed=100,settle=0);seen=set();out=[]
+        standard=dict(picture="normal",quality="normal",detail="normal",style="plain",speed=100,settle=0,hold=50,gap=50,menu=1500,effect=700);seen=set();out=[]
         for key,value in plan:
             if (key,value) in seen or start.get(key,standard.get(key))==value:continue
             seen.add((key,value));out.append((key,value))
@@ -178,6 +180,8 @@ class Studio:
         plan=self.candidates(start,first)
         for number,(key,value) in enumerate(plan,1):
             if self.over():break
+            # What was found is stored only after both were measured again. Time and money for that are kept back.
+            if now!=start and (self.until-time.time()<first.seconds*3.5 or self.budget-self.spent<first.cost*3.5):break
             if key=="style" and now.get("style",start.get("style"))!=start.get("style"):continue # A way of working that already helped stays.
             values=dict(now);values[key]=value;say(event="tune_try",setting=key,value=str(value),number=number,all=len(plan))
             result=self.round(tasks,values,best);why=better(result,best);tried.append(dict(setting=key,value=value,better=why,**result.total()))
@@ -186,14 +190,15 @@ class Studio:
             if why:
                 now,best=values,result
                 if (key,value)==("picture","small"):plan.append(("picture","tiny")) # Smaller still, as long as everything is recognized.
-        saved=False;why="";again=old=None
+        saved=confirmed=False;why="";again=old=None
         if now!=start and not self.over():
             # Luck does not repeat. Both are measured once more, the old settings last, so that whatever was learned meanwhile helps them.
             say(event="tune_confirm");again=self.round(tasks,now);old=self.round(tasks,start)
-            if len(again.rows)==len(tasks)==len(old.rows):
+            confirmed=len(again.rows)==len(tasks)==len(old.rows)
+            if confirmed:
                 why=better(best.add(again),first.add(old),.9);saved=bool(why) and bool(better(again,old,.97))
         before=first.add(old) if old else first;after=best.add(again) if again else best
-        result=dict(time=time.strftime("%Y-%m-%d %H:%M"),model=self.model,suite=exam.SUITE,tasks=tasks,settings=now if saved else start,found=now,before=before.total(),after=after.total(),better=why,saved=saved,tried=tried,cost=round(self.spent,4),ended=self.over() or "done")
+        result=dict(time=time.strftime("%Y-%m-%d %H:%M"),model=self.model,suite=exam.SUITE,tasks=tasks,settings=now if saved else start,found=now,before=before.total(),after=after.total(),better=why,saved=saved,confirmed=confirmed,tried=tried,cost=round(self.spent,4),ended=self.over() or "done")
         if saved:
             rows=profiles();rows[self.model]=dict(settings({**now}),enabled=True,source="tuned",time=result["time"],before=result["before"],after=result["after"],better=why,suite=exam.SUITE);store(rows)
         try:
