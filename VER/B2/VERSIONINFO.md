@@ -2158,5 +2158,7 @@ Files: Companion.cs, runtime_yak.py, languages.txt.
 
 Results on alpha.363: moving a file into a new folder in quiet mode passed (55 s, no mistakes). An independent look at the pictures: chat 8 of 10, settings 6 of 10 before this change.
 
+Results on alpha.364: in the real window an example started with one press, and a setting changed before closing with X was kept. In quiet mode moving a file passed (41 s). Creating a text file made the right file, but Yak ended without being sure of it (81 s); on alpha.362 the same task passed. That ending is still open.
+
 Next action: pictures of the new pages.
 Physical verification pending.
