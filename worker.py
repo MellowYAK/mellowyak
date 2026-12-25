@@ -4556,7 +4556,7 @@ def run_tools(req,choice):
                 if complete and req.pop("_typed_document",None) and quote_ok:
                     # Asked once: a text that was only typed is easily reported as a finished file.
                     quote_ok=False;req["_repair_verification"]=req.get("_repair_verification",0)-1
-                    req["_assessment_missing"]="The last action typed text into a document window, and nothing was saved after it. If the request is about a file, a document or a note that is to be kept, save it now with the program's own save command and look at the result. If the request needs no saving, give the same final answer again."
+                    req["_assessment_missing"]="Text was typed into a document window, and nothing was saved in that window after it. If the request is about a file, a document or a note that is to be kept, save it now with the program's own save command and look at the result. If the request needs no saving, give the same final answer again."
                     rt.diagnostic("unsaved_text_asked")
                 if complete and (blocking_failure or unmet or req.get("_verify_next") or not valid_evidence or not quote_ok or host_claim_blocked or name in {"yak.tool_search","yak.tool_describe","yak.tools_enable","yak.skill_catalog"}):
                     reasons=[]
@@ -5177,6 +5177,8 @@ def run_tools(req,choice):
                         if exc.category=="menu_command_already_done" else
                         "No field for a name is open here. Select this entry with operation select. Then call control_action on the menu that holds the rename command of this program, such as Edit, operation invoke, with then naming that command and text holding the whole new name: it is written and confirmed in one go."
                         if exc.category=="rename_command_first" else
+                        "Nothing was saved. This tool only writes a new .txt file into documents or desktop. Text in a file that a program has open is saved with that program's own command: call control_action on the menu of the same window that holds Save, such as File, operation invoke, with then naming that command. Do not make up a folder."
+                        if exc.category=="save_destination" else
                         "Nothing was closed now. The window that the person named is already closed. What is still open is another window of the same program with a different name, and the person did not ask to close it. Finish now and say that the named window is closed. Only if the person's own words also cover the other window, make the same call again."
                         if exc.category=="other_window_not_asked" else
                         "In this same state the same input only opened a message of the program, so it was not sent again. It does something else than intended. Choose a different way, for example find the control by its name with control_list and use control_action."
@@ -5194,7 +5196,7 @@ def run_tools(req,choice):
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first"):
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)
@@ -5529,7 +5531,10 @@ def run_tools(req,choice):
             for surface in req.get("_surface_observations",{}).values():
                 surface.pop("delivered_frame",None)
             req["_desktop_last_action"]=index+1
-            req["_typed_document"]=index+1 if req.get("_typed_document") is True else None
+            # A text that was typed and not saved stays open while other windows are used. Only an action in its own window can have saved it.
+            acted=(req.get("_native_receipt") or {}).get("hwnd")
+            if req.get("_typed_document") is True:req["_typed_document"]=index+1;req["_typed_window"]=acted
+            elif not (req.get("_typed_document") and acted and req.get("_typed_window") and acted!=req["_typed_window"]):req["_typed_document"]=None
             req["_visual_action_hwnd"]=(req.get("_native_receipt") or {}).get("hwnd")
             frame_record=req.get("_surface_observations",{}).get(call["arguments"].get("frame"))
             req["_visual_action_context"]=frame_record if frame_record else None

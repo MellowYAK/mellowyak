@@ -3291,4 +3291,11 @@ Physical verification on alpha.372: see the results under Alpha.373.
 When the request names a program that is open, Yak no longer searches whole drives for what that program shows. It is told so once and can still insist.
 A new entry that got the usual name is renamed before anything is written into it.
 Results on alpha.372 in quiet mode: command passed in 21 seconds with 7 steps and no refused step (36 seconds and 6 refused before). The text file failed at the time limit, because whole drives were searched. Yak Studio took the front within a second.
+Physical verification on alpha.373: see the results under Alpha.374.
+
+## Alpha.374 Typed text is saved before the report
+
+Text that was typed into a document and not saved is no longer forgotten when Yak goes on in another window. Before, a finished file could be reported although its text was never saved.
+Every way of writing into a document now reminds of saving, and a wrong place for "save as" names the program's own save command.
+Results on alpha.373 in quiet mode: the text file failed twice, once with an invented folder, once because the text was not saved. No drive was searched any more.
 Physical verification pending.

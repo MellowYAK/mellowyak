@@ -8779,6 +8779,7 @@ def set_fields(req,binding,refs,values):
     if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
     if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
+    if req.get("_typed_document") is True and not missed:result["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now, in this same window, with the program's own save command and look that it was saved, before anything else. A message or a form needs no saving."
     if typed:result.update(typed_text_in=typed,typed_note="This box takes free text. If it takes effect only with Enter, such as an address or a search, send Enter now: "+
                            ("operation invoke on the same ref." if quiet_mode(req) else "surface_input keys enter while the box has the focus."))
     if missed:result.update(not_set=missed,instruction="Set only the fields in not_set, after looking at them again. The others hold their values.")
@@ -8988,7 +8989,7 @@ def save_as_plan(a,req):
         folder=a.get("folder","").casefold()
         name=a.get("filename","")
         if folder not in folders or not re.fullmatch(r"[\w .-]{1,120}\.txt",name,re.I) or name.startswith("."):
-            raise ValueError("Destination")
+            raise NativeActionRejected("save_destination")
         root=Path(shell.SHGetFolderPath(0,folders[folder],None,0)).resolve()
         destination=root/name
     if not root.is_dir() or destination.exists() or destination.is_symlink():
