@@ -1678,13 +1678,13 @@ wizard.nothing|Nothing was found.|Ничего не найдено.
 wizard.download|Download|Скачать
 wizard.got|The model was downloaded. Choose it now.|Модель скачана. Теперь выберите её.
 wizard.not_got|The download did not finish. It continues from here when you press Download again.|Скачивание не закончено. Нажмите «Скачать» ещё раз, и оно продолжится.
-wizard.net_help|Quick and strong, but each task costs a little money. Write the name as OpenRouter shows it.|Быстрые и сильные, но каждая задача стоит немного денег. Напишите имя, как его показывает OpenRouter.
+wizard.net_help|Quicker and more capable. Each task costs a little money, and what you say and pictures of the window in use go to the provider.|Быстрее и способнее. Каждая задача стоит немного денег, а ваши слова и снимки используемого окна отправляются поставщику.
 wizard.not_used|The model could not be chosen. Check the name and try again.|Не удалось выбрать модель. Проверьте имя и попробуйте снова.
 wizard.speed|Make it quick on this computer|Ускорить на этом компьютере
 wizard.speed_help|Yak tries several ways to run the model here and keeps the quickest one that still answers correctly. It takes up to 15 minutes.|Yak пробует разные способы запуска и оставляет самый быстрый с верными ответами. Это займёт до 15 минут.
 wizard.speed_go|Find the quickest settings|Найти самые быстрые настройки
-wizard.speed_back|Standard settings|Стандартные настройки
-wizard.standard|The standard settings are in use again.|Снова используются стандартные настройки.
+wizard.speed_back|Go back to normal settings|Вернуть обычные настройки
+wizard.standard|The normal settings are in use again.|Снова используются обычные настройки.
 wizard.suits_yes|Quick enough for daily work.|Достаточно быстро для ежедневной работы.
 wizard.suits_slow|It works, but you will wait at every step.|Работает, но на каждом шаге придётся ждать.
 wizard.suits_no|Too slow for daily work here. Choose a smaller model.|Слишком медленно для этого компьютера. Выберите модель поменьше.
@@ -1741,7 +1741,7 @@ wizard.reads_normal|It reads text of normal size on the screen.|Она чита�
 wizard.reads_large|It reads only large text on the screen.|Она читает только крупный текст на экране.
 wizard.decides|It thinks about {0} s before each step.|Перед каждым шагом думает около {0} с.
 wizard.score|Compared with a person who does everything right: {0} of 100.|По сравнению с человеком, который делает всё верно: {0} из 100.
-wizard.stop_help|To stop, press Ctrl + Alt + End, or the Stop button in the dark bar at the bottom.|Чтобы остановить, нажмите Ctrl + Alt + End или кнопку «Стоп» в тёмной полосе внизу.
+wizard.stop_help|To stop, press the Stop button in the dark bar that appears at the bottom while Yak works, or Ctrl + Alt + End.|Чтобы остановить, нажмите «Стоп» в тёмной полосе, которая появляется внизу во время работы, или Ctrl + Alt + End.
 wizard.free|This is free.|Это бесплатно.
 wizard.check_cost|With an internet model the check usually costs a few cents.|С моделью из интернета проверка обычно стоит несколько центов.
 wizard.improve_cost|This uses your paid internet model. Yak starts nothing new after this amount. The last attempt may cost slightly more.|Используется ваша платная модель из интернета. После этой суммы Yak не начинает ничего нового. Последняя попытка может стоить чуть больше.
@@ -1753,7 +1753,7 @@ wizard.one_local|a model on this computer|модель на этом компь�
 wizard.net_short|It works over the internet. Each task costs a little money.|Работает через интернет. Каждая задача стоит немного денег.
 wizard.kind_small|Smaller, private and free|Поменьше, приватная и бесплатная
 wizard.hand|Set the numbers by hand|Задать числа вручную
-wizard.hand_help|Only for people who know them. An empty field means automatic. Press the button above afterwards to measure.|Только для тех, кто их знает. Пустое поле значит автоматически. Затем нажмите кнопку выше, чтобы измерить.
+wizard.hand_help|Only for people who know them. An empty field means automatic. "Find the quickest settings" may replace them with quicker ones.|Только для тех, кто их знает. Пустое поле значит автоматически. «Найти самые быстрые настройки» может заменить их более быстрыми.
 wizard.hand_num_ctx|How much the model can keep in mind (tokens, 16384 fits Yak)|Сколько модель может держать в памяти (токены, для Yak подходит 16384)
 wizard.hand_num_gpu|Layers on the graphics card|Слои на видеокарте
 wizard.hand_num_batch|How much it reads at once|Сколько читается за один раз
@@ -1765,3 +1765,11 @@ wizard.hand_wrong|This number does not fit, nothing was changed: {0}|Это чи
 wizard.not_got_set|The numbers could not be saved.|Не удалось сохранить числа.
 wizard.kind_weak|Private and free, but it failed most tasks here|Приватная и бесплатная, но не справилась с большинством задач
 wizard.did|did {0} of {1} tasks|выполнено задач: {0} из {1}
+wizard.now_weak|It did only {0} of {1} practice tasks. Expect mistakes, or choose another one.|Выполнено только {0} из {1} учебных задач. Возможны ошибки, или выберите другую.
+wizard.tried|Did {0} of {1} practice tasks when we tried it, about {2} cents a task|При нашей проверке выполнено задач: {0} из {1}, около {2} цента за задачу
+wizard.net_other|Or write the exact name of another model from openrouter.ai:|Или напишите точное имя другой модели с openrouter.ai:
+wizard.speed_is_standard|Now in use: the normal settings.|Сейчас используются обычные настройки.
+wizard.speed_is_own|Now in use: settings chosen for this computer.|Сейчас используются настройки, подобранные для этого компьютера.
+wizard.improve_help_free|Yak practises with this model to make fewer mistakes and work faster. It keeps a change only when the same tasks went better twice. It takes at most 45 minutes, and you can skip this step.|Yak тренируется с этой моделью, чтобы ошибаться реже и работать быстрее. Изменение остаётся, только если те же задачи дважды прошли лучше. Не дольше 45 минут, этот шаг можно пропустить.
+wizard.partly_checked|You can start now. Yak has not checked this model fully yet.|Можно начинать. Yak ещё не полностью проверил эту модель.
+wizard.skip|Skip this step|Пропустить этот шаг

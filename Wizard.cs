@@ -8,7 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 // One way for a new model from the first choice to daily work: choose it, make it quick on this computer, see what it can do, improve the way Yak works with it, use it.
 sealed partial class Calibration {
-    TabControl pages;Border strip;UIElement stripInside;Action<bool> stopKey;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;
+    TabControl pages;Border strip;UIElement stripInside;Action<bool> stopKey;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;Action redraw;
     static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get"};
     static TextBlock Words(string text,double size,string color,bool strong=false){return new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,Margin=new Thickness(0,3,0,5)};}
     // Shown under every page while something long runs, because the check itself moves to the practice page.
@@ -17,7 +17,7 @@ sealed partial class Calibration {
         var inside=new DockPanel();var right=Row();stripStop=Add(right,L("ui.stop"),StopNow);stripStop.Background=Ink("#A23A12");stripStop.Padding=new Thickness(22,8,22,8);DockPanel.SetDock(right,Dock.Right);inside.Children.Add(right);inside.Children.Add(stripText);
         stripInside=inside;strip=new Border {Background=Ink("#173B40"),Padding=new Thickness(20,9,12,9),Visibility=Visibility.Collapsed};DockPanel.SetDock(strip,Dock.Bottom);
         var top=new DockPanel {Margin=new Thickness(22,10,22,0)};var corner=Row();DockPanel.SetDock(corner,Dock.Right);top.Children.Add(corner);DockPanel.SetDock(top,Dock.Top);
-        toolsButton=Add(corner,L("wizard.advanced"),delegate {Simple(!simple);});toolsButton.Background=Ink("#DCEBF0");toolsButton.Foreground=Ink("#173B40");toolsButton.Padding=new Thickness(14,7,14,7);System.Windows.Automation.AutomationProperties.SetAutomationId(toolsButton,"AdvancedTools");
+        toolsButton=Add(corner,L("wizard.advanced"),delegate {Simple(!simple);if(redraw!=null)redraw();});toolsButton.Background=Ink("#DCEBF0");toolsButton.Foreground=Ink("#173B40");toolsButton.Padding=new Thickness(14,7,14,7);System.Windows.Automation.AutomationProperties.SetAutomationId(toolsButton,"AdvancedTools");
         top.Children.Add(Words(L("clicks.title"),20,"#086B67",true));
         var all=new DockPanel();all.Children.Add(strip);all.Children.Add(top);all.Children.Add(tabs);return all;
     }
@@ -60,6 +60,8 @@ sealed partial class Calibration {
     static double Number(Dictionary<string,object> row,string key){double v;return Double.TryParse(Value(row,key),NumberStyles.Float,CultureInfo.InvariantCulture,out v)?v:0;}
     static Dictionary<string,object> Part(Dictionary<string,object> row,string key){object v;return row!=null && row.TryGetValue(key,out v)?v as Dictionary<string,object>:null;}
     static List<Dictionary<string,object>> Rows(Dictionary<string,object> row,string key){object v;var many=row!=null && row.TryGetValue(key,out v)?v as System.Collections.IEnumerable:null;return many==null?new List<Dictionary<string,object>>():many.OfType<Dictionary<string,object>>().ToList();}
+    // Internet models that did the same practice tasks on one evening: name, tasks done, all tasks, cents for one task.
+    static readonly string[][] Tried={new[]{"qwen/qwen4-35b-a3b","8","8","0.4"},new[]{"deepseek/deepseek-v4.1-flash-1214","8","8","0.9"},new[]{"anthropic/claude-haiku-5.5","8","8","1.1"}};
     FrameworkElement Wizard(Window win){
         int step=0;string model="";bool local=false,hand=false;Dictionary<string,object> map=null,speed=null,tuned=null;var pc=new Dictionary<string,object>();var mine=new List<Dictionary<string,object>>();var library=new List<Dictionary<string,object>>();string note="";bool server=true,loaded=false,more=false;
         var page=new DockPanel {Margin=new Thickness(10,8,10,8)};var bar=new WrapPanel {Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(bar,Dock.Top);page.Children.Add(bar);
@@ -104,13 +106,13 @@ sealed partial class Calibration {
         // ---- 1 choose ----
         Action choose=delegate {
             title("wizard.choose","wizard.choose_help");if(!loaded){body.Children.Add(Words(L("wizard.looking"),15,"#086B67"));return;}
-            if(model!=""){var now=new StackPanel();now.Children.Add(Words(L("wizard.now")+" "+L(local?"wizard.one_local":"wizard.one_net"),17,"#173B40",true));now.Children.Add(Words(model.Split('/').Last(),14,"#2F444C"));now.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_means"),15,"#2F444C"));var r=Row();big(r,"wizard.keep",delegate {go(local?1:2);});now.Children.Add(r);body.Children.Add(card(now,"#086B67"));}
+            if(model!=""){var now=new StackPanel();now.Children.Add(Words(L("wizard.now")+" "+L(local?"wizard.one_local":"wizard.one_net"),17,"#173B40",true));now.Children.Add(Words(model.Split('/').Last(),14,"#2F444C"));now.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_means"),15,"#2F444C"));var own=mine.FirstOrDefault(m=>local && Value(m,"name")==model);if(own!=null && Value(own,"weak")=="True")now.Children.Add(Words(String.Format(L("wizard.now_weak"),Value(own,"done"),Value(own,"tasks")),15,"#A23A12",true));var r=Row();big(r,"wizard.keep",delegate {go(local?1:2);});now.Children.Add(r);body.Children.Add(card(now,"#086B67"));}
             body.Children.Add(Words(L("wizard.on_pc"),17,"#086B67",true));
             if(!server)body.Children.Add(Words(L("wizard.no_server"),14,"#A23A12"));
             else body.Children.Add(Words(String.Format(L("wizard.pc"),Value(pc,"card")==""?L("wizard.no_card"):Value(pc,"card"),Value(pc,"card_gb"),Value(pc,"ram_gb")),15,"#2F444C"));
             var others=mine.Where(m=>!(local && Value(m,"name")==model)).ToList();
             foreach(var one in more?others:others.Take(2)){
-                var m=one;var line=new DockPanel();var side=Row();var b=big(side,"wizard.take",delegate {use(Value(m,"name"),true);});System.Windows.Automation.AutomationProperties.SetName(b,L("wizard.take")+" "+Value(m,"name"));DockPanel.SetDock(side,Dock.Right);line.Children.Add(side);
+                var m=one;var line=new DockPanel();var side=Row();Action take=delegate {use(Value(m,"name"),true);};var b=Value(m,"weak")=="True" || Value(m,"fit")=="too_big"?soft(side,"wizard.take",take):big(side,"wizard.take",take);System.Windows.Automation.AutomationProperties.SetName(b,L("wizard.take")+" "+Value(m,"name"));DockPanel.SetDock(side,Dock.Right);line.Children.Add(side);
                 var text=new StackPanel();bool fine=Value(m,"fit")=="card" && Value(m,"sees")=="True";text.Children.Add(Words(L(Value(m,"weak")=="True"?"wizard.kind_weak":fine?(Value(m,"recommended")=="True"?"wizard.kind_quick":"wizard.kind_small"):Value(m,"fit")=="too_big"?"wizard.kind_large":Value(m,"fit")=="card"?"wizard.kind_blind":"wizard.kind_slow")+(Value(m,"recommended")=="True"?"  ★ "+L("wizard.recommended"):""),16,"#173B40",true));
                 text.Children.Add(Words(Value(m,"name").Split('/').Last()+" · "+Value(m,"gb")+" GB · "+L(Value(m,"sees")=="True"?"wizard.sees":"wizard.blind")+" · "+(Value(m,"score")!=""?String.Format(L("wizard.checked"),Value(m,"score")):Value(m,"tasks")!="0" && Value(m,"tasks")!=""?String.Format(L("wizard.did"),Value(m,"done"),Value(m,"tasks")):L("wizard.not_checked")),14,Value(m,"fit")=="too_big"?"#A23A12":"#2F444C"));line.Children.Add(text);body.Children.Add(card(line,"#D5E2E8"));
             }
@@ -125,11 +127,17 @@ sealed partial class Calibration {
                 }
             }
             body.Children.Add(Words(L("wizard.on_net"),17,"#086B67",true));body.Children.Add(Words(L("wizard.net_help"),15,"#2F444C"));
+            foreach(var one in Tried.Where(t=>local || t[0]!=model)){
+                var t=one;var line=new DockPanel();var side=Row();var b=big(side,"wizard.take",delegate {use(t[0],false);});System.Windows.Automation.AutomationProperties.SetName(b,L("wizard.take")+" "+t[0]);DockPanel.SetDock(side,Dock.Right);line.Children.Add(side);
+                var text=new StackPanel();text.Children.Add(Words(t[0].Split('/').Last(),16,"#173B40",true));text.Children.Add(Words(String.Format(L("wizard.tried"),t[1],t[2],t[3]),14,"#2F444C"));line.Children.Add(text);body.Children.Add(card(line,"#D5E2E8"));
+            }
+            body.Children.Add(Words(L("wizard.net_other"),15,"#2F444C"));
             var cloud=new WrapPanel();var id=new TextBox {Width=380,FontSize=15,Padding=new Thickness(6),Margin=new Thickness(0,4,10,4),Text=local?"":model};System.Windows.Automation.AutomationProperties.SetName(id,L("wizard.on_net"));cloud.Children.Add(id);big(cloud,"wizard.take",delegate {use(id.Text.Trim(),false);});body.Children.Add(cloud);
         };
         // ---- 2 speed ----
         // For people who know these numbers. Everybody else never needs to open it.
         Action byHand=delegate {
+            if(simple)return; // Shown together with the other advanced tools.
             if(!hand){var open=Row();soft(open,"wizard.hand",delegate {hand=true;draw();});body.Children.Add(open);return;}
             var set=Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"settings");var box=new StackPanel();box.Children.Add(Words(L("wizard.hand"),17,"#173B40",true));box.Children.Add(Words(L("wizard.hand_help"),15,"#2F444C"));var fields=new Dictionary<string,TextBox>();
             foreach(var key in new[]{"num_ctx","num_gpu","num_batch","num_thread","temperature"}){
@@ -143,7 +151,7 @@ sealed partial class Calibration {
             });box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
         };
         Action quick=delegate {
-            title("wizard.speed","wizard.speed_help");
+            title("wizard.speed","wizard.speed_help");var stored=Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"settings");body.Children.Add(Words(L(stored==null || stored.Count==0?"wizard.speed_is_standard":"wizard.speed_is_own"),15,"#173B40"));
             var row=new WrapPanel();big(row,"wizard.speed_go",delegate {work("models.py","--speed \""+model+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="speed_end")speed=r;},delegate {});});soft(row,"wizard.speed_back",delegate {speed=null;work("models.py","--standard \""+model+"\"",delegate {},delegate {note=L("wizard.standard");});});body.Children.Add(row);
             var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){byHand();return;}
             var box=new StackPanel();box.Children.Add(Words(L("wizard.suits_"+Value(speed,"suits")),18,Value(speed,"suits")=="yes"?"#0B7A3B":"#A23A12",true));
@@ -157,7 +165,7 @@ sealed partial class Calibration {
         };
         // ---- 4 improve ----
         Action improve=delegate {
-            title("wizard.improve","wizard.improve_help");var row=new WrapPanel();var budget=new TextBox {Text="1",Width=50,FontSize=15,Padding=new Thickness(6),Margin=new Thickness(6,4,12,4)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
+            title("wizard.improve",local?"wizard.improve_help_free":"wizard.improve_help");var row=new WrapPanel();var budget=new TextBox {Text="1",Width=50,FontSize=15,Padding=new Thickness(6),Margin=new Thickness(6,4,12,4)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
             body.Children.Add(Words(L(local?"wizard.free":"wizard.improve_cost")+" "+L("wizard.stop_help"),15,"#2F444C"));if(!local){row.Children.Add(new TextBlock {Text=L("studio2.budget"),FontSize=15,VerticalAlignment=VerticalAlignment.Center});row.Children.Add(budget);}
             big(row,"wizard.improve_go",delegate {
                 double most;if(!Double.TryParse(budget.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out most) || most<=0 || most>100){note=L("studio2.budget_wrong");draw();return;}
@@ -169,7 +177,7 @@ sealed partial class Calibration {
         };
         // ---- 5 done ----
         Action finish=delegate {
-            title("wizard.done","wizard.done_help");var box=new StackPanel();box.Children.Add(Words(L("wizard.now")+" "+L(local?"wizard.one_local":"wizard.one_net"),17,"#173B40",true));box.Children.Add(Words(model.Split('/').Last(),14,"#2F444C"));box.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_short"),15,"#2F444C"));var fitted=Part(map,"profile");box.Children.Add(Words(L(fitted==null || fitted.Count==0?"wizard.not_fitted":"wizard.fitted"),15,"#2F444C"));body.Children.Add(card(box,"#086B67"));if(map==null || Value(map,"tasks")=="0")body.Children.Add(Words(L("wizard.unchecked"),15,"#A23A12"));result(map);body.Children.Add(Words(L("wizard.first_words"),17,"#173B40",true));
+            title("wizard.done","wizard.done_help");var box=new StackPanel();box.Children.Add(Words(L("wizard.now")+" "+L(local?"wizard.one_local":"wizard.one_net"),17,"#173B40",true));box.Children.Add(Words(model.Split('/').Last(),14,"#2F444C"));box.Children.Add(Words(L(local?"wizard.local_means":"wizard.net_short"),15,"#2F444C"));var fitted=Part(map,"profile");box.Children.Add(Words(L(fitted==null || fitted.Count==0?"wizard.not_fitted":"wizard.fitted"),15,"#2F444C"));body.Children.Add(card(box,"#086B67"));bool partly=map==null || Value(map,"tasks")=="0" || Value(map,"verdict")=="unknown";if(partly){body.Children.Add(Words(L("wizard.partly_checked"),17,"#173B40",true));var more1=Row();soft(more1,"wizard.check_quick",delegate {step=2;work("studio.py","--examine --quick",delegate(Dictionary<string,object> r){if(Value(r,"event")=="map")map=r;},delegate {});});body.Children.Add(more1);}else result(map);body.Children.Add(Words(L("wizard.first_words"),17,"#173B40",true));
             var row=new WrapPanel();big(row,"wizard.start_yak",delegate {StartYak();});soft(row,"wizard.again",delegate {go(0);});body.Children.Add(row);
         };
         var parts=new[]{choose,quick,check,improve,finish};var heads=new[]{"wizard.step_choose","wizard.step_speed","wizard.step_check","wizard.step_improve","wizard.step_done"};
@@ -181,9 +189,9 @@ sealed partial class Calibration {
             }
             body.Children.Clear();parts[step]();state.Text=note;foot.Children.Clear();var left=Row();var right=Row();DockPanel.SetDock(right,Dock.Right);foot.Children.Add(right);foot.Children.Add(left);
             if(step>0)soft(left,"wizard.back",delegate {go(step-1);});
-            if(step>0 && step<heads.Length-1)big(right,"wizard.next",delegate {go(step+1);});
+            if(step>0 && step<heads.Length-1){bool done=step==0 || step==1 && speed!=null || step==2 && map!=null && Value(map,"verdict")!="unknown" || step==3 && tuned!=null;if(done)big(right,"wizard.next",delegate {go(step+1);});else soft(right,"wizard.skip",delegate {go(step+1);});}
         };
-        draw();page.IsVisibleChanged+=delegate {if(page.IsVisible && !loaded && exam==null)load();};return page;
+        redraw=draw;draw();page.IsVisibleChanged+=delegate {if(page.IsVisible && !loaded && exam==null)load();};return page;
     }
     static void StartYak(){
         var file=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"HeyYak.exe");

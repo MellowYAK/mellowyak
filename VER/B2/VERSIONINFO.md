@@ -2006,4 +2006,17 @@ Files: models.py, studio.py, Wizard.cs, languages.txt.
 Results on alpha.352, normal mode, six practice tasks: qwen3.5:4b 1 of 6 (486 s, 0 of 6 before), Qwen3.5-4B Q8 1 of 6 (982 s). Both pressed the wrong things, claimed success or were too slow, and both failed the task that must ask first. Local models of this size are not suitable for this work on an 8 GB card. The usual step took 9.5 s.
 
 Next action: independent look at the pages of the guide.
+Physical verification on alpha.353: see the results under Alpha.354.
+
+## Alpha.354 Clearer guide after an independent look
+
+Files: Wizard.cs, languages.txt.
+
+- The guide says how the current local model did, shows failed models with a pale button, offers three tried internet models with their cost, and shows which speed settings are in use.
+- Steps that are not needed can be skipped by a button with that name. Numbers by hand are among the advanced tools.
+- The last page says that work can start and offers the short check, instead of two contradicting headings.
+
+Checked on alpha.353: Ctrl + Alt + End stopped a running check after 2.8 s. A separate reviewer, an AI playing a non-technical person who saw pictures only, gave the guide 6 of 10; these changes follow that report.
+
+Next action: second look at the new pictures.
 Physical verification pending.
