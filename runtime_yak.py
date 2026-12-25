@@ -1699,6 +1699,18 @@ def open_windows_named(name,req):
     win32gui.EnumWindows(each,None)
     return found[:5]
 
+def person_folders():
+    """Where Windows keeps the ordinary folders of the person. They can be moved, so Windows is asked."""
+    import ctypes
+    from ctypes import wintypes
+    found={}
+    for name,number in (("Documents",5),("Desktop",16),("Pictures",39),("Music",13),("Videos",14)):
+        path=ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None,number,None,0,path)==0 and path.value:found[name]=path.value
+    downloads=Path.home()/"Downloads"
+    if downloads.is_dir():found["Downloads"]=str(downloads)
+    return found
+
 def named_open_window(req):
     """The one open window of the program that the request names. None when no open program is named, or when more than one window fits."""
     import re,win32gui,win32process,psutil
@@ -1710,7 +1722,7 @@ def named_open_window(req):
             alias=alias.casefold()
             if any(w==alias or w[:1] in spoken("named_open_window") and w[1:]==alias for w in said):names.add(name.casefold())
     fits=[];stems={};sentence=" "+" ".join(said)+" "
-    def spoken(title):
+    def said_whole(title):
         # A name of several words, such as that of a small tool, has to be said as a whole.
         parts=re.findall(r"[^\W_]+",title)
         return len(parts)>1 and len(title)>=8 and " "+" ".join(parts)+" " in sentence
@@ -1722,7 +1734,7 @@ def named_open_window(req):
             if pid not in stems:stems[pid]=psutil.Process(pid).name().rsplit(".",1)[0].casefold()
             if stems[pid] in ("explorer","heyyak") or pid==req.get("host"):return True
             shown=re.split(r" [-\u2013\u2014] ",title.casefold())[-1].strip("\u200e\u200f\u202a\u202b\u202c")
-            if stems[pid] in names or shown in names or spoken(shown):fits.append(hwnd)
+            if stems[pid] in names or shown in names or said_whole(shown):fits.append(hwnd)
         except Exception:pass
         return True
     win32gui.EnumWindows(each,None)
@@ -12829,10 +12841,13 @@ def ui_action(key,a,req):
                 try:
                     area=item.rectangle();lines=role=="Document" or role=="Edit" and area.bottom-area.top>100
                 except Exception:lines=False
-                if lines and expected.strip():
+                # Text put behind a prompt is a command, also when the window shows many lines.
+                import re
+                command=op=="append" and "\n" not in text and re.search(r"[>$#%]\s?$",(current or "").replace("\r\n","\n").rsplit("\n",1)[-1]) is not None
+                if lines and expected.strip() and not command:
                     req["_typed_document"]=True
                     filled["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now with the program's own save command and look that it was saved, before you report it. A message or a form needs no saving."
-                elif role=="Edit" and "\n" not in expected and expected.strip():
+                elif role=="Edit" and (command or "\n" not in expected) and expected.strip():
                     filled["note"]=("Only the text in the field is proven. An address, a folder path, a search or a command takes effect with Enter, not by the text alone: then send Enter now, with "+
                         ("operation invoke on the same ref" if quiet_mode(req) else "surface_input keys enter while the field has the focus")+", and look at the content itself before you report it. A field of a form needs no Enter.")
                 return filled

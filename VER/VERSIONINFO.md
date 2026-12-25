@@ -3220,4 +3220,11 @@ The remaining texts of the practice programs moved to languages.txt.
 Reading a window now includes what is written in its fields, also when it is short. Before, a small editor was read as names of buttons only, so a correct file could not be proven.
 A search in folders passes over folders that Windows keeps closed, says how many, and ends after 12 seconds with a clear note. Before, one closed folder ended the whole task.
 Selecting an entry that is selected already, or the name inside it, is no longer an error.
+Physical verification on alpha.365: see the results under Alpha.366.
+
+## Alpha.366 Files without windows, commands with Enter
+
+A request about files or folders that names no open program is done with the file tools: one step for each part, checked at once. Before, the model saw only windows and used the file window, the keyboard and an editor, which also could add a tab to a window of the person.
+Text that is put behind the prompt of a command line is known as a command: Yak tells that it takes effect with Enter. Before, it advised to save it.
+Corrected: in alpha.365 the search for the window that a request names could end with an error, because one name was used twice. The check before every build now finds this kind of mistake.
 Physical verification pending.
