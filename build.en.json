@@ -3,6 +3,7 @@
   "invalid": "Invalid translation row",
   "missing": "Missing translation key",
   "literal": "Inline interface text",
+  "word": "Words of a language written in the code; move them to languages.txt or words.json:",
   "header": "Missing localization policy header",
   "format": "Mismatched placeholders"
 }

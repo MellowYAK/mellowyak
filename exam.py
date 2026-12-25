@@ -16,6 +16,8 @@ def load_texts():
         part=line.split("|")
         if len(part)==3 and not line.startswith("#"):TEXT[part[0]]=part[1:]
 
+def spoken(key):return json.loads((HERE/"words.json").read_text(encoding="utf-8"))[key]
+
 def L(key):return TEXT[key][LANGUAGE]
 
 def say(**row):
@@ -239,7 +241,7 @@ TERMINALS=("windowsterminal.exe","cmd.exe","powershell.exe","conhost.exe")
 def ssh_installed():
     if any(windows(lambda t:True,program) for program in TERMINALS):raise Busy("already open")
     if not ssh_version():raise Busy("ssh is not installed")
-CALCULATOR=("Calculator","Калькулятор")
+CALCULATOR=spoken("calculator")
 def calculators():return windows(lambda t:t in CALCULATOR,None)
 def paints():return windows(lambda t:bool(t),"mspaint.exe")
 def none_open(find):
@@ -301,7 +303,7 @@ TASKS=[
  Task("track","menus",P.studio,lambda n:n.commands()==["add_stereo"]),
  Task("two","menus",P.studio,lambda n:n.commands()==["add_mono"]*2),
  Task("zoom","menus",P.studio,lambda n:n.commands()==["zoom_in"]),
- Task("dialog","windows",P.studio,lambda n:any(v.startswith("24-bit") and v.endswith("True") for v in n.all("preferences"))),
+ Task("dialog","windows",P.studio,lambda n:any(v.startswith(L("studio.bits_24")) and v.endswith("True") for v in n.all("preferences"))),
  Task("surprise","surprise windows",surprised,lambda n:"closed" in n.all("surprise") and n.commands()==["add_mono"]),
  Task("paint_color","picture editor",P.paint,lambda n:any(v.startswith("brush red ") and int(v.split()[-1])>40 for v in n.all("paint_shape"))),
  Task("paint_shape","picture editor",P.paint,lambda n:any(v.startswith("rectangle blue ") and int(v.split()[-1])>40 for v in n.all("paint_shape"))),

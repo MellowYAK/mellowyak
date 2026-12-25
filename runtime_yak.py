@@ -19,6 +19,21 @@ class LocalOnly(urllib.request.HTTPRedirectHandler):
 
 strings = {}
 
+_spoken=None
+
+def _fixed(value):
+    if isinstance(value,list):return tuple(_fixed(x) for x in value)
+    if isinstance(value,dict):return {k:_fixed(x) for k,x in value.items()}
+    return value
+
+def spoken(key):
+    """Words and patterns that Yak understands in a request. They are in words.json, beside the texts of languages.txt."""
+    global _spoken
+    if _spoken is None:
+        _spoken={k:_fixed(v) for k,v in json.loads(Path(__file__).with_name("words.json").read_text(encoding="utf-8")).items()}
+    value=_spoken[key]
+    return dict(value) if isinstance(value,dict) else value
+
 # Brain mode: an outside agent on this computer answers instead of the configured model. Set only by the environment that started Yak.
 _BRAIN_URL=os.environ.get("HEY_YAK_BRAIN_URL","").strip()
 _BRAIN_TOKEN=os.environ.pop("HEY_YAK_BRAIN_TOKEN","").strip() # Programs that Yak starts do not inherit it.
@@ -116,7 +131,7 @@ def physical_preferred(req):
     import re
     if desktop_mode(req)==2:return True
     if desktop_mode(req)==1:return False
-    return bool(re.search(r"\b(?:physical(?:ly)?|mouse wheel|with (?:the )?mouse|using (?:the )?mouse)\b|באמצעות העכבר|עם העכבר|גלגלת|физическ|мышью",
+    return bool(re.search(spoken("physical_preferred"),
                           str(req.get("goal","")),re.I))
 
 def require_physical_mode(req):
@@ -914,73 +929,44 @@ def looking_at(req):
 
 # Words of the commands that need no model, one table per language. A request counts only when it matches as a whole.
 INSTANT_WORDS={
- "en":dict(polite=("please","hey yak","yak","can you","could you"),
-  scroll=r"(?:scroll|go|page) (?P<dir>up|down)(?: (?P<much>a little|a bit|a lot|a page|one page|half a page|(?P<n>\d) times|(?P<pages>\d) pages))?",
-  up=("up",),little=("a little","a bit"),half=("half a page",),page=("a page","one page","a lot"),
-  again=("again","more","a little more","a bit more","keep going","once more"),
-  press=r"(?:press|hit)(?: the)?(?: key)? (?P<keys>.+)",type=r"type (?P<text>.+)",
-  close=r"(?:close|quit|exit)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
-  open=r"(?:open|launch|start)(?: the)?(?: (?:program|app|application))? (?P<name>.+)",
-  unsaved=("without saving","and do not save","and don't save"),
-  joined=(" and "," then "," in "," on "," to "," with "," for "," at "," from "),
-  click=("click","click here"),double=("double click","double click here"),right=("right click","right click here"),
-  do={"copy":("copy","copy this","copy that"),"paste":("paste","paste here"),"cut":("cut","cut this"),"undo":("undo","undo that","undo this"),"redo":("redo","redo that"),
-   "select_all":("select all","select everything"),"save":("save","save this","save it"),"find":("find","search on this page","find on this page","find on page"),"print":("print","print this"),
-   "top":("scroll to the top","go to the top","scroll to top"),"bottom":("scroll to the bottom","go to the bottom","scroll to bottom"),
-   "zoom_in":("zoom in",),"zoom_out":("zoom out",),"zoom_reset":("reset zoom","normal zoom"),"full_screen":("full screen","fullscreen"),
-   "next_tab":("next tab",),"previous_tab":("previous tab","last tab"),"new_tab":("new tab","open a new tab","open new tab"),"close_tab":("close tab","close this tab","close the tab"),
-   "reopen_tab":("reopen tab","reopen closed tab","reopen the closed tab"),"back":("back","go back"),"forward":("forward","go forward"),"reload":("reload","refresh","reload page","refresh the page","reload the page"),
-   "address":("address bar","go to the address bar"),"downloads":("show downloads","open downloads"),"history":("show history","browser history"),
-   "desktop":("show desktop","show the desktop"),"explorer":("open file explorer","file explorer"),"task_manager":("open task manager","task manager"),"start":("open start menu","start menu","open the start menu"),
-   "run":("open run","run dialog"),"snip":("take a screenshot","screenshot"),"windows_settings":("open windows settings","windows settings"),"clipboard":("clipboard history","show clipboard history"),
-   "quick":("quick settings","open quick settings"),"notifications":("show notifications","open notifications"),"task_view":("task view","show all windows"),
-   "snap_left":("snap left","window to the left"),"snap_right":("snap right","window to the right"),"emoji":("emoji","open emoji"),
-   "maximize":("maximize","maximize window","maximize this window"),"minimize":("minimize","minimize window","minimize this window")},
-  keys={"control":"ctrl","page up":"pageup","page down":"pagedown","arrow":"","key":"","return":"enter","esc":"escape","del":"delete","windows":"win"},apps={},unclear=("settings","options","menu","file","window","tab","browser","it","this","that")),
- "he":dict(polite=("בבקשה","היי יאק","הי יאק","יאק"),
-  scroll=r"(?:(?:ת?גלול|תגלגל|גלגל|תרד|תעלה|לגלול|גלילה)(?: עוד)?)(?: (?P<dir>למטה|למעלה))(?: (?P<much>קצת|הרבה|עמוד|עמוד אחד|חצי עמוד|(?P<n>\d) פעמים|(?P<pages>\d) עמודים))?",
-  up=("למעלה",),little=("קצת",),half=("חצי עמוד",),page=("עמוד","עמוד אחד","הרבה"),
-  again=("שוב","עוד","עוד קצת","עוד פעם","תמשיך"),
-  press=r"(?:לחץ|תלחץ|ללחוץ)(?: על)?(?: מקש)? (?P<keys>.+)",type=r"(?:הקלד|תקליד|להקליד) (?P<text>.+)",
-  close=r"(?:תסגור|סגור|תסגרי|סגרי)(?: לי)?(?: את)?(?: (?:התוכנה|תוכנת|היישום|האפליקציה))? (?P<name>.+)",
-  open=r"(?:פתח|תפתח|לפתוח|הפעל|תפעיל)(?: לי)?(?: את)?(?: (?:תוכנת|התוכנה|אפליקציית))? (?P<name>.+)",
-  unsaved=("בלי לשמור","ללא שמירה","בלי שמירה"),
-  joined=(" ו"," ואז "," אז "," עם "," בתוך "," אצל "," של "," ל"," ב"," מ"),
-  click=("לחץ","תלחץ","קליק","לחץ כאן","תלחץ כאן"),double=("לחיצה כפולה","דאבל קליק"),right=("קליק ימני","לחיצה ימנית"),
-  do={"copy":("העתק","תעתיק","תעתיק את זה"),"paste":("הדבק","תדביק","תדביק כאן"),"cut":("גזור","תגזור"),"undo":("בטל פעולה אחרונה","תבטל את הפעולה האחרונה"),"redo":("בצע שוב את הפעולה",),
-   "select_all":("בחר הכל","תבחר הכל","סמן הכל","תסמן הכל"),"save":("שמור","תשמור","תשמור את זה"),"find":("חפש בדף","תחפש בדף"),"print":("הדפס","תדפיס"),
-   "top":("גלול להתחלה","תגלול להתחלה","תעלה להתחלה"),"bottom":("גלול לסוף","תגלול לסוף","תרד לסוף"),
-   "zoom_in":("הגדל תצוגה","תגדיל תצוגה","זום פנימה"),"zoom_out":("הקטן תצוגה","תקטין תצוגה","זום החוצה"),"zoom_reset":("זום רגיל",),"full_screen":("מסך מלא",),
-   "next_tab":("הטאב הבא","טאב הבא","הלשונית הבאה","לשונית הבאה","הכרטיסייה הבאה","תעבור לטאב הבא"),"previous_tab":("הטאב הקודם","טאב הקודם","טאב קודם","הלשונית הקודמת","הכרטיסייה הקודמת","תעבור לטאב הקודם"),
-   "new_tab":("טאב חדש","לשונית חדשה","כרטיסייה חדשה","פתח טאב חדש","תפתח טאב חדש"),"close_tab":("סגור טאב","תסגור טאב","תסגור את הטאב","סגור את הטאב","תסגור את הלשונית"),
-   "reopen_tab":("פתח שוב את הטאב שנסגר","תחזיר את הטאב שנסגר"),"back":("אחורה","חזור אחורה","תחזור אחורה"),"forward":("קדימה",),"reload":("רענן","תרענן","תרענן את הדף","רענן את הדף"),
-   "address":("שורת הכתובת",),"downloads":("הצג הורדות","תראה הורדות"),"history":("היסטוריית הדפדפן",),
-   "desktop":("שולחן העבודה","הצג את שולחן העבודה","תראה את שולחן העבודה"),"explorer":("סייר הקבצים","פתח את סייר הקבצים","תפתח את סייר הקבצים"),"task_manager":("מנהל המשימות","תפתח את מנהל המשימות"),
-   "start":("תפריט התחל","תפתח את תפריט התחל"),"run":("חלון הפעלה",),"snip":("צילום מסך","תצלם מסך","צלם מסך"),"windows_settings":("הגדרות windows","תפתח הגדרות windows","הגדרות ווינדוס","תפתח הגדרות ווינדוס"),
-   "clipboard":("היסטוריית הלוח",),"quick":("הגדרות מהירות",),"notifications":("תראה התראות","הצג התראות"),"task_view":("תראה את כל החלונות","הצג את כל החלונות"),
-   "snap_left":("חלון לצד שמאל",),"snap_right":("חלון לצד ימין",),"emoji":("אימוג'י",),"maximize":("הגדל חלון","תגדיל חלון","תגדיל את החלון"),"minimize":("מזער","תמזער","תמזער את החלון","מזער חלון")},
-  keys={"אנטר":"enter","אנתר":"enter","קונטרול":"ctrl","קונטרל":"ctrl","אלט":"alt","שיפט":"shift","אסקייפ":"escape","טאב":"tab","רווח":"space","דליט":"delete","חץ למעלה":"up","חץ למטה":"down","חץ ימינה":"right","חץ שמאלה":"left","ווינדוס":"win"},
-  apps={"כרום":"Chrome","אדג'":"Microsoft Edge","מחשבון":"Calculator","המחשבון":"Calculator","פנקס רשימות":"Notepad","פנקס הרשימות":"Notepad","צייר":"Paint","וורד":"Word","אקסל":"Excel"},unclear=("הגדרות","ההגדרות","אפשרויות","תפריט","התפריט","קובץ","הקובץ","חלון","החלון","דפדפן","הדפדפן","אותו","זה","את זה")),
- "ru":dict(polite=("пожалуйста","эй як","як"),
-  scroll=r"(?:прокрути|прокрутить|пролистай|листай)(?: (?P<dir>вниз|вверх))(?: (?P<much>немного|чуть-чуть|сильно|на страницу|страницу|на полстраницы|(?P<n>\d) раза?|на (?P<pages>\d) страниц[ыу]?))?",
-  up=("вверх",),little=("немного","чуть-чуть"),half=("на полстраницы",),page=("на страницу","страницу","сильно"),
-  again=("ещё","еще","ещё раз","еще раз","ещё немного","еще немного"),
-  press=r"(?:нажми|нажать)(?: на)?(?: клавишу)? (?P<keys>.+)",type=r"(?:напечатай|введи текст) (?P<text>.+)",
-  close=r"(?:закрой|закрыть)(?: (?:программу|приложение))? (?P<name>.+)",
-  open=r"(?:открой|открыть|запусти)(?: (?:программу|приложение))? (?P<name>.+)",
-  unsaved=("без сохранения","не сохраняя"),
-  joined=(" и "," затем "," потом "," в "," во "," на "," с "," для "," из "),
-  click=("щёлкни","щелкни","кликни"),double=("двойной щелчок","двойной клик"),right=("правый клик","щелчок правой кнопкой"),
-  do={"copy":("копировать","скопируй"),"paste":("вставить","вставь"),"cut":("вырезать","вырежи"),"undo":("отмени действие","отменить действие"),"redo":("повтори действие",),
-   "select_all":("выделить всё","выделить все","выдели всё","выдели все"),"save":("сохранить","сохрани"),"find":("найти на странице",),"print":("печать",),
-   "top":("прокрути в начало",),"bottom":("прокрути в конец",),"zoom_in":("увеличь масштаб",),"zoom_out":("уменьши масштаб",),"zoom_reset":("обычный масштаб",),"full_screen":("полный экран","на весь экран"),
-   "next_tab":("следующая вкладка",),"previous_tab":("предыдущая вкладка",),"new_tab":("новая вкладка","открой новую вкладку"),"close_tab":("закрой вкладку",),"reopen_tab":("верни закрытую вкладку",),
-   "back":("назад",),"forward":("вперёд","вперед"),"reload":("обнови страницу","обновить страницу"),"address":("адресная строка",),"downloads":("покажи загрузки",),"history":("история браузера",),
-   "desktop":("покажи рабочий стол","рабочий стол"),"explorer":("открой проводник","проводник"),"task_manager":("диспетчер задач","открой диспетчер задач"),"start":("меню пуск","открой меню пуск"),
-   "run":("окно выполнить",),"snip":("снимок экрана","сделай снимок экрана"),"windows_settings":("параметры windows","открой параметры windows"),"clipboard":("журнал буфера обмена",),"quick":("быстрые настройки",),
-   "notifications":("покажи уведомления",),"task_view":("покажи все окна",),"snap_left":("окно влево",),"snap_right":("окно вправо",),"emoji":("эмодзи",),"maximize":("разверни окно",),"minimize":("сверни окно","сверни")},
-  keys={"энтер":"enter","ввод":"enter","контрол":"ctrl","альт":"alt","шифт":"shift","эскейп":"escape","пробел":"space"},
-  apps={"хром":"Chrome","калькулятор":"Calculator","блокнот":"Notepad","ворд":"Word","эксель":"Excel"},unclear=("настройки","параметры","меню","файл","окно","браузер","его","это"))}
+ "en":dict(polite=spoken("instant_words.en.polite"),
+  scroll=spoken("instant_words.en.scroll"),
+  up=spoken("instant_words.en.up"),little=spoken("instant_words.en.little"),half=spoken("instant_words.en.half"),page=spoken("instant_words.en.page"),
+  again=spoken("instant_words.en.again"),
+  press=spoken("instant_words.en.press"),type=spoken("instant_words.en.type"),
+  close=spoken("instant_words.en.close"),
+  open=spoken("instant_words.en.open"),
+  unsaved=spoken("instant_words.en.unsaved"),
+  joined=spoken("instant_words.en.joined"),
+  click=spoken("instant_words.en.click"),double=spoken("instant_words.en.double"),right=spoken("instant_words.en.right"),
+  do=spoken("instant_words.en.do"),
+  keys=spoken("instant_words.en.keys"),apps=spoken("instant_words.en.apps"),unclear=spoken("instant_words.en.unclear")),
+ "he":dict(polite=spoken("instant_words.he.polite"),
+  scroll=spoken("instant_words.he.scroll"),
+  up=spoken("instant_words.he.up"),little=spoken("instant_words.he.little"),half=spoken("instant_words.he.half"),page=spoken("instant_words.he.page"),
+  again=spoken("instant_words.he.again"),
+  press=spoken("instant_words.he.press"),type=spoken("instant_words.he.type"),
+  close=spoken("instant_words.he.close"),
+  open=spoken("instant_words.he.open"),
+  unsaved=spoken("instant_words.he.unsaved"),
+  joined=spoken("instant_words.he.joined"),
+  click=spoken("instant_words.he.click"),double=spoken("instant_words.he.double"),right=spoken("instant_words.he.right"),
+  do=spoken("instant_words.he.do"),
+  keys=spoken("instant_words.he.keys"),
+  apps=spoken("instant_words.he.apps"),unclear=spoken("instant_words.he.unclear")),
+ "ru":dict(polite=spoken("instant_words.ru.polite"),
+  scroll=spoken("instant_words.ru.scroll"),
+  up=spoken("instant_words.ru.up"),little=spoken("instant_words.ru.little"),half=spoken("instant_words.ru.half"),page=spoken("instant_words.ru.page"),
+  again=spoken("instant_words.ru.again"),
+  press=spoken("instant_words.ru.press"),type=spoken("instant_words.ru.type"),
+  close=spoken("instant_words.ru.close"),
+  open=spoken("instant_words.ru.open"),
+  unsaved=spoken("instant_words.ru.unsaved"),
+  joined=spoken("instant_words.ru.joined"),
+  click=spoken("instant_words.ru.click"),double=spoken("instant_words.ru.double"),right=spoken("instant_words.ru.right"),
+  do=spoken("instant_words.ru.do"),
+  keys=spoken("instant_words.ru.keys"),
+  apps=spoken("instant_words.ru.apps"),unclear=spoken("instant_words.ru.unclear"))}
 INSTANT_KEYS=dict(copy="ctrl c",paste="ctrl v",cut="ctrl x",undo="ctrl z",redo="ctrl y",select_all="ctrl a",save="ctrl s",find="ctrl f",print="ctrl p",top="ctrl home",bottom="ctrl end",
  zoom_in="ctrl plus",zoom_out="ctrl minus",zoom_reset="ctrl 0",full_screen="f11",next_tab="ctrl tab",previous_tab="ctrl shift tab",new_tab="ctrl t",close_tab="ctrl w",reopen_tab="ctrl shift t",back="alt left",forward="alt right",
  reload="f5",address="ctrl l",downloads="ctrl j",history="ctrl h",desktop="win d",explorer="win e",task_manager="ctrl shift escape",start="ctrl escape",run="win r",snip="win shift s",
@@ -993,13 +979,11 @@ def agreed_restart(source,offer):
     """The program whose restart was offered in the answer just before, when the person now simply agrees in the same conversation."""
     if not offer or time.monotonic()-offer["at"]>600 or offer["conversation"]!=source.get("conversation"):return None
     said=" ".join("".join(c if c.isalnum() else " " for c in str(source.get("goal","")).casefold()).split())
-    if said not in ("כן","כן בבקשה","כן תעשה את זה","תעשה את זה","בסדר","אוקיי","yes","yes please","ok","okay","sure","do it","yes do it","да","да пожалуйста","хорошо","сделай это"):return None
+    if said not in spoken("agreed_restart"):return None
     return offer
 
 # Words that may stand between "open" and the full path of a folder without changing what is asked.
-INSTANT_FOLDER_WORDS=set("the folder directory in file explorer new window a "
- "את התיקייה תיקייה התיקיה תיקיה בסייר הקבצים סייר בחלון חדש לי "
- "папку папка каталог в проводнике новом окне".split())
+INSTANT_FOLDER_WORDS=set(spoken("instant_folder_words").split())
 
 def named_folder(text):
     """The existing folder on a local drive that this text names by its full path and nothing else, or None."""
@@ -1035,33 +1019,13 @@ def show_folder(hwnd,path):
     finally:pythoncom.CoUninitialize()
 
 # "Open <address>", also with a named browser and in a new window. The whole request must fit; anything else goes to the model.
-INSTANT_ADDRESS=(
-    r"(?:open|go to)(?: the (?:page|site|address))? (?P<url>https?://\S+)(?: in (?!a new )(?P<app>[\w ]{2,20}?))?(?P<new> in a new window)?",
-    r"(?:ת?פתח|היכנס|תיכנס)(?: לי)?(?: ב-?(?!חלון |טאב )(?P<app>[\w' ]{2,20}?))?(?P<new> בחלון חדש)?(?: את)?(?: ל?(?:דף|אתר|כתובת|הדף|האתר|הכתובת))? (?:ל-?)?(?P<url>https?://\S+)",
-    r"(?:open|go to)(?: the (?:page|site|address))? (?P<url>https?://\S+)(?P<same> in a new tab(?: (?:in|of) (?:the same|this) window)?)(?P<app>)(?P<new>)",
-    r"(?:ת?פתח|היכנס|תיכנס)(?: לי)?(?P<same> ב(?:כרטיסייה|כרטיסיה|לשונית|טאב) חדשה?(?: ב(?:אותו|אותה|אותו ה)? ?(?:ה)?חלון(?: הזה)?)?)(?: את)?(?: ל?(?:דף|אתר|כתובת|הדף|האתר|הכתובת))? (?:ל-?)?(?P<url>https?://\S+)(?P<app>)(?P<new>)",
-    r"(?:открой|зайди на)(?P<same> в новой вкладке(?: в (?:том же|этом) окне)?)(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)(?P<app>)(?P<new>)",
-    r"(?:открой|зайди на)(?: в (?!новом )(?P<app>[\w ]{2,20}?))?(?P<new> в новом окне)?(?: (?:страницу|сайт|адрес))? (?P<url>https?://\S+)")
+INSTANT_ADDRESS=spoken("instant_address")
 
 # "Rename A to B", "move A into the folder B" and "drag A into B". Both names are compared with the folder on the screen before anything is done.
-INSTANT_FILE_WORK=(
-    ("enter",r"(?:go (?:in)?to|enter|open) (?:the )?folder (?P<a>[^\\/:]+)"),
-    ("enter",r"(?:ת?היכנס|תיכנס|כנס|ת?עבור|ת?פתח)(?: לי)?(?: ל| אל ה| את ה)(?:תיקייה|תיקיה|תיקיית) (?P<a>[^\\/:]+)"),
-    ("enter",r"(?:зайди в|открой|перейди в) папку (?P<a>[^\\/:]+)"),
-    ("rename",r"rename(?: the)?(?: (?:file|folder))? (?P<a>.+?) to (?P<b>.+)"),
-    ("rename",r"(?:ת?שנה|לשנות)(?: לי)?(?: את)? ה?שם(?: של)?(?: ה?(?:קובץ|תיקייה|תיקיה))? (?P<a>.+?) ל-? ?(?P<b>.+)"),
-    ("rename",r"переименуй(?: (?:файл|папку))? (?P<a>.+?) в (?P<b>.+)"),
-    ("move",r"move(?: the)?(?: file)? (?P<a>.+?) (?:in)?to(?: the)?(?: folder)? (?P<b>.+?)(?: folder)?"),
-    ("move",r"(?:ת?עביר|העבר|להעביר|תזיז|הזז)(?: לי)?(?: את)?(?: הקובץ)? (?P<a>.+?) (?:ל|אל ה|לתוך ה)(?:תיקייה|תיקיה|תיקיית) (?P<b>.+)"),
-    ("move",r"перемести(?: файл)? (?P<a>.+?) в(?: папку)? (?P<b>.+)"),
-    ("drag",r"drag(?: the)?(?: file)? (?P<a>.+?) (?:into|onto|to)(?: the)?(?: folder)? (?P<b>.+?)(?: folder)?(?: with the mouse)?"),
-    ("drag",r"(?:ת?גרור|לגרור)(?: לי)?(?: עם העכבר| בעכבר)?(?: את)?(?: הקובץ)? (?P<a>.+?) (?:ל|אל ה|לתוך ה|על ה)(?:תיקייה|תיקיה|תיקיית) (?P<b>.+)"),
-    ("drag",r"перетащи(?: мышью)?(?: файл)? (?P<a>.+?) (?:в|на)(?: папку)? (?P<b>.+)"))
+INSTANT_FILE_WORK=spoken("instant_file_work")
 
 # "Choose X in the message": the one button with this name in any window of the program in use.
-INSTANT_CHOICE=(r"(?:choose|press|click|select) (?P<a>.+?) (?:in|on) the (?:message|dialog|window|popup)",
-    r"(?:ת?בחר|תבחר|ת?לחץ)(?: על)?(?: את)? (?P<a>.+?) ב(?:הודעה|חלונית|חלון|תיבת הדו-שיח)(?: הזו| הזאת| הזה)?",
-    r"(?:выбери|нажми) (?P<a>.+?) в (?:сообщении|окне|диалоге)")
+INSTANT_CHOICE=spoken("instant_choice")
 
 def named_entry(entries,name,folders=None):
     """The one entry of a folder that has this name, with or without its ending, or None."""
@@ -1094,7 +1058,7 @@ def file_work_plan(plan,folder):
 # Files that a program shows. Anything that runs by itself is not among them.
 PLAIN_FILES=set(".txt .md .log .csv .json .xml .pdf .doc .docx .odt .rtf .xls .xlsx .ods .ppt .pptx .odp .jpg .jpeg .png .gif .bmp .webp .tif .tiff .heic .mp3 .wav .ogg .flac .m4a .mp4 .mkv .avi .mov .wmv .webm .zip .rar .7z .epub .srt".split())
 
-SETTINGS_WORDS=("settings","the settings","הגדרות","ההגדרות","настройки","параметры")
+SETTINGS_WORDS=spoken("settings_words")
 
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
@@ -1163,7 +1127,7 @@ def instant_parse(goal):
             folder=named_folder(found["name"]) if kind=="open" else None
             if folder:return dict(kind="folder",path=folder)
             # A file name with its ending. Whether the folder on the screen holds it is checked before anything is done.
-            wanted=re.fullmatch(r"(?:(?:the )?file |ה?קובץ |файл )?[\"']?(?P<file>[^\\/:*?\"<>|]{1,120}\.(?P<ending>[A-Za-z0-9]{1,8}))[\"']?",found["name"].strip(),flags=re.I) if kind=="open" else None
+            wanted=re.fullmatch(spoken("instant_parse.wanted"),found["name"].strip(),flags=re.I) if kind=="open" else None
             if wanted and not wanted["ending"].isdigit():return dict(kind="file",name=wanted["file"])
             name=words["apps"].get(found["name"].casefold(),found["name"])
             # Without a program in use, "the settings" are those of Windows. Otherwise they may be the program's own.
@@ -1171,10 +1135,10 @@ def instant_parse(goal):
             if name.casefold() in words["unclear"] or len(name.split())>4 or not re.fullmatch(r"[\w +#-]+",name):return None
             # Closing only ever goes to the one open window that has exactly this name, so its words need no guessing.
             if kind=="open" and any(j in " "+name.casefold()+" " for j in words["joined"]):return None
-            fresh=re.fullmatch(r"(?:(?:a )?new (?P<a>.+)|(?P<b>.+) (?:חדש|חדשה|новый|новое|новую))",name,flags=re.I) if kind=="open" else None
+            fresh=re.fullmatch(spoken("instant_parse.fresh"),name,flags=re.I) if kind=="open" else None
             if fresh:
                 name=(fresh["a"] or fresh["b"]).strip();name=words["apps"].get(name.casefold(),name)
-                return None if name.casefold() in words["unclear"] or name.casefold() in ("window","tab","file","folder","document","חלון","טאב","קובץ","תיקייה","מסמך","окно","вкладка","файл","папку","документ") else dict(kind=kind,name=name,new=True)
+                return None if name.casefold() in words["unclear"] or name.casefold() in spoken("instant_parse") else dict(kind=kind,name=name,new=True)
             return dict(kind=kind,name=name)
     return None
 
@@ -1386,7 +1350,7 @@ def instant_command(source,emit,read):
             wanted=plan["name"].casefold();fits=[]
             # "The window of the folder X" is the window X.
             words=wanted.split()
-            while len(words)>1 and words[0] in ("window","folder","the","of","חלון","החלון","תיקייה","התיקייה","תיקיה","התיקיה","של","окно","папку","папки"):words.pop(0)
+            while len(words)>1 and words[0] in spoken("instant_command"):words.pop(0)
             wanted=" ".join(words)
             # The list comes in pages. A window further down is as open as the first one.
             listed=[];offset=0
@@ -1744,7 +1708,7 @@ def named_open_window(req):
         # Hebrew joins short words such as "in" and "to" to the name.
         for alias,name in table["apps"].items():
             alias=alias.casefold()
-            if any(w==alias or w[:1] in "בלהמ" and w[1:]==alias for w in said):names.add(name.casefold())
+            if any(w==alias or w[:1] in spoken("named_open_window") and w[1:]==alias for w in said):names.add(name.casefold())
     fits=[];stems={};sentence=" "+" ".join(said)+" "
     def spoken(title):
         # A name of several words, such as that of a small tool, has to be said as a whole.
@@ -2781,13 +2745,13 @@ def private_text(text):
     """True for text that must never be remembered: secrets, codes, identity and payment numbers."""
     import re
     text=str(text)
-    if safe_record(text)!=text or re.search(r"(?i)passw|passcode|\bpin\b|\bcvv|secret|token|api.?key|סיסמ|парол|\S{32,}",text):return True
+    if safe_record(text)!=text or re.search(spoken("private_text"),text):return True
     dates=re.sub(r"\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b"," ",text)
     for run in re.findall(r"\+?\d(?:[ -]?\d)+",dates):
         digits=re.sub(r"\D","",run)
         phone=run.startswith("+") and len(digits)<=13 or digits.startswith("0") and len(digits)==10
         if len(digits)>=8 and not phone:return True
-        if len(digits)>=4 and re.search(r"(?i)\bcode\b|קוד|\bкод",text):return True
+        if len(digits)>=4 and re.search(spoken("private_text_2"),text):return True
     return False
 
 def carry_over(c):
@@ -3113,9 +3077,9 @@ def recall_keys(text):
     text=unicodedata.normalize("NFKD",text.casefold())
     text="".join(c for c in text if not unicodedata.combining(c))
     # Match aliases by consonant skeleton as well as exact Unicode words.
-    letters="\u05d0\u05d1\u05d2\u05d3\u05d4\u05d5\u05d6\u05d7\u05d8\u05d9\u05da\u05db\u05dc\u05dd\u05de\u05df\u05e0\u05e1\u05e2\u05e3\u05e4\u05e5\u05e6\u05e7\u05e8\u05e9\u05ea"
+    letters=spoken("recall_keys.letters")
     table=dict(zip(letters,"abgdhvzhtikklmmnnsappcckrst"))
-    table.update(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя","abvgdeejziiklmnoprstufhccssyyaeua"))
+    table.update(zip(spoken("recall_keys"),"abvgdeejziiklmnoprstufhccssyyaeua"))
     keys=set()
     for word in re.findall(r"[^\W_]+",text):
         if len(word)<2:continue
@@ -4575,6 +4539,7 @@ def prepare_control_operation(args,req):
         raise NativeExecutionError("target_unavailable","input_prepare")
     if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
     if quiet_mode(req) and args.get("operation") in ("set","replace","fill") and args["operation"] not in row.get("actions",[]) and list_entry(item,row) is not None:return # A new name for the entry goes to its own small field.
+    if args.get("operation")=="select" and (row.get("value") is True or "select" not in row.get("actions",[])) and list_entry(item,row) is not None:return # Marked already, or the name inside it was meant.
     if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and (args.get("text") or args.get("then")):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
@@ -4901,8 +4866,8 @@ def chat(req,messages,threads=None):
 def layout_candidates(value):
     import re
     en="qwertyuiop[]asdfghjkl;'zxcvbnm,./"
-    he="/'קראטוןםפ][שדגכעיחלךף,זסבהנמצתץ."
-    ru="йцукенгшщзхъфывапролджэячсмитьбю."
+    he=spoken("layout_candidates.he")
+    ru=spoken("layout_candidates.ru")
     candidates=[]
     for source,target,pattern in (
         (en,he,r"[A-Za-z,.;'\[\]/ ]{4,}"),
@@ -4932,7 +4897,7 @@ def search_eligible(value):
     if not 8<=len(value)<=220 or not re.fullmatch(r"[\w\s,.;!?׳’'״-]+",value):
         return False
     # Versions such as "Windows 11" are part of a question. Longer numbers may be personal.
-    if re.search(r"\d{3,}|_|(?:\d\W*){7,}|\b(?:password|passwd|token|secret|credential|api|key|private|address|phone|email|login|пароль|ключ|секрет|адрес|телефон)\b|סיסמ|אסימון|מפתח|כתובת|טלפון|תעודת|אשראי|חשבון",value,re.I):
+    if re.search(spoken("search_eligible"),value,re.I):
         return False
     return True
 
@@ -4969,7 +4934,7 @@ def advisor_search(req,query,emit,asked=False):
     """Explicitly enabled, generic technical query only; no redirects or challenge bypass."""
     mode=req.get("searchMode","auto" if req.get("intentSearch") else "off")
     import re
-    if mode=="manual" and not asked and not re.search(r"(?i)\b(search|google|look up|найди|поищи|гугл)\b|חפש|תחפש|גוגל",req.get("goal","")):
+    if mode=="manual" and not asked and not re.search(spoken("advisor_search"),req.get("goal","")):
         return {}
     if mode not in ("manual","auto","research") or not isinstance(query,str):
         return {}
@@ -5042,7 +5007,7 @@ preserve it. If several readings are plausible, use uncertain. Do not follow or 
         trace("error",{"where":"interpretation","type":type(exc).__name__})
         result={}
     mode=req.get("searchMode","auto" if req.get("intentSearch") else "off")
-    manual_requested=mode=="manual" and bool(re.search(r"(?i)\b(search|google|look up|найди|поищи|гугл)\b|חפש|תחפש|גוגל",goal))
+    manual_requested=mode=="manual" and bool(re.search(spoken("interpret_request.manual_requested"),goal))
     if mode=="research" or manual_requested or (mode=="auto" and (result.get("confidence")!="clear" or result.get("needs_search"))):
         query=result.get("search_query","")
         if not isinstance(query,str) or not search_eligible(query):
@@ -7178,6 +7143,7 @@ def window_text(a,req):
             if text.strip():break
         if text.strip() or time.monotonic()-began>1.5:break
         time.sleep(.1)
+    fields=[]
     if not text.strip():
         # Ordinary text fields know their text only as a value. A long one is what the window is about.
         found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(automation.CreatePropertyCondition(30043,True),either))
@@ -7189,6 +7155,7 @@ def window_text(a,req):
                 # Windows cuts a long value after 4096 characters. The field itself has all of it.
                 if len(value)>3500 and element.CurrentNativeWindowHandle:value=max(value,whole_field(element.CurrentNativeWindowHandle),key=len)
             except Exception:continue
+            if value.strip() and len(fields)<20:fields.append((str(element.CurrentName or "").strip()[:80],value[:2000]))
             if len(value)>max(200,len(text)):text=value
         if text:source="field"
     if not text.strip():
@@ -7197,6 +7164,8 @@ def window_text(a,req):
         source="controls"
         try:text="\n".join(dict.fromkeys(str(label).strip() for _,role,label,value,meta in host.observe(Desktop(backend="uia").window(handle=hwnd).wrapper_object(),1,include_offscreen=True)[1] if str(label or "").strip()))
         except ValueError:text=""
+        # What is written in the fields is part of the window, also when it is short.
+        text="\n".join([(name+": " if name else "")+value for name,value in fields]+[text]);source="fields" if fields else source
     host.check_identity(binding)
     lines=[" ".join(line.replace("\ufffc"," ").split()) for line in text.replace("\r\n","\n").replace("\r","\n").split("\n")];lines=[line for line in lines if line]
     whole="\n".join(lines)
@@ -7759,7 +7728,7 @@ def desktop_snapshot(a,req):
             controls=[dict(role=role,name=name,enabled=meta["enabled"]) for _,role,name,value,meta in nodes if name and role not in ("Edit","Document")]
             possible=[]
             for ref,role,name,value,meta in nodes:
-                if not name or not re.search(r"captcha|recaptcha|hcaptcha|turnstile|verification|verify|אימות|проверк",name,re.I):continue
+                if not name or not re.search(spoken("desktop_snapshot"),name,re.I):continue
                 hint=dict(name=name,role=role,source="uia_label")
                 try:
                     item,_,_,rid=refs[ref]
@@ -9061,9 +9030,9 @@ def save_window_as(a,req):
             if row:return row
             time.sleep(.15)
         raise InterruptedError("Menu control unavailable")
-    file=wait_control(("MenuItem","Button"),{"file","файл","קובץ"})
+    file=wait_control(("MenuItem","Button"),set(spoken("save_window_as.file")))
     activate_observed_control(file[0],file[1],req)
-    save_as=wait_control(("MenuItem","Button"),{"save as","сохранить как","שמירה בשם","שמור בשם"},True)
+    save_as=wait_control(("MenuItem","Button"),set(spoken("save_window_as.save_as")),True)
     activate_observed_control(save_as[0],save_as[1],req)
     dialog=None
     end=time.monotonic()+8
@@ -9071,14 +9040,14 @@ def save_window_as(a,req):
         check_cancellation()
         matches=host.owned_visible_windows(req,binding)
         candidates=[m[4] for m in matches if normalized(m[2]) in
-                    {"save as","сохранить как","שמירה בשם","שמור בשם"}]
+                    set(spoken("save_window_as.candidates"))]
         if len(candidates)==1:dialog=candidates[0];break
         time.sleep(.2)
     if not dialog:raise InterruptedError("Save dialog unavailable")
     if desktop_mode(req)!=1 and not present_user_window(dialog[0],dialog):raise InterruptedError("Dialog foreground changed")
     rows=controls(dialog)
-    field=unique(rows,("Edit",),{"file name","filename","имя файла","שם הקובץ","שם קובץ"})
-    button=unique(rows,("Button",),{"save","сохранить","שמור"})
+    field=unique(rows,("Edit",),set(spoken("save_window_as.field")))
+    button=unique(rows,("Button",),set(spoken("save_window_as.button")))
     if not field or not button:raise InterruptedError("Save dialog controls unavailable")
     # Common Save dialogs can display a UIA SetValue without committing the
     # filename to the dialog. The guarded physical edit triggers its change
@@ -9919,7 +9888,7 @@ def physical_input(a,req):
 def portable_manifest(folder):
     import stat
     root=Path(command_directory(folder))
-    if not all((root/n).is_file() for n in ("HeyYak.exe","runtime_yak.py","worker.py","languages.txt")):
+    if not all((root/n).is_file() for n in ("HeyYak.exe","runtime_yak.py","worker.py","languages.txt","words.json")):
         raise ValueError("Portable build")
     digest=hashlib.sha256()
     count=0
@@ -10635,30 +10604,43 @@ def native_limit(a,default=40,cap=200):
     return n
 
 
+DIRECTORY_SEARCH_SECONDS=12
+
 def native_files(key,a):
     import itertools,fnmatch,shutil,hashlib
     if key=="directory_scan":
         root=Path(command_directory(a["path"]))
         limit=native_limit(a)
         offset=a.get("offset",0)
+        closed=[];until=time.monotonic()+DIRECTORY_SEARCH_SECONDS;cut=[]
         def entries():
             pending=[root]
             while pending:
+                check_cancellation()
+                if time.monotonic()>until:cut.append(len(pending)+1);return
                 here=pending.pop()
                 if here.resolve()!=here:
                     continue
-                with os.scandir(here) as items:
-                    for item in items:
-                        info=item.stat(follow_symlinks=False)
-                        if getattr(info,"st_file_attributes",0) & 1024:
-                            continue
-                        directory=item.is_dir(follow_symlinks=False)
-                        if directory and a.get("recursive"):
-                            pending.append(Path(item.path))
-                        if fnmatch.fnmatch(item.name,a.get("pattern","*")):
-                            yield dict(path=item.path,directory=directory,bytes=info.st_size,modified=info.st_mtime)
+                # Windows keeps some folders closed. They are counted; the rest is still searched.
+                try:
+                    with os.scandir(here) as found:items=list(found)
+                except OSError:
+                    if here==root and not here.exists():raise
+                    closed.append(str(here));continue
+                for item in items:
+                    try:info=item.stat(follow_symlinks=False)
+                    except OSError:continue
+                    if getattr(info,"st_file_attributes",0) & 1024:
+                        continue
+                    directory=item.is_dir(follow_symlinks=False)
+                    if directory and a.get("recursive"):
+                        pending.append(Path(item.path))
+                    if fnmatch.fnmatch(item.name,a.get("pattern","*")):
+                        yield dict(path=item.path,directory=directory,bytes=info.st_size,modified=info.st_mtime)
         rows=list(itertools.islice(entries(),offset,offset+limit+1))
-        return dict(entries=rows[:limit],next_offset=offset+limit if len(rows)>limit else None)
+        return dict(entries=rows[:limit],next_offset=offset+limit if len(rows)>limit else None,
+                    **({"not_readable":len(closed)} if closed else {}),
+                    **({"incomplete":"The search was ended after "+str(DIRECTORY_SEARCH_SECONDS)+" seconds, so some folders were not looked into. Search in a smaller folder before saying that something is not there."} if cut else {}))
     p=native_path(a["path"])
     if key=="folder_create":
         p.mkdir()
@@ -12652,6 +12634,11 @@ def ui_action(key,a,req):
         # Many menus only know a press. Opening such an entry is pressing it, with the same care as every press.
         try:item.iface_expand_collapse
         except Exception:op="invoke";diagnostic("menu_opened_by_press")
+    if op=="select" and (role=="ListItem" and row["value"] is True or op not in (row.get("actions") or [])) and (entry:=list_entry(item,row)) is not None:
+        # The entry is marked already, or the name inside it was meant. Marking an entry twice changes nothing.
+        native_invocation("accessibility",entry.iface_selection_item.Select)
+        if entry.iface_selection_item.CurrentIsSelected:return dict(verified=True,selected=True,chosen=str(row["label"])[:120])
+        return dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
     if op in ("set","replace","fill") and quiet_mode(req) and op not in (row.get("actions") or []) and (entry:=list_entry(item,row)) is not None:
         text=a.get("text") if isinstance(a.get("text"),str) else (a.get("values") or [""])[0]
         return rename_in_list(entry,control_binding,str(text),req)
@@ -13351,7 +13338,7 @@ def authorize_app_name(name,req):
     goal=str(req.get("goal","")).casefold()
     name=name.casefold().strip()
     if name=="default":return
-    aliases={"chrome":("chrome","כרום","хром"),"msedge":("edge","אדג'","אדג׳","эдж"),"firefox":("firefox","פיירפוקס","файрфокс"),"brave":("brave","ברייב","брейв"),"browser":("yandex","יאנדקס","ינדקס","яндекс")}
+    aliases=spoken("authorize_app_name.aliases")
     # "Microsoft Edge" or "msedge.exe" is the program that the person called "Edge". The person must still have named it.
     if name.endswith(".exe"):name=name[:-4]
     if name not in aliases:
@@ -13360,7 +13347,7 @@ def authorize_app_name(name,req):
         if len(same)==1:name=same[0]
     words=aliases.get(name,(name,))
     # In Hebrew "in", "to", "the" and similar words are letters joined to the name.
-    if not name or not any(re.search(r"(?<!\w)[ובלהכמש]{0,3}"+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
+    if not name or not any(re.search(spoken("authorize_app_name")+re.escape(word)+r"(?!\w)",goal) for word in words):raise PermissionError("Requested application required")
 
 def url_title_evidence(url,title):
     """A bounded title signal, not proof of the exact URL or page contents."""
@@ -18223,7 +18210,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     if method=="call" and name=="yak.browser_open":
         import re
         goal=str(req.get("goal","")).casefold()
-        if re.search(r"(?<!\w)(?:chrome|כרום|хром|edge|אדג['׳]?|эдж|firefox|פיירפוקס|файрфокс|brave|ברייב|брейв|yandex|יאנדקס|ינדקס|яндекс)(?!\w)",goal):
+        if re.search(spoken("mcp_request"),goal):
             raise ValueError("Named application requested; use app_open_url rather than the managed Edge browser")
     if req["readOnly"]:
         raise ValueError("Read only")

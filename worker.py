@@ -1255,9 +1255,9 @@ def drive_tokens(goal):
     # Prefer explicit drive syntax or a drive noun. Spoken Hebrew drive names
     # are accepted only next to that noun; ordinary words are not drive letters.
     value=str(goal).casefold().replace("’","'").replace("׳","'")
-    named={"די":"D","סי":"C","אי":"E","איי":"E","אף":"F","ג'י":"G","בי":"B","איצ'":"H","ד":"D"}
-    token=r"[a-z]|די|סי|איי|אי|אף|ג'י|בי|איצ'|ד"
-    noun=r"(?:drive|disk|диск(?:е|а|у)?|(?:[בלמה])?כונן|(?:[בלמה])?דיסק)"
+    named=rt.spoken("drive_tokens.named")
+    token=rt.spoken("drive_tokens.token")
+    noun=rt.spoken("drive_tokens.noun")
     found={m[1].upper() for m in re.finditer(r"(?<![a-z0-9_])([a-z]):(?=$|[\\/\s])",value)}
     for pattern in (noun+r"\s+("+token+r")(?=$|[\s:,.!?;])",r"(?<![a-z0-9_])("+token+r")\s+"+noun+r"\b"):
         for m in re.finditer(pattern,value):
@@ -1269,8 +1269,8 @@ def drive_tokens(goal):
 def entry_kind(goal):
     import re
     text=str(goal).casefold()
-    folders=bool(re.search(r"\b(?:folder|folders|director(?:y|ies)|папк[ауиеок]|каталог[аи]?)\b|תי{0,2}קי{0,2}ה|תי{0,2}קי{0,2}ות|ספרי{1,2}ה",text))
-    files=bool(re.search(r"\b(?:file|files|файл[ауыов]?)\b|קבצ[ים]+|קובץ|קובצ",text))
+    folders=bool(re.search(rt.spoken("entry_kind.folders"),text))
+    files=bool(re.search(rt.spoken("entry_kind.files"),text))
     return "both" if folders and files else "directory" if folders else "file" if files else None
 
 
@@ -2809,7 +2809,7 @@ def host_snapshot_claim_requires_tool_evidence(*texts):
         r"\b(?:process|application|program|app)\b[^.]{0,40}\b(?:terminated|exited|closed|not running|stopped|gone|absent)\b|"
         r"\b(?:terminated|exited|closed|stopped)\b[^.]{0,40}\b(?:process|application|program|app)\b|"
         r"\b(?:is|are|has|have|did)\b[^.]{0,40}\b(?:closed|terminated|exited|stopped|running|minimized)\b")
-    other=r"все\s+окна|полн(?:ый|ого)\s+список|нет\s+окон|не\s+запущен|заверш(?:ен|ил|ился)|свернут|כל\s+החלונות|אין\s+חלונות|לא\s+פועל|הסתיים|ממוזער"
+    other=rt.spoken("host_snapshot_claim_requires_tool_evidence.other")
     return bool(re.search(english,corpus) or re.search(other,corpus))
 
 def only_closed(closure_checks,observations):
@@ -4838,8 +4838,8 @@ def run_tools(req,choice):
             batch_current=batch_group[0]
             batch_queue=list(batch_group[1:])
         if name=="yak.browser_inspect":
-            if re.search(r"\b(?:login|log in|sign in|sign-in)\b|התחברות|כניסה|היכנס|войти|вход",str(req.get("goal","")),re.I):
-                call["arguments"].setdefault("query","log in|login|sign in|sign-in|התחברות|כניסה|войти|вход")
+            if re.search(rt.spoken("run_tools"),str(req.get("goal","")),re.I):
+                call["arguments"].setdefault("query",rt.spoken("run_tools_2"))
         inventory_redirected_from=None
         if name=="yak.list_windows" and inventory_coverage and scheduled_check is None:
             snapshot=req.get("_window_inventory_snapshot") or {}
@@ -6355,17 +6355,7 @@ def launch_request(req,target,focus=False):
     os.startfile(str(programs[target]))
     emit("answer",rt.tr("yak.sent",rt.tr("yak."+target)))
 
-LAUNCH_ALIASES={
-        "explorer":("explorer","explorer.exe","file explorer","file manager","проводник","סייר הקבצים"),
-        "downloads":("downloads","downloads folder","загрузки","הורדות"),
-        "documents":("documents","документы","מסמכים"),
-        "pictures":("pictures","изображения","תמונות"),
-        "desktop":("desktop","рабочий стол","שולחן העבודה"),
-        "notepad":("notepad","блокнот","פנקס רשימות"),
-        "calculator":("calculator","calc","калькулятор","מחשבון"),
-        "paint":("paint","mspaint","пэйнт","צייר"),
-        "settings":("settings","настройки windows","הגדרות"),
-        "taskmanager":("task manager","диспетчер задач","מנהל המשימות")}
+LAUNCH_ALIASES=rt.spoken("launch_aliases")
 
 @rt.measured("route_turn")
 def route_turn(req,launches,tools):
@@ -6696,14 +6686,14 @@ def run(req):
             and not req.get("_planOnly") and not req.get("photo") and not req.get("document")):
         import re
         goal=str(req.get("goal","")).strip().casefold()
-        match=re.fullmatch(r"(?:move (?:the )?(?:mouse|cursor)|הזז את העכבר|תזיז את העכבר)\s+(left|right|up|down|שמאלה|ימינה|למעלה|למטה)\s+(\d{1,4})\s*(?:pixels?|פיקסלים?)[.!]?",goal)
+        match=re.fullmatch(rt.spoken("run.match"),goal)
         if match and 0<int(match[2])<=2000:
             req["_agent_execution"]=True
             rt.set_agent_guard(req)
             direction=match[1]
             n=int(match[2])
-            dx=(-n if direction in ("left","שמאלה") else n if direction in ("right","ימינה") else 0)
-            dy=(-n if direction in ("up","למעלה") else n if direction in ("down","למטה") else 0)
+            dx=(-n if direction in rt.spoken("run.dx") else n if direction in rt.spoken("run.dx_2") else 0)
+            dy=(-n if direction in rt.spoken("run.dy") else n if direction in rt.spoken("run.dy_2") else 0)
             began=time.monotonic()
             try:
                 rt.mcp(req,"call",{"name":"yak.pointer_move","arguments":{"dx":dx,"dy":dy}},emit,read)
@@ -6724,8 +6714,8 @@ def run(req):
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re
         command=re.sub(r"[.!?،,]+$","",str(req.get("goal","")).strip().casefold()).strip()
-        repeat={"repeat verification","repeat the verification","repeat the question","חזור על האימות","חזור על השאלה","תחזור על השאלה","повтори проверку","повтори вопрос"}
-        cancel={"cancel verification","cancel the verification","בטל אימות","בטל את האימות","בטלי את האימות","отмени проверку"}
+        repeat=set(rt.spoken("run.repeat"))
+        cancel=set(rt.spoken("run.cancel"))
         if command in repeat or command in cancel:
             pending=rt.pending_verification(req)
             if pending:

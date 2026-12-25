@@ -10,11 +10,26 @@ foreach($line in Get-Content -Encoding UTF8 languages.txt){
  $slots='\{[0-9]+\}'
  if((([regex]::Matches($a[1],$slots)|ForEach-Object Value|Sort-Object) -join ',') -ne (([regex]::Matches($a[2],$slots)|ForEach-Object Value|Sort-Object) -join ',')){throw ($m.format+' '+$a[0])}
 }
+$words=Get-Content -Encoding UTF8 -Raw words.json | ConvertFrom-Json
+# Letters outside the Latin alphabet belong in languages.txt or words.json. Ranges such as those that recognise a script are no words.
+$letters='[\u0400-\u04FF\u0590-\u05FF]'
 foreach($f in Get-ChildItem -Path *.cs,*.py,*.cmd,*.ps1,tools/YakCompiler/*.cmd,tools/YakCompiler/*.ps1){
  $source=Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8
  if($source.Split([char]10)[0] -notmatch 'translation keys only'){throw ($m.header+' '+$f.Name)}
  foreach($match in [regex]::Matches($source,'\b(?:L|Option|tr)\("([^"]+)"\)')){
   if(!$keys.Contains($match.Groups[1].Value)){throw ($m.missing+' '+$match.Value)}
  }
+ foreach($match in [regex]::Matches($source,'\bspoken\("([^"]+)"\)|\bSpoken\["([^"]+)"\]')){
+  $key=$match.Groups[1].Value+$match.Groups[2].Value
+  if(!$words.PSObject.Properties[$key]){throw ($m.missing+' '+$match.Value)}
+ }
+ if($f.Extension -in '.cs','.py'){
+  $number=0
+  foreach($line in $source.Split([char]10)){
+   $number++
+   if(($line -creplace ($letters+'-'+$letters),'') -cmatch ($letters+'{3}')){throw ($m.word+' '+$f.Name+':'+$number)}
+  }
+ }
+ if($f.Extension -eq '.cs' -and $source -cmatch '"(?!Segoe |Windows work"|404 )[A-Z][a-z]+(?:,? [a-z]+)+[^"]*"'){throw ($m.literal+' '+$f.Name+' '+$Matches[0])}
  if($f.Extension -eq '.cs' -and $source -cmatch '(?:\b(?:Content|Title|ToolTip|Text)\s*=\s*"(?!qwen2\.5:7b"|[0-9]+")[^"]+"|\bAdd\(\w+,\s*"|\bMenuItem\("|MessageBox\.Show\(")'){throw ($m.literal+' '+$f.Name+' '+$Matches[0])}
 }

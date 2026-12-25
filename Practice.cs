@@ -75,7 +75,7 @@ sealed class PracticeStudio : Forms.Form {
     void Preferences(){
         using(var box=Box("studio.preferences_title",420,250)){
             box.Controls.Add(new Forms.Label {Text=text("studio.quality"),Location=new Point(14,18),AutoSize=true});
-            var quality=new Forms.ComboBox {Location=new Point(180,14),Width=200,DropDownStyle=Forms.ComboBoxStyle.DropDownList,AccessibleName=text("studio.quality")};quality.Items.AddRange(new object[]{"16-bit","24-bit","32-bit float"});quality.SelectedIndex=0;box.Controls.Add(quality);
+            var quality=new Forms.ComboBox {Location=new Point(180,14),Width=200,DropDownStyle=Forms.ComboBoxStyle.DropDownList,AccessibleName=text("studio.quality")};quality.Items.AddRange(new object[]{text("studio.bits_16"),text("studio.bits_24"),text("studio.bits_32")});quality.SelectedIndex=0;box.Controls.Add(quality);
             box.Controls.Add(new Forms.Label {Text=text("studio.volume"),Location=new Point(14,54),AutoSize=true});
             var volume=new Forms.NumericUpDown {Location=new Point(180,50),Width=80,Minimum=0,Maximum=100,Value=50,AccessibleName=text("studio.volume")};box.Controls.Add(volume);
             var auto=new Forms.CheckBox {Text=text("studio.autosave"),Location=new Point(16,88),AutoSize=true};box.Controls.Add(auto);

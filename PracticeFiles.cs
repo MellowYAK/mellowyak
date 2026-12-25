@@ -9,7 +9,7 @@ sealed class PracticeDisk {
     public readonly SortedDictionary<string,string> Files=new SortedDictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     public readonly SortedSet<string> Folders=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly Action<string,string> note;
-    public PracticeDisk(Action<string,string> note){this.note=note;Files["plan.txt"]="Plan";Files["list.txt"]="Bread, milk";Folders.Add("Pictures");}
+    public PracticeDisk(Action<string,string> note,Func<string,string> text){this.note=note;Files["plan.txt"]=text("pfiles.plan_text");Files["list.txt"]=text("pfiles.list_text");Folders.Add("Pictures");}
     public static bool Valid(string name){return name.Length>0 && name.Length<60 && name.IndexOfAny("\\/:*?\"<>|".ToCharArray())<0;}
     public void Write(string path,string text){Files[path]=text;note("disk_write",path+"="+text.Trim());}
     public bool Make(string name){if(!Valid(name) || Folders.Contains(name) || Files.ContainsKey(name))return false;Folders.Add(name);note("disk_folder",name);return true;}
@@ -24,7 +24,7 @@ sealed class PracticeDisk {
 sealed class PracticeFiles : Forms.Form {
     readonly PracticeDisk disk;readonly Func<string,string> text;readonly Forms.ListView list=new Forms.ListView();readonly Forms.TextBox address=new Forms.TextBox();string place="",cut;
     public PracticeFiles(Func<string,string> text,Action<string,string> note){
-        this.text=text;disk=new PracticeDisk(note);Text=text("pfiles.title");ClientSize=new Size(700,430);StartPosition=Forms.FormStartPosition.CenterScreen;
+        this.text=text;disk=new PracticeDisk(note,text);Text=text("pfiles.title");ClientSize=new Size(700,430);StartPosition=Forms.FormStartPosition.CenterScreen;
         list.Dock=Forms.DockStyle.Fill;list.View=Forms.View.Details;list.LabelEdit=true;list.MultiSelect=false;list.FullRowSelect=true;list.HideSelection=false;list.AllowDrop=true;list.Font=new Font("Segoe UI",11);
         list.Columns.Add(text("pfiles.name"),380);list.Columns.Add(text("pfiles.kind"),200);Controls.Add(list);
         address.Dock=Forms.DockStyle.Top;address.ReadOnly=true;address.AccessibleName=text("pfiles.address");Controls.Add(address);
@@ -91,9 +91,9 @@ sealed class PracticeEditor : Forms.Form {
 }
 // A command window that knows a few ordinary commands. It starts no program and connects to nothing.
 sealed class PracticeCommand : Forms.Form {
-    const string Prompt="C:\\Practice>";readonly PracticeDisk disk;readonly Forms.TextBox box=new Forms.TextBox();int start;
+    const string Prompt="C:\\Practice>";readonly PracticeDisk disk;readonly Func<string,string> text;readonly Forms.TextBox box=new Forms.TextBox();int start;
     public PracticeCommand(Func<string,string> text,Action<string,string> note){
-        disk=new PracticeDisk(note);Text=text("command.title");ClientSize=new Size(760,400);StartPosition=Forms.FormStartPosition.CenterScreen;
+        this.text=text;disk=new PracticeDisk(note,text);Text=text("command.title");ClientSize=new Size(760,400);StartPosition=Forms.FormStartPosition.CenterScreen;
         box.Multiline=true;box.Dock=Forms.DockStyle.Fill;box.BackColor=Color.Black;box.ForeColor=Color.Gainsboro;box.Font=new Font("Consolas",12);box.ScrollBars=Forms.ScrollBars.Vertical;box.AccessibleName=text("command.title");Controls.Add(box);ActiveControl=box;
         box.Text=text("command.hello")+"\r\n\r\n"+Prompt;Shown+=delegate {End();};End();
         box.KeyDown+=delegate(object s,Forms.KeyEventArgs e){
@@ -109,14 +109,14 @@ sealed class PracticeCommand : Forms.Form {
     string Run(string line){
         int space=line.IndexOf(' ');var word=(space<0?line:line.Substring(0,space)).ToLowerInvariant();var rest=space<0?"":line.Substring(space+1).Trim();
         if(word=="echo"){
-            int at=rest.IndexOf('>');if(at<0)return rest;bool more=at+1<rest.Length && rest[at+1]=='>';var name=Clean(rest.Substring(at+(more?2:1)));if(!PracticeDisk.Valid(name))return "The system cannot find the path specified.";
+            int at=rest.IndexOf('>');if(at<0)return rest;bool more=at+1<rest.Length && rest[at+1]=='>';var name=Clean(rest.Substring(at+(more?2:1)));if(!PracticeDisk.Valid(name))return text("command.no_path");
             string old;disk.Write(name,(more && disk.Files.TryGetValue(name,out old)?old+"\r\n":"")+rest.Substring(0,at).Trim());return "";
         }
-        if(word=="type"){string found;return disk.Files.TryGetValue(Clean(rest),out found)?found:"The system cannot find the file specified.";}
+        if(word=="type"){string found;return disk.Files.TryGetValue(Clean(rest),out found)?found:text("command.no_file");}
         if(word=="dir")return String.Join("\r\n",disk.Folders.Select(f=>"<DIR>  "+f).Concat(disk.Files.Keys.Select(f=>"       "+f)));
-        if(word=="mkdir" || word=="md")return disk.Make(Clean(rest))?"":"A subdirectory or file "+rest+" already exists.";
-        if(word=="move"){var parts=rest.Split(new[]{' '},2);return parts.Length==2 && disk.Move(Clean(parts[0]),Clean(parts[1]))?"        1 file(s) moved.":"The system cannot find the file specified.";}
-        if(word=="ssh")return rest=="-V"?"OpenSSH_for_Practice_7.3p1":"This practice window connects to nothing.";
-        return "'"+word+"' is not recognized as an internal or external command,\r\noperable program or batch file.";
+        if(word=="mkdir" || word=="md")return disk.Make(Clean(rest))?"":String.Format(text("command.exists"),rest);
+        if(word=="move"){var parts=rest.Split(new[]{' '},2);return parts.Length==2 && disk.Move(Clean(parts[0]),Clean(parts[1]))?"        "+text("command.moved"):text("command.no_file");}
+        if(word=="ssh")return rest=="-V"?"OpenSSH_for_Practice_7.3p1":text("command.no_connection");
+        return String.Format(text("command.unknown"),word);
     }
 }

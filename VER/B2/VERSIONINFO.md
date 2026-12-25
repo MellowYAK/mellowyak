@@ -2161,4 +2161,14 @@ Results on alpha.363: moving a file into a new folder in quiet mode passed (55 s
 Results on alpha.364: in the real window an example started with one press, and a setting changed before closing with X was kept. In quiet mode moving a file passed (41 s). Creating a text file made the right file, but Yak ended without being sure of it (81 s); on alpha.362 the same task passed. That ending is still open.
 
 Next action: pictures of the new pages.
+Physical verification on alpha.364: see the results under Alpha.365.
+
+## Alpha.365 One place for every word, and proof of short texts
+
+Every word that Yak understands in a request now stands in one file, words.json, beside languages.txt. The worker, the examination and the program itself read the same file; Chat.cs and worker.py no longer keep two lists of program names. A comparison of the old and the new program found 107 word groups and no difference.
+The build stops when a word of another language, or a sentence for the screen, is written in the code, and when a key is used that words.json does not have.
+The remaining texts of the practice programs moved to languages.txt.
+Reading a window now includes what is written in its fields, also when it is short. Before, a small editor was read as names of buttons only, so a correct file could not be proven.
+A search in folders passes over folders that Windows keeps closed, says how many, and ends after 12 seconds with a clear note. Before, one closed folder ended the whole task.
+Selecting an entry that is selected already, or the name inside it, is no longer an error.
 Physical verification pending.

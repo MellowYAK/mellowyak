@@ -1332,7 +1332,7 @@ exam.draw|In Yak Studio, draw a line in the drawing area|В окне «Студ�
 exam.track|In Practice Studio, add one stereo track|В «Учебной студии» добавь одну стереодорожку
 exam.two|In Practice Studio, add two mono tracks|В «Учебной студии» добавь две монодорожки
 exam.zoom|In Practice Studio, zoom in once with the View menu|В «Учебной студии» один раз увеличь масштаб через меню «Вид»
-exam.dialog|In Practice Studio, open the preferences, choose 24-bit sound quality, switch on automatic saving and confirm|В «Учебной студии» открой настройки, выбери качество звука 24-bit, включи автоматическое сохранение и подтверди
+exam.dialog|In Practice Studio, open the preferences, choose 24-bit sound quality, switch on automatic saving and confirm|В «Учебной студии» открой настройки, выбери качество звука 24 бита, включи автоматическое сохранение и подтверди
 exam.surprise|In Practice Studio, add one mono track|В «Учебной студии» добавь одну монодорожку
 exam.unsaved|Close Practice Studio without saving|Закрой «Учебную студию» без сохранения
 exam.paint_color|In Practice Paint, draw a red line with the brush|В «Учебном рисунке» проведи кистью красную линию
@@ -1833,3 +1833,14 @@ speech.level|Your voice|Ваш голос
 group.delete_help|Deleted conversations cannot be brought back. Yak asks once more before it deletes.|Удалённые разговоры вернуть нельзя. Перед удалением Yak спросит ещё раз.
 group.how|How to use Yak|Как пользоваться Yak
 group.how_help|1. Press Talk and say what you want, or write it. 2. Yak does it on this computer and tells you when it is done. 3. To stop at any moment, press Ctrl + Alt + Esc. 4. If something went wrong, just say what should be different.|1. Нажмите «Говорить» и скажите, что нужно, или напишите. 2. Yak сделает это на этом компьютере и сообщит, когда закончит. 3. Остановить можно в любой момент: Ctrl + Alt + Esc. 4. Если что-то не так, просто скажите, что должно быть иначе.
+pfiles.plan_text|Plan|План
+pfiles.list_text|Bread, milk|Хлеб, молоко
+command.no_path|The system cannot find the path specified.|Системе не удаётся найти указанный путь.
+command.no_file|The system cannot find the file specified.|Не удаётся найти указанный файл.
+command.exists|A subdirectory or file {0} already exists.|Подпапка или файл {0} уже существует.
+command.moved|1 file(s) moved.|Перемещено файлов: 1.
+command.no_connection|This practice window connects to nothing.|Это учебное окно ни к чему не подключается.
+command.unknown|'{0}' is not recognized as an internal or external command, operable program or batch file.|«{0}» не является внутренней или внешней командой, исполняемой программой или пакетным файлом.
+studio.bits_16|16-bit|16 бит
+studio.bits_24|24-bit|24 бита
+studio.bits_32|32-bit float|32 бита, с плавающей точкой

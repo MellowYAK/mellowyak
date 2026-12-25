@@ -312,23 +312,17 @@ sealed partial class Yak {
     static bool KnownLaunch(string action){return Array.IndexOf(launchIds,action)>=0;}
     static string DirectLaunch(string text){
         string request=System.Text.RegularExpressions.Regex.Replace(text.Trim().ToLowerInvariant(),@"\s+"," ").TrimEnd('.','!','?');
-        var match=System.Text.RegularExpressions.Regex.Match(request,
-            @"^(?:(?:hey yak|yak|please|can you|could you|пожалуйста|як)[, ]+)*(?:open|launch|start|show|открой|открыть|запусти|покажи)\s+(?:(?:the|my|windows|please|мои|папку)\s+)*(?<app>.+?)(?:,? (?:please|for me|пожалуйста))?$");
+        var match=System.Text.RegularExpressions.Regex.Match(request,(string)Spoken["direct_launch"]);
         if(!match.Success)return null;
-        switch(match.Groups["app"].Value){
-            case "explorer":case "explorer.exe":case "file explorer":case "file manager":case "проводник":case "проводник windows":return "explorer";
-            case "downloads":case "downloads folder":case "загрузки":return "downloads";
-            case "documents":case "документы":return "documents";
-            case "pictures":case "изображения":return "pictures";
-            case "desktop":case "рабочий стол":return "desktop";
-            case "notepad":case "блокнот":return "notepad";
-            case "calculator":case "calc":case "калькулятор":return "calculator";
-            case "paint":case "mspaint":return "paint";
-            case "settings":case "настройки windows":return "settings";
-            case "task manager":case "диспетчер задач":return "taskmanager";
-            default:return null;
-        }
+        foreach(var names in (Dictionary<string,object>)Spoken["launch_aliases"])if(((System.Collections.IEnumerable)names.Value).Cast<string>().Contains(match.Groups["app"].Value))return names.Key;
+        return null;
     }
+    static Dictionary<string,object> spoken;
+    // Words that Yak understands in a request. They are in words.json, the same file that the worker reads.
+    static Dictionary<string,object> Spoken {get {
+        if(spoken==null)using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("words.json")))spoken=(Dictionary<string,object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(reader.ReadToEnd());
+        return spoken;
+    }}
     void Launch(string action,bool proposed){
         string launchGoal=input.Text;
         if(!proposed)input.Clear();
