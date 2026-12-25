@@ -1903,3 +1903,31 @@ wizard.speed_numbers|It writes {1} tokens a second (before {0}) and reads {3} (b
 see.letters_tiny|It reads even very small letters.|Она читает даже очень мелкие буквы.
 see.letters_menu|It reads letters as small as in an ordinary menu, but not the very small ones.|Она читает буквы размером как в обычном меню, но не самые мелкие.
 see.letters_large|It reads only large letters. It can misread ordinary buttons and menus.|Она читает только крупные буквы и может ошибаться в обычных кнопках и меню.
+wizard.rounds|How long to look|Сколько искать
+wizard.rounds_1|{0} round, the shortest|{0} круг, самый короткий
+wizard.rounds_3|{0} rounds, enough for most|{0} круга, обычно достаточно
+wizard.rounds_5|{0} rounds, more variations|{0} кругов, больше вариантов
+wizard.rounds_10|{0} rounds, can take hours|{0} кругов, может занять часы
+wizard.web|Also try what other people recommend on the internet|Попробовать и то, что советуют люди в интернете
+wizard.speed_round|Round {0} of {1}…|Круг {0} из {1}…
+wizard.speed_web|Reading what other people recommend for this model…|Читаю, что люди советуют для этой модели…
+wizard.web_used|{0} pages on the internet were read. Every piece of advice was measured here before it could be used.|Прочитано страниц в интернете: {0}. Каждый совет сначала измерен здесь.
+wizard.web_none|{0} pages on the internet were read. They had no new advice for this computer.|Прочитано страниц в интернете: {0}. Нового для этого компьютера там не нашлось.
+wizard.tip|Advice from the internet:|Совет из интернета:
+wizard.from_other|From another computer:|С другого компьютера:
+layout.keep|remembers its place every|запоминает место каждые
+layout.flash_on|quick attention on|быстрое внимание включено
+layout.flash_off|quick attention off|быстрое внимание выключено
+layout.way|every layer divided between the cards|каждый слой разделён между картами
+layout.share|Save as a file|Сохранить в файл
+layout.share_kind|Yak model profile|Профиль модели Yak
+layout.shared|The file is saved. It holds only the model, the settings, the measured times and the names of the processor and cards.|Файл сохранён. В нём только модель, настройки, измеренное время и названия процессора и видеокарт.
+layout.share_failed|The file could not be saved.|Не удалось сохранить файл.
+others.title|The same model on other computers|Та же модель на других компьютерах
+others.help|Open a profile file that somebody gave you to compare it with yours. The next search tries its settings here too.|Откройте файл профиля от другого человека, чтобы сравнить его с вашим. Следующий поиск попробует и его настройки.
+others.mine|This computer|Этот компьютер
+others.wait|up to about {0} s for each action|примерно до {0} с на каждое действие
+others.take|Open a profile file|Открыть файл профиля
+others.taken|Added for {0}.|Добавлено для {0}.
+others.not_here|Added. It is for {0}, which is not installed on this computer.|Добавлено. Это для {0}, а этой модели на компьютере нет.
+others.wrong|This file is not a Yak model profile.|Этот файл не является профилем модели Yak.

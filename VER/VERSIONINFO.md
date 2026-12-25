@@ -3409,4 +3409,14 @@ Physical verification on alpha.387: see the results under Alpha.388.
 Yak sends a model up to about 15500 tokens in one step, close to the 16384 that a stored layout held. Layouts now hold 24576, and when a text is still too long Ollama takes that step.
 The log says for every decision whether the stored layout was used.
 On alpha.387 Yak worked with the stored layout: the model lay on the RTX 3050 as the search had chosen. It chose the right rows of a long list in 93 s; the table task was not finished by this 4B model.
+Physical verification on alpha.388: see the results under Alpha.389.
+
+## Alpha.389 Search in rounds, advice from the internet and profiles to share
+
+The search for the quickest settings of a local model now runs in as many rounds as the person chooses. The first round tries the ways to divide the model, each further round changes the best one a little and joins changes that were good. The best two are measured once more before one is stored.
+Both engines take part: the engine started directly with a stored layout, and Ollama with its own settings.
+If the person leaves the choice on, public pages about the model are read. Only known settings with sensible values are taken from them, nothing from a page is run, and each one is measured here first. Only the public name of the model is sent.
+A stored way can be saved as a file for other people. It holds the model, the settings, the measured times and the names of the processor and cards. A file from another person is checked, shown next to this computer, and tried in the next search. Uploading to a website is not part of this version.
+Checks on alpha.388: the search on the 4B model went from 12.0 to 8.2 s for one step and was stored. The 30B model on the processor alone kept 6.7 GB of memory free. The log shows that Yak used the stored layout.
+Open: the search on the 30B model has not run to its end. The practice task "row" ended twice on alpha.388 with StopIteration, cause not found.
 Physical verification pending.

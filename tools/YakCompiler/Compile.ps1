@@ -134,7 +134,7 @@ try {
  $name="HeyYak-$version-win-x64"
  $dest=Join-Path $root ((Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$sha.Substring(0,8)+'-'+$id.Substring(0,8))
  New-Item -ItemType Directory -Force -Path $py,$root | Out-Null
- foreach($file in @('HeyYak.exe','YakCalibration.exe','worker.py','runtime_yak.py','exam.py','studio.py','models.py','engine.py','usage_report.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','words.json','requirements.txt')){
+ foreach($file in @('HeyYak.exe','YakCalibration.exe','worker.py','runtime_yak.py','exam.py','studio.py','models.py','engine.py','tuner.py','usage_report.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','words.json','requirements.txt')){
   $base=if($file -eq 'requirements.txt'){$src}else{"$src\dist"}
   $item=Get-Item -LiteralPath "$base\$file"
   if(!$item.Length -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw ($msg.invalid -f $file)}
@@ -154,7 +154,7 @@ try {
   [IO.Compression.ZipFile]::CreateFromDirectory($app,$zip)
   $archive=[IO.Compression.ZipFile]::OpenRead($zip)
   try{
-   foreach($required in @('HeyYak.exe','YakCalibration.exe','worker.py','runtime_yak.py','exam.py','studio.py','models.py','engine.py','usage_report.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','words.json','Python/python.exe','VERSION.txt')){
+   foreach($required in @('HeyYak.exe','YakCalibration.exe','worker.py','runtime_yak.py','exam.py','studio.py','models.py','engine.py','tuner.py','usage_report.py','graphics_capture.py','THIRD_PARTY_NOTICES.md','LICENSE-APACHE-2.0.txt','setup_speech.py','speech_source_manifest.json','languages.txt','words.json','Python/python.exe','VERSION.txt')){
     if(!($archive.Entries | Where-Object {$_.FullName.Replace('\','/') -eq $required -and $_.Length -gt 0})){throw $msg.checksum}
    }
   } finally {$archive.Dispose()}
@@ -168,7 +168,7 @@ try {
    if($Format -eq 'exe'){Remove-Item -LiteralPath $zip;Remove-Item -LiteralPath $app -Recurse -Force}
   }
  }
- $hashFiles=if($assets.Count){$assets}else{@('HeyYak\HeyYak.exe','HeyYak\YakCalibration.exe','HeyYak\worker.py','HeyYak\runtime_yak.py','HeyYak\exam.py','HeyYak\studio.py','HeyYak\models.py','HeyYak\engine.py','HeyYak\usage_report.py','HeyYak\graphics_capture.py','HeyYak\THIRD_PARTY_NOTICES.md','HeyYak\LICENSE-APACHE-2.0.txt','HeyYak\setup_speech.py','HeyYak\speech_source_manifest.json','HeyYak\languages.txt','HeyYak\words.json','HeyYak\Python\python.exe')}
+ $hashFiles=if($assets.Count){$assets}else{@('HeyYak\HeyYak.exe','HeyYak\YakCalibration.exe','HeyYak\worker.py','HeyYak\runtime_yak.py','HeyYak\exam.py','HeyYak\studio.py','HeyYak\models.py','HeyYak\engine.py','HeyYak\tuner.py','HeyYak\usage_report.py','HeyYak\graphics_capture.py','HeyYak\THIRD_PARTY_NOTICES.md','HeyYak\LICENSE-APACHE-2.0.txt','HeyYak\setup_speech.py','HeyYak\speech_source_manifest.json','HeyYak\languages.txt','HeyYak\words.json','HeyYak\Python\python.exe')}
  $hashFiles | ForEach-Object {(Get-FileHash -LiteralPath "$stage\$_" -Algorithm SHA256).Hash+'  '+$_} | Set-Content "$stage\SHA256SUMS.txt" -Encoding Ascii
  "$version $sha" | Set-Content "$stage\VERSION.txt" -Encoding Ascii
  [IO.Directory]::Move($stage,$dest)

@@ -123,9 +123,11 @@ def arguments(about,layout,port):
     if layout.get("experts_out"):out+=["-ncmoe",str(number("experts_out",0,999,0))]
     if layout.get("talk")=="memory":out+=["-nkvo"]
     if layout.get("pack") in ("q8_0","q4_0"):out+=["-ctk",layout["pack"],"-ctv",layout["pack"],"-fa","on"]
+    elif layout.get("flash") in ("on","off"):out+=["-fa",layout["flash"]]
+    if layout.get("keep"):out+=["-cms",str(number("keep",1,16384,8192))]
     if layout.get("threads"):out+=["-t",str(number("threads",1,256,4))]
     if layout.get("plain"):out+=["--no-repack"]
-    if layout.get("guess"):out+=["--spec-type","ngram-mod"]
+    if layout.get("guess"):out+=["--spec-type",layout["guess"] if layout["guess"] in ("ngram-mod","ngram-simple","ngram-map-k","ngram-cache") else "ngram-mod"]
     if about["eyes"]:
         out+=["-mm",about["eyes"]]
         if layout.get("eyes"):out+=["-mmdev",layout["eyes"] if re.fullmatch(r"[A-Za-z]+\d+|none",layout["eyes"]) else "none"]

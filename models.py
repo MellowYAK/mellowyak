@@ -4,7 +4,9 @@
 models.py --list                                   this computer and the installed models
 models.py --search WORDS                           models of the public Ollama library, with what fits this computer
 models.py --get MODEL                              download one model through Ollama
-models.py --speed MODEL [--minutes 15]             measure, search for faster settings, confirm, store
+models.py --speed MODEL [--rounds 3] [--web]       measure, search for faster settings in rounds, confirm, store
+models.py --share MODEL --name fast --file FILE    a profile for other people, without anything personal
+models.py --take FILE                              a profile of somebody else, to compare and to try
 models.py --standard MODEL                         back to the settings before
 models.py --set MODEL --values num_ctx=24576,temperature=0   settings by hand; an empty value removes one
 models.py --use MODEL | --use-cloud MODEL          the model that Yak works with
@@ -12,7 +14,7 @@ One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is dele
 import argparse,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import engine,exam,studio
+import engine,exam,studio,tuner
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 SERVER="http://127.0.0.1:11434"
 # What a request of Yak really needs: its rules, the screen and the last steps.
@@ -43,7 +45,7 @@ def installed():
     pc=hardware();out=[]
     for m in ask("/api/tags").get("models",[]):
         size=round(m.get("size",0)/2**30,1);kinds=m.get("capabilities") or []
-        out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),settings=stored(m["name"]),layout=engine.profiles(m["name"]),sight=engine.read(SEEN).get(m["name"])))
+        out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),settings=stored(m["name"]),layout=engine.profiles(m["name"]),shared=engine.read(tuner.SHARED).get(m["name"],[]),sight=engine.read(SEEN).get(m["name"])))
     return pc,sorted(out,key=lambda m:({"card":0,"shared":1,"memory":1,"too_big":2}[m["fit"]],not m["sees"],-m["gb"]))
 
 # ---- settings, in the place where Yak reads them ----
@@ -263,50 +265,97 @@ def compare_places(model):
         if result is None:break
         rows.append(dict(setting=name,layout=layout,on_cards=on,**result));say(event="speed_result",setting=name,value=layout,**result)
     say(event="places_end",model=model,rows=rows,ended="stopped" if stopping.is_set() else "done")
-def finer(about,layout,cards):
-    """Smaller changes of the best division."""
-    out=[("batch",dict(batch=1024)),("batch",dict(batch=2048))] if layout.get("cards") else []
-    if about["eyes"]:out+=[("eyes",dict(eyes=c["id"])) for c in cards if c["id"]!=(layout.get("cards") or [""])[0]]
-    if not layout.get("cards") or layout.get("experts_out") or layout.get("layers",999)<about["layers"]:
-        import psutil
-        cores=psutil.cpu_count(logical=False) or 1;out+=[("threads",dict(threads=n)) for n in dict.fromkeys((cores,max(1,cores-1),psutil.cpu_count() or 1))]
-        if layout.get("layers") and layout["layers"]<about["layers"]:out+=[("more_layers",dict(layers=layout["layers"]+max(1,about["layers"]//12)))]
-        if layout.get("experts_out",0)>2:out+=[("more_layers",dict(experts_out=max(0,layout["experts_out"]-max(1,about["layers"]//12))))]
-    out+=[("pack",dict(pack="q8_0")),("guess",dict(guess=True))];return out
-def fastest(model,minutes):
-    """Tries the layouts, improves the best one, measures it once more, and stores it only when it is really better than the usual way."""
+def processor():
+    import psutil
+    return dict(cores=psutil.cpu_count(logical=False) or 1,threads=psutil.cpu_count() or 1)
+def fastest(model,minutes,rounds=1,web=False):
+    """Round one tries every way to divide the model. Each further round changes the best one a little and joins changes that were good. The best two are measured once more, and the better one is stored only when it beats the usual way."""
     about=engine.facts(model);found=engine.program()
     if not about or not found:return speed(model,minutes)
-    until=time.time()+minutes*60;engine.release();before=engine.chosen(model);tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT)
-    say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"])
-    usual=Ollama(model,dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0))));first=None
-    try:first=workload(usual,about["sees"]);first and first.update(places=usual.places())
-    except (OSError,ValueError,KeyError):first=dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
-    finally:
-        unload(model)
+    rounds=max(1,min(20,rounds));until=time.time()+minutes*60*rounds;engine.release();before=engine.chosen(model);tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);cpu=processor()
+    say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"],rounds=rounds)
+    options=dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0)));first=None;usual=None
+    def by_ollama(options):
+        try:
+            talk=Ollama(model,options);row=workload(talk,about["sees"])
+            if row:row.update(places=talk.places())
+            return row
+        except (OSError,ValueError,KeyError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
+        finally:unload(model)
+    first=by_ollama(options)
     if first is None:return say(event="speed_end",model=model,saved=False,ended="stopped",tried=0)
-    say(event="speed_base",**first);cards=engine.cards_free();plan=layouts(about,cards,context);best=None;now=None
-    def attempt(number,all_,name,layout):
-        nonlocal best,now
-        say(event="speed_try",setting=name,value=layout,number=number,all=all_);result=lay(about,layout,best)
+    say(event="speed_base",**first)
+    # The other engine gets its chance too, with the one setting of it that changes the reading.
+    for size in (1024,2048):
+        if stopping.is_set():break
+        row=by_ollama(dict(options,num_batch=size))
+        if row is None:break
+        if row["ok"] and row["right"]>=first["right"] and row["step"]<(usual or first)["step"]*.96:usual=dict(row,options=dict(options,num_batch=size))
+    cards=engine.cards_free();best=None;number=0;total=0;looked=0;ideas=[]
+    def attempt(name,layout,source=""):
+        nonlocal best,number
+        number+=1;say(event="speed_try",setting=name,value=layout,number=number,all=max(total,number));result=lay(about,layout,best)
         if result is None:return False
-        good=result["ok"] and (best is None or result["right"]>=best["right"] and result["step"]<best["step"]*.96);tried.append(dict(setting=name,layout=layout,**result));say(event="speed_result",setting=name,value=layout,better=good,**result)
-        if good:best,now=result,layout
+        row=dict(setting=name,layout=layout,source=source,**result);tried.append(row);good=result["ok"] and (best is None or result["right"]>=best["right"] and result["step"]<best["step"]*.96)
+        say(event="speed_result",setting=name,value=layout,better=good,source=source,**result)
+        if good:best=row
         return True
-    more=5
-    for n,(name,layout) in enumerate(plan,1):
-        if stopping.is_set() or time.time()>until or not attempt(n,len(plan)+more,name,layout):break
+    more=lambda:not stopping.is_set() and time.time()<until
+    plan=([("before",before["layout"],"")] if before else [])+[(n,l,"") for n,l in layouts(about,cards,context)]
+    # What somebody else measured for this model comes early, in the terms of these cards.
+    for row in engine.read(tuner.SHARED).get(model,[])[:6]:
+        layout=tuner.here(row["layout"],cards)
+        if layout:plan.append(("shared",dict(layout,context=max(context,layout.get("context",0))),"shared"))
+    total=len(plan)+6*rounds
+    for name,layout,source in plan:
+        if not more() or not attempt(name,layout,source):break
+    if web and best and more():
+        say(event="speed_web");ideas,looked=tuner.tips(model,about,cards,cpu,stopping.is_set);say(event="speed_tips",pages=looked,tips=len(ideas))
+    for n in range(1,rounds+1):
+        if not best or not more():break
+        say(event="speed_round",number=n,all=rounds);batch=[]
+        # Two pieces of advice from other people in each round, always on top of the best layout so far.
+        while ideas and len(batch)<(4 if n==1 else 2):
+            tip=ideas.pop(0);layout=dict(best["layout"],**tip["change"])
+            if tuner.mark(layout) not in {tuner.mark(r["layout"]) for r in tried}:batch.append(("tip",layout,tip["url"]))
+        batch+=[(name,layout,"") for name,layout in tuner.round_of(n,about,best,tried,cards,cpu,6)];total=number+len(batch)+6*(rounds-n)
+        for name,layout,source in batch:
+            if not more() or not attempt(name,layout,source):break
+    again=None;saved=False;kept={};way=""
     if best and not stopping.is_set():
-        steps=finer(about,now,cards)
-        for n,(name,change) in enumerate(steps,len(plan)+1):
-            if stopping.is_set() or time.time()>until or not attempt(n,len(plan)+len(steps),name,dict(now,**change)):break
-    again=None;saved=False
-    if best and not stopping.is_set():
-        say(event="speed_confirm");again=lay(about,now)
-        saved=bool(again and again["ok"] and again["right"]>=first["right"] and (not first["ok"] or again["step"]<first["step"]*.95))
-        if saved:engine.store(model,"fast",fitted(about,now) or now,dict(again,usual=first["step"]))
+        say(event="speed_confirm")
+        # Among many tries the luckiest looks best, so the two best ones have to show it a second time.
+        for row in sorted((r for r in tried if r["ok"] and r["right"]>=best["right"]),key=lambda r:r["step"])[:2]:
+            second=lay(about,row["layout"])
+            if second and second["ok"] and (again is None or second["step"]<again["step"]):again=dict(second,source=row["source"]);kept=row["layout"]
+        saved=bool(again and again["right"]>=first["right"] and (not first["ok"] or again["step"]<(usual or first)["step"]*.95))
+        if saved:engine.store(model,"fast",fitted(about,kept) or kept,dict(again,usual=first["step"],source=again["source"]));way="engine"
+    if not saved and usual and not stopping.is_set():
+        again=by_ollama(usual["options"])
+        if again and again["ok"] and again["right"]>=first["right"] and again["step"]<first["step"]*.95:keep(model,usual["options"]);engine.choose(model,"");saved=True;way="ollama";kept={}
     after=again if again and again["ok"] else best or first
-    say(event="speed_end",model=model,saved=saved,settings=now if saved else {},before=first,after=after,tried=len(tried),rows=[{k:t[k] for k in ("setting","layout","ok","why","step","reading","writing","look")} for t in tried],ended="stopped" if stopping.is_set() else "done",suits="yes" if after["step"]<=10 else "slow" if after["step"]<=25 else "no")
+    say(event="speed_end",model=model,saved=saved,way=way,settings=kept if saved else {},before=first,after=after,tried=len(tried),rounds=rounds,pages=looked,rows=[{k:t[k] for k in ("setting","layout","source","ok","why","step","reading","writing","look")} for t in tried],ended="stopped" if stopping.is_set() else "done",suits="yes" if after["step"]<=10 else "slow" if after["step"]<=25 else "no")
+
+# ---- profiles for other people ----
+def share(model,name,file):
+    about=engine.facts(model);row=(engine.profiles(model).get("profiles") or {}).get(name)
+    if not about or not row or not engine.program():return say(event="share_end",model=model,done=False)
+    try:Path(file).write_text(json.dumps(tuner.card_of(model,about,row,engine.read(SEEN).get(model),studio.map_of(model)["score"],version()),ensure_ascii=False,indent=1),encoding="utf-8")
+    except OSError:return say(event="share_end",model=model,done=False)
+    say(event="share_end",model=model,done=True)
+def version():
+    here=Path(__file__).resolve().parent
+    for file in (here/"VERSION.txt",here/"VERSION",here.parent/"VERSION"):
+        try:return file.read_text(encoding="utf-8").split()[0][:40]
+        except (OSError,IndexError,ValueError):continue
+    return ""
+def take(file):
+    """Reads a profile of somebody else. It is only remembered for comparing; the next search measures it here before it can be used."""
+    try:
+        if Path(file).stat().st_size>200000:raise ValueError
+        row=tuner.accept(Path(file).read_text(encoding="utf-8-sig"))
+    except (OSError,ValueError,TypeError,AttributeError):return say(event="take_end",done=False)
+    rows=engine.read(tuner.SHARED);mine=[r for r in rows.get(row["model"],[]) if r!=row];rows[row["model"]]=([row]+mine)[:20];engine.write(tuner.SHARED,rows);say(event="take_end",done=True,model=row["model"],installed=any(m["name"]==row["model"] for m in installed()[1]))
 
 # ---- what the model sees ----
 def see(model):
@@ -429,7 +478,7 @@ def get(model):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places")]
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -439,7 +488,9 @@ def main():
     if a.use_cloud:return say(event="used",model=a.use_cloud,before=studio.switch(a.use_cloud,"3")[11])
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
-    if a.speed:return fastest(a.speed,a.minutes)
+    if a.speed:return fastest(a.speed,a.minutes,a.rounds,a.web)
+    if a.share:return share(a.share,a.name,a.file)
+    if a.take:return take(a.take)
     if a.see:return see(a.see)
     if a.places:return compare_places(a.places)
     if a.choose:return say(event="layout",model=a.choose,done=engine.choose(a.choose,a.name),**engine.profiles(a.choose))
