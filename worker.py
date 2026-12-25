@@ -4433,12 +4433,13 @@ def run_tools(req,choice):
                         candidate=fallback_candidate=recent["id"]
                         quote_ok=True
                 looked=None
-                if (complete and not candidate and not quote_ok and valid_evidence and not failed and not unmet and not req.get("_verify_next")
+                if (complete and not candidate and not quote_ok and valid_evidence and not failed and not unmet
                     and not host_claim_blocked and not rt.tars_computer_use_protocol(req)
                     and any(not o["failed"] and not o.get("host_context") for o in observations)):
                     # Only the form of the citation is wrong. Look once at the real state instead of asking the model to quote better.
                     looked=current_state_row(req)
                     if looked:
+                        req.pop("_verify_next",None) # This look is the check that was still open.
                         candidate=fallback_candidate=str(last_action if last_action is not None else observations[-1]["id"])
                         quote_ok=True
                 if complete and direct and req.get("_visual_mutation_seen"):
@@ -4881,6 +4882,10 @@ def run_tools(req,choice):
             # Bringing a window forward again is harmless, and another program may have covered it.
             req["_focus_repeats"]=req.get("_focus_repeats",0)+1
             repeated=False
+        if repeated and name=="yak.control_action" and req.get("_pressed_again",{}).get(repeat_fingerprint,0) in range(1,30):
+            # The next page and the next picture need the same button many times. It was asked for deliberately, and every press so far changed the window.
+            req["_pressed_again"][repeat_fingerprint]+=1
+            repeated=False
         if repeated:
             cached=(next((o for o in reversed(observations) if o["id"]==
                 inventory_coverage["rows"].get(requested_offset,{}).get("observation",inventory_coverage["last_observation"])),None) if inventory_repeat else
@@ -4931,6 +4936,10 @@ def run_tools(req,choice):
                 req["_repeat_replanned"]=req.get("_repeat_replanned",0)+1
                 packet=dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,blocked_tool=name)
                 guidance=closure_guidance(closure_checks,observations)
+                again=name=="yak.control_action" and repeat_fingerprint in req.get("_press_changed",())
+                if again and not guidance:
+                    req.setdefault("_pressed_again",{})[repeat_fingerprint]=1
+                    guidance="This same button was pressed before, and the window changed after it. If the request needs it once more, for example to go to the next page or to add another one, make the same call again now. If one press was enough, do not press it again: use what the window shows now."
                 try:choice=agent_json(req,follow+" "+(guidance or "The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question."),packet,next_valid)
                 except rt.ActionContractError:
                     # The close was already verified. State that observation instead of losing it with the answer.
@@ -4940,7 +4949,7 @@ def run_tools(req,choice):
                     return
                 if choice.get("name"):
                     proposed=choice.get("arguments")
-                    if choice["name"]!=name or (isinstance(proposed,dict) and proposed!=call["arguments"]):
+                    if again or choice["name"]!=name or (isinstance(proposed,dict) and proposed!=call["arguments"]):
                         forced=proposed
                         continue
                 if choice.get("text") and choice.get("status") in ("incomplete","clarification"):
@@ -5422,6 +5431,10 @@ def run_tools(req,choice):
             inventory_coverage=record_inventory_page(inventory_coverage,result,str(index+1))
             if inventory_coverage and (inventory_coverage["id"]!=previous_id or
                 len(inventory_coverage["rows"])>previous_count):inventory_replans=0
+        if name=="yak.control_action" and not automatic_check:
+            pressed=req.setdefault("_press_changed",set())
+            if not failed and call["arguments"].get("operation")=="invoke" and re.search(r'"changed": ?true',result[:4000]):pressed.add(repeat_fingerprint)
+            else:pressed.discard(repeat_fingerprint);req.get("_pressed_again",{}).pop(repeat_fingerprint,None)
         obs=dict(id=str(index+1),tool=name,result=result if name=="yak.list_windows" else result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
         if name in ("yak.control_list","yak.surface_observe","yak.target_window_observe"):
             args=call["arguments"]

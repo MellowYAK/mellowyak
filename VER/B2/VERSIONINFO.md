@@ -1924,4 +1924,18 @@ Files: Calibration.cs, exam.py, languages.txt.
 Results on alpha.346, normal mode: passed file_note (70 s), file_move (47 s), track (10 s), layer_move (69 s) with qwen/qwen4-35b-a3b. The comparison of seven models (0.31 dollars) is NOT valid: the windows kept what the first model had done, so later models rightly said that row 40 was already chosen and the blue rectangle already drawn, and were marked as failed; the task about removing a track found no track any more. Only tasks that change nothing (see_text, table) are unaffected. A fault of the examination, not of the models.
 
 Next action: the comparison again, tuning, a model of this computer.
+Physical verification on alpha.347: see the results under Alpha.348.
+
+## Alpha.348 Lower controls, next pages, and an own look
+
+Files: runtime_yak.py, worker.py, exam.py.
+
+- Any window: a control further down, outside the visible part, that was listed by name can be pressed at the first try. Yak forgot it between the list and the press.
+- Any program: a button such as Next page may be pressed again when its last press changed the window. Yak asks the model once whether the repetition is meant, then lets it go on as long as every press changes something.
+- An answer that is already on the screen is checked by Yak itself with one look, instead of sending the model back up to three times for a better quotation.
+- The examination no longer blames the model when Yak refuses twice what Yak itself has listed.
+
+Results on alpha.347, normal mode, eight practice tasks from clean windows (one run each, 0.35 dollars): qwen4-35b-a3b 8 of 8 in 188 s for 0.031 dollars; claude-haiku-5.5 8 of 8, 214 s, 0.090; deepseek-v4.1-flash 8 of 8, 292 s, 0.071; mistral-5-flash 7 of 8, 152 s, 0.034; muse-ember-1.1 6 of 8, 252 s, 0.044; inkling-2-mini 6 of 8, 254 s, 0.074. The tuning was stopped in its confirmation and nothing was saved: 7 of its 9 failures were the table with pages, caused by the first two faults above, so it measured Yak and not the settings.
+
+Next action: the table several times, then the tuning again.
 Physical verification pending.

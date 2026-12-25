@@ -12138,7 +12138,8 @@ def ui_action(key,a,req):
             rid=element_rid(el)
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
             if token!=a["ref"] or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
-            valid,rows={a["ref"]:(item,scope_binding)},snapshot
+            # A control further down in its window was listed by name but is not part of the short list of what is visible.
+            valid,rows={a["ref"]:(item,scope_binding)},snapshot if any(r["ref"]==a["ref"] for r in snapshot) else [*snapshot,row]
             fast_ref=True
         except Exception:
             pass

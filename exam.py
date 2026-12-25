@@ -399,6 +399,7 @@ def evidence(task,result,rows,events):
     if sum(c in ("argument_option","argument_range") for c in contract)>=2:return "yak","refused"
     refused=[e.get("category") for e in kinds("native_failure") if e.get("category") not in ("target_unavailable","ref_expired")]
     if any(refused.count(c)>=3 for c in set(refused)):return "yak","refused"
+    if sum(e.get("category")=="ref_expired" for e in kinds("native_rejection"))>=2:return "yak","refused" # What Yak itself has listed must work when it is used.
     if len(contract)>=2:return "model","bad_call"
     if result["status"]=="timeout":
         steps=kinds("step_timing");think=sum(e.get("think_ms") or 0 for e in steps);own_time=sum((e.get("run_ms") or 0)+(e.get("gap_ms") or 0) for e in steps)
