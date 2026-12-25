@@ -108,10 +108,10 @@ sealed partial class Yak {
         settings.Children.Add(profile); settings.Children.Add(models); NativePanel();
         var features=Row(); features.Children.Add(memory);
         Add(features,L("memory.recent"),delegate { Execute("history"); });
-        Add(features,L("memory.delete"),delegate {
+        var removing=Row();Add(removing,L("memory.delete"),delegate {
             if(MessageBox.Show(L("ui.erase_local_history"),Title,MessageBoxButton.YesNo)==MessageBoxResult.Yes) Execute("clear");
         });
-        settings.Children.Add(features);
+        settings.Children.Add(features);settings.Children.Add(removing);
         var tools=Row(); tools.Children.Add(new TextBlock { Text=L("studio.mcp"), VerticalAlignment=VerticalAlignment.Center });
         tools.Children.Add(port);
         Add(tools,L("ui.tools"),delegate { Execute("tools"); });

@@ -120,13 +120,14 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(microphoneLevel);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.language"),Margin=new Thickness(4)});
         speechLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};speechLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(speechLanguage);
-        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.local_models_folder"),Margin=new Thickness(4)});
+        var inside=new StackPanel {Margin=new Thickness(6)};
+        inside.Children.Add(new TextBlock {Text=L("speech.local_models_folder"),Margin=new Thickness(4)});
         var modelRow=Row();modelRow.Children.Add(localModelsFolder);localModelsFolder.MinWidth=330;
-        Add(modelRow,L("speech.browse"),delegate {using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK)localModelsFolder.Text=dialog.SelectedPath;}});voiceOptionsPanel.Children.Add(modelRow);
-        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.recognition"),Margin=new Thickness(4)});
-        recognitionEngine.ItemsSource=new[]{L("speech.windows"),L("speech.whisper"),L("speech.api")};recognitionEngine.SelectedIndex=0;voiceOptionsPanel.Children.Add(recognitionEngine);voiceOptionsPanel.Children.Add(whisperCuda);
+        Add(modelRow,L("speech.browse"),delegate {using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK)localModelsFolder.Text=dialog.SelectedPath;}});inside.Children.Add(modelRow);
+        inside.Children.Add(new TextBlock {Text=L("speech.recognition"),Margin=new Thickness(4)});
+        recognitionEngine.ItemsSource=new[]{L("speech.windows"),L("speech.whisper"),L("speech.api")};recognitionEngine.SelectedIndex=0;inside.Children.Add(recognitionEngine);inside.Children.Add(whisperCuda);
         speechLanguage.SelectionChanged+=delegate {if(speechLanguage.SelectedIndex==2 && recognitionEngine.SelectedIndex==0)recognitionEngine.SelectedIndex=1;};
-        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("voice.label"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(voice);
+        inside.Children.Add(new TextBlock {Text=L("voice.label"),Margin=new Thickness(4)});inside.Children.Add(voice);
         var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;
         voiceOptionsPanel.Children.Add(microphoneReport);voiceOptionsPanel.Children.Add(autoSendSpeech);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.listen_shortcut"),Margin=new Thickness(4)});
@@ -148,7 +149,8 @@ sealed partial class Yak {
         api.Children.Add(new TextBlock {Text=L("speech.api_asr_model"),Margin=new Thickness(4)});api.Children.Add(asrModel);
         api.Children.Add(new TextBlock {Text=L("speech.api_tts_model"),Margin=new Thickness(4)});api.Children.Add(ttsModel);
         api.Children.Add(new TextBlock {Text=L("speech.api_key"),Margin=new Thickness(4)});api.Children.Add(speechApiKey);
-        voiceOptionsPanel.Children.Add(new Expander {Header=L("speech.api_settings"),Content=api,Margin=new Thickness(0,12,0,0)});
+        inside.Children.Add(new Expander {Header=L("speech.api_settings"),Content=api,Margin=new Thickness(0,12,0,0)});
+        voiceOptionsPanel.Children.Add(new Expander {Header=new TextBlock {Text=L("speech.inside"),FontSize=15,Margin=new Thickness(6)},Content=inside,Margin=new Thickness(0,12,0,0)});
         try{
             var data=File.ReadAllLines(VoiceOptionsPath);double gain;int n;
             if(data.Length>0)foreach(MicrophoneCapture.Device item in microphone.Items)if(item.Name==data[0]){microphone.SelectedItem=item;break;}

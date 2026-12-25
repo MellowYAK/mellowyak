@@ -209,9 +209,25 @@ sealed partial class Yak {
             agentTools.IsChecked=AgentToolsEnabled();
             agentToolsStatus.Text=L(agentTools.IsChecked==true?"agent.tools_on":"agent.tools_off");
         }finally{syncingDesktopSettings=false;}
+        SyncAskChoice();
+    }
+    // One question instead of two boxes that sound alike: when does Yak ask? The two stored choices behind it stay the same.
+    readonly RadioButton askEach=new RadioButton {Content=L("ask.each"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"},
+        askRisky=new RadioButton {Content=L("ask.risky"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"},
+        askNever=new RadioButton {Content=L("ask.never"),Margin=new Thickness(5),Padding=new Thickness(6,2,6,2),FontSize=14,GroupName="ask"};
+    void SyncAskChoice(){
+        bool never=developerMode.IsChecked==true;
+        (never?askNever:autoApproveActions.IsChecked==true?askRisky:askEach).IsChecked=true;
+        developerPersist.Visibility=developerWarning.Visibility=never?Visibility.Visible:Visibility.Collapsed;
+    }
+    void ChooseAsking(bool automatic,bool never){
+        Action<CheckBox,bool> press=(box,value)=>{if((box.IsChecked==true)==value)return;box.IsChecked=value;box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));};
+        press(developerMode,never);
+        if(!never)press(autoApproveActions,automatic);
+        SyncAskChoice();
     }
     void SyncDeveloperModeIndicator(){
-        bool active=developerMode.IsChecked==true;
+        bool active=developerMode.IsChecked==true;SyncAskChoice();
         developerIndicator.Text=L(developerPersist.IsChecked==true?"developer.active_all":"developer.active");
         developerIndicator.Visibility=active?Visibility.Visible:Visibility.Collapsed;
         UpdateBadge(false);
@@ -237,7 +253,11 @@ sealed partial class Yak {
         developerPersist.IsChecked=stored!="session";
         developerMode.IsChecked=stored=="1";
         appliedDeveloperMode=developerMode.IsChecked==true;
+        askEach.Click+=delegate {ChooseAsking(false,false);};askRisky.Click+=delegate {ChooseAsking(true,false);};askNever.Click+=delegate {ChooseAsking(true,true);};
         alerts.Children.Add(developerIndicator);
+        var change=Add(alerts,L("ask.change"),delegate {ShowSettings();OpenSettingsPage("settings.safety");});
+        change.HorizontalAlignment=HorizontalAlignment.Left;change.Background=Ink("#F6E7DA");change.Foreground=Ink("#7A4410");change.Padding=new Thickness(12,6,12,6);
+        change.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility") {Source=developerIndicator});
         developerMode.Click+=delegate {
             bool requested=developerMode.IsChecked==true;
             if(requested && !ConfirmDeveloperMode()){

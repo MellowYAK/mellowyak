@@ -5143,6 +5143,8 @@ def run_tools(req,choice):
                         if exc.category=="no_visible_effect" else
                         "This menu command was already carried out in this task and the program changed after it, so it was not sent again. If the person asked for it once, that part is done: check the current picture and finish. Only if the goal needs it once more, make the same call again."
                         if exc.category=="menu_command_already_done" else
+                        "No field for a name is open here. Choose the command of this program that renames, such as Rename in its Edit menu, with this entry selected. Then make this same call again: the name is written and confirmed in one go."
+                        if exc.category=="rename_command_first" else
                         "Nothing was closed now. The window that the person named is already closed. What is still open is another window of the same program with a different name, and the person did not ask to close it. Finish now and say that the named window is closed. Only if the person's own words also cover the other window, make the same call again."
                         if exc.category=="other_window_not_asked" else
                         "In this same state the same input only opened a message of the program, so it was not sent again. It does something else than intended. Choose a different way, for example find the control by its name with control_list and use control_action."
@@ -5160,7 +5162,7 @@ def run_tools(req,choice):
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked"):
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)

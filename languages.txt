@@ -69,7 +69,7 @@ ui.models|Models|Модели
 ui.reset|Reset|Сброс
 ui.history|History|История
 ui.clear|Clear|Очистить
-ui.erase_local_history|Erase local history?|Удалить историю?
+ui.erase_local_history|Delete all earlier conversations on this computer? They cannot be brought back.|Удалить все прошлые разговоры на этом компьютере? Вернуть их нельзя.
 ui.tools|Tools|Инструменты
 ui.call|Call|Вызов
 ui.image_may_include_private_data|Image may include private data|Снимок может содержать личные данные
@@ -670,7 +670,7 @@ speech.install.full_python|Choose a trusted full Python 3.12 interpreter for spe
 speech.input_title|Microphone and recognition|Микрофон и распознавание
 speech.output_title|Speech and dubbing|Речь и озвучивание
 speech.microphone|Microphone|Микрофон
-speech.gain|Microphone input gain|Усиление микрофона
+speech.gain|How loud the microphone hears you|Чувствительность микрофона
 speech.language|Speech language|Язык речи
 speech.english|English|Английский
 speech.russian|Russian|Русский
@@ -678,7 +678,7 @@ speech.hebrew|Hebrew|Иврит
 speech.recognition|Recognition engine|Движок распознавания
 speech.windows|Windows speech|Речь Windows
 speech.whisper|Local Whisper|Локальный Whisper
-speech.test_microphone|Test microphone and recognition|Проверить микрофон и распознавание
+speech.test_microphone|Try the microphone|Проверить микрофон
 speech.testing|Speak now; recording for five seconds…|Говорите; запись в течение пяти секунд…
 speech.no_microphone|No microphone is available.|Микрофон недоступен.
 speech.no_words|The microphone recorded audio, but no words were recognized.|Звук записан, но слова не распознаны.
@@ -918,8 +918,8 @@ brain.story_help|Choose a separate model for writing stories and scripts, or use
 settings.voice|Voice|Голос
 settings.safety|Permissions|Разрешения
 settings.memory|Memory|Память
-settings.skills|Skills & Tools|Навыки и инструменты
-settings.advanced|Advanced & help|Дополнительно и помощь
+settings.skills|For experts|Для специалистов
+settings.advanced|Help|Помощь
 settings.personality|Yak on the screen|Yak на экране
 personality.follow|Follow the mouse with my eyes|Следить глазами за указателем
 personality.turn|Turn toward the mouse|Поворачиваться к указателю
@@ -961,9 +961,9 @@ speech.output_language|Speech output language|Язык синтеза речи
 speech.whisper_cuda|Use NVIDIA CUDA for local Whisper|Использовать NVIDIA CUDA для локального Whisper
 personality.eye_speed|Eye tracking speed|Скорость движения глаз
 personality.body_speed|Body turning speed|Скорость поворота тела
-speech.auto_send|Send recognized speech automatically|Отправлять распознанную речь автоматически
+speech.auto_send|Send at once when I stop talking|Отправлять сразу, когда я замолчу
 bridge.ask_results|Ask before sharing tool results with a provider|Спрашивать перед передачей результатов инструментов провайдеру
-speech.listen_shortcut|Global listening shortcut|Глобальное сочетание для записи
+speech.listen_shortcut|Keys that start listening|Клавиши для начала прослушивания
 speech.shortcut_off|Disabled|Отключено
 speech.shortcut_modifiers|Ctrl + Alt + Shift|Ctrl + Alt + Shift
 speech.shortcut_space|Ctrl + Alt + Space|Ctrl + Alt + Пробел
@@ -974,7 +974,7 @@ setup.automatic_actions|Let Yak perform requested actions without repeated promp
 setup.automatic_help|Yak can control apps and files you ask it to use. You can change this choice later in Safety settings.|Yak может управлять приложениями и файлами по вашему запросу. Это можно изменить позже в настройках безопасности.
 agent.contract_failed|The tool action did not match its schema after correction. No rejected action was dispatched.|Действие не соответствует схеме после исправления. Отклонённое действие не выполнено.
 visual.context|Yak may look at the screen to understand it|Yak может смотреть на экран, чтобы понять его
-visual.external|Allow the configured external vision model to analyze desktop screenshots|Разрешить настроенной внешней модели анализировать снимки рабочего стола
+visual.external|Another internet model may see pictures of the screen|Другая интернет-модель может видеть снимки экрана
 visual.external_notice|desktop screenshots sent to the configured external vision model|снимки рабочего стола для настроенной внешней модели
 interaction.mode|How Yak works on this computer|Как Yak работает на этом компьютере
 interaction.hybrid|Automatic: the quickest way, mouse when needed|Автоматически: самый быстрый способ, мышь при необходимости
@@ -1000,7 +1000,7 @@ local.incomplete|Managed local AI installation is incomplete.|Установка
 local.absent|Managed local AI is not installed.|Локальный ИИ не установлен.
 developer.mode|Act without asking me first (Developer Mode)|Действовать без вопросов (режим разработчика)
 developer.persist|Keep it that way after a restart|Сохранять это после перезапуска
-developer.warning|In Developer Mode every operation of a task, including commands, network access, external tools and forced process termination, runs without an approval dialog. Unsaved work can be lost. Explicit denials, read-only mode, identity checks, records, cancellation and outcome verification remain active. When kept on for all sessions, it stays on after Yak restarts until you turn it off. Otherwise it ends when Yak closes.|В режиме разработчика все операции задач, включая команды, доступ к сети, внешние инструменты и принудительное завершение процессов, выполняются без окна подтверждения. Несохранённая работа может быть потеряна. Явные запреты, режим только для чтения, проверка идентичности, записи, отмена и проверка результата сохраняются. Если он сохраняется для всех сессий, он остаётся включённым после перезапуска Yak, пока вы его не выключите. Иначе он завершается при закрытии Yak.
+developer.warning|Yak will not ask, not even before commands, downloads or closing programs. Unsaved work can be lost. Stop always works, and what you forbid stays forbidden.|Yak не будет спрашивать даже перед командами, загрузками и закрытием программ. Несохранённая работа может пропасть. Кнопка «Стоп» работает всегда, а запрещённое вами остаётся запрещённым.
 developer.confirm|Enable Developer Mode for this session? Until Yak restarts, every operation of a task, including commands, network access, external tools and forced process termination, runs without an approval dialog. Unsaved work can be lost. Explicit denials, read-only mode, identity checks, records, cancellation and outcome verification remain active.|Включить режим разработчика на эту сессию? До перезапуска Yak все операции задач, включая команды, доступ к сети, внешние инструменты и принудительное завершение процессов, выполняются без окна подтверждения. Несохранённая работа может быть потеряна. Явные запреты, режим только для чтения, проверка идентичности, записи, отмена и проверка результата сохраняются.
 developer.confirm_all|Enable Developer Mode for all sessions? Until you turn it off, including after Yak restarts, every operation of a task, including commands, network access, external tools and forced process termination, runs without an approval dialog. Unsaved work can be lost. Explicit denials, read-only mode, identity checks, records, cancellation and outcome verification remain active.|Включить режим разработчика для всех сессий? Пока вы его не выключите, в том числе после перезапуска Yak, все операции задач, включая команды, доступ к сети, внешние инструменты и принудительное завершение процессов, выполняются без окна подтверждения. Несохранённая работа может быть потеряна. Явные запреты, режим только для чтения, проверка идентичности, записи, отмена и проверка результата сохраняются.
 developer.active_all|Yak acts without asking you first|Yak действует без вопросов
@@ -1795,8 +1795,8 @@ settings.voice_help|How Yak hears you and how it speaks.|Как Yak слышит
 settings.safety_help|What Yak may do, and when it must ask you.|Что Yak может делать и когда должен спросить.
 settings.memory_help|What Yak remembers, and earlier conversations.|Что Yak помнит, и прошлые разговоры.
 settings.personality_help|How Yak looks at you, moves and talks.|Как Yak смотрит, двигается и говорит.
-settings.skills_help|Extra tools for people who know them.|Дополнительные инструменты для опытных.
-settings.advanced_help|Checks, reports and things you rarely need.|Проверки, отчёты и то, что нужно редко.
+settings.skills_help|You never have to change anything here.|Здесь ничего менять не обязательно.
+settings.advanced_help|Something does not work, or you want to know the cost.|Что-то не работает или нужно узнать стоимость.
 settings.save|Save and close|Сохранить и закрыть
 exam.skipped_mouse|{0}: left out, because it needs the mouse and Yak works quietly now|{0}: пропущено, нужна мышь, а Yak сейчас работает тихо
 group.guide|Set up step by step|Пошаговая настройка
@@ -1815,4 +1815,16 @@ group.tone|How Yak talks|Как говорит Yak
 group.help|Something does not work?|Что-то не работает?
 group.cost|Cost and time|Стоимость и время
 memory.recent|Show the last ones here|Показать последние здесь
-memory.delete|Delete all of them|Удалить все
+memory.delete|Delete all conversations|Удалить все разговоры
+ask.each|Ask me before every step|Спрашивать перед каждым шагом
+ask.risky|Do what I asked, and ask only before something risky|Выполнять мою просьбу и спрашивать только перед рискованным
+ask.never|Never ask me|Никогда не спрашивать
+ask.change|Change this|Изменить
+group.guide_open|Help me set up Yak|Помогите мне настроить Yak
+group.guide_self|I know my model, let me enter it|Я знаю свою модель и введу её сам
+pet.smaller|Smaller|Меньше
+pet.larger|Larger|Больше
+group.delete|Delete|Удаление
+group.mouse|What Yak does when you move the mouse|Что делает Yak, когда вы двигаете мышь
+brain.by_hand|Choose by hand (for experts)|Выбрать вручную (для специалистов)
+speech.inside|How it works inside (for experts)|Как это устроено (для специалистов)

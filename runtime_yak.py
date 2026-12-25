@@ -4574,6 +4574,7 @@ def prepare_control_operation(args,req):
     if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
     if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
+    if quiet_mode(req) and row.get("role") in ("ListItem","TreeItem","DataItem") and args.get("operation") in ("set","replace","fill") and args["operation"] not in row.get("actions",[]):return # A new name for the entry goes to its own small field.
     if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and (args.get("text") or args.get("then")):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         raise NativeActionRejected("operation_unavailable")
@@ -8386,7 +8387,52 @@ def press_buttons(req,binding,refs):
         if texts:result.update(texts_appeared=texts,effect_note="All these buttons were pressed once, in this order, and these texts are new in the window since then. If they show what the person asked for, answer now; do not press again.")
     return result
 
-def quiet_menu_path(hwnd,item,label,names,req):
+def name_field(hwnd,place=None):
+    """The small field that a program opens inside a list or tree to change a name. It is a window of its own and lies on its entry."""
+    import win32gui
+    found=[]
+    def add(handle,_):
+        if "edit" in win32gui.GetClassName(handle).casefold() and win32gui.IsWindowVisible(handle) and win32gui.IsWindowEnabled(handle):found.append(handle)
+        return True
+    try:win32gui.EnumChildWindows(hwnd,add,None)
+    except win32gui.error:return set() if place is None else None
+    if place is None:return set(found)
+    for handle in found:
+        l,t,r,b=win32gui.GetWindowRect(handle);middle=(t+b)//2
+        if place[1]<=middle<=place[3] and l<place[2] and r>place[0] and b-t<=2*(place[3]-place[1]):return handle
+    return None
+
+def rename_in_list(item,binding,text,req):
+    """Quiet mode: give an entry of a list or tree another name. The program's own command opens the field; it is filled and confirmed at once, because it closes when its window is left."""
+    import win32gui,ctypes
+    from ctypes import wintypes as w
+    if not text or len(text)>255 or any(ord(c)<32 for c in text):raise NativeActionRejected("invalid_fields")
+    hwnd=binding[0];place=lambda:(lambda r:(r.left,r.top,r.right,r.bottom))(item.rectangle())
+    front=win32_front();field=name_field(hwnd,place())
+    command=(req.get("_name_commands") or {}).get(hwnd)
+    if not field and command:
+        native_invocation("accessibility",item.iface_selection_item.Select)
+        menu,label,names=command;(req.get("_menu_commands") or {}).pop(json.dumps([hwnd,names,label],ensure_ascii=False),None)
+        quiet_menu_path(hwnd,menu,label,names,req,keep=True)
+        until=time.monotonic()+1
+        while not field and time.monotonic()<until:check_cancellation();field=name_field(hwnd,place());time.sleep(.03)
+    if not field:raise NativeActionRejected("rename_command_first")
+    user=ctypes.WinDLL("user32",use_last_error=True);send=user.SendMessageTimeoutW
+    send.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM,w.UINT,w.UINT,ctypes.POINTER(ctypes.c_size_t)];send.restype=w.LPARAM
+    value=ctypes.create_unicode_buffer(text);answer=ctypes.c_size_t()
+    if not native_invocation("accessibility",send,field,0xC,0,ctypes.addressof(value),2,2000,ctypes.byref(answer)):raise NativeExecutionError("execution_incomplete","native_dispatch")
+    win32gui.PostMessage(field,0x100,13,0x1C0001);win32gui.PostMessage(field,0x101,13,0xC01C0001-0x100000000)
+    until=time.monotonic()+1.5;shown=False
+    while time.monotonic()<until and not shown:
+        check_cancellation();time.sleep(.08)
+        if win32gui.IsWindow(field) and win32gui.IsWindowVisible(field):continue
+        shown=any(x==text or x=="item "+text for x in visible_labels(hwnd,6000,.8,True) or [])
+    after=win32_front()
+    if front and after and after[0]!=front[0] and after[1]!=front[1]:give_front_back(front[0],req)
+    diagnostic("rename_in_list",shown=shown)
+    return dict(dispatched=True,verified=shown,requires_inspection=not shown,status="name_changed" if shown else "name_sent_unverified",**({"set":[dict(label="name",value=text)]} if shown else {}))
+
+def quiet_menu_path(hwnd,item,label,names,req,keep=False):
     """Quiet mode: go through a menu that the program draws itself in one go, by accessibility alone. Left open in the background such a menu closes before the next look."""
     import win32gui
     from pywinauto import Desktop
@@ -8396,7 +8442,7 @@ def quiet_menu_path(hwnd,item,label,names,req):
     if done.get(key)=="done":
         done[key]="asked_again";diagnostic("menu_command_guard")
         raise NativeActionRejected("menu_command_already_done")
-    front=win32_front();before=program_windows(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or []);desk=Desktop(backend="uia")
+    front=win32_front();before=program_windows(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or []);desk=Desktop(backend="uia");fields=name_field(hwnd)
     def pattern(element,name):
         try:return getattr(element,name)
         except Exception:check_cancellation();return None
@@ -8456,8 +8502,14 @@ def quiet_menu_path(hwnd,item,label,names,req):
             check_cancellation();now=entries(current);listed=[x for x in now if x not in known]
             opened=[t for t in (win32gui.GetWindowText(w).strip()[:120] for w in program_windows(hwnd)-before) if t]
             texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels and x not in now][:12]
-            if listed or opened or texts:break
+            writing=name_field(hwnd)-fields
+            if listed or opened or texts or writing:break
             time.sleep(.08)
+        if keep:return out
+        if not listed and win32gui.IsWindow(hwnd) and (name_field(hwnd)-fields):
+            # This command changes a name. It is remembered, so that the name can be written in one go.
+            req.setdefault("_name_commands",{})[hwnd]=(item,label,names);done.pop(key,None)
+            out["next"]="This command opened a small field for a name. To write the name, call control_action on the entry itself in the list, operation set, text the whole new name. The field is opened, filled and confirmed for you."
         if listed:done.pop(key,None)
         else:listed=[];out["status"]="menu_command_sent";out["chosen"]=names[-1]
         if opened:out["opened_windows"]=opened
@@ -12495,6 +12547,9 @@ def ui_action(key,a,req):
         # Many menus only know a press. Opening such an entry is pressing it, with the same care as every press.
         try:item.iface_expand_collapse
         except Exception:op="invoke";diagnostic("menu_opened_by_press")
+    if op in ("set","replace","fill") and role in ("ListItem","TreeItem","DataItem") and quiet_mode(req) and op not in (row.get("actions") or []):
+        text=a.get("text") if isinstance(a.get("text"),str) else (a.get("values") or [""])[0]
+        return rename_in_list(item,control_binding,str(text),req)
     if op=="invoke" and role in ("Edit","ComboBox") and quiet_mode(req):
         return enter_in_field(item if role=="Edit" else typed_part(item) or item,binding,req)
     if op=="invoke" and role=="MenuItem" and a.get("text") and closed_menus(req):

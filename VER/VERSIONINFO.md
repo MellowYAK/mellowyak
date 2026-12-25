@@ -3123,4 +3123,19 @@ Files: Companion.cs, Studio.cs, runtime_yak.py, languages.txt.
 Results on alpha.357: dialog passed in normal mode in 27 s with a right final sentence. Creating a file and moving a file in quiet mode failed, because the opened menu was not recognised.
 
 Next action: the same two file tasks in quiet mode, and pictures of the settings.
+Physical verification on alpha.358: see the results under Alpha.359.
+
+## Alpha.359 One question for asking, help apart from expert settings
+
+Files: Companion.cs, Interaction.cs, Studio.cs, VoiceOptions.cs, runtime_yak.py, worker.py, languages.txt.
+
+- One question decides when Yak asks: before every step, only before something risky, or never. The confirmation before "never" stays.
+- The chat shows a button to change that beside the notice that Yak does not ask.
+- Large buttons make Yak smaller or larger. Deleting conversations stands on a card of its own.
+- Help is a page of its own. Engines, folders, keys and model lists are folded away for experts.
+- In quiet mode an entry of a list or tree can get another name: the program's own command opens the field, and it is filled and confirmed in one go.
+
+Results on alpha.358: in quiet mode the menu entries were found and used at once; creating a file and moving a file still failed at the new name.
+
+Next action: the two file tasks in quiet mode, pictures of all pages.
 Physical verification pending.

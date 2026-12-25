@@ -376,6 +376,10 @@ sealed partial class Yak : Window {
     readonly System.Collections.Generic.List<UIElement> busyLockedSettings=new System.Collections.Generic.List<UIElement>();
     readonly Grid settingsLayout=new Grid();
     // One card for things that belong together, with a heading that says what they are about.
+    StackPanel settingsNav;
+    void OpenSettingsPage(string key){
+        if(settingsNav!=null)foreach(Button one in settingsNav.Children)if(Object.Equals(one.Content,L(key)))one.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    }
     readonly System.Collections.Generic.List<UIElement> neverLocked=new System.Collections.Generic.List<UIElement>();
     static UIElement Find(StackPanel group,string key){
         foreach(UIElement one in group.Children){
@@ -437,34 +441,49 @@ sealed partial class Yak : Window {
             else extraGroup.Children.Add(item);
         }
         var side=new DockPanel {Width=178,Background=Ink("#EAF3F5"),Margin=new Thickness(0,0,14,0)};
-        var nav=new StackPanel();DockPanel.SetDock(nav,Dock.Top);side.Children.Add(nav);
+        var nav=new StackPanel();settingsNav=nav;DockPanel.SetDock(nav,Dock.Top);side.Children.Add(nav);
         // The guide comes first: it is what most people look for.
-        Bundle(displayGroup,"group.guide",Note("group.guide_help"),Find(displayGroup,"clicks.title"),Find(displayGroup,"setup.open"));
-        Bundle(displayGroup,"locale.label",locale);displayGroup.Children.Remove(Find(displayGroup,"locale.label"));
-        Bundle(displayGroup,"pet.size",sizeControl,Find(displayGroup,"pet.reset"));displayGroup.Children.Remove(Find(displayGroup,"pet.size"));
-        Bundle(displayGroup,"group.calm",quiet,autoRest,classic);
+        var guideOpen=(Button)Find(displayGroup,"clicks.title");var setupOpen=(Button)Find(displayGroup,"setup.open");
+        Bundle(displayGroup,"group.guide",Note("group.guide_help"),guideOpen,setupOpen);
+        guideOpen.Content=L("group.guide_open");guideOpen.Background=Ink("#007F77");guideOpen.Foreground=Brushes.White;setupOpen.Content=L("group.guide_self");
         Bundle(displayGroup,"group.stop",Note("group.stop_help"));
+        Bundle(displayGroup,"locale.label",locale);displayGroup.Children.Remove(Find(displayGroup,"locale.label"));
+        var sizes=Row();
+        var smaller=Add(sizes,L("pet.smaller"),delegate {sizeControl.Value=Math.Max(sizeControl.Minimum,sizeControl.Value-10);});var larger=Add(sizes,L("pet.larger"),delegate {sizeControl.Value=Math.Min(sizeControl.Maximum,sizeControl.Value+10);});
+        foreach(var one in new[]{smaller,larger}){one.FontSize=15;one.Padding=new Thickness(22,10,22,10);one.Margin=new Thickness(4,2,8,4);}
+        Bundle(displayGroup,"pet.size",sizes,sizeControl,Find(displayGroup,"pet.reset"));displayGroup.Children.Remove(Find(displayGroup,"pet.size"));
+        Bundle(displayGroup,"group.calm",quiet,autoRest,classic);
         var working=Bundle(accessGroup,"interaction.mode",browserMode,desktopInput);
-        var asking=Bundle(accessGroup,"group.ask",autoApproveActions,developerMode,developerPersist,developerWarning);neverLocked.Add(working);neverLocked.Add(asking);
+        var asking=Bundle(accessGroup,"group.ask",askEach,askRisky,askNever,developerPersist,developerWarning);neverLocked.Add(working);neverLocked.Add(asking);
         Bundle(accessGroup,"group.net",askCloud,Find(accessGroup,"cloud.notice"),visualExternal,Find(extraGroup,"intent.search_mode"));
         accessGroup.Children.Remove(Find(accessGroup,"interaction.mode"));
         var looking=Find(accessGroup,"review.check");Bundle(accessGroup,"group.look",looking,Find(accessGroup,"issue.hint"));
         neverLocked.Add(Bundle(accessGroup,"group.tools",agentToolsPanel,visualContext,directTools));
         Bundle(memoryGroup,"group.know",useNotes,Find(memoryGroup,"notes.title"));
         Bundle(memoryGroup,"group.talks",Find(memoryGroup,"chat.archive"),Find(memoryGroup,"diag.export"),Find(memoryGroup,"memory.recent"));
+        // Deleting stands alone. A hand that slips must not hit it.
+        Bundle(memoryGroup,"group.delete",Find(memoryGroup,"memory.delete"));
+        accessGroup.Children.Remove(autoApproveActions);accessGroup.Children.Remove(developerMode);
         Bundle(personalityGroup,"group.tone",tone,preview);
+        Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
         Bundle(extraGroup,"group.help",Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
         Bundle(extraGroup,"group.cost",Find(extraGroup,"chat.usage_title"),Find(extraGroup,"timing.open"));
         // Cards with a heading stand before the single settings.
         foreach(var group in new[]{displayGroup,accessGroup,memoryGroup,personalityGroup,extraGroup}){
             int at=0;for(int n=0;n<group.Children.Count;n++){var panel=group.Children[n] as StackPanel;var first=panel==null || panel.Children.Count==0?null:panel.Children[0] as TextBlock;if(first==null || first.FontSize!=15)continue;group.Children.RemoveAt(n);group.Children.Insert(at++,panel);}
         }
-        Add(extraGroup,L("issue.activity"),delegate {if(settingsWindow!=null)settingsWindow.Close();ShowTools(true);});
+        // Help holds help only. What needs knowledge of the insides goes to the page for experts.
+        for(int n=extraGroup.Children.Count-1;n>=0;n--){
+            var one=extraGroup.Children[n];var panel=one as StackPanel;var first=panel==null || panel.Children.Count==0?null:panel.Children[0] as TextBlock;
+            if(first!=null && first.FontSize==15)continue;
+            extraGroup.Children.RemoveAt(n);skillsGroup.Children.Insert(0,one);
+        }
+        Add(skillsGroup,L("issue.activity"),delegate {if(settingsWindow!=null)settingsWindow.Close();ShowTools(true);});
         var content=new StackPanel();
         var scroller=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,personalityGroup,skillsGroup,extraGroup};
-        var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.personality","settings.skills","settings.advanced"};
-        var pageArt=new BitmapSource[]{settingsYaks[0],settingsYaks[1],settingsYaks[2],settingsYaks[3],settingsYaks[4],desktopYakFrames[5],settingsYaks[5],settingsYaks[6]};
+        var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,personalityGroup,extraGroup,skillsGroup};
+        var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.personality","settings.advanced","settings.skills"};
+        var pageArt=new BitmapSource[]{settingsYaks[0],settingsYaks[1],settingsYaks[2],settingsYaks[3],settingsYaks[4],desktopYakFrames[5],settingsYaks[6],settingsYaks[5]};
         for(int i=0;i<groups.Length;i++){
             var index=i;
             var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(4)};
@@ -474,7 +493,8 @@ sealed partial class Yak : Window {
             if(i==1){
                 var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
                 panel.Children.Add(new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
-                BuildBrainPages(panel,providerGroup,localGroup);content.Children.Add(panel);}
+                var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);
+                panel.Children.Add(new Expander {Header=new TextBlock {Text=L("brain.by_hand"),FontSize=15,Margin=new Thickness(6)},Content=byHand,Margin=new Thickness(0,4,0,0)});content.Children.Add(panel);}
             else {
             var entries=new UIElement[groups[i].Children.Count];groups[i].Children.CopyTo(entries,0);groups[i].Children.Clear();
             for(int e=0;e<entries.Length;e++){
