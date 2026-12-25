@@ -3260,3 +3260,14 @@ The page with the results of model tests showed "No model has been examined yet"
 Yak Studio opens beside the conversation of Yak where there is room, not under it. The score says in plain words what it counts.
 Checked on alpha.369: the results button brings Yak Studio to the front with the results page, both when it was closed and when it was already open. A tester who played a first-time user finished the guide (7 of 10) and found both faults above.
 Physical verification pending.
+
+## Alpha.370 results
+
+Physical results on the built program, owner settings unchanged afterwards.
+
+- Passed on alpha.368: command in a real command window 25 s, ssh version 25 s, text file 7 s, no mistakes; in quiet mode text file 66 s without a mistake, command 36 s with 6 refused steps.
+- Passed on alpha.370: the results button opens Yak Studio in front with the stored results, closed or already open, and the window stands beside the conversation.
+- A tester who played a first-time user finished 7 of 8 goals in the conversation and settings (6 and 5 of 10) and the guide of Yak Studio (7 of 10).
+- Not checked again: the tester did not repeat the way from the settings to Yak Studio on alpha.370; it was checked by pressing the buttons through Windows.
+- Open: the memory list shows many entries at once; Yak in quiet mode still tries refused steps before Enter in a command line. No person has tried the screens yet.
+- Next: these two open points, then a trial by a real person.
