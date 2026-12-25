@@ -163,14 +163,14 @@ sealed partial class Calibration {
             foreach(var key in new[]{"talk","pack","guess","eyes"})if(Value(layout,key)!="")text+=", "+L("layout."+key);
             return text;
         };
-        Func<Dictionary<string,object>,string> pace=delegate(Dictionary<string,object> r){return Value(r,"ok")=="True"?String.Format(L("layout.pace"),Value(r,"reading"),Value(r,"writing"),Value(r,"step")):L("layout.why_"+(Value(r,"why")==""?"failed":Value(r,"why")));};
+        Func<Dictionary<string,object>,string> pace=delegate(Dictionary<string,object> r){return Value(r,"ok")=="True"?String.Format(L("layout.wait"),Math.Max(1,Math.Round(Number(r,"step"))))+(simple?"":" ("+String.Format(L("layout.pace"),Value(r,"reading"),Value(r,"writing"))+")"):L("layout.why_"+(Value(r,"why")==""?"failed":Value(r,"why")));};
         Action seeing=delegate {
             var own=mine.FirstOrDefault(m=>Value(m,"name")==model);if(own==null)return;var box=new StackPanel();box.Children.Add(Words(L("see.title"),17,"#173B40",true));
             if(Value(own,"sees")!="True"){box.Children.Add(Words(L("see.blind"),15,"#A23A12"));body.Children.Add(card(box,"#D5E2E8"));return;}
             var seen=Part(own,"sight");box.Children.Add(Words(L("see.help"),15,"#2F444C"));
             if(seen!=null){
                 double score=Number(seen,"score");box.Children.Add(Words(String.Format(L("see.score"),Value(seen,"score"),Value(seen,"passed"),Value(seen,"tests"),Value(seen,"seconds")),16,score>=80?"#0B7A3B":score>=50?"#7A5A00":"#A23A12",true));
-                box.Children.Add(Words(Value(seen,"smallest")=="0"?L("see.no_letters"):String.Format(L("see.letters"),Value(seen,"smallest")),15,"#2F444C"));box.Children.Add(Words(L("see.points_"+Value(seen,"points")),15,"#2F444C"));
+                box.Children.Add(Words(L("see."+(Value(seen,"smallest")=="0"?"no_letters":Number(seen,"smallest")<=10?"letters_tiny":Number(seen,"smallest")<=13?"letters_menu":"letters_large")),15,"#2F444C"));box.Children.Add(Words(L("see.points_"+Value(seen,"points")),15,"#2F444C"));
             }
             var row=Row();soft(row,"see.go",delegate {work("models.py","--see \""+model+"\"",delegate {},refresh);});box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
         };
@@ -209,12 +209,12 @@ sealed partial class Calibration {
         Action quick=delegate {
             title("wizard.speed","wizard.speed_help");var mineNow=mine.FirstOrDefault(m=>Value(m,"name")==model);var stored=Part(mineNow,"settings");body.Children.Add(Words(L((stored==null || stored.Count==0) && Value(Part(mineNow,"layout"),"chosen")==""?"wizard.speed_is_standard":"wizard.speed_is_own"),15,"#173B40"));
             var row=new WrapPanel();big(row,"wizard.speed_go",delegate {work("models.py","--speed \""+model+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="speed_end")speed=r;},refresh);});soft(row,"wizard.speed_back",delegate {speed=null;work("models.py","--standard \""+model+"\"",delegate {},delegate {refresh();note=L("wizard.standard");});});body.Children.Add(row);
-            var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){ways();divide();seeing();byHand();layoutHand();return;}
+            var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){ways();seeing();divide();byHand();layoutHand();return;}
             var box=new StackPanel();box.Children.Add(Words(L("wizard.suits_"+Value(speed,"suits")),18,Value(speed,"suits")=="yes"?"#0B7A3B":"#A23A12",true));
-            box.Children.Add(Words(String.Format(L("wizard.speed_result"),Value(before,"step"),Value(after,"step"),Value(before,"writing"),Value(after,"writing"),Value(before,"reading"),Value(after,"reading")),15,"#173B40"));
+            box.Children.Add(Words(String.Format(L("wizard.speed_result"),Value(before,"step"),Value(after,"step"))+(simple?"":" "+String.Format(L("wizard.speed_numbers"),Value(before,"writing"),Value(after,"writing"),Value(before,"reading"),Value(after,"reading"))),15,"#173B40"));
             box.Children.Add(Words(L(Value(speed,"saved")=="True"?"wizard.speed_saved":"wizard.speed_kept"),15,"#2F444C"));
             var rows=Rows(speed,"rows").OrderBy(r=>Number(r,"step")).ToList();if(rows.Count>0){box.Children.Add(Words(L("layout.tried"),15,"#173B40",true));foreach(var r in rows.Take(simple?4:99))box.Children.Add(Words(place(Part(r,"layout"),r)+" · "+pace(r),14,"#2F444C"));}
-            body.Children.Add(card(box,"#D5E2E8"));ways();divide();seeing();byHand();layoutHand();
+            body.Children.Add(card(box,"#D5E2E8"));ways();seeing();divide();byHand();layoutHand();
         };
         // ---- 3 what it can do ----
         Action check=delegate {

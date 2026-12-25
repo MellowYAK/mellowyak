@@ -1680,17 +1680,17 @@ wizard.nothing|Nothing was found.|Ничего не найдено.
 wizard.download|Download|Скачать
 wizard.got|The model was downloaded. Choose it now.|Модель скачана. Теперь выберите её.
 wizard.not_got|The download did not finish. It continues from here when you press Download again.|Скачивание не закончено. Нажмите «Скачать» ещё раз, и оно продолжится.
-wizard.net_help|Quicker and more capable. Each task costs a little money, and what you say and pictures of the window in use go to the provider.|Быстрее и способнее. Каждая задача стоит немного денег, а ваши слова и снимки используемого окна отправляются поставщику.
+wizard.net_help|Quicker and more capable. A task usually costs about one cent, long ones more. What you say and pictures of the window in use go to the provider.|Быстрее и способнее. Задача обычно стоит около одного цента, длинные дороже. Ваши слова и снимки используемого окна отправляются поставщику.
 wizard.not_used|The model could not be chosen. Check the name and try again.|Не удалось выбрать модель. Проверьте имя и попробуйте снова.
 wizard.speed|Make it quick on this computer|Ускорить на этом компьютере
-wizard.speed_help|Yak tries where the model runs best: each graphics card alone, divided between them, partly in ordinary memory. It keeps the quickest way that still answers correctly. It takes up to 15 minutes.|Yak проверяет, где модель работает лучше: на каждой видеокарте, разделённой между ними, частично в обычной памяти. Остаётся самый быстрый способ с верными ответами. Это занимает до 15 минут.
+wizard.speed_help|Yak looks for the place where the model runs quickest: one graphics card, both cards, or partly on the processor. It keeps the quickest way that still answers correctly. It takes up to 15 minutes. Further down you see how well the model sees.|Yak ищет, где модель работает быстрее всего: на одной видеокарте, на обеих или частично на процессоре. Остаётся самый быстрый способ с верными ответами. Это занимает до 15 минут. Ниже показано, насколько хорошо модель видит.
 wizard.speed_go|Find the quickest settings|Найти самые быстрые настройки
 wizard.speed_back|Go back to normal settings|Вернуть обычные настройки
 wizard.standard|The normal settings are in use again.|Снова используются обычные настройки.
 wizard.suits_yes|Quick enough for daily work.|Достаточно быстро для ежедневной работы.
 wizard.suits_slow|It works, but you will wait at every step.|Работает, но на каждом шаге придётся ждать.
 wizard.suits_no|Too slow for daily work here. Choose a smaller model.|Слишком медленно для этого компьютера. Выберите модель поменьше.
-wizard.speed_result|One step of a task took {0} s before and takes {1} s now. It writes {3} tokens a second (before {2}) and reads {5} (before {4}).|Один шаг задачи занимал {0} с, теперь {1} с. Пишет {3} токенов в секунду (раньше {2}), читает {5} (раньше {4}).
+wizard.speed_result|For each action of Yak you waited up to {0} s before, and up to {1} s now.|На каждое действие Yak раньше уходило до {0} с, теперь до {1} с.
 wizard.speed_saved|These settings are stored and Yak uses them.|Эти настройки сохранены, и Yak их использует.
 wizard.speed_kept|Nothing better was found, so the settings stay as they were.|Лучшего не нашлось, настройки остались прежними.
 wizard.check|What can this model do?|Что умеет эта модель?
@@ -1699,7 +1699,7 @@ wizard.check_quick|Short check, about 10 minutes|Короткая проверк
 wizard.check_full|Full check, about 30 minutes|Полная проверка, около 30 минут
 wizard.good_at|Good at:|Хорошо умеет:
 wizard.weak_at|Had trouble with:|Были трудности:
-wizard.improve|Let Yak adapt to the model|Подстроить Yak под модель
+wizard.improve|Let Yak learn to work with this model|Пусть Yak научится работать с этой моделью
 wizard.improve_help|Yak tries other ways of working with this model, so that it makes fewer mistakes, works faster and costs less. It keeps a change only when the same tasks went better twice. It takes at most 45 minutes, and you can skip this step.|Yak пробует другие способы работы с этой моделью: меньше ошибок, быстрее и дешевле. Изменение остаётся, только если те же задачи дважды прошли лучше. Не дольше 45 минут, этот шаг можно пропустить.
 wizard.improve_go|Improve|Улучшить
 wizard.done|Ready to work|Готово к работе
@@ -1767,7 +1767,7 @@ wizard.hand_wrong|This number does not fit, nothing was changed: {0}|Это чи
 wizard.not_got_set|The numbers could not be saved.|Не удалось сохранить числа.
 wizard.kind_weak|Private and free, but it failed most tasks here|Приватная и бесплатная, но не справилась с большинством задач
 wizard.did|did {0} of {1} tasks|выполнено задач: {0} из {1}
-wizard.now_weak|It did only {0} of {1} practice tasks. Expect mistakes. More capable models are on the internet, for a small cost per task.|Выполнено только {0} из {1} учебных задач. Возможны ошибки. В интернете есть более способные модели за небольшую плату.
+wizard.now_weak|It did only {0} of {1} practice tasks. In daily use it will often press the wrong thing or stop halfway, so stay and watch. More capable models are on the internet, for about one cent a task.|Она выполнила только {0} из {1} учебных задач. В обычной работе она часто будет нажимать не то или останавливаться на полпути, поэтому следите за ней. Более способные модели есть в интернете, примерно за один цент за задачу.
 wizard.tried|Did {0} of {1} practice tasks when we tried it, about {2} cents a task|При нашей проверке выполнено задач: {0} из {1}, около {2} цента за задачу
 wizard.net_other|Or write the exact name of another model from openrouter.ai:|Или напишите точное имя другой модели с openrouter.ai:
 wizard.speed_is_standard|Now in use: the normal settings.|Сейчас используются обычные настройки.
@@ -1853,7 +1853,7 @@ clicks.effect|Wait for the result of an action: {0} ms|Ожидание резу
 clicks.effect_help|Raise it when Yak says that nothing happened although the program was only slow.|Увеличьте, если Yak говорит, что ничего не произошло, хотя программа просто работала медленно.
 setting.menu|Wait for a menu, ms|Ожидание меню, мс
 setting.effect|Wait for a result, ms|Ожидание результата, мс
-layout.pace|reads {0} and writes {1} tokens a second, one step takes {2} s|читает {0} и пишет {1} токенов в секунду, один шаг занимает {2} с
+layout.pace|reads {0} and writes {1} tokens a second|читает {0} и пишет {1} токенов в секунду
 layout.memory|processor and ordinary memory|процессор и обычная память
 layout.batch|reads at once|читает за раз
 layout.threads|processor threads|потоки процессора
@@ -1891,10 +1891,15 @@ see.score|Sight {0} of 100: {1} of {2} right, {3} s for one picture.|Зрени�
 see.letters|The smallest letters it read are {0} pixels high.|Самые мелкие прочитанные буквы — {0} пикселей.
 see.no_letters|It read none of the codes.|Она не прочитала ни одного кода.
 see.points_0|It does not find the place of a button in a picture.|Она не находит место кнопки на снимке.
-see.points_1|It finds the place of a button only sometimes.|Она находит место кнопки лишь иногда.
+see.points_1|It finds the place of a button only sometimes, so it can press beside it.|Она находит место кнопки лишь иногда, поэтому может нажать мимо.
 see.points_2|It finds the place of a button in a picture.|Она находит место кнопки на снимке.
 wizard.see_try|Looking at picture {0} of {1}…|Смотрит снимок {0} из {1}…
 layout.experts|the rarely needed parts|редко нужные части
 places.title|Processor and graphics cards compared|Сравнение процессора и видеокарт
-places.help|Yak runs the model on the processor alone, on each card, on both cards, and divided between processor and cards, and shows how quick each way is. Nothing is changed. It takes a few minutes.|Yak запускает модель только на процессоре, на каждой карте, на обеих картах и с разделением между процессором и картами и показывает скорость каждого способа. Ничего не меняется. Это занимает несколько минут.
+places.help|See how long you would wait when the model runs on the processor, on one graphics card, on both, or divided between them. For example: "one card: 8 s" and "processor alone: 130 s". Nothing is changed. It takes a few minutes.|Посмотрите, сколько придётся ждать, если модель работает на процессоре, на одной видеокарте, на обеих или разделена между ними. Например: «одна карта: 8 с» и «только процессор: 130 с». Ничего не меняется. Это занимает несколько минут.
 places.go|Compare them|Сравнить
+layout.wait|you wait up to about {0} s for each action of Yak|на каждое действие Yak вы ждёте примерно до {0} с
+wizard.speed_numbers|It writes {1} tokens a second (before {0}) and reads {3} (before {2}).|Пишет {1} токенов в секунду (раньше {0}), читает {3} (раньше {2}).
+see.letters_tiny|It reads even very small letters.|Она читает даже очень мелкие буквы.
+see.letters_menu|It reads letters as small as in an ordinary menu, but not the very small ones.|Она читает буквы размером как в обычном меню, но не самые мелкие.
+see.letters_large|It reads only large letters. It can misread ordinary buttons and menus.|Она читает только крупные буквы и может ошибаться в обычных кнопках и меню.

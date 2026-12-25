@@ -124,6 +124,7 @@ def arguments(about,layout,port):
     if layout.get("talk")=="memory":out+=["-nkvo"]
     if layout.get("pack") in ("q8_0","q4_0"):out+=["-ctk",layout["pack"],"-ctv",layout["pack"],"-fa","on"]
     if layout.get("threads"):out+=["-t",str(number("threads",1,256,4))]
+    if layout.get("plain"):out+=["--no-repack"]
     if layout.get("guess"):out+=["--spec-type","ngram-mod"]
     if about["eyes"]:
         out+=["-mm",about["eyes"]]

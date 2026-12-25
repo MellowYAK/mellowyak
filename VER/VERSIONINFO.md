@@ -3393,4 +3393,13 @@ The guide compares every way to divide a model on this computer: the processor a
 The search for the quickest settings tries processor threads only when the processor really takes part.
 Codex used the page with the mouse on alpha.385: choosing between saved ways, the sight check and the page for typing numbers by hand all passed; one sentence that was hard to understand is simpler now.
 Search on alpha.385 with a 4B model: one step 12.0 s before, about 8.2 s on the quicker card alone, stored as a profile.
+Physical verification on alpha.386: see the results under Alpha.387.
+
+## Alpha.387 Model studio in daily words, memory guard
+
+A person-like review of the model studio by Codex on alpha.386 reached all five goals without help: design 8, clarity 6, ease 8 of 10. What was hard to understand is changed: the guide now says how long a person waits for each action of Yak, and the numbers in tokens stand only in the advanced view. Letter sizes, the place of buttons, the weak model and the price of internet models are said in daily words. The sight of the model stands higher on the page.
+Comparison on alpha.386 with a 4B model, time of one step: RTX 3050 alone 8 s, both cards 12 s, Tesla P40 alone 13 s, both cards with the processor 18 s, RTX 3050 with the processor 21 s, Tesla P40 with the processor 34 s, processor alone 131 s.
+Correction: on alpha.385 Codex pressed points inside the window. Whether the mouse pointer of Windows moved was measured only on alpha.386, where it jumped to the pressed places.
+Comparison with a 30B model of 17 GB, time of one step: both cards 13 s, Tesla P40 alone 15 s, both cards with the processor 27 s, RTX 3050 with the processor 48 s, Tesla P40 with the processor 86 s, rarely needed parts on the processor 143 s, processor alone 207 s.
+The processor alone left Windows with half a gigabyte of free memory with this model, because the engine keeps that part twice. It is kept once now when memory is short, and a layout that would leave too little memory is not tried.
 Physical verification pending.

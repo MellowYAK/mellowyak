@@ -190,11 +190,21 @@ def workload(talk,sees,best=None,short=False):
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
         look=round(min(times),2)
     out=dict(ok=True,why="",right=right,reading=round(statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look);out["step"]=round(12000/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
+def fitted(about,layout):
+    """The part outside the cards is normally kept twice, once rearranged for the processor. When that would leave Windows without memory it is kept once, and when even that is too much the layout is not tried."""
+    import psutil
+    cards=bool(layout.get("cards"));share=1-min(layout.get("layers",999),about["layers"])/max(1,about["layers"]) if cards else 1
+    if cards and layout.get("experts_out"):share=max(share,layout["experts_out"]/max(1,about["layers"]))
+    if share<=0:return layout
+    rest=about["mb"]*share;free=psutil.virtual_memory().available/2**20
+    if rest*1.05+2500>free:return None
+    return dict(layout,plain=True) if rest*1.9+3500>free else layout
 def lay(about,layout,best=None,short=False):
     """Starts the model with this layout, measures, and frees the cards again."""
-    server=None
+    server=None;ready=fitted(about,layout)
+    if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
-        server=engine.Server(about,layout,240,stopping.is_set,record=True)
+        server=engine.Server(about,ready,240,stopping.is_set,record=True)
         if not server.ready:return None if stopping.is_set() else dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
         out=workload(server,bool(about["eyes"]) and not short,best,short)
         if out is not None:out.update(places=server.places(),load=server.seconds)
@@ -243,16 +253,13 @@ def divisions(about,cards,context):
     out.append(("memory_only",dict(base,cards=[])));return out
 def compare_places(model):
     """Shorter measurements than the search, because the processor alone is slow. Nothing is stored."""
-    import psutil
     about=engine.facts(model);found=engine.program()
     if not about or not found:return say(event="places_end",model=model,rows=[],ended="engine")
     engine.release();unload(model);cards=engine.cards_free();plan=divisions(about,cards,8192);rows=[];say(event="places_start",model=model,cards=cards)
     for n,(name,layout) in enumerate(plan,1):
         if stopping.is_set():break
         say(event="speed_try",setting=name,value=layout,number=n,all=len(plan));on=100 if layout["cards"] and "layers" not in layout and "experts_out" not in layout else round(100*layout.get("layers",0)/max(1,about["layers"]))
-        # What stays outside the cards must fit in the free memory. Otherwise Windows starts to swap and everything stands still.
-        if about["mb"]*(100-on)/100*1.05+500>psutil.virtual_memory().available/2**20:result=dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
-        else:result=lay(about,layout,short=True)
+        result=lay(about,layout,short=True)
         if result is None:break
         rows.append(dict(setting=name,layout=layout,on_cards=on,**result));say(event="speed_result",setting=name,value=layout,**result)
     say(event="places_end",model=model,rows=rows,ended="stopped" if stopping.is_set() else "done")
@@ -297,7 +304,7 @@ def fastest(model,minutes):
     if best and not stopping.is_set():
         say(event="speed_confirm");again=lay(about,now)
         saved=bool(again and again["ok"] and again["right"]>=first["right"] and (not first["ok"] or again["step"]<first["step"]*.95))
-        if saved:engine.store(model,"fast",now,dict(again,usual=first["step"]))
+        if saved:engine.store(model,"fast",fitted(about,now) or now,dict(again,usual=first["step"]))
     after=again if again and again["ok"] else best or first
     say(event="speed_end",model=model,saved=saved,settings=now if saved else {},before=first,after=after,tried=len(tried),rows=[{k:t[k] for k in ("setting","layout","ok","why","step","reading","writing","look")} for t in tried],ended="stopped" if stopping.is_set() else "done",suits="yes" if after["step"]<=10 else "slow" if after["step"]<=25 else "no")
 
@@ -372,7 +379,7 @@ def own_layout(model,values):
     except ValueError:return say(event="layout_end",model=model,saved=False,wrong=wrong)
     engine.release();say(event="speed_try",number=1,all=1,setting="own",value=layout);result=lay(about,layout)
     saved=bool(result and result["ok"])
-    if saved:engine.store(model,"own",layout,result)
+    if saved:engine.store(model,"own",fitted(about,layout) or layout,result)
     say(event="layout_end",model=model,saved=saved,wrong="" if saved else "stopped" if result is None else result["why"],after=result,**engine.profiles(model))
 
 BY_HAND=dict(num_ctx=(4096,262144),num_gpu=(0,200),num_batch=(32,4096),num_thread=(1,256),temperature=(0,1))
