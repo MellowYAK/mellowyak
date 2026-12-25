@@ -4845,7 +4845,7 @@ def engine_port(model):
         import engine
         if not engine.chosen(model):return None
         began=time.monotonic();port=engine.ensure(model,check_cancellation)
-        diagnostic("engine_layout",used=bool(port),elapsed_ms=round((time.monotonic()-began)*1000));return port
+        diagnostic("engine_layout",used=bool(port),wait_ms=round((time.monotonic()-began)*1000));return port
     except (ImportError,OSError,ValueError,KeyError) as exc:
         diagnostic("engine_layout",used=False,error=type(exc).__name__);return None
 
@@ -4885,7 +4885,10 @@ def chat(req,messages,threads=None):
     port=engine_port(model)
     if port:
         data=dict(model=model,messages=__import__("engine").messages_for(messages),temperature=opts["temperature"],max_tokens=opts["num_predict"],response_format={"type":"json_object"},chat_template_kwargs=dict(enable_thinking=thinking["think"]))
-        return local_chat_response(port,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
+        try:return local_chat_response(port,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
+        except __import__("urllib.error").error.HTTPError as exc:
+            if exc.code!=400:raise
+            diagnostic("engine_layout",used=False,status=exc.code) # Usually more text than the stored layout holds. Ollama shortens it.
     return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.

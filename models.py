@@ -6,7 +6,7 @@ models.py --search WORDS                           models of the public Ollama l
 models.py --get MODEL                              download one model through Ollama
 models.py --speed MODEL [--minutes 15]             measure, search for faster settings, confirm, store
 models.py --standard MODEL                         back to the settings before
-models.py --set MODEL --values num_ctx=16384,temperature=0   settings by hand; an empty value removes one
+models.py --set MODEL --values num_ctx=24576,temperature=0   settings by hand; an empty value removes one
 models.py --use MODEL | --use-cloud MODEL          the model that Yak works with
 One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is deleted here."""
 import argparse,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
@@ -16,7 +16,7 @@ import engine,exam,studio
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 SERVER="http://127.0.0.1:11434"
 # What a request of Yak really needs: its rules, the screen and the last steps.
-NEEDED_CONTEXT=16384;SEEN=HOME/"model-sight.json"
+NEEDED_CONTEXT=24576;SEEN=HOME/"model-sight.json"
 
 def ask(path,body=None,timeout=20):
     data=None if body is None else json.dumps(body).encode()

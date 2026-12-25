@@ -1756,7 +1756,7 @@ wizard.net_short|It works over the internet. Each task costs a little money.|Р�
 wizard.kind_small|Smaller, private and free|Поменьше, приватная и бесплатная
 wizard.hand|Set the numbers by hand|Задать числа вручную
 wizard.hand_help|Only for people who know them. An empty field means automatic. "Find the quickest settings" may replace them with quicker ones.|Только для тех, кто их знает. Пустое поле значит автоматически. «Найти самые быстрые настройки» может заменить их более быстрыми.
-wizard.hand_num_ctx|How much the model can keep in mind (tokens, 16384 fits Yak)|Сколько модель может держать в памяти (токены, для Yak подходит 16384)
+wizard.hand_num_ctx|How much the model can keep in mind (tokens, 24576 fits Yak)|Сколько модель может держать в памяти (токены, для Yak подходит 24576)
 wizard.hand_num_gpu|Layers on the graphics card|Слои на видеокарте
 wizard.hand_num_batch|How much it reads at once|Сколько читается за один раз
 wizard.hand_num_thread|Processor threads|Потоки процессора

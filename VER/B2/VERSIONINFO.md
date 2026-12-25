@@ -2360,4 +2360,11 @@ Comparison on alpha.386 with a 4B model, time of one step: RTX 3050 alone 8 s, b
 Correction: on alpha.385 Codex pressed points inside the window. Whether the mouse pointer of Windows moved was measured only on alpha.386, where it jumped to the pressed places.
 Comparison with a 30B model of 17 GB, time of one step: both cards 13 s, Tesla P40 alone 15 s, both cards with the processor 27 s, RTX 3050 with the processor 48 s, Tesla P40 with the processor 86 s, rarely needed parts on the processor 143 s, processor alone 207 s.
 The processor alone left Windows with half a gigabyte of free memory with this model, because the engine keeps that part twice. It is kept once now when memory is short, and a layout that would leave too little memory is not tried.
+Physical verification on alpha.387: see the results under Alpha.388.
+
+## Alpha.388 Model studio: room for long steps, layout in the log
+
+Yak sends a model up to about 15500 tokens in one step, close to the 16384 that a stored layout held. Layouts now hold 24576, and when a text is still too long Ollama takes that step.
+The log says for every decision whether the stored layout was used.
+On alpha.387 Yak worked with the stored layout: the model lay on the RTX 3050 as the search had chosen. It chose the right rows of a long list in 93 s; the table task was not finished by this 4B model.
 Physical verification pending.
