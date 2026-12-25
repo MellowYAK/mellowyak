@@ -2320,3 +2320,10 @@ The examination no longer waits for the ssh program: that program shared the inp
 Results on alpha.382: a profile stored by hand (menu 3000 ms, result 1500 ms, press 80 ms) was used in every decision, and after switching it off no profile was used. Submenus passed with and without it. Paint drew the line, was closed without saving, and Yak now says that the window is closed. The ssh version was answered correctly.
 The long tuning on alpha.381 tried ten settings on three tasks and stored nothing. Only the short detail was quicker at first; its check ran out of time.
 Physical verification pending.
+
+Physical results on alpha.383, functional studio:
+- The ssh task passed; with it all eight tasks in real programs passed once each on 380 to 383 (calculator, web page, note, file move and command on 380, Paint on 381 and 382, closing on 382, ssh on 383).
+- A short tuning on one task ran to its end, including the second measurement. The short detail was quicker at first, the second measurement did not confirm it, and nothing was stored.
+- The settings, the model connection and the studio windows were drawn correctly. No entry of the old account runtime is shown. The two new waits were changed by their buttons, stored, and put back.
+Known limits: the last full examination (59 practice tasks) was on 378, 51 passed. The maze and the cheapest item still fail because of wrong choices of the model or time. The quiet mode has no right click in web pages, no shortcuts and no coloured squares without a control. A tuning that stores an improvement by itself was not seen yet. The notice for a program that does not respond was not seen in practice yet. The white window did not come back and its cause is unknown. No person has tried the windows yet.
+Next action: the model studio (speed, memory, context), after the owner's word.
