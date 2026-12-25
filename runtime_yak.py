@@ -8573,7 +8573,7 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
         elif opened_fields:
             if texts:
                 # It made something new. The same command again would make another one.
-                out["next"]="The new entry has the usual name for now. If it needs another name, call the rename command of this program in the same way, with text holding the whole new name: it is written and confirmed in one go."
+                out["next"]="The new entry was made in this window and has the usual name for now. If the person gave a name, this is the next step, before anything is written into it: call the rename command of this program in the same way, with text holding the whole new name: it is written and confirmed in one go."
             else:
                 # This command changes a name. It is remembered, so that the name can be written in one go.
                 req.setdefault("_name_commands",{})[hwnd]=(item,label,names);done.pop(key,None)
@@ -14405,6 +14405,11 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
         return system_action(key,a,req)
     if key.startswith(("xlsx_","pdf_")):
         return document_action(key,a)
+    if key=="directory_scan" and a.get("recursive") and len(Path(a["path"]).parts)<=2 and not (req or {}).get("_wide_scan_asked") and named_open_window(req or {}) is not None:
+        # A search through a whole drive takes long and says nothing about what an open program shows.
+        req["_wide_scan_asked"]=True
+        return dict(path=str(a["path"]),searched=False,entries=[],next_offset=None,
+            note="This was not searched, so it says nothing about what is there. The person named a program that is open: its own window shows what it holds, so look there with control_list and go on there. If the whole drive really has to be searched, make the same call again.")
     return native_files(key,a)
 
 

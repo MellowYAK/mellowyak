@@ -3284,4 +3284,11 @@ Physical verification on alpha.371: see the results under Alpha.372.
 Yak Studio now takes the front when it opens from the settings. Before, it was visible beside the conversation, but the keyboard stayed with Yak.
 Checked on alpha.371: the memory window shows 6 of 191 entries and 6 more with each press.
 The memory window and the settings were seen white for some seconds on two early runs of alpha.371 and not in five later ones. The cause is not known.
+Physical verification on alpha.372: see the results under Alpha.373.
+
+## Alpha.373 No search through whole drives for an open program
+
+When the request names a program that is open, Yak no longer searches whole drives for what that program shows. It is told so once and can still insist.
+A new entry that got the usual name is renamed before anything is written into it.
+Results on alpha.372 in quiet mode: command passed in 21 seconds with 7 steps and no refused step (36 seconds and 6 refused before). The text file failed at the time limit, because whole drives were searched. Yak Studio took the front within a second.
 Physical verification pending.
