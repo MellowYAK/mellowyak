@@ -4460,6 +4460,11 @@ def run_tools(req,choice):
                         quote_ok=True
                         rt.diagnostic("direct_mode_fallback_assessment",
                                       observation_id=recent["id"],original_candidate=original_candidate)
+                if complete and quote_ok and not candidate and not direct and last_action is not None and not rt.tars_computer_use_protocol(req):
+                    # A new or renamed file proves that step only. Whether the whole request is done is looked at as a whole.
+                    step=next((x for x in observations if str(x["id"])==str(last_action)),None)
+                    seen_after=next((x["id"] for x in reversed(observations) if not x["failed"] and x["tool"]=="yak.surface_observe" and x.get("binding",{}).get("current",True) and str(x["id"]).isdigit() and int(x["id"])>int(last_action)),None)
+                    if step and '"folder_change"' in step["result"] and seen_after:candidate=seen_after
                 historical=False
                 if complete and quote_ok and isinstance(verification,dict) and verification.get("typed_proof")=="window_absence":
                     exit_proved=(bool(closure_checks) and not without_exited_programs(closure_checks,observations) and

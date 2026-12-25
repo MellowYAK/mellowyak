@@ -14307,6 +14307,23 @@ def validate_args(item,args):
         if len(text)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in text):
             raise ActionContractError("invalid_text",item=item,field="text")
 
+INPUT_OPERATIONS=frozenset("move move_relative hover click double double_primary right middle primary secondary press drag scroll scroll_horizontal keys text".split())
+def meant_operation(args):
+    """An input whose operation has another name than here. The other fields say what it is: a way is a drag, keys are keys, words are typed, a single place is clicked.
+    Only names that can mean nothing else are taken for a click or for typing."""
+    op=args.get("operation")
+    if not isinstance(op,str) or op in INPUT_OPERATIONS:return args
+    word=op.strip().lower().replace("-","_").replace(" ","_");filled=lambda k:args.get(k) not in (None,"",[])
+    place=filled("x") and filled("y")
+    if filled("points") or place and filled("end_x") and filled("end_y"):found="drag"
+    elif filled("keys") and not filled("text"):found="keys"
+    elif word in INPUT_OPERATIONS:found=word
+    elif filled("text") and word in ("type","typing","type_text","write","write_text","input","input_text","enter_text","insert","insert_text"):found="text"
+    elif place and not filled("text"):found={"left":"click","left_click":"click","tap":"click","single_click":"click","mouse_click":"click","double_click":"double","doubleclick":"double","right_click":"right","context_click":"right","middle_click":"middle","mouse_move":"move","long_press":"press","hold":"press"}.get(word)
+    else:found=None
+    diagnostic("input_operation_named",given=word[:24] if word.replace("_","").isalpha() and word.isascii() else "other",taken=found or "")
+    return dict(args,operation=found) if found else args
+
 def action_contract(obj,catalog,selected=None):
     """Normalize one registered action, then validate against its dispatch schema."""
     if not isinstance(obj,dict):raise ActionContractError("object_required","envelope")
@@ -14324,6 +14341,7 @@ def action_contract(obj,catalog,selected=None):
         raise ActionContractError("selected_tool_mismatch","envelope",selected)
     args=obj.get("arguments",obj.get("args"))
     if args is None and not item["inputSchema"].get("required"):args={}
+    if name=="yak.surface_input" and isinstance(args,dict):args=meant_operation(args)
     try:validate_args(item,args)
     except ActionContractError as exc:
         exc.envelope="tool" if "name" in obj or "tool" in obj else "arguments"

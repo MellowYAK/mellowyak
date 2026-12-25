@@ -1950,4 +1950,18 @@ Files: runtime_yak.py, exam.py.
 Results on alpha.348, normal mode, qwen/qwen4-35b-a3b: form 3 of 3 (26 to 29 s). Table: right answer 3 of 3, but only 2 count (26 and 56 s): the third answer came from an earlier conversation without opening the page.
 
 Next action: the tuning.
+Physical verification on alpha.349: see the results under Alpha.350.
+
+## Alpha.350 Understand differently named inputs and judge file work as a whole
+
+Files: runtime_yak.py, worker.py.
+
+- An input whose operation has another name than Yak's (left_click, type, tap) is understood from its name and its other fields instead of being refused twice and ending the task. Names that stay unclear are still refused.
+- A new or renamed file or folder proves that step only. Before the whole request counts as done, the window is looked at once more against everything that was asked.
+
+Results on alpha.349, normal mode, qwen/qwen4-35b-a3b, real programs: calculator, closing Paint and a website passed; drawing in Paint failed (input refused by Yak), moving a file failed (the folder was made, the file was not moved). Tuning: 7 of 7 before, no setting proved better, nothing saved.
+
+Next action: repeat the two real tasks that failed.
+
+Quiet mode on alpha.349: 7 of 10 practice tasks (drawing, the table with pages and writing a file failed). Local qwen3.5:4b: 0 of 6, mostly too slow; its speed settings alone do not make it suitable.
 Physical verification pending.
