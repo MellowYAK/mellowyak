@@ -1938,4 +1938,16 @@ Files: runtime_yak.py, worker.py, exam.py.
 Results on alpha.347, normal mode, eight practice tasks from clean windows (one run each, 0.35 dollars): qwen4-35b-a3b 8 of 8 in 188 s for 0.031 dollars; claude-haiku-5.5 8 of 8, 214 s, 0.090; deepseek-v4.1-flash 8 of 8, 292 s, 0.071; mistral-5-flash 7 of 8, 152 s, 0.034; muse-ember-1.1 6 of 8, 252 s, 0.044; inkling-2-mini 6 of 8, 254 s, 0.074. The tuning was stopped in its confirmation and nothing was saved: 7 of its 9 failures were the table with pages, caused by the first two faults above, so it measured Yak and not the settings.
 
 Next action: the table several times, then the tuning again.
+Physical verification on alpha.348: see the results under Alpha.349.
+
+## Alpha.349 Look again instead of remembering
+
+Files: runtime_yak.py, exam.py.
+
+- What an earlier conversation found on a page, in a file or in a program is no longer given as the present state: Yak is told to read it again.
+- The examination does not hand over earlier conversations, so that a model cannot answer from an earlier examination. The table only counts when its third page was really opened.
+
+Results on alpha.348, normal mode, qwen/qwen4-35b-a3b: form 3 of 3 (26 to 29 s). Table: right answer 3 of 3, but only 2 count (26 and 56 s): the third answer came from an earlier conversation without opening the page.
+
+Next action: the tuning.
 Physical verification pending.
