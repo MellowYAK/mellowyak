@@ -339,6 +339,9 @@ def fastest(model,minutes,rounds=1,web=False):
             second=lay(about,row["layout"])
             if second and second["ok"] and (again is None or second["step"]<again["step"]*.97):again=dict(second,source=row["source"]);kept=row["layout"]
         saved=bool(again and again["right"]>=first["right"] and (not first["ok"] or again["step"]<(usual or first)["step"]*.95))
+        if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
+            # The way in use stays, but what is shown about it is what was measured now.
+            engine.store(model,engine.profiles(model)["chosen"],before["layout"],dict(again,usual=first["step"],source=(before.get("result") or {}).get("source","")))
         if saved:engine.store(model,"fast",fitted(about,kept) or kept,dict(again,usual=first["step"],source=again["source"]));way="engine"
     if not saved and usual and not stopping.is_set():
         again=by_ollama(usual["options"])

@@ -2447,4 +2447,11 @@ Physical verification on alpha.398: see the results under Alpha.399.
 When a control does not know an operation, Yak names what it does know, and for a list how to reach an entry in it.
 A window that is already as wished: Yak says that nothing changed, and does not send the same wish a third time. A model had asked for that 14 times.
 The model studio no longer takes text that Ollama had kept as text that was read. It had made the usual way look almost three times as quick.
+Physical verification on alpha.399: see the results under Alpha.400.
+
+## Alpha.400 Refusals that help
+
+The answer that names what a control accepts now also comes from the check before the action, where most refusals happen.
+When a search keeps the way that is in use, the Speed page shows what was measured now and not an old number.
+Checks on alpha.399: the owner's model on the internet passed 4 of 4 practice tasks. The 30B model, which sees no pictures, put a window away in 43 s after 195 s without success before.
 Physical verification pending.

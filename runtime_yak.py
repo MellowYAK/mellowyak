@@ -4554,6 +4554,7 @@ def prepare_control_operation(args,req):
     if args.get("operation")=="select" and (row.get("value") is True or "select" not in row.get("actions",[])) and list_entry(item,row) is not None:return # Marked already, or the name inside it was meant.
     if closed_menus(req) and row.get("role")=="MenuItem" and args.get("operation")=="invoke" and (args.get("text") or args.get("then")):return # An entry of a closed menu needs no control action.
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
+        req["_offered"]=dict(role=row.get("role"),label=str(row.get("label") or "")[:80],actions=list(row.get("actions") or []))
         raise NativeActionRejected("operation_unavailable")
     rect=item.rectangle()
     if rect.right<=rect.left or rect.bottom<=rect.top:
