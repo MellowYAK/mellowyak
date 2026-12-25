@@ -3181,4 +3181,17 @@ Files: Companion.cs, VoiceOptions.cs, runtime_yak.py, worker.py, languages.txt.
 Results on alpha.361: in quiet mode a folder or file gets its name in the command that makes it, and renaming takes one step. Both file tasks still failed, because an entry was marked and not opened. In normal mode the drawing, the game and the maze passed with one model (3 of 3); with a second model that checks and helps 1 of 3 passed at twice the cost, so one main model stays the rule.
 
 Next action: the two file tasks in quiet mode, pictures of the new pages.
+Physical verification on alpha.362: see the results under Alpha.363.
+
+## Alpha.363 Hide button back, moving files in quiet mode
+
+Files: Companion.cs, runtime_yak.py.
+
+- The Help button no longer pushes the Hide button out of the chat window.
+- In quiet mode an entry of a standard list or tree is marked and opened with Enter, sent to the list itself.
+- After an entry got its name in quiet mode, Yak is told how to move things without dragging.
+
+Results on alpha.362: in quiet mode a text file was created, named, written and saved (66 s). Moving a file into a new folder still failed.
+
+Next action: move a file in quiet mode, pictures of the chat window, the dialog task in normal mode.
 Physical verification pending.

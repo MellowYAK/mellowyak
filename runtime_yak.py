@@ -8440,10 +8440,13 @@ def plain_name(text):
     if not text or len(text)>255 or any(ord(c)<32 for c in text):raise NativeActionRejected("invalid_fields")
     return text
 
+# Nothing can be dragged in quiet mode, so the way that is left is named as soon as an entry has its name.
+QUIET_MOVE="If something still has to be moved or copied into another place: nothing can be dragged in this mode. Select it, call the cut or copy command of this program through its menu, open the destination (operation invoke on it), then call the paste command the same way."
+
 def open_entry(entry,binding,req):
-    """Quiet mode: open one entry of a list as a double press would, by messages to the list itself. The pointer and the person's window stay where they are."""
+    """Quiet mode: open one entry of a list with Enter, given to the list itself. The pointer, the keyboard and the window of the person are not used."""
     import win32gui
-    hwnd=binding[0];place=entry.rectangle();middle=((place.left+min(place.right,place.left+160))//2,(place.top+place.bottom)//2);owner=0;element=entry
+    hwnd=binding[0];owner=0;element=entry
     for _ in range(6):
         try:owner=int(element.element_info.element.CurrentNativeWindowHandle or 0)
         except Exception:check_cancellation();owner=0
@@ -8453,12 +8456,11 @@ def open_entry(entry,binding,req):
     # Only the standard lists and trees of Windows are known to take this. Others say so, and their menus remain.
     kind=win32gui.GetClassName(owner).casefold() if owner else ""
     if not owner or owner==hwnd or not win32gui.IsChild(hwnd,owner) or "syslistview32" not in kind and "systreeview32" not in kind or not win32gui.IsWindowEnabled(hwnd):return None
-    l,t,r,b=win32gui.GetWindowRect(owner)
-    if not (l<middle[0]<r and t<middle[1]<b):return None
     before=program_windows(hwnd);labels=set(visible_labels(hwnd,6000,.8,True) or []);front=win32_front()
-    x,y=win32gui.ScreenToClient(owner,middle);spot=(y&0xFFFF)<<16|x&0xFFFF
-    native_invocation("accessibility",win32gui.PostMessage,owner,0x201,1,spot)
-    for message,keys in ((0x202,0),(0x203,1),(0x202,0)):win32gui.PostMessage(owner,message,keys,spot)
+    # Enter opens what is marked, so exactly this entry is marked first.
+    native_invocation("accessibility",entry.iface_selection_item.Select)
+    if not entry.iface_selection_item.CurrentIsSelected:return None
+    win32gui.PostMessage(owner,0x100,13,0x1C0001);win32gui.PostMessage(owner,0x101,13,0xC01C0001-0x100000000)
     until=time.monotonic()+2;opened=[];texts=[]
     while time.monotonic()<until and not opened and not texts:
         check_cancellation();time.sleep(.1)
@@ -8580,7 +8582,7 @@ def quiet_menu_path(hwnd,item,label,names,req,keep=False,text=None):
             time.sleep(.2);texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels and x not in now][:12]
         opened_fields=name_field(hwnd)-fields if not listed and win32gui.IsWindow(hwnd) else set()
         if text and len(opened_fields)==1:
-            if write_name(hwnd,next(iter(opened_fields)),text,req):out.update(status="name_changed",verified=True,requires_inspection=False,set=[dict(label="name",value=text)])
+            if write_name(hwnd,next(iter(opened_fields)),text,req):out.update(status="name_changed",verified=True,requires_inspection=False,set=[dict(label="name",value=text)],next=QUIET_MOVE)
             else:out["status"]="name_sent_unverified"
         elif opened_fields:
             if texts:
@@ -8630,7 +8632,7 @@ def press_path(a,req):
         chosen=ui_action("control_action",dict(first,operation="invoke",text=" > ".join(names)),req) # The whole menu can be chosen without opening it.
         if name and isinstance(chosen,dict):
             opened=name_field(origin[0])-fields if win32gui.IsWindow(origin[0]) else set()
-            if len(opened)==1 and write_name(origin[0],next(iter(opened)),name,req):chosen.update(status="name_changed",verified=True,requires_inspection=False,set=[dict(label="name",value=name)])
+            if len(opened)==1 and write_name(origin[0],next(iter(opened)),name,req):chosen.update(status="name_changed",verified=True,requires_inspection=False,set=[dict(label="name",value=name)],next=QUIET_MOVE)
             else:chosen["not_written"]="The command was sent. The name could not be confirmed, so look at the list before going on."
         return chosen
     if record[3].get("role")=="MenuItem" and quiet_mode(req):return quiet_menu_path(origin[0],record[0],label,names,req,text=name)

@@ -744,7 +744,7 @@ sealed partial class Yak : Window {
         card.MouseMove+=delegate {MarkActive();};
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
         var head=Row();top.Children.Add(head);
-        var heading=new StackPanel {Width=190,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};
+        var heading=new StackPanel {Width=124,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};
         heading.Children.Add(new TextBlock {Text=L("app.name"),FontSize=20,FontWeight=FontWeights.Bold,Foreground=Ink("#142E49")});
         heading.Children.Add(new TextBlock {Text=appVersion,FontSize=11,Foreground=Ink("#175451"),FlowDirection=FlowDirection.LeftToRight});
         head.Children.Add(heading);
@@ -753,7 +753,10 @@ sealed partial class Yak : Window {
         historyButton=Add(head,L("ui.history"),Archive);Labelled(historyButton,"glyph.history","ui.history","ui.history",true);
         gear=Add(head,L("ui.settings"),delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});
         Labelled(gear,"glyph.settings","ui.settings","ui.settings",true);
-        Labelled(Add(head,L("settings.advanced"),delegate {ShowSettings();OpenSettingsPage("settings.advanced");}),"glyph.help","settings.advanced","settings.advanced",true);
+        var helpButton=Add(head,L("settings.advanced"),delegate {ShowSettings();OpenSettingsPage("settings.advanced");});
+        Labelled(helpButton,"glyph.help","settings.advanced","settings.advanced",true);
+        // The way back takes this place while the tools are shown.
+        toolsButton.IsVisibleChanged+=delegate {helpButton.Visibility=toolsButton.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;};
         Labelled(Add(head,L("ui.hide"),delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","ui.hide","word.hide_help",true);
         var connection=Add(top,L("setup.open"),ShowSetup);
         connection.Background=Ink("#E3F3F1");connection.Foreground=Ink("#175451");connection.FontSize=12;RoundButton(connection);
