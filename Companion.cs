@@ -240,7 +240,7 @@ sealed partial class Yak : Window {
         foreach(var key in new[]{"welcome.try_open","welcome.try_screen","welcome.try_web","welcome.try_write"}){
             string words=L(key);
             var line=Add(welcome,words,delegate {if(child!=null || input.IsReadOnly)return;input.Text=words;input.CaretIndex=words.Length;input.Focus();});
-            line.Background=Ink("#E3F3F1");line.Foreground=Ink("#0B4F4B");line.FontSize=15;line.Padding=new Thickness(14,11,14,11);line.Margin=new Thickness(0,0,0,7);line.HorizontalContentAlignment=HorizontalAlignment.Left;
+            line.Background=Ink("#E3F3F1");line.Foreground=Ink("#0B4F4B");line.FontSize=15;line.Padding=new Thickness(14,9,14,9);line.Margin=new Thickness(0,0,0,6);line.HorizontalContentAlignment=HorizontalAlignment.Left;
         }
         welcome.Children.Add(new TextBlock {Text=L("welcome.then"),FontSize=13,Foreground=Ink("#3F5862"),TextWrapping=TextWrapping.Wrap});
         thread.LayoutUpdated+=delegate {var wanted=thread.Children.Count==0?Visibility.Visible:Visibility.Collapsed;if(welcome.Visibility!=wanted)welcome.Visibility=wanted;};
@@ -299,7 +299,7 @@ sealed partial class Yak : Window {
         border.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
         border.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
         var content=new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
+        content.SetValue(FrameworkElement.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
         content.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
         border.AppendChild(content);
         button.Template=new ControlTemplate(typeof(Button)){VisualTree=border};
@@ -375,6 +375,28 @@ sealed partial class Yak : Window {
     readonly StackPanel safetySettings=new StackPanel();
     readonly System.Collections.Generic.List<UIElement> busyLockedSettings=new System.Collections.Generic.List<UIElement>();
     readonly Grid settingsLayout=new Grid();
+    // One card for things that belong together, with a heading that says what they are about.
+    readonly System.Collections.Generic.List<UIElement> neverLocked=new System.Collections.Generic.List<UIElement>();
+    static UIElement Find(StackPanel group,string key){
+        foreach(UIElement one in group.Children){
+            var press=one as Button;var text=one as TextBlock;var row=one as StackPanel;
+            if(press!=null && Object.Equals(press.Content,L(key)) || text!=null && text.Text==L(key))return one;
+            if(row!=null && Find(row,key)!=null)return one;
+        }
+        return null;
+    }
+    StackPanel Bundle(StackPanel group,string heading,params UIElement[] items){
+        var together=new StackPanel();together.Children.Add(new TextBlock {Text=L(heading),FontSize=15,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#143952"),Margin=new Thickness(4,0,4,6)});
+        foreach(var item in items){
+            if(item==null)continue;
+            var from=group.Children.Contains(item)?group:VisualTreeHelper.GetParent(item) as StackPanel;if(from!=null)from.Children.Remove(item);
+            var press=item as Button;
+            if(press!=null){press.HorizontalAlignment=HorizontalAlignment.Left;press.Background=Ink("#E5F5F1");press.Foreground=Ink("#075B55");press.Padding=new Thickness(14,8,14,8);press.Margin=new Thickness(4,2,4,4);}
+            together.Children.Add(item);
+        }
+        group.Children.Add(together);return together;
+    }
+    static TextBlock Note(string key){return new TextBlock {Text=L(key),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(4,0,4,4)};}
     void GroupSettings(){
         var providerGroup=new StackPanel();
         var localGroup=new StackPanel();
@@ -416,12 +438,26 @@ sealed partial class Yak : Window {
         }
         var side=new DockPanel {Width=178,Background=Ink("#EAF3F5"),Margin=new Thickness(0,0,14,0)};
         var nav=new StackPanel();DockPanel.SetDock(nav,Dock.Top);side.Children.Add(nav);
-        // The guide and the size come first: they are what most people look for.
-        foreach(var first in new object[]{sizeControl,L("setup.open"),L("clicks.title")}){
-            UIElement wanted=null;foreach(UIElement one in displayGroup.Children){var press=one as Button;if(one==first || press!=null && Object.Equals(press.Content,first))wanted=one;}
-            if(wanted==null)continue;
-            int at=displayGroup.Children.IndexOf(wanted);var caption=wanted==sizeControl && at>0?displayGroup.Children[at-1]:null;
-            displayGroup.Children.Remove(wanted);displayGroup.Children.Insert(0,wanted);if(caption is TextBlock){displayGroup.Children.Remove(caption);displayGroup.Children.Insert(0,caption);}
+        // The guide comes first: it is what most people look for.
+        Bundle(displayGroup,"group.guide",Note("group.guide_help"),Find(displayGroup,"clicks.title"),Find(displayGroup,"setup.open"));
+        Bundle(displayGroup,"locale.label",locale);displayGroup.Children.Remove(Find(displayGroup,"locale.label"));
+        Bundle(displayGroup,"pet.size",sizeControl,Find(displayGroup,"pet.reset"));displayGroup.Children.Remove(Find(displayGroup,"pet.size"));
+        Bundle(displayGroup,"group.calm",quiet,autoRest,classic);
+        Bundle(displayGroup,"group.stop",Note("group.stop_help"));
+        var working=Bundle(accessGroup,"interaction.mode",browserMode,desktopInput);
+        var asking=Bundle(accessGroup,"group.ask",autoApproveActions,developerMode,developerPersist,developerWarning);neverLocked.Add(working);neverLocked.Add(asking);
+        Bundle(accessGroup,"group.net",askCloud,Find(accessGroup,"cloud.notice"),visualExternal,Find(extraGroup,"intent.search_mode"));
+        accessGroup.Children.Remove(Find(accessGroup,"interaction.mode"));
+        var looking=Find(accessGroup,"review.check");Bundle(accessGroup,"group.look",looking,Find(accessGroup,"issue.hint"));
+        neverLocked.Add(Bundle(accessGroup,"group.tools",agentToolsPanel,visualContext,directTools));
+        Bundle(memoryGroup,"group.know",useNotes,Find(memoryGroup,"notes.title"));
+        Bundle(memoryGroup,"group.talks",Find(memoryGroup,"chat.archive"),Find(memoryGroup,"diag.export"),Find(memoryGroup,"memory.recent"));
+        Bundle(personalityGroup,"group.tone",tone,preview);
+        Bundle(extraGroup,"group.help",Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
+        Bundle(extraGroup,"group.cost",Find(extraGroup,"chat.usage_title"),Find(extraGroup,"timing.open"));
+        // Cards with a heading stand before the single settings.
+        foreach(var group in new[]{displayGroup,accessGroup,memoryGroup,personalityGroup,extraGroup}){
+            int at=0;for(int n=0;n<group.Children.Count;n++){var panel=group.Children[n] as StackPanel;var first=panel==null || panel.Children.Count==0?null:panel.Children[0] as TextBlock;if(first==null || first.FontSize!=15)continue;group.Children.RemoveAt(n);group.Children.Insert(at++,panel);}
         }
         Add(extraGroup,L("issue.activity"),delegate {if(settingsWindow!=null)settingsWindow.Close();ShowTools(true);});
         var content=new StackPanel();
@@ -435,7 +471,10 @@ sealed partial class Yak : Window {
             if(i==1)busyLockedSettings.Add(panel);
             panel.Children.Add(new TextBlock {Text=L(keys[i]),FontSize=23,FontWeight=FontWeights.Bold,Margin=new Thickness(0,4,0,2),Foreground=Ink("#143952")});
             panel.Children.Add(new TextBlock {Text=L(keys[i]+"_help"),FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12),Foreground=Ink("#3F5862")});
-            if(i==1){BuildBrainPages(panel,providerGroup,localGroup);content.Children.Add(panel);}
+            if(i==1){
+                var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
+                panel.Children.Add(new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
+                BuildBrainPages(panel,providerGroup,localGroup);content.Children.Add(panel);}
             else {
             var entries=new UIElement[groups[i].Children.Count];groups[i].Children.CopyTo(entries,0);groups[i].Children.Clear();
             for(int e=0;e<entries.Length;e++){
@@ -447,7 +486,7 @@ sealed partial class Yak : Window {
                     var pair=new StackPanel();pair.Children.Add(entry);pair.Children.Add(entries[++e]);cellContent=pair;
                 }
                 var cell=new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
-                if(entry!=agentToolsPanel && entry!=desktopInput && entry!=visualContext && entry!=autoApproveActions && entry!=developerMode && entry!=developerPersist && entry!=developerWarning)busyLockedSettings.Add(cell);
+                if(!neverLocked.Contains(entry))busyLockedSettings.Add(cell);
                 panel.Children.Add(cell);
             }
             content.Children.Add(panel);

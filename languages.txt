@@ -51,7 +51,7 @@ agent.window_not_foreground|The application opened, but I could not bring its wi
 agent.window_opened|The application window is open and in the foreground.|Окно приложения открыто и находится на переднем плане.
 ui.worker_disconnected|Worker disconnected.|Нет связи с процессом.
 ui.could_not_stop_worker_check_the_target|Could not stop worker. Check the target.|Не удалось остановить процесс. Проверьте окно.
-ui.read_only|Read only|Только чтение
+ui.read_only|Only look, change nothing|Только смотреть, ничего не менять
 ui.change_blocked_in_read_only_mode|Change blocked in read-only mode.|Изменение запрещено в режиме чтения.
 ui.stopped_at_six_changes_check_progress|Task limit reached. Check progress.|Достигнут лимит задания. Проверьте результат.
 ui.stopped_to_avoid_repeating_a_step|Stopped to avoid repeating a step.|Остановлено во избежание повтора.
@@ -93,7 +93,7 @@ app.name|Hey Yak|Hey Yak
 app.collapse|—|—
 locale.en|English|English
 locale.ru|Русский|Русский
-locale.label|Language (restart)|Язык (после перезапуска)
+locale.label|Language (changes after a restart)|Язык (меняется после перезапуска)
 voice.label|Windows speech|Распознавание Windows
 studio.tune|AutoTune|Автонастройка
 studio.python|Python ✓|Python ✓
@@ -130,8 +130,8 @@ provider.anthropic|Anthropic · Claude|Anthropic · Claude
 provider.router|OpenRouter|OpenRouter
 provider.gemini|Google · Gemini|Google · Gemini
 provider.deepseek|DeepSeek API|DeepSeek API
-provider.model|Model ID|Идентификатор модели
-provider.key|API key|Ключ API
+provider.model|Model in use|Используемая модель
+provider.key|Your key (it is like a password)|Ваш ключ (он как пароль)
 provider.confirm|Send this request to {0}? Data may include {1}. Multiple model calls may be billed.|Отправить запрос в {0}? Данные могут включать {1}. Возможна оплата нескольких запросов.
 provider.goal|request text|текст запроса
 provider.controls|visible controls and their values|видимые элементы и их значения
@@ -170,8 +170,8 @@ desktop.fast_unverified|I could not confirm the pointer movement. Please check t
 mode.active|Active · mouse and keyboard|Активный режим · мышь и клавиатура
 mode.warn|Active input · Ctrl+Alt+Esc stops|Активный ввод · Ctrl+Alt+Esc для остановки
 mode.unavailable|Active mode requires the emergency shortcut.|Активному режиму нужна комбинация остановки.
-mode.control|Mouse and Keyboard Control|Управление мышью и клавиатурой
-mode.input_required|Mouse and Keyboard Control is off. Enable it in General Settings or the Interaction panel, then repeat the request. No input was sent by this action.|Управление мышью и клавиатурой выключено. Включите его в общих настройках или панели взаимодействия и повторите запрос. Это действие не отправило ввод.
+mode.control|Yak may use the mouse and the keyboard|Yak может использовать мышь и клавиатуру
+mode.input_required|Yak may not use the mouse and the keyboard now. Allow it in Settings under Permissions, then ask again. Nothing was pressed.|Сейчас Yak нельзя использовать мышь и клавиатуру. Разрешите это в настройках в разделе «Разрешения» и повторите запрос. Ничего не нажато.
 mode.silent_prompt|Background control|Фоновое действие
 mode.pointer|Mouse|Мышь
 mode.keyboard|Keyboard|Клавиатура
@@ -182,7 +182,7 @@ tune.context|Long context|Длинный контекст
 tune.resources|Low resources|Экономия ресурсов
 tune.summary|{0} · {1} threads · batch {2} · context {3} · {4} → {5} tokens/s · {6}/3 correct|{0} · потоков: {1} · пакет: {2} · контекст: {3} · {4} → {5} токенов/с · верно: {6}/3
 tune.failed|No valid configuration. Previous settings retained.|Нет подходящей конфигурации. Сохранены прежние настройки.
-ready.check|System check|Проверка системы
+ready.check|Check whether everything works|Проверить, всё ли работает
 ready.python|Python {0} · {1} logical CPUs|Python {0} · логических процессоров: {1}
 ready.ram|RAM available {0} / {1} GiB|Доступно ОЗУ {0} / {1} ГиБ
 ready.gpu|{0} · free VRAM {1} / {2} MiB|{0} · свободно видеопамяти {1} / {2} МиБ
@@ -432,9 +432,9 @@ desktop.error|Something needs a look|Нужно ваше внимание
 desktop.stop|Stopped|Остановлено
 desktop.tools|Work with a window|Работа с окном
 desktop.chat|Chat|Чат
-pet.classic|Use original sprite artwork|Использовать исходную графику
-pet.size|Companion size|Размер персонажа
-pet.reset|Reset size and position|Сбросить размер и положение
+pet.classic|Older drawing of Yak|Старый рисунок Yak
+pet.size|Size of Yak|Размер Yak
+pet.reset|Back to the usual size and place|Обычный размер и место
 chat.normal|Default tone|Обычный тон
 chat.pro|Professional|Деловой
 chat.warm|Friendly|Дружелюбный
@@ -444,8 +444,8 @@ chat.preview|Show reply previews above the yak|Показывать ответы
 chat.keyError|Could not access the protected key.|Не удалось получить доступ к защищённому ключу.
 chat.stored|Key saved for this Windows user.|Ключ сохранён для этого пользователя Windows.
 chat.removed|Key removed.|Ключ удалён.
-chat.store|Save encrypted key|Сохранить ключ
-chat.remove|Remove key|Удалить ключ
+chat.store|Save the key|Сохранить ключ
+chat.remove|Remove the key|Удалить ключ
 chat.attached|Attachment ready. Enter your question.|Файл добавлен. Введите вопрос.
 chat.badFile|Choose UTF-8 text up to 64 KiB or a supported image or audio file up to 4 MiB.|Выберите текст UTF-8 до 64 КиБ, изображение или аудиофайл до 4 МиБ.
 chat.chatOnly|Use chat for attachments. Images require OpenAI, Claude or OpenRouter.|Для файлов используйте чат. Изображения требуют OpenAI, Claude или OpenRouter.
@@ -497,7 +497,7 @@ chat.saved|Saved locally.|Сохранено локально.
 chat.failed|Check the name and request, or local storage.|Проверьте название, запрос и доступ к хранилищу.
 chat.wakePhrase|Hey Yak|Hey Yak
 chat.page|Select one visible browser document with a readable web address, or turn off browser mode.|Выберите один открытый документ с доступным адресом сайта или отключите режим браузера.
-chat.archive|Manage local history|Управление историей
+chat.archive|Earlier conversations|Прошлые разговоры
 chat.change|Change this saved turn? This affects future recall.|Изменить эту запись? Это повлияет на будущие ответы.
 chat.export|Export JSON|Экспорт JSON
 chat.count|{0} saved exchanges across profiles. Exports are plain JSON in AppData.|Сохранено диалогов во всех профилях: {0}. Экспорт в AppData в открытом формате JSON.
@@ -531,25 +531,25 @@ account.browser|Cannot open the local page. Check the Windows default browser.|�
 account.stop|Stop Harness|Остановить Harness
 api.balance|DeepSeek reports insufficient API balance for this key (HTTP {0}). Check the account linked to the key.|DeepSeek сообщает о нехватке средств на счёте API для этого ключа (HTTP {0}). Проверьте аккаунт ключа.
 api.http|Provider request failed (HTTP {0}).|Ошибка запроса к провайдеру (HTTP {0}).
-router.auto|Auto · OpenRouter|Авто · OpenRouter
-router.reload|Refresh models|Обновить модели
+router.auto|Let OpenRouter choose|Пусть выберет OpenRouter
+router.reload|Load the list again|Обновить список
 router.loading|Loading models. Auto is available now.|Загрузка моделей. Автовыбор уже доступен.
 router.loaded|Auto or {0} other models. Prices vary by model.|Автовыбор и ещё {0} моделей. Цена зависит от модели.
 router.failed|Could not load models. Use Auto or type a model ID.|Не удалось загрузить модели. Выберите Авто или введите ID модели.
 router.continue|Save key and selection|Сохранить ключ и выбор
-router.keys|API keys|API-ключи
-router.openai|OpenAI|OpenAI
+router.keys|Get a key|Получить ключ
+router.openai|Only OpenAI models|Только модели OpenAI
 router.all|All models|Все модели
 router.hint|Use a regular API key from openrouter.ai/settings/keys. Management keys cannot run models.|Нужен обычный API-ключ с openrouter.ai/settings/keys. Ключи управления не подходят для чата.
 router.first|Load the model list first.|Сначала загрузите список моделей.
 router.wrong|This looks like an OpenRouter key. Select OpenRouter, then choose a model.|Похоже на ключ OpenRouter. Выберите OpenRouter, затем модель.
 router.rejected|OpenRouter rejected the key (401). Create a regular API key at openrouter.ai/settings/keys. Management keys cannot run models.|OpenRouter отклонил ключ (401). Создайте обычный API-ключ на openrouter.ai/settings/keys. Ключи управления не подходят для чата.
-cloud.ask|Ask before sending to a cloud provider|Спрашивать перед отправкой в облако
-cloud.notice|Cloud requests can cost money. Enabled context, attachments and window data go to the chosen provider.|Облачные запросы могут быть платными. Выбранному провайдеру отправляются включённый контекст, вложения и данные окна.
+cloud.ask|Ask me before anything is sent to an internet model|Спрашивать перед отправкой в интернет-модель
+cloud.notice|An internet model gets what you say, the files you add and the window in use. Each request can cost a little money.|Интернет-модель получает ваши слова, добавленные файлы и используемое окно. Каждый запрос может стоить немного денег.
 agent.ask|Ask before Windows actions|Спрашивать перед действиями в Windows
-agent.tools|Enable Agent Tools globally|Включить инструменты агента глобально
-agent.tools_on|Agent Tools are ON. Authorized actions can run in all conversations.|Инструменты агента ВКЛ. Разрешённые действия доступны во всех разговорах.
-agent.tools_off|Agent Tools are OFF. Autonomous tool execution is disabled.|Инструменты агента ВЫКЛ. Автономное выполнение отключено.
+agent.tools|Yak may use its tools|Yak может использовать свои инструменты
+agent.tools_on|On: Yak can act in every conversation.|Включено: Yak может действовать в любом разговоре.
+agent.tools_off|Off: Yak only talks and does nothing on the computer.|Выключено: Yak только разговаривает и ничего не делает на компьютере.
 agent.tools_disabled|Agent Tools are disabled. Enable them in Settings under Skills & Tools to run actions.|Инструменты агента отключены. Включите их в настройках в разделе «Навыки и инструменты».
 agent.direct|Run MCP calls without asking this session|Выполнять вызовы MCP без запроса до выхода
 agent.schemas|local MCP tool definitions|описания локальных инструментов MCP
@@ -746,7 +746,7 @@ intent.manual|Only when I ask|Только когда я прошу
 intent.auto|Automatic advisor|Автоматический помощник
 intent.research|Research first|Сначала поиск
 diag.capture|Private live logs with chat and tool activity|Личные журналы с перепиской и действиями инструментов
-diag.export|Private export|Личный экспорт
+diag.export|Save this conversation as a file|Сохранить разговор в файл
 diag.notice|Private files may include chat, commands, model replies and personal data. Keep them local. Use Support ZIP to share technical events.|Личные файлы могут содержать переписку, команды, ответы модели и личные данные. Храните их локально. Для передачи технических событий используйте архив поддержки.
 diag.filters|Private chat (*.md)¦*.md¦Private diagnostics (*.json)¦*.json|Личная беседа (*.md)¦*.md¦Личная диагностика (*.json)¦*.json
 diag.saved|Export saved|Экспорт сохранён
@@ -769,16 +769,16 @@ agent.share_required|To continue with the cloud model, enable tool-result sharin
 agent.share_consent|Allow the selected provider ({0}) to receive tool results and prior task context for follow-up execution in this session? Disable result sharing for private local data.|Разрешить выбранному провайдеру ({0}) получать результаты инструментов и контекст задачи для продолжения работы в этой сессии? Для конфиденциальных локальных данных отключите передачу результатов.
 external.review|An external client requests this action. Approve only if it matches your request.|Внешний клиент запрашивает действие. Подтвердите только если оно соответствует вашему запросу.
 bridge.copy_desktop|Copy desktop MCP connection|Копировать подключение MCP рабочего стола
-catalog.search|Search model name or ID|Поиск модели по имени или ID
+catalog.search|Find a model by name|Найти модель по имени
 catalog.matches|{0} of {1} models match. Clear search to show all.|Найдено {0} из {1} моделей. Очистите поиск, чтобы показать все.
 trace.timeout|Worker timed out. Last stage|Время ожидания истекло. Последний этап
 trace.await|Waiting for the worker to acknowledge approval…|Ожидаю подтверждения от исполнителя…
-diag.folder|Open execution logs|Открыть журнал выполнения
+diag.folder|Open the folder with reports|Открыть папку с отчётами
 compose.name|Message to Yak|Сообщение для Yak
 compose.hint|Enter starts a new line. Ctrl+Enter sends.|Enter — новая строка. Ctrl+Enter — отправить.
 compose.send|Send (Ctrl+Enter)|Отправить (Ctrl+Enter)
 issue.dismiss|Dismiss|Скрыть
-issue.hint|Read only prevents changes. Review actions lets you resolve an earlier action whose outcome is unknown.|Режим чтения запрещает изменения. Проверьте действия, если результат предыдущей операции неизвестен.
+issue.hint|While this is on, Yak reads and answers but presses nothing. "Check previous result" helps when Yak could not tell whether an action worked.|Пока включено, Yak читает и отвечает, но ничего не нажимает. «Проверить предыдущий результат» помогает, если Yak не понял, удалось ли действие.
 issue.tool|{0} · {1} · task {2}|{0} · {1} · задача {2}
 issue.notStarted|The command did not start. No changes were made by this command.|Команда не запустилась и не внесла изменений.
 issue.closeFile|Remove attachment|Убрать вложение
@@ -800,7 +800,7 @@ glyph.tray||
 glyph.stop||
 glyph.back||
 glyph.direction||
-glyph.history||
+glyph.history||
 history.you|You|Вы
 history.yak|Hey Yak|Hey Yak
 history.empty|No saved conversations yet. New chats will appear here after the first message.|Сохранённых бесед пока нет. Новые беседы появятся здесь после первого сообщения.
@@ -817,7 +817,7 @@ speed.failed|Step failed · {0}|Ошибка шага · {0}
 speed.count|{0} · {1} matches|{0} · найдено {1}
 speed.before|Planning timed out before a tool ran. Try a faster model or check the connection.|Время ожидания модели истекло до запуска инструмента. Выберите более быструю модель или проверьте соединение.
 speed.after|Planning timed out after a tool step. Check Activity before repeating any action.|Время ожидания модели истекло после шага. Проверьте действия перед повтором.
-diag.support|Support ZIP|Архив поддержки
+diag.support|Make a file for support|Создать файл для поддержки
 diag.zip|Technical report (*.zip)¦*.zip|Технический отчёт (*.zip)¦*.zip
 diag.safe|Save technical events for this conversation, including tool names, timings, error types and counters. No chat text, commands, files, audio or screenshots. Nothing is sent automatically.|Сохранить технические события беседы, включая названия инструментов, время, типы ошибок и счётчики. Без переписки, команд, файлов, аудио и снимков экрана. Автоматической отправки нет.
 speed.pid|PID {0}|ИД процесса {0}
@@ -860,7 +860,7 @@ mem.count|Memories shown: {0}|Показано записей: {0}
 mem.saved|Saved.|Сохранено.
 mem.deleted|Deleted.|Удалено.
 notes.use|Remember what I tell you and what worked|Запоминать, что я говорю и что сработало
-notes.title|Manage memories|Управление памятью
+notes.title|What Yak remembers|Что помнит Yak
 notes.help|What Yak remembers about you, your programs and how things were done. You can edit or delete every entry. Add other names to the title. With result sharing enabled, matching entries can reach your cloud model. Never save secrets. Deleting an entry does not delete chat logs.|Что Yak помнит о вас, ваших программах и способах работы. Любую запись можно изменить или удалить. Добавляйте другие названия в заголовок. При включённой передаче результатов подходящие записи могут отправляться облачной модели. Не храните секреты. Удаление записи не удаляет журналы чата.
 notes.new|New note|Новая заметка
 notes.add|Add note|Добавить
@@ -969,11 +969,11 @@ speech.shortcut_modifiers|Ctrl + Alt + Shift|Ctrl + Alt + Shift
 speech.shortcut_space|Ctrl + Alt + Space|Ctrl + Alt + Пробел
 speech.listen_sound|Play a sound when listening starts|Звук при начале прослушивания
 speech.transcribing|Transcribing…|Распознавание речи…
-agent.auto_approve|Automatically execute authorized actions|Автоматически выполнять разрешённые действия
+agent.auto_approve|Do what I asked without a question for every step|Выполнять мою просьбу без вопроса о каждом шаге
 setup.automatic_actions|Let Yak perform requested actions without repeated prompts|Разрешить Yak выполнять запрошенные действия без повторных подтверждений
 setup.automatic_help|Yak can control apps and files you ask it to use. You can change this choice later in Safety settings.|Yak может управлять приложениями и файлами по вашему запросу. Это можно изменить позже в настройках безопасности.
 agent.contract_failed|The tool action did not match its schema after correction. No rejected action was dispatched.|Действие не соответствует схеме после исправления. Отклонённое действие не выполнено.
-visual.context|Visual Context Awareness|Визуальный контекст рабочего стола
+visual.context|Yak may look at the screen to understand it|Yak может смотреть на экран, чтобы понять его
 visual.external|Allow the configured external vision model to analyze desktop screenshots|Разрешить настроенной внешней модели анализировать снимки рабочего стола
 visual.external_notice|desktop screenshots sent to the configured external vision model|снимки рабочего стола для настроенной внешней модели
 interaction.mode|How Yak works on this computer|Как Yak работает на этом компьютере
@@ -1779,7 +1779,7 @@ welcome.try_open|Open the calculator|Открой калькулятор
 welcome.try_screen|What is on my screen now?|Что сейчас на экране?
 welcome.try_web|What will the weather be tomorrow?|Какая завтра будет погода?
 welcome.try_write|Open Notepad and write a shopping list|Открой Блокнот и напиши список покупок
-welcome.then|An example goes into the box below. Then press Send. Stop ends everything at once.|Пример попадёт в поле ниже. Затем нажмите «Отправить». «Стоп» сразу всё прекращает.
+welcome.then|The example goes into the box. Then press Send.|Пример попадёт в поле. Затем нажмите «Отправить».
 compose.empty|Write here what I should do|Напишите здесь, что мне сделать
 word.talk|Talk|Говорить
 word.file|Add a file|Файл
@@ -1799,3 +1799,20 @@ settings.skills_help|Extra tools for people who know them.|Дополнител�
 settings.advanced_help|Checks, reports and things you rarely need.|Проверки, отчёты и то, что нужно редко.
 settings.save|Save and close|Сохранить и закрыть
 exam.skipped_mouse|{0}: left out, because it needs the mouse and Yak works quietly now|{0}: пропущено, нужна мышь, а Yak сейчас работает тихо
+group.guide|Set up step by step|Пошаговая настройка
+group.guide_help|The guide finds the right model, checks what it can do and makes it better.|Помощник подберёт модель, проверит её возможности и улучшит её работу.
+brain.guide|Choose with the guide|Выбрать с помощником
+group.calm|Calm and quiet|Спокойный вид
+group.stop|Stop everything at once|Остановить всё сразу
+group.stop_help|Press Ctrl + Alt + Esc, or the Stop button. It works in every program.|Нажмите Ctrl + Alt + Esc или кнопку «Стоп». Это работает в любой программе.
+group.ask|When Yak asks you first|Когда Yak спрашивает вас
+group.net|What goes to the internet|Что уходит в интернет
+group.look|Only looking|Только просмотр
+group.tools|What Yak can use|Что может использовать Yak
+group.know|What Yak knows about you|Что Yak знает о вас
+group.talks|Conversations|Разговоры
+group.tone|How Yak talks|Как говорит Yak
+group.help|Something does not work?|Что-то не работает?
+group.cost|Cost and time|Стоимость и время
+memory.recent|Show the last ones here|Показать последние здесь
+memory.delete|Delete all of them|Удалить все

@@ -8405,28 +8405,45 @@ def quiet_menu_path(hwnd,item,label,names,req):
         call=opener.Expand if opener else getattr(pattern(element,"iface_invoke"),"Invoke",None)
         if call is None:raise NativeActionRejected("operation_unavailable")
         native_invocation("accessibility",call)
-    def entries():
-        found={}
-        for handle in [hwnd,*sorted(program_windows(hwnd)-before)]:
-            try:
-                for x in desk.window(handle=handle).wrapper_object().descendants(control_type="MenuItem"):
+    def entries(opened_from):
+        """The entries one level below an entry, and those of menus that opened as windows of their own. Some programs name closed menus in advance too, so newness says nothing."""
+        found={};left=400
+        def walk(element,depth):
+            nonlocal left
+            for x in element.children():
+                left-=1
+                if left<0:return
+                if x.element_info.control_type=="MenuItem":
                     text=" ".join(str(x.element_info.name or "").split("\t")[0].split())
                     if text:found.setdefault(text,x)
+                elif depth<4:walk(x,depth+1)
+        try:walk(opened_from,0)
+        except (InterruptedError,PermissionError):raise
+        except Exception:check_cancellation()
+        for handle in sorted(program_windows(hwnd)-before):
+            # A window with a title bar is a dialog and no menu.
+            if win32gui.GetWindowLong(handle,-16)&0xC00000==0xC00000:continue
+            try:walk(desk.window(handle=handle).wrapper_object(),0)
+            except (InterruptedError,PermissionError):raise
             except Exception:check_cancellation()
         return found
-    known=set(entries());pressed=[label];press(item,False);reason=None;listed=[]
+    known=set();pressed=[label];press(item,False);reason=None;listed=[];current=item
     for position,name in enumerate(names):
         until=time.monotonic()+1.5;match=None
         while True:
-            check_cancellation();now=entries();listed=[x for x in now if x not in known];match=next((x for t,x in now.items() if t in listed and plain(t)==plain(name)),None)
+            check_cancellation();now=entries(current);listed=[x for x in now if x not in known];match=next((x for t,x in now.items() if t in listed and plain(t)==plain(name)),None)
             if match is not None or time.monotonic()>=until:break
             time.sleep(.05)
         if match is None:reason="no entry with this name is in the open menu";break
         last=position==len(names)-1
         try:
             if not match.is_enabled():reason="this entry is not available now";break
+            known|=set(now)
+            if last and entries(match).keys()-known:
+                # This name is itself a menu. Its entries are the answer.
+                current=match;pressed.append(name);break
             if last:done[key]="done"
-            known|=set(now);press(match,last)
+            press(match,last);current=match
         except (InterruptedError,PermissionError):raise
         except Exception as exc:
             check_cancellation();diagnostic("press_path_stopped",type=type(exc).__name__);reason="this entry could not be pressed, or the press could not be confirmed";break
@@ -8436,7 +8453,7 @@ def quiet_menu_path(hwnd,item,label,names,req):
         # The last name may itself open a further menu. Then its entries are the answer, and nothing was carried out yet.
         until=time.monotonic()+1.2;texts=opened=()
         while time.monotonic()<until and win32gui.IsWindow(hwnd):
-            check_cancellation();now=entries();listed=[x for x in now if x not in known]
+            check_cancellation();now=entries(current);listed=[x for x in now if x not in known]
             opened=[t for t in (win32gui.GetWindowText(w).strip()[:120] for w in program_windows(hwnd)-before) if t]
             texts=[x for x in visible_labels(hwnd,6000,.8,True) or [] if x not in labels and x not in now][:12]
             if listed or opened or texts:break

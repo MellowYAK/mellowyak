@@ -107,8 +107,8 @@ sealed partial class Yak {
         Add(models,L("ui.reset"),delegate { Execute("reset"); });
         settings.Children.Add(profile); settings.Children.Add(models); NativePanel();
         var features=Row(); features.Children.Add(memory);
-        Add(features,L("ui.history"),delegate { Execute("history"); });
-        Add(features,L("ui.clear"),delegate {
+        Add(features,L("memory.recent"),delegate { Execute("history"); });
+        Add(features,L("memory.delete"),delegate {
             if(MessageBox.Show(L("ui.erase_local_history"),Title,MessageBoxButton.YesNo)==MessageBoxResult.Yes) Execute("clear");
         });
         settings.Children.Add(features);
@@ -119,7 +119,6 @@ sealed partial class Yak {
         settings.Children.Add(tools);
         var modes=Row(); modes.Children.Add(vision); modes.Children.Add(browser);
         targetPanel.Children.Add(modes);
-        settings.Children.Add(new TextBlock {Text=L("studio.hotkey")+L("ui.stop"),Margin=new Thickness(5)});
         vision.ToolTip=L("ui.image_may_include_private_data");
         try {
             var a=File.ReadAllLines(prefsFile);

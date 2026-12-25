@@ -3110,4 +3110,17 @@ Files: Companion.cs, Chat.cs, Calibration.cs, runtime_yak.py, worker.py, exam.py
 Results on alpha.356: dialog passed in normal mode in 39 s (75 s before), with a wrong final sentence. Quiet mode: drawing, creating a file and moving a file failed.
 
 Next action: pictures of the new windows, dialog, and the file tasks in quiet mode.
+Physical verification on alpha.357: see the results under Alpha.358.
+
+## Alpha.358 Settings grouped by meaning
+
+Files: Companion.cs, Studio.cs, runtime_yak.py, languages.txt.
+
+- Settings that belong together stand on one card with a heading that says what they are about: the guide, size, stopping everything, when Yak asks first, what goes to the internet, conversations, help.
+- Plain words instead of technical ones for permissions, the key, the model list and the reports.
+- In quiet mode a menu entry is looked for inside the menu that was opened. Some programs name closed menus in advance, so looking for new names found nothing.
+
+Results on alpha.357: dialog passed in normal mode in 27 s with a right final sentence. Creating a file and moving a file in quiet mode failed, because the opened menu was not recognised.
+
+Next action: the same two file tasks in quiet mode, and pictures of the settings.
 Physical verification pending.
