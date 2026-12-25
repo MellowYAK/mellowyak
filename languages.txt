@@ -1683,7 +1683,7 @@ wizard.not_got|The download did not finish. It continues from here when you pres
 wizard.net_help|Quicker and more capable. A task usually costs about one cent, long ones more. What you say and pictures of the window in use go to the provider.|Быстрее и способнее. Задача обычно стоит около одного цента, длинные дороже. Ваши слова и снимки используемого окна отправляются поставщику.
 wizard.not_used|The model could not be chosen. Check the name and try again.|Не удалось выбрать модель. Проверьте имя и попробуйте снова.
 wizard.speed|Make it quick on this computer|Ускорить на этом компьютере
-wizard.speed_help|Yak looks for the place where the model runs quickest: one graphics card, both cards, or partly on the processor. It keeps the quickest way that still answers correctly. It takes up to 15 minutes. Further down you see how well the model sees.|Yak ищет, где модель работает быстрее всего: на одной видеокарте, на обеих или частично на процессоре. Остаётся самый быстрый способ с верными ответами. Это занимает до 15 минут. Ниже показано, насколько хорошо модель видит.
+wizard.speed_help|Yak looks for the place where the model runs quickest: one graphics card, both cards, or partly on the processor. It keeps the quickest way that still answers correctly. Further down you see how well the model sees.|Yak ищет, где модель работает быстрее всего: на одной видеокарте, на обеих или частично на процессоре. Остаётся самый быстрый способ с верными ответами. Ниже показано, насколько хорошо модель видит.
 wizard.speed_go|Find the quickest settings|Найти самые быстрые настройки
 wizard.speed_back|Go back to normal settings|Вернуть обычные настройки
 wizard.standard|The normal settings are in use again.|Снова используются обычные настройки.

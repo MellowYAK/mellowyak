@@ -2416,4 +2416,9 @@ The Speed page says how long a search may take without the word rounds, which sa
 Checks on alpha.393, time for one step with the unchanged part kept: 4B model 7.1 s the usual way and 4.9 s with the stored layout, both cards 68/32. 30B model 6.3 s and 5.8 s, both cards 29/71. On alpha.388 the usual way took 12.0 and 11.3 s, counted without keeping anything.
 The same eight practice tasks with the 4B model, one run each: 3 passed in 376 s with the new order of the request, 1 passed in 647 s with the old one. The model on the internet passed 3 of 3 tasks. The practice task "row" now keeps its result.
 Limit: the small model still fails most tasks, and one run is not proof of a better success rate.
+Physical verification on alpha.394: see the results under Alpha.395.
+
+## Alpha.395 One length of the search on the Speed page
+
+The help of the Speed page no longer names a fixed time of 15 minutes, because the person chooses how long the search may take.
 Physical verification pending.
