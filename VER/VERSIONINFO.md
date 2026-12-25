@@ -3463,4 +3463,9 @@ Physical verification on alpha.394: see the results under Alpha.395.
 ## Alpha.395 One length of the search on the Speed page
 
 The help of the Speed page no longer names a fixed time of 15 minutes, because the person chooses how long the search may take.
+Physical verification on alpha.395: see the results under Alpha.396.
+
+## Alpha.396 Models that see no pictures can work
+
+In the way of working that looks at the screen, Yak refused every task when the model sees no pictures. Such a model now works by the names of the controls and the text of the window. What the person allowed to be shown is unchanged.
 Physical verification pending.

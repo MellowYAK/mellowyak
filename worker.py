@@ -4181,6 +4181,14 @@ def observed_visual(req,result,tool="yak.surface_observe"):
     return dict(capture=metadata,data=base64.b64encode(buf.getvalue()).decode("ascii"),after_tool=tool)
 
 
+def without_sight(req,share):
+    """A model that sees no pictures still works: by the names of the controls and the text of the window, with every way of acting that needs no picture.
+    What the person allowed to be shown is not changed, and connected services are not added."""
+    if req.get("directVisualProfile") is not True or not share or not rt.visual_context_enabled(req) or rt.visual_model_route(req)=="primary":return False
+    req["directVisualProfile"]=False;req["interactionMode"]=req["browserMode"]=0
+    rt.diagnostic("works_without_sight",selected=True)
+    return True
+
 @rt.measured("run_tools")
 def run_tools(req,choice):
     # Provider-neutral text-to-tool protocol, including models without native function calling.
@@ -4205,13 +4213,14 @@ def run_tools(req,choice):
     batch_group=None
     batch_current=None
     uncertain=None
-    direct=req.get("directVisualProfile") is True
     share=not req.get("provider") or req.get("shareResults") is True
+    sightless=without_sight(req,share)
+    direct=req.get("directVisualProfile") is True
     # Work on files that names no open program needs no window: the file tools do it in one step and check it.
     req.setdefault("_task_began",time.time())
     file_work=direct and entry_kind(req["goal"]) is not None and rt.named_open_window(req) is None
     catalog=rt.capabilities(req)
-    if not share or rt.desktop_mode(req)!=0:
+    if not share or sightless or rt.desktop_mode(req)!=0:
         catalog={name:item for name,item in catalog.items() if item[1] is None}
     if rt.unresolved():
         def currently_allowed(name):
