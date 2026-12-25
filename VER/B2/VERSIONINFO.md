@@ -2377,4 +2377,13 @@ If the person leaves the choice on, public pages about the model are read. Only 
 A stored way can be saved as a file for other people. It holds the model, the settings, the measured times and the names of the processor and cards. A file from another person is checked, shown next to this computer, and tried in the next search. Uploading to a website is not part of this version.
 Checks on alpha.388: the search on the 4B model went from 12.0 to 8.2 s for one step and was stored. The 30B model on the processor alone kept 6.7 GB of memory free. The log shows that Yak used the stored layout.
 Open: the search on the 30B model has not run to its end. The practice task "row" ended twice on alpha.388 with StopIteration, cause not found.
+Physical verification on alpha.389: see the results under Alpha.390.
+
+## Alpha.390 Search without repeated tries
+
+A search that is run again does not try the stored layout twice, and the strip says when the settings of the other engine are measured.
+The spacing of context checkpoints is no longer varied, because the measurement of the search cannot show a difference for it.
+Advice about processor threads is only measured when the processor does a part of the work.
+Checks on alpha.389, 4B model, two rounds with advice from the internet (71 pages, 15 pieces of advice): 12.1 s for one step the usual way, 8.2 s with the stored layout. None of the advice was clearly quicker on this computer. A file with unknown settings was read without them, a wrong file was refused.
+A layout that is quicker only by chance no longer replaces a simpler one: the second candidate has to be 3 percent quicker when both are measured again.
 Physical verification pending.

@@ -288,8 +288,9 @@ def fastest(model,minutes,rounds=1,web=False):
     # The other engine gets its chance too, with the one setting of it that changes the reading.
     for size in (1024,2048):
         if stopping.is_set():break
-        row=by_ollama(dict(options,num_batch=size))
+        say(event="speed_other",value=size);row=by_ollama(dict(options,num_batch=size))
         if row is None:break
+        say(event="speed_other_result",value=size,step=row["step"],ok=row["ok"])
         if row["ok"] and row["right"]>=first["right"] and row["step"]<(usual or first)["step"]*.96:usual=dict(row,options=dict(options,num_batch=size))
     cards=engine.cards_free();best=None;number=0;total=0;looked=0;ideas=[]
     def attempt(name,layout,source=""):
@@ -308,6 +309,7 @@ def fastest(model,minutes,rounds=1,web=False):
         if layout:plan.append(("shared",dict(layout,context=max(context,layout.get("context",0))),"shared"))
     total=len(plan)+6*rounds
     for name,layout,source in plan:
+        if tuner.mark(layout) in {tuner.mark(r["layout"]) for r in tried}:continue
         if not more() or not attempt(name,layout,source):break
     if web and best and more():
         say(event="speed_web");ideas,looked=tuner.tips(model,about,cards,cpu,stopping.is_set);say(event="speed_tips",pages=looked,tips=len(ideas))
@@ -317,17 +319,19 @@ def fastest(model,minutes,rounds=1,web=False):
         # Two pieces of advice from other people in each round, always on top of the best layout so far.
         while ideas and len(batch)<(4 if n==1 else 2):
             tip=ideas.pop(0);layout=dict(best["layout"],**tip["change"])
+            if "threads" in tip["change"] and not tuner.partly(about,best["layout"]):continue # The processor has nothing to do then.
             if tuner.mark(layout) not in {tuner.mark(r["layout"]) for r in tried}:batch.append(("tip",layout,tip["url"]))
         batch+=[(name,layout,"") for name,layout in tuner.round_of(n,about,best,tried,cards,cpu,6)];total=number+len(batch)+6*(rounds-n)
         for name,layout,source in batch:
+            if tuner.mark(layout) in {tuner.mark(r["layout"]) for r in tried}:continue
             if not more() or not attempt(name,layout,source):break
     again=None;saved=False;kept={};way=""
     if best and not stopping.is_set():
         say(event="speed_confirm")
         # Among many tries the luckiest looks best, so the two best ones have to show it a second time.
-        for row in sorted((r for r in tried if r["ok"] and r["right"]>=best["right"]),key=lambda r:r["step"])[:2]:
+        for row in [best]+sorted((r for r in tried if r["ok"] and r["right"]>=best["right"] and r is not best),key=lambda r:r["step"])[:1]:
             second=lay(about,row["layout"])
-            if second and second["ok"] and (again is None or second["step"]<again["step"]):again=dict(second,source=row["source"]);kept=row["layout"]
+            if second and second["ok"] and (again is None or second["step"]<again["step"]*.97):again=dict(second,source=row["source"]);kept=row["layout"]
         saved=bool(again and again["right"]>=first["right"] and (not first["ok"] or again["step"]<(usual or first)["step"]*.95))
         if saved:engine.store(model,"fast",fitted(about,kept) or kept,dict(again,usual=first["step"],source=again["source"]));way="engine"
     if not saved and usual and not stopping.is_set():

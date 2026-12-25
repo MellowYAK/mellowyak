@@ -1931,3 +1931,4 @@ others.take|Open a profile file|Открыть файл профиля
 others.taken|Added for {0}.|Добавлено для {0}.
 others.not_here|Added. It is for {0}, which is not installed on this computer.|Добавлено. Это для {0}, а этой модели на компьютере нет.
 others.wrong|This file is not a Yak model profile.|Этот файл не является профилем модели Yak.
+wizard.speed_other|Trying the settings of the other engine…|Пробую настройки другого движка…

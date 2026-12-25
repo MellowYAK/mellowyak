@@ -39,7 +39,6 @@ def neighbours(about,layout,cards,cpu):
         if layout.get("experts_out"):put("more_layers",experts_out=max(0,layout["experts_out"]-few));put("more_layers",experts_out=min(about["layers"],layout["experts_out"]+few))
     put("pack",pack="" if layout.get("pack") else "q8_0")
     put("flash",flash="off" if layout.get("flash")!="off" else "on")
-    put("keep",keep=512 if not layout.get("keep") else 2048)
     for way in GUESSES:
         if way!=layout.get("guess"):put("guess",guess=way)
     if layout.get("guess"):put("guess",guess="")
@@ -94,8 +93,6 @@ def settings_in(text):
         if 1<=int(n)<=200:out.append(("more_layers",dict(experts_out=int(n))))
     for v in every("-sm|--split-mode"):
         if v=="row":out.append(("way",dict(way="row")))
-    for n in every("-cms|--checkpoint-min-step",r"\d+"):
-        if 1<=int(n)<=16384:out.append(("keep",dict(keep=int(n))))
     return out
 def tips(model,about,cards,cpu,stop=lambda:False):
     """Settings that people wrote about for this family of models, the most often named first. Returns them with the page where each was seen."""
