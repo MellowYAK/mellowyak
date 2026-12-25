@@ -3443,4 +3443,11 @@ A model on this computer no longer reads the whole request again in every step. 
 Cause: a sentence for the single step stood at the end of the rules, before everything else, so the engine could keep only the first 3000 of about 12000 tokens.
 Measured by replaying eight real requests on the 4B model: 52.7 s before, 44.4 s after, with 6948 tokens kept in the later steps.
 The model studio measures whether an engine keeps the unchanged part and counts only what is really read. Results of earlier versions show longer times and are measured again by the next search.
+Physical verification on alpha.392: see the results under Alpha.393.
+
+## Alpha.393 Results of the examination are kept
+
+The practice task that ended with StopIteration: after the task the examination looked for a control of the practice page while another page was open, and the finished result was lost. It now opens that page first, waits for the control, and keeps the result even when tidying up fails.
+The search for the quickest settings compares a try with the best one by the same amount of text. In alpha.392 a good setting could be stopped as too slow.
+Checks on alpha.392 with the 4B model: the first step of a real task read 12908 tokens, the later ones about 5500 to 7700. The task "row" took 73 s with loading, 93 s on alpha.387.
 Physical verification pending.

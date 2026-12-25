@@ -143,27 +143,35 @@ class Places:
                 subprocess.Popen([str(HERE/"YakCalibration.exe")],cwd=str(HERE));wait(lambda:own("clicks.title"),15);time.sleep(.6)
             self.main=element(own("clicks.title")[0])
         self.tab("clicks.tab_practice")
+    def find(self,kind,right):
+        """A page that was just opened needs a moment until its parts can be found."""
+        found=[]
+        def look():
+            found[:]=[x for x in self.main.descendants(control_type=kind) if right(x)][:1];return bool(found)
+        if not wait(look,5):raise Busy("a part of the practice window is missing: "+kind)
+        return found[0]
     def start_over(self):
         """What an earlier task or an earlier model left behind must not do a part of this one."""
         import win32gui
-        next(b for b in self.main.descendants(control_type="Button") if b.window_text()==L("practice.start_over")).iface_invoke.Invoke()
+        self.find("Button",lambda b:b.window_text()==L("practice.start_over")).iface_invoke.Invoke()
         for handle in self.page():win32gui.PostMessage(handle,16,0,0)
         titles={L(k) for k in ("studio.title","paint.title","game.title","pfiles.title","command.title","layers.title","maze.title","vision.title","reflex.title","document.title")}
         if not wait(lambda:not windows(lambda t:t in titles,"yakcalibration.exe") and not self.page(),6):raise Busy("a practice window stays open")
         time.sleep(.3)
     def tab(self,key):
         # The simple view shows only the guide. Its hidden pages can still be found, but Yak has to meet them the way a person does.
-        view=next(b for b in self.main.descendants(control_type="Button") if b.element_info.automation_id=="AdvancedTools")
+        view=self.find("Button",lambda b:b.element_info.automation_id=="AdvancedTools")
         if view.window_text()==L("wizard.advanced"):view.iface_invoke.Invoke();time.sleep(.3)
-        item=next(t for t in self.main.descendants(control_type="TabItem") if t.window_text()==L(key))
+        item=self.find("TabItem",lambda t:t.window_text()==L(key))
         if not item.is_selected():item.iface_selection_item.Select();time.sleep(.4)
     def text(self,name):return next((t.window_text() for t in self.main.descendants(control_type="Text") if t.element_info.automation_id==name),"")
     def open(self,key,title):
         if not own(title):
-            next(b for b in self.main.descendants(control_type="Button") if b.window_text()==L(key)).iface_invoke.Invoke()
+            self.find("Button",lambda b:b.window_text()==L(key)).iface_invoke.Invoke()
             wait(lambda:own(title));time.sleep(.5)
     def surprise(self,on):
-        box=next(b for b in self.main.descendants(control_type="CheckBox") if b.window_text()==L("practice.surprise"))
+        self.tab("clicks.tab_practice") # The task may have left another page open.
+        box=self.find("CheckBox",lambda b:b.window_text()==L("practice.surprise"))
         if bool(box.get_toggle_state())!=on:box.toggle()
     def page(self):return windows(lambda t:L("web.title") in t,None)
     def web(self):
@@ -495,7 +503,10 @@ def run(yak,task,limit,texts,earlier):
         # The same request as before. A method that was learned should not make it slower.
         seen.append(f"first {earlier[task.again]['steps']} steps, now {steps}");good=steps<=earlier[task.again]["steps"];why="" if good else "yak"
     if task.name=="real_calc":close_calculators()
-    if own("clicks.title"):P.surprise(False)
+    if own("clicks.title"):
+        # Tidying up must not take away the result of a task that has already ended.
+        try:P.surprise(False)
+        except Exception as exc:say(event="tidy_failed",task=task.name,error=type(exc).__name__+" "+str(exc)[:100])
     presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
     return dict(missed=sum(e["event"]=="no_visible_effect" for e in events),score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","model_latency","control_outside_window") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),

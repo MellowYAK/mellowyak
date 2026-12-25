@@ -181,7 +181,7 @@ def workload(talk,sees,best=None,short=False):
     for question,answer in TESTS[:1 if short else 2]:
         if stopping.is_set():return None
         reply=talk.chat([begin(),dict(role="user",content="Answer only with JSON that has one numeric field named result. "+question)],40,120,**form);rows.append(reply["timings"]);right+=say_json(reply["choices"][0]["message"]["content"]).get("result")==answer
-        if best and 12000/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
+        if best and (5000 if best.get("kept") else 12000)/max(.1,rows[-1]["prompt_per_second"])>best["step"]*1.5:return dict(ok=False,why="slow",right=right,step=9999,reading=round(rows[-1]["prompt_per_second"],1),writing=0,look=0)
     if stopping.is_set():return None
     # The rules and the tool list are the same in every step of Yak. A good setting keeps them and reads only what is new.
     same=begin();question,answer=TESTS[0];part=[]
