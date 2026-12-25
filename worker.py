@@ -1908,7 +1908,20 @@ class AssessmentCallLimit(rt.PlanningExpired):
     pass
 
 
+def without_pictures(req,messages):
+    """A model that sees no pictures gets the words only, and is told so. A picture would end the whole task with an error."""
+    if not req.get("_sightless") or req["_sightless"]!=req.get("model"):return messages
+    out=[]
+    for message in messages:
+        parts=message.get("content") if isinstance(message.get("content"),list) else []
+        if message.get("images") or any(isinstance(p,dict) and p.get("type")=="image_url" for p in parts):
+            words="\n".join(p["text"] for p in parts if isinstance(p,dict) and p.get("type")=="text") if parts else str(message.get("content") or "")
+            message={**{k:v for k,v in message.items() if k!="images"},"content":words+"\nNo picture can be shown to you. Judge only by the texts and controls listed here. What they do not show is not proven."}
+        out.append(message)
+    return out
+
 def planned_chat(req,messages,schema=None):
+    messages=without_pictures(req,messages)
     # Charge only inference time, never time spent reviewing or executing an action.
     from urllib.error import URLError
     budget=req.setdefault("_planner",dict(remaining=180.0,calls=0))
@@ -4082,6 +4095,9 @@ def observation_recovery(name,args,req,error):
     elif name=="yak.blocking_visual_target":target=req.get("_blocking_visual_targets",{}).get(args.get("ref"),{}).get("original_target")
     elif name in ("yak.surface_observe","yak.surface_visual_observe","yak.surface_input","yak.control_action","yak.control_preview"):target=args.get("target")
     if target:
+        if name=="yak.control_action" and getattr(error,"category",None)=="ref_expired" and req.get("_sightless"):
+            # Only a new list gives references that can be used.
+            return dict(status="observation_changed",next_observation=dict(name="yak.control_list",arguments={"target":target}),instruction="This reference is old. Nothing was pressed. Take the reference of the same control from the new list.")
         next_tool="yak.target_window_observe" if str(target).startswith("window:") else "yak.surface_observe"
         return dict(status="observation_changed",next_observation=dict(name=next_tool,arguments={"target":target}),instruction="Reobserve the same target; do not repeat any input. A changed window must be selected again.")
     if name=="yak.browser_verification_observe":
@@ -4185,7 +4201,7 @@ def without_sight(req,share):
     """A model that sees no pictures still works: by the names of the controls and the text of the window, with every way of acting that needs no picture.
     What the person allowed to be shown is not changed, and connected services are not added."""
     if req.get("directVisualProfile") is not True or not share or not rt.visual_context_enabled(req) or rt.visual_model_route(req)=="primary":return False
-    req["directVisualProfile"]=False;req["interactionMode"]=req["browserMode"]=0
+    req["directVisualProfile"]=False;req["interactionMode"]=req["browserMode"]=0;req["_sightless"]=req.get("model")
     rt.diagnostic("works_without_sight",selected=True)
     return True
 

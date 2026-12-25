@@ -84,8 +84,11 @@ class Yak:
         field.iface_value.SetValue(text);time.sleep(.3)
         if field.iface_value.CurrentValue!=text:return dict(status="not_sent",answer="",tools=0,seconds=0)
         began=time.time();self.button("compose.send").iface_invoke.Invoke();out=dict(status="timeout",answer="",tools=0)
+        rest=None # A task that ended with an error leaves no last answer. Yak is ready again then, so nothing is left to wait for.
         while time.time()-began<limit and not stopping.is_set():
             time.sleep(.5)
+            rest=(rest or time.time()) if out["status"]!="done" and time.time()-began>5 and self.idle() else None
+            if rest and time.time()-rest>8:out.update(status="done",kind="error");break
             for name in glob.glob(str(LOGS/"Private"/"*.jsonl")):
                 if os.path.getsize(name)<=seen.get(name,0):continue
                 with open(name,"rb") as stream:

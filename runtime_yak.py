@@ -10474,10 +10474,11 @@ def extra_call(key,a,req):
                 diagnostic("console_input_checked",status="ready")
                 req["_console_input_ready"]=True
                 result.update(console_text=shown["text"],console_note="This window is a command line; console_text is what it shows, read from Windows itself. It can take input here without the person's keyboard: call yak.surface_input with this target and frame and operation text with the text, or operation keys with one key such as [\"enter\"]. A line break at the end of the text carries the line out at once.")
-        if req.get("directVisualProfile") is True or quiet_mode(req):
+        listed=quiet_mode(req) or bool(req.get("_sightless")) # What the model reads instead of a picture.
+        if req.get("directVisualProfile") is True or listed:
             # Bind actionable accessibility references to this exact scoped frame.
             try:
-                page=ui_action("control_list",dict(target=result["target"],limit=40 if quiet_mode(req) else 20,_surface_rect=result["rect"]),req)
+                page=ui_action("control_list",dict(target=result["target"],limit=40 if listed else 20,_surface_rect=result["rect"]),req)
                 record=req["_surface_observations"][result["frame"]]
                 if record["binding"]!=binding:raise ValueError("Window changed")
                 controls=[]
