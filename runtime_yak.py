@@ -8426,7 +8426,7 @@ def plain_name(text):
     return text
 
 # Nothing can be dragged in quiet mode, so the way that is left is named as soon as an entry has its name.
-QUIET_MOVE="If something still has to be moved or copied into another place: nothing can be dragged in this mode. Select it, call the cut or copy command of this program through its menu, open the destination (operation invoke on it), then call the paste command the same way."
+QUIET_MOVE="If a text belongs into this entry: open the entry in this same window (operation invoke on it), write the text in the window that opens and save it there with that window's own command. If something still has to be moved or copied into another place: nothing can be dragged in this mode. Select it, call the cut or copy command of this program through its menu, open the destination (operation invoke on it), then call the paste command the same way."
 
 def open_entry(entry,binding,req):
     """Quiet mode: open one entry of a list with Enter, given to the list itself. The pointer, the keyboard and the window of the person are not used."""
@@ -10675,6 +10675,7 @@ def native_files(key,a):
         return dict(entries=rows[:limit],next_offset=offset+limit if len(rows)>limit else None,
                     **({"not_readable":len(closed)} if closed else {}),
                     **({"incomplete":"The search was ended after "+str(DIRECTORY_SEARCH_SECONDS)+" seconds, so some folders were not looked into. Search in a smaller folder before saying that something is not there."} if cut else {}))
+    if not Path(a["path"]).is_absolute():raise NativeActionRejected("path_not_whole")
     p=native_path(a["path"])
     if key=="folder_create":
         p.mkdir()
@@ -12617,6 +12618,7 @@ def ui_action(key,a,req):
     before_state=state_digest(rows)
     if key=="control_action":
         host.session_gate()
+        other_program_guard(req,binding[0])
         if not host.target_is_hidden(req,a.get("target")) and not quiet_mode(req):
             if not win32gui.GetForegroundWindow()==binding[0]:
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
@@ -17640,6 +17642,21 @@ def unasked_window_guard(req,pid,title=None,hwnd=0):
     if any(t and t not in goal and not any(n in t for n in names) for t in others):
         req["_unasked_window_told"]=pid;diagnostic("unasked_window_guard")
         raise NativeActionRejected("other_window_not_asked")
+
+def other_program_guard(req,hwnd):
+    """The person named one open program. A window of another program that was open before the request holds their own work, so an action there is refused once."""
+    import win32process,psutil
+    began=(req or {}).get("_task_began")
+    if not began:return
+    pid=win32process.GetWindowThreadProcessId(hwnd)[1]
+    if pid in req.setdefault("_other_programs_told",[]):return
+    named=named_open_window(req)
+    if named is None or win32process.GetWindowThreadProcessId(named)[1]==pid:return
+    try:
+        if psutil.Process(pid).create_time()>=began:return
+    except psutil.Error:return
+    req["_other_programs_told"].append(pid);diagnostic("other_program_guard")
+    raise NativeActionRejected("other_program_not_asked")
 
 def menu_command_repeated(hwnd,label,req):
     """An entry pressed in an open menu that was already carried out through the closed menu of the same program. It is refused once, like a repetition there."""

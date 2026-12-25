@@ -4168,6 +4168,7 @@ def run_tools(req,choice):
     direct=req.get("directVisualProfile") is True
     share=not req.get("provider") or req.get("shareResults") is True
     # Work on files that names no open program needs no window: the file tools do it in one step and check it.
+    req.setdefault("_task_began",time.time())
     file_work=direct and entry_kind(req["goal"]) is not None and rt.named_open_window(req) is None
     catalog=rt.capabilities(req)
     if not share or rt.desktop_mode(req)!=0:
@@ -5179,6 +5180,10 @@ def run_tools(req,choice):
                         if exc.category=="rename_command_first" else
                         "Nothing was saved. This tool only writes a new .txt file into documents or desktop. Text in a file that a program has open is saved with that program's own command: call control_action on the menu of the same window that holds Save, such as File, operation invoke, with then naming that command. Do not make up a folder."
                         if exc.category=="save_destination" else
+                        "Nothing was sent. This window belongs to another program that was open before this request, and the person named a different one. What it shows is the person's own work. Look for the right window with list_windows and go on in the program that was named. Only if the person's own words mean this window too, make the same call again."
+                        if exc.category=="other_program_not_asked" else
+                        "Nothing was sent. A path has to be whole and start with a drive. If the place on the disk is not known, do not guess it: do this step in the window of the program that was named, with its own menu commands. To write into an entry that a program lists, open that entry there with operation invoke."
+                        if exc.category=="path_not_whole" else
                         "Nothing was closed now. The window that the person named is already closed. What is still open is another window of the same program with a different name, and the person did not ask to close it. Finish now and say that the named window is closed. Only if the person's own words also cover the other window, make the same call again."
                         if exc.category=="other_window_not_asked" else
                         "In this same state the same input only opened a message of the program, so it was not sent again. It does something else than intended. Choose a different way, for example find the control by its name with control_list and use control_action."
@@ -5196,7 +5201,7 @@ def run_tools(req,choice):
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination"):
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)

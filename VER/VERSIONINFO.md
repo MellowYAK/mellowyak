@@ -3298,4 +3298,12 @@ Physical verification on alpha.373: see the results under Alpha.374.
 Text that was typed into a document and not saved is no longer forgotten when Yak goes on in another window. Before, a finished file could be reported although its text was never saved.
 Every way of writing into a document now reminds of saving, and a wrong place for "save as" names the program's own save command.
 Results on alpha.373 in quiet mode: the text file failed twice, once with an invented folder, once because the text was not saved. No drive was searched any more.
+Physical verification on alpha.374: see the results under Alpha.375.
+
+## Alpha.375 Stay in the program that was named
+
+When the request names one open program, an action in a window of another program that was open before is refused once. On alpha.374 the model opened a menu in a text editor of the person because a file there had the same name. Nothing was changed there.
+A path that is not whole no longer ends the task as an uncertain action. Yak says that nothing was sent and goes on in the program.
+After a new entry has its name, Yak says how to write into it.
+Results on alpha.374 in quiet mode: the text file passed once in three runs (78 seconds, no mistake).
 Physical verification pending.
