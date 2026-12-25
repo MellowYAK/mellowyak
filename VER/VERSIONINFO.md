@@ -3013,4 +3013,17 @@ Results on alpha.349, normal mode, qwen/qwen4-35b-a3b, real programs: calculator
 Next action: repeat the two real tasks that failed.
 
 Quiet mode on alpha.349: 7 of 10 practice tasks (drawing, the table with pages and writing a file failed). Local qwen3.5:4b: 0 of 6, mostly too slow; its speed settings alone do not make it suitable.
+Physical verification on alpha.350: see the results under Alpha.351.
+
+## Alpha.351 No waiting for a silent provider, quiet mode presses
+
+Files: runtime_yak.py, exam.py.
+
+- When a provider takes a question and then sends nothing for 12 seconds (45 when long thinking was asked for), Yak asks once more instead of waiting. Of 7,714 calls 99 percent began within 6 seconds.
+- Quiet mode: a control further down in its window is scrolled into view before it is pressed. A submenu that opens by a press is pressed, because the other way needs the mouse.
+- The examination blames Yak, not the model, when a control that was found stays unusable three times.
+
+Results on alpha.350, normal mode, qwen/qwen4-35b-a3b: drawing in practice and in the real Paint passed. Moving a file did not run to its end: the provider was silent for 95 seconds. The real file task was therefore skipped.
+
+Next action: file tasks in normal mode, table and file in quiet mode.
 Physical verification pending.

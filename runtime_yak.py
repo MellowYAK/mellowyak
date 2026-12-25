@@ -591,8 +591,15 @@ def measured(operation):
         return invoke
     return wrap
 
+class ModelSilent(ValueError):
+    """A provider took the question and then sent nothing at all. Nothing was decided, so asking once more repeats nothing."""
+
+def silent_too_long(req):
+    until=(req or {}).get("_silence_until")
+    return until is not None and time.monotonic()>until
+
 @measured("request")
-def cancellable_model_open(request,timeout,before_open=None):
+def cancellable_model_open(request,timeout,before_open=None,req=None):
     # Keep the response owned by the caller. A watcher interrupts blocked reads.
     from contextlib import contextmanager
     import queue,socket
@@ -620,7 +627,8 @@ def cancellable_model_open(request,timeout,before_open=None):
                 try:
                     ok,value=result.get(timeout=.05)
                     break
-                except queue.Empty:pass
+                except queue.Empty:
+                    if silent_too_long(req):raise ModelSilent("No answer from the provider")
         except BaseException:
             with lock:
                 abandoned.set()
@@ -4475,7 +4483,15 @@ def refresh_control_execution_frame(args,req):
                and (restored is None or frame["captured_at"]>=restored)
                and (req.get("directVisualProfile") is not True or {args["ref"],*map(str,args.get("refs") or [])}<=set(frame.get("control_refs",())))
                and (not frame.get("focus") or observe_focus(binding,req)==frame["focus"]))
-    if not needs_frame or fresh:return args
+    if not needs_frame:
+        # Without a picture, as in quiet mode, a control further down in its window still has to come into the visible part.
+        record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+        if record and record[2]==binding and record[3].get("role")!="MenuItem":
+            try:away=record[0].element_info.element.CurrentIsOffscreen
+            except Exception:check_cancellation();away=False
+            if away:bring_into_view(record,binding)
+        return args
+    if fresh:return args
     original=operation_authorization_hash("yak.control_action",args,req)
     if original is None:raise NativeActionRejected("identity_mismatch")
     record=(req.get("_uia_control_refs") or {}).get(args["ref"])
@@ -8405,7 +8421,9 @@ def press_path(a,req):
                 if time.monotonic()>=until:reason="no item with this name appeared"
                 else:time.sleep(.12)
         if reason:break
-        token,row=match;offered=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])];role=row["role"];last=position==len(names)-1
+        token,row=match;offered=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])]
+        if quiet_mode(req) and row.get("actions"):offered=list(row["actions"]) # Without mouse and keys only what the item really offers works.
+        role=row["role"];last=position==len(names)-1
         if role in ("RadioButton","TabItem","ListItem") and row.get("value") is True:done.append(name);continue # It is chosen already.
         order=(("expand","invoke") if role in ("MenuItem","TreeItem","ComboBox") and not last else ("select","invoke") if role in ("RadioButton","TabItem") else ("invoke","select","toggle","expand"))
         step=dict(target=token,ref=row["ref"],operation=next((op for op in (*order,"invoke","select","expand","toggle") if op in offered),"invoke"))
@@ -17735,6 +17753,8 @@ def settled_refs(args,req):
         # The items that follow were named, only not how the first one is pressed. Its kind says that.
         offered=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])]
         settled["operation"]=next((op for op in ("expand","invoke","select","toggle") if op in offered),"then")
+    if row and row.get("role")=="MenuItem" and quiet_mode(req) and settled.get("operation")=="expand" and "expand" not in (row.get("actions") or []) and "invoke" in (row.get("actions") or []):
+        settled=dict(settled,operation="invoke") # This item opens its menu when it is pressed, and nothing else works without the mouse.
     if row and row.get("role")=="MenuItem":settled=reopened_menu(settled,req)
     if settled!=args:diagnostic("reference_settled")
     return settled
@@ -18987,6 +19007,7 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
                 req["_served_observed"]=True;req["_served_by"]=route
                 if time.monotonic()-req.get("_call_started",time.monotonic())>6:note_poor_upstream(route,"slow")
         if count==1:
+            if req is not None:req.pop("_silence_until",None)
             diagnostic("stream_first_event",model_call=(req or {}).get("_model_call_id"),
                        elapsed_ms_call=int((time.monotonic()-(req or {}).get("_call_started",time.monotonic()))*1000))
         message=event.get("message")
@@ -19087,11 +19108,12 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
 def interruptible_stream_reply(response,provider,emit,req=None,action_record=None):
     # A socket shutdown wakes a blocked stream read; close remains owned by fetch.
     finished=threading.Event()
-    sock=getattr(getattr(getattr(response,"fp",None),"raw",None),"_sock",None)
+    sock=getattr(getattr(getattr(response,"fp",None),"raw",None),"_sock",None);silent=[]
     def watch():
         while not finished.wait(.05):
             try:
                 check_cancellation()
+                if silent_too_long(req):silent.append(True);raise InterruptedError
             except InterruptedError:
                 if sock is not None:
                     try:
@@ -19103,8 +19125,10 @@ def interruptible_stream_reply(response,provider,emit,req=None,action_record=Non
     watcher.start()
     try:
         return stream_reply(response,provider,emit,req,action_record)
-    except Exception:
+    except StreamActionReady:raise
+    except Exception as exc:
         check_cancellation()
+        if silent:raise ModelSilent("No answer from the provider") from exc
         raise
     finally:
         finished.set()
@@ -19667,7 +19691,9 @@ def cloud(req,messages,emit=None):
         if provider in (1,3):
             body["stream_options"]={"include_usage":True}
     if brain_mode():body["stream"]=True
-    def fetch():
+    def fetch(patience=None):
+        # Of thousands of calls all but one in a hundred begin within twelve seconds. A model that was asked to think long gets more time.
+        req["_silence_until"]=time.monotonic()+patience if patience else None
         req["_model_call_id"]=uuid.uuid4().hex
         req.get("_trace_link",{})["model_call"]=req["_model_call_id"]
         req["_call_started"]=time.monotonic()
@@ -19694,7 +19720,7 @@ def cloud(req,messages,emit=None):
             trace("model_request",{"endpoint":endpoint,"body":body})
             return fetch_response(post,dispatch)
     def fetch_response(post,dispatch):
-        with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65),dispatch) as response:
+        with cancellable_model_open(post,model_timeout(req,20 if req.get("mode")=="probe" or req.get("_intent_probe") else 65),dispatch,req) as response:
             if brain_mode() and not emit and action_record is None:
                 obj=brain_reply(response)
                 trace("model_response",{"status":response.status,"body":obj})
@@ -19718,7 +19744,14 @@ def cloud(req,messages,emit=None):
             return obj,False
     from urllib.error import HTTPError
     try:
-        try:obj,streamed=fetch()
+        try:
+            thinking=body.get("reasoning") if isinstance(body.get("reasoning"),dict) else {}
+            first=(45 if thinking.get("effort") in ("medium","high","xhigh") else 12) if provider and body.get("stream") and not brain_mode() else None
+            try:obj,streamed=fetch(first)
+            except ModelSilent:
+                check_cancellation();diagnostic("model_silent",waited_s=first)
+                note_poor_upstream(req.get("_served_by"),"silent")
+                obj,streamed=fetch()
         except ModelOutputTruncated:
             # The model used up its whole allowance on thinking. A cut answer is never carried out, so asking once more with more room repeats nothing.
             if provider!=3 or brain_mode() or body.get("max_tokens")!=2048:raise
