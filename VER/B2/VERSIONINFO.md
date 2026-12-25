@@ -2228,4 +2228,11 @@ Physical results on the built program, owner settings unchanged afterwards.
 The memory window shows six entries at a time, what belongs to people first, with a large button for more and shorter texts.
 In quiet mode the result of a typed command names the exact next call for Enter.
 A folder that is not on this computer is an answer of the file tools and no longer a failure, so a path that exists only inside a program does not lead to repeated tries.
+Physical verification on alpha.371: see the results under Alpha.372.
+
+## Alpha.372 Yak Studio takes the front
+
+Yak Studio now takes the front when it opens from the settings. Before, it was visible beside the conversation, but the keyboard stayed with Yak.
+Checked on alpha.371: the memory window shows 6 of 191 entries and 6 more with each press.
+The memory window and the settings were seen white for some seconds on two early runs of alpha.371 and not in five later ones. The cause is not known.
 Physical verification pending.

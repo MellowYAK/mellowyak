@@ -44,6 +44,8 @@ sealed partial class Yak {
         // The settings stay above every window, so they would hide the one that opens now.
         if(settingsWindow!=null)settingsWindow.Close();
         var program=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"YakCalibration.exe");
+        // Windows lets a program come to the front only when the one in front allows it.
+        AllowSetForegroundWindow(-1);
         try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program,"\""+PythonPath()+"\""+(page.Length>0?" "+page:"")){UseShellExecute=false,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory}).Dispose();}
         catch(Exception ex){HostLog(ex.GetType().Name);status.Text=L("clicks.failed");}
     }
