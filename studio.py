@@ -54,7 +54,9 @@ def history(model):
     for line in lines:
         try:row=json.loads(line)
         except ValueError:continue
-        if row.get("model")==model and row.get("suite")==exam.SUITE and not str(row.get("cause","")).startswith(("disturbed","environment")):newest[row["task"]]=row
+        if row.get("model")==model and row.get("suite")==exam.SUITE and not str(row.get("cause","")).startswith(("disturbed","environment")):
+            if row.get("mode")=="quiet" and newest.get(row["task"],row).get("mode")!="quiet":continue # Without the mouse some tasks cannot succeed. That says nothing about the model.
+            newest[row["task"]]=row
     return newest
 def waste(rows):
     """Adds up what the examinations noticed. Shares of all tokens, the largest first."""

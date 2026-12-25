@@ -199,9 +199,12 @@ def main():
     pc,rows=installed()
     for row in rows:
         seen=studio.map_of(row["name"]);row["score"]=seen["score"] # Empty until enough tasks were done with it.
-    good=[r for r in rows if r["sees"] and r["fit"]=="card"];best=max(good,key=lambda r:(r["score"] or 0,r["gb"]),default=None)
+        done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]
+        row.update(done=sum(bool(r["passed"]) for r in done),tasks=len(done),weak=len(done)>=4 and sum(bool(r["passed"]) for r in done)<len(done)/2)
+    # A model that failed most of its tasks is never recommended, however well it fits.
+    good=[r for r in rows if r["sees"] and r["fit"]=="card" and not r["weak"]];best=max(good,key=lambda r:(r["score"] or 0,r["gb"]),default=None)
     if best:best["recommended"]=True
-    rows.sort(key=lambda r:(not r.get("recommended"),r["fit"]!="card",not r["sees"],-r["gb"]))
+    rows.sort(key=lambda r:(not r.get("recommended"),r["weak"],r["fit"]!="card",not r["sees"],-r["gb"]))
     say(event="models",pc=pc,models=rows,chosen=exam.chosen_model())
 
 if __name__=="__main__":

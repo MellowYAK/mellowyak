@@ -3043,4 +3043,16 @@ Next action: the six tasks again with the local model.
 The guide got "Set the numbers by hand" for local models (Wizard.cs, models.py --set, languages.txt): context, layers on the card, batch, threads, temperature, each checked before it is stored.
 
 Quiet mode on alpha.351: the table passed (17 s, failed before) and the settings dialog passed (53 s). Creating and moving a file failed twice: the submenu of the practice file program closes while its window is not in front. This limit stays open; normal mode does both.
+Physical verification on alpha.352: see the results under Alpha.353.
+
+## Alpha.353 No recommendation for local models that failed
+
+Files: models.py, studio.py, Wizard.cs, languages.txt.
+
+- The guide no longer recommends a local model that failed most of its tasks. It says how many tasks each one did.
+- A failure in quiet mode no longer replaces a result of normal mode in the picture of what a model can do.
+
+Results on alpha.352, normal mode, six practice tasks: qwen3.5:4b 1 of 6 (486 s, 0 of 6 before), Qwen3.5-4B Q8 1 of 6 (982 s). Both pressed the wrong things, claimed success or were too slow, and both failed the task that must ask first. Local models of this size are not suitable for this work on an 8 GB card. The usual step took 9.5 s.
+
+Next action: independent look at the pages of the guide.
 Physical verification pending.

@@ -1720,11 +1720,11 @@ wizard.advanced|Advanced tools|Расширенные инструменты
 wizard.simple|Back to the simple view|Вернуться к простому виду
 wizard.local_means|It works on this computer: free, and nothing leaves it.|Работает на этом компьютере: бесплатно, данные его не покидают.
 wizard.net_means|It works over the internet: what you say and pictures of the window in use are sent to the provider, and each task costs a little money.|Работает через интернет: ваши слова и снимки используемого окна отправляются поставщику, каждая задача стоит немного денег.
-wizard.kind_quick|Quick, private and free|Быстрая, приватная и бесплатная
+wizard.kind_quick|Private and free|Приватная и бесплатная
 wizard.kind_slow|Private and free, but slow here|Приватная и бесплатная, но здесь медленная
 wizard.kind_blind|Private and free, but it cannot see the screen|Приватная и бесплатная, но не видит экран
 wizard.kind_large|Too large for this computer|Слишком большая для этого компьютера
-wizard.recommended|Recommended for this computer|Рекомендуется для этого компьютера
+wizard.recommended|Best fit for this computer|Лучше всего подходит этому компьютеру
 wizard.not_checked|Yak has not tested it yet|Yak ещё не проверял её
 wizard.checked|checked: {0} of 100|проверена: {0} из 100
 wizard.more|Show more models|Показать другие модели
@@ -1763,3 +1763,5 @@ wizard.hand_save|Save these numbers|Сохранить эти числа
 wizard.hand_saved|Saved. Yak uses these numbers from now on.|Сохранено. Теперь Yak использует эти числа.
 wizard.hand_wrong|This number does not fit, nothing was changed: {0}|Это число не подходит, ничего не изменено: {0}
 wizard.not_got_set|The numbers could not be saved.|Не удалось сохранить числа.
+wizard.kind_weak|Private and free, but it failed most tasks here|Приватная и бесплатная, но не справилась с большинством задач
+wizard.did|did {0} of {1} tasks|выполнено задач: {0} из {1}
