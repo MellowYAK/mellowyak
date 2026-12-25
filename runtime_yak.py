@@ -12127,9 +12127,11 @@ def hybrid_physical_dispatch(req,grounding):
     arguments=hybrid_surface_input_arguments(grounding)
     if req.get("_surface_input_approved")!=arguments:
         raise NativeExecutionError("frame_changed","input_prepare")
+    # The approved input itself goes along, for this one press only. The last check compares it with what is about to be sent.
+    approved=req.pop("_surface_input_approved")
     token=_surface_authorization_verified.set(True)
     try:
-        physical_input(arguments,req)
+        physical_input(dict(arguments,_surface_input_approved=approved),req)
     finally:
         _surface_authorization_verified.reset(token)
     return dict(dispatched=True,physical_grounding=True,operation="invoke",physical_operation="click",

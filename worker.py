@@ -2948,6 +2948,15 @@ def expand_closure_citation(checks,observations,evidence,last_action):
     if not named or not closure_evidence_valid(checks,observations,expanded):return None
     return expanded,dict(observation=latest["id"],typed_proof="window_absence")
 
+def with_proven_closures(checks,observations,evidence,last_action):
+    """A window that was closed on the way, such as a message in front, and is proven gone needs no mention by the model once the work went on after it."""
+    if not checks or not evidence or int(last_action or 0)<=max(check["action"] for check in checks.values()):return evidence
+    cited=[str(e) for e in evidence]
+    for handle in checks:
+        row=next((o for o in reversed(observations) if o["tool"]=="yak.window_status" and o.get("closure_handle")==handle),None)
+        if row and row["id"] not in cited:cited.append(row["id"])
+    return cited if closure_evidence_valid(checks,observations,cited) else evidence
+
 def cited_window_proof(observations,proof,evidence):
     """Accept a later cited readback of the same verified window state."""
     if not proof:return None
@@ -4386,6 +4395,7 @@ def run_tools(req,choice):
                     expanded=expand_closure_citation(closure_checks,observations,choice["evidence"],req.get("_desktop_last_action"))
                     if expanded:
                         choice=dict(choice,evidence=expanded[0],verification=expanded[1])
+                    else:choice=dict(choice,evidence=with_proven_closures(closure_checks,observations,choice["evidence"],req.get("_desktop_last_action")))
                 host_ids={x["id"] for x in observations if x.get("host_context")}
                 host_evidence={str(e) for e in choice.get("evidence",[]) if str(e) in host_ids}
                 host_read_only=(req.get("readOnly") is True and not req.get("_host_context_superseded") and

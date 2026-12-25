@@ -3328,4 +3328,12 @@ Physical verification on alpha.377: see the results under Alpha.378.
 The look for a saved file no longer ends a task when it fails itself. On alpha.377 it stopped a finished task with an error.
 The text that names a new entry is described as the name only, never as what is written inside.
 Results on alpha.377 in quiet mode: the text file was made, named, written and saved in 48 seconds, but Yak ended with an error of its own look. The series was stopped after that.
+Physical verification on alpha.378: see the results under Alpha.379.
+
+## Alpha.379 Presses on named controls carry their approval
+
+A press on a named control hands the recorded approval to the last check before the input. Until now the approval was never handed over, so that check refused every such press and the task had to find another way. The check itself is unchanged, and an approval now serves one press only.
+A message window that was closed on the way and is proven gone no longer has to be named by the model for the task to end.
+Results on alpha.378, one full examination without changes in between: normal mode 51 of 59 tasks, quiet mode 39 of 45. Writing a text file in quiet mode passed 5 of 5. The settings and memory windows opened correctly 10 of 10 times after fresh starts; the white window did not come back and its cause is not known.
+Known limits: quiet mode sends no mouse or keyboard input, so a right click, a shortcut and painted colour squares without a control stay out of reach there.
 Physical verification pending.
