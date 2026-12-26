@@ -2488,4 +2488,12 @@ Physical verification on alpha.403: see the results under Alpha.404.
 - A load test shows how much text a model can take before it answers wrong, becomes too slow or its room ends.
 - Yak's own work now really runs in KoboldCpp and LM Studio. Before, the helper did not find the list of added engines and Ollama did the work instead.
 - LM Studio gets the time to notice a new model file.
+Physical verification on alpha.404: see the results under Alpha.405.
+
+## Alpha.405 Check that the stored engine and settings are really used
+
+- A check whether Yak really uses the engine and the settings that were stored. Every setting is compared with what the running engine itself reports: confirmed, not followed, or given to the engine without a report.
+- The check runs after a new engine is chosen and at every start of the model in daily work, also during the practice tasks. When an engine does not start and Ollama does the work instead, this is shown and no longer hidden.
+- The contest does not count a pair whose engine was not the one that was asked for, and names settings that an engine did not follow.
+- Every practice result keeps which engine did the work.
 Physical verification pending.

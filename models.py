@@ -162,6 +162,23 @@ class Ollama:
         try:row=next(m for m in ask("/api/ps").get("models",[]) if m.get("name")==self.model)
         except (OSError,ValueError,StopIteration):return {}
         out={"cards":round(row.get("size_vram",0)/2**20),"memory":round((row.get("size",0)-row.get("size_vram",0))/2**20)};return {k:v for k,v in out.items() if v>0}
+def ignored(server):
+    """Settings that the engine did not follow, by its own report."""
+    try:return [r["key"] for r in server.proof() if r["state"]=="no"]
+    except (OSError,ValueError,KeyError,RuntimeError,AttributeError):return []
+def prove(model):
+    """Starts the model exactly as Yak does in its daily work, asks one question and compares what is stored with what the engine reports."""
+    one=engine.chosen(model);say(event="prove_start",model=model);right=False;question=[dict(role="user",content='Answer only with JSON that has one numeric field named result. Six times seven.')];form=dict(type="json_object")
+    if not one:
+        try:right=say_json(Ollama(model,stored(model)).chat(question,40,120,response_format=form)["choices"][0]["message"]["content"]).get("result")==42;seen=any(m.get("name")==model for m in ask("/api/ps").get("models",[]))
+        except (OSError,ValueError,KeyError):seen=False
+        unload(model);return say(event="prove_end",model=model,used=seen,right=right,proof=dict(kind="ollama",rows=[dict(key="engine",want="ollama",seen="ollama" if seen else "",state="yes" if seen else "no")],time=time.strftime("%Y-%m-%d %H:%M")))
+    engine.release();unload(model);engine.NOW.unlink(missing_ok=True);port=engine.ensure(model)
+    try:
+        if port:
+            body=engine.shape(model,dict(model=model,messages=question,max_tokens=40,temperature=0,response_format=form,chat_template_kwargs=dict(enable_thinking=False)));right=say_json(engine.web(f"http://127.0.0.1:{port}/v1/chat/completions",body,120)["choices"][0]["message"]["content"]).get("result")==42
+    except (OSError,ValueError,KeyError):pass
+    proof=engine.read(engine.PROOFS).get(model);engine.release();say(event="prove_end",model=model,used=bool(port),right=right,proof=proof)
 def say_json(content):
     try:row=json.loads(content);return row if isinstance(row,dict) else {}
     except ValueError:return {}
@@ -215,7 +232,7 @@ def lay(about,layout,best=None,short=False):
         server=engine.start(about,ready,240,stopping.is_set,record=True)
         if not server.ready:return None if stopping.is_set() else dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
         out=workload(server,bool(about["eyes"]) and not short,best,short)
-        if out is not None:out.update(places=server.places(),load=server.seconds)
+        if out is not None:out.update(places=server.places(),load=server.seconds,ignored=ignored(server))
         return out
     except (OSError,ValueError,KeyError,RuntimeError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
     finally:
@@ -531,7 +548,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -548,9 +565,10 @@ def main():
     if a.engine_remove:engine.release();return say(event="engine_removed",ok=engines.remove(a.engine_remove))
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
-    if a.speed or a.see or a.places or a.layout or a.engine or a.contest or a.strain:
+    if a.speed or a.see or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
         lock=alone()
         if not lock:return say(event="busy")
+    if a.prove:return prove(a.prove)
     if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
     if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
     if a.speed:return fastest(a.speed,a.minutes,a.rounds,a.web)
@@ -570,7 +588,7 @@ def main():
     pc,rows=installed()
     for row in rows:
         seen=studio.map_of(row["name"]);row["score"]=seen["score"] # Empty until enough tasks were done with it.
-        row["strain"]=(contest.held().get("strain") or {}).get(row["name"])
+        row["proof"]=engine.read(engine.PROOFS).get(row["name"]);row["strain"]=(contest.held().get("strain") or {}).get(row["name"])
         row["contest"]=[r for r in (contest.held().get("rows") or {}).values() if r.get("model")==row["name"]]
         done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]
         row.update(done=sum(bool(r["passed"]) for r in done),tasks=len(done),weak=len(done)>=4 and sum(bool(r["passed"]) for r in done)<len(done)/2)

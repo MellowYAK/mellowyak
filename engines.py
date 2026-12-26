@@ -236,6 +236,11 @@ class LmStudio:
             time.sleep(1)
     def chat(self,messages,most=160,limit=120,**more):return spoken(self.port,"lmstudio",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
     def places(self):return {}
+    def proof(self):
+        """What the service says about the model it holds."""
+        text=subprocess.run([self.tool,"ps","--json"],capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
+        row=next((m for m in json.loads(text[text.find("["):] if "[" in text else "[]") if m.get("identifier")==self.about["model"]),{});want=int(self.layout.get("context",16384));seen=row.get("contextLength")
+        return [dict(key="engine",want="lmstudio",seen="lmstudio" if row else "",state="yes" if row else "no"),dict(key="context",want=want,seen=seen,state="told" if seen is None else "yes" if seen>=want else "no")]
     def close(self):self.stop=lambda:False;self.lms(30,"unload",self.about["model"])
 def rest():
     """Ends the service of LM Studio when Yak had started it."""

@@ -119,7 +119,7 @@ def worker_events(since,until):
     for name in sorted(glob.glob(str(LOGS/"worker-*.jsonl")),key=os.path.getmtime)[-3:]:
         with open(name,encoding="utf-8") as stream:
             for line in stream:
-                if not re.search(r'"event":"(usage|error|step_timing|model_latency|control_outside_window|native_failure|repeat_guard|pointer_interrupted|[a-z_]*rejected)"',line):continue
+                if not re.search(r'"event":"(usage|error|step_timing|model_latency|control_outside_window|native_failure|repeat_guard|pointer_interrupted|engine_layout|[a-z_]*rejected)"',line):continue
                 try:
                     row=json.loads(line)
                     if since<=stamp(row["time"])<=until:out.append(row)
@@ -511,7 +511,8 @@ def run(yak,task,limit,texts,earlier):
         try:P.surprise(False)
         except Exception as exc:say(event="tidy_failed",task=task.name,error=type(exc).__name__+" "+str(exc)[:100])
     presses=[v for k,v in notes(began) if k=="press" or k.endswith("_press")]
-    return dict(missed=sum(e["event"]=="no_visible_effect" for e in events),score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","model_latency","control_outside_window") for e in events),
+    ran=[e for e in events if e["event"]=="engine_layout"];through=dict(engine=ran[-1].get("kind","base") if all(e.get("used") for e in ran) else "ollama",fallback=not all(e.get("used") for e in ran),ignored=sorted({k for e in ran for k in e.get("ignored") or []})) if ran else {}
+    return dict(**through,missed=sum(e["event"]=="no_visible_effect" for e in events),score=score,detail=detail,think=round(thought[len(thought)//2]/1000,1) if thought else 0,waste=wasted(sorted(events,key=lambda e:e["time"])),task=task.name,fact=fact,presses=presses[-8:],area=task.area,passed=good,cause=why,must=task.must,seconds=round(seconds,1),steps=steps,mistakes=sum(e["event"] not in ("usage","error","step_timing","model_latency","control_outside_window","engine_layout") for e in events),
         input_tokens=sum(e.get("input_tokens") or 0 for e in use),output_tokens=sum(e.get("output_tokens") or 0 for e in use),cost=sum(e.get("cost_usd") or 0 for e in use),
         seen=" / ".join(seen)[:300],answer=answer[:200])
 

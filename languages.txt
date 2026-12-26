@@ -1887,6 +1887,32 @@ layout.engine_bad_start|The engine does not start on this computer.|Движок
 layout.engine_bad_nothing|There is no version for this computer now.|Сейчас нет версии для этого компьютера.
 layout.engine_drop|Remove|Удалить
 layout.engine_ollama|Ollama|Ollama
+proof.title|Does Yak really use these settings?|Использует ли Yak эти настройки?
+proof.help|Yak starts the model as in daily work, asks one question and compares your settings with what the engine itself reports.|Yak запускает модель как в обычной работе, задаёт один вопрос и сравнивает настройки с тем, что сообщает сам движок.
+proof.go|Check now|Проверить сейчас
+proof.start|Checking what really runs…|Проверяю, что работает на самом деле…
+proof.fine|Yes. {0} really ran this model with its settings ({1}).|Да. {0} действительно запускал модель с её настройками ({1}).
+proof.other|No. {0} did not start, so Ollama did the work.|Нет. {0} не запустился, работал Ollama.
+proof.ignored|Not followed by the engine: {0}|Движок не выполнил: {0}
+proof.told|given to the engine, which does not report it|передано движку, он об этом не сообщает
+proof.key_engine|Engine|Движок
+proof.key_context|Room for text|Место для текста
+proof.key_batch|Read at once|Читает за раз
+proof.key_cards|Cards|Карты
+proof.key_split|Division in percent|Деление в процентах
+proof.key_layers|Layers on the cards|Слои на картах
+proof.key_pack|Packing of memory|Сжатие памяти
+proof.key_flash|Quick attention|Быстрое внимание
+proof.key_prio|Priority|Приоритет
+proof.key_threads|Processor threads|Потоки процессора
+proof.key_threads_batch|Threads while reading|Потоки при чтении
+proof.key_guess|Guessing ahead|Угадывание вперёд
+proof.key_experts_out|Experts in ordinary memory|Эксперты в обычной памяти
+proof.key_keep|Remembers its place|Запоминание места
+proof.key_lock|Held in memory|Удержание в памяти
+proof.key_talk|Place of the conversation|Место разговора
+proof.key_way|Way of dividing|Способ деления
+proof.key_eyes|Place of the sight part|Место части для зрения
 strain.title|How much text it can take|Сколько текста она выдержит
 strain.help|The text grows step by step until the model answers wrong, becomes too slow, or its room ends. This takes about a minute with a small model.|Текст растёт шаг за шагом, пока модель не ошибётся, не станет слишком медленной или не кончится место. С маленькой моделью это около минуты.
 strain.go|Test the load|Проверить нагрузку

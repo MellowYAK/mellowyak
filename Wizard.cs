@@ -9,7 +9,7 @@ using System.Windows.Media;
 // One way for a new model from the first choice to daily work: choose it, make it quick on this computer, see what it can do, improve the way Yak works with it, use it.
 sealed partial class Calibration {
     TabControl pages;Border strip;UIElement stripInside;Action<bool> stopKey;TextBlock stripText;Button stripStop;TabItem wizardTab;Button toolsButton;bool simple=true;Action redraw;
-    static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get","--see","--layout","--places","--engine","--engine-get","--contest","--strain"};
+    static readonly string[] LongWork={"--all","--tune","--compare","--examine","--speed","--get","--see","--layout","--places","--engine","--engine-get","--contest","--strain","--prove"};
     static readonly int[] Rounds={1,3,5,10};
     static TextBlock Words(string text,double size,string color,bool strong=false){return new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,Margin=new Thickness(0,3,0,5)};}
     // Shown under every page while something long runs, because the check itself moves to the practice page.
@@ -57,6 +57,7 @@ sealed partial class Calibration {
                 if(kind=="busy")busy=true;
                 if(kind=="see_result")stripText.Text=String.Format(L("wizard.see_try"),Value(row,"number"),Value(row,"tests"));
                 if(kind=="contest_try"){contestAt=String.Format(L("contest.try"),Value(row,"number"),Value(row,"all"),Value(row,"model").Split('/').Last(),L("layout.engine_"+Value(row,"engine")));stripText.Text=contestAt;}
+                if(kind=="prove_start")stripText.Text=L("proof.start");
                 if(kind=="strain_start")stripText.Text=L("strain.start");if(kind=="strain_result")stripText.Text=String.Format(L("strain.row"),Value(row,"tokens"),Value(row,"wait"),Value(row,"reading"),Value(row,"writing"));
                 if(kind=="contest_question")stripText.Text=contestAt+" "+String.Format(L("contest.question"),Value(row,"number"),Value(row,"all"));
                 if(kind=="engine_start")fetching=L("layout.engine_"+Value(row,"name"));if(kind=="engine_unpack")stripText.Text=L("layout.engine_unpack");
@@ -66,6 +67,7 @@ sealed partial class Calibration {
         };
     }
     static string CardName(Dictionary<string,object> pc,string id){var card=Rows(pc,"cards").FirstOrDefault(c=>Value(c,"id")==id);return card==null?id:Value(card,"name").Replace("NVIDIA ","").Replace("GeForce ","");}
+    static List<string> Texts(Dictionary<string,object> row,string key){object v;var many=row!=null && row.TryGetValue(key,out v)?v as System.Collections.IEnumerable:null;return many==null || many is string?new List<string>():many.Cast<object>().Select(x=>Convert.ToString(x)).ToList();}
     static double Number(Dictionary<string,object> row,string key){double v;return Double.TryParse(Value(row,key),NumberStyles.Float,CultureInfo.InvariantCulture,out v)?v:0;}
     static Dictionary<string,object> Part(Dictionary<string,object> row,string key){object v;return row!=null && row.TryGetValue(key,out v)?v as Dictionary<string,object>:null;}
     static List<Dictionary<string,object>> Rows(Dictionary<string,object> row,string key){object v;var many=row!=null && row.TryGetValue(key,out v)?v as System.Collections.IEnumerable:null;return many==null?new List<Dictionary<string,object>>():many.OfType<Dictionary<string,object>>().ToList();}
@@ -139,7 +141,7 @@ sealed partial class Calibration {
             foreach(var group in shown.GroupBy(r=>Value(r,"model")).OrderByDescending(g=>g.Max(r=>Number(r,"points")))){
                 var box=new StackPanel();box.Children.Add(Words(group.Key.Split('/').Last(),16,"#173B40",true));bool first=true;
                 foreach(var r in group.OrderByDescending(r=>Number(r,"points")).ThenBy(r=>Value(r,"ok")=="True"?Number(r,"step"):9999)){
-                    bool fine=Value(r,"ok")=="True";box.Children.Add(Words((first && fine?"★ ":"")+L("layout.engine_"+Value(r,"engine"))+": "+(fine?String.Format(L("contest.row"),Value(r,"points"),Value(r,"right"),Value(r,"tests"),Value(r,"sees")=="True"?Value(r,"sight")+"/100":L("wizard.blind"),Value(r,"step")):L("layout.why_"+Value(r,"why"))),15,fine?"#2F444C":"#A23A12"));first=false;
+                    bool fine=Value(r,"ok")=="True";box.Children.Add(Words((first && fine?"★ ":"")+L("layout.engine_"+Value(r,"engine"))+": "+(fine?String.Format(L("contest.row"),Value(r,"points"),Value(r,"right"),Value(r,"tests"),Value(r,"sees")=="True"?Value(r,"sight")+"/100":L("wizard.blind"),Value(r,"step"))+(Texts(r,"ignored").Count==0?"":" · "+String.Format(L("proof.ignored"),String.Join(", ",Texts(r,"ignored").Select(k=>L("proof.key_"+k))))):L("layout.why_"+Value(r,"why"))),15,fine?"#2F444C":"#A23A12"));first=false;
                 }body.Children.Add(card(box,"#D5E2E8"));
             }
             body.Children.Add(Words(L("contest.points"),14,"#2F444C"));
@@ -214,6 +216,17 @@ sealed partial class Calibration {
             for(int i=0;i<lines.Count;i++){grid.RowDefinitions.Add(new RowDefinition());for(int c=0;c<3;c++){var t=Words(lines[i][c],15,c==2?"#0B7A3B":"#173B40",i==0 || c==2);Grid.SetRow(t,i);Grid.SetColumn(t,c);grid.Children.Add(t);}}
             return grid;
         };
+        Func<string,string> setting=delegate(string key){return L("proof.key_"+key);};
+        Action proving=delegate {
+            var own=mine.FirstOrDefault(m=>Value(m,"name")==model);if(own==null)return;var p=Part(own,"proof");var box=new StackPanel();box.Children.Add(Words(L("proof.title"),17,"#173B40",true));box.Children.Add(Words(L("proof.help"),15,"#2F444C"));
+            if(p!=null){
+                var all=Rows(p,"rows");var missed=all.Where(r=>Value(r,"state")=="no").ToList();var motorRow=all.FirstOrDefault(r=>Value(r,"key")=="engine");
+                box.Children.Add(Words(motorRow!=null && Value(motorRow,"state")=="no"?String.Format(L("proof.other"),L("layout.engine_"+Value(motorRow,"want"))):missed.Count>0?String.Format(L("proof.ignored"),String.Join(", ",missed.Select(r=>setting(Value(r,"key"))))):String.Format(L("proof.fine"),motor(Value(p,"kind")),Value(p,"time")),16,missed.Count==0?"#0B7A3B":"#A23A12",true));
+                Func<Dictionary<string,object>,string,string> plain=delegate(Dictionary<string,object> r,string key){object v;if(!r.TryGetValue(key,out v) || v==null)return "";var many=v as System.Collections.IEnumerable;var words=v is string || many==null?new List<string>{Value(r,key)}:many.Cast<object>().Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).ToList();return String.Join(" + ",words.Select(w=>Value(r,"key")=="cards"?CardName(pc,w):w));};
+                if(!simple || missed.Count>0)foreach(var r in simple?missed:all)box.Children.Add(Words((Value(r,"state")=="yes"?"✓ ":Value(r,"state")=="no"?"✗ ":"· ")+setting(Value(r,"key"))+": "+plain(r,"want")+(Value(r,"state")=="yes"?"":Value(r,"state")=="no"?" → "+plain(r,"seen"):" ("+L("proof.told")+")"),14,Value(r,"state")=="no"?"#A23A12":"#2F444C"));
+            }
+            var row=Row();soft(row,"proof.go",delegate {work("models.py","--prove \""+model+"\"",delegate {},refresh);});box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
+        };
         Action straining=delegate {
             var own=mine.FirstOrDefault(m=>Value(m,"name")==model);if(own==null)return;var s=Part(own,"strain");var box=new StackPanel();box.Children.Add(Words(L("strain.title"),17,"#173B40",true));box.Children.Add(Words(L("strain.help"),15,"#2F444C"));
             if(s!=null){
@@ -235,7 +248,7 @@ sealed partial class Calibration {
         Action ways=delegate {
             var own=mine.FirstOrDefault(m=>Value(m,"name")==model);var kept=Part(own,"layout");var all=Part(kept,"profiles") ?? new Dictionary<string,object>();if(own==null)return;
             var box=new StackPanel();box.Children.Add(Words(L("layout.engine"),17,"#173B40",true));box.Children.Add(Words(L("layout.engine_help"),15,"#2F444C"));string now=Value(kept,"chosen");
-            Action<string> with=delegate(string way){string wrong="";work("models.py","--engine \""+model+"\" --name "+way,delegate(Dictionary<string,object> r){if(Value(r,"event")=="engine_end")wrong=Value(r,"saved")=="True"?"":Value(r,"wrong");},delegate {refresh();note=wrong==""?L("layout.engine_set"):L("layout.why_"+wrong);});};
+            Action<string> with=delegate(string way){string wrong="";work("models.py","--engine \""+model+"\" --name "+way,delegate(Dictionary<string,object> r){if(Value(r,"event")=="engine_end")wrong=Value(r,"saved")=="True"?"":Value(r,"wrong");},delegate {if(wrong==""){work("models.py","--prove \""+model+"\"",delegate {},delegate {refresh();note=L("layout.engine_set");});return;}refresh();note=L("layout.why_"+wrong);});};
             foreach(var name in all.Keys.Concat(new[]{""})){
                 string n=name;var one=n==""?null:Part(all,n);var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var side=Row();DockPanel.SetDock(side,Dock.Right);string kind=Value(Part(one,"layout"),"engine");string says=n==""?L("layout.ollama"):motor(kind)+(n==kind?"":" · "+L(n=="own"?"layout.own":n=="start"?"layout.start":"layout.fast"));
                 if(n!=now){var b=soft(side,"layout.use",delegate {if(n=="")with("ollama");else work("models.py","--choose \""+model+"\" --name "+n,delegate {},refresh);});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.use")+" "+says);}
@@ -321,17 +334,17 @@ sealed partial class Calibration {
             var tips=new CheckBox {Content=Words(L("wizard.web"),15,"#173B40"),IsChecked=web,VerticalContentAlignment=VerticalAlignment.Center};tips.Click+=delegate {web=tips.IsChecked==true;};System.Windows.Automation.AutomationProperties.SetName(tips,L("wizard.web"));extent.Children.Add(tips);body.Children.Add(extent);
             var row=new WrapPanel();big(row,"wizard.speed_go",delegate {work("models.py","--speed \""+model+"\" --rounds "+rounds+(web?" --web":""),delegate(Dictionary<string,object> r){if(Value(r,"event")=="speed_end")speed=r;},refresh);});soft(row,"wizard.speed_back",delegate {speed=null;work("models.py","--standard \""+model+"\"",delegate {},delegate {refresh();note=L("wizard.standard");});});body.Children.Add(row);
             var before=Part(speed,"before");var after=Part(speed,"after");if(before==null || after==null){var kept=Part(Part(Part(Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"layout"),"profiles"),Value(Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"layout"),"chosen")),"result");if(Part(kept,"before")!=null){var was=new StackPanel();was.Children.Add(Words(String.Format(L("strain.tuned"),Value(kept,"tries")),17,"#173B40",true));was.Children.Add(changes(Part(kept,"before"),kept));body.Children.Add(card(was,"#D5E2E8"));}
-                ways();abroad();straining();seeing();divide();byHand();layoutHand();return;}
+                ways();proving();abroad();straining();seeing();divide();byHand();layoutHand();return;}
             var box=new StackPanel();box.Children.Add(Words(L("wizard.suits_"+Value(speed,"suits")),18,Value(speed,"suits")=="yes"?"#0B7A3B":"#A23A12",true));
             box.Children.Add(Words(String.Format(L("wizard.speed_result"),Value(before,"step"),Value(after,"step"))+(simple?"":" "+String.Format(L("wizard.speed_numbers"),Value(before,"writing"),Value(after,"writing"),Value(before,"reading"),Value(after,"reading"))),15,"#173B40"));
             box.Children.Add(changes(before,after));box.Children.Add(Words(L(Value(speed,"saved")=="True"?"wizard.speed_saved":"wizard.speed_kept"),15,"#2F444C"));if(Number(speed,"pages")>0)box.Children.Add(Words(String.Format(L(Rows(speed,"rows").Any(r=>Value(r,"setting")=="tip")?"wizard.web_used":"wizard.web_none"),Value(speed,"pages")),15,"#2F444C"));
             var rows=Rows(speed,"rows").OrderBy(r=>Number(r,"step")).ToList();if(rows.Count>0){box.Children.Add(Words(L("layout.tried"),15,"#173B40",true));foreach(var r in rows.Take(simple?4:99))box.Children.Add(Words((Value(r,"setting")=="tip"?L("wizard.tip")+" ":Value(r,"setting")=="shared"?L("wizard.from_other")+" ":"")+place(Part(r,"layout"),r)+" · "+pace(r),14,"#2F444C"));}
-            body.Children.Add(card(box,"#D5E2E8"));ways();abroad();straining();seeing();divide();byHand();layoutHand();
+            body.Children.Add(card(box,"#D5E2E8"));ways();proving();abroad();straining();seeing();divide();byHand();layoutHand();
         };
         // ---- 3 what it can do ----
         Action check=delegate {
             title("wizard.check","wizard.check_help");var row=new WrapPanel();Action<Dictionary<string,object>> seen=delegate(Dictionary<string,object> r){if(Value(r,"event")=="map")map=r;};
-            body.Children.Add(Words(L("wizard.stop_help")+" "+L(local?"wizard.free":"wizard.check_cost"),15,"#2F444C"));big(row,"wizard.check_quick",delegate {work("studio.py","--examine --quick",seen,delegate {});});soft(row,"wizard.check_full",delegate {work("studio.py","--examine",seen,delegate {});});body.Children.Add(row);result(map);
+            body.Children.Add(Words(L("wizard.stop_help")+" "+L(local?"wizard.free":"wizard.check_cost"),15,"#2F444C"));big(row,"wizard.check_quick",delegate {work("studio.py","--examine --quick",seen,delegate {});});soft(row,"wizard.check_full",delegate {work("studio.py","--examine",seen,delegate {});});body.Children.Add(row);if(local && Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"proof")!=null)proving();result(map);
         };
         // ---- 4 improve ----
         Action improve=delegate {

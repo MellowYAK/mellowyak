@@ -8,7 +8,7 @@ import json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
 from pathlib import Path
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
 OLLAMA="http://127.0.0.1:11434"
-PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
+PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
 IDLE_SECONDS=900;QUIET=0x08000000
 _program={}
 
@@ -183,6 +183,33 @@ class Server:
         for place,size in re.findall(r"(\w+)\s+(?:model|KV|RS|compute) buffer size\s*=\s*([\d.]+) MiB",text):
             name=place if re.search(r"\d$",place) and not place.startswith("CPU") else "memory";out[name]=out.get(name,0)+float(size)
         return {k:round(v) for k,v in out.items() if v>=1}
+    def proof(self):
+        """Every setting of the stored way beside what the running engine itself reports. yes: the engine confirms it. no: it does something else. told: it was given to the engine, which says nothing about it."""
+        import psutil
+        try:text=self.log.read_text(encoding="utf-8",errors="replace")
+        except OSError:text=""
+        last=lambda form:(re.findall(form,text) or [None])[-1];rows=[];layout=self.layout;put=lambda key,want,seen,same=None:rows.append(dict(key=key,want=want,seen=seen,state="told" if seen is None else "yes" if (same(seen) if same else str(seen)==str(want)) else "no"))
+        try:own=psutil.Process(self.process.pid);wanted=os.path.normcase(str(program(layout.get("engine",""))[0]));found=[p for p in [own]+own.children(recursive=True) if os.path.normcase(p.exe())==wanted];put("engine",layout.get("engine","") or "base",(layout.get("engine","") or "base") if found else own.name())
+        except (psutil.Error,OSError,TypeError):put("engine",layout.get("engine","") or "base",None)
+        put("context",layout.get("context",16384),last(r"n_ctx\s+= (\d+)"),lambda v:int(v)>=layout.get("context",16384));put("batch",layout.get("batch",512),last(r"n_ubatch\s+= (\d+)"))
+        lies=self.places();cards=layout.get("cards") or [];on=[k for k in lies if k!="memory"];put("cards",cards,on if lies else None,lambda v:set(v)==set(cards))
+        if len(cards)>1 and layout.get("split") and lies:
+            whole=sum(layout["split"]);filled=sum(lies.get(c,0) for c in cards) or 1;shares=[round(100*lies.get(c,0)/filled) for c in cards];put("split",[round(100*x/whole) for x in layout["split"]],shares,lambda v:all(abs(a-100*b/whole)<=20 for a,b in zip(v,layout["split"])))
+        moved=re.findall(r"offloaded (\d+)/(\d+) layers",text)
+        if cards:put("layers",layout.get("layers",999),int(moved[-1][0]) if moved else None,lambda v:v>=min(layout.get("layers",999),int(moved[-1][1])))
+        if layout.get("pack"):put("pack",layout["pack"],last(r"K \((\w+)\)"))
+        if layout.get("flash") or layout.get("pack"):
+            refused=re.search(r"Flash Attention not supported, set to disabled|flash attention is disabled",text);seen=last(r"flash_attn\s+= (\w+)");put("flash",layout.get("flash") or "on","off" if refused else {"enabled":"on","disabled":"off"}.get(seen,seen))
+        if layout.get("prio"):
+            try:put("prio",layout["prio"],{psutil.ABOVE_NORMAL_PRIORITY_CLASS:1,psutil.HIGH_PRIORITY_CLASS:2}.get(self.process and psutil.Process(self.process.pid).nice(),0))
+            except psutil.Error:put("prio",layout["prio"],None)
+        if layout.get("threads"):put("threads",layout["threads"],last(r"n_threads\s*= (\d+)") or last(r"Threadpool set to (\d+) threads"))
+        if layout.get("threads_batch"):put("threads_batch",layout["threads_batch"],last(r"n_threads_batch\s*= (\d+)") or last(r"and (\d+) blasthreads"))
+        if layout.get("lock"):put("lock",layout["lock"],layout["lock"] if "mlock" in (last(r"load_mode = ([\w+]+)") or "") else None)
+        if layout.get("guess"):put("guess",layout["guess"],layout["guess"] if re.search(re.escape(layout["guess"]).replace("\\-","[-_]"),text) else None)
+        for key in ("experts_out","keep","talk","way","eyes"):
+            if layout.get(key):put(key,layout[key],None)
+        return rows
     def close(self):
         if self.process.poll() is None:
             self.process.terminate()
@@ -238,6 +265,7 @@ def ensure(model,check=lambda:None,limit=240):
         if holder.poll() is not None:break
         time.sleep(.2)
     if holder.poll() is None:holder.kill()
+    proofs=read(PROOFS);kind=one["layout"].get("engine","");proofs[model]=dict(profile=profiles(model).get("chosen"),kind=kind,rows=[dict(key="engine",want=kind or "base",seen="ollama",state="no")],time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
     write(NOW,dict(failed=[model,mark],time=time.time()));return None
 def serve(model):
     one=chosen(model)
@@ -246,8 +274,11 @@ def serve(model):
     if not about:raise SystemExit(4)
     try:web(OLLAMA+"/api/generate",dict(model=model,keep_alive=0)) # The same model does not have to lie on the cards twice.
     except (OSError,ValueError):pass
-    server=start(about,one["layout"])
+    server=start(about,one["layout"],record=True)
     if not server.ready:raise SystemExit(5)
+    try:rows=server.proof()
+    except (OSError,ValueError,KeyError,RuntimeError):rows=[]
+    proofs=read(PROOFS);proofs[model]=dict(profile=profiles(model).get("chosen"),kind=one["layout"].get("engine",""),rows=rows,time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
     me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,kind=one["layout"].get("engine",""),holder=me))
     try:
         while server.alive() and read(NOW).get("holder")==me:

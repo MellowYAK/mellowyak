@@ -4846,7 +4846,7 @@ def engine_port(model):
         import engine
         if not engine.chosen(model):return None
         began=time.monotonic();port=engine.ensure(model,check_cancellation)
-        diagnostic("engine_layout",used=bool(port),wait_ms=round((time.monotonic()-began)*1000));return port
+        now=engine.read(engine.PROOFS).get(model) or {};diagnostic("engine_layout",used=bool(port),kind=((engine.chosen(model) or {}).get("layout") or {}).get("engine","") or "base",ignored=[r["key"] for r in now.get("rows",[]) if r["state"]=="no"] if port else [],wait_ms=round((time.monotonic()-began)*1000));return port
     except (ImportError,OSError,ValueError,KeyError) as exc:
         diagnostic("engine_layout",used=False,error=type(exc).__name__);return None
 
