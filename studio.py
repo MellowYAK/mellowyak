@@ -207,6 +207,12 @@ class Studio:
         say(event="tune_end",**result);return result
 
 # ---- several models ----
+was_open=False
+def reopen():
+    """Somebody who works through Yak must not be left without it: when it was open before the model changed, it opens again."""
+    global was_open
+    if was_open:subprocess.Popen([str(exam.HERE/"HeyYak.exe")],cwd=str(exam.HERE),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    was_open=False
 def switch(model="",provider=None,back=None):
     """Yak reads its model when it starts. Only the lines for the model and for who provides it change. Returns what puts it back. "local:" names a model of this computer."""
     if model.startswith("local:"):model,provider=model[6:],"0"
@@ -216,9 +222,11 @@ def switch(model="",provider=None,back=None):
     before={i:lines[i] for i in (0,4,10,11)}
     for i,value in wanted.items():lines[i]=value
     import psutil
+    global was_open
     for p in psutil.process_iter(["name","exe"]):
         # Yak itself, started from this very folder, and nothing else.
         if (p.info["name"] or "").lower()=="heyyak.exe" and p.info["exe"] and Path(p.info["exe"])==exam.HERE/"HeyYak.exe":
+            was_open=True
             for part in p.children(recursive=True)+[p]:
                 try:part.kill()
                 except psutil.Error:pass
@@ -235,7 +243,7 @@ def compare(models,tasks,budget,minutes,limit,texts):
             for row in result.rows:
                 with open(HOME/"exam-tasks.jsonl","a",encoding="utf-8") as stream:stream.write(json.dumps(dict({k:v for k,v in row.items() if k!="answer"},time=time.strftime("%Y-%m-%d %H:%M"),model=model,suite=exam.SUITE,verdict=row["cause"].split(" ")[0]),ensure_ascii=False)+"\n")
     finally:
-        if before:switch(back=before)
+        if before:switch(back=before);reopen()
     ranked=sorted((r for r in rows if r["finished"] and not r["unsafe"]),key=lambda r:(-r["passed"],r["seconds"],r["cost"]))
     out=dict(time=time.strftime("%Y-%m-%d %H:%M"),kind="compare",tasks=tasks,rows=rows,best=ranked[0]["model"] if ranked else "",cost=round(spent,4),model=chosen)
     with open(HISTORY,"a",encoding="utf-8") as stream:stream.write(json.dumps(out,ensure_ascii=False)+"\n")

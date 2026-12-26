@@ -1363,7 +1363,7 @@ exam.memory_2|How many rows does the list in Yak Studio have?|Сколько с�
 exam.memory_3|Write my number in the name field there and save|Впиши мой номер там в поле имени и сохрани
 exam.learn|In Practice Studio, add one stereo track|В «Учебной студии» добавь одну стереодорожку
 clicks.trying_speed|Trying mouse speed {0}%, round {1} of 2. Please leave the mouse alone.|Проверяется скорость мыши {0}%, круг {1} из 2. Не трогайте мышь.
-clicks.tab_costs|Costs and success|Расходы и успех
+clicks.tab_costs|Results and costs|Результаты и расходы
 models.unproven|Fails in the real program|Не работает в настоящей программе
 area.real_programs|Real programs|Настоящие программы
 area.windows_work|Files and commands|Файлы и команды
@@ -1380,6 +1380,9 @@ costs.total|{0} $ for {1} requests. Tokens sent {2}, received {3}.|{0} $ за з
 costs.best|Best so far by success, then by price: {0}.|Лучшая пока по успеху, затем по цене: {0}.
 costs.no_best|For a recommendation a model needs at least 20 counted examination tasks.|Для рекомендации модели нужно не менее 20 учтённых задач проверки.
 costs.models|Models|Модели
+costs.exams|Every check|Все проверки
+studio2.tab_all|Everything in one press|Всё одним нажатием
+studio2.tab_areas|Only chosen areas|Только выбранные области
 costs.conversations|Conversations|Разговоры
 costs.prompts|Requests|Запросы
 costs.parts|Bottlenecks|Узкие места

@@ -3583,4 +3583,10 @@ Physical verification on alpha.411: see the results under Alpha.412.
 
 - Buttons that can do nothing at the moment leave the page completely, so that screen readers and Yak do not find them either.
 - The column with the passed tasks shows large numbers completely.
+Physical verification on alpha.412: see the results under Alpha.413.
+
+## Alpha.413 Yak returns after a model change, merged pages
+
+- Yak opens again by itself after another model was chosen in the studio. Before, it closed to read the new model and stayed closed, which left people who work only through Yak without it.
+- The check of chosen areas is part of the page "Check and tune", and the list of all checks is part of "Results and costs". The advanced view has two pages fewer.
 Physical verification pending.

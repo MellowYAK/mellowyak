@@ -51,7 +51,7 @@ sealed partial class Calibration {
     [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int message,IntPtr w,IntPtr l);
     static readonly int ResultsMessage=RegisterWindowMessage("HeyYak-Calibration-Results");
-    static bool showResults;TabItem modelsTab;
+    static bool showResults,resultsWanted;static TabItem examsTab;static TabControl resultTables;TabItem costsTab;
     [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string kind,string title);
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Edges {public int Left,Top,Right,Bottom;}
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Edges edges);
@@ -65,7 +65,7 @@ sealed partial class Calibration {
         if(left-area.Left>=area.Right-right)win.Left=Math.Max(area.Left,left-win.ActualWidth-8);
         else win.Left=Math.Min(area.Right-win.ActualWidth,right+8);
     }
-    void ShowResults(){Simple(false);modelsTab.Content=Models();pages.SelectedItem=modelsTab;}
+    void ShowResults(){Simple(false);resultsWanted=true;examsTab.Content=Models();pages.SelectedItem=costsTab;resultTables.SelectedItem=examsTab;}
     [STAThread] static void Main(string[] args){
         bool first;
         using(var one=new System.Threading.Mutex(true,"Local\\HeyYak-Calibration",out first)){
@@ -114,11 +114,10 @@ sealed partial class Calibration {
         wizardTab=new TabItem {Header=L("clicks.tab_wizard"),Padding=new Thickness(14,6,14,6),Content=Wizard(win)};tabs.Items.Add(wizardTab);
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};tabs.Items.Add(new TabItem {Header=L("clicks.tab_presses"),Padding=new Thickness(14,6,14,6),Content=page});
         practiceTab=new TabItem {Header=L("clicks.tab_practice"),Padding=new Thickness(14,6,14,6),Content=Practice()};tabs.Items.Add(practiceTab);
-        tabs.Items.Add(new TabItem {Header=L("clicks.tab_studio"),Padding=new Thickness(14,6,14,6),Content=Studio(win)});
-        tabs.Items.Add(new TabItem {Header=L("clicks.tab_exam"),Padding=new Thickness(14,6,14,6),Content=Exam(win)});
-        tabs.Items.Add(new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()});
+        tabs.Items.Add(new TabItem {Header=L("clicks.tab_studio"),Padding=new Thickness(14,6,14,6),Content=Checks(win)});
+        costsTab=new TabItem {Header=L("clicks.tab_costs"),Padding=new Thickness(14,6,14,6),Content=Costs()};tabs.Items.Add(costsTab);
         tabs.Items.Add(new TabItem {Header=L("clicks.tab_log"),Padding=new Thickness(14,6,14,6),Content=LiveLog(win)});
-        var models=new TabItem {Header=L("clicks.tab_models"),Padding=new Thickness(14,6,14,6),Content=Models()};models.PreviewMouseLeftButtonDown+=delegate {if(!models.IsSelected)models.Content=Models();};tabs.Items.Add(models);modelsTab=models;Simple(true);if(showResults)ShowResults();
+        Simple(true);if(showResults)ShowResults();
         var intro=Copy("clicks.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         var bottom=new StackPanel {Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);page.Children.Add(bottom);
         var report=new TextBlock {Text=L("clicks.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(2,0,0,8)};
@@ -393,6 +392,11 @@ sealed partial class Calibration {
     async void StopExam(){
         var p=exam;if(p==null)return;try{if(!p.HasExited){var line=Encoding.UTF8.GetBytes("stop\n");await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);await p.StandardInput.BaseStream.FlushAsync();}}catch(InvalidOperationException){}catch(IOException){}
     }
+    // The whole check and the check of chosen areas are one page.
+    FrameworkElement Checks(Window win){
+        var both=new TabControl {Background=Ink("#F5FAFD"),BorderThickness=new Thickness(0),Margin=new Thickness(6,6,6,0)};
+        both.Items.Add(new TabItem {Header=L("studio2.tab_all"),Padding=new Thickness(12,5,12,5),Content=Studio(win)});both.Items.Add(new TabItem {Header=L("studio2.tab_areas"),Padding=new Thickness(12,5,12,5),Content=Exam(win)});return both;
+    }
     // A hidden control is still found by screen readers, therefore it leaves the panel while it has no use.
     static void Present(Panel panel,UIElement part,int place,bool on){
         if(!on)panel.Children.Remove(part);else if(!panel.Children.Contains(part))panel.Children.Insert(Math.Min(place,panel.Children.Count),part);
@@ -444,7 +448,7 @@ sealed partial class Calibration {
         var row=Row();DockPanel.SetDock(row,Dock.Top);page.Children.Add(row);var period=new ComboBox {Width=150,Margin=new Thickness(0,0,8,8),VerticalContentAlignment=VerticalAlignment.Center};
         System.Windows.Automation.AutomationProperties.SetName(period,L("costs.period"));foreach(var key in new[]{"costs.day","costs.week","costs.month","costs.all"})period.Items.Add(L(key));period.SelectedIndex=3;row.Children.Add(period);
         var state=new TextBlock {FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(state,Dock.Top);page.Children.Add(state);
-        var tables=new TabControl {Background=Ink("#F5FAFD")};page.Children.Add(tables);bool reading=false;int read=-1;
+        var tables=new TabControl {Background=Ink("#F5FAFD")};page.Children.Add(tables);resultTables=tables;examsTab=new TabItem {Header=L("costs.exams"),Padding=new Thickness(10,4,10,4),Content=Models()};tables.Items.Add(examsTab);bool reading=false;int read=-1;
         // The tables follow the chosen period by themselves.
         Action load=null;load=async delegate {
             if(reading)return;
@@ -475,13 +479,13 @@ sealed partial class Calibration {
                 var parts=rows("phases");foreach(var r in parts)r["part"]=labels.ContainsKey("costs.part_"+word(r,"phase"))?L("costs.part_"+word(r,"phase")):word(r,"phase");
                 var total=(Dictionary<string,object>)data["total"];var best=word(data,"best");
                 state.Text=String.Format(L("costs.total"),num(total,"cost").ToString("0.00",inv),num(total,"requests").ToString("N0",inv),num(total,"input_tokens").ToString("N0",inv),num(total,"output_tokens").ToString("N0",inv))+" "+(best==""?L("costs.no_best"):String.Format(L("costs.best"),best));
-                int at=Math.Max(0,tables.SelectedIndex);tables.Items.Clear();
+                bool exams=tables.SelectedItem==examsTab && (resultsWanted || tables.Items.Count>1);int at=Math.Max(0,tables.SelectedIndex);resultsWanted=false;tables.Items.Clear();
                 Action<string,ListView> page1=delegate(string title,ListView view){tables.Items.Add(new TabItem {Header=L(title),Padding=new Thickness(10,4,10,4),Content=view});};
                 page1("costs.models",Table(models,new[]{"models.model","model","260"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","80"},new[]{"costs.each","each","85"},new[]{"models.result","score","85"},new[]{"costs.success","success","95"},new[]{"models.seconds","time_each","70"},new[]{"costs.waiting","share","80"},new[]{"costs.in_call","in_call","85"},new[]{"costs.strong","good","220"},new[]{"models.weak","bad","220"}));
                 page1("costs.conversations",Table(talks,new[]{"costs.conversation","name","300"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","80"},new[]{"costs.calls","calls","60"},new[]{"costs.in","in","90"},new[]{"costs.out","out","70"},new[]{"models.model","used","260"},new[]{"models.time","when","110"}));
                 page1("costs.prompts",Table(prompts,new[]{"costs.request","text","300"},new[]{"models.price","money","85"},new[]{"models.model","model","260"},new[]{"costs.calls","calls","60"},new[]{"costs.in","in","90"},new[]{"costs.took","took","70"},new[]{"costs.conversation","conversation","220"},new[]{"models.time","when","110"}));
                 page1("costs.parts",Table(parts,new[]{"costs.part","part","220"},new[]{"models.price","money","85"},new[]{"costs.calls","calls","70"},new[]{"costs.in","in","110"},new[]{"costs.out","out","90"},new[]{"costs.in_call","in_call","110"},new[]{"costs.wait","wait","110"}));
-                tables.SelectedIndex=at;
+                examsTab.Content=Models();tables.Items.Add(examsTab);if(exams)tables.SelectedItem=examsTab;else tables.SelectedIndex=at;
             }catch(Exception ex){Note("error",ex.GetType().Name);state.Text=L("costs.failed");}
             finally{reading=false;}
             if(read!=period.SelectedIndex)load();
@@ -585,8 +589,8 @@ sealed partial class Calibration {
             RunScript(win,"studio.py","--profiles",delegate(Dictionary<string,object> row){model=Value(row,"chosen");},delegate {if(!String.IsNullOrEmpty(model) && !model.Contains("\""))RunScript(win,"studio.py","--set \""+model+"\" "+pair,delegate {},delegate {state.Text=L("studio2.set_done");refresh();});});
         });
         var others=new TextBox {Width=360,Margin=new Thickness(0,0,4,4),VerticalContentAlignment=VerticalAlignment.Center};System.Windows.Automation.AutomationProperties.SetName(others,L("studio2.models"));
-        low.Children.Add(new TextBlock {Text=L("studio2.models"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});low.Children.Add(others);
-        compare=Add(low,L("studio2.compare"),delegate {
+        var several=Row();low.Children.Add(several);several.Children.Add(new TextBlock {Text=L("studio2.models"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});several.Children.Add(others);
+        compare=Add(several,L("studio2.compare"),delegate {
             var names=others.Text.Split(',').Select(x=>x.Trim()).Where(x=>x.Length>0).ToArray();
             if(names.Length==0 || names.Any(x=>!System.Text.RegularExpressions.Regex.IsMatch(x,@"^[A-Za-z0-9_.:/-]{1,160}$"))){state.Text=L("studio2.models_wrong");return;}
             run("--compare \""+String.Join(",",names)+"\"");

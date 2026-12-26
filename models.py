@@ -567,7 +567,7 @@ def main():
             if line.strip()=="stop":stopping.set();return
     threading.Thread(target=listen,daemon=True).start()
     if a.search is not None:return search(a.search)
-    if a.use_cloud:return say(event="used",model=a.use_cloud,before=studio.switch(a.use_cloud,"3")[11])
+    if a.use_cloud:old=studio.switch(a.use_cloud,"3")[11];studio.reopen();return say(event="used",model=a.use_cloud,before=old)
     if a.engine_offer or a.engine_get:
         name=a.engine_offer or a.engine_get
         try:
@@ -596,7 +596,7 @@ def main():
     if a.standard:keep(a.standard,None);engine.choose(a.standard,"");return say(event="standard",model=a.standard)
     if a.use:
         if not any(m["name"]==a.use for m in installed()[1]):raise SystemExit("not installed")
-        return say(event="used",model=a.use,before=studio.switch(a.use,"0")[11])
+        old=studio.switch(a.use,"0")[11];studio.reopen();return say(event="used",model=a.use,before=old)
     pc,rows=installed()
     for row in rows:
         seen=studio.map_of(row["name"]);row["score"]=seen["score"] # Empty until enough tasks were done with it.
