@@ -126,6 +126,9 @@ def arguments(about,layout,port):
     elif layout.get("flash") in ("on","off"):out+=["-fa",layout["flash"]]
     if layout.get("keep"):out+=["-cms",str(number("keep",1,16384,8192))]
     if layout.get("threads"):out+=["-t",str(number("threads",1,256,4))]
+    if layout.get("threads_batch"):out+=["-tb",str(number("threads_batch",1,256,4))]
+    if layout.get("lock"):out+=["-lm","mmap+mlock"]
+    if layout.get("prio"):out+=["--prio",str(number("prio",0,2,0))]
     if layout.get("plain"):out+=["--no-repack"]
     if layout.get("guess"):out+=["--spec-type",layout["guess"] if layout["guess"] in ("ngram-mod","ngram-simple","ngram-map-k","ngram-cache") else "ngram-mod"]
     if about["eyes"]:

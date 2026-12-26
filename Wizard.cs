@@ -162,8 +162,8 @@ sealed partial class Calibration {
             var split=layout!=null && layout.TryGetValue("split",out v)?((System.Collections.IEnumerable)v).Cast<object>().Select(x=>Convert.ToDouble(x,CultureInfo.InvariantCulture)).ToList():null;double all=split==null?0:split.Sum();
             var text=cards.Count==0?L("layout.memory"):split!=null && split.Count==cards.Count && all>0?String.Join(" + ",cards.Select((c,i)=>c+" "+Math.Round(100*split[i]/all)+"%")):String.Join(" + ",cards);
             if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+L("layout.memory")+(Number(layout,"experts_out")>0?" ("+L("layout.experts")+")":Value(r,"on_cards")==""?"":" "+(100-Number(r,"on_cards"))+"%");
-            foreach(var key in new[]{"batch","threads","keep"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text+=", "+L("layout."+key)+" "+Value(layout,key);
-            foreach(var key in new[]{"talk","pack","guess","eyes"})if(Value(layout,key)!="")text+=", "+L("layout."+key);
+            foreach(var key in new[]{"batch","threads","threads_batch","keep"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text+=", "+L("layout."+key)+" "+Value(layout,key);
+            foreach(var key in new[]{"talk","pack","guess","eyes","lock"})if(Value(layout,key)!="")text+=", "+L("layout."+key);if(Number(layout,"prio")>0)text+=", "+L("layout.pick_prio")+": "+L("layout.prio_"+Value(layout,"prio"));
             if(Value(layout,"flash")!="")text+=", "+L("layout.flash_"+Value(layout,"flash"));if(Value(layout,"way")=="row")text+=", "+L("layout.way");
             return text;
         };
@@ -179,17 +179,22 @@ sealed partial class Calibration {
             var row=Row();soft(row,"see.go",delegate {work("models.py","--see \""+model+"\"",delegate {},refresh);});box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
         };
         Action ways=delegate {
-            var own=mine.FirstOrDefault(m=>Value(m,"name")==model);var kept=Part(own,"layout");var all=Part(kept,"profiles");if(all==null || all.Count==0)return;
-            var box=new StackPanel();box.Children.Add(Words(L("layout.profiles"),17,"#173B40",true));string now=Value(kept,"chosen");
-            foreach(var name in new[]{""}.Concat(all.Keys)){
-                string n=name;var one=n==""?null:Part(all,n);var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var side=Row();DockPanel.SetDock(side,Dock.Right);string says=L(n==""?"layout.usual":n=="own"?"layout.own":"layout.fast");
-                if(n!=now){var b=soft(side,"layout.use",delegate {work("models.py",n==""?"--standard \""+model+"\"":"--choose \""+model+"\" --name "+n,delegate {},refresh);});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.use")+" "+says);}
+            var own=mine.FirstOrDefault(m=>Value(m,"name")==model);var kept=Part(own,"layout");var all=Part(kept,"profiles") ?? new Dictionary<string,object>();if(own==null)return;
+            var box=new StackPanel();box.Children.Add(Words(L("layout.engine"),17,"#173B40",true));box.Children.Add(Words(L("layout.engine_help"),15,"#2F444C"));string now=Value(kept,"chosen");
+            Action<string> with=delegate(string way){string wrong="";work("models.py","--engine \""+model+"\" --name "+way,delegate(Dictionary<string,object> r){if(Value(r,"event")=="engine_end")wrong=Value(r,"saved")=="True"?"":Value(r,"wrong");},delegate {refresh();note=wrong==""?L("layout.engine_set"):L("layout.why_"+wrong);});};
+            if(all.Count==0){
+                var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var side=Row();DockPanel.SetDock(side,Dock.Right);var b=soft(side,"layout.use",delegate {with("llama");});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.use")+" "+L("layout.llama"));
+                line.Children.Add(side);var text=new StackPanel();text.Children.Add(Words(L("layout.llama"),15,"#173B40",true));text.Children.Add(Words(L("layout.llama_help"),14,"#2F444C"));line.Children.Add(text);box.Children.Add(line);
+            }
+            foreach(var name in all.Keys.Concat(new[]{""})){
+                string n=name;var one=n==""?null:Part(all,n);var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var side=Row();DockPanel.SetDock(side,Dock.Right);string says=n==""?L("layout.ollama"):L("layout.llama")+" · "+L(n=="own"?"layout.own":n=="start"?"layout.start":"layout.fast");
+                if(n!=now){var b=soft(side,"layout.use",delegate {if(n=="")with("ollama");else work("models.py","--choose \""+model+"\" --name "+n,delegate {},refresh);});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.use")+" "+says);}
                 if(n!=""){var b=soft(side,"layout.share",delegate {
                     var ask=new Microsoft.Win32.SaveFileDialog {FileName=System.Text.RegularExpressions.Regex.Replace(model.Split('/').Last(),@"[^\w.-]","-")+".yak-profile.json",Filter=L("layout.share_kind")+"|*.json"};if(ask.ShowDialog(win)!=true)return;string told="";
                     work("models.py","--share \""+model+"\" --name "+n+" --file \""+ask.FileName+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="share_end")told=L(Value(r,"done")=="True"?"layout.shared":"layout.share_failed");},delegate {note=told;draw();});
                 });System.Windows.Automation.AutomationProperties.SetName(b,L("layout.share")+" "+says);}
                 if(n!=""){var b=soft(side,"layout.forget",delegate {work("models.py","--forget \""+model+"\" --name "+n,delegate {},refresh);});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.forget")+" "+says);}
-                line.Children.Add(side);var text=new StackPanel();text.Children.Add(Words((n==now?"✓  ":"")+says+(n==now?" · "+L("layout.now"):""),15,n==now?"#0B7A3B":"#173B40",true));if(one!=null)text.Children.Add(Words(place(Part(one,"layout"),null)+" · "+pace(Part(one,"result")),14,"#2F444C"));line.Children.Add(text);box.Children.Add(line);
+                line.Children.Add(side);var text=new StackPanel();text.Children.Add(Words((n==now?"✓  ":"")+says+(n==now?" · "+L("layout.now"):""),15,n==now?"#0B7A3B":"#173B40",true));text.Children.Add(Words(one==null?L("layout.ollama_help"):place(Part(one,"layout"),null)+" · "+pace(Part(one,"result")),14,"#2F444C"));line.Children.Add(text);box.Children.Add(line);
             }
             body.Children.Add(card(box,"#D5E2E8"));
         };
@@ -224,17 +229,24 @@ sealed partial class Calibration {
         Action layoutHand=delegate {
             if(simple || !hand)return;var box=new StackPanel();box.Children.Add(Words(L("layout.hand"),17,"#173B40",true));box.Children.Add(Words(L("layout.hand_help")+" "+String.Join(", ",Rows(pc,"cards").Select(c=>Value(c,"name"))),15,"#2F444C"));
             var kept=Part(mine.FirstOrDefault(m=>Value(m,"name")==model),"layout");var start=Part(Part(Part(kept,"profiles"),Value(kept,"chosen")),"layout");var fields=new Dictionary<string,TextBox>();var ticks=new Dictionary<string,CheckBox>();
-            foreach(var key in new[]{"shares","layers","experts_out","context","batch","threads"}){
+            var picks=new Dictionary<string,ComboBox>();
+            foreach(var key in new[]{"shares","layers","experts_out","context","batch","threads","threads_batch","keep"}){
                 var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var field=new TextBox {Width=120,FontSize=15,Padding=new Thickness(6),Text=start==null?"":Value(start,key)};System.Windows.Automation.AutomationProperties.SetName(field,L("layout.hand_"+key));DockPanel.SetDock(field,Dock.Right);line.Children.Add(field);line.Children.Add(Words(L("layout.hand_"+key),15,"#173B40"));fields[key]=field;box.Children.Add(line);
             }
-            foreach(var key in new[]{"talk","pack","guess"}){var tick=new CheckBox {Content=Words(L("layout."+key),15,"#173B40"),IsChecked=start!=null && Value(start,key)!="",Margin=new Thickness(0,4,0,4),VerticalContentAlignment=VerticalAlignment.Center};System.Windows.Automation.AutomationProperties.SetName(tick,L("layout."+key));ticks[key]=tick;box.Children.Add(tick);}
+            // The first entry leaves the decision to the engine.
+            foreach(var pick in new[]{new[]{"flash","on","off"},new[]{"way","row"},new[]{"pack","q8_0","q4_0"},new[]{"guess","ngram-mod","ngram-simple","ngram-map-k","ngram-cache"},new[]{"prio","1","2"}}){
+                var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var list=new ComboBox {Width=220,FontSize=15,Padding=new Thickness(6)};System.Windows.Automation.AutomationProperties.SetName(list,L("layout.pick_"+pick[0]));string old=start==null?"":Value(start,pick[0]);
+                list.Items.Add(new ComboBoxItem {Content=L("layout.pick_none"),Tag=""});foreach(var v in pick.Skip(1))list.Items.Add(new ComboBoxItem {Content=pick[0]=="guess"?v:L("layout."+pick[0]+"_"+v),Tag=v});
+                int at=Array.IndexOf(pick,old);list.SelectedIndex=at>0?at:pick[0]=="guess" && old!=""?1:0;DockPanel.SetDock(list,Dock.Right);line.Children.Add(list);line.Children.Add(Words(L("layout.pick_"+pick[0]),15,"#173B40"));picks[pick[0]]=list;box.Children.Add(line);
+            }
+            foreach(var key in new[]{"talk","lock"}){var tick=new CheckBox {Content=Words(L("layout."+key),15,"#173B40"),IsChecked=start!=null && Value(start,key)!="",Margin=new Thickness(0,4,0,4),VerticalContentAlignment=VerticalAlignment.Center};System.Windows.Automation.AutomationProperties.SetName(tick,L("layout."+key));ticks[key]=tick;box.Children.Add(tick);}
             var row=Row();soft(row,"layout.hand_go",delegate {
-                var typed=String.Join(",",fields.Select(f=>f.Key+"="+System.Text.RegularExpressions.Regex.Replace(f.Value.Text,@"[^0-9./]","")).Concat(ticks.Select(t=>t.Key+"="+(t.Value.IsChecked==true?"1":"0"))));string said="";
+                var typed=String.Join(",",fields.Select(f=>f.Key+"="+System.Text.RegularExpressions.Regex.Replace(f.Value.Text,@"[^0-9./]","")).Concat(picks.Select(p=>p.Key+"="+(string)((ComboBoxItem)p.Value.SelectedItem).Tag)).Concat(ticks.Select(t=>t.Key+"="+(t.Value.IsChecked==true?"1":"0"))));string said="";
                 work("models.py","--layout \""+model+"\" --values \""+typed+"\"",delegate(Dictionary<string,object> r){if(Value(r,"event")=="layout_end"){var wrong=Value(r,"wrong");said=Value(r,"saved")=="True"?L("layout.hand_saved")+" "+pace(Part(r,"after")):fields.ContainsKey(wrong)?String.Format(L("wizard.hand_wrong"),L("layout.hand_"+wrong)):L("layout.why_"+wrong);}},delegate {refresh();note=said;});
             });box.Children.Add(row);body.Children.Add(card(box,"#D5E2E8"));
         };
         Action quick=delegate {
-            title("wizard.speed","wizard.speed_help");var mineNow=mine.FirstOrDefault(m=>Value(m,"name")==model);var stored=Part(mineNow,"settings");body.Children.Add(Words(L((stored==null || stored.Count==0) && Value(Part(mineNow,"layout"),"chosen")==""?"wizard.speed_is_standard":"wizard.speed_is_own"),15,"#173B40"));
+            title("wizard.speed","wizard.speed_help");var mineNow=mine.FirstOrDefault(m=>Value(m,"name")==model);var stored=Part(mineNow,"settings");bool direct=Value(Part(mineNow,"layout"),"chosen")!="";body.Children.Add(Words(String.Format(L((stored==null || stored.Count==0) && !direct?"wizard.speed_is_standard":"wizard.speed_is_own"),L(direct?"layout.llama":"layout.ollama")),15,"#173B40"));
             var extent=new WrapPanel {Margin=new Thickness(0,6,0,2)};extent.Children.Add(new TextBlock {Text=L("wizard.rounds"),FontSize=15,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});
             var many=new ComboBox {FontSize=15,Padding=new Thickness(8,5,8,5),Width=300,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,16,0)};foreach(var n in Rounds)many.Items.Add(new ComboBoxItem {Content=String.Format(L("wizard.rounds_"+n),n),Tag=n});many.SelectedIndex=Array.IndexOf(Rounds,rounds);many.SelectionChanged+=delegate {rounds=Rounds[many.SelectedIndex];};System.Windows.Automation.AutomationProperties.SetName(many,L("wizard.rounds"));extent.Children.Add(many);
             var tips=new CheckBox {Content=Words(L("wizard.web"),15,"#173B40"),IsChecked=web,VerticalContentAlignment=VerticalAlignment.Center};tips.Click+=delegate {web=tips.IsChecked==true;};System.Windows.Automation.AutomationProperties.SetName(tips,L("wizard.web"));extent.Children.Add(tips);body.Children.Add(extent);

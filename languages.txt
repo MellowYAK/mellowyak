@@ -1770,8 +1770,8 @@ wizard.did|did {0} of {1} tasks|выполнено задач: {0} из {1}
 wizard.now_weak|It did only {0} of {1} practice tasks. In daily use it will often press the wrong thing or stop halfway, so stay and watch. More capable models are on the internet, for about one cent a task.|Она выполнила только {0} из {1} учебных задач. В обычной работе она часто будет нажимать не то или останавливаться на полпути, поэтому следите за ней. Более способные модели есть в интернете, примерно за один цент за задачу.
 wizard.tried|Did {0} of {1} practice tasks when we tried it, about {2} cents a task|При нашей проверке выполнено задач: {0} из {1}, около {2} цента за задачу
 wizard.net_other|Or write the exact name of another model from openrouter.ai:|Или напишите точное имя другой модели с openrouter.ai:
-wizard.speed_is_standard|Now in use: the normal settings.|Сейчас используются обычные настройки.
-wizard.speed_is_own|Now in use: settings chosen for this computer.|Сейчас используются настройки, подобранные для этого компьютера.
+wizard.speed_is_standard|Now in use: {0} with its normal settings.|Сейчас используется {0} с обычными настройками.
+wizard.speed_is_own|Now in use: {0} with settings chosen for this computer.|Сейчас используется {0} с настройками, подобранными для этого компьютера.
 wizard.improve_help_free|Yak practises with this model to make fewer mistakes and work faster. It keeps a change only when the same tasks went better twice. It takes at most 45 minutes, and you can skip this step.|Yak тренируется с этой моделью, чтобы ошибаться реже и работать быстрее. Изменение остаётся, только если те же задачи дважды прошли лучше. Не дольше 45 минут, этот шаг можно пропустить.
 wizard.partly_checked|You can start now. Yak has not checked this model fully yet.|Можно начинать. Yak ещё не полностью проверил эту модель.
 wizard.skip|Skip this step|Пропустить этот шаг
@@ -1862,8 +1862,14 @@ layout.pack|Packed conversation, needs less memory|Сжатый разговор
 layout.guess|Guesses repeated text ahead|Угадывает повторяющийся текст заранее
 layout.eyes|pictures on another card|снимки на другой карте
 layout.tried|What was tried, the quickest first|Что было испробовано, самое быстрое первым
-layout.profiles|Saved ways to run this model|Сохранённые способы запуска этой модели
-layout.usual|The usual way|Обычный способ
+layout.engine|The engine that runs this model|Движок, который запускает эту модель
+layout.engine_help|Both work on this computer without the internet. You can change it at any time.|Оба работают на этом компьютере без интернета. Выбор можно изменить в любое время.
+layout.engine_set|Done. Yak uses this engine now.|Готово. Теперь Yak использует этот движок.
+layout.llama|llama.cpp|llama.cpp
+layout.llama_help|Works directly on the graphics cards and the processor, with the most settings to tune. Yak first measures one start setting.|Работает напрямую с видеокартами и процессором, больше всего настроек. Сначала Yak измерит одну начальную настройку.
+layout.ollama|Ollama|Ollama
+layout.ollama_help|Decides most things by itself. Fewer settings.|Почти всё решает сам. Меньше настроек.
+layout.start|Start setting|Начальная настройка
 layout.fast|The quickest that was found|Самый быстрый из найденных
 layout.own|Your own numbers|Ваши собственные числа
 layout.use|Use this|Использовать
@@ -1872,7 +1878,7 @@ layout.why_no_room|did not start, there is not enough room|не запустил
 layout.why_slow|stopped, much slower than the best|остановлено, намного медленнее лучшего
 layout.why_failed|did not answer|не ответила
 layout.why_stopped|Stopped. Nothing was changed.|Остановлено. Ничего не изменено.
-layout.why_engine|This model cannot be divided by hand here.|Эту модель нельзя разделить вручную на этом компьютере.
+layout.why_engine|llama.cpp cannot run this model here.|llama.cpp не может запустить эту модель на этом компьютере.
 layout.hand|Divide the model by hand|Разделить модель вручную
 layout.hand_help|Yak tries your numbers. If the model works with them, they are saved. Graphics cards in order:|Yak сначала измеряет ваши числа и сохраняет их, только если модель с ними работает. Видеокарты по порядку:
 layout.hand_shares|Share of each graphics card, for example 1/3 (0 = do not use this card)|Доля каждой видеокарты, например 1/3 (0 = не использовать)
@@ -1880,7 +1886,22 @@ layout.hand_layers|Layers on the graphics cards, the rest stays in ordinary memo
 layout.hand_experts_out|Layers whose experts stay in ordinary memory|Слои, эксперты которых остаются в обычной памяти
 layout.hand_context|How much the model can keep in mind (tokens)|Сколько модель может держать в памяти (токены)
 layout.hand_batch|How much it reads at once|Сколько читается за один раз
-layout.hand_threads|Processor threads|Потоки процессора
+layout.hand_threads|Processor threads while writing|Потоки процессора при ответе
+layout.hand_threads_batch|Processor threads while reading|Потоки процессора при чтении
+layout.hand_keep|Remembers its place every (tokens)|Запоминает место каждые (токенов)
+layout.threads_batch|threads while reading|потоки при чтении
+layout.lock|Model held in memory, Windows does not move it to the disk|Модель закреплена в памяти, Windows не переносит её на диск
+layout.pick_none|automatic|автоматически
+layout.pick_flash|Quick attention|Быстрое внимание
+layout.pick_way|Division between the cards|Разделение между картами
+layout.pick_pack|Packing of the conversation, needs less memory|Сжатие разговора, нужно меньше памяти
+layout.pick_guess|Guessing repeated text ahead|Угадывание повторяющегося текста
+layout.pick_prio|Priority in Windows|Приоритет в Windows
+layout.way_row|every layer divided|каждый слой разделён
+layout.pack_q8_0|to about half|примерно вдвое
+layout.pack_q4_0|to about a quarter, less exact|примерно вчетверо, менее точно
+layout.prio_1|higher|повышенный
+layout.prio_2|high|высокий
 layout.hand_go|Measure and save|Измерить и сохранить
 layout.hand_saved|Saved and in use.|Сохранено и используется.
 see.title|How well it sees|Насколько хорошо она видит
@@ -1931,7 +1952,7 @@ others.take|Open a settings file from somebody|Открыть файл наст�
 others.taken|Added for {0}.|Добавлено для {0}.
 others.not_here|Added. It is for {0}, which is not installed on this computer.|Добавлено. Это для {0}, а этой модели на компьютере нет.
 others.wrong|This is not a settings file of Yak.|Это не файл настроек Yak.
-wizard.speed_other|Trying the settings of the other engine…|Пробую настройки другого движка…
+wizard.speed_other|Trying other settings of Ollama…|Пробую другие настройки Ollama…
 wizard.busy|Another measurement is still running. Two at once would give wrong numbers. Wait until it ends, or stop it.|Другое измерение ещё идёт. Два сразу дали бы неверные числа. Дождитесь конца или остановите его.
 places.best|Quickest here: {0}|Быстрее всего здесь: {0}
 others.none|There is no file from another computer yet.|Файлов с других компьютеров пока нет.

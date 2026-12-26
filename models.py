@@ -432,17 +432,36 @@ def own_layout(model,values):
             if len(shares)!=len(found[2]) or min(shares)<0 or max(shares)>1000:raise ValueError
             layout["cards"]=[c["id"] for c,s in zip(found[2],shares) if s>0]
             if len(layout["cards"])>1:layout["split"]=[s for s in shares if s>0]
-        for key,low,high in (("layers",0,999),("context",2048,262144),("batch",32,8192),("threads",1,256),("experts_out",0,999)):
+        for key,low,high in (("layers",0,999),("context",2048,262144),("batch",32,8192),("threads",1,256),("threads_batch",1,256),("experts_out",0,999),("keep",1,16384),("prio",0,2)):
             if key in typed:
                 wrong=key;layout[key]=int(typed[key])
                 if not low<=layout[key]<=high:raise ValueError
-        for key,name,value in (("talk","talk","memory"),("pack","pack","q8_0"),("guess","guess",True)):
-            if typed.get(key)=="1":layout[name]=value
+        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES)):
+            if key in typed:
+                wrong=key
+                if typed[key] not in known:raise ValueError
+                layout[key]=typed[key]
+        for key in ("talk","lock"):
+            if typed.get(key)=="1":layout[key]="memory"
     except ValueError:return say(event="layout_end",model=model,saved=False,wrong=wrong)
     engine.release();say(event="speed_try",number=1,all=1,setting="own",value=layout);result=lay(about,layout)
     saved=bool(result and result["ok"])
     if saved:engine.store(model,"own",fitted(about,layout) or layout,result)
     say(event="layout_end",model=model,saved=saved,wrong="" if saved else "stopped" if result is None else result["why"],after=result,**engine.profiles(model))
+
+def run_with(model,way):
+    """The person decides which engine runs the model. llama.cpp needs to know how to divide it, so a first division is measured when none is stored for these cards."""
+    if way=="ollama":
+        engine.choose(model,"");return say(event="engine_end",model=model,saved=not engine.chosen(model),wrong="",**engine.profiles(model))
+    about=engine.facts(model);found=engine.program();result=None
+    if not about or not found:return say(event="engine_end",model=model,saved=False,wrong="engine")
+    ready={n:p for n,p in (engine.profiles(model).get("profiles") or {}).items() if p.get("cards")==engine.fingerprint()}
+    if ready:saved=engine.choose(model,min(ready,key=lambda n:(ready[n].get("result") or {}).get("step") or 9999))
+    else:
+        engine.release();unload(model);context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);layout=layouts(about,engine.cards_free(),context)[0][1]
+        say(event="speed_try",number=1,all=1,setting="start",value=layout);result=lay(about,layout);saved=bool(result and result["ok"])
+        if saved:engine.store(model,"start",fitted(about,layout) or layout,result)
+    say(event="engine_end",model=model,saved=saved,wrong="" if saved else "stopped" if ready or result is None else result["why"],after=result,**engine.profiles(model))
 
 BY_HAND=dict(num_ctx=(4096,262144),num_gpu=(0,200),num_batch=(32,4096),num_thread=(1,256),temperature=(0,1))
 def by_hand(model,text):
@@ -497,7 +516,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -507,7 +526,7 @@ def main():
     if a.use_cloud:return say(event="used",model=a.use_cloud,before=studio.switch(a.use_cloud,"3")[11])
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
-    if a.speed or a.see or a.places or a.layout:
+    if a.speed or a.see or a.places or a.layout or a.engine:
         lock=alone()
         if not lock:return say(event="busy")
     if a.speed:return fastest(a.speed,a.minutes,a.rounds,a.web)
@@ -519,6 +538,7 @@ def main():
     if a.forget:return say(event="layout",model=a.forget,done=engine.forget(a.forget,a.name),**engine.profiles(a.forget))
     if a.set:return by_hand(a.set,a.values)
     if a.layout:return own_layout(a.layout,a.values)
+    if a.engine:return run_with(a.engine,a.name)
     if a.standard:keep(a.standard,None);engine.choose(a.standard,"");return say(event="standard",model=a.standard)
     if a.use:
         if not any(m["name"]==a.use for m in installed()[1]):raise SystemExit("not installed")

@@ -34,6 +34,8 @@ def neighbours(about,layout,cards,cpu):
     if partly(about,layout):
         for n in dict.fromkeys((cpu["cores"],max(1,cpu["cores"]-1),cpu["threads"],max(1,cpu["cores"]//2))):
             if n!=layout.get("threads"):put("threads",threads=n)
+            if n!=layout.get("threads_batch"):put("threads",threads_batch=n)
+        put("prio",prio=0 if layout.get("prio") else 2)
         few=max(1,about["layers"]//16)
         if layout.get("layers",999)<about["layers"]:put("more_layers",layers=min(about["layers"],layout["layers"]+few));put("more_layers",layers=max(1,layout["layers"]-few))
         if layout.get("experts_out"):put("more_layers",experts_out=max(0,layout["experts_out"]-few));put("more_layers",experts_out=min(about["layers"],layout["experts_out"]+few))
@@ -89,6 +91,8 @@ def settings_in(text):
         if v in GUESSES:out.append(("guess",dict(guess=v)))
     for n in every("-t|--threads",r"\d+"):
         if 1<=int(n)<=128:out.append(("threads",dict(threads=int(n))))
+    for n in every("-tb|--threads-batch",r"\d+"):
+        if 1<=int(n)<=128:out.append(("threads",dict(threads_batch=int(n))))
     for n in every("-ncmoe|--n-cpu-moe",r"\d+"):
         if 1<=int(n)<=200:out.append(("more_layers",dict(experts_out=int(n))))
     for v in every("-sm|--split-mode"):
@@ -132,7 +136,7 @@ def tips(model,about,cards,cpu,stop=lambda:False):
     return fits,pages
 
 # ---- profiles for other people ----
-LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"way":str,"talk":str}
+LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"way":str,"talk":str}
 def tidy(layout):
     """Only known names with the right kind of value. A card is written as its place in the list, because its name in the engine differs from computer to computer."""
     out={}

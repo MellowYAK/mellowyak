@@ -2454,4 +2454,13 @@ Physical verification on alpha.399: see the results under Alpha.400.
 The answer that names what a control accepts now also comes from the check before the action, where most refusals happen.
 When a search keeps the way that is in use, the Speed page shows what was measured now and not an old number.
 Checks on alpha.399: the owner's model on the internet passed 4 of 4 practice tasks. The 30B model, which sees no pictures, put a window away in 43 s after 195 s without success before.
+Physical verification on alpha.400: see the results under Alpha.401.
+
+## Alpha.401 Choose the engine
+
+The Speed page names the engine that runs a model and lets the person choose it: llama.cpp, which works directly on the graphics cards and has more settings, or Ollama.
+A model without a stored division for llama.cpp gets a first one that is measured before it is used.
+More settings by hand: processor threads while reading, quick attention, division of every layer, two strengths of packing, four ways of guessing ahead, priority in Windows, holding the model in memory, and how often it remembers its place.
+The search tries the new processor settings too when the processor does a part of the work.
+Checks on alpha.400: the 30B model without sight chose an entry of a long list for the first time, in 109 s, after Yak told it what the list accepts.
 Physical verification pending.
