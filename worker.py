@@ -2198,6 +2198,10 @@ def step_parts(req,name,args,form="doing"):
     args=args if isinstance(args,dict) else {}
     key=name[4:] if name.startswith("yak.") else ""
     word=INPUT_WORDS.get(args.get("operation"),"click") if key in ("surface_input","control_action","desktop_click") else STEP_WORDS.get(key)
+    if key=="yak_self":
+        # Yak himself has no window and no place, so the plain word is all.
+        word="self_draw" if args.get("draw") else "self_improve" if args.get("improve") else "self_move" if args.get("move") else "self_wear" if any(args.get(p) for p in ("character","clothes","head","neck","face","hand")) else "self_look"
+        return rt.tr(form+"."+word),"",word=="self_look"
     if word is None:return None
     target=args.get("target")
     record=(req.get("_observed_windows") or {}).get(target) if isinstance(target,str) else None
@@ -2998,6 +3002,15 @@ def expand_closure_citation(checks,observations,evidence,last_action):
         if latest is None or int(row["id"])>int(latest["id"]):latest=row
     if not named or not closure_evidence_valid(checks,observations,expanded):return None
     return expanded,dict(observation=latest["id"],typed_proof="window_absence")
+
+def shown_by_yak(observations):
+    """The request was only about Yak himself, and his own window confirmed the last change. That needs no quotation."""
+    rows=[o for o in observations if not o.get("host_context")]
+    if not rows or any(o["tool"]!="yak.yak_self" for o in rows):return None
+    try:result=json.loads(rows[-1]["result"])
+    except (ValueError,TypeError):return None
+    if isinstance(result,dict) and result.get("already_done_in_this_request"):result=result.get("result")
+    return str(rows[-1]["id"]) if isinstance(result,dict) and result.get("confirmed_on_screen") is True else None
 
 def closing_declined(observations):
     """The last step was only Yak's own notice that a window stays open because nobody asked to close it. Nothing was sent, so nothing failed; what came before still counts."""
@@ -4565,6 +4578,12 @@ def run_tools(req,choice):
                     candidate=None
                     req.pop("_native_completion_candidate",None)
                     verification=dict(observation=str(choice["evidence"][-1]),typed_proof="files_read_back")
+                elif complete and not failed and not unmet and (self_step:=shown_by_yak(observations)):
+                    choice=dict(choice,evidence=[self_step])
+                    valid_evidence=quote_ok=True
+                    candidate=None
+                    req.pop("_native_completion_candidate",None)
+                    verification=dict(observation=self_step,typed_proof="shown_by_yak")
                 fallback_candidate=None
                 # A native tool completion may cite a valid observation with an
                 # invalid citation. Assess the actual current surface against

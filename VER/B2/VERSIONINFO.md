@@ -2791,4 +2791,13 @@ Yak looks at every new thing he drew, as he wears it. Size and place are correct
 After a drawing Yak asks whether it came out well. After a No the person says what should be better, also with a picture, and Yak improves it.
 Every thing in the inventory has the button Change it. It opens a chat about that thing alone, which is kept and opens again the next time.
 A replaced drawing leaves the inventory but is not deleted. A thing around the neck is drawn without the part behind the neck.
+Physical verification on alpha.442: see the results under Alpha.443.
+
+## Alpha.443 Layers around the neck and a shorter check
+
+What goes around the neck lies over the clothes and behind the chin, so a collar sits on the neck and is still seen. A tie or a medal hangs in front.
+Yak corrects size and place first, which is free and quick, and draws a thing again at most once. A thing is drawn or improved only once in one request.
+After a No one button is enough: Yak looks at himself and fixes it. Words and a picture are only for those who want to add them.
+The steps say in plain words what Yak does with himself. A stop in the middle of a drawing no longer leaves half a picture.
+A request that is only about Yak himself ends as soon as his own window has confirmed it. It could end as unsure before, although the thing was on.
 Physical verification pending.

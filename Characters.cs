@@ -145,7 +145,11 @@ sealed partial class Yak {
         // Things to wear are drawn on the same canvas as the body, in the place where they sit, so they need no numbers.
         void Wear(string place,string file){
             var image=Picture(Load(file,Sharp),Width,Height);
-            if(place=="neck"){image.RenderTransform=hairShift;upper.Children.Add(image);SetZIndex(image,34);}
+            if(place=="neck"){
+                // What goes around the neck lies over the clothes and behind the chin. What hangs in front, such as a tie, lies before everything.
+                string layer=IoPath.ChangeExtension(file,".txt");bool around=File.Exists(layer) && File.ReadAllText(layer).Trim()=="around";
+                image.RenderTransform=hairShift;upper.Children.Add(image);SetZIndex(image,around?27:34);
+            }
             else if(place=="face"){image.RenderTransform=faceShift;if(Has("glasses"))parts["glasses"].Visibility=Visibility.Collapsed;head.Children.Add(image);}
             else{image.RenderTransform=hairShift;head.Children.Add(image);}
         }

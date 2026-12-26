@@ -2862,13 +2862,13 @@ costs.part_video|Making videos|Создание видео
 character.looking|Yak is looking at himself with the new thing on.|Yak смотрит на себя с новой вещью.
 draw.question|Did it come out well?|Хорошо получилось?
 draw.thanks|Good. It stays on until you ask to take it off.|Отлично. Вещь останется, пока вы не попросите её снять.
-draw.what|What should be better?|Что нужно исправить?
-draw.again|Improve it|Исправить
-draw.private|Yak looks at it, moves it or draws it again. A new drawing can cost money.|Yak посмотрит, подвинет вещь или нарисует заново. Новый рисунок может стоить денег.
+draw.what|What should be better? You may leave this empty.|Что нужно исправить? Можно ничего не писать.
+draw.again|Look at yourself and fix it|Посмотри на себя и исправь
+draw.private|Yak sees himself, so no picture is needed. He moves the thing or draws it again. A new drawing can cost money.|Yak видит себя сам, картинка не нужна. Он подвинет вещь или нарисует заново. Новый рисунок может стоить денег.
 draw.request|Improve the thing you drew for yourself: {0} ({1}). {2}|Исправь вещь, которую ты себе нарисовал: {0} ({1}). {2}
 draw.look_only|Look at it and make it better.|Посмотри и сделай лучше.
 brain.yak_check|Yak looks at every new thing and corrects it by himself|Yak сам проверяет каждую новую вещь и исправляет её
-brain.yak_check_help|The main model has to see pictures. Size and place are corrected without a new drawing. At most two new drawings are paid for.|Основная модель должна видеть картинки. Размер и место исправляются без нового рисунка. Оплачивается не более двух новых рисунков.
+brain.yak_check_help|The main model has to see pictures. Size and place are corrected without a new drawing. At most one more drawing is paid for.|Основная модель должна видеть картинки. Размер и место исправляются без нового рисунка. Оплачивается не более одного нового рисунка.
 item.edit|Change it|Изменить
 item.about|About: {0}. Say what to change.|Речь о вещи: {0}. Скажите, что изменить.
 place.head|on the head|на голове
@@ -2876,3 +2876,18 @@ place.neck|around the neck|на шее
 place.face|on the face|на лице
 place.hand|in the hand|в руке
 place.clothes|clothes|одежда
+doing.self_draw|Drawing something for himself|Рисую для себя вещь
+did.self_draw|Drew something for himself|Нарисовал для себя вещь
+may.self_draw|Draw something for himself?|Нарисовать для себя вещь?
+doing.self_improve|Improving the drawing|Исправляю рисунок
+did.self_improve|Improved the drawing|Исправил рисунок
+may.self_improve|Improve the drawing?|Исправить рисунок?
+doing.self_move|Showing a movement|Показываю движение
+did.self_move|Showed a movement|Показал движение
+may.self_move|Show a movement?|Показать движение?
+doing.self_wear|Changing clothes|Переодеваюсь
+did.self_wear|Changed clothes|Переоделся
+may.self_wear|Change clothes?|Переодеться?
+doing.self_look|Looking at what he has|Смотрю, что у меня есть
+did.self_look|Looked at what he has|Посмотрел, что у меня есть
+may.self_look|Look at what he has?|Посмотреть, что у меня есть?
