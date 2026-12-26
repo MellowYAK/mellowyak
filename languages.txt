@@ -2646,7 +2646,7 @@ configs.pages|{0} pages on the internet were read.|Прочитано стран
 configs.moved|A quicker configuration was found. It has the star now.|Найдена более быстрая конфигурация. Звезда теперь у неё.
 configs.quicker|A quicker configuration was found|Найдена более быстрая конфигурация
 configs.quicker_help|Your own choice keeps the star. Choose the quicker one in the list if you want it.|Звезда остаётся у вашего выбора. Если хотите, выберите более быструю в списке.
-configs.same|The one with the star is still the best|Лучшей остаётся конфигурация со звёздочкой
+configs.same|No clearly better one was found. The star stays where it is.|Заметно лучшей не нашлось. Звезда остаётся на месте.
 configs.empty|There is nothing new left to try close to it.|Рядом с ней больше нечего пробовать.
 configs.more|Look for a better one|Искать лучшую
 configs.more_help|The search goes on where it ended. What is in the list is not measured again; only the two best are checked once more at the end.|Поиск продолжается с того же места. То, что уже в списке, заново не измеряется; только две лучшие проверяются ещё раз в конце.

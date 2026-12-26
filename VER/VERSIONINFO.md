@@ -3747,4 +3747,12 @@ Physical verification on alpha.431: see the results under Alpha.432.
 Files: engine.py, models.py.
 - A division between the cards that differs by three parts in a hundred or less from one in the list counts as the same one and is not measured again.
 Next action: the owner chooses which of the numbered design remarks to correct.
+Physical verification on alpha.432: see the results under Alpha.433.
+
+## Alpha.433 Plain words after a search
+
+Files: languages.txt.
+- After a search without a better result the window says that no clearly better configuration was found and that the star stays.
+Checked in the window with a small model: choosing the star, five new configurations without a repeated one, and Yak loading the starred one.
+Next action: the owner chooses which of the numbered design remarks to correct.
 Physical verification pending.
