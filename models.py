@@ -14,7 +14,7 @@ One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is dele
 import argparse,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import engine,engines,exam,studio,tuner
+import contest,engine,engines,exam,studio,tuner
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 SERVER="http://127.0.0.1:11434"
 # What a request of Yak really needs: its rules, the screen and the last steps.
@@ -351,7 +351,7 @@ def fastest(model,minutes,rounds=1,web=False):
         if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
             # The way in use stays, but what is shown about it is what was measured now.
             engine.store(model,engine.profiles(model)["chosen"],before["layout"],dict(again,usual=first["step"],source=(before.get("result") or {}).get("source","")))
-        if saved:engine.store(model,kind or "fast",fitted(about,kept) or kept,dict(again,usual=first["step"],source=again["source"]));way="engine"
+        if saved:engine.store(model,kind or "fast",fitted(about,kept) or kept,dict(again,usual=first["step"],before={k:first.get(k) for k in ("ok","step","reading","writing","places")},tries=len(tried),source=again["source"]));way="engine"
     if not saved and usual and not stopping.is_set():
         again=by_ollama(usual["options"])
         if again and again["ok"] and again["right"]>=first["right"] and again["step"]<first["step"]*.95:keep(model,usual["options"]);engine.choose(model,"");saved=True;way="ollama";kept={}
@@ -380,11 +380,9 @@ def take(file):
     rows=engine.read(tuner.SHARED);mine=[r for r in rows.get(row["model"],[]) if r!=row];rows[row["model"]]=([row]+mine)[:20];engine.write(tuner.SHARED,rows);say(event="take_end",done=True,model=row["model"],installed=any(m["name"]==row["model"] for m in installed()[1]))
 
 # ---- what the model sees ----
-def see(model):
+def sights():
     """Pictures with a known answer: small letters, places, small differences. Nothing on the screen is touched."""
     import random
-    about=engine.facts(model)
-    if not about or not about["sees"]:return say(event="see_end",model=model,score=0,passed=0,tests=0,sees=False)
     dice=random.Random(7);word=lambda:"".join(dice.choice("ABCDEFHKLMNPRTUVWXYZ234679") for _ in range(6));tests=[]
     for size in (28,18,13,10):
         w=word();tests.append((f"read_{size}",f"Read the code that stands in the middle of the picture.",picture(lambda d,w=w,size=size:d.text((640,360),w,fill="#202020",font=letters(size),anchor="mm")),lambda v,w=w:str(v).replace(" ","").upper()==w))
@@ -406,7 +404,15 @@ def see(model):
         for x,y in ((200,150),(500,420),(820,200),(1050,520),(300,560)):d.polygon([(x,y-45),(x+45,y+40),(x-45,y+40)],fill="#7B1FA2")
         for x,y in ((700,560),(1000,120)):d.rectangle((x-35,y-35,x+35,y+35),fill="#7B1FA2")
     tests.append(("count","How many triangles are there? Do not count other shapes.",picture(count),lambda v:str(v).strip()=="5"))
-    say(event="see_start",model=model,tests=len(tests));one=engine.chosen(model);server=None;rows=[]
+    return tests
+def looked(talk,question,image,right):
+    try:answer=say_json(talk.chat([dict(role="user",content=[dict(type="text",text=question+' Answer only with JSON that has one field named result.'),image])],60,180,response_format=dict(type="json_object"))["choices"][0]["message"]["content"]).get("result","")
+    except (OSError,ValueError,KeyError):answer=""
+    return bool(right(answer)),str(answer)[:40]
+def see(model):
+    about=engine.facts(model)
+    if not about or not about["sees"]:return say(event="see_end",model=model,score=0,passed=0,tests=0,sees=False)
+    tests=sights();say(event="see_start",model=model,tests=len(tests));one=engine.chosen(model);server=None;rows=[]
     try:held=any(m.get("name")==model for m in ask("/api/ps").get("models",[]))
     except (OSError,ValueError):held=True
     try:
@@ -414,10 +420,8 @@ def see(model):
         talk=server if server and server.ready else Ollama(model,dict(stored(model),num_ctx=max(8192,stored(model).get("num_ctx",0))))
         for name,question,image,right in tests:
             if stopping.is_set():break
-            began=time.monotonic();answer=""
-            try:answer=say_json(talk.chat([dict(role="user",content=[dict(type="text",text=question+' Answer only with JSON that has one field named result.'),image])],60,180,response_format=dict(type="json_object"))["choices"][0]["message"]["content"]).get("result","")
-            except (OSError,ValueError,KeyError):pass
-            rows.append(dict(test=name,passed=bool(right(answer)),answer=str(answer)[:40],seconds=round(time.monotonic()-began,1)));say(event="see_result",number=len(rows),tests=len(tests),**rows[-1])
+            began=time.monotonic();passed,answer=looked(talk,question,image,right)
+            rows.append(dict(test=name,passed=passed,answer=answer,seconds=round(time.monotonic()-began,1)));say(event="see_result",number=len(rows),tests=len(tests),**rows[-1])
     finally:
         if server:server.close()
         if not (server and server.ready) and not held:unload(model)
@@ -527,7 +531,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -544,9 +548,11 @@ def main():
     if a.engine_remove:engine.release();return say(event="engine_removed",ok=engines.remove(a.engine_remove))
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
-    if a.speed or a.see or a.places or a.layout or a.engine:
+    if a.speed or a.see or a.places or a.layout or a.engine or a.contest or a.strain:
         lock=alone()
         if not lock:return say(event="busy")
+    if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
+    if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
     if a.speed:return fastest(a.speed,a.minutes,a.rounds,a.web)
     if a.share:return share(a.share,a.name,a.file)
     if a.take:return take(a.take)
@@ -564,6 +570,8 @@ def main():
     pc,rows=installed()
     for row in rows:
         seen=studio.map_of(row["name"]);row["score"]=seen["score"] # Empty until enough tasks were done with it.
+        row["strain"]=(contest.held().get("strain") or {}).get(row["name"])
+        row["contest"]=[r for r in (contest.held().get("rows") or {}).values() if r.get("model")==row["name"]]
         done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]
         row.update(done=sum(bool(r["passed"]) for r in done),tasks=len(done),weak=len(done)>=4 and sum(bool(r["passed"]) for r in done)<len(done)/2)
     # A model that failed most of its tasks is never recommended, however well it fits.

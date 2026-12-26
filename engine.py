@@ -195,8 +195,10 @@ def chosen(model):
     """The layout that Yak uses for this model, or nothing when Ollama runs it."""
     row=profiles(model);one=(row.get("profiles") or {}).get(row.get("chosen") or "")
     return one if isinstance(one,dict) and isinstance(one.get("layout"),dict) else None
-def store(model,name,layout,result):
-    rows=read(PROFILES);row=rows.setdefault(model,dict(chosen="",profiles={}));row["profiles"][name]=dict(layout=layout,result=result,cards=fingerprint(),time=time.strftime("%Y-%m-%d %H:%M"));row["chosen"]=name;write(PROFILES,rows)
+def store(model,name,layout,result,choose=True):
+    rows=read(PROFILES);row=rows.setdefault(model,dict(chosen="",profiles={}));row["profiles"][name]=dict(layout=layout,result=result,cards=fingerprint(),time=time.strftime("%Y-%m-%d %H:%M"))
+    if choose:row["chosen"]=name
+    write(PROFILES,rows)
 def choose(model,name):
     rows=read(PROFILES);row=rows.get(model)
     if not row or name and name not in row["profiles"]:return False
@@ -268,4 +270,5 @@ def messages_for(rows):
     return [dict(role=m["role"],content=[dict(type="text",text=m["content"])]+[dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+x)) for x in m["images"]]) if m.get("images") else {k:v for k,v in m.items() if k!="images"} for m in rows]
 
 if __name__=="__main__":
+    sys.path.insert(0,str(Path(__file__).resolve().parent)) # The added engines are in a file beside this one.
     if len(sys.argv)==3 and sys.argv[1]=="--serve":serve(sys.argv[2])

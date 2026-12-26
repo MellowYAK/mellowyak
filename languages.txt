@@ -1886,6 +1886,42 @@ layout.engine_bad_no_room|There is not enough free space on the drive.|На ди
 layout.engine_bad_start|The engine does not start on this computer.|Движок не запускается на этом компьютере.
 layout.engine_bad_nothing|There is no version for this computer now.|Сейчас нет версии для этого компьютера.
 layout.engine_drop|Remove|Удалить
+layout.engine_ollama|Ollama|Ollama
+strain.title|How much text it can take|Сколько текста она выдержит
+strain.help|The text grows step by step until the model answers wrong, becomes too slow, or its room ends. This takes about a minute with a small model.|Текст растёт шаг за шагом, пока модель не ошибётся, не станет слишком медленной или не кончится место. С маленькой моделью это около минуты.
+strain.go|Test the load|Проверить нагрузку
+strain.start|Preparing the load test…|Готовлю проверку нагрузки…
+strain.good|Works properly up to {0} tokens.|Работает нормально до {0} токенов.
+strain.ended_wrong|Above that it gives wrong answers.|Дальше ответы неверны.
+strain.ended_slow|Above that it is too slow.|Дальше слишком медленно.
+strain.ended_room|That was the largest text of the test or all its room, so its limit was not reached.|Это был самый большой текст проверки или всё её место, предел не достигнут.
+strain.ended_failed|Then the engine stopped answering.|Потом движок перестал отвечать.
+strain.row|{0} tokens: {1} s wait, reads {2} and writes {3} tokens a second|{0} токенов: ожидание {1} с, читает {2} и пишет {3} токенов в секунду
+strain.tuned|Before and after tuning ({0} settings tried)|До и после настройки (проверено настроек: {0})
+strain.before|Before|До
+strain.after|After|После
+strain.step|Seconds for one step|Секунд на один шаг
+strain.reading|Input, tokens a second|Вход, токенов в секунду
+strain.writing|Output, tokens a second|Выход, токенов в секунду
+strain.memory|Memory|Память
+strain.cards|Cards|Карты
+contest.title|Which model and engine are best here?|Какая модель и какой движок здесь лучше?
+contest.short|Yak tries them one after another and names the winner.|Yak проверит их по очереди и назовёт победителя.
+contest.open|Compare|Сравнить
+contest.help|Every model gets the same questions in every engine you choose. Yak measures speed, right decisions and sight, and names a winner. It is free and does not touch your screen.|Каждая модель получает одинаковые вопросы в каждом выбранном движке. Yak измеряет скорость, верные решения и зрение и называет победителя. Это бесплатно и не трогает ваш экран.
+contest.models|Models|Модели
+contest.engines|Engines|Движки
+contest.tests|Questions for each|Вопросов для каждой
+contest.go|Start the contest|Начать сравнение
+contest.back|Back to the models|Назад к моделям
+contest.none|Choose at least one model and one engine.|Выберите хотя бы одну модель и один движок.
+contest.try|{0} of {1}: {2} with {3}|{0} из {1}: {2}, {3}
+contest.question|· question {0} of {1}|· вопрос {0} из {1}
+contest.winner|Best here: {0} with {1}, {2} of 100 points|Лучше всего здесь: {0}, {1}, {2} из 100 баллов
+contest.stopped|The contest was stopped early, so this is only the best so far.|Сравнение остановлено раньше, это лучший из проверенных.
+contest.use|Use the winner|Использовать победителя
+contest.row|{0} points · {1} of {2} right · sight {3} · {4} s a step|{0} баллов · верно {1} из {2} · зрение {3} · {4} с на шаг
+contest.points|Points: up to 60 for right decisions, 20 for sight and 20 for speed. How well a model works on the real screen is shown by the check in step 3.|Баллы: до 60 за верные решения, 20 за зрение и 20 за скорость. Как модель работает на настоящем экране, показывает проверка на шаге 3.
 layout.engine_drop_ask|Remove {0} from this computer? Your models stay.|Удалить {0} с этого компьютера? Ваши модели останутся.
 layout.ollama|Ollama|Ollama
 layout.ollama_help|Decides most things by itself. Fewer settings.|Почти всё решает сам. Меньше настроек.

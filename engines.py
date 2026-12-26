@@ -228,8 +228,12 @@ class LmStudio:
             target.unlink(missing_ok=True)
             try:os.link(source,target)
             except OSError:raise OSError("drive")
-        text=subprocess.run([self.tool,"ls","--json"],capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
-        return next((m["modelKey"] for m in json.loads(text[text.find("["):] or "[]") if m.get("path","").replace("\\","/")==f"yak/{name}/{name}.gguf"),"")
+        until=time.monotonic()+20
+        while True: # It needs a moment to notice a new file.
+            text=subprocess.run([self.tool,"ls","--json"],capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
+            key=next((m["modelKey"] for m in json.loads(text[text.find("["):] if "[" in text else "[]") if m.get("path","").replace("\\","/")==f"yak/{name}/{name}.gguf"),"")
+            if key or self.stop() or time.monotonic()>until:return key
+            time.sleep(1)
     def chat(self,messages,most=160,limit=120,**more):return spoken(self.port,"lmstudio",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
     def places(self):return {}
     def close(self):self.stop=lambda:False;self.lms(30,"unload",self.about["model"])

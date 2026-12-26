@@ -2479,4 +2479,13 @@ Physical verification on alpha.402: see the results under Alpha.403.
 - KoboldCpp and LM Studio now use the graphics cards. Before, Yak asked these engines for the list of cards, got no answer and let them run on the processor alone.
 - The reading speed of KoboldCpp is measured from what it really read, without the part it had kept.
 - Checks with Qwen3 0.6B: one step takes 3.7 s with the newest llama.cpp, 3.4 s with KoboldCpp, 3.2 s with LM Studio, and 1.4 s with the tuned llama.cpp.
+Physical verification on alpha.403: see the results under Alpha.404.
+
+## Alpha.404 Contest of models and engines, before and after, load test
+
+- A contest on the first page of the guide: the person ticks models and engines and the number of questions, Yak tries every pair, one after another, and names a winner that can be used with one press. The results stay.
+- The search for better settings shows a table of before and after: seconds for a step, input and output in tokens a second, and memory.
+- A load test shows how much text a model can take before it answers wrong, becomes too slow or its room ends.
+- Yak's own work now really runs in KoboldCpp and LM Studio. Before, the helper did not find the list of added engines and Ollama did the work instead.
+- LM Studio gets the time to notice a new model file.
 Physical verification pending.
