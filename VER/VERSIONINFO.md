@@ -3814,4 +3814,9 @@ Physical verification on alpha.438: see the results under Alpha.439.
 ## Alpha.439 Yak does what he is asked to do himself
 
 Asked to dance or to put something on, Yak no longer answers that the tool is missing. The first step decides only whether something is an action, and now knows that the tools come in the next one. This holds for every model and every tool.
+Physical verification on alpha.439: see the results under Alpha.440.
+
+## Alpha.440 Yak's own tool in every way of working
+
+Yak can also move, dress and draw for himself when he works directly with the desktop. That way of working has its own short list of tools, and this one was missing in it.
 Physical verification pending.

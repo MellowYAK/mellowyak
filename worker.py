@@ -4298,7 +4298,7 @@ def run_tools(req,choice):
         req["_desktop_context_ready"]=True
         req["_route_hint"]="desktop"
         allowed={"yak."+n for n in ("app_find","app_open","app_open_url","list_windows","target_window_observe",
-                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","window_text","process_list","process_stop","window_bind",*(FILE_TOOLS if file_work else ()))}
+                    "window_present","window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","window_text","process_list","process_stop","window_bind","yak_self",*(FILE_TOOLS if file_work else ()))}
         published_auth={name for name,item in catalog.items()
                         if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
                         item[2] in getattr(item[1],"published_tools",set())}
@@ -4306,7 +4306,7 @@ def run_tools(req,choice):
     def tool_contracts(extra=()):
         # A stable set of composable primitives. Other tools are discoverable.
         core=(("app_find","app_open","app_open_url","list_windows","target_window_observe","window_present",
-               "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","window_text","process_list","process_stop","window_bind") if direct else
+               "window_focus","window_close","application_graceful_exit","window_status","surface_observe","surface_input","control_action","control_list","window_text","process_list","process_stop","window_bind","yak_self") if direct else
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_move","file_copy","file_read","app_find","app_open","app_open_url",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list","window_text",
