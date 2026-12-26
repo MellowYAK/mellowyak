@@ -6525,6 +6525,8 @@ when nothing that is open on this computer matters for it, such as a web search 
 true when it is to be done or read in the window of program_in_use, and false for another program or window, or for closing a window.
 The primary model will select tools and arguments in a separate execution loop, which also handles memory, the speaker and the
 conversation labels. For agent, decide at once and return exactly these three fields and nothing else.
+You see no tools in this step, but every tool is there in the next one. So never answer that a tool, an ability or a thing is missing: that is found out in the loop.
+Asking you yourself to move, dance, wave, dress, wear, hold, take off or draw something for yourself is an action: agent, with screen false.
 Use {"intent":"answer","text":"..."} for conversation, advice or a necessary clarification.
 Use {"intent":"generate","medium":"image|video","prompt":"...","continuation":false}
 only for explicit media generation when enabled. Use {"intent":"story","prompt":"..."}

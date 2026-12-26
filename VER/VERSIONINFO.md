@@ -3809,4 +3809,9 @@ The offer to download a small ready model says what it downloads, who needs it a
 Yak moves more smoothly: a new pose for every picture of the screen while he moves, thirty in a second while he rests. The speed of a movement no longer depends on how fast the computer draws.
 Nose, muzzle and mouth move together with the face. They stood still on the head before.
 Settings, Yak on the screen: the graphics card or the processor draws Yak. The graphics card is the first choice.
+Physical verification on alpha.438: see the results under Alpha.439.
+
+## Alpha.439 Yak does what he is asked to do himself
+
+Asked to dance or to put something on, Yak no longer answers that the tool is missing. The first step decides only whether something is an action, and now knows that the tools come in the next one. This holds for every model and every tool.
 Physical verification pending.

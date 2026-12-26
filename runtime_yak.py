@@ -5158,7 +5158,7 @@ def goal_context(req):
     try:
         # Without this list a model thinks of a real crown and answers that it has none.
         wears,ready=yak_state(req)
-        packet["yourself"]=dict(note="You are the character that stands on the person's screen. When you are asked to move, dance, dress, wear, hold or look different, that is an action (intent agent): do it at once with yak.yak_self and these ids. What is not here can be drawn with it.",wears_now={k:v for k,v in wears.items() if v},ids={k:v for k,v in ready.items() if v})
+        packet["yourself"]=dict(note="You are the character that stands on the person's screen. When you are asked to move, dance, dress, wear, hold or look different, that is an action: it is done with the tool yak.yak_self and these ids. What is not here can be drawn with it.",wears_now={k:v for k,v in wears.items() if v},ids={k:v for k,v in ready.items() if v})
     except OSError:pass
     current=program_in_use(req)
     if current:
