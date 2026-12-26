@@ -3577,4 +3577,10 @@ Physical verification on alpha.410: see the results under Alpha.411.
 - The speed step is shorter: every engine has one clear button, rarely needed actions are behind "More", and the additional checks open on request. The check of the settings in use is shown in this step only.
 - The costs load by themselves when the period changes. Stop buttons and profile buttons are shown only while they can do something.
 - Small controls on the page of presses have names, a forgotten pop-up closes with its page, and the columns of the tables are wide enough for times and model names.
+Physical verification on alpha.411: see the results under Alpha.412.
+
+## Alpha.412 Unused buttons leave the page
+
+- Buttons that can do nothing at the moment leave the page completely, so that screen readers and Yak do not find them either.
+- The column with the passed tasks shows large numbers completely.
 Physical verification pending.

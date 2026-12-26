@@ -393,6 +393,10 @@ sealed partial class Calibration {
     async void StopExam(){
         var p=exam;if(p==null)return;try{if(!p.HasExited){var line=Encoding.UTF8.GetBytes("stop\n");await p.StandardInput.BaseStream.WriteAsync(line,0,line.Length);await p.StandardInput.BaseStream.FlushAsync();}}catch(InvalidOperationException){}catch(IOException){}
     }
+    // A hidden control is still found by screen readers, therefore it leaves the panel while it has no use.
+    static void Present(Panel panel,UIElement part,int place,bool on){
+        if(!on)panel.Children.Remove(part);else if(!panel.Children.Contains(part))panel.Children.Insert(Math.Min(place,panel.Children.Count),part);
+    }
     // Yak gets ordinary requests with the model that is chosen in it, and the practice programs tell what really happened.
     FrameworkElement Exam(Window win){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("exam.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
@@ -419,14 +423,14 @@ sealed partial class Calibration {
         start=Add(actions,L("exam.start"),delegate {
             var areas=boxes.Where(b=>b.Value.IsChecked==true).Select(b=>b.Key).ToArray();var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"exam.py");
             if(areas.Length==0 || program.Length==0 || !File.Exists(script)){state.Text=L(areas.Length==0?"exam.choose":"exam.missing");return;}
-            list.Items.Clear();start.IsEnabled=false;stop.IsEnabled=true;stop.Visibility=Visibility.Visible;
+            list.Items.Clear();start.IsEnabled=false;stop.IsEnabled=true;Present(actions,stop,1,true);
             var p=new Process {EnableRaisingEvents=true,StartInfo=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --language "+language+" --areas \""+String.Join(",",areas)+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8}};
             p.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data==null)return;win.Dispatcher.BeginInvoke(new Action(delegate {try{show(json.Deserialize<Dictionary<string,object>>(e.Data));}catch(ArgumentException){}catch(InvalidOperationException){}}));};
-            p.Exited+=delegate {win.Dispatcher.BeginInvoke(new Action(delegate {if(exam==p)exam=null;start.IsEnabled=true;stop.Visibility=Visibility.Collapsed;}));};
-            exam=p;try{p.Start();p.BeginOutputReadLine();}catch(System.ComponentModel.Win32Exception){exam=null;start.IsEnabled=true;stop.Visibility=Visibility.Collapsed;state.Text=L("exam.missing");}
+            p.Exited+=delegate {win.Dispatcher.BeginInvoke(new Action(delegate {if(exam==p)exam=null;start.IsEnabled=true;Present(actions,stop,1,false);}));};
+            exam=p;try{p.Start();p.BeginOutputReadLine();}catch(System.ComponentModel.Win32Exception){exam=null;start.IsEnabled=true;Present(actions,stop,1,false);state.Text=L("exam.missing");}
         });
         // Stop is there only while there is something to stop.
-        stop=Add(actions,L("ui.stop"),delegate {stop.IsEnabled=false;StopExam();});stop.Visibility=Visibility.Collapsed;
+        stop=Add(actions,L("ui.stop"),delegate {stop.IsEnabled=false;StopExam();});Present(actions,stop,1,false);
         foreach(var b in new[]{start,stop}){b.Padding=new Thickness(16,7,16,7);b.Margin=new Thickness(0,0,8,0);}
         return page;
     }
@@ -473,7 +477,7 @@ sealed partial class Calibration {
                 state.Text=String.Format(L("costs.total"),num(total,"cost").ToString("0.00",inv),num(total,"requests").ToString("N0",inv),num(total,"input_tokens").ToString("N0",inv),num(total,"output_tokens").ToString("N0",inv))+" "+(best==""?L("costs.no_best"):String.Format(L("costs.best"),best));
                 int at=Math.Max(0,tables.SelectedIndex);tables.Items.Clear();
                 Action<string,ListView> page1=delegate(string title,ListView view){tables.Items.Add(new TabItem {Header=L(title),Padding=new Thickness(10,4,10,4),Content=view});};
-                page1("costs.models",Table(models,new[]{"models.model","model","260"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","80"},new[]{"costs.each","each","85"},new[]{"models.result","score","65"},new[]{"costs.success","success","95"},new[]{"models.seconds","time_each","70"},new[]{"costs.waiting","share","80"},new[]{"costs.in_call","in_call","85"},new[]{"costs.strong","good","220"},new[]{"models.weak","bad","220"}));
+                page1("costs.models",Table(models,new[]{"models.model","model","260"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","80"},new[]{"costs.each","each","85"},new[]{"models.result","score","85"},new[]{"costs.success","success","95"},new[]{"models.seconds","time_each","70"},new[]{"costs.waiting","share","80"},new[]{"costs.in_call","in_call","85"},new[]{"costs.strong","good","220"},new[]{"models.weak","bad","220"}));
                 page1("costs.conversations",Table(talks,new[]{"costs.conversation","name","300"},new[]{"models.price","money","85"},new[]{"costs.requests","requests","80"},new[]{"costs.calls","calls","60"},new[]{"costs.in","in","90"},new[]{"costs.out","out","70"},new[]{"models.model","used","260"},new[]{"models.time","when","110"}));
                 page1("costs.prompts",Table(prompts,new[]{"costs.request","text","300"},new[]{"models.price","money","85"},new[]{"models.model","model","260"},new[]{"costs.calls","calls","60"},new[]{"costs.in","in","90"},new[]{"costs.took","took","70"},new[]{"costs.conversation","conversation","220"},new[]{"models.time","when","110"}));
                 page1("costs.parts",Table(parts,new[]{"costs.part","part","220"},new[]{"models.price","money","85"},new[]{"costs.calls","calls","70"},new[]{"costs.in","in","110"},new[]{"costs.out","out","90"},new[]{"costs.in_call","in_call","110"},new[]{"costs.wait","wait","110"}));
@@ -547,7 +551,7 @@ sealed partial class Calibration {
             if(kind=="tune_end"){state.Text=L(Value(row,"saved")=="True"?"studio2.saved":"studio2.kept")+(Value(row,"ended")=="done"?"":" "+L("ended."+Value(row,"ended")));tell(state.Text+" "+SettingsText(row["settings"]),"#173B40");}
             if(kind=="map"){
                 draw(row);bool stored=Value(row,"stored")=="True",used=Value(row,"used")=="True";
-                foreach(var choice in choices)choice.Value.Visibility=stored && (choice.Key=="studio2.forget" || used==(choice.Key=="studio2.leave"))?Visibility.Visible:Visibility.Collapsed;
+                foreach(var choice in choices)Present(low,choice.Value,choice.Key=="studio2.forget"?1:0,stored && (choice.Key=="studio2.forget" || used==(choice.Key=="studio2.leave")));
             }
             if(kind=="compare_model"){all_tasks="";tell(Value(row,"model"),"#086B67");}
             if(kind=="compare_result")tell(Value(row,"model")+" · "+TotalText(row)+" · "+Value(row,"cost")+" $","#173B40");
@@ -569,7 +573,7 @@ sealed partial class Calibration {
                 if(String.IsNullOrEmpty(model) || model.Contains("\""))return;bool known=false;
                 RunScript(win,"studio.py",option+" \""+model+"\"",delegate(Dictionary<string,object> row){known=true;},delegate {state.Text=known?L(key+"_done"):L("studio2.no_profile");refresh();});
             });
-        });choices[key].Visibility=Visibility.Collapsed;};
+        });Present(low,choices[key],0,false);};
         profile("studio2.use","--enable");profile("studio2.leave","--disable");profile("studio2.forget","--remove");
         var key2=new ComboBox {Width=150,Margin=new Thickness(12,0,4,4)};var value2=new ComboBox {Width=150,Margin=new Thickness(0,0,4,4)};System.Windows.Automation.AutomationProperties.SetName(key2,L("studio2.setting"));System.Windows.Automation.AutomationProperties.SetName(value2,L("studio2.value"));
         var options=new Dictionary<string,string[]>{{"picture",new[]{"tiny","small","normal","large"}},{"quality",new[]{"low","normal","high"}},{"detail",new[]{"short","normal","long"}},{"style",new[]{"plain","controls","check","brief"}},{"speed",new[]{"60","100","140","180","250"}},{"settle",new[]{"0","60","120","250"}},{"hold",new[]{"30","50","80","120"}},{"gap",new[]{"30","50","90","140"}},{"menu",new[]{"1000","1500","3000","5000"}},{"effect",new[]{"500","700","1500","3000"}}};
@@ -597,7 +601,7 @@ sealed partial class Calibration {
         try{var file=Path.Combine(home,"model-scores.jsonl");if(File.Exists(file))foreach(var line in File.ReadAllLines(file))try{var one=json.Deserialize<Score>(line);if(one!=null)rows.Insert(0,one);}catch(Exception){}}catch(IOException){}catch(UnauthorizedAccessException){}
         if(rows.Count==0){page.Children.Add(Copy("models.none",15,"#173B40"));return page;}
         var grid=new GridView();var view=new ListView {View=grid,ItemsSource=rows};
-        foreach(var column in new[]{new[]{"models.time","time","150"},new[]{"models.model","model","260"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","60"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","75"},new[]{"models.must","Must","150"},new[]{"models.unproven","Unproven","170"},new[]{"models.advice","Advice","360"},new[]{"models.areas","AreaList","900"}})
+        foreach(var column in new[]{new[]{"models.time","time","150"},new[]{"models.model","model","260"},new[]{"models.mode","mode","55"},new[]{"models.result","Result","75"},new[]{"models.seconds","seconds","60"},new[]{"models.tokens","Tokens","70"},new[]{"models.price","Price","70"},new[]{"models.steps","steps","50"},new[]{"models.mistakes","mistakes","75"},new[]{"models.must","Must","150"},new[]{"models.unproven","Unproven","170"},new[]{"models.advice","Advice","360"},new[]{"models.areas","AreaList","900"}})
             grid.Columns.Add(new GridViewColumn {Header=L(column[0]),Width=Int32.Parse(column[2]),DisplayMemberBinding=new System.Windows.Data.Binding(column[1])});
         page.Children.Add(view);return page;
     }
