@@ -24,7 +24,7 @@ sealed partial class Yak {
     static readonly string[] PartsNeeded=PartOrder.Where(p=>Array.IndexOf(new[]{"hood","brows","talk","wow","sad","fringe","glasses"},p)<0).ToArray();
     static readonly string[] FaceParts={"eyes","pupils","closed","brows","smile","talk","wow","sad","glasses"};
     const string Kid="kid",Older="older";
-    static readonly string[] WearPlaces={"head","neck","face"};
+    static readonly string[] WearPlaces={"head","neck","face","hand"};
     string characterId="yak",outfitId="";readonly Dictionary<string,string> wearing=new Dictionary<string,string>();
     Puppet puppet;long greetUntil=-1;
     readonly ComboBox characterBox=new ComboBox {MinHeight=40},outfitBox=new ComboBox {MinHeight=40},actBox=new ComboBox {MinHeight=40};readonly ComboBox[] wearBoxes=WearPlaces.Select(p=>new ComboBox {MinHeight=40}).ToArray();readonly StackPanel moving=new StackPanel(),wearPanel=new StackPanel(),outfitPanel=new StackPanel();
@@ -80,6 +80,7 @@ sealed partial class Yak {
         readonly ScaleTransform breathing=new ScaleTransform();readonly RotateTransform leaning=new RotateTransform(),nodding=new RotateTransform();
         readonly TranslateTransform hopping=new TranslateTransform(),headShift=new TranslateTransform(),faceShift=new TranslateTransform(),hairShift=new TranslateTransform(),look=new TranslateTransform(),browShift=new TranslateTransform();
         readonly Soft nod=new Soft(),turn=new Soft(),drop=new Soft(),browUp=new Soft(),lean=new Soft(),stride=new Soft();
+        ImageSource held;double heldSize;
         readonly double k,travelX,travelY,handScale;double lidTop,lidBottom;long last=-1;
         static double Number(object value){return Convert.ToDouble(value,System.Globalization.CultureInfo.InvariantCulture);}
         static double[] Two(object value){return ((System.Collections.IEnumerable)value).Cast<object>().Take(2).Select(Number).ToArray();}
@@ -96,7 +97,7 @@ sealed partial class Yak {
             var travel=Two(plan["eye_travel"]);travelX=travel[0]*k;travelY=travel[1]*k;handScale=k*(plan.ContainsKey("hand_scale")?Number(plan["hand_scale"]):1);
             if(plan.ContainsKey("draw_order"))order=((System.Collections.IEnumerable)plan["draw_order"]).Cast<object>().Select(Convert.ToString).ToList();
             foreach(var name in PartOrder.OrderBy(p=>p.StartsWith("leg_")?order.IndexOf(p):100)){
-                string dressed=outfit.Length==0?"":IoPath.Combine(folder,"outfits",outfit,name+".png"),plain=IoPath.Combine(folder,name+".png"),file=dressed.Length>0 && File.Exists(dressed)?dressed:plain;
+                string dressed=outfit.Length==0?"":IoPath.Combine(outfit,name+".png"),plain=IoPath.Combine(folder,name+".png"),file=dressed.Length>0 && File.Exists(dressed)?dressed:plain;
                 if(!File.Exists(file)){if(PartsNeeded.Contains(name))throw new FileNotFoundException(name);continue;}
                 var image=Picture(Load(file,Sharp),Width,Height);parts[name]=image;
                 if(name.StartsWith("leg_"))Children.Add(image);
@@ -110,7 +111,7 @@ sealed partial class Yak {
             if(!head.Children.Contains(face))head.Children.Add(face);
             // Hair falls behind the glasses, so the glasses go on top of it.
             if(parts.ContainsKey("glasses") && parts.ContainsKey("fringe")){face.Children.Remove(parts["glasses"]);head.Children.Add(parts["glasses"]);parts["glasses"].RenderTransform=faceShift;}
-            foreach(var one in wear)Wear(one.Key,one.Value);
+            foreach(var one in wear)if(one.Key=="hand"){held=Load(one.Value,480);string wide=IoPath.ChangeExtension(one.Value,".txt");double points;heldSize=(File.Exists(wide) && Double.TryParse(File.ReadAllText(wide),out points)?points:1000)/400;}else Wear(one.Key,one.Value);
             for(int i=0;i<2;i++){Bones(i);Leg(i);}
             upper.Children.Add(head);SetZIndex(head,30);Children.Add(upper);
             Point feet=spots["feet"],neck=spots["neck"];leaning.CenterX=breathing.CenterX=feet.X;leaning.CenterY=breathing.CenterY=feet.Y;nodding.CenterX=neck.X;nodding.CenterY=neck.Y;
@@ -158,6 +159,7 @@ sealed partial class Yak {
             switch(where){
                 case "behind":return new Point(neck.X+s*all*.1,o.Y+all*.5);
                 case "pocket":return new Point(o.X+s*all*.06,o.Y+all*.86);
+                case "carry":return new Point(o.X+s*all*.3,o.Y+all*.74);
                 case "hip":return new Point(o.X+s*all*.08,o.Y+all*.7);
                 case "mouth":return new Point(mouth.X+s*all*.16,mouth.Y+all*.12);
                 case "chin":return new Point(mouth.X+s*all*.12,mouth.Y+all*.3);
@@ -172,6 +174,8 @@ sealed partial class Yak {
             }
         }
         void Reach(Arm a,string where,string shape,string prop,double propTurn,double[] swing,double t,double seconds,bool jump){
+            // A thing that was given to it stays in the hand, unless the movement needs that hand.
+            bool carries=held!=null && a.side<0 && String.IsNullOrEmpty(prop) && Array.IndexOf(Resting,where??"down")>=0;if(carries){where="carry";shape="hold";prop="*";}
             where=where??"down";if(outfit.Length>0 && shape=="none"){shape="fist";where=where=="pocket"?"hip":where;}double all=a.upper+a.lower,touch=Array.IndexOf(Touching,where)>=0?a.palm:0;if(jump)a.more.Jump(touch);else a.more.To(touch,seconds,11);double low=a.lower+a.more.At;Point goal=Place(a,where);
             if(swing!=null && swing.Length>2 && !jump){goal.X+=a.side*swing[0]*all*Math.Sin(t*swing[2]*Math.PI);goal.Y+=swing[1]*all*Math.Sin(t*swing[2]*Math.PI);}
             if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,11);a.y.To(goal.Y,seconds,11);}
@@ -182,9 +186,11 @@ sealed partial class Yak {
             a.high.Angle=first*180/Math.PI-a.upperRest;a.low.Angle=second-a.lowerRest;a.lowShift.X=elbow.X-a.elbow.X;a.lowShift.Y=elbow.Y-a.elbow.Y;
             a.wristTurn.Angle=second-90;a.handShift.X=end.X;a.handShift.Y=end.Y;
             shape=shape??"relaxed";if(shape!=a.shape){a.shape=shape;a.hand.Source=shape=="none"?null:Small("hands",shape)??Small("hands","relaxed");}
-            prop=prop??"";if(prop!=a.prop){a.prop=prop;a.thing.Source=Small("props",prop);}a.thing.RenderTransform=new RotateTransform(propTurn);
+            prop=prop??"";if(prop!=a.prop){a.prop=prop;a.thing.Source=prop=="*"?held:Small("props",prop);}
+            double large=prop=="*"?heldSize:1.5;Join(a.thing,new ScaleTransform(large,large),new RotateTransform(prop=="*"?a.side*a.wristTurn.Angle:propTurn));
             SetZIndex(a.all,where=="behind" || a.far?5:hand.Y<spots["neck"].Y+all*.12?40:28);
         }
+        static readonly string[] Resting={"down","pocket","hip","behind"};
         static readonly string[] Touching={"mouth","chin","ear","eyes","head","chest"};
         internal void Move(Stance p){
             var act=p.act;double seconds=last<0?0:Math.Min(.05,(p.now-last)/1000.0),t=p.now/1000.0;bool jump=last<0 || p.still;last=p.now;
@@ -255,20 +261,35 @@ sealed partial class Yak {
         all[Older]=L("character.older");return all;
     }
     static string Plain(string id){return Char.ToUpper(id[0])+id.Substring(1).Replace('_',' ');}
+    // What came with the character, and what was drawn for it later. The second stands apart, so that a new version of the character does not lose it.
+    IEnumerable<string> Closets(){string folder=FolderOf(characterId);return folder==null?new string[0]:new[]{folder,IoPath.Combine(home,"wardrobe",characterId)};}
+    /// <summary>Does what Yak was asked in words, in one go, and leaves the mark that tells the worker that it stands on the screen.</summary>
+    void YakSelf(string text,string mark){
+        try{
+            var wish=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(text);string value;bool dress=false;
+            if(wish.TryGetValue("character",out value)){characterId=IoPath.GetFileName(value);outfitId="";wearing.Clear();dress=true;}
+            if(wish.TryGetValue("clothes",out value)){outfitId=IoPath.GetFileName(value);dress=true;}
+            foreach(var place in WearPlaces)if(wish.TryGetValue(place,out value)){wearing[place]=IoPath.GetFileName(value);dress=true;}
+            if(dress)WearCharacter(true);
+            bool done=characterNote.Text.Length==0;if(wish.TryGetValue("move",out value))done=Perform(value) && done;else if(dress)greetUntil=motionTime.ElapsedMilliseconds+2200;
+            Draw();if(done)File.WriteAllText(IoPath.Combine(home,"character-done.txt"),mark);
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
+    }
     Dictionary<string,string> Wardrobe(string place){
-        var all=new Dictionary<string,string>();all[""]=L("character.nothing");string folder=FolderOf(characterId),from=folder==null?"":IoPath.Combine(folder,"wear",place);
-        if(from.Length>0 && Directory.Exists(from))foreach(var file in Directory.GetFiles(from,"*.png")){string id=IoPath.GetFileNameWithoutExtension(file),known;all[id]=labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
+        var all=new Dictionary<string,string>();all[""]=L("character.nothing");
+        foreach(var from in Closets().Select(c=>IoPath.Combine(c,"wear",place)))if(Directory.Exists(from))foreach(var file in Directory.GetFiles(from,"*.png")){string id=IoPath.GetFileNameWithoutExtension(file),known;all[id]=labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
         return all;
     }
     Dictionary<string,string> Outfits(){
-        var all=new Dictionary<string,string>();all[""]=L("character.usual");string folder=FolderOf(characterId),place=folder==null?"":IoPath.Combine(folder,"outfits");
-        if(place.Length>0 && Directory.Exists(place))foreach(var one in Directory.GetDirectories(place)){string id=IoPath.GetFileName(one);string known;all[id]=labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
+        var all=new Dictionary<string,string>();all[""]=L("character.usual");
+        foreach(var place in Closets().Select(c=>IoPath.Combine(c,"outfits")))if(Directory.Exists(place))foreach(var one in Directory.GetDirectories(place)){string id=IoPath.GetFileName(one);if(id.StartsWith("."))continue;string known;all[id]=labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
         return all;
     }
     Puppet Make(){
         string folder=FolderOf(characterId);if(folder==null)return null;
-        var wear=new Dictionary<string,string>();foreach(var one in wearing){string file=IoPath.Combine(folder,"wear",one.Key,one.Value+".png");if(one.Value.Length>0 && File.Exists(file))wear[one.Key]=file;}
-        return new Puppet(folder,outfitId,wear,Thing);
+        var wear=new Dictionary<string,string>();foreach(var one in wearing)if(one.Value.Length>0)foreach(var place in Closets()){string file=IoPath.Combine(place,"wear",one.Key,one.Value+".png");if(File.Exists(file))wear[one.Key]=file;}
+        string outfit=outfitId.Length==0?"":Closets().Select(c=>IoPath.Combine(c,"outfits",outfitId)).FirstOrDefault(Directory.Exists)??"";
+        return new Puppet(folder,outfit,wear,Thing);
     }
     void ReadCharacter(){
         try{if(!File.Exists(CharacterPath))return;var a=File.ReadAllLines(CharacterPath);if(a.Length>0 && a[0].Length>0)characterId=IoPath.GetFileName(a[0]);if(a.Length>1)outfitId=IoPath.GetFileName(a[1]);for(int i=0;i<WearPlaces.Length && i+2<a.Length;i++)wearing[WearPlaces[i]]=IoPath.GetFileName(a[i+2]);}
@@ -283,7 +304,7 @@ sealed partial class Yak {
             if(puppet==null){characterNote.Text=L("character.missing");characterId=Kid;keep=false;}
             else{puppet.HorizontalAlignment=HorizontalAlignment.Center;puppet.VerticalAlignment=VerticalAlignment.Bottom;animationStage.Children.Insert(1,puppet);}
         }
-        classic.IsChecked=characterId==Older;shadow.Fill=puppet==null?Brushes.Black:Ink("Flag");
+        classic.IsChecked=characterId==Older;shadow.Visibility=puppet==null?Visibility.Visible:Visibility.Collapsed;
         foreach(var one in portraits)one.Item1.Source=Posed(one.Item2,one.Item3);
         if(keep){try{Directory.CreateDirectory(home);File.WriteAllLines(CharacterPath,new[]{characterId,outfitId}.Concat(WearPlaces.Select(p=>wearing.ContainsKey(p)?wearing[p]:"")).ToArray());}catch(IOException){characterNote.Text=L("ui.cannot_save_preferences");}catch(UnauthorizedAccessException){characterNote.Text=L("ui.cannot_save_preferences");}}
         FillCharacters();Draw();
@@ -304,7 +325,7 @@ sealed partial class Yak {
     StackPanel CharacterSettings(){
         var all=new StackPanel();
         Action<Panel,string,ComboBox> line=(where,key,box)=>{where.Children.Add(new TextBlock {Text=L(key),Foreground=Ink("Soft"),Margin=new Thickness(4,6,4,2)});System.Windows.Automation.AutomationProperties.SetName(box,L(key));System.Windows.Automation.AutomationProperties.SetAutomationId(box,key);box.Margin=new Thickness(4,0,4,4);box.MaxWidth=360;box.HorizontalAlignment=HorizontalAlignment.Left;box.MinWidth=280;where.Children.Add(box);};
-        line(all,"character.who",characterBox);line(outfitPanel,"character.outfit",outfitBox);line(wearPanel,"character.on_head",wearBoxes[0]);line(wearPanel,"character.on_neck",wearBoxes[1]);line(wearPanel,"character.on_face",wearBoxes[2]);dressing.Children.Add(outfitPanel);dressing.Children.Add(wearPanel);all.Children.Add(dressing);
+        line(all,"character.who",characterBox);line(outfitPanel,"character.outfit",outfitBox);line(wearPanel,"character.on_head",wearBoxes[0]);line(wearPanel,"character.on_neck",wearBoxes[1]);line(wearPanel,"character.on_face",wearBoxes[2]);line(wearPanel,"character.in_hand",wearBoxes[3]);dressing.Children.Add(outfitPanel);dressing.Children.Add(wearPanel);all.Children.Add(dressing);
         characterBox.SelectionChanged+=delegate {if(fillingCharacters)return;characterId=Picked(characterBox);outfitId="";WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+2200;Draw();};
         outfitBox.SelectionChanged+=delegate {if(fillingCharacters)return;outfitId=Picked(outfitBox);WearCharacter(true);};
         for(int i=0;i<wearBoxes.Length;i++){int at=i;wearBoxes[at].SelectionChanged+=delegate {if(fillingCharacters)return;wearing[WearPlaces[at]]=Picked(wearBoxes[at]);WearCharacter(true);};}
@@ -336,7 +357,7 @@ sealed partial class Yak {
                     string root=path(plan).Substring(0,path(plan).Length-"character.json".Length);Directory.CreateDirectory(fresh);
                     foreach(var e in zip.Entries){
                         if(!path(e).StartsWith(root,StringComparison.OrdinalIgnoreCase))continue;
-                        var part=Regex.Match(path(e).Substring(root.Length),@"^((?:outfits/[A-Za-z0-9_-]{1,40}|views/(?:side|back|three_quarter)(?:/(?:hands|props))?|wear/(?:head|neck|face)|hands|props)/)?([a-z0-9_]{1,30}\.png|character\.json)$",RegexOptions.IgnoreCase);if(!part.Success)continue;
+                        var part=Regex.Match(path(e).Substring(root.Length),@"^((?:outfits/[A-Za-z0-9_-]{1,40}|views/(?:side|back|three_quarter)(?:/(?:hands|props))?|wear/(?:head|neck|face|hand)|hands|props)/)?([a-z0-9_]{1,30}\.png|character\.json)$",RegexOptions.IgnoreCase);if(!part.Success)continue;
                         string into=part.Groups[1].Success?IoPath.Combine(fresh,part.Groups[1].Value.TrimEnd('/').Replace('/','\\')):fresh;Directory.CreateDirectory(into);File.WriteAllBytes(IoPath.Combine(into,part.Groups[2].Value.ToLowerInvariant()),Bytes(e));
                     }
                     var absent=PartsNeeded.Where(p=>!File.Exists(IoPath.Combine(fresh,p+".png"))).ToArray();if(absent.Length>0)throw new CharacterError(String.Format(L("character.absent"),String.Join(", ",absent)));

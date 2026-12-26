@@ -2747,4 +2747,15 @@ A hand now reaches a mouth, an ear or a head with the palm, and what it holds ca
 The characters travel inside HeyYak.exe (PackCharacters.ps1) and are unpacked once for each version.
 Ordinary windows of Yak and Yak Studio are drawn without the graphics card. After the screen had been off they could stay empty. It also leaves the memory of the card to the model.
 Clothes and hats are drawn from the front only, so a dressed character does not turn around.
+Physical verification on alpha.436: see the results under Alpha.437.
+
+## Alpha.437 Yak dresses, draws for himself and keeps the chosen engine
+
+Yak moves, dresses and holds things when he is asked in words. The model is told what Yak wears now and what is there.
+Yak can draw a new thing for himself: for the head, the neck, the face or the hand, and with a picture model also new clothes. What he drew stays and can be chosen again.
+Settings, Model, Yak's looks: a picture model or a thinking model that draws in SVG does it, with own wishes for the style. Background, size and place are set by Yak.
+An SVG drawing is cleaned before it is drawn: no script, no style sheet and no address outside the picture.
+Clothes tab has a place for the hand. There is no shadow under Yak, and the thumbs of raised hands are on the right side.
+The package had no engine.py, engines.py, contest.py and tuner.py, so an installed Yak ran every local model in Ollama without its stored settings. The compiler now stops when a script of the build is missing in the package.
+Stop during the loading of a local model no longer leads to a second copy on the graphics cards and an HTTPError in the next request.
 Physical verification pending.

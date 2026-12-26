@@ -363,15 +363,21 @@ def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None):
         if owner and now.get("owner")!=owner:write(NOW,dict(now,owner=owner))
         return now["port"]
     if now.get("failed")==[model,mark] and time.time()-now.get("time",0)<600:return None # It failed a moment ago. Ollama does the work meanwhile.
-    loading();release();USED.touch();awake()
-    holder=subprocess.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model]+([json.dumps(owner)] if owner else []),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
+    import psutil
+    loading();USED.touch()
+    try:holder=psutil.Process(now["holder"]) if now.get("model")==model and now.get("mark")==mark and not now.get("port") and now.get("holder") else None
+    except psutil.Error:holder=None
+    if holder is None or not holder.is_running() or "--serve" not in holder.cmdline():holder=None
+    if holder is None:release();awake()
+    holder=holder or psutil.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model]+([json.dumps(owner)] if owner else []),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
     until=time.monotonic()+limit
     while time.monotonic()<until:
         check();now=read(NOW)
         if now.get("holder")==holder.pid and now.get("port"):return now["port"]
-        if holder.poll() is not None:break
+        if not holder.is_running() or holder.status()==psutil.STATUS_ZOMBIE:break
         time.sleep(.2)
-    if holder.poll() is None:holder.kill()
+    try:holder.kill()
+    except psutil.Error:pass
     proofs=read(PROOFS);kind=one["layout"].get("engine","");proofs[model]=dict(profile=profiles(model).get("chosen"),kind=kind,rows=[dict(key="engine",want=kind or "base",seen="ollama",state="no")],time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
     write(NOW,dict(failed=[model,mark],time=time.time()));return None
 def serve(model,owner=None):
@@ -381,12 +387,19 @@ def serve(model,owner=None):
     if not about:raise SystemExit(4)
     try:web(OLLAMA+"/api/generate",dict(model=model,keep_alive=0)) # The same model does not have to lie on the cards twice.
     except (OSError,ValueError):pass
-    server=start(about,one["layout"],record=True)
-    if not server.ready:raise SystemExit(5)
+    # The note stands from the first moment: a request that comes while the model is still loading waits for it, and does not load it a second time.
+    me=os.getpid();mark=json.dumps(one["layout"],sort_keys=True);write(NOW,dict(model=model,mark=mark,holder=me,owner=owner))
+    def unwanted():
+        now=read(NOW);return now.get("holder")!=me or bool(now.get("owner")) and not lives(now["owner"])
+    server=start(about,one["layout"],stop=unwanted,record=True)
+    if not server.ready:
+        if read(NOW).get("holder")==me:NOW.unlink(missing_ok=True)
+        raise SystemExit(5)
     try:rows=server.proof()
     except (OSError,ValueError,KeyError,RuntimeError):rows=[]
     proofs=read(PROOFS);proofs[model]=dict(profile=profiles(model).get("chosen"),kind=one["layout"].get("engine",""),rows=rows,time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
-    me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,kind=one["layout"].get("engine",""),holder=me,owner=owner))
+    if read(NOW).get("holder")!=me:server.close();raise SystemExit(6)
+    write(NOW,dict(model=model,mark=mark,port=server.port,kind=one["layout"].get("engine",""),holder=me,owner=owner))
     try:
         while server.alive():
             now=read(NOW)

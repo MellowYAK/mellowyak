@@ -3180,7 +3180,7 @@ def memory_view(kind,body):
         return "\n".join([tr("mem.lesson."+data["why"]) if data.get("why") in LESSON_REASONS else tr("memory.status.failed"),*([tr("mem.lesson.instead"," → ".join(step_text(s) for s in data["instead"]))] if data.get("instead") else [])])
     return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
 
-STEP_NAMES=("app_open","app_open_url","app_find","surface_input","control_action","window_close","window_present","application_graceful_exit","folder_create","file_create","media_control")
+STEP_NAMES=("app_open","app_open_url","app_find","surface_input","control_action","window_close","window_present","application_graceful_exit","folder_create","file_create","media_control","yak_self")
 
 def step_text(step):
     """One step of a saved way in the person's language, with the menu or button it used."""
@@ -5155,6 +5155,11 @@ def goal_context(req):
         facts=[]
         diagnostic("memory_read_failed",type=type(exc).__name__)
     if facts:packet["person_memory"]=facts
+    try:
+        # Without this list a model thinks of a real crown and answers that it has none.
+        wears,ready=yak_state(req)
+        packet["yourself"]=dict(note="You are the character that stands on the person's screen. When you are asked to move, dance, dress, wear, hold or look different, that is an action (intent agent): do it at once with yak.yak_self and these ids. What is not here can be drawn with it.",wears_now={k:v for k,v in wears.items() if v},ids={k:v for k,v in ready.items() if v})
+    except OSError:pass
     current=program_in_use(req)
     if current:
         # A short follow-up is usually about what is on the screen, so its labels go with the request.
@@ -6341,6 +6346,7 @@ EXTRA={
  "network_probe":("network_egress","Check a single TCP endpoint with a short timeout.","host* port*:i"),
  "host_health":("read","Inspect boot time, system, CPU, RAM and disk space.",""),
 }
+EXTRA["yak_self"]=("read","Yak is you: the character on the person's screen. Moves it, dresses it, or draws something new for it to wear or hold. All ids come from the result, so call it without arguments to see what there is and what it wears now. move, character, clothes, head, neck, face and hand take an id; none takes a thing off. If the wished thing is not there, set draw to an English description of the thing alone, place to head, neck, face, hand or clothes, name to a short name in the person's language, and for hand size small, medium, large or tall and grip top, middle or bottom, which is where it is held. Set green true if the thing itself is green. A drawing takes up to a minute, costs money and is put on at once. The result confirms what the person sees, so no window has to be looked at.","move character clothes head neck face hand draw place name size grip green:b")
 NATIVE.update(EXTRA)
 DESKTOP_AGENT_TOOLS=set("""app_find app_open app_open_url saved_app list_windows window_present window_focus window_close window_status application_graceful_exit
 window_new_document window_save_as window_capture control_list control_action control_preview target_window_observe window_text
@@ -14190,7 +14196,279 @@ def responding_guard(key,a,req):
         time.sleep(.2)
     req.pop("_program_hung",None)
 
+# ---- Yak himself ----
+YAK_PLACES=("head","neck","face","hand")
+
+def yak_folders(ident):
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
+    home=next((p for p in (root/"characters"/ident,root/"shipped"/"characters"/ident) if (p/"character.json").is_file()),None)
+    return home,root/"wardrobe"/ident
+
+def yak_state(req):
+    root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
+    try:lines=(root/"character.txt").read_text(encoding="utf-8-sig").splitlines()
+    except OSError:lines=[]
+    lines+=[""]*(6-len(lines))
+    ident=lines[0] or "yak"
+    home,own=yak_folders(ident)
+    words=req.get("strings") or {}
+    def named(folder,pattern):
+        return [p.stem for base in (home,own) if base for p in sorted((base/folder).glob(pattern))]
+    options=dict(character=sorted({p.parent.name for part in ("characters","shipped/characters") for p in (root/part).glob("*/character.json") if not p.parent.name.endswith(".before")}|{"kid","older"}))
+    if home:
+        options.update(move=[k[5:] for k in words if k.startswith("move.")],clothes=named("outfits","*"),
+                       **{place:named("wear/"+place,"*.png") for place in YAK_PLACES})
+    return dict(character=ident,clothes=lines[1],**dict(zip(YAK_PLACES,lines[2:6]))),options
+
+def yak_apply(req,change):
+    """Yak's own window makes the change and answers with the same mark, so a success is what really stands on the screen."""
+    mark=uuid.uuid4().hex
+    done=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"character-done.txt"
+    req["_surface_review"][0]("yakSelf",json.dumps(change,ensure_ascii=False),mark)
+    deadline=time.monotonic()+8
+    while time.monotonic()<deadline:
+        try:
+            if done.read_text(encoding="utf-8-sig").strip()==mark:return True
+        except OSError:pass
+        time.sleep(.05)
+    return False
+
+def key_out(im,key):
+    """Takes away the plain background of a drawing, also inside rings and handles, and the coloured light it threw on the edges."""
+    from PIL import Image,ImageChops,ImageDraw,ImageFilter
+    im=im.convert("RGBA")
+    edge=[im.getpixel((x,y)) for x in (3,im.width//2,im.width-4) for y in (3,im.height-4)]
+    if sum(p[3]<20 for p in edge)>=4:return im
+    r,g,b,_=im.split()
+    main,other=(g,ImageChops.lighter(r,b)) if key=="green" else (b,ImageChops.lighter(r,g))
+    strength=ImageChops.subtract(main,other)
+    seen=sorted((p[1]-max(p[0],p[2])) if key=="green" else (p[2]-max(p[0],p[1])) for p in edge)[1]
+    if seen>=70:
+        low,high=seen*.18,seen*.72
+        alpha=strength.point([int(max(0,min(255,255*(high-v)/(high-low)))) for v in range(256)])
+        clean=ImageChops.darker(main,other)
+        out=Image.merge("RGBA",(r,clean,b,alpha) if key=="green" else (r,g,clean,alpha))
+    else:
+        flat=im.convert("RGB")
+        for corner in ((0,0),(im.width-1,0),(0,im.height-1),(im.width-1,im.height-1)):ImageDraw.floodfill(flat,corner,(1,254,3),thresh=42)
+        same=ImageChops.difference(flat,Image.new("RGB",im.size,(1,254,3))).convert("L").point(lambda v:255 if v else 0)
+        out=im.copy()
+        out.putalpha(same.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1)))
+    share=sum(out.getchannel("A").histogram()[128:])/(im.width*im.height)
+    if not .015<share<.93:raise ValueError("Drawing background")
+    return out
+
+SVG_TAGS={"svg","g","defs","title","desc","path","rect","circle","ellipse","line","polyline","polygon","linearGradient","radialGradient","stop","clipPath","mask","use","symbol","pattern","filter"}
+def safe_svg(text):
+    """Only drawing elements stay. No script, no style sheet, no address outside the picture, because the text comes from a model."""
+    import re
+    import xml.etree.ElementTree as ET
+    found=re.search(r"<svg\b.*</svg>",text,re.S)
+    if not found or len(found[0])>400000 or re.search(r"<!(DOCTYPE|ENTITY)",found[0],re.I):raise ValueError("SVG")
+    try:root=ET.fromstring(found[0].replace("xlink:href","href"))
+    except ET.ParseError:raise ValueError("SVG not readable") from None
+    def clean(node):
+        for child in list(node):
+            name=child.tag.rsplit("}",1)[-1] if isinstance(child.tag,str) else ""
+            if name in SVG_TAGS or name.startswith("fe") and name!="feImage":clean(child)
+            else:node.remove(child)
+        for key,value in list(node.attrib.items()):
+            short=key.rsplit("}",1)[-1].lower();flat=re.sub(r"\s","",value).lower()
+            if short.startswith("on") or short=="href" and not flat.startswith("#") or "\\" in value or re.search(r"url\((?![\"']?#)",flat) or "import" in flat:del node.attrib[key]
+    clean(root)
+    if not root.get("viewBox"):root.set("viewBox","0 0 1024 1024")
+    root.set("width","1024");root.set("height","1024");root.set("preserveAspectRatio","xMidYMid meet")
+    ET.register_namespace("","http://www.w3.org/2000/svg")
+    if not root.tag.startswith("{"):
+        for node in root.iter():node.tag="{http://www.w3.org/2000/svg}"+node.tag
+    return ET.tostring(root,encoding="unicode")
+
+def svg_picture(svg):
+    """The drawing as a picture with a clear background, made by the browser of Windows without a window."""
+    import subprocess,tempfile
+    from PIL import Image
+    edge=next((p for k in ("ProgramFiles(x86)","ProgramFiles") if os.environ.get(k) for p in [Path(os.environ[k])/"Microsoft/Edge/Application/msedge.exe"] if p.is_file()),None)
+    if not edge:raise ValueError("Microsoft Edge is needed for SVG")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        page=Path(folder)/"thing.html";out=Path(folder)/"thing.png"
+        page.write_text("<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><body style='margin:0;overflow:hidden'>"+svg,encoding="utf-8")
+        try:subprocess.run([str(edge),"--headless=new","--disable-gpu","--no-first-run","--disable-extensions","--hide-scrollbars","--force-device-scale-factor=1","--window-size=1024,1200","--default-background-color=00000000","--user-data-dir="+str(Path(folder)/"profile"),"--screenshot="+str(out),page.as_uri()],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=40,creationflags=0x08000000)
+        except subprocess.TimeoutExpired:pass
+        if not out.is_file():raise ValueError("SVG not drawn")
+        with Image.open(out) as im:im=im.convert("RGBA").crop((0,0,1024,1024))
+    if not im.getchannel("A").getbbox():raise ValueError("SVG is empty")
+    return im
+
+def yak_svg(req,words,how):
+    """A thinking model writes the thing as an SVG drawing."""
+    req["_surface_review"][0]("mediaProgress",tr("character.drawing"))
+    system=("You are an illustrator who draws single objects as SVG for an animated film character. Think first about the real shape of the object, its parts and proportions, then draw it. Return only one complete SVG and nothing else.\n"
+        "Canvas: viewBox 0 0 1024 1024. The whole object is visible, centred and fills about 85 percent of the longer side. Clear background: no rectangle behind it, no floor, no shadow on a floor.\n"
+        "Look: soft 3D animated film. Every surface has a gradient from light to shade with the light from the upper left, a soft highlight, a darker edge on the shaded side and small fitting details of the material. Smooth curves, rich clean colours, no black outlines, no flat single colours.\n"
+        "Allowed: path, basic shapes, groups, gradients, clipPath, mask, use, filter. Not allowed: text, image, script, style sheets, animation, links. Use attributes for all colours. No person, no animal, no hands, no second object.")
+    if req.get("yakStyle"):system+="\nWishes of the person for every drawing: "+req["yakStyle"][:600]
+    result=media_json(dict(req,apiKey=req.get("yakKey","")),ROUTER_BASE+"chat/completions",dict(model=req["yakModel"].strip(),max_tokens=24000,messages=[dict(role="system",content=system),dict(role="user",content="Draw: "+words+". "+how)]))
+    return svg_picture(safe_svg(result["choices"][0]["message"].get("content") or "")),(result.get("usage") or {}).get("cost")
+
+def yak_picture(req,prompt,reference=None):
+    """One picture from the model chosen for the looks of Yak. Returns it with the price, if the service tells it."""
+    import io
+    from PIL import Image
+    model=req.get("yakModel","").strip()
+    kind=media_models().get(model) or media_models(True).get(model)
+    if kind not in ("image","chat_image"):raise ValueError("Image model")
+    job=dict(req,apiKey=req.get("yakKey",""))
+    if req.get("yakStyle"):prompt+=" Wishes of the person for every drawing: "+req["yakStyle"][:600]
+    req["_surface_review"][0]("mediaProgress",tr("character.drawing"))
+    ref=None
+    if reference is not None:
+        buf=io.BytesIO();reference.save(buf,"PNG")
+        ref=dict(type="image_url",image_url=dict(url="data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode("ascii")))
+    if kind=="image":
+        payload=dict(model=model,prompt=prompt,response_format="b64_json")
+        if ref:payload["input_references"]=[ref]
+        result=media_json(job,ROUTER_BASE+"images",payload)
+        encoded=result["data"][0]["b64_json"]
+    else:
+        result=media_json(job,ROUTER_BASE+"chat/completions",dict(model=model,modalities=["image","text"],
+            messages=[dict(role="user",content=[dict(type="text",text=prompt)]+([ref] if ref else []))]))
+        encoded=result["choices"][0]["message"]["images"][0]["image_url"]["url"]
+    path=save_picture(encoded)
+    with Image.open(path) as im:im=im.convert("RGBA")
+    return im,(result.get("usage") or {}).get("cost")
+
+def yak_sheet(home):
+    """All clothes of the character, taken apart and laid out on one green picture, with the place of every piece."""
+    from PIL import Image
+    parts={}
+    sheet=Image.new("RGB",(1024,1024),(0,255,0))
+    x=y=12;row=0
+    for name in ("torso","hood","leg_left_upper","leg_right_upper","leg_left_lower","leg_right_lower","arm_left_upper","arm_right_upper","arm_left_lower","arm_right_lower"):
+        if not (home/(name+".png")).is_file():continue
+        im=Image.open(home/(name+".png")).convert("RGBA")
+        box=im.getchannel("A").point(lambda v:255 if v>8 else 0).getbbox()
+        scale=1.5*840/im.height
+        piece=im.crop(box);piece=piece.resize((round(piece.width*scale),round(piece.height*scale)),Image.LANCZOS)
+        if x+piece.width>1012 or name in ("leg_left_upper","arm_left_upper"):x=12;y+=row+14;row=0
+        if y+piece.height>1020:raise ValueError("Clothes sheet")
+        sheet.paste(piece,(x,y),piece)
+        parts[name]=(im,box,(x,y,x+piece.width,y+piece.height))
+        x+=piece.width+14;row=max(row,piece.height)
+    return sheet,parts
+
+def yak_draw(a,req,ident,home,own):
+    import re
+    from PIL import Image
+    place=a.get("place","hand")
+    if place not in YAK_PLACES+("clothes",):raise ValueError("Place")
+    words=a["draw"].strip()[:600]
+    title=re.sub(r"[^\w]+","_",(a.get("name") or words)[:40].strip().lower()).strip("_") or "thing"
+    ident_new=title;number=2
+    folder=own/("outfits" if place=="clothes" else "wear/"+place)
+    while (folder/ident_new).exists() or (folder/(ident_new+".png")).exists() or home and ((home/"outfits"/ident_new).exists() if place=="clothes" else (home/"wear"/place/(ident_new+".png")).exists()):
+        ident_new=title+"_"+str(number);number+=1
+    key="blue" if a.get("green") else "green"
+    colour={"green":"pure bright green (#00FF00)","blue":"pure bright blue (#0000FF)"}[key]
+    if place=="clothes":
+        if req.get("yakWay")=="svg":return dict(changed=False,reason="New clothes need a picture model, SVG is for things on the head, neck, face and in the hand. Tell the person: Settings, Model, Yak's looks.")
+        try:able=json.loads((generation_root().parent/"image-reference-models.json").read_text(encoding="utf-8"))
+        except (OSError,ValueError):able=[]
+        if req["yakModel"].strip() not in able and media_models().get(req["yakModel"].strip())!="chat_image":
+            return dict(changed=False,reason="The chosen model cannot change a picture, and new clothes need that. Tell the person to choose another model under Settings, Model, Yak's looks. Things for the head, neck, face and hand work with this model.")
+        sheet,parts=yak_sheet(home)
+        drawn,cost=yak_picture(req,"This picture is a sheet with the separate clothing pieces of one 3D animated film character on a pure bright green (#00FF00) background: jacket body with shirt and a little orange fur at the neck, which stays orange fur, hood or collar, two thighs, two lower legs with shoes, two upper sleeves, two lower sleeves. "
+            "Redesign the clothes as: "+words+". Return the same sheet. Every piece keeps exactly its place, size, outline and direction, only its material, colours, pattern and details change. All pieces match as one costume. Same soft film lighting. Do not add, join, move or remove pieces. No text, no body, no face.",sheet)
+        drawn=drawn.resize(sheet.size,Image.LANCZOS)
+        clean=key_out(drawn,"green")
+        # Where the new piece is a little smaller than the old one, its own colours are carried on to the edge.
+        solid=clean.copy();solid.putalpha(clean.getchannel("A").point(lambda v:255 if v>235 else 0))
+        full=Image.new("RGBA",sheet.size)
+        for radius in (40,16,6,2):full.alpha_composite(_solid(solid,radius))
+        full.alpha_composite(solid)
+        temp=folder/("."+uuid.uuid4().hex);temp.mkdir(parents=True)
+        for name,(im,box,at) in parts.items():
+            piece=full.crop(at).resize((box[2]-box[0],box[3]-box[1]),Image.LANCZOS)
+            piece.putalpha(im.crop(box).getchannel("A"))
+            out=Image.new("RGBA",im.size);out.paste(piece,box[:2]);out.save(temp/(name+".png"))
+        temp.replace(folder/ident_new)
+        return dict(id=ident_new,cost=cost)
+    how={"head":"It is something worn on the head, seen straight from the front, only the thing itself.",
+         "neck":"It is something worn around the neck, arranged as if it hung on somebody, seen straight from the front, but nobody wears it.",
+         "face":"It is something worn on the face, seen straight from the front, only the thing itself.",
+         "hand":"It stands upright, seen from the front or a little from the side."}[place]
+    if req.get("yakWay")=="svg":thing,cost=yak_svg(req,words,how)
+    else:drawn,cost=yak_picture(req,"One single object: "+words+". "+how+" Style: high quality 3D animated film, soft studio light, rich clean colours. The whole object is visible, centred and fills most of the picture. "
+        "The background is one flat "+colour+" with no gradient, no shadow, no floor, no reflection. That colour is nowhere on the object. No text, no person, no animal, no hands, no second object.")
+    if req.get("yakWay")!="svg":thing=key_out(drawn,key)
+    thing=thing.crop(thing.getchannel("A").point(lambda v:255 if v>40 else 0).getbbox())
+    plan=json.loads((home/"character.json").read_text(encoding="utf-8-sig"))
+    folder.mkdir(parents=True,exist_ok=True)
+    if place=="hand":
+        # The hand holds the middle of this picture, which is two and a half times as large as a hand's picture.
+        tall={"small":260,"medium":430,"large":640,"tall":900}.get(a.get("size"),430)
+        scale=tall/max(thing.size);thing=thing.resize((max(1,round(thing.width*scale)),max(1,round(thing.height*scale))),Image.LANCZOS)
+        part={"top":.12,"middle":.5,"bottom":.88}.get(a.get("grip"),.5)
+        out=Image.new("RGBA",(1600,1600));out.alpha_composite(thing,(800-thing.width//2,800-round(thing.height*part)))
+        out.crop((300,300,1300,1300)).save(folder/(ident_new+".png")) if tall<=500 else out.resize((1000,1000),Image.LANCZOS).save(folder/(ident_new+".png"))
+        (folder/(ident_new+".txt")).write_text("1000" if tall<=500 else "1600",encoding="ascii")
+        return dict(id=ident_new,cost=cost)
+    with Image.open(home/"head.png") as im:size=im.size
+    k=size[0]/plan["canvas"][0];spot={n:(p[0]*k,p[1]*k) for n,p in plan["points"].items()};unit=size[0]/1400
+    wide,tall={"head":(400,285),"neck":(480,400),"face":(430,210)}[place]
+    scale=min(wide*unit/thing.width,tall*unit/thing.height);thing=thing.resize((max(1,round(thing.width*scale)),max(1,round(thing.height*scale))),Image.LANCZOS)
+    if place=="head":x,y=spot["hat"][0]-thing.width/2,spot["hat"][1]+75*unit-thing.height
+    elif place=="neck":x,y=spot["neck"][0]-thing.width/2,spot["neck"][1]+30*unit
+    else:x,y=spot["eyes"][0]-thing.width/2,spot["eyes"][1]-thing.height/2
+    out=Image.new("RGBA",size);out.alpha_composite(thing,(max(0,round(x)),max(0,round(y))));out.save(folder/(ident_new+".png"))
+    return dict(id=ident_new,cost=cost)
+
+def _solid(im,radius):
+    from PIL import ImageFilter
+    soft=im.convert("RGBa").filter(ImageFilter.GaussianBlur(radius)).convert("RGBA")
+    soft.putalpha(soft.getchannel("A").point(lambda v:255 if v>12 else 0))
+    return soft
+
+def yak_self(a,req):
+    now,options=yak_state(req)
+    change={k:a[k].strip() for k in ("move","character","clothes")+YAK_PLACES if isinstance(a.get(k),str) and a[k].strip()}
+    if not change and not a.get("draw"):return dict(wears_now=now,options=options)
+    home,own=yak_folders(change.get("character") or now["character"])
+    if change.get("character") and change["character"]!=now["character"]:
+        if change["character"] not in options["character"]:return dict(changed=False,reason="No such id.",options=options["character"])
+    elif not home and (a.get("draw") or set(change)-{"character"}):
+        return dict(changed=False,reason="The character that stands there now is a plain drawing without joints. Offer the person the character yak, which can move and change clothes.",options=options["character"])
+    asked,change=change,({"character":change["character"]} if "character" in change else {})
+    words=req.get("strings") or {}
+    plain=lambda t:"".join(c for c in t.casefold() if c.isalnum())
+    for k,v in asked.items():
+        if k=="character":continue
+        if v.lower() in ("none","nothing","usual","usual clothes") and k!="move":change[k]="";continue
+        # A crown counts as a crown, also when it was named as clothes or by the word on the person's screen.
+        order=[k]+([p for p in ("clothes",)+YAK_PLACES if p!=k] if k!="move" else [])
+        hits=[(p,o) for p in order for o in options.get(p) or [] if plain(v) in (plain(o),plain(words.get(("move." if p=="move" else "wear.")+o,"-")))]
+        if not hits:return dict(changed=False,reason="No such id for "+k+". Nothing was changed. Choose one of the options, or draw the thing with draw if it is not among them.",options={p:options.get(p) for p in order})
+        change[hits[0][0]]=hits[0][1]
+    cost=None
+    if a.get("draw"):
+        if req.get("readOnly"):raise PermissionError("Read-only")
+        if not req.get("yakModel") or not req.get("yakKey"):
+            return dict(changed=False,reason="No model for drawing is chosen yet. Tell the person: Settings, Model, Yak's looks, and choose a model there. It needs an OpenRouter key.")
+        try:made=yak_draw(a,req,now["character"],home,own)
+        except (ValueError,KeyError,IndexError,OSError) as exc:
+            diagnostic("yak_draw_failed",type=type(exc).__name__,status=getattr(exc,"code",None),reason=str(exc)[:80])
+            code=getattr(exc,"code",None)
+            return dict(changed=False,reason=("The picture service answered with error "+str(code)+"." if code else "The drawing could not be used: "+str(exc)[:80]+".")+" Nothing was put on. Do not pay for a second try without asking the person.")
+        if made.get("changed") is False:return made
+        change[a.get("place","hand")]=made["id"];cost=made.get("cost")
+    seen=yak_apply(req,change)
+    now,_=yak_state(req)
+    out=dict(changed=seen,confirmed_on_screen=seen,did=change,wears_now=now)
+    if cost is not None:out["cost_usd"]=cost
+    if not seen:out["reason"]="Yak's window did not confirm this."
+    return out
+
 def native_call(key,a,req,exit_selector=None,exit_authorization=None):
+    if key=="yak_self":return yak_self(a,req)
     responding_guard(key,a,req)
     if (req or {}).get("_launch_targets") and key in ("control_action","surface_input","window_new_document","window_save_as"):
         import __main__ as host
@@ -14612,7 +14890,7 @@ OBSERVATION_TOOLS={"yak.pending_verification_observe","yak.target_window_observe
     "yak.tool_search","yak.tool_describe","yak.model_profiles","yak.policy_list",
     "yak.browser_tabs","yak.browser_inspect","yak.system_resources",
     "yak.inspect_accessibility","yak.ssh_list","yak.schedule_list",
-    "yak.terminal_read","yak.session_status","yak.host_health","yak.interaction_capabilities","yak.directory_rank",
+    "yak.yak_self","yak.terminal_read","yak.session_status","yak.host_health","yak.interaction_capabilities","yak.directory_rank",
     "yak.package_status","yak.driver_packages","yak.update_history","yak.skill_catalog","yak.context_search",
     "yak.context_expand","yak.context_related","yak.conversation_history","yak.project_brief","yak.project_context",
     "yak.project_index_status","yak.portable_manifest","yak.model_install_status"}

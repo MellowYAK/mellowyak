@@ -140,6 +140,8 @@ try {
   if(!$item.Length -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw ($msg.invalid -f $file)}
   Copy-Item -LiteralPath $item.FullName -Destination $app
  }
+ # Every script of the build has to be in the package, so that a new file is never left out again.
+ foreach($script in (Get-ChildItem -LiteralPath "$src\dist" -Filter *.py -File)){if($script.Name -ne 'speech_runtime.py' -and !(Test-Path -LiteralPath (Join-Path $app $script.Name))){throw ($msg.invalid -f $script.Name)}}
  $exeHash=(Get-FileHash -LiteralPath "$app\HeyYak.exe" -Algorithm SHA256).Hash
  @("$version $sha","HeyYak.exe SHA256 $exeHash") | Set-Content "$app\VERSION.txt" -Encoding Ascii
  [IO.Compression.ZipFile]::ExtractToDirectory($bundle,$py)

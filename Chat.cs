@@ -748,7 +748,7 @@ sealed partial class Yak {
         finally{showingSetup=false;CancelSetupJob();}
     }
 
-    string imageChoice="",videoChoice="",visionChoice="",storyChoice="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
+    string imageChoice="",videoChoice="",visionChoice="",storyChoice="",yakChoice="",yakWay="",yakSvg="",yakStyle="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
     bool imageUseMain,videoUseMain;
     string MediaSettingsFile(){return Path.Combine(home,"media-preferences.json");}
     void UpdateMediaChoice(){
@@ -759,7 +759,7 @@ sealed partial class Yak {
         UpdateMediaChoice();
         try{
             Directory.CreateDirectory(home);
-            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice,visionChoice,storyChoice,imageUseMain.ToString(),videoUseMain.ToString()}));
+            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice,visionChoice,storyChoice,imageUseMain.ToString(),videoUseMain.ToString(),yakChoice,yakWay,yakSvg,yakStyle}));
         }catch(Exception){status.Text=L("chat.failed");}
     }
     Border BrainCard(UIElement content){
@@ -767,12 +767,12 @@ sealed partial class Yak {
     }
     TextBlock BrainHeading(string key){return new TextBlock {Text=L(key),FontSize=16,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(0,0,0,7)};}
     void BuildBrainPages(StackPanel host,StackPanel main,StackPanel local){
-        var tabs=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,10)};
-        var pages=new StackPanel[6];var buttons=new Button[6];
-        var names=new[]{"brain.main","brain.vision","brain.image","brain.video","brain.story","brain.local"};
+        var tabs=new WrapPanel {Margin=new Thickness(0,0,0,10)};
+        var pages=new StackPanel[7];var buttons=new Button[7];
+        var names=new[]{"brain.main","brain.vision","brain.image","brain.video","brain.story","brain.yak","brain.local"};
         for(int i=0;i<pages.Length;i++){
             int page=i;pages[i]=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed};
-            buttons[i]=new ShownButton {Content=L(names[i]),Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("Accent"):Ink("Side"),Foreground=i==0?Ink("OnAccent"):Ink("Text"),BorderThickness=new Thickness(0)};
+            buttons[i]=new ShownButton {Content=L(names[i]),Margin=new Thickness(0,0,5,5),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("Accent"):Ink("Side"),Foreground=i==0?Ink("OnAccent"):Ink("Text"),BorderThickness=new Thickness(0)};
             buttons[i].Click+=delegate {for(int n=0;n<pages.Length;n++){pages[n].Visibility=n==page?Visibility.Visible:Visibility.Collapsed;buttons[n].Background=n==page?Ink("Accent"):Ink("Side");buttons[n].Foreground=n==page?Ink("OnAccent"):Ink("Text");}};
             tabs.Children.Add(buttons[i]);
         }
@@ -789,7 +789,8 @@ sealed partial class Yak {
         Add(localContent,L("local.managed"),ShowManagedSetup);
         Add(localContent,L("local.repair"),ShowManagedSetup);
         while(local.Children.Count>0){var item=local.Children[0];local.Children.RemoveAt(0);localContent.Children.Add(item);}
-        pages[5].Children.Add(BrainCard(localContent));
+        pages[5].Children.Add(BrainYakRole());
+        pages[6].Children.Add(BrainCard(localContent));
         foreach(var page in pages)host.Children.Add(page);
     }
     Border BrainModelRole(string title,string help,bool visionRole){
@@ -804,6 +805,29 @@ sealed partial class Yak {
         field.TextChanged+=delegate {if(visionRole)visionChoice=field.Text.Trim();else storyChoice=field.Text.Trim();};
         field.LostFocus+=delegate {SaveMediaChoice();};
         Add(body,L("brain.find_model"),delegate {PickBrainRole(visionRole,delegate(string id){field.Text=id;mainBox.IsChecked=false;field.IsEnabled=true;SaveMediaChoice();});});
+        return BrainCard(body);
+    }
+    // The model that draws clothes and things for Yak. Until one is chosen here, the model for pictures does it.
+    string YakModel(){return yakWay=="svg"?yakSvg:yakChoice.Length>0?yakChoice:imageUseMain?"":imageChoice;}
+    Border BrainYakRole(){
+        var body=new StackPanel();body.Children.Add(BrainHeading("brain.yak"));
+        body.Children.Add(new TextBlock {Text=L("brain.yak_help"),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(0,0,0,12)});
+        var way=new ComboBox {Margin=new Thickness(0,4,0,4),HorizontalAlignment=HorizontalAlignment.Left,MinWidth=300};way.Items.Add(L("brain.yak_picture"));way.Items.Add(L("brain.yak_svg"));way.SelectedIndex=yakWay=="svg"?1:0;
+        System.Windows.Automation.AutomationProperties.SetName(way,L("brain.yak_way"));
+        var about=new TextBlock {TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(0,0,0,10)};
+        var same=new Tick {Content=L("brain.use_image"),IsChecked=yakChoice.Length==0,Margin=new Thickness(0,0,0,8)};
+        var selected=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};
+        var style=new TextBox {Text=yakStyle,AcceptsReturn=true,Height=64,MaxLength=600,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(6),Margin=new Thickness(0,4,0,0)};
+        System.Windows.Automation.AutomationProperties.SetName(style,L("brain.yak_style"));
+        Action show=delegate {bool svg=yakWay=="svg";about.Text=L(svg?"brain.yak_svg_help":"brain.yak_picture_help");same.Visibility=svg?Visibility.Collapsed:Visibility.Visible;same.IsChecked=yakChoice.Length==0;selected.Text=L("brain.selected")+" · "+(YakModel().Length>0?YakModel():L("brain.none"));};
+        way.SelectionChanged+=delegate {yakWay=way.SelectedIndex==1?"svg":"";SaveMediaChoice();show();};
+        same.Click+=delegate {if(same.IsChecked==true)yakChoice="";SaveMediaChoice();show();};
+        style.LostKeyboardFocus+=delegate {yakStyle=style.Text.Trim();SaveMediaChoice();};
+        style.TextChanged+=delegate {yakStyle=style.Text.Trim();};
+        body.Children.Add(new TextBlock {Text=L("brain.yak_way")});body.Children.Add(way);body.Children.Add(about);body.Children.Add(same);body.Children.Add(selected);
+        Add(body,L("brain.find_model"),delegate {if(yakWay=="svg")PickBrainRole(false,delegate(string id){yakSvg=id;SaveMediaChoice();});else PickGeneration("yak");show();});
+        body.Children.Add(new TextBlock {Text=L("brain.yak_style"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,0)});body.Children.Add(style);
+        body.IsVisibleChanged+=delegate {show();};show();
         return BrainCard(body);
     }
     Border BrainMediaRole(string title,string help,bool video){
@@ -867,7 +891,7 @@ sealed partial class Yak {
         win.Content=panel;
         var header=new StackPanel();
         DockPanel.SetDock(header,Dock.Top);panel.Children.Add(header);
-        var actions=Row();header.Children.Add(actions);
+        var actions=Row();header.Children.Add(actions);if(initialCategory=="yak")actions.Visibility=Visibility.Collapsed;
         var search=new TextBox {Margin=new Thickness(0,8,0,8),Padding=new Thickness(6)};
         var report=new TextBlock {Text=L("task.wait"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6)};
         var list=new ListBox();
@@ -876,9 +900,9 @@ sealed partial class Yak {
         Action refresh=delegate {
             list.Items.Clear();
             foreach(var id in new System.Collections.Generic.SortedSet<string>(models.Keys)){
-                if((models[id]=="video"?"video":"image")==category && id.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0)list.Items.Add(id);
+                if((models[id]=="video"?"video":"image")==(category=="yak"?"image":category) && id.IndexOf(search.Text.Trim(),StringComparison.OrdinalIgnoreCase)>=0)list.Items.Add(id);
             }
-            report.Text=L(category=="video"?"gen.video":"gen.image")+" · "+list.Items.Count+" · "+(category=="video"?videoChoice:imageChoice)+Environment.NewLine+L("scene.info");
+            report.Text=L(category=="video"?"gen.video":category=="yak"?"brain.yak":"gen.image")+" · "+list.Items.Count+" · "+(category=="video"?videoChoice:category=="yak"?yakChoice:imageChoice)+Environment.NewLine+L("scene.info");
         };
         TextBox options=null;
         Add(actions,L("gen.image"),delegate {category="image";options.Text=imageOptions;refresh();});
@@ -891,6 +915,7 @@ sealed partial class Yak {
         var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
         Action select=delegate {
             if(list.SelectedItem==null)return;
+            if(category=="yak"){yakChoice=(string)list.SelectedItem;SaveMediaChoice();win.Close();return;}
             if(category=="video"){videoChoice=(string)list.SelectedItem;videoOptions=options.Text.Trim();videoUseMain=false;}
             else{imageChoice=(string)list.SelectedItem;imageOptions=options.Text.Trim();imageUseMain=false;}
             if(provider.SelectedIndex==3 && models.ContainsKey(model.Text.Trim()))model.Text=L("router.auto_id");
@@ -973,6 +998,8 @@ sealed partial class Yak {
             var choices=json.Deserialize<string[]>(File.ReadAllText(MediaSettingsFile()));
             if(choices.Length>=2){imageChoice=choices[0]??"";videoChoice=choices[1]??"";}
             if(choices.Length>=6){visionChoice=choices[2]??"";storyChoice=choices[3]??"";Boolean.TryParse(choices[4],out imageUseMain);Boolean.TryParse(choices[5],out videoUseMain);}
+            if(choices.Length>=7)yakChoice=choices[6]??"";
+            if(choices.Length>=10){yakWay=choices[7]??"";yakSvg=choices[8]??"";yakStyle=choices[9]??"";}
         }catch(Exception){}
         UpdateMediaChoice();
         Add(settings,L("scene.settings"),PickGeneration);

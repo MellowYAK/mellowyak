@@ -4310,7 +4310,7 @@ def run_tools(req,choice):
               ("tool_search","tool_describe","drive_list","path_info","directory_scan",
               "folder_create","file_create","file_move","file_copy","file_read","app_find","app_open","app_open_url",
               "list_windows","window_present","window_focus","window_status","target_window_observe","control_list","window_text",
-              "control_action","surface_observe","surface_input","window_new_document","window_save_as","window_close","process_list","process_stop","window_bind","application_graceful_exit"))
+              "control_action","surface_observe","surface_input","window_new_document","window_save_as","window_close","process_list","process_stop","window_bind","application_graceful_exit","yak_self"))
         published_remote=[name for name,item in catalog.items()
                           if item[1] is not None and getattr(item[1],"authenticated_mcp",False) and
                           item[2] in getattr(item[1],"published_tools",set())]

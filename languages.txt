@@ -2822,3 +2822,16 @@ move.scratch_head|Scratch the head|Почесать голову
 move.fix_glasses|Straighten the glasses|Поправить очки
 move.stretch|Stretch|Потянуться
 move.walk|Walk|Идти
+brain.yak|Yak's looks|Внешность Yak
+brain.yak_help|This model draws new clothes and things for Yak when you ask him, for example a scarf, a hat or a cane. It is used only for that. New clothes need a model that can change a picture.|Эта модель рисует для Yak новую одежду и вещи по вашей просьбе, например шарф, шляпу или трость. Она используется только для этого. Для новой одежды нужна модель, которая умеет изменять изображения.
+brain.use_image|Use the model for pictures|Использовать модель для изображений
+brain.none|none yet|пока нет
+character.in_hand|In the hand|В руке
+character.drawing|Yak is drawing it for himself. This can take a minute.|Yak рисует это для себя. Это может занять минуту.
+mem.step.yak_self|Dress or move Yak|Одеть Yak или показать движение
+brain.yak_way|How Yak draws|Как Yak рисует
+brain.yak_picture|A picture model|Модель изображений
+brain.yak_svg|A thinking model that draws in SVG|Думающая модель, рисующая в SVG
+brain.yak_picture_help|Looks most like the rest of Yak. It can also make new clothes.|Больше всего похоже на самого Yak. Может создавать и новую одежду.
+brain.yak_svg_help|Good for simple things such as a hat, a cane or glasses. Choose a strong model, a weak one draws badly. It cannot make new clothes.|Подходит для простых вещей: шляпа, трость, очки. Выберите сильную модель, слабая рисует плохо. Новую одежду не создаёт.
+brain.yak_style|Your own wishes for every drawing, for example the style or the colours. Background, size and place are set by Yak.|Ваши пожелания к каждому рисунку, например стиль или цвета. Фон, размер и место задаёт Yak.
