@@ -3184,6 +3184,9 @@ def step_text(step):
     details=[step.get("control"),"+".join(step.get("keys",[])),step.get("operation") if not step.get("control") and not step.get("keys") and action in ("surface_input","control_action") else ""]
     return " · ".join(str(x) for x in (name,*details) if x)
 
+# The worker names each step in plain words. A question before a step uses the same words.
+step_words=None
+
 def person_key(c,name):
     """The key of a person by name. A name that is typed for one memory never takes over the memories without a name;
     only a person who introduces themselves becomes the main person of this computer."""
@@ -18593,11 +18596,11 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         if recovery_reason:
             detail=tr("review.operation_recovery",len(recovery_effects))+"\n"+name+"\n"+detail
         # First what the step does, in the person's words. The exact call stays below it.
-        said=req.get("_step_words")
-        if said and said[0]==name:
+        said=step_words(req,name,args) if step_words and call is None else ""
+        if said:
             known=req.get("_app_discovery_refs",{}).get(args.get("discovery_ref")) if name=="yak.app_open" and isinstance(args.get("discovery_ref"),str) else None
-            program=str((known or {}).get("requested_name") or "").strip()[:60]
-            detail=tr("review.plain",said[1]+(" · "+program if program else ""))+"\n\n"+tr("review.details")+"\n"+detail
+            program=str((known or {}).get("display_name") or (known or {}).get("requested_name") or "").strip()[:60]
+            detail=tr("review.plain",said+(" · "+program if program else ""))+"\n\n"+tr("review.details")+"\n"+detail
         reviewed_exit_effects=blocking_effect_set() if name=="yak.application_graceful_exit" else None
         if recovery_reason and reviewed_exit_effects is not None and reviewed_exit_effects!=recovery_effects:
             raise NativeActionRejected("authorization_changed")

@@ -2198,6 +2198,8 @@ def step_words(req,name,args):
     if label:text+=" · "+label
     return text+(" · "+place if place and place!=label else "")
 
+rt.step_words=step_words
+
 def launch_citation_ids(req,observations):
     """Latest observation that establishes each launched window; read-only guidance."""
     ids=[]
@@ -4760,7 +4762,6 @@ def run_tools(req,choice):
             req["_route_hint"]="desktop"
             contracts=tool_contracts()
         step_label=step_words(req,name,choice.get("arguments"))
-        req["_step_words"]=(name,step_label)
         emit("toolStep",step_label,"step")
         # The catalog already contains the validated schema for this request.
         item=catalog[name][0]

@@ -2616,4 +2616,11 @@ Files: Companion.cs, worker.py, runtime_yak.py, languages.txt.
 - The question says the step in plain words first. The exact call stays below it under "Details".
 Limits: a program that was found more than ten minutes ago is looked for again after the approval.
 Next action: finish the picture package for the windows of Yak.
+Physical verification on alpha.421: see the results under Alpha.422.
+
+## Alpha.422 Plain words before every question
+
+Files: worker.py, runtime_yak.py.
+- The plain words before a question now also come when Yak starts a known task at once, without a step of the model.
+Next action: finish the picture package for the windows of Yak.
 Physical verification pending.
