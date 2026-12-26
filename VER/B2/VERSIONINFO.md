@@ -2652,4 +2652,11 @@ Physical verification on alpha.425: see the results under Alpha.426.
 Files: Companion.cs, Interaction.cs.
 - The button "Change this" beside the notice about working without questions is no longer cut off at the edge of the chat window. The sentence uses two lines when needed, and other notices move to the next line.
 Next action: build the new design of the windows of Yak when the owner brings it.
+Physical verification on alpha.426: see the results under Alpha.427.
+
+## Alpha.427 Choosing a model from a studio opened by Yak
+
+Files: studio.py.
+- "Use this model" works when the studio was opened from Yak. Changing the model closes Yak for a moment, and it closed the studio and the change itself with it, before the choice was written, so Yak stayed with the old model.
+Next action: build the new design of the windows of Yak when the owner brings it.
 Physical verification pending.

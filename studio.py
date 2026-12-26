@@ -227,7 +227,14 @@ def switch(model="",provider=None,back=None):
         # Yak itself, started from this very folder, and nothing else.
         if (p.info["name"] or "").lower()=="heyyak.exe" and p.info["exe"] and Path(p.info["exe"])==exam.HERE/"HeyYak.exe":
             was_open=True
-            for part in p.children(recursive=True)+[p]:
+            # The studio opened from Yak runs below it, and so does this very program. They must live on, or the choice is lost before it is written.
+            own=psutil.Process();keep={own.pid,*(one.pid for one in own.parents())}
+            below=p.children(recursive=True)
+            for one in below:
+                try:
+                    if one.name().lower()=="yakcalibration.exe":keep|={one.pid,*(x.pid for x in one.children(recursive=True))}
+                except psutil.Error:pass
+            for part in [one for one in below if one.pid not in keep]+[p]:
                 try:part.kill()
                 except psutil.Error:pass
     time.sleep(1.5);path.write_bytes((b"\xef\xbb\xbf" if mark else b"")+("\r\n".join(lines)+"\r\n").encode("utf-8"));return before
