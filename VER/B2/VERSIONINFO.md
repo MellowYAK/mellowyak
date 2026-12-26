@@ -2849,4 +2849,10 @@ Physical verification on alpha.449: see the results under Alpha.450.
 
 Medium and deep thinking work with every local model. Before, a model that does not know the name of a level answered with an error.
 A model that thinks gets the time for it. Before, its thought was cut off after 30 seconds.
+Physical verification on alpha.450: see the results under Alpha.451.
+
+## Alpha.451 Real functions for local models
+
+A local model gets the actions as real functions, like a model of a provider, when its engine says that it knows them. Before, it had to write each action as text and often only told what it was going to do.
+When a model answers in a wrong form, the task goes on in the old way.
 Physical verification pending.

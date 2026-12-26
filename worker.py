@@ -3481,7 +3481,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         entry=native_tools.get(obj[key]) if isinstance(obj.get(key),str) else None
         return dict(obj,**{key:entry["name"]}) if entry else obj
     stream_rejection=[None]
-    if (stream_validate is not None and plan_req.get("provider")==3 and
+    if (stream_validate is not None and (plan_req.get("provider")==3 or native_tools and not plan_req.get("provider")) and
         (native_tools or not req.get("directVisualProfile")) and
         (native_tools or not (visual and route=="primary"))):
         stream_started=time.monotonic()

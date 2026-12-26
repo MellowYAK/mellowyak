@@ -263,8 +263,20 @@ def openrouter_low_effort_supported(model):
         _reasoning_support[model]=bool(supported)
     return _reasoning_support[model]
 
+_local_tools={}
+def local_tools_supported(req):
+    """Whether the engine that runs this local model gives it the actions as real functions. The engine reads that from the model itself."""
+    model=req.get("model","");port=engine_port(req,model)
+    if not port:return False
+    if (model,port) not in _local_tools:
+        try:caps=(request(port,"/props",timeout=5)[0] or {}).get("chat_template_caps") or {}
+        except (OSError,ValueError,AttributeError):caps={}
+        _local_tools[model,port]=caps.get("supports_tools") is True and caps.get("supports_tool_calls") is True
+        diagnostic("local_tools",supported=_local_tools[model,port])
+    return _local_tools[model,port]
 def native_planning_supported(req):
     if brain_mode():return True
+    if not req.get("provider") and not req.get("llama"):return local_tools_supported(req)
     if req.get("provider")!=3:return False
     if tars_computer_use_protocol(req):return False
     model=req.get("model","")
@@ -4924,6 +4936,36 @@ def ollama_messages(messages):
         ready.append(message)
     return ready
 
+def accept_native_calls(calls,native,req):
+    """The first of the function calls, checked against its own schema. The rest is kept beside it."""
+    import re
+    ordered=[]
+    for call in calls:
+        if not call["id"] or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",call["name"]) or any(x["id"]==call["id"] for x in ordered):
+            raise NativeToolProtocolError("Invalid call identity")
+        try:arguments=json.loads(call["arguments"])
+        except (ValueError,TypeError) as exc:raise NativeToolProtocolError("Invalid call arguments") from exc
+        if not isinstance(arguments,dict):raise NativeToolProtocolError("Invalid argument object")
+        entry=native.get(call["name"]);valid=bool(entry)
+        if valid:
+            try:validate_args(dict(name=entry["name"],inputSchema=entry["schema"]),arguments)
+            except (ValueError,TypeError,KeyError):valid=False
+        ordered.append(dict(id=call["id"],wire=call["name"],arguments=arguments,valid=valid))
+    if not ordered[0]["valid"]:raise NativeToolProtocolError("Invalid first call")
+    meta=(req or {}).get("_native_call_meta")
+    if meta is not None:meta.update(id=ordered[0]["id"],wire=ordered[0]["wire"],arguments=ordered[0]["arguments"],calls=ordered)
+    return ordered[0]
+
+def local_answer(choice,native,req):
+    """The text of a local answer, or its function call handed over like one of a provider."""
+    message=choice["message"];calls=message.get("tool_calls") or []
+    if native and calls:
+        if choice.get("finish_reason")=="length":raise NativeToolProtocolError("Incomplete calls")
+        call=accept_native_calls([dict(id=c.get("id") or "call_"+uuid.uuid4().hex,name=c["function"]["name"],arguments=c["function"]["arguments"]) for c in calls],native,req)
+        record=req.get("_action_record")
+        if record:diagnostic("native_call_ready",finish=choice.get("finish_reason"));record(dict(name=native[call["wire"]]["name"],arguments=call["arguments"]))
+    return message.get("content") or ""
+
 @measured("chat")
 def chat(req,messages,threads=None):
     if req.get("provider"):
@@ -4960,20 +5002,27 @@ def chat(req,messages,threads=None):
     port=engine_port(req,model)
     if port:
         data=dict(model=model,messages=__import__("engine").messages_for(messages),temperature=opts["temperature"],max_tokens=opts["num_predict"],response_format={"type":"json_object"},chat_template_kwargs=dict(enable_thinking=thinking["think"]))
+        native=req.get("_native_planning_tools") or {}
+        if native:
+            # The model calls a function, as it learned to. Written as text it often only told what it was going to do.
+            data.pop("response_format");data["max_tokens"]=1500
+            data["tools"]=[dict(type="function",function=dict(name=wire,description=entry["description"],parameters=entry.get("advertised",entry["schema"]))) for wire,entry in native.items()]
+            data.update(tool_choice="auto",parallel_tool_calls=False)
         if thinking["think"]:
             # A level is a real amount: the template hears its name, and the engine ends the thinking at its limit. The answer has its own room after it.
             limit=THINK_LIMITS[profile["effort"]]
             # Models know different names for the levels. Only the short one changes the way of thinking, the others differ by their limit.
             if profile["effort"]=="low":data["chat_template_kwargs"]["reasoning_effort"]="low"
-            data["thinking_budget_tokens"]=limit;data["max_tokens"]=750+limit
+            data["thinking_budget_tokens"]=limit;data["max_tokens"]+=limit
         # Thinking needs its own time. Even a slow card writes about 25 tokens in a second.
-        ask=lambda:local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))["choices"][0]["message"]["content"]
+        ask=lambda:local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))["choices"][0]
         try:
-            try:return ask()
+            try:return local_answer(ask(),native,req)
             except __import__("urllib.error").error.HTTPError as exc:
                 if exc.code not in (400,500) or not data["chat_template_kwargs"].pop("reasoning_effort",None):raise
-                diagnostic("thinking_name_refused",status=exc.code);return ask() # This model does not know the name of the level.
+                diagnostic("thinking_name_refused",status=exc.code);return local_answer(ask(),native,req) # This model does not know the name of the level.
         except __import__("urllib.error").error.HTTPError as exc:
+            if native and exc.code in (400,422,500):raise NativeToolProtocolError("Native tool format unavailable") from exc
             if exc.code!=400:raise
             diagnostic("engine_layout",used=False,status=exc.code) # Usually more text than the stored layout holds. Ollama shortens it.
     ollama_ready(req,model,opts)
@@ -20051,25 +20100,8 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
         import re
         if finish!="tool_calls" or sorted(calls)!=list(range(len(calls))):
             raise NativeToolProtocolError("Incomplete calls")
-        ordered=[]
-        for index in sorted(calls):
-            call=calls[index]
-            if not call["id"] or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",call["name"]) or any(x["id"]==call["id"] for x in ordered):
-                raise NativeToolProtocolError("Invalid call identity")
-            try:arguments=json.loads(call["arguments"])
-            except (ValueError,TypeError) as exc:raise NativeToolProtocolError("Invalid call arguments") from exc
-            if not isinstance(arguments,dict):raise NativeToolProtocolError("Invalid argument object")
-            entry=native.get(call["name"])
-            valid=bool(entry)
-            if valid:
-                try:validate_args(dict(name=entry["name"],inputSchema=entry["schema"]),arguments)
-                except (ValueError,TypeError,KeyError):valid=False
-            ordered.append(dict(id=call["id"],wire=call["name"],arguments=arguments,valid=valid))
-        if not ordered[0]["valid"]:raise NativeToolProtocolError("Invalid first call")
-        call=ordered[0]
+        call=accept_native_calls([calls[index] for index in sorted(calls)],native,req)
         arguments=call["arguments"]
-        meta=(req or {}).get("_native_call_meta")
-        if meta is not None:meta.update(id=call["id"],wire=call["wire"],arguments=arguments,calls=ordered)
         if action_record is not None:
             try:action_record(dict(name=native[call["wire"]]["name"],arguments=arguments))
             except StreamActionReady:
