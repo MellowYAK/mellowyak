@@ -68,9 +68,12 @@ class Yak:
     def field(self):
         for item in self.window.descendants(control_type="Edit") if self.window is not None else []:
             if item.rectangle().width()>0 and item.is_enabled() and item.element_info.element.CurrentHelpText in TEXT["compose.hint"]:return item
+    def sender(self):
+        """The button that sends, by its short or its long name."""
+        return self.button("ui.send") or self.button("compose.send")
     def idle(self):
         # With nothing written the chat offers to talk in the place where it offers to send.
-        button=self.button("compose.send") or self.button("word.talk");return bool(button and button.is_enabled())
+        button=self.sender() or self.button("word.talk");return bool(button and button.is_enabled())
     def empty(self):
         field=self.field();return field is not None and not field.iface_value.CurrentValue.strip()
     def stop(self):
@@ -80,12 +83,16 @@ class Yak:
         while time.time()<end and not self.idle():time.sleep(.3)
     def send(self,text,new,limit):
         if new:
-            self.button("chat.new").iface_invoke.Invoke();time.sleep(1)
+            # A new chat is offered by the chat itself or in its menu.
+            fresh=self.button("chat.new")
+            if fresh is None and self.button("sheet.menu"):self.button("sheet.menu").iface_invoke.Invoke();wait(lambda:self.button("chat.new"),4);fresh=self.button("chat.new")
+            if fresh is None:return dict(status="not_sent",answer="",tools=0,seconds=0)
+            fresh.iface_invoke.Invoke();wait(self.field,5);time.sleep(.6)
         field=self.field();seen={f:os.path.getsize(f) for f in glob.glob(str(LOGS/"Private"/"*.jsonl"))}
         field.iface_value.SetValue(text);time.sleep(.3)
         if field.iface_value.CurrentValue!=text:return dict(status="not_sent",answer="",tools=0,seconds=0)
-        if not wait(lambda:self.button("compose.send"),5):return dict(status="not_sent",answer="",tools=0,seconds=0)
-        began=time.time();self.button("compose.send").iface_invoke.Invoke();out=dict(status="timeout",answer="",tools=0)
+        if not wait(self.sender,5):return dict(status="not_sent",answer="",tools=0,seconds=0)
+        began=time.time();self.sender().iface_invoke.Invoke();out=dict(status="timeout",answer="",tools=0)
         rest=None # A task that ended with an error leaves no last answer. Yak is ready again then, so nothing is left to wait for.
         while time.time()-began<limit and not stopping.is_set():
             time.sleep(.5)

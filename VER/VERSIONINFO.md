@@ -3865,4 +3865,12 @@ Physical verification on alpha.445: see the results under Alpha.446.
 ## Alpha.446 The skills test finds the chat in its new look
 
 The skills test works with the chat as it looks now. With nothing written the chat shows Talk in place of Send, so the test took it for busy and passed over every task.
+Physical verification on alpha.446: see the results under Alpha.447.
+
+## Alpha.447 Yak goes on after an announcement
+
+Yak goes on when a model only announces its next step. Before, a task ended there when nothing had been done yet, although the model itself had called it unfinished.
+A question that only asks for leave to do what was requested is weighed once more, and the step is done. Who asked to be asked first is still asked.
+A first decision in an unusual form no longer ends a task with an internal error.
+The skills test starts a new chat from the menu and knows the short name of the button that sends.
 Physical verification pending.

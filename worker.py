@@ -3239,10 +3239,14 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
 def unfinished_report(req,observations):
-    """Whether an answer that calls the task unfinished came right after a step that worked. Twice at most, and only after a new action in between."""
-    done=req.get("_desktop_last_action");count,at=req.get("_reports_continued",(0,None))
-    if not done or not observations or observations[-1]["failed"] or count>=2 or at==done or (req.get("_planner") or {}).get("remaining",180)<30:return False
-    req["_reports_continued"]=(count+1,done);return True
+    """Whether an answer that calls the task unfinished came while nothing stood in the way. Three times at most, and only when something new was done or seen in between."""
+    count,at=req.get("_reports_continued",(0,None));now=(req.get("_desktop_last_action"),len(observations))
+    if not observations or observations[-1]["failed"] or count>=3 or at==now or (req.get("_planner") or {}).get("remaining",180)<30:return False
+    req["_reports_continued"]=(count+1,now);return True
+def needless_question(req,observations):
+    """Whether a question may only ask for leave to do what was requested. The model decides that itself, once in a task."""
+    if not observations or observations[-1]["failed"] or req.get("_question_weighed") or (req.get("_planner") or {}).get("remaining",180)<30:return False
+    req["_question_weighed"]=True;return True
 
 STEADY_FIELDS=("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures","known_interface","steps_instruction","progress_instruction")
 def steady_request(req,prompt,packet):
@@ -4259,7 +4263,7 @@ def run_tools(req,choice):
     # Provider-neutral text-to-tool protocol, including models without native function calling.
     import hashlib,re
     seen=set()
-    observations=[]
+    observations=[];closure_checks={} # Both are read by the check of the very first decision.
     host_emit=globals()["emit"]
     def emit(kind,*values,**details):
         # A stop must not hide an effect that Yak already observed.
@@ -4753,8 +4757,19 @@ def run_tools(req,choice):
             if choice["status"]=="incomplete" and unfinished_report(req,observations):
                 # Something was done and nothing stands in the way, so this is a report on the way and not an end.
                 rt.diagnostic("unfinished_report_continued",count=req["_reports_continued"][0])
+                refused=[]
+                def act_now(obj):
+                    # A second announcement is sent back once. After that it is taken as the answer.
+                    result=next_valid(obj)
+                    if result.get("status")=="incomplete" and "text" in result and not refused:refused.append(1);raise rt.ActionContractError("announced_only","envelope")
+                    return result
                 choice=agent_json(req,follow+" Your last answer was a report on the way: it said that a part of the request is still to be done, and nothing has stopped you. The person waits for the result, not for a report. Do the next step of that part now with a tool. Never repeat a step that already succeeded. Only if something you cannot change really stops you, or the person has to decide, answer and name exactly that.",
-                                  dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,your_report=choice["text"][:600]),next_valid,stream_validate=stream_next)
+                                  dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,your_report=choice["text"][:600]),act_now,stream_validate=stream_next)
+                continue
+            if choice["status"]=="clarification" and not choice.get("pending_verification") and needless_question(req,observations):
+                rt.diagnostic("question_weighed")
+                choice=agent_json(req,follow+" You are about to ask the person something. If the question only asks whether to do what the request already asks for, the request is the leave: do its next step now with a tool. If the person told you to ask first, or a detail is missing that you cannot find out, or a verification challenge or a loss the person did not ask for is in front, return the same question again with status clarification.",
+                                  dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,your_question=choice["text"][:600]),next_valid,stream_validate=stream_next)
                 continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else "conversation" if conversational else choice["status"],evidence=choice["evidence"],verification=verification),True)
             if complete:
