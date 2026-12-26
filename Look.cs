@@ -198,8 +198,12 @@ sealed partial class Yak {
     void LiveTick(object sender,EventArgs e){
         if(live==null){liveClock.Stop();return;}
         double quietFor=(DateTime.UtcNow-lastChange).TotalSeconds;
+        string spent=LiveTokens();
         liveSub.Text=loadingNow?String.Format(L("load.time"),Seconds(quietFor)):waitingNow && steps.Count>0 && quietFor>=5?String.Format(L("live.quiet"),Seconds(quietFor)):steps.Count==0?String.Format(L("live.first"),Seconds(quietFor)):Seconds((DateTime.UtcNow-taskStart).TotalSeconds);
+        if(spent.Length>0)liveSub.Text+=" · "+spent;
     }
+    UsageRow Used(){try{return usage.StartsWith("{")?json.Deserialize<UsageRow>(usage):null;}catch(Exception){return null;}}
+    string LiveTokens(){var row=Used();return row==null || row.calls==0 || row.tokens_missing>=row.calls?"":String.Format(L("costs.tokens"),Number(row.input+row.output));}
     void ShowLoading(string note,bool begins){
         loadingNow=begins;lastChange=DateTime.UtcNow;
         if(live==null){status.Text=begins?note:"";return;}
@@ -267,20 +271,20 @@ sealed partial class Yak {
         AskIfWorked(line);feed.ScrollToEnd();
     }
     void Afterwards(StackPanel stack,TextBlock line){
-        UsageRow used=null;try{if(usage.StartsWith("{"))used=json.Deserialize<UsageRow>(usage);}catch(Exception){}usage="";
+        var used=Used();usage="";
         double took=(DateTime.UtcNow-taskStart).TotalSeconds;var done=steps.ToArray();
         var row=new WrapPanel {Margin=new Thickness(-8,4,0,0)};stack.Children.Add(row);
         Action<Button,string> name=(b,text)=>{((TextBlock)b.Content).Text=text;System.Windows.Automation.AutomationProperties.SetName(b,text);};
         var list=new StackPanel {Visibility=Visibility.Collapsed,Margin=new Thickness(0,4,0,8)};
         if(done.Length>0){
             for(int i=0;i<done.Length;i++)list.Children.Add(StepLine(done[i],i==0,i==done.Length-1,false,true));
-            string label=String.Format(L(done.Length==1?"live.one_step":"live.steps"),done.Length,Seconds(took));Button open=null;
+            string label=String.Format(L(done.Length==1?"live.one_step":"live.steps"),done.Length);Button open=null;
             Action<bool> set=on=>{list.Visibility=on?Visibility.Visible:Visibility.Collapsed;name(open,String.Format(L(on?"fold.close":"fold.open"),label));};
             open=Press(row,"live.steps",Role.Quiet,delegate {set(list.Visibility!=Visibility.Visible);});set(false);
         }
         var numbers=new Border {Background=Ink(Side),CornerRadius=new CornerRadius(8),Padding=new Thickness(14,10,14,8),Margin=new Thickness(0,4,0,8)};
         if(used!=null && used.calls>0){
-            bool here=used.local==used.calls;string label=here?String.Format(L("costs.tokens"),Number(used.input+used.output)):Price(used);
+            bool here=used.local==used.calls;string label=here?(used.tokens_missing>=used.calls?L("costs.unknown_tokens"):String.Format(L("costs.tokens"),Number(used.input+used.output))):Price(used);label+=" · "+Seconds(took);
             var facts=new StackPanel();numbers.Child=facts;
             facts.Children.Add(Fact("costs.model",model.Text));facts.Children.Add(Fact("costs.calls",Number(used.calls)));
             facts.Children.Add(Fact("costs.input",used.tokens_missing>=used.calls?L("costs.unknown_tokens"):Number(used.input)));facts.Children.Add(Fact("costs.output",used.tokens_missing>=used.calls?L("costs.unknown_tokens"):Number(used.output)));
@@ -293,9 +297,9 @@ sealed partial class Yak {
             // Open or closed stays as the person left it, also for the next answers and after a restart.
             open=Press(row,"costs.tokens",Role.Quiet,delegate {bool on=numbers.Visibility!=Visibility.Visible;set(on);try{File.WriteAllText(DetailsFile,on?"1":"0");}catch(Exception){}if(on)numbers.BringIntoView();});
             bool wanted=false;try{wanted=File.Exists(DetailsFile) && File.ReadAllText(DetailsFile).Trim()=="1";}catch(Exception){}set(wanted);
-        }else numbers.Visibility=Visibility.Collapsed;
+        }else{numbers.Visibility=Visibility.Collapsed;var time=Words(Seconds(took),15,InkSoft);time.VerticalAlignment=VerticalAlignment.Center;time.Margin=new Thickness(8,0,4,0);row.Children.Add(time);}
         Press(row,"chat.copy",Role.Quiet,delegate {try{Clipboard.SetText(line.Text);status.Text=L("chat.copied");}catch(Exception){status.Text=L("chat.failed");}});
-        foreach(Button b in row.Children)b.Margin=new Thickness(0,0,4,0);
+        foreach(var b in row.Children.OfType<Button>())b.Margin=new Thickness(0,0,4,0);
         stack.Children.Add(list);stack.Children.Add(numbers);
     }
 

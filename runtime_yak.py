@@ -2232,6 +2232,8 @@ def diagnostic(event,_detail=None,**fields):
             allowed=("provider","model","phase","upstream_provider","input_tokens","cached_tokens","output_tokens","reasoning_tokens","cost_usd","scope","original_width","original_height","sent_width","sent_height","encoded_bytes","images","operation","duration_ms","parent")
             payload={k:fields[k] for k in allowed if k in fields}
             keep_usage(root,(time.time(),ctx[0] if ctx else None,globals().get("task_id"),os.getpid(),_span.get(),event,json.dumps(payload,separators=(",",":"))),event=="usage")
+            # The window shows the tokens of the task while it runs, and still has them when the person stops it.
+            if event=="usage" and host_notice:host_notice("usage",json.dumps(dict(usage_numbers(turn=globals().get("task_id")),timing={})))
         elif _usage_rows and event in ("terminal","task_duration"):keep_usage(root,None,True)
         ctx=globals().get("trace_context")
         if ctx and ctx[2]:

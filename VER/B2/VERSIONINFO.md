@@ -2681,4 +2681,12 @@ Files: Look.cs, Companion.cs, Chat.cs, Extras.cs, SetupWizard.cs, VoiceOptions.c
 - Every window uses the same buttons, fields, lists and choices as the studio. Text on coloured buttons is readable, also when a button is switched off.
 - The conversation and the tools have margins on both sides. The Done button stands below the page it belongs to.
 Next action: collect a strict review of every window with pictures for the owner, who decides what to correct.
+Physical verification on alpha.429: see the results under Alpha.430.
+
+## Alpha.430 Tokens and time while a model works
+
+Files: runtime_yak.py, Companion.cs, Look.cs, languages.txt.
+- Tokens used so far and the time stand under the present action while a model works.
+- The line below the answer shows tokens and time together. They are also there after a stopped task. An online model shows its price and the time.
+Next action: the owner chooses which of the numbered design remarks to correct.
 Physical verification pending.

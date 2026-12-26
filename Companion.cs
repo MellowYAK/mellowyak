@@ -1111,7 +1111,7 @@ sealed partial class Yak : Window {
                     case "partial":
                         if(mode=="chat" && pendingText!=null){pendingText.Visibility=Visibility.Visible;pendingText.Text=DisplayMessage(ev.text);feed.ScrollToEnd();}
                         break;
-                    case "usage": if(mode=="chat")usage=ev.text;break;
+                    case "usage": if(mode=="chat" && ev.text.StartsWith("{")){usage=ev.text;LiveTick(null,null);}break;
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; ShowActionRing(); break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;

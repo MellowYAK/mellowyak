@@ -2520,8 +2520,8 @@ live.first|Yak is thinking about your request · {0}|Yak обдумывает з
 live.quiet|No new action for {0}|Нет нового действия: {0}
 live.seconds|{0} s|{0} с
 live.minutes|{0} min {1} s|{0} мин {1} с
-live.steps|{0} steps · {1}|Шагов: {0} · {1}
-live.one_step|{0} step · {1}|Шаг: {0} · {1}
+live.steps|{0} steps|Шагов: {0}
+live.one_step|{0} step|Шаг: {0}
 live.earlier|Show {0} earlier steps|Показать предыдущие шаги: {0}
 listen.hint|Speak now. Yak stops by itself when you finish.|Говорите. Yak сам остановится, когда вы закончите.
 listen.time|{0}:{1}|{0}:{1}
