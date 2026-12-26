@@ -20,7 +20,8 @@ sealed partial class Calibration {
     static readonly Dictionary<string,string> labels=new Dictionary<string,string>();
     static readonly JavaScriptSerializer json=new JavaScriptSerializer();
     static string python="";static int language;
-    static string L(string key){string value;return labels.TryGetValue(key,out value)?value:"["+key+"]";}
+    // languages.txt keeps one text per line, so a line break is written as a backslash and n there.
+    static string L(string key){string value;return labels.TryGetValue(key,out value)?value.Replace("\\n","\n"):"["+key+"]";}
     static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
     static TextBlock Copy(string key,double size,string color){return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};}
     static StackPanel Row(){return new StackPanel {Orientation=Orientation.Horizontal};}

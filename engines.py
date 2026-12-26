@@ -48,8 +48,13 @@ def offer(name):
     mb=round(sum(f["size"] for f in files)/10**6);folder=place(mb)
     return dict(name=name,version=version,files=files,mb=mb,source=KNOWN[name]["source"],licence=KNOWN[name]["licence"],folder=str(folder),free_gb=round(shutil.disk_usage(folder.anchor).free/10**9,1))
 def place(mb):
-    """Beside Yak's own files. When that would nearly fill the drive, beside the models, if there is more room."""
+    """Where Yak's other engines are. Otherwise beside Yak's own files. When that would nearly fill the drive, beside the models, if there is more room."""
     first=engine.HOME/"Runtime"/"Engines";need=mb*4+SPARE_MB;free=lambda p:shutil.disk_usage(Path(p).anchor).free/10**6
+    for name,row in found().items():
+        other=Path(row.get("folder") or first)
+        try:
+            if name!="lmstudio" and (other/MARK).is_file() and free(other)>=need:return other.parent
+        except OSError:pass
     if free(first)>=need:return first
     try:
         for m in engine.web(engine.OLLAMA+"/api/tags").get("models",[])[:3]:

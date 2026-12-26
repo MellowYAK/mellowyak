@@ -18,7 +18,7 @@ sealed partial class Yak : Window {
     static readonly string prefsFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","preferences.txt");
     static int language;
     static readonly System.Collections.Generic.Dictionary<string,string> labels=new System.Collections.Generic.Dictionary<string,string>();
-    static string L(string key) { string value; return labels.TryGetValue(key,out value)?value:"["+key+"]"; }
+    static string L(string key) { string value; return labels.TryGetValue(key,out value)?value.Replace("\\n","\n"):"["+key+"]"; }
     // Built in from the VERSION file, so the display always matches the build.
     static readonly string appVersion=ReadVersion();
     static string ReadVersion(){
