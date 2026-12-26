@@ -265,7 +265,7 @@ sealed partial class Yak {
         var kinds=new List<CheckBox>();var scopes=new List<RadioButton>();var pictures=new List<string>();
         title(worked?"rate.what_worked":"rate.what_failed");
         foreach(string kind in worked?new[]{"slow","partly","extra","said_failed"}:new[]{"nothing","missed","wrong","partly","said_failed","slow","extra"}){
-            var box=new CheckBox {Tag=kind,Content=new TextBlock {Text=L("rate.kind."+kind),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
+            var box=new Tick {Tag=kind,Content=new TextBlock {Text=L("rate.kind."+kind),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
             System.Windows.Automation.AutomationProperties.SetName(box,L("rate.kind."+kind));kinds.Add(box);form.Children.Add(box);
         }
         title("rate.about");
@@ -853,7 +853,7 @@ sealed partial class Yak {
         var body=new StackPanel();body.Children.Add(BrainHeading(title));
         body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(0,0,0,9)});
         var field=new TextBox {Text=visionRole?visionChoice:storyChoice,Padding=new Thickness(6),Margin=new Thickness(0,6,0,6)};
-        var mainBox=new CheckBox {Content=L("brain.use_main"),IsChecked=field.Text.Length==0,Margin=new Thickness(0,0,0,5)};
+        var mainBox=new Tick {Content=L("brain.use_main"),IsChecked=field.Text.Length==0,Margin=new Thickness(0,0,0,5)};
         field.IsEnabled=mainBox.IsChecked!=true;
         mainBox.Click+=delegate {field.IsEnabled=mainBox.IsChecked!=true;if(mainBox.IsChecked==true){field.Text="";if(visionRole)visionChoice="";else storyChoice="";SaveMediaChoice();}};
         body.Children.Add(mainBox);
@@ -867,7 +867,7 @@ sealed partial class Yak {
         var body=new StackPanel();body.Children.Add(BrainHeading(title));
         body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(0,0,0,9)});
         var selected=new TextBlock {Text=L("brain.selected")+" · "+(video?videoChoice:imageChoice),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,8)};
-        var mainBox=new CheckBox {Content=L("brain.use_main"),IsChecked=video?videoUseMain:imageUseMain,Margin=new Thickness(0,0,0,8)};
+        var mainBox=new Tick {Content=L("brain.use_main"),IsChecked=video?videoUseMain:imageUseMain,Margin=new Thickness(0,0,0,8)};
         mainBox.Click+=delegate {if(video)videoUseMain=mainBox.IsChecked==true;else imageUseMain=mainBox.IsChecked==true;SaveMediaChoice();};
         body.Children.Add(mainBox);body.Children.Add(selected);
         Add(body,L("brain.find_model"),delegate {PickGeneration(video?"video":"image");mainBox.IsChecked=video?videoUseMain:imageUseMain;selected.Text=L("brain.selected")+" · "+(video?videoChoice:imageChoice);});

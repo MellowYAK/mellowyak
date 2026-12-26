@@ -54,7 +54,7 @@ sealed partial class Yak : Window {
     readonly Image petFace = new Image {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false,Opacity=0};
     readonly Image petEyes = new Image {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false,Opacity=0};
     readonly Image petMouth = new Image {Width=160,Height=160,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8),IsHitTestVisible=false,Opacity=0};
-    readonly CheckBox quiet = new CheckBox { Content=L("ui.reduce_motion"), Margin=new Thickness(6) };
+    readonly CheckBox quiet = new Tick { Content=L("ui.reduce_motion"), Margin=new Thickness(6) };
     readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
     readonly StackPanel pane = new StackPanel(), settings = new StackPanel(), controls = Row();
     readonly ComboBox tabList=new ComboBox {Width=160,Margin=new Thickness(3)};
@@ -77,7 +77,7 @@ sealed partial class Yak : Window {
     bool approved, openingMic;
     bool mutationUncertain=true;
     string pending;
-    readonly CheckBox readOnlyMode = new CheckBox { Content=L("ui.read_only"), Margin=new Thickness(5) };
+    readonly CheckBox readOnlyMode = new Tick { Content=L("ui.read_only"), Margin=new Thickness(5) };
     readonly ListBox activity = new ListBox { MaxHeight=82, BorderThickness=new Thickness(0), Background=Brushes.Transparent };
     string workerPhase="start";
     string runTag="",audioTag="";
@@ -339,7 +339,7 @@ sealed partial class Yak : Window {
     }
     // Larger boxes, lists and sliders: they are meant for a weak or shaking hand too. A press anywhere on the line counts.
     static void EasyToHit(ResourceDictionary all){
-        foreach(var kind in new[]{typeof(CheckBox),typeof(RadioButton),typeof(ComboBox),typeof(Slider)}){
+        foreach(var kind in new[]{typeof(CheckBox),typeof(Tick),typeof(RadioButton),typeof(ComboBox),typeof(Slider)}){
             var style=new Style(kind,Application.Current==null?null:Application.Current.TryFindResource(kind) as Style);
             bool bar=kind==typeof(Slider);double scale=bar?1.5:kind==typeof(ComboBox)?1:1.2;
             if(scale!=1)style.Setters.Add(new Setter(FrameworkElement.LayoutTransformProperty,new ScaleTransform(scale,scale)));

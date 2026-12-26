@@ -16,7 +16,7 @@ sealed partial class Yak {
     readonly TextBox port=new TextBox { Text="8000", Width=65, Margin=new Thickness(4) };
     SpeechSynthesizer speaker;
     IntPtr hookWindow;
-    static CheckBox Option(string text) {return new CheckBox { Content=L(text), Margin=new Thickness(4) };}
+    static CheckBox Option(string text) {return new Tick { Content=L(text), Margin=new Thickness(4) };}
     IntPtr HotKey(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
         if(msg==0x312 && w.ToInt32()==41){handled=true; Stop();}
         return IntPtr.Zero;

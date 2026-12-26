@@ -24,7 +24,7 @@ sealed partial class Calibration {
     static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
     static TextBlock Copy(string key,double size,string color){return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};}
     static StackPanel Row(){return new StackPanel {Orientation=Orientation.Horizontal};}
-    static CheckBox Option(string key){return new CheckBox {Content=L(key),Margin=new Thickness(4)};}
+    static CheckBox Option(string key){return new Tick {Content=L(key),Margin=new Thickness(4)};}
     static Button Add(Panel row,string caption,Action action){
         var b=new Button {Content=caption,Background=Brushes.Teal,Foreground=Brushes.White,BorderThickness=new Thickness(0),Padding=new Thickness(12,6,12,6),Margin=new Thickness(0,0,6,4)};b.IsEnabledChanged+=delegate {b.Foreground=b.IsEnabled?Brushes.White:Ink("#5B6B73");};b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
@@ -160,7 +160,7 @@ sealed partial class Calibration {
         var plain=button("clicks.press");var plainRow=target("clicks.button",plain);plain.Click+=delegate {registered(plainRow);};step(plainRow,"click",delegate {return plain;});
         var small=new Button {Width=16,Height=16,ToolTip=L("clicks.small")};var smallRow=target("clicks.small",small);small.Click+=delegate {registered(smallRow);};step(smallRow,"click",delegate {return small;});
         var twice=button("clicks.press_twice");var twiceRow=target("clicks.double",twice);twice.MouseDoubleClick+=delegate {registered(twiceRow);};step(twiceRow,"double",delegate {return twice;});
-        var check=new CheckBox {Content=L("clicks.mark")};var checkRow=target("clicks.checkbox",check);check.Click+=delegate {registered(checkRow);};step(checkRow,"click",delegate {return check;});
+        var check=new Tick {Content=L("clicks.mark")};var checkRow=target("clicks.checkbox",check);check.Click+=delegate {registered(checkRow);};step(checkRow,"click",delegate {return check;});
         var hover=button("clicks.press");hover.ToolTip=L("clicks.hover_text");ToolTipService.SetInitialShowDelay(hover,0);
         hover.MouseEnter+=delegate {hover.FontWeight=FontWeights.Bold;};hover.MouseLeave+=delegate {hover.FontWeight=FontWeights.Normal;};
         var hoverRow=target("clicks.hover",hover);hover.Click+=delegate {registered(hoverRow);};step(hoverRow,"click",delegate {return hover;});
@@ -396,7 +396,7 @@ sealed partial class Calibration {
     FrameworkElement Exam(Window win){
         var page=new DockPanel {Margin=new Thickness(10,6,10,8)};var intro=Copy("exam.help",14,"#40545C");DockPanel.SetDock(intro,Dock.Top);page.Children.Add(intro);
         var chosen=new WrapPanel {Margin=new Thickness(0,4,0,6)};var boxes=new Dictionary<string,CheckBox>();
-        foreach(var area in areaNames){var box=new CheckBox {Content=AreaName(area),IsChecked=true,Margin=new Thickness(0,2,18,4)};boxes.Add(area,box);chosen.Children.Add(box);}
+        foreach(var area in areaNames){var box=new Tick {Content=AreaName(area),IsChecked=true,Margin=new Thickness(0,2,18,4)};boxes.Add(area,box);chosen.Children.Add(box);}
         DockPanel.SetDock(chosen,Dock.Top);page.Children.Add(chosen);
         var state=new TextBlock {Text=L("exam.ready"),FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#173B40"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(state,System.Windows.Automation.AutomationLiveSetting.Polite);
@@ -546,7 +546,7 @@ sealed partial class Calibration {
             if(kind=="compare_result")tell(Value(row,"model")+" · "+TotalText(row)+" · "+Value(row,"cost")+" $","#173B40");
             if(kind=="compare_end"){state.Text=Value(row,"best")==""?L("studio2.no_best"):String.Format(L("studio2.best"),Value(row,"best"));}
         };
-        var quick=new CheckBox {Content=L("studio2.quick"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,14,0)};var budget=new TextBox {Text="1",Width=46,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
+        var quick=new Tick {Content=L("studio2.quick"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,14,0)};var budget=new TextBox {Text="1",Width=46,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(budget,L("studio2.budget"));
         Func<string> money=delegate {double v;return Double.TryParse(budget.Text.Replace(',','.'),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v) && v>0 && v<=100?v.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture):null;};
         Action<string> run=delegate(string arguments){
             var limit=money();if(limit==null){state.Text=L("studio2.budget_wrong");return;}
@@ -601,7 +601,7 @@ sealed partial class Calibration {
         var more_places=new WrapPanel();Add(more_places,L("practice.open_studio"),delegate {OpenPlace("studio",delegate {return new PracticeStudio(L,Note);});});Add(more_places,L("practice.open_paint"),delegate {OpenPlace("paint",delegate {return new PracticePaint(L,Note);});});Add(more_places,L("practice.open_game"),delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});});Add(more_places,L("practice.open_files"),delegate {OpenPlace("files",delegate {return new PracticeFiles(L,Note);});});Add(more_places,L("practice.open_document"),delegate {OpenPlace("document",delegate {return new PracticeDocument(L,Note);});});Add(more_places,L("practice.open_layers"),delegate {OpenPlace("layers",delegate {return new PracticeLayers(L,Note);});});Add(more_places,L("practice.open_reflex"),delegate {OpenPlace("reflex",delegate {return new PracticeReflex(L,Note);});});Add(more_places,L("practice.open_vision"),delegate {OpenPlace("vision",delegate {return new PracticeVision(L,Note);});});Add(more_places,L("practice.open_maze"),delegate {OpenPlace("maze",delegate {return new PracticeMaze(L,Note);});});Add(more_places,L("practice.open_command"),delegate {OpenPlace("command",delegate {return new PracticeCommand(L,Note);});});Add(more_places,L("practice.open_web"),OpenWeb);
         Add(more_places,L("practice.start_over"),StartOver);
         foreach(Button b in more_places.Children){b.Padding=new Thickness(14,6,14,6);b.Margin=new Thickness(0,0,8,4);}
-        var surprise=new CheckBox {Content=L("practice.surprise"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,4)};surprise.Checked+=delegate {Surprise.On=true;};surprise.Unchecked+=delegate {Surprise.On=false;};more_places.Children.Add(surprise);
+        var surprise=new Tick {Content=L("practice.surprise"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,4)};surprise.Checked+=delegate {Surprise.On=true;};surprise.Unchecked+=delegate {Surprise.On=false;};more_places.Children.Add(surprise);
         DockPanel.SetDock(more_places,Dock.Top);page.Children.Add(more_places);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(340)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});page.Children.Add(columns);
         var left=new StackPanel();columns.Children.Add(left);var right=new DockPanel {Margin=new Thickness(16,0,0,0)};Grid.SetColumn(right,1);columns.Children.Add(right);

@@ -179,8 +179,8 @@ sealed partial class Yak {
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
-    readonly CheckBox developerMode=new CheckBox {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
-    readonly CheckBox developerPersist=new CheckBox {Content=L("developer.persist"),Margin=new Thickness(5),IsChecked=true};
+    readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
+    readonly CheckBox developerPersist=new Tick {Content=L("developer.persist"),Margin=new Thickness(5),IsChecked=true};
     readonly TextBlock developerWarning=new TextBlock {Text=L("developer.warning"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#925216")};
     readonly TextBlock developerIndicator=new TextBlock {Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216")};
     bool appliedDeveloperMode;
@@ -294,7 +294,7 @@ sealed partial class Yak {
         };
         Activated+=delegate {SyncDesktopSettings();};
         foreach(var source in new[]{agentTools,visualContext,autoApproveActions}){
-            var mirror=new CheckBox {Content=source.Content,IsChecked=source.IsChecked,Margin=new Thickness(3)};
+            var mirror=new Tick {Content=source.Content,IsChecked=source.IsChecked,Margin=new Thickness(3)};
             source.Checked+=delegate {mirror.IsChecked=true;};
             source.Unchecked+=delegate {mirror.IsChecked=false;};
             mirror.Click+=delegate {

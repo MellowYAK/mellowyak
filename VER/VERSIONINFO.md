@@ -3564,4 +3564,9 @@ Physical verification on alpha.408: see the results under Alpha.409.
 
 - While the search runs, the bar names the engine of the setting that is being tried.
 - Checked in the window of the studio with qwen3.5:4b on an RTX 3050 and a Tesla P40: choosing the model, the search (33 settings, four engines, 14 minutes), the check of engine and settings, and the load test. One step takes 5.1 s instead of 12.9 s, reading 2205 instead of 1247 tokens a second, writing about the same. Right answers up to 64000 tokens; the wait grows from 1.4 s at 2600 tokens to 39 s at 64000.
+Physical verification on alpha.409: see the results under Alpha.410.
+
+## Alpha.410 Check boxes work through assistive technology
+
+- Every check box of Yak and of the studio now reacts in the same way to a mouse, a key, a screen reader and Yak itself (new file Tick.cs). Before, a box that was marked through assistive technology showed the mark, but the choice was not kept. Found in the contest: with one model and two engines marked it started with all of them.
 Physical verification pending.
