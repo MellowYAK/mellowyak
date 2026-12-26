@@ -51,7 +51,7 @@ sealed partial class Calibration {
             if(kind=="result")done++;
             if(stripStop.IsEnabled){
                 if(kind=="working")stripText.Text=(all==""?"":(done+1)+" / "+all+"  ·  ")+L("exam.name_"+Value(row,"task"))+"  ·  "+L("wizard.hands_off");
-                if(kind=="speed_try")stripText.Text=String.Format(L("wizard.speed_try"),Value(row,"number"),Value(row,"all"));
+                if(kind=="speed_try")stripText.Text=String.Format(L("wizard.speed_try"),Value(row,"number"),Value(row,"all"),L("layout.engine_"+(Value(Part(row,"value"),"engine")==""?"base":Value(Part(row,"value"),"engine"))));
                 if(kind=="speed_round")stripText.Text=String.Format(L("wizard.speed_round"),Value(row,"number"),Value(row,"all"));
                 if(kind=="speed_engine")stripText.Text=String.Format(L("wizard.speed_engine"),L("layout.engine_"+Value(row,"kind")));
                 if(kind=="speed_start" || kind=="speed_confirm" || kind=="speed_web" || kind=="speed_other")stripText.Text=L("wizard."+kind);

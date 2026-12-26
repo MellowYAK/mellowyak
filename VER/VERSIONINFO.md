@@ -3558,4 +3558,10 @@ Physical verification on alpha.407: see the results under Alpha.408.
 - The search for the quickest settings now compares every installed engine (the llama.cpp that came with Ollama, the newest llama.cpp, KoboldCpp, LM Studio) and goes on adjusting the quickest one. Before, it only adjusted the engine that was already in use.
 - The result names the engine of every try.
 - A model that answers most plain questions wrong in the contest is listed as weak, below the others.
+Physical verification on alpha.408: see the results under Alpha.409.
+
+## Alpha.409 The bar names the engine that is tried
+
+- While the search runs, the bar names the engine of the setting that is being tried.
+- Checked in the window of the studio with qwen3.5:4b on an RTX 3050 and a Tesla P40: choosing the model, the search (33 settings, four engines, 14 minutes), the check of engine and settings, and the load test. One step takes 5.1 s instead of 12.9 s, reading 2205 instead of 1247 tokens a second, writing about the same. Right answers up to 64000 tokens; the wait grows from 1.4 s at 2600 tokens to 39 s at 64000.
 Physical verification pending.
