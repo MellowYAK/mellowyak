@@ -133,10 +133,11 @@
   <Style x:Key="Field" TargetType="TextBox">
     <Setter Property="MinHeight" Value="44"/><Setter Property="FontSize" Value="15"/><Setter Property="Padding" Value="10,0"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Page}"/><Setter Property="BorderBrush" Value="{DynamicResource Edge}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-      <Border x:Name="Frame" CornerRadius="7" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"><ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/></Border>
+      <Border x:Name="Frame" CornerRadius="7" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"><Grid><TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Margin="13,0" VerticalAlignment="Center" Foreground="{DynamicResource Soft}" Visibility="Collapsed"/><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/></Grid></Border>
       <ControlTemplate.Triggers>
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Focus}"/><Setter TargetName="Frame" Property="BorderThickness" Value="3"/></Trigger>
         <Trigger Property="IsReadOnly" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource Side}"/></Trigger>
+        <Trigger Property="Text" Value=""><Setter TargetName="Hint" Property="Visibility" Value="Visible"/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>

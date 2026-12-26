@@ -46,7 +46,7 @@ sealed class Job {
 sealed partial class Calibration {
     // ---- small parts ----
     static Style Look(string key){return (Style)Application.Current.FindResource(key);}
-    static TextBlock T(string text,double size=16,string color="Text",bool strong=false){var t=new TextBlock {Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal};t.SetResourceReference(TextBlock.ForegroundProperty,color);return t;}
+    static TextBlock T(string text,double size=16,string color="Text",bool strong=false,double below=0){var t=new TextBlock {Margin=new Thickness(0,0,0,below),Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal};t.SetResourceReference(TextBlock.ForegroundProperty,color);return t;}
     static Button B(string text,Action action,string look="Plain",string id=null,string name=null){
         var b=new Button {Content=T(text,15,look=="Primary"?"OnAccent":look=="Halt"?"OnStrip":"Text",true),Style=Look(look),Margin=new Thickness(0,0,10,0)};var words=(TextBlock)b.Content;words.ClearValue(TextBlock.ForegroundProperty);words.TextAlignment=TextAlignment.Center;
         AutomationProperties.SetName(b,name ?? text);if(id!=null)AutomationProperties.SetAutomationId(b,id);b.Click+=delegate {action();};return b;
@@ -61,7 +61,8 @@ sealed partial class Calibration {
     static StackPanel Labelled(string label,Control field){
         var box=new StackPanel();var words=T(label,15,"Text",true);words.Margin=new Thickness(0,0,0,6);box.Children.Add(words);box.Children.Add(field);AutomationProperties.SetName(field,label);AutomationProperties.SetLabeledBy(field,words);return box;
     }
-    static TextBox Edit(string text,bool fixed_=false){return new TextBox {Text=text,Style=Look("Field"),IsReadOnly=fixed_};}
+    // The hint stands in an empty field and says what an empty field means.
+    static TextBox Edit(string text,bool fixed_=false,string hint=""){return new TextBox {Text=text,Style=Look("Field"),IsReadOnly=fixed_,Tag=hint};}
     static ComboBox Pick(IEnumerable<KeyValuePair<string,string>> entries,string chosen,Action<string> change){
         var list=new ComboBox {Style=Look("Pick")};foreach(var e in entries){var item=new ComboBoxItem {Content=e.Value,Tag=e.Key};list.Items.Add(item);if(e.Key==chosen)list.SelectedItem=item;}
         if(list.SelectedIndex<0 && list.Items.Count>0)list.SelectedIndex=0;list.SelectionChanged+=delegate {var item=list.SelectedItem as ComboBoxItem;if(item!=null && change!=null)change((string)item.Tag);};return list;
@@ -81,7 +82,7 @@ sealed partial class Calibration {
         box.Children.Add(first);if(!String.IsNullOrEmpty(text)){var t=T(text,15,"Soft");t.Margin=new Thickness(0,3,0,0);box.Children.Add(t);}return box;
     }
     static Border Group(IEnumerable<FrameworkElement> rows){
-        var all=new StackPanel();foreach(var row in rows){if(all.Children.Count>0){var line=new Border {Height=1};line.SetResourceReference(Border.BackgroundProperty,"Line");all.Children.Add(line);}all.Children.Add(row);}return Frame(all);
+        var all=new StackPanel();foreach(var row in rows){if(all.Children.Count>0){var line=new Border {Height=1};line.SetResourceReference(Border.BackgroundProperty,"Line");all.Children.Add(line);}all.Children.Add(row);}return Frame(Rounded(all));
     }
     static RadioButton Choice(string group,string head,string text,string badge,bool on,Action chosen,Button action=null){
         var inside=new DockPanel();if(action!=null){action.Margin=new Thickness(12,0,0,0);DockPanel.SetDock(action,Dock.Right);inside.Children.Add(action);}inside.Children.Add(Named(head,text,badge));
@@ -104,7 +105,9 @@ sealed partial class Calibration {
         view.PreviewMouseWheel+=delegate(object s,MouseWheelEventArgs e){if(filling)return;e.Handled=true;scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice,e.Timestamp,e.Delta){RoutedEvent=UIElement.MouseWheelEvent});};
         return view;
     }
-    static Border Boxed(ListView view){var b=Frame(view);b.ClipToBounds=true;return b;}
+    static Border Boxed(ListView view){view.Margin=new Thickness(-1,-1,-1,-3);var inside=new Grid();inside.Children.Add(view);return Frame(Rounded(inside));}
+    // Coloured rows end where the round corners of their frame begin.
+    static FrameworkElement Rounded(FrameworkElement e){e.SizeChanged+=delegate {e.Clip=new RectangleGeometry(new Rect(0,0,e.ActualWidth,e.ActualHeight),7,7);};return e;}
 
     // ---- the window ----
     Window window;ScrollViewer scroller;StackPanel longBody;DockPanel fullBody;Panel body;bool filling;Grid host;StackPanel side;Border sideFrame,foot,strip;WrapPanel footLeft,footRight;TextBlock noteLine,stripTitle,stripHelp;Button stripStop,menuButton;TextBlock heading;
@@ -174,13 +177,15 @@ sealed partial class Calibration {
     }
     // Opening a page never starts or stores anything.
     void Go(string to){
+        if(elsewhere)return;
         if(to==page){Draw();return;}
         past.Add(new KeyValuePair<string,string>(page,KeyOf(Keyboard.FocusedElement)));if(past.Count>40)past.RemoveAt(0);note="";Turn(to);
         if(heading!=null && window.IsActive)heading.Focus();
     }
-    void Turn(string to){page=to;scroller.ScrollToTop();if(narrow)sideFrame.Visibility=Visibility.Collapsed;Draw();}
+    void Turn(string to){if(elsewhere)return;page=to;scroller.ScrollToTop();if(narrow)sideFrame.Visibility=Visibility.Collapsed;Draw();}
     // Back to where the person came from, with the focus on the button that led away.
     void Back(string otherwise){
+        if(elsewhere)return;
         while(past.Count>0){var last=past[past.Count-1];past.RemoveAt(past.Count-1);if(last.Key==page || last.Key.EndsWith(".run"))continue;note="";Turn(last.Key);FocusOn(last.Value);return;}
         note="";Turn(otherwise);
     }
@@ -213,7 +218,7 @@ sealed partial class Calibration {
     void Say(string text){note=text;Draw();}
 
     // ---- the scripts behind the pages ----
-    readonly List<Process> helpers=new List<Process>();int waiting=0;
+    readonly List<Process> helpers=new List<Process>();int waiting=0;bool elsewhere;
     Process Script(string name,string arguments,Action<Dictionary<string,object>> show,Action ended){
         var program=PythonPath();var script=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name);if(program.Length==0 || !File.Exists(script))return null;
         var p=new Process {EnableRaisingEvents=true,StartInfo=new ProcessStartInfo(program,"-I -X utf8 \""+script+"\" --language "+language+" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8}};
@@ -231,8 +236,10 @@ sealed partial class Calibration {
     }
     // Every long piece of work goes through here: the bar with Stop appears, and only one can run.
     bool Run(Job one,string script,string arguments,Action<Dictionary<string,object>> show,Action ended){
-        if(job!=null || waiting>0){Say(L("run.busy"));return false;}bool taken=false;
-        var p=Script(script,arguments,delegate(Dictionary<string,object> row){if(Value(row,"event")=="busy")taken=true;Progress(one,row);show(row);if(job==one){ShowStrip();if(page==one.Page)Draw();}},delegate {exam=null;Finish();ended();if(taken)note=L("wizard.busy");Draw();});
+        if(job!=null || waiting>0){Say(L("run.busy"));return false;}bool taken=false;var from=page;
+        var p=Script(script,arguments,delegate(Dictionary<string,object> row){if(Value(row,"event")=="busy")taken=true;Progress(one,row);show(row);if(job==one){ShowStrip();if(page==one.Page)Draw();}},delegate {
+            // Someone who opened another page meanwhile stays there. The practice pages are opened by the examination itself.
+            exam=null;Finish();elsewhere=page!=(one.Page==""?from:one.Page) && homes[page]!="practice";if(elsewhere)note="";try{ended();}finally{if(elsewhere && note=="" && job==null)note=String.Format(L("run.finished"),one.Title);elsewhere=false;}if(taken)note=L("wizard.busy");Draw();});
         if(p==null){Say(L("exam.missing"));return false;}
         exam=p;Begin(one);return true;
     }
@@ -273,7 +280,7 @@ sealed partial class Calibration {
     bool Sure(string text,string head){return MessageBox.Show(window,text,head,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
 
     // ---- reading what the scripts tell ----
-    static string Short(string model){return (model ?? "").Split('/').Last();}
+    static string Short(string model){var s=(model ?? "").Split('/').Last();return s.EndsWith(".gguf",StringComparison.OrdinalIgnoreCase)?s.Substring(s.LastIndexOf(':')+1,s.Length-s.LastIndexOf(':')-6):s;}
     static string Engine(string kind){return L("layout.engine_"+(String.IsNullOrEmpty(kind)?"base":kind));}
     static string Seconds(double s){return String.Format(L("unit.seconds"),s.ToString("0.#",CultureInfo.CurrentCulture));}
     static string Money(double dollars){return "$"+dollars.ToString(dollars!=0 && dollars<.1?"0.0000":"0.00",CultureInfo.InvariantCulture);}

@@ -2496,3 +2496,8 @@ say.model_line|{0} and {1} per request|{0} и {1} на запрос
 say.chat_line|{0} requests · {1} of model time|Запросов: {0} · время модели: {1}
 say.request_line|Input {0} tokens · Output {1} tokens · {2} calls|Отправлено токенов: {0} · получено: {1} · вызовов: {2}
 say.part_line|{0}% of everything that was sent to models|{0}% всего отправленного моделям
+say.all|All|Все
+hint.models|Search models…|Поиск моделей…
+hint.ids|Enter model IDs|Введите номера моделей
+run.finished|Finished: {0}|Завершено: {0}
+costs.part_local|Model on this computer|Модель на этом компьютере

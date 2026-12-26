@@ -138,7 +138,7 @@ sealed partial class Calibration {
     void OnlinePage(){
         Top(L("page.model"),model==""?"":String.Format(L(local?"say.now_local":"say.now_online"),Short(model)));TabRow("model","online");
         Put(Notice("warn",L("say.costs_money"),L("say.costs_money_help")));
-        var words=Edit(netWords);AutomationProperties.SetAutomationId(words,"OnlineSearch");words.TextChanged+=delegate {netWords=words.Text;};Action search=delegate {if(catalog==null)ReadCatalog();else Draw();};
+        var words=Edit(netWords,false,L("hint.models"));AutomationProperties.SetAutomationId(words,"OnlineSearch");words.TextChanged+=delegate {netWords=words.Text;};Action search=delegate {if(catalog==null)ReadCatalog();else Draw();};
         words.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){if(e.Key==System.Windows.Input.Key.Enter)search();};
         var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(Labelled(L("say.net_field"),words));fields.Children.Add(Labelled(L("say.provider"),Edit("OpenRouter",true)));Put(fields);Put(Buttons(B(L("wizard.search"),search,"Plain","OnlineGo")));if(searched)Put(T(L("wizard.looking")));
         var typed=netWords.Trim();if(netPick=="" && !local)netPick=model;var rows=new List<FrameworkElement>();var shown=new HashSet<string>();
@@ -161,7 +161,7 @@ sealed partial class Calibration {
             Put(Under(head));var grid=new Fields {Down=2,Margin=new Thickness(0,0,0,12)};foreach(var one in names){string name=one;grid.Children.Add(Mark(says(name),chosen.Contains(name),delegate(bool on){if(on)chosen.Add(name);else chosen.Remove(name);}));}Put(grid);
         };
         choose(L("contest.models"),mine.Select(m=>Value(m,"name")),rivals,Short);choose(L("contest.engines"),Fuels(),fuels,Motor);
-        var more=Edit(others);more.TextChanged+=delegate {others=more.Text;};var fields=new Fields {Margin=new Thickness(0,0,0,16)};
+        var more=Edit(others,false,L("hint.ids"));more.TextChanged+=delegate {others=more.Text;};var fields=new Fields {Margin=new Thickness(0,0,0,16)};
         fields.Children.Add(Labelled(L("say.questions"),Pick(new[]{8,20,40,80}.Select(n=>new KeyValuePair<string,string>(n.ToString(),n.ToString())),asked.ToString(),delegate(string v){asked=Int32.Parse(v);})));fields.Children.Add(Labelled(L("say.other_ids"),more));Put(fields);
         Put(Notice("info",L("say.scoring"),L("contest.points")+" "+L("say.other_ids_help")));
         Left(B(L("wizard.back"),delegate {Back("model");}));if(ContestRows().Count>0 || compared.Count>0)Right(B(L("btn.last_results"),delegate {Go("compared");}));Right(B(L("btn.start_compare"),StartCompare,"Primary"));
@@ -312,7 +312,7 @@ sealed partial class Calibration {
             draft["shares"]=Joined("/",Texts(start,"split").ToArray());if(draft["layers"]=="999")draft["layers"]="";draft["temperature"]=Value(Part(Own,"settings"),"temperature");
         }
         bool first=page=="manual.cpu";var fields=new Fields {Margin=new Thickness(0,0,0,12)};
-        foreach(var one in first?NumbersCpu:NumbersCards){string k=one;var box=Edit(draft[k]);AutomationProperties.SetAutomationId(box,"Manual_"+k);AutomationProperties.SetHelpText(box,L("say.auto_blank"));box.TextChanged+=delegate {draft[k]=box.Text;};fields.Children.Add(Labelled(L("manual."+k),box));}
+        foreach(var one in first?NumbersCpu:NumbersCards){string k=one;var box=Edit(draft[k],false,L("say.automatic"));AutomationProperties.SetAutomationId(box,"Manual_"+k);AutomationProperties.SetHelpText(box,L("say.auto_blank"));box.TextChanged+=delegate {draft[k]=box.Text;};fields.Children.Add(Labelled(L("manual."+k),box));}
         foreach(var one in Picks.Where(p=>first==(p[0]=="guess" || p[0]=="prio"))){
             var p=one;var entries=new[]{new KeyValuePair<string,string>("",L("say.automatic"))}.Concat(p.Skip(1).Select(v=>new KeyValuePair<string,string>(v,p[0]=="guess"?v:L("layout."+p[0]+"_"+v))));fields.Children.Add(Labelled(L("manual."+p[0]),Pick(entries,draft[p[0]],delegate(string v){draft[p[0]]=v;})));
         }
@@ -371,7 +371,7 @@ sealed partial class Calibration {
     string Against(double step,string who){double here=Number(Part(Way(Own),"result"),"step");return here<=0?"":String.Format(L(Math.Abs(here-step)<.5?"others.same":step<here?"others.quicker":"others.slower"),who,Math.Max(1,Math.Round(Math.Abs(here-step))));}
     void DiagnosticDetails(){
         string key=shownCheck==""?"prove":shownCheck;Top(L("diag."+key),With());var lines=new List<string[]>();string[] heads=null;double[] shares=null;
-        Func<Data,string,string> plain=delegate(Data r,string k){var parts=Raw(r,k) is string || !(Raw(r,k) is System.Collections.IEnumerable)?new List<string>{Value(r,k)}:Texts(r,k);return String.Join(" + ",parts.Select(w=>Value(r,"key")=="cards"?CardName(pc,w):w));};
+        Func<Data,string,string> plain=delegate(Data r,string k){var parts=Raw(r,k) is string || !(Raw(r,k) is System.Collections.IEnumerable)?new List<string>{Value(r,k)}:Texts(r,k);return String.Join(" + ",parts.Select(w=>Value(r,"key")=="cards"?CardName(pc,w):Value(r,"key")=="engine"?Engine(w=="base"?"":w):Value(r,"key")=="layers" && w=="999"?L("say.all"):w));};
         if(key=="prove"){heads=new[]{L("studio2.setting"),L("col.saved"),L("col.engine_says"),L("col.result")};shares=new[]{1.6,1.4,1.4,1.4};foreach(var r in Rows(Part(Own,"proof"),"rows"))lines.Add(new[]{L("proof.key_"+Value(r,"key")),plain(r,"want"),plain(r,"seen"),L(Value(r,"state")=="yes"?"say.matches":Value(r,"state")=="no"?"say.differs":"proof.told")});}
         else if(key=="strain"){heads=new[]{L("col.text"),L("col.wait"),L("col.input"),L("col.output"),L("col.result")};shares=new[]{1.2,1,1.4,1.4,1};foreach(var r in Rows(Part(Own,"strain"),"rows"))lines.Add(new[]{String.Format(L("say.tokens"),Count(Number(r,"tokens"))),Seconds(Number(r,"wait")),Value(r,"reading"),Value(r,"writing"),L(Value(r,"right")=="2"?"say.passed":"say.failed")});}
         else if(key=="see"){var e=Part(Own,"sight");if(e!=null){heads=new[]{L("col.measure"),L("col.result")};shares=new[]{1.0,2};lines.Add(new[]{L("col.score"),String.Format(L("see.score"),Value(e,"score"),Value(e,"passed"),Value(e,"tests"),Value(e,"seconds"))});lines.Add(new[]{L("col.letters"),L("see."+Letters(e))});lines.Add(new[]{L("col.buttons"),L("see.points_"+Value(e,"points"))});}}

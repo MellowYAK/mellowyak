@@ -149,7 +149,7 @@ sealed partial class Calibration {
         clickPages[on]=Group(rows);rows.Clear();on="clicks.menus";
 
         Func<string,MenuItem> entry=delegate(string key){return new MenuItem {Header=L(key),FontSize=15,Padding=new Thickness(10,10,16,10)};};
-        Func<MenuItem,Menu> bar=delegate(MenuItem first){var m=new Menu {VerticalAlignment=VerticalAlignment.Center};m.SetResourceReference(Control.BackgroundProperty,"Head");m.SetResourceReference(Control.ForegroundProperty,"Text");m.Items.Add(first);return m;};
+        Func<MenuItem,FrameworkElement> bar=delegate(MenuItem first){var m=new Menu {VerticalAlignment=VerticalAlignment.Center};m.SetResourceReference(Control.BackgroundProperty,"Head");m.SetResourceReference(Control.ForegroundProperty,"Text");m.Items.Add(first);return MenuFrame(m);};
         var first1=entry("clicks.menu_open");var item=entry("clicks.menu_entry");first1.Items.Add(item);watch(item);
         var menuRow=target("clicks.menu",bar(first1));item.Click+=delegate {registered(menuRow);};step(menuRow,"click",delegate {return first1;});step(menuRow,"click",delegate {return item;});
         var top=entry("clicks.menu_open");var more=entry("clicks.menu_more");var deep=entry("clicks.menu_entry");more.Items.Add(deep);top.Items.Add(entry("clicks.menu_other"));top.Items.Add(more);watch(more);watch(deep);
@@ -293,6 +293,8 @@ sealed partial class Calibration {
         Opener("document",delegate {OpenPlace("document",delegate {return new PracticeDocument(L,Note);});}),Opener("layers",delegate {OpenPlace("layers",delegate {return new PracticeLayers(L,Note);});}),Opener("command",delegate {OpenPlace("command",delegate {return new PracticeCommand(L,Note);});}));}
     void PracticeGames(){OpenerPage("practice_games",Opener("game",delegate {OpenPlace("game",delegate {return new PracticeGame(L,Note);});}),Opener("maze",delegate {OpenPlace("maze",delegate {return new PracticeMaze(L,Note);});}),Opener("reflex",delegate {OpenPlace("reflex",delegate {return new PracticeReflex(L,Note);});}),Opener("vision",delegate {OpenPlace("vision",delegate {return new PracticeVision(L,Note);});}));}
     void PracticeWeb(){OpenerPage("practice_web",Opener("web",delegate {OpenWeb("");}),Opener("second",delegate {OpenWeb("second");}),Opener("shop",delegate {OpenWeb("shop");}));}
+    // A menu looks like the buttons beside it, so that it is seen as something to press.
+    static Border MenuFrame(Menu menu){var b=new Border {Child=Rounded(menu),CornerRadius=new CornerRadius(7),BorderThickness=new Thickness(1),MinHeight=44};b.SetResourceReference(Border.BorderBrushProperty,"Edge");b.SetResourceReference(Border.BackgroundProperty,"Head");return b;}
     FrameworkElement quickPanel;
     void PracticeQuick(){Top(L("page.practice_quick"),L("page.practice_quick_help"));TabRow(PracticeTabs);StartWeb();if(quickPanel==null)quickPanel=Practice();Put(quickPanel);Left(B(L("practice.start_over"),StartOver,"Plain","StartOver"));}
 
@@ -410,14 +412,14 @@ sealed partial class Calibration {
         Action show=delegate {var chosen=list.SelectedItem as string;state.Text=String.Format(L("practice.row_count"),list.Items.Count)+(chosen==null?"":" · "+String.Format(L("practice.row_chosen"),chosen));};
         Action<int> grow=delegate(int count){for(int i=0;i<count;i++)list.Items.Add(String.Format(L("practice.row"),++last));show();};
         Func<string,Action,MenuItem> command=delegate(string text,Action act){var item=new MenuItem {Header=L(text),Padding=new Thickness(10,10,16,10)};item.Click+=delegate {act();};return item;};
-        var menu=new Menu {Margin=new Thickness(0,0,0,8)};menu.SetResourceReference(Control.BackgroundProperty,"Head");menu.SetResourceReference(Control.ForegroundProperty,"Text");var rowMenu=new MenuItem {Header=L("practice.rows"),Padding=new Thickness(12,10,12,10)};menu.Items.Add(rowMenu);
+        var menu=new Menu();menu.SetResourceReference(Control.BackgroundProperty,"Head");menu.SetResourceReference(Control.ForegroundProperty,"Text");var rowMenu=new MenuItem {Header=L("practice.rows"),FontSize=15,Padding=new Thickness(12,10,12,10)};menu.Items.Add(rowMenu);
         rowMenu.Items.Add(command("practice.add",delegate {grow(1);Note("rows",list.Items.Count.ToString());}));
         rowMenu.Items.Add(command("practice.remove",delegate {if(list.Items.Count>0)list.Items.RemoveAt(list.Items.Count-1);show();Note("rows",list.Items.Count.ToString());}));
         var several=new MenuItem {Header=L("practice.several"),Padding=new Thickness(10,10,16,10)};several.Items.Add(command("practice.add_ten",delegate {grow(10);Note("rows",list.Items.Count.ToString());}));rowMenu.Items.Add(several);
         list.SelectionChanged+=delegate {show();if(list.SelectedItem!=null)Note("row",(list.SelectedIndex+1).ToString());};
         list.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(delegate(object s,ScrollChangedEventArgs e){if(e.VerticalChange!=0)Note("scroll",((int)e.VerticalOffset).ToString());}));
         foreach(var opened in new[]{rowMenu,several}){var own=opened;own.SubmenuOpened+=delegate(object s,RoutedEventArgs e){if(e.Source==own)Note("menu_open",own.Header.ToString());};}
-        grow(60);DockPanel.SetDock(menu,Dock.Top);DockPanel.SetDock(state,Dock.Bottom);rows.Children.Add(menu);rows.Children.Add(state);rows.Children.Add(list);page.Children.Add(box("practice.list",rows));page.Children.Add(formBox);page.Children.Add(drawBox);
+        grow(60);var menuBox=MenuFrame(menu);menuBox.HorizontalAlignment=HorizontalAlignment.Left;menuBox.Margin=new Thickness(0,0,0,8);DockPanel.SetDock(menuBox,Dock.Top);DockPanel.SetDock(state,Dock.Bottom);rows.Children.Add(menuBox);rows.Children.Add(state);rows.Children.Add(list);page.Children.Add(box("practice.list",rows));page.Children.Add(formBox);page.Children.Add(drawBox);
         return page;
     }
 }

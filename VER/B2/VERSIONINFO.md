@@ -2572,4 +2572,14 @@ Files: Shell.cs, Results.cs, StudioTheme.xaml (new), Calibration.cs, Wizard.cs, 
 - Model settings, engines, scoring, spending limits and the conditions for saving are unchanged.
 Results: compiled; not yet checked in the window.
 Next action: check every page in the real window, in Russian and in a narrow window.
+Physical verification on alpha.416: see the results under Alpha.417.
+
+## Alpha.417 Small corrections in the studio window
+
+Files: Shell.cs, Wizard.cs, Results.cs, Calibration.cs, StudioTheme.xaml, languages.txt.
+- Someone who opens another page while long work runs stays there when it ends and reads that it has finished.
+- Empty fields say what empty means. Rounded frames keep their corners. Menus look like the buttons beside them. File models show a short name.
+- Activity keeps one line for one scroll movement and shows menu names without their key marks.
+Results of alpha.416 in the real window: all pages opened with the right heading; choosing a local model, engines, manual values with a wrong number, the check of the active settings with the Stop strip on other pages, details and the way back passed.
+Next action: Russian, a narrow window, the click test, stopping a long search, deleting a profile and a failed manual value.
 Physical verification pending.
