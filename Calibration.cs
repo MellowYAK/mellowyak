@@ -104,7 +104,8 @@ sealed partial class Calibration {
         Theme();ReadClickSettings();var targets=new List<ClickTarget>();
         var win=new Window {Title=L("clicks.title"),Width=1000,Height=Math.Min(840,SystemParameters.WorkArea.Height-24),MinWidth=560,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         BuildShell(win);SetupPages();ToolPages();ResultPages();WatchLog();
-        win.Loaded+=delegate {BesideYak(win);Refresh();RefreshMap();};
+        // The first page is drawn when the window runs. Reading that begins earlier would come back outside its thread.
+        win.Loaded+=delegate {BesideYak(win);Draw();Refresh();RefreshMap();};
         win.ContentRendered+=delegate {win.Activate();SetForegroundWindow(new WindowInteropHelper(win).Handle);};
 
         // Every press is timed for the whole window, so that a press which reaches no control is visible as well.
@@ -252,7 +253,7 @@ sealed partial class Calibration {
         clickClear=delegate {foreach(var t in targets)clear(t);popup.IsOpen=false;check.IsChecked=false;Say("");};
         win.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.Escape && job!=null && job.Kind=="clicks"){StopNow();e.Handled=true;}};
         win.Closed+=delegate {closed=stop=true;poll.Stop();popup.IsOpen=false;closeHand();if(this.ring!=null)this.ring.Close();if(web!=null)web.Stop();StopExam();List<System.Windows.Forms.Form> left;lock(places)left=places.Values.ToList();foreach(var open in left)try{open.BeginInvoke(new Action(open.Dispose));}catch(InvalidOperationException){}};
-        page=showResults?"results.tests":"model";Draw();return win;
+        page=showResults?"results.tests":"model";return win;
     }
     void ToolPages(){
         Add("clicks.buttons","clicks",ClicksPage);Add("clicks.menus","clicks",ClicksPage);Add("clicks.timing","clicks",TimingPage);

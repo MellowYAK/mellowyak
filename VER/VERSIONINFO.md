@@ -3641,4 +3641,12 @@ Files: Wizard.cs.
 Results of alpha.418 in the real window: stopping a search kept the old settings; a person who opened another page stayed there; a profile was saved, turned off, kept after Cancel and deleted; a wrong and an impossible manual value were refused; a comparison of the smallest model ended with its table; a window 600 wide and all main pages in Russian were readable; the click test passed 10 of 10; the examination opened, found and closed its practice windows.
 Not run: a full skills test and a full improvement, because they work with a model on the screen.
 Next action: wait for the owner's view of the studio, then the same picture package for the windows of Yak.
+Physical verification on alpha.419: see the results under Alpha.420.
+
+## Alpha.420 Open the results directly again
+
+Files: Calibration.cs.
+- Opening the studio directly on the results no longer ends the program. The first page is drawn when the window runs, so that the report comes back to it.
+Results: alpha.416 to 419 ended with an error when the studio was closed and Yak opened its results.
+Next action: wait for the owner's view of the studio, then the same picture package for the windows of Yak.
 Physical verification pending.
