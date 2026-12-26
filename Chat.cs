@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 sealed partial class Yak {
     readonly StackPanel thread=new StackPanel();
-    readonly ScrollViewer feed=new ScrollViewer {Margin=new Thickness(0,6,0,0),HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    readonly ScrollViewer feed=new ScrollViewer {HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     readonly TextBlock fileLabel=new TextBlock {MaxWidth=330,FontSize=15,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
     readonly ComboBox tone=new ComboBox {ItemsSource=new[]{L("chat.normal"),L("chat.pro"),L("chat.warm"),L("chat.fun"),L("chat.short")},SelectedIndex=0};
     readonly CheckBox preview=Option("chat.preview");
@@ -412,14 +412,14 @@ sealed partial class Yak {
     void ShowChatHistory(){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         StopWake();showingSetup=true;
-        var win=new Window {Owner=this,Title=L("ui.history"),Width=790,Height=590,MinWidth=620,MinHeight=430,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Side"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
+        var win=new Window {Owner=this,Title=L("ui.history"),Width=790,Height=590,MinWidth=620,MinHeight=430,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Page"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
         HistoryConversation resume=null;
         var root=new DockPanel {Margin=new Thickness(16)};win.Content=root;
         var heading=new TextBlock {Text=L("ui.history"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("Text"),Margin=new Thickness(2,0,0,12)};
         DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
         var hint=new TextBlock {Text=L("history.open_hint"),Foreground=Ink("Soft"),Margin=new Thickness(2,0,0,12)};
         DockPanel.SetDock(hint,Dock.Top);root.Children.Add(hint);
-        var continueButton=new ShownButton {Content=L("history.continue"),Background=Ink("Accent"),Foreground=Ink("OnAccent"),Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
+        var continueButton=new ShownButton {Content=L("history.continue"),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};Dress(continueButton,Role.Primary);
         DockPanel.SetDock(continueButton,Dock.Bottom);root.Children.Add(continueButton);
         var find=new TextBox {Margin=new Thickness(0,0,0,10),Padding=new Thickness(6),ToolTip=L("history.find")};
         System.Windows.Automation.AutomationProperties.SetName(find,L("history.find"));
@@ -428,7 +428,7 @@ sealed partial class Yak {
         DockPanel.SetDock(findLabel,Dock.Top);root.Children.Insert(root.Children.IndexOf(find),findLabel);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(270)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});root.Children.Add(columns);
         var list=new ListBox {Background=Brushes.Transparent,BorderThickness=new Thickness(0),Margin=new Thickness(0,0,12,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
-        Grid.SetColumn(list,0);columns.Children.Add(list);
+        ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);Grid.SetColumn(list,0);columns.Children.Add(list);
         var previewPanel=new StackPanel {Margin=new Thickness(8)};
         var previewScroll=new ScrollViewer {Content=previewPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Ink("Page")};
         var previewBorder=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=previewScroll};
@@ -498,7 +498,8 @@ sealed partial class Yak {
     }
     public sealed class MemoryScreen {public MemoryPerson[] people {get;set;} public MemoryRow[] rows {get;set;}}
     static Button MemoryButton(string caption,string color,Action action){
-        var button=new ShownButton {Content=caption,Background=Ink(color),Foreground=Ink("OnAccent"),BorderThickness=new Thickness(0),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),MinHeight=34,Cursor=System.Windows.Input.Cursors.Hand};
+        var button=new ShownButton {Content=caption,Background=Ink(color),Margin=new Thickness(0,0,8,0)};
+        Dress(button,color=="Accent"?Role.Primary:color=="Danger"?Role.Danger:Role.Second);
         button.Click+=delegate {action();};return button;
     }
     static Border MemoryBadge(string text,string back,string fore){
@@ -509,7 +510,7 @@ sealed partial class Yak {
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         var python=PythonPath();
         StopWake();showingSetup=true;
-        var win=new Window {Owner=this,Title=L("notes.title"),Width=940,Height=660,MinWidth=700,MinHeight=460,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Side"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
+        var win=new Window {Owner=this,Title=L("notes.title"),Width=940,Height=660,MinWidth=700,MinHeight=460,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Page"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
         var root=new DockPanel {Margin=new Thickness(18)};win.Content=root;
         var top=new DockPanel {Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var headings=new StackPanel();
@@ -612,7 +613,7 @@ sealed partial class Yak {
                     actions.Children.Add(MemoryButton(L("mem.yes_delete"),"Danger",async delegate {await change("noteDelete",row,row.title,row.body,"");}));
                     var keep=MemoryButton(L("mem.keep"),"Soft",delegate {draw();});actions.Children.Add(keep);keep.Focus();
                 });
-                remove.Background=Ink("Page");remove.Foreground=Ink("Danger");remove.BorderBrush=Ink("badEdge");remove.BorderThickness=new Thickness(1);
+                Dress(remove,Role.Second);remove.Style=Lettering("Danger");
                 System.Windows.Automation.AutomationProperties.SetName(remove,L("chat.delete")+" "+row.title);actions.Children.Add(remove);
             }
             if(found>shown){
@@ -970,7 +971,7 @@ sealed partial class Yak {
         dismiss.Tick+=delegate {bubble.IsOpen=false;dismiss.Stop();};
         Closed+=delegate {dismiss.Stop();bubble.IsOpen=false;};
         IsVisibleChanged+=delegate {if(!IsVisible)bubble.IsOpen=false;};
-        var talk=new StackPanel();talk.Children.Add(welcome);talk.Children.Add(thread);feed.Content=talk;
+        var talk=new StackPanel {Margin=new Thickness(24,10,22,16)};talk.Children.Add(welcome);talk.Children.Add(thread);feed.Content=talk;
         var bar=footer;
         generationButton=new ShownButton();
         try{

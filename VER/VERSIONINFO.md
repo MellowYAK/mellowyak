@@ -3714,4 +3714,13 @@ Files: Look.cs, Palette.cs, themes.json, Companion.cs, Chat.cs, Interaction.cs, 
 - Costs and use have a window with readable rows.
 - Every interface colour is a role in themes.json. Yak and Yak Studio share one theme, with five to choose from, single colours to change, and saving, loading and deleting of own themes.
 Next action: check loading, unloading, remembered details and themes on screen, then the settings and the other windows.
+Physical verification on alpha.428: see the results under Alpha.429.
+
+## Alpha.429 Settings and windows in one look
+
+Files: Look.cs, Companion.cs, Chat.cs, Extras.cs, SetupWizard.cs, VoiceOptions.cs, Motion.cs, StudioTheme.xaml, build.cmd, languages.txt.
+- Settings show one line for each thing, its words left and its control right, with On and Off in words. Costs have a page of their own.
+- Every window uses the same buttons, fields, lists and choices as the studio. Text on coloured buttons is readable, also when a button is switched off.
+- The conversation and the tools have margins on both sides. The Done button stands below the page it belongs to.
+Next action: collect a strict review of every window with pictures for the owner, who decides what to correct.
 Physical verification pending.

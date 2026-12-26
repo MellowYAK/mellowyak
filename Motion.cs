@@ -62,7 +62,7 @@ sealed partial class Yak {
     }
     void OpenAnimationLab(){
         if(animationLab!=null){animationLab.Activate();return;}
-        var win=new Window {Title=L("animation.lab"),Owner=this,Width=450,Height=690,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD")};
+        var win=new Window {Title=L("animation.lab"),Owner=this,Width=450,Height=690,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Page")};
         animationLab=win;
         var body=new StackPanel {Margin=new Thickness(16)};win.Content=body;
         body.Children.Add(new TextBlock {Text=L("animation.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});

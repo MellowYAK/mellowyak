@@ -904,7 +904,7 @@ scene.key|Save a regular OpenRouter API key in Settings for media generation.|С
 scene.which|Which earlier creation do you mean? Describe the subject or choose Continue from here.|Какую работу вы имеете в виду? Опишите её или нажмите «Продолжить отсюда».
 router.auto_id|openrouter/auto|openrouter/auto
 settings.general|General|Общие
-settings.brain|Brain|Модель
+settings.brain|Model|Модель
 brain.main|Main brain|Главная модель
 brain.vision|Vision|Зрение
 brain.image|Images|Изображения
@@ -1786,7 +1786,7 @@ welcome.try_open|Open the calculator|Открой калькулятор
 welcome.try_screen|What is on my screen now?|Что сейчас на экране?
 welcome.try_web|What will the weather be tomorrow?|Какая завтра будет погода?
 welcome.try_write|Open Notepad and write a shopping list|Открой Блокнот и напиши список покупок
-welcome.then|Press one and Yak starts. To stop: Ctrl + Alt + Esc.|Нажмите, и Yak начнёт. Остановить: Ctrl + Alt + Esc.
+welcome.then|An example fills the field below. You can change it, then press Send. To stop: Ctrl + Alt + Esc.|Пример появится в поле ниже. Его можно изменить, затем нажмите «Пуск». Остановить: Ctrl + Alt + Esc.
 compose.empty|Write here what I should do|Напишите здесь, что мне сделать
 word.talk|Talk|Говорить
 word.file|Add a file|Файл
@@ -2553,7 +2553,7 @@ costs.today|Today|Сегодня
 costs.this_month|This month|Этот месяц
 costs.local|Of them on this computer|Из них на этом компьютере
 costs.note|Prices are what the online services reported. A model on this computer costs nothing per request.|Цены указаны по данным онлайн-сервисов. Модель на этом компьютере не берёт плату за запрос.
-costs.free|Free, on this computer|Бесплатно, на этом компьютере
+costs.free|Free|Бесплатно
 costs.unknown|Cost unavailable|Стоимость неизвестна
 costs.at_least|At least {0}|Не менее {0}
 costs.tokens|{0} tokens|Токенов: {0}
@@ -2621,3 +2621,9 @@ glyph.next||
 glyph.menu||
 glyph.failed|!|!
 load.note|{0} is being loaded into memory. This happens once, and it stays ready while Yak is open.|{0} загружается в память. Это нужно один раз, пока Yak открыт, модель остаётся готовой.
+settings.costs|Costs|Расходы
+settings.costs_help|What the models cost, and how much they were used.|Сколько стоили модели и сколько они использовались.
+costs.later|The numbers can be read when the present task has ended.|Цифры можно прочитать после завершения текущего задания.
+costs.some_missing|Some requests have no reported price. The real total may be higher.|У некоторых запросов нет цены. Настоящая сумма может быть больше.
+switch.on|On|Вкл.
+switch.off|Off|Выкл.

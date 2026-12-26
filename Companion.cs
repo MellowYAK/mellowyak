@@ -2,6 +2,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -232,7 +233,7 @@ sealed partial class Yak : Window {
     readonly TextBlock modeLabel=new TextBlock {TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold,Foreground=Ink("warnText"),Margin=new Thickness(4)};
     string failureText="";
     Button detailsButton,reviewButton,gear,toolsButton,historyButton;
-    readonly StackPanel welcome=new StackPanel {Margin=new Thickness(0,18,0,0)};
+    readonly StackPanel welcome=new StackPanel {Margin=new Thickness(0,10,0,0)};
     readonly TextBlock inputHint=new TextBlock {Text=L("compose.empty"),TextWrapping=TextWrapping.Wrap,FontSize=16,Foreground=Ink(InkSoft),Margin=new Thickness(9,6,6,4),IsHitTestVisible=false};
     // What an empty conversation shows: what Yak is for, and examples that need one press.
     void BuildWelcome(){
@@ -311,10 +312,10 @@ sealed partial class Yak : Window {
         SyncAgentTools();
         if(settingsWindow!=null){settingsWindow.Activate();return;}
         settingsPage.Content=null;
-        var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=680,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Side"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
-        settingsLayout.Height=win.Height-100;
-        win.SizeChanged+=delegate {settingsLayout.Height=Math.Max(380,win.ActualHeight-100);};
-        settingsWindow=win;EasyToHit(win.Resources);Names.From(settings);
+        var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=900,Height=Math.Min(750,SystemParameters.WorkArea.Height-24),MinWidth=700,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Page"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
+        settingsLayout.Height=win.Height-108;
+        win.SizeChanged+=delegate {settingsLayout.Height=Math.Max(380,win.ActualHeight-108);};
+        settingsWindow=win;Names.From(settings);
         settings.Visibility=Visibility.Visible;
         win.PreviewMouseDown+=delegate {MarkActive();};
         win.PreviewKeyDown+=delegate {MarkActive();};
@@ -326,13 +327,11 @@ sealed partial class Yak : Window {
     }
     // Larger boxes, lists and sliders: they are meant for a weak or shaking hand too. A press anywhere on the line counts.
     static void EasyToHit(ResourceDictionary all){
-        foreach(var kind in new[]{typeof(CheckBox),typeof(Tick),typeof(RadioButton),typeof(ComboBox),typeof(Slider)}){
-            var style=new Style(kind,Application.Current==null?null:Application.Current.TryFindResource(kind) as Style);
-            bool bar=kind==typeof(Slider);double scale=bar?1.5:kind==typeof(ComboBox)?1:1.2;
-            if(scale!=1)style.Setters.Add(new Setter(FrameworkElement.LayoutTransformProperty,new ScaleTransform(scale,scale)));
-            if(!bar){style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,kind==typeof(ComboBox)?36.0:28.0));style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty,VerticalAlignment.Center));}
-            all[kind]=style;
-        }
+        Func<string,Style> look=key=>(Style)Application.Current.FindResource(key);
+        all[typeof(ComboBox)]=look("Pick");all[typeof(TextBox)]=look("Field");
+        foreach(var kind in new[]{typeof(CheckBox),typeof(Tick)})all[kind]=look("Switch");
+        foreach(var kind in new[]{typeof(RadioButton),typeof(Pick)})all[kind]=look("Round");
+        var bar=new Style(typeof(Slider));bar.Setters.Add(new Setter(FrameworkElement.LayoutTransformProperty,new ScaleTransform(1.5,1.5)));all[typeof(Slider)]=bar;
     }
     void RefreshPages(){
         if(settingsWindow!=null && settings.Visibility==Visibility.Collapsed){settingsWindow.Close();return;}
@@ -436,11 +435,11 @@ sealed partial class Yak : Window {
             else if(button!=null && Object.Equals(button.Content,L("speech.setup")))voiceGroup.Children.Add(item);
             else if(item==tone || item==preview)personalityGroup.Children.Add(item);
             else if(item==locale || item==classic || item==sizeControl || item==autoRest || item==quiet || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
-            else if(button!=null && Object.Equals(button.Content,L("settings.save"))){button.HorizontalAlignment=HorizontalAlignment.Right;button.FontSize=15;button.Padding=new Thickness(24,9,24,9);button.Margin=new Thickness(0,8,14,8);settings.Children.Add(item);}
+            else if(button!=null && Object.Equals(button.Content,L("settings.save"))){button.HorizontalAlignment=HorizontalAlignment.Left;Dress(button,Role.Primary);button.MinWidth=110;button.Margin=new Thickness(232,12,0,12);settings.Children.Add(item);}
             else extraGroup.Children.Add(item);
         }
-        var side=new DockPanel {Width=178,Background=Ink("Side"),Margin=new Thickness(0,0,14,0)};
-        var nav=new StackPanel();settingsNav=nav;DockPanel.SetDock(nav,Dock.Top);side.Children.Add(nav);
+        var side=new DockPanel {Width=204,Background=Ink("Side")};
+        var nav=new StackPanel {Margin=new Thickness(0,16,0,0)};settingsNav=nav;DockPanel.SetDock(nav,Dock.Top);side.Children.Add(nav);
         // The guide comes first: it is what most people look for.
         var guideOpen=(Button)Find(displayGroup,"clicks.title");var setupOpen=(Button)Find(displayGroup,"setup.open");
         Bundle(displayGroup,"group.guide",Note("group.guide_help"),guideOpen,setupOpen);
@@ -470,7 +469,8 @@ sealed partial class Yak : Window {
         Bundle(extraGroup,"group.how",Note("group.how_help"));
         var testRow=Row();Add(testRow,L("group.test_open"),ShowClickLab);
         Bundle(extraGroup,"group.help",testRow,Find(extraGroup,"ready.check"),Find(extraGroup,"diag.support"),Find(extraGroup,"diag.folder"),diagnosticCapture);
-        Bundle(extraGroup,"group.cost",Find(extraGroup,"costs.title"),Find(extraGroup,"timing.open"));
+        var costsGroup=new StackPanel();costsGroup.Children.Add(costsBody);foreach(var moved in new[]{Find(extraGroup,"timing.open")})if(moved!=null){extraGroup.Children.Remove(moved);costsGroup.Children.Add(moved);}
+        extraGroup.Children.Remove(Find(extraGroup,"costs.title"));
         // Cards with a heading stand before the single settings.
         foreach(var group in new[]{displayGroup,accessGroup,memoryGroup,personalityGroup,extraGroup}){
             int at=0;for(int n=0;n<group.Children.Count;n++){var panel=group.Children[n] as StackPanel;var first=panel==null || panel.Children.Count==0?null:panel.Children[0] as TextBlock;if(first==null || first.FontSize!=15)continue;group.Children.RemoveAt(n);group.Children.Insert(at++,panel);}
@@ -484,50 +484,43 @@ sealed partial class Yak : Window {
         Add(skillsGroup,L("issue.activity"),delegate {if(settingsWindow!=null)settingsWindow.Close();ShowTools(true);});
         var content=new StackPanel();
         var scroller=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,personalityGroup,extraGroup,skillsGroup};
-        var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.personality","settings.advanced","settings.skills"};
-        var pageArt=new BitmapSource[]{settingsYaks[0],settingsYaks[1],settingsYaks[2],settingsYaks[3],settingsYaks[4],desktopYakFrames[5],settingsYaks[6],settingsYaks[5]};
+        var groups=new[]{displayGroup,providerGroup,voiceGroup,accessGroup,memoryGroup,personalityGroup,costsGroup,extraGroup,skillsGroup};
+        var keys=new[]{"settings.general","settings.brain","settings.voice","settings.safety","settings.memory","settings.personality","settings.costs","settings.advanced","settings.skills"};
         for(int i=0;i<groups.Length;i++){
             var index=i;
-            var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(4)};
+            var panel=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed,Margin=new Thickness(28,20,24,20)};
             if(i==1)busyLockedSettings.Add(panel);
-            panel.Children.Add(new TextBlock {Text=L(keys[i]),FontSize=23,FontWeight=FontWeights.Bold,Margin=new Thickness(0,4,0,2),Foreground=Ink("Text")});
-            panel.Children.Add(new TextBlock {Text=L(keys[i]+"_help"),FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12),Foreground=Ink("Soft")});
+            panel.Children.Add(new TextBlock {Text=L(keys[i]),FontSize=26,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text")});
+            panel.Children.Add(new TextBlock {Text=L(keys[i]+"_help"),FontSize=15,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,16),Foreground=Ink("Soft")});
             if(i==1){
                 var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
                 panel.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
                 var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);
                 panel.Children.Add(new Expander {Header=new TextBlock {Text=L("brain.by_hand"),FontSize=15,Margin=new Thickness(6)},Content=byHand,Margin=new Thickness(0,4,0,0)});content.Children.Add(panel);}
             else {
-            var entries=new UIElement[groups[i].Children.Count];groups[i].Children.CopyTo(entries,0);groups[i].Children.Clear();
-            for(int e=0;e<entries.Length;e++){
-                var entry=entries[e];
-                var button=entry as Button;
-                if(button!=null){button.HorizontalAlignment=HorizontalAlignment.Left;button.Background=Ink("Chosen");button.Foreground=Ink("Accent");button.BorderBrush=Ink("Line");button.BorderThickness=new Thickness(1);button.Padding=new Thickness(10,5,10,5);}
-                UIElement cellContent=entry;
-                if(entry is TextBlock && e+1<entries.Length && !(entries[e+1] is TextBlock)){
-                    var pair=new StackPanel();pair.Children.Add(entry);pair.Children.Add(entries[++e]);cellContent=pair;
-                }
-                var cell=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,7),Child=cellContent};
-                if(!neverLocked.Contains(entry))busyLockedSettings.Add(cell);
-                panel.Children.Add(cell);
+            var entries=groups[i].Children.OfType<UIElement>().ToArray();
+            foreach(var entry in entries){
+                groups[i].Children.Remove(entry);
+                var part=new StackPanel {Margin=new Thickness(0,0,0,14)};part.Children.Add(entry);
+                if(!neverLocked.Contains(entry) && entry!=costsBody)busyLockedSettings.Add(part);
+                panel.Children.Add(part);
             }
+            // A heading and its list may stand as two entries that belong on one line.
+            for(int n=panel.Children.Count-1;n>0;n--){
+                var above=panel.Children[n-1] as StackPanel;var here=panel.Children[n] as StackPanel;
+                if(above!=null && here!=null && above.Children.Count==1 && above.Children[0] is TextBlock && !(here.Children[0] is TextBlock)){var word=above.Children[0];above.Children.Clear();here.Children.Insert(0,word);panel.Children.RemoveAt(n-1);busyLockedSettings.Remove(above);}
+            }
+            foreach(var part in panel.Children.OfType<StackPanel>().ToArray())Lay(part);
             content.Children.Add(panel);
             }
-            var choice=new ShownButton {Content=L(keys[i]),Margin=new Thickness(5,4,5,4),Padding=new Thickness(12,10,12,10),HorizontalContentAlignment=HorizontalAlignment.Left,BorderThickness=new Thickness(0),Background=i==0?Ink("Accent"):Brushes.Transparent,Foreground=i==0?Ink("OnAccent"):Ink("Text"),FontWeight=FontWeights.SemiBold};
-            choice.Click+=delegate {for(int n=0;n<content.Children.Count;n++)((StackPanel)content.Children[n]).Visibility=n==index?Visibility.Visible:Visibility.Collapsed;foreach(Button b in nav.Children){b.Background=b==choice?Ink("Accent"):Brushes.Transparent;b.Foreground=b==choice?Ink("OnAccent"):Ink("Text");}scroller.ScrollToTop();};
+            var choice=new ShownButton {Content=L(keys[i])};if(i==0)Mark(choice,true);else Mark(choice,false);
+            choice.Click+=delegate {for(int n=0;n<content.Children.Count;n++)((StackPanel)content.Children[n]).Visibility=n==index?Visibility.Visible:Visibility.Collapsed;foreach(Button b in nav.Children)Mark(b,b==choice);scroller.ScrollToTop();if(keys[index]=="settings.costs")FillCosts();};
             nav.Children.Add(choice);
         }
-        var layout=settingsLayout;layout.Height=520;layout.Margin=new Thickness(12,12,12,0);layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
+        var layout=settingsLayout;layout.Height=520;layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
         scroller.Content=content;
         var right=new Grid();
         right.Children.Add(scroller);
-        var yak=new Image {Source=pageArt[0],Width=120,Height=120,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,8)};
-        side.Children.Add(yak);
-        for(int i=0;i<nav.Children.Count;i++){
-            var choice=(Button)nav.Children[i];int index=i;
-            choice.Click+=delegate {yak.Source=pageArt[index];};
-        }
         Grid.SetColumn(side,0);Grid.SetColumn(right,1);layout.Children.Add(side);layout.Children.Add(right);
         settings.Children.Insert(0,layout);
     }
@@ -559,7 +552,7 @@ sealed partial class Yak : Window {
         safetySettings.Children.Add(access);
         safetySettings.Children.Add(new TextBlock {Text=L("issue.hint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("Soft")});
         GroupSettings();
-        toolPage.Content=workTools;
+        toolPage.Content=workTools;workTools.Margin=new Thickness(24,10,22,16);
         settingsPage.Content=settingsBody;
         planningTimer.Tick+=delegate {PlanningTick();};
         pages.Children.Add(feed);pages.Children.Add(toolPage);pages.Children.Add(settingsPage);pages.Children.Add(sheet);BuildListening();
@@ -590,7 +583,7 @@ sealed partial class Yak : Window {
         var writing=new Grid {Margin=new Thickness(0,0,0,8)};writing.Children.Add(input);writing.Children.Add(inputHint);
         editor.Children.Add(writing);editor.Children.Add(writeButtons);BuildWelcome();
         pane.Children.Add(new Border {Child=editor,Background=Ink("Page"),BorderBrush=Ink(Edge),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(10),Margin=new Thickness(0,4,0,0)});
-        input.AcceptsReturn=true;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=0;
+        input.Style=new Style(typeof(TextBox));input.AcceptsReturn=true;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=0;
         input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;input.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
         input.BorderThickness=new Thickness(0);input.Padding=new Thickness(5,4,5,4);input.FontSize=16;input.Foreground=Ink(InkMain);
         input.ToolTip=L("compose.hint");System.Windows.Automation.AutomationProperties.SetName(input,L("compose.name"));
@@ -783,6 +776,7 @@ sealed partial class Yak : Window {
         browser.Checked+=delegate {tabs.Visibility=Visibility.Visible;};
         browser.Unchecked+=delegate {tabs.Visibility=Visibility.Collapsed;tabList.ItemsSource=null;};
         targetPanel.Children.Add(tabs);
+        Lay(targetPanel);
         targetSection=new Expander {Header=L("desktop.tools"),Content=targetPanel,Margin=new Thickness(4)};
         targetSection.Collapsed+=delegate(object sender,RoutedEventArgs e){
             if(e.OriginalSource==targetSection) windows.SelectedIndex=-1;
@@ -799,7 +793,8 @@ sealed partial class Yak : Window {
         riskReview.Visibility=revokeReview.Visibility=Visibility.Collapsed;
         acknowledgeReview.Visibility=Visibility.Collapsed;
         workTools.Children.Add(activity);ChatPanel();
-        pane.Children.Add(new ScrollViewer {Content=status,MaxHeight=76,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var said=new ScrollViewer {Content=status,MaxHeight=76,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};pane.Children.Add(said);
+        var spoken=new Style(typeof(TextBlock));spoken.Triggers.Add(new Trigger {Property=TextBlock.TextProperty,Value="",Setters={new Setter(UIElement.VisibilityProperty,Visibility.Collapsed)}});status.Style=spoken;
         status.FontSize=12;status.Foreground=Ink("Soft");
         InitPlan();
         mic=Add(controls,L("ui.mic"),Listen); send=Add(controls,L("desktop.chat"),Run);
@@ -1271,7 +1266,8 @@ sealed partial class Yak : Window {
             }
             try{
                 // The program comes first, because the windows take their colours from it.
-                var program=new Application();Palette.Shape=button=>{Dress(button,Role.Second);};Palette.Begin(L);
+                var program=new Application();ResourceDictionary look;using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
+                program.Resources=look;look["OnWord"]=L("switch.on");look["OffWord"]=L("switch.off");EasyToHit(look);Palette.Shape=button=>{Dress(button,Role.Second);};Palette.Begin(L);
                 var yak=new Yak();
                 if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
                 var waiting=System.Threading.ThreadPool.RegisterWaitForSingleObject(show,delegate {

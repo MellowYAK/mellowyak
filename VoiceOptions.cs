@@ -284,7 +284,7 @@ sealed partial class Yak {
         return "";
     }
     void SpeechInstallWizard(){
-        var win=new Window {Owner=settingsWindow??this,Title=L("speech.setup"),Width=580,Height=560,MinWidth=510,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("Side"),Topmost=true};
+        var win=new Window {Owner=settingsWindow??this,Title=L("speech.setup"),Width=580,Height=560,MinWidth=510,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("Page"),Topmost=true};
         var body=new StackPanel {Margin=new Thickness(18)};win.Content=new ScrollViewer {Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         body.Children.Add(new TextBlock {Text=L("speech.install_intro"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
         body.Children.Add(new TextBlock {Text=L("speech.folder"),FontWeight=FontWeights.SemiBold});

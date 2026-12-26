@@ -94,7 +94,7 @@ sealed partial class Yak {
         StopWake();showingSetup=true;
         var win=new Window {Owner=this,Title=L("setup.open"),Width=Math.Min(560,SystemParameters.WorkArea.Width),
             Height=Math.Min(710,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,
-            Background=Ink("Side"),FontFamily=FontFamily,ResizeMode=ResizeMode.CanResize,Topmost=true};
+            Background=Ink("Page"),FontFamily=FontFamily,ResizeMode=ResizeMode.CanResize,Topmost=true};
         var page=new StackPanel {Margin=new Thickness(26)};
         win.Content=new ScrollViewer {Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var hero=new DockPanel();
@@ -224,10 +224,10 @@ sealed partial class Yak {
                 for(int i=0;i<3;i++){
                     int pick=i;
                     var choice=Add(body,engine.Items[i].ToString(),delegate {cloud=true;engine.SelectedIndex=pick;draw(1);});
-                    choice.Background=Ink(i==1?"Danger":"Accent");choice.FontSize=17;choice.Height=45;
+                    choice.FontSize=16;choice.MinHeight=48;
                 }
                 var api=Add(body,L("provider.deepseek"),delegate {cloud=true;engine.SelectedIndex=4;draw(1);});
-                api.Background=Ink("Accent");api.FontSize=17;api.Height=45;
+                api.FontSize=16;api.MinHeight=48;
                 Add(body,L("provider.gemini"),delegate {cloud=true;engine.SelectedIndex=3;draw(1);});
                 Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
                 Add(body,L("local.managed"),startManaged);

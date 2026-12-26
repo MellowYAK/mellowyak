@@ -17,11 +17,19 @@ sealed partial class Yak {
     static T Dress<T>(T button,Role role) where T:Button {
         bool full=role==Role.Primary || role==Role.Danger;
         button.Background=full?Ink(role==Role.Primary?Teal:Red):role==Role.Quiet?Brushes.Transparent:Ink("Page");
-        button.Foreground=full?Ink("OnAccent"):Ink(role==Role.Quiet?Teal:InkMain);
+        button.ClearValue(Control.ForegroundProperty);button.Style=Lettering(full?"OnAccent":role==Role.Quiet?Teal:InkMain);
         button.BorderBrush=role==Role.Second?Ink(Edge):Brushes.Transparent;button.BorderThickness=new Thickness(role==Role.Second?1:0);
         button.FontWeight=FontWeights.SemiBold;button.FontSize=15;button.MinHeight=44;button.MinWidth=44;
         button.Padding=role==Role.Quiet?new Thickness(8,6,8,6):new Thickness(14,8,14,8);
         RoundButton(button);return button;
+    }
+    static readonly Dictionary<string,Style> letters=new Dictionary<string,Style>();
+    // The colour of the words comes from a style, so that a button which is switched off can show it.
+    static Style Lettering(string color){
+        Style style;if(letters.TryGetValue(color,out style))return style;
+        style=new Style(typeof(Button));style.Setters.Add(new Setter(Control.ForegroundProperty,new DynamicResourceExtension(color)));
+        var off=new Trigger {Property=UIElement.IsEnabledProperty,Value=false};off.Setters.Add(new Setter(Control.ForegroundProperty,new DynamicResourceExtension(OffInk)));style.Triggers.Add(off);
+        return letters[color]=style;
     }
     static void RoundButton(Button button){
         button.Template=ButtonShape;button.FocusVisualStyle=null;button.Cursor=System.Windows.Input.Cursors.Hand;
@@ -40,7 +48,7 @@ sealed partial class Yak {
         var over=new Trigger {Property=UIElement.IsMouseOverProperty,Value=true};over.Setters.Add(new Setter(UIElement.OpacityProperty,0.08,"shade"));
         var down=new Trigger {Property=System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty,Value=true};down.Setters.Add(new Setter(UIElement.OpacityProperty,0.2,"shade"));
         var chosen=new Trigger {Property=UIElement.IsKeyboardFocusedProperty,Value=true};chosen.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension("Focus"),"ring"));
-        var off=new Trigger {Property=UIElement.IsEnabledProperty,Value=false};off.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension("Off"),"box"));off.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension("Edge"),"box"));off.Setters.Add(new Setter(System.Windows.Documents.TextElement.ForegroundProperty,new DynamicResourceExtension("OffText"),"words"));
+        var off=new Trigger {Property=UIElement.IsEnabledProperty,Value=false};off.Setters.Add(new Setter(Border.BackgroundProperty,new DynamicResourceExtension("Off"),"box"));off.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension("Edge"),"box"));
         foreach(var one in new[]{over,down,chosen,off})shape.Triggers.Add(one);
         return shape;
     }
@@ -50,7 +58,7 @@ sealed partial class Yak {
         b.Click+=delegate {action();};row.Children.Add(b);return b;
     }
     static void Sign(Button button,string glyph,string hint){
-        Dress(button,Role.Quiet);button.Foreground=Ink(InkMain);button.Padding=new Thickness(0);button.Width=button.Height=44;button.FontWeight=FontWeights.Normal;
+        Dress(button,Role.Quiet);button.Style=Lettering(InkMain);button.Padding=new Thickness(0);button.Width=button.Height=44;button.FontWeight=FontWeights.Normal;
         button.Content=new TextBlock {Text=L(glyph),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=19};
         button.ToolTip=L(hint);System.Windows.Automation.AutomationProperties.SetName(button,L(hint));
     }
@@ -86,7 +94,7 @@ sealed partial class Yak {
         sheetName=title;sheetBody.Children.Clear();sheet.Content=sheetBody;sheetBody.Children.Add(Words(L(title),22,InkMain,true));
         for(int i=0;i+1<lines.Length;i+=2){
             var action=(Action)lines[i+1];
-            var b=Press(sheetBody,(string)lines[i],Role.Second,delegate {CloseSheet();action();});b.Margin=new Thickness(0,i==0?12:0,0,10);b.MinHeight=48;
+            var b=Press(sheetBody,(string)lines[i],Role.Second,delegate {CloseSheet();action();});b.Margin=new Thickness(0,i==0?12:0,0,10);b.MinHeight=48;Forward(b);
         }
         Press(sheetBody,"sheet.close",Role.Quiet,CloseSheet).HorizontalAlignment=HorizontalAlignment.Left;
         toolPage.Visibility=Visibility.Collapsed;sheet.Visibility=Visibility.Visible;RefreshPages();sheet.ScrollToTop();
@@ -293,30 +301,78 @@ sealed partial class Yak {
 
     void ShowColors(){Window over=settingsWindow;new ColorsWindow(over??this).ShowDialog();}
     public sealed class UsageBook {public UsageRow chat {get;set;} public UsageRow today {get;set;} public UsageRow month {get;set;} public UsageRow all {get;set;}}
-    async void ShowUsage(){
-        if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
-        showingSetup=true;
+    void ShowUsage(){ShowSettings();OpenSettingsPage("settings.costs");}
+    readonly StackPanel costsBody=new StackPanel();
+    async void FillCosts(){
+        if(child!=null || showingSetup || loading || openingMic || speech!=null){costsBody.Children.Clear();costsBody.Children.Add(Words(L("costs.later"),15,InkSoft));return;}
+        showingSetup=true;costsBody.Children.Clear();var wait=Words(L("task.wait"),15,InkSoft);costsBody.Children.Add(wait);
         try{
-            status.Text=L("task.wait");
-            var book=json.Deserialize<UsageBook>(await SetupJob(PythonPath(),new {strings=labels,mode="usageSummary",conversation=conversation},status));status.Text="";
-            var win=new Window {Owner=settingsWindow??(Window)this,Title=L("costs.title"),Width=560,SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height-20,WindowStartupLocation=WindowStartupLocation.CenterScreen,ResizeMode=ResizeMode.NoResize,FontFamily=FontFamily,Background=Ink("Page"),Topmost=true};
-            var body=new StackPanel {Margin=new Thickness(24,18,24,18)};win.Content=new ScrollViewer {Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-            body.Children.Add(Words(L("costs.title"),26,InkMain,true));
+            var book=json.Deserialize<UsageBook>(await SetupJob(PythonPath(),new {strings=labels,mode="usageSummary",conversation=conversation},wait));costsBody.Children.Clear();
             var names=new[]{"costs.this_chat","costs.today","costs.this_month","costs.all"};var rows=new[]{book.chat,book.today,book.month,book.all};
+            var numbers=new Grid();foreach(var width in new[]{1.4,.7,1.1,1.2,1.2})numbers.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(width,GridUnitType.Star)});
+            Action<int,int,string,bool> cell=delegate(int line,int column,string text,bool strong){
+                var words=Words(text,15,strong?InkMain:InkSoft,strong);if(column>0)words.TextAlignment=TextAlignment.Right;
+                var box=new Border {Child=words,BorderBrush=Ink(Hairline),BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(0,11,0,11)};Grid.SetRow(box,line);Grid.SetColumn(box,column);numbers.Children.Add(box);
+            };
+            numbers.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+            var heads=new[]{" ",L("costs.calls"),L("costs.input"),L("costs.output"),L("costs.price")};for(int c=0;c<heads.Length;c++)cell(0,c,heads[c],false);
             for(int i=0;i<rows.Length;i++){
                 var row=rows[i];if(row==null)continue;
-                var block=new StackPanel();var top=new DockPanel();var price=Words(row.calls==0?L("costs.none"):Price(row),18,InkMain,true);DockPanel.SetDock(price,Dock.Right);top.Children.Add(price);top.Children.Add(Words(L(names[i]),18,InkMain,true));block.Children.Add(top);
-                if(row.calls>0){
-                    block.Children.Add(Fact("costs.calls",Number(row.calls)));if(row.local>0 && row.local<row.calls)block.Children.Add(Fact("costs.local",Number(row.local)));
-                    block.Children.Add(Fact("costs.input",Number(row.input)));block.Children.Add(Fact("costs.output",Number(row.output)));
-                }
-                body.Children.Add(new Border {BorderBrush=Ink(Hairline),BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(0,12,0,12),Child=block});
+                numbers.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+                var values=new[]{L(names[i]),Number(row.calls),Number(row.input),Number(row.output),row.calls==0?L("costs.none"):Price(row)};for(int c=0;c<values.Length;c++)cell(i+1,c,values[c],c==0 || c==4);
             }
-            var note=Words(L("costs.note"),14,InkSoft);note.Margin=new Thickness(0,12,0,14);body.Children.Add(note);
-            Press(body,"settings.save",Role.Primary,win.Close).HorizontalAlignment=HorizontalAlignment.Left;
-            win.ShowDialog();
-        }catch(Exception){status.Text=L("chat.failed");}
+            costsBody.Children.Add(numbers);
+            if(book.all!=null && book.all.missing>0)costsBody.Children.Add(Notice("",L("costs.some_missing"),Amber,AmberPale));
+            var note=Words(L("costs.note"),14,InkSoft);note.Margin=new Thickness(0,12,0,8);costsBody.Children.Add(note);
+        }catch(Exception){costsBody.Children.Clear();costsBody.Children.Add(Words(L("costs.failed"),15,Red));}
         finally{showingSetup=false;CancelSetupJob();}
+    }
+
+    // ---- the settings: one line for each thing, its words left and its control right ----
+    static void Mark(Button choice,bool here){
+        string words=choice.Content as string??System.Windows.Automation.AutomationProperties.GetName(choice);
+        Dress(choice,Role.Quiet);choice.Content=words;choice.HorizontalContentAlignment=HorizontalAlignment.Left;choice.Margin=new Thickness(8,0,8,4);choice.Padding=new Thickness(14,10,10,10);choice.MinHeight=48;
+        choice.Style=Lettering(here?"ChosenText":InkMain);choice.Background=here?Ink("Chosen"):Brushes.Transparent;choice.BorderBrush=Ink("Accent");choice.BorderThickness=new Thickness(here?4:0,0,0,0);
+    }
+    // A line that opens something: its name left and an arrow right.
+    static void Forward(Button button){
+        string words=button.Content as string;var old=button.Content as TextBlock;if(old!=null)words=old.Text;if(words==null)return;
+        var inside=new DockPanel();var next=new TextBlock {Text=L("glyph.next"),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=13,VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(next,Dock.Right);inside.Children.Add(next);inside.Children.Add(new TextBlock {Text=words,TextWrapping=TextWrapping.Wrap});
+        button.Content=inside;button.HorizontalAlignment=HorizontalAlignment.Stretch;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;System.Windows.Automation.AutomationProperties.SetName(button,words);
+    }
+    static bool Answers(UIElement one){return one is ComboBox || one is Slider || one is TextBox || one is PasswordBox || one is ProgressBar;}
+    /// <summary>Arranges what a page of the settings holds, whatever it is, into lines with a thin rule between them.</summary>
+    static void Lay(StackPanel panel){
+        var items=panel.Children.OfType<UIElement>().ToArray();panel.Children.Clear();
+        for(int i=0;i<items.Length;i++){
+            var item=items[i];FrameworkElement shown=item as FrameworkElement;var text=item as TextBlock;var next=i+1<items.Length?items[i+1]:null;
+            var inner=item as StackPanel;var button=item as Button;
+            if(inner!=null && inner.Orientation==Orientation.Horizontal && inner.Children.Count==1 && inner.Children[0] is Button){button=(Button)inner.Children[0];inner.Children.Clear();item=button;shown=button;inner=null;}
+            if(inner!=null && inner.Orientation==Orientation.Horizontal && inner.Children.Count==2 && inner.Children[0] is TextBlock && Answers(inner.Children[1]))inner.Orientation=Orientation.Vertical;
+            if(inner!=null && inner.Orientation==Orientation.Vertical){Lay(inner);panel.Children.Add(inner);continue;}
+            if(text!=null && next!=null && Answers(next)){
+                i++;var control=(FrameworkElement)next;var pair=new Grid();pair.ColumnDefinitions.Add(new ColumnDefinition());pair.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(290)});
+                text.FontSize=15;text.FontWeight=FontWeights.SemiBold;text.Foreground=Ink(InkMain);text.TextWrapping=TextWrapping.Wrap;text.Margin=new Thickness(0,6,14,6);text.VerticalAlignment=VerticalAlignment.Center;
+                control.ClearValue(FrameworkElement.WidthProperty);control.HorizontalAlignment=HorizontalAlignment.Stretch;control.VerticalAlignment=VerticalAlignment.Center;control.Margin=new Thickness(0,4,0,4);Grid.SetColumn(control,1);
+                pair.Children.Add(text);pair.Children.Add(control);panel.Children.Add(Ruled(pair,control));continue;
+            }
+            if(text!=null){
+                bool heading=text.FontSize>=15 && text.FontWeight==FontWeights.SemiBold;
+                text.TextWrapping=TextWrapping.Wrap;text.FontSize=heading?17:14;text.Foreground=Ink(heading?InkMain:InkSoft);text.Margin=new Thickness(0,heading?8:0,0,heading?4:8);panel.Children.Add(text);continue;
+            }
+            if(button!=null){
+                bool danger=Object.ReferenceEquals(button.Background,Ink("Danger"));
+                Dress(button,Role.Quiet);button.Style=Lettering(danger?"Danger":InkMain);button.Margin=new Thickness(0);button.Padding=new Thickness(0,8,4,8);button.MinHeight=48;Forward(button);panel.Children.Add(Ruled(button,button));continue;
+            }
+            shown.Margin=new Thickness(0,item is RadioButton?0:2,0,item is RadioButton?0:2);
+            if(item is CheckBox){((CheckBox)item).HorizontalAlignment=HorizontalAlignment.Stretch;panel.Children.Add(Ruled(shown,shown));}
+            else panel.Children.Add(shown);
+        }
+    }
+    // The rule goes away together with the control that it belongs to.
+    static Border Ruled(UIElement inside,FrameworkElement follows){
+        var line=new Border {Child=inside,BorderBrush=Ink(Hairline),BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(0,1,0,1)};
+        line.SetBinding(UIElement.VisibilityProperty,new Binding("Visibility"){Source=follows});return line;
     }
 
     // ---- the question before an action ----
