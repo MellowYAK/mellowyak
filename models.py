@@ -487,7 +487,7 @@ def run_with(model,way):
         engine.choose(model,"");return say(event="engine_end",model=model,saved=not engine.chosen(model),wrong="",**engine.profiles(model))
     about=engine.facts(model);found=engine.program(kind);result=None
     if not about or not found:return say(event="engine_end",model=model,saved=False,wrong="engine")
-    ready={n:p for n,p in (engine.profiles(model).get("profiles") or {}).items() if p.get("cards")==engine.fingerprint() and p["layout"].get("engine","")==kind}
+    ready={n:p for n,p in (engine.profiles(model).get("profiles") or {}).items() if engine.same_cards(p.get("cards")) and p["layout"].get("engine","")==kind}
     if ready:saved=engine.choose(model,min(ready,key=lambda n:(ready[n].get("result") or {}).get("step") or 9999))
     else:
         engine.release();unload(model);context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);layout=layouts(about,engine.cards_free(kind),context,kind)[0][1]

@@ -58,6 +58,11 @@ def program(kind=""):
 def cards_free(kind=""):
     found=program("llama" if kind=="llama" else "") # Only llama.cpp can list the cards.
     return listed(found[0],found[1]) if found and found[2] else []
+def same_cards(kept):
+    """Whether something was measured with the cards of now. The memory that a card reports can change a little, for example when its error checking is switched, so more of it is fine and a tenth less too."""
+    read_as=lambda text:[x.rsplit(":",1) for x in str(text or "").split("|") if ":" in x];old,now=read_as(kept),read_as(fingerprint())
+    try:return [a[0] for a in old]==[b[0] for b in now] and all(int(b[1])>=int(a[1])*.9 for a,b in zip(old,now))
+    except (ValueError,IndexError):return False
 def fingerprint():
     """A layout belongs to these cards. With other cards it is not used."""
     found=program();return "|".join(f"{c['id']}:{c['name']}:{c['total']}" for c in found[2]) if found else ""
@@ -186,8 +191,12 @@ class Server:
     def proof(self):
         """Every setting of the stored way beside what the running engine itself reports. yes: the engine confirms it. no: it does something else. told: it was given to the engine, which says nothing about it."""
         import psutil
-        try:text=self.log.read_text(encoding="utf-8",errors="replace")
-        except OSError:text=""
+        text="";until=time.monotonic()+8
+        while True: # The engine answers a moment before its record is on the disk.
+            try:text=self.log.read_text(encoding="utf-8",errors="replace")
+            except OSError:pass
+            if re.search(r"n_ubatch\s+= \d+",text) and re.search(r"compute buffer size",text) or time.monotonic()>until:break
+            time.sleep(.2)
         last=lambda form:(re.findall(form,text) or [None])[-1];rows=[];layout=self.layout;put=lambda key,want,seen,same=None:rows.append(dict(key=key,want=want,seen=seen,state="told" if seen is None else "yes" if (same(seen) if same else str(seen)==str(want)) else "no"))
         try:own=psutil.Process(self.process.pid);wanted=os.path.normcase(str(program(layout.get("engine",""))[0]));found=[p for p in [own]+own.children(recursive=True) if os.path.normcase(p.exe())==wanted];put("engine",layout.get("engine","") or "base",(layout.get("engine","") or "base") if found else own.name())
         except (psutil.Error,OSError,TypeError):put("engine",layout.get("engine","") or "base",None)
@@ -269,7 +278,7 @@ def ensure(model,check=lambda:None,limit=240):
     write(NOW,dict(failed=[model,mark],time=time.time()));return None
 def serve(model):
     one=chosen(model)
-    if not one or one.get("cards")!=fingerprint():raise SystemExit(3)
+    if not one or not same_cards(one.get("cards")):raise SystemExit(3)
     about=facts(model)
     if not about:raise SystemExit(4)
     try:web(OLLAMA+"/api/generate",dict(model=model,keep_alive=0)) # The same model does not have to lie on the cards twice.

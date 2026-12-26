@@ -53,7 +53,7 @@ def pair(models,model,way,many,sight,stop):
         if way=="ollama":talk=models.Ollama(model,dict(models.stored(model),num_ctx=max(models.NEEDED_CONTEXT,models.stored(model).get("num_ctx",0))))
         else:
             if not engine.program(kind):return fail("engine"),sight
-            known=[p for p in (engine.profiles(model).get("profiles") or {}).values() if p.get("cards")==engine.fingerprint() and p["layout"].get("engine","")==kind]
+            known=[p for p in (engine.profiles(model).get("profiles") or {}).values() if engine.same_cards(p.get("cards")) and p["layout"].get("engine","")==kind]
             if known:ready=min(known,key=lambda p:(p.get("result") or {}).get("step") or 9999)["layout"]
             else:
                 context=min(models.NEEDED_CONTEXT,about["context"] or models.NEEDED_CONTEXT);ready=models.fitted(about,models.layouts(about,engine.cards_free(kind),context,kind)[0][1])

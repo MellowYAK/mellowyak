@@ -2496,4 +2496,11 @@ Physical verification on alpha.404: see the results under Alpha.405.
 - The check runs after a new engine is chosen and at every start of the model in daily work, also during the practice tasks. When an engine does not start and Ollama does the work instead, this is shown and no longer hidden.
 - The contest does not count a pair whose engine was not the one that was asked for, and names settings that an engine did not follow.
 - Every practice result keeps which engine did the work.
+Physical verification on alpha.405: see the results under Alpha.406.
+
+## Alpha.406 Keep stored settings after a restart, no black windows
+
+- Stored settings are no longer ignored when a card reports a little more or less memory than before. After a restart the Tesla P40 reported 24.5 instead of 22.9 GB, and Yak silently passed over every setting it had found.
+- LM Studio works without opening black windows. Its service and all its helpers now share one hidden console.
+- The check of engine and settings waits until the engine has written its record, so that llama.cpp confirms its settings instead of leaving them unknown.
 Physical verification pending.

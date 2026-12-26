@@ -194,12 +194,24 @@ class LmStudio:
         if not found:raise RuntimeError("no engine")
         self.tool=str(found[0]);self.about=about;self.layout=layout;self.port=self.PORT;self.stop=stop;self.ready=False;self.looked=0;began=time.monotonic()
         if not self.answers():
-            OWN.touch();self.lms(90,"daemon","up");self.lms(60,"server","start","--port",str(self.PORT))
+            OWN.touch();self.wake();self.lms(60,"server","start","--port",str(self.PORT))
         key=self.linked() if self.answers() else ""
         if key:
             share="off" if not layout.get("cards") else "max" if layout.get("layers",999)>=about["layers"] else str(round(layout["layers"]/max(1,about["layers"]),2))
             self.lms(30,"unload",about["model"]);done=self.lms(limit,"load",key,"--identifier",about["model"],"--context-length",str(max(2048,min(262144,int(layout.get("context",16384))))),"--gpu",share,"--parallel","1","--ttl","3600","-y");self.ready=done==0 and self.held()
         self.seconds=round(time.monotonic()-began,1)
+    def wake(self):
+        """Its own tool starts the service without a console, and then every helper of the service opens a black window. Started from here they all share one hidden console."""
+        home=Path(self.tool).parent.parent;many=sorted((home/"llmster").glob("*/llmster.exe"),key=lambda p:[int(x) for x in re.findall(r"\d+",p.parent.name)])
+        if not many:return self.lms(90,"daemon","up")
+        service=subprocess.Popen([str(many[-1])],cwd=str(many[-1].parent),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=engine.QUIET);until=time.monotonic()+60
+        while time.monotonic()<until and service.poll() is None and not self.stop():
+            if self.running():return 0
+            time.sleep(.5)
+        return self.lms(90,"daemon","up")
+    def running(self):
+        text=subprocess.run([self.tool,"daemon","status","--json"],capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=20,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
+        return '"running"' in text
     def lms(self,limit,*words):
         """The tool of LM Studio. Nothing when it was stopped or took too long."""
         process=subprocess.Popen([self.tool,*words],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=engine.QUIET);until=time.monotonic()+limit
