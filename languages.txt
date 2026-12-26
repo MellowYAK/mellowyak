@@ -1683,7 +1683,7 @@ wizard.not_got|The download did not finish. It continues from here when you pres
 wizard.net_help|Quicker and more capable. A task usually costs about one cent, long ones more. What you say and pictures of the window in use go to the provider.|Быстрее и способнее. Задача обычно стоит около одного цента, длинные дороже. Ваши слова и снимки используемого окна отправляются поставщику.
 wizard.not_used|The model could not be chosen. Check the name and try again.|Не удалось выбрать модель. Проверьте имя и попробуйте снова.
 wizard.speed|Make it quick on this computer|Ускорить на этом компьютере
-wizard.speed_help|Yak looks for the place where the model runs quickest: one graphics card, both cards, or partly on the processor. It keeps the quickest way that still answers correctly. Further down you see how well the model sees.|Yak ищет, где модель работает быстрее всего: на одной видеокарте, на обеих или частично на процессоре. Остаётся самый быстрый способ с верными ответами. Ниже показано, насколько хорошо модель видит.
+wizard.speed_help|Yak tries every engine that is here and looks for the place where the model runs quickest: one graphics card, both cards, or partly on the processor. It keeps the quickest way that still answers correctly. Further down you see how well the model sees.|Yak пробует все установленные движки и ищет, где модель работает быстрее всего: на одной видеокарте, на обеих или частично на процессоре. Остаётся самый быстрый способ с верными ответами. Ниже показано, насколько хорошо модель видит.
 wizard.speed_go|Find the quickest settings|Найти самые быстрые настройки
 wizard.speed_back|Go back to normal settings|Вернуть обычные настройки
 wizard.standard|The normal settings are in use again.|Снова используются обычные настройки.
@@ -2042,3 +2042,4 @@ layout.now|in use now|используется сейчас
 others.quicker|{0} is quicker than this computer by about {1} s for each action.|{0} быстрее этого компьютера примерно на {1} с на каждое действие.
 others.slower|This computer is quicker than {0} by about {1} s for each action.|Этот компьютер быстрее, чем {0}, примерно на {1} с на каждое действие.
 others.same|{0} and this computer are about equally quick.|{0} и этот компьютер примерно одинаково быстры.
+wizard.speed_engine|Trying the engine {0}…|Проверяется движок {0}…

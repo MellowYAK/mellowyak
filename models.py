@@ -339,21 +339,33 @@ def fastest(model,minutes,rounds=1,web=False):
     for row in engine.read(tuner.SHARED).get(model,[])[:6]:
         layout=tuner.here(row["layout"],cards)
         if layout and layout.get("engine","")==kind:plan.append(("shared",dict(layout,context=max(context,layout.get("context",0))),"shared"))
-    total=len(plan)+6*rounds
+    total=len(plan)+len([n for n in engines.KNOWN if engine.program(n)])+6*rounds
     for name,layout,source in plan:
         if tuner.mark(layout) in {tuner.mark(r["layout"]) for r in tried}:continue
         if not more() or not attempt(name,layout,source):break
+    # Every engine that is here runs the model the way that was quickest so far, and the quickest engine is the one that is adjusted further.
+    for other in [""]+[n for n in engines.KNOWN if engine.program(n)]:
+        if not best or not more():break
+        if other==kind:continue
+        division={k:v for k,v in best["layout"].items() if k in ("context","batch","cards","split","layers")}
+        if "cards" not in division:division=layouts(about,engine.cards_free(other),context,"")[0][1]
+        layout=layouts(about,engine.cards_free(other),context,other)[0][1] if other=="lmstudio" else dict(division,**(dict(engine=other) if other else {}))
+        say(event="speed_engine",kind=other or "base");went=attempt("engine",layout)
+        if other=="lmstudio":engines.rest()
+        if not went:break
     if web and best and more():
         say(event="speed_web");ideas,looked=tuner.tips(model,about,cards,cpu,stopping.is_set);say(event="speed_tips",pages=looked,tips=len(ideas))
     for n in range(1,rounds+1):
         if not best or not more():break
         say(event="speed_round",number=n,all=rounds);batch=[]
+        # LM Studio has nothing to adjust. When it leads, the best of the other engines is adjusted and may still pass it.
+        ground=min((r for r in tried if r["ok"] and r["right"]>=best["right"] and r["layout"].get("engine","")!="lmstudio"),key=lambda r:r["step"],default=best);ground=best if best["layout"].get("engine","")!="lmstudio" else ground
         # Two pieces of advice from other people in each round, always on top of the best layout so far.
         while ideas and len(batch)<(4 if n==1 else 2):
-            tip=ideas.pop(0);layout=dict(best["layout"],**tip["change"])
-            if "threads" in tip["change"] and not tuner.partly(about,best["layout"]):continue # The processor has nothing to do then.
+            tip=ideas.pop(0);layout=dict(ground["layout"],**tip["change"])
+            if "threads" in tip["change"] and not tuner.partly(about,ground["layout"]):continue # The processor has nothing to do then.
             if tuner.mark(layout) not in {tuner.mark(r["layout"]) for r in tried}:batch.append(("tip",layout,tip["url"]))
-        batch+=[(name,layout,"") for name,layout in tuner.round_of(n,about,best,tried,cards,cpu,6)];total=number+len(batch)+6*(rounds-n)
+        batch+=[(name,layout,"") for name,layout in tuner.round_of(n,about,ground,[r for r in tried if r["layout"].get("engine","")==ground["layout"].get("engine","")],cards,cpu,6)];total=number+len(batch)+6*(rounds-n)
         for name,layout,source in batch:
             if tuner.mark(layout) in {tuner.mark(r["layout"]) for r in tried}:continue
             if not more() or not attempt(name,layout,source):break
@@ -368,7 +380,7 @@ def fastest(model,minutes,rounds=1,web=False):
         if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
             # The way in use stays, but what is shown about it is what was measured now.
             engine.store(model,engine.profiles(model)["chosen"],before["layout"],dict(again,usual=first["step"],source=(before.get("result") or {}).get("source","")))
-        if saved:engine.store(model,kind or "fast",fitted(about,kept) or kept,dict(again,usual=first["step"],before={k:first.get(k) for k in ("ok","step","reading","writing","places")},tries=len(tried),source=again["source"]));way="engine"
+        if saved:engine.store(model,kept.get("engine","") or "fast",fitted(about,kept) or kept,dict(again,usual=first["step"],before={k:first.get(k) for k in ("ok","step","reading","writing","places")},tries=len(tried),source=again["source"]));way="engine"
     if not saved and usual and not stopping.is_set():
         again=by_ollama(usual["options"])
         if again and again["ok"] and again["right"]>=first["right"] and again["step"]<first["step"]*.95:keep(model,usual["options"]);engine.choose(model,"");saved=True;way="ollama";kept={}
@@ -592,6 +604,8 @@ def main():
         row["contest"]=[r for r in (contest.held().get("rows") or {}).values() if r.get("model")==row["name"]]
         done=[r for r in studio.history(row["name"]).values() if r["passed"] or r.get("verdict",r["cause"].split(" ")[0]) not in ("yak","program","practice")]
         row.update(done=sum(bool(r["passed"]) for r in done),tasks=len(done),weak=len(done)>=4 and sum(bool(r["passed"]) for r in done)<len(done)/2)
+        asked=[r for r in row["contest"] if r.get("ok") and r.get("tests",0)>=8] # A model that answers most plain questions wrong is weak too, also before it was given tasks.
+        if len(done)<4 and asked and max(r["right"]/r["tests"] for r in asked)<.5:row["weak"]=True
     # A model that failed most of its tasks is never recommended, however well it fits.
     good=[r for r in rows if r["sees"] and r["fit"]=="card" and not r["weak"]];best=max(good,key=lambda r:(r["score"] or 0,r["gb"]),default=None)
     if best:best["recommended"]=True

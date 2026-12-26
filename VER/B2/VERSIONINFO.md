@@ -2509,4 +2509,11 @@ Physical verification on alpha.406: see the results under Alpha.407.
 
 - The studio starts Ollama itself, without a window, when it is not running, for example after a restart of the computer. It remembers where Ollama and its models are. Before, the studio only said that Ollama was not running.
 - Yak does the same in daily work, before it starts a local model.
+Physical verification on alpha.407: see the results under Alpha.408.
+
+## Alpha.408 The search compares all engines
+
+- The search for the quickest settings now compares every installed engine (the llama.cpp that came with Ollama, the newest llama.cpp, KoboldCpp, LM Studio) and goes on adjusting the quickest one. Before, it only adjusted the engine that was already in use.
+- The result names the engine of every try.
+- A model that answers most plain questions wrong in the contest is listed as weak, below the others.
 Physical verification pending.
