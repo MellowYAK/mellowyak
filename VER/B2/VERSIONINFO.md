@@ -2818,4 +2818,9 @@ A model that was added from a file shows its measured configurations and the one
 The settings by hand show the shares of the graphics cards in the order that is written under them. The best layout could name its cards in another order, and saving would then have turned the shares round.
 A person can choose the card for the last layers and the card for pictures.
 When two configurations need the same time for a step, the one that writes clearly quicker wins.
+Physical verification on alpha.445: see the results under Alpha.446.
+
+## Alpha.446 The skills test finds the chat in its new look
+
+The skills test works with the chat as it looks now. With nothing written the chat shows Talk in place of Send, so the test took it for busy and passed over every task.
 Physical verification pending.

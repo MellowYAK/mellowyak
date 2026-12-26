@@ -69,7 +69,8 @@ class Yak:
         for item in self.window.descendants(control_type="Edit") if self.window is not None else []:
             if item.rectangle().width()>0 and item.is_enabled() and item.element_info.element.CurrentHelpText in TEXT["compose.hint"]:return item
     def idle(self):
-        button=self.button("compose.send");return bool(button and button.is_enabled())
+        # With nothing written the chat offers to talk in the place where it offers to send.
+        button=self.button("compose.send") or self.button("word.talk");return bool(button and button.is_enabled())
     def empty(self):
         field=self.field();return field is not None and not field.iface_value.CurrentValue.strip()
     def stop(self):
@@ -83,6 +84,7 @@ class Yak:
         field=self.field();seen={f:os.path.getsize(f) for f in glob.glob(str(LOGS/"Private"/"*.jsonl"))}
         field.iface_value.SetValue(text);time.sleep(.3)
         if field.iface_value.CurrentValue!=text:return dict(status="not_sent",answer="",tools=0,seconds=0)
+        if not wait(lambda:self.button("compose.send"),5):return dict(status="not_sent",answer="",tools=0,seconds=0)
         began=time.time();self.button("compose.send").iface_invoke.Invoke();out=dict(status="timeout",answer="",tools=0)
         rest=None # A task that ended with an error leaves no last answer. Yak is ready again then, so nothing is left to wait for.
         while time.time()-began<limit and not stopping.is_set():
