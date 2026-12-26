@@ -196,7 +196,7 @@ sealed partial class Calibration {
         Func<Data,string> key=delegate(Data r){return Value(r,"model")+"|"+Value(r,"engine");};var best=shown.FirstOrDefault(r=>Yes(r,"ok"));Data chosen=null;
         if(best!=null){
             if(!shown.Any(r=>key(r)==winner && Yes(r,"ok")))winner=key(best);chosen=shown.First(r=>key(r)==winner);var tied=shown.Where(r=>r!=best && Yes(r,"ok") && Number(r,"points")==Number(best,"points")).ToList();
-            Put(Notice("good",String.Format(L("say.best_score"),Value(best,"points")),Short(Value(best,"model"))+" "+String.Format(L("say.with"),Engine(Value(best,"engine")))+(tied.Count==0?"":". "+String.Format(L("say.tied"),String.Join(", ",tied.Select(r=>Short(Value(r,"model"))+" "+String.Format(L("say.with"),Engine(Value(r,"engine")))))))));
+            Put(Notice(2*Number(best,"right")<Number(best,"tests")?"warn":"good",String.Format(L("say.best_score"),Value(best,"points")),Short(Value(best,"model"))+" "+String.Format(L("say.with"),Engine(Value(best,"engine")))+(tied.Count==0?"":". "+String.Format(L("say.tied"),String.Join(", ",tied.Select(r=>Short(Value(r,"model"))+" "+String.Format(L("say.with"),Engine(Value(r,"engine")))))))));
             var view=Sheet(ContestHeads(),ContestShares,shown.Select(r=>new Line {Cells=ContestCells(r),Tag=r}),delegate(Line l){if(Yes((Data)l.Tag,"ok"))winner=key((Data)l.Tag);});view.SelectedIndex=shown.IndexOf(chosen);Put(Boxed(view));
             var lost=shown.Where(r=>Texts(r,"ignored").Count>0).Select(r=>Short(Value(r,"model"))+", "+Engine(Value(r,"engine"))+": "+String.Join(", ",Texts(r,"ignored").Select(k=>L("proof.key_"+k)))).ToList();if(lost.Count>0)Put(Notice("warn",L("say.ignored"),String.Join("\n",lost)));
             if(shown.Any(r=>Yes(r,"ok") && !Yes(r,"sees")))Put(Notice("info",L("say.sight_matters"),L("say.text_only_help")));
@@ -332,7 +332,7 @@ sealed partial class Calibration {
         });
     }
     void ManualFailed(){
-        Top(L("page.manual_failed"),With());var why=Value(failed,"wrong");Put(Notice("bad",Why(why),L("say.previous_kept")+(why=="no_room"?" "+L("say.less_context"):"")));
+        Top(L("page.manual_failed"),With());var why=Value(failed,"wrong");var says=Why(why);Put(Notice("bad",Char.ToUpper(says[0])+says.Substring(1),L("say.previous_kept")+(why=="no_room"?" "+L("say.less_context"):"")));
         if(draft!=null && draft["context"].Trim()!=""){var last=Value(Part(Way(Own),"layout"),"context");Put(Group(new[]{Entry(L("manual.context"),String.Format(L("say.requested"),draft["context"])+(last==""?"":" · "+String.Format(L("say.last_good"),last)),"",B(L("btn.edit_value"),delegate {Turn("manual.cpu");FocusOn("TextBox|Manual_context");}))}));}
         else Put(Buttons(B(L("btn.edit_value"),delegate {Turn("manual.cpu");})));
         Put(Buttons(B(L("btn.activity"),delegate {Go("activity");})));Left(B(L("btn.cancel"),delegate {draft=null;Turn("engines");}));Right(B(L("btn.retry_auto"),delegate {if(draft==null)draft=new Dictionary<string,string>();foreach(var k in draft.Keys.ToList())draft[k]="";if(draft.Count==0){Turn("manual.cpu");return;}draft["temperature"]=Value(Part(Own,"settings"),"temperature");MeasureDraft();},"Primary"));

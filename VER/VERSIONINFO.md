@@ -3632,4 +3632,13 @@ Files: Shell.cs, Wizard.cs.
 - A page is drawn anew when a small change or a background reading has ended. Before, "One moment" stayed until another page was opened.
 - At the start the model list decides whether the model in use runs on this computer. Before, a local model could be shown as an online one.
 Next action: repeat the checks of stopping, leaving, profile and refused values.
+Physical verification on alpha.418: see the results under Alpha.419.
+
+## Alpha.419 Caution for a weak winner
+
+Files: Wizard.cs.
+- A best score with fewer than half of the answers right is shown as a caution. The reason why settings were not saved begins with a capital letter.
+Results of alpha.418 in the real window: stopping a search kept the old settings; a person who opened another page stayed there; a profile was saved, turned off, kept after Cancel and deleted; a wrong and an impossible manual value were refused; a comparison of the smallest model ended with its table; a window 600 wide and all main pages in Russian were readable; the click test passed 10 of 10; the examination opened, found and closed its practice windows.
+Not run: a full skills test and a full improvement, because they work with a model on the screen.
+Next action: wait for the owner's view of the studio, then the same picture package for the windows of Yak.
 Physical verification pending.
