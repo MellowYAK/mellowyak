@@ -3514,4 +3514,11 @@ Physical verification on alpha.401: see the results under Alpha.402.
 - Every engine opens the same model file, so a model takes room only once.
 - The stored way of a model names its engine. The measurements, the search for better settings and Yak's own work all use it.
 - An added engine can be removed again on the same page. Models stay.
+Physical verification on alpha.402: see the results under Alpha.403.
+
+## Alpha.403 Run added engines on the graphics cards
+
+- KoboldCpp and LM Studio now use the graphics cards. Before, Yak asked these engines for the list of cards, got no answer and let them run on the processor alone.
+- The reading speed of KoboldCpp is measured from what it really read, without the part it had kept.
+- Checks with Qwen3 0.6B: one step takes 3.7 s with the newest llama.cpp, 3.4 s with KoboldCpp, 3.2 s with LM Studio, and 1.4 s with the tuned llama.cpp.
 Physical verification pending.

@@ -178,11 +178,12 @@ class Kobold(engine.Server):
         return out,found[1]
     def up(self):return bool(engine.web(f"http://127.0.0.1:{self.port}/v1/models",timeout=3).get("data"))
     def chat(self,messages,most=160,limit=120,**more):
-        out=spoken(self.port,"kobold",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
+        began=time.monotonic();out=spoken(self.port,"kobold",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
         try:
             # It gives a strict form in one piece, so its own record says how quick it was.
-            row=engine.web(f"http://127.0.0.1:{self.port}/api/extra/perf",timeout=5);read,wrote=row.get("last_input_count") or 0,row.get("last_token_count") or 0
-            if row.get("last_eval_time"):out["timings"].update(prompt_per_second=(read or out["timings"]["prompt_n"])/max(.001,row.get("last_process_time") or 0),predicted_per_second=wrote/row["last_eval_time"])
+            row=engine.web(f"http://127.0.0.1:{self.port}/api/extra/perf",timeout=5);speed,wrote=row.get("last_process_speed") or 0,row.get("last_eval_time") or 0
+            # It counts what it kept as read too. The time that passed says how much was really read.
+            if speed and wrote:out["timings"].update(prompt_n=max(1,min(out["timings"]["prompt_n"],round(speed*max(0,time.monotonic()-began-wrote)))),prompt_per_second=speed,predicted_per_second=(row.get("last_token_count") or 0)/wrote)
         except (OSError,ValueError):pass
         return out
 class LmStudio:

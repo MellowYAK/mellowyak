@@ -56,7 +56,8 @@ def program(kind=""):
         _program[kind]=best or (exe,surroundings(exe.parent,None),[]);return _program[kind]
     return program("llama")
 def cards_free(kind=""):
-    found=program(kind);return listed(found[0],found[1]) if found and found[2] else []
+    found=program("llama" if kind=="llama" else "") # Only llama.cpp can list the cards.
+    return listed(found[0],found[1]) if found and found[2] else []
 def fingerprint():
     """A layout belongs to these cards. With other cards it is not used."""
     found=program();return "|".join(f"{c['id']}:{c['name']}:{c['total']}" for c in found[2]) if found else ""
