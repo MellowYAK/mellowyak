@@ -2527,4 +2527,12 @@ Physical verification on alpha.409: see the results under Alpha.410.
 ## Alpha.410 Check boxes work through assistive technology
 
 - Every check box of Yak and of the studio now reacts in the same way to a mouse, a key, a screen reader and Yak itself (new file Tick.cs). Before, a box that was marked through assistive technology showed the mark, but the choice was not kept. Found in the contest: with one model and two engines marked it started with all of them.
+Physical verification on alpha.410: see the results under Alpha.411.
+
+## Alpha.411 Fewer and clearer controls in the studio
+
+- The simple view of the studio no longer shows a single tab without a choice.
+- The speed step is shorter: every engine has one clear button, rarely needed actions are behind "More", and the additional checks open on request. The check of the settings in use is shown in this step only.
+- The costs load by themselves when the period changes. Stop buttons and profile buttons are shown only while they can do something.
+- Small controls on the page of presses have names, a forgotten pop-up closes with its page, and the columns of the tables are wide enough for times and model names.
 Physical verification pending.

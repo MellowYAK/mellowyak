@@ -1955,7 +1955,9 @@ layout.start|Start setting|Начальная настройка
 layout.fast|The quickest that was found|Самый быстрый из найденных
 layout.own|Your own numbers|Ваши собственные числа
 layout.use|Use this|Использовать
-layout.forget|Remove|Удалить
+layout.forget|Forget these settings|Забыть эти настройки
+layout.row_more|More|Ещё
+wizard.extra|More checks: long texts, sight, processor and cards|Другие проверки: длинные тексты, зрение, процессор и карты
 layout.why_no_room|did not start, there is not enough room|не запустилась, не хватает места
 layout.why_slow|stopped, much slower than the best|остановлено, намного медленнее лучшего
 layout.why_failed|did not answer|не ответила
