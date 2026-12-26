@@ -270,7 +270,7 @@ sealed partial class Yak {
         }
         title("rate.about");
         foreach(string scope in new[]{"task","last","chat"}){
-            var choice=new RadioButton {Tag=scope,GroupName="rate"+turn,IsChecked=scope=="task",Content=new TextBlock {Text=L("rate.scope."+scope),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
+            var choice=new Pick {Tag=scope,GroupName="rate"+turn,IsChecked=scope=="task",Content=new TextBlock {Text=L("rate.scope."+scope),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
             System.Windows.Automation.AutomationProperties.SetName(choice,L("rate.scope."+scope));scopes.Add(choice);form.Children.Add(choice);
         }
         title("rate.words");

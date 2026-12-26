@@ -327,7 +327,7 @@ sealed partial class Yak : Window {
         var win=new Window {Title=L("app.name")+" — "+L("ui.settings"),Owner=this,Width=760,Height=Math.Min(700,SystemParameters.WorkArea.Height-24),MinWidth=680,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13,Topmost=true,Content=settingsBody};
         settingsLayout.Height=win.Height-100;
         win.SizeChanged+=delegate {settingsLayout.Height=Math.Max(380,win.ActualHeight-100);};
-        settingsWindow=win;EasyToHit(win.Resources);
+        settingsWindow=win;EasyToHit(win.Resources);Names.From(settings);
         settings.Visibility=Visibility.Visible;
         win.PreviewMouseDown+=delegate {MarkActive();};
         win.PreviewKeyDown+=delegate {MarkActive();};
@@ -742,6 +742,8 @@ sealed partial class Yak : Window {
         SizeToContent=SizeToContent.WidthAndHeight; FontFamily=new FontFamily("Segoe UI"); FontSize=14;
         Atlas("motion.png",4,0); Atlas("mascot.png",2,16); SettingsAtlas(); DesktopYakAtlas();
         voice.SelectedValuePath="Id";
+        // Without this a screen reader reads the name of a class for every recognizer.
+        var known=new Style(typeof(ComboBoxItem),Application.Current==null?null:Application.Current.TryFindResource(typeof(ComboBoxItem)) as Style);known.Setters.Add(new Setter(System.Windows.Automation.AutomationProperties.NameProperty,new System.Windows.Data.Binding("Description")));voice.ItemContainerStyle=known;
         try { voice.ItemsSource=SpeechRecognitionEngine.InstalledRecognizers(); voice.SelectedIndex=0; } catch(Exception) {}
         try {
             var prefs=File.ReadAllLines(Path.Combine(home,"preferences.txt"));

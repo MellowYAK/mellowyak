@@ -3665,4 +3665,12 @@ Physical verification on alpha.421: see the results under Alpha.422.
 Files: worker.py, runtime_yak.py.
 - The plain words before a question now also come when Yak starts a known task at once, without a step of the model.
 Next action: finish the picture package for the windows of Yak.
+Physical verification on alpha.422: see the results under Alpha.423.
+
+## Alpha.423 Choices and names for assistive programs
+
+Files: Tick.cs, Interaction.cs, Chat.cs, Companion.cs.
+- "When Yak asks you first" is now kept when a screen reader or voice control chooses it. Before, the mark moved and the old choice stayed in force.
+- Lists, sliders and fields in the settings carry the name of the text before them. Speech recognizers are read by their real names.
+Next action: finish the picture package for the windows of Yak.
 Physical verification pending.
