@@ -277,15 +277,24 @@ sealed partial class Yak {
 
     // ---- after the task: the answer first, everything else only when it is asked for ----
     public sealed class UsageTimes {public double total {get;set;} public double think {get;set;} public double look {get;set;} public double act {get;set;} public double gap {get;set;}}
-    public sealed class UsageRow {public int calls {get;set;} public int local {get;set;} public long input {get;set;} public long output {get;set;} public double cost {get;set;} public int missing {get;set;} public int tokens_missing {get;set;} public UsageTimes timing {get;set;}}
+    public sealed class UsageRow {public int calls {get;set;} public int local {get;set;} public long input {get;set;} public long output {get;set;} public double cost {get;set;} public int missing {get;set;} public int tokens_missing {get;set;} public UsageTimes timing {get;set;} public UsageMade[] made {get;set;}}
+    public sealed class UsageMade {public string kind {get;set;} public string model {get;set;} public int calls {get;set;} public int local {get;set;} public double cost {get;set;} public int missing {get;set;}}
     static string Number(long n){return n.ToString("N0",CultureInfo.InvariantCulture);}
     static string Money(double cost){return "$"+cost.ToString(cost<.001?"0.000000":cost<1?"0.0000":"0.00",CultureInfo.InvariantCulture);}
     static string Price(UsageRow row){return row.calls>0 && row.local==row.calls?L("costs.free"):row.missing>=row.calls-row.local?L("costs.unknown"):row.missing>0?String.Format(L("costs.at_least"),Money(row.cost)):Money(row.cost);}
+    /// <summary>What each thing cost: the conversation by itself, then every model that made pictures, drawings or videos.</summary>
+    static void PriceParts(Panel facts,UsageRow row){
+        if(row.made==null || row.made.Length==0)return;
+        var talk=new UsageRow {calls=row.calls-row.made.Sum(m=>m.calls),local=row.local-row.made.Sum(m=>m.local),cost=Math.Max(0,row.cost-row.made.Sum(m=>m.cost)),missing=row.missing-row.made.Sum(m=>m.missing)};
+        if(talk.calls>0)facts.Children.Add(Fact("costs.part_talk",Price(talk)));
+        foreach(var one in row.made){string kind="costs.made_"+one.kind;facts.Children.Add(FactText(String.Format(L(labels.ContainsKey(kind)?kind:"costs.made_image"),one.calls)+" · "+one.model,Price(new UsageRow {calls=one.calls,local=one.local,cost=one.cost,missing=one.missing})));}
+    }
     string DetailsFile {get{return Path.Combine(home,"answer-details.txt");}}
-    static UIElement Fact(string key,string value){
+    static UIElement Fact(string key,string value){return FactText(L(key),value);}
+    static UIElement FactText(string name,string value){
         var row=new DockPanel {Margin=new Thickness(0,3,0,3)};
         var right=new TextBlock {Text=value,FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Ink(InkMain),FlowDirection=FlowDirection.LeftToRight,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12,0,0,0)};DockPanel.SetDock(right,Dock.Right);row.Children.Add(right);
-        row.Children.Add(Words(L(key),14,InkSoft));return row;
+        row.Children.Add(Words(name,14,InkSoft));return row;
     }
     /// <summary>Puts the last text of a task in its place and folds the steps and the numbers behind two buttons.</summary>
     void Conclude(string text,Mood mood){
@@ -325,9 +334,9 @@ sealed partial class Yak {
         if(used!=null && used.calls>0){
             bool here=used.local==used.calls;string label=here?(used.tokens_missing>=used.calls?L("costs.unknown_tokens"):String.Format(L("costs.tokens"),Number(used.input+used.output))):Price(used);label+=" · "+Seconds(took);
             var facts=new StackPanel();numbers.Child=facts;
-            facts.Children.Add(Fact("costs.model",model.Text));facts.Children.Add(Fact("costs.calls",Number(used.calls)));
+            facts.Children.Add(Fact("costs.model",model.Text));facts.Children.Add(Fact("costs.calls",Number(used.calls-(used.made==null?0:used.made.Sum(m=>m.calls)))));
             facts.Children.Add(Fact("costs.input",used.tokens_missing>=used.calls?L("costs.unknown_tokens"):Number(used.input)));facts.Children.Add(Fact("costs.output",used.tokens_missing>=used.calls?L("costs.unknown_tokens"):Number(used.output)));
-            if(!here)facts.Children.Add(Fact("costs.price",Price(used)));
+            if(!here){PriceParts(facts,used);facts.Children.Add(Fact(used.made!=null && used.made.Length>0?"costs.price_all":"costs.price",Price(used)));}
             facts.Children.Add(Fact("costs.time",Seconds(took)));
             if(used.timing!=null && used.timing.total>0){facts.Children.Add(Fact("costs.think",Seconds(used.timing.think)));facts.Children.Add(Fact("costs.act",Seconds(used.timing.act+used.timing.look)));}
             var all=Press(facts,"costs.open",Role.Quiet,ShowUsage);all.HorizontalAlignment=HorizontalAlignment.Left;all.Margin=new Thickness(-8,2,0,0);
@@ -365,6 +374,9 @@ sealed partial class Yak {
                 var values=new[]{L(names[i]),Number(row.calls),Number(row.input),Number(row.output),row.calls==0?L("costs.none"):Price(row)};for(int c=0;c<values.Length;c++)cell(i+1,c,values[c],c==0 || c==4);
             }
             costsBody.Children.Add(numbers);
+            if(book.month!=null && book.month.made!=null && book.month.made.Length>0){
+                var head=Words(L("costs.parts_month"),15,InkMain,true);head.Margin=new Thickness(0,18,0,6);costsBody.Children.Add(head);PriceParts(costsBody,book.month);
+            }
             if(book.all!=null && book.all.missing>0)costsBody.Children.Add(Notice("",L("costs.some_missing"),Amber,AmberPale));
             var note=Words(L("costs.note"),14,InkSoft);note.Margin=new Thickness(0,12,0,8);costsBody.Children.Add(note);
         }catch(Exception){costsBody.Children.Clear();costsBody.Children.Add(Words(L("costs.failed"),15,Red));}

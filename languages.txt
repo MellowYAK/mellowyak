@@ -2845,3 +2845,17 @@ configs.no_model|Choose a model first. Its configurations are shown here.|Сна
 character.drawn_by|What draws Yak|Что рисует Yak
 character.draw_gpu|Graphics card (GPU)|Видеокарта (GPU)
 character.draw_cpu|Processor (CPU), leaves the card to the model|Процессор (CPU), карта остаётся модели
+character.closet|What Yak has|Что есть у Yak
+character.closet_help|Choose a thing and Yak puts it on. Ask Yak in the chat to draw something new, and it appears here.|Выберите вещь, и Yak её наденет. Попросите Yak в чате нарисовать что-нибудь новое, и оно появится здесь.
+character.on_now|On now|Сейчас надето
+character.own|Drawn by Yak|Нарисовал Yak
+character.empty_sign|–|–
+costs.part_talk|Conversation|Разговор
+costs.made_image|Pictures: {0}|Картинки: {0}
+costs.made_drawing|Drawings: {0}|Рисунки: {0}
+costs.made_video|Videos: {0}|Видео: {0}
+costs.price_all|Cost together|Всего
+costs.parts_month|What this month cost|На что ушли деньги в этом месяце
+costs.part_image|Making pictures|Создание картинок
+costs.part_drawing|Making drawings|Создание рисунков
+costs.part_video|Making videos|Создание видео

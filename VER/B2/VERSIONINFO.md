@@ -2777,4 +2777,10 @@ Physical verification on alpha.439: see the results under Alpha.440.
 ## Alpha.440 Yak's own tool in every way of working
 
 Yak can also move, dress and draw for himself when he works directly with the desktop. That way of working has its own short list of tools, and this one was missing in it.
+Physical verification on alpha.440: see the results under Alpha.441.
+
+## Alpha.441 An inventory of pictures and the cost of drawings
+
+Settings, Yak on the screen: everything Yak has is shown as pictures, with what he wears now and what he drew for himself. A thing is put on by choosing it. The lists of names are gone.
+The cost of an answer now includes pictures, drawings and videos. The details show the conversation and each picture model apart, and the costs page shows the same for the month. Before, only the conversation was counted.
 Physical verification pending.

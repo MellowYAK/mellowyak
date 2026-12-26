@@ -27,7 +27,7 @@ sealed partial class Yak {
     static readonly string[] WearPlaces={"head","neck","face","hand"};
     string characterId="yak",outfitId="";readonly Dictionary<string,string> wearing=new Dictionary<string,string>();
     Puppet puppet;long greetUntil=-1;
-    readonly ComboBox characterBox=new ComboBox {MinHeight=40},outfitBox=new ComboBox {MinHeight=40},actBox=new ComboBox {MinHeight=40};readonly ComboBox[] wearBoxes=WearPlaces.Select(p=>new ComboBox {MinHeight=40}).ToArray();readonly StackPanel moving=new StackPanel(),wearPanel=new StackPanel(),outfitPanel=new StackPanel();
+    readonly ComboBox characterBox=new ComboBox {MinHeight=40},actBox=new ComboBox {MinHeight=40};readonly StackPanel moving=new StackPanel(),wearPanel=new StackPanel(),outfitPanel=new StackPanel();
     readonly TextBlock characterNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,4)};
     readonly StackPanel dressing=new StackPanel();
     readonly List<Tuple<Image,ImageSource,Mood>> portraits=new List<Tuple<Image,ImageSource,Mood>>();
@@ -326,8 +326,49 @@ sealed partial class Yak {
     static void Fill(ComboBox box,Dictionary<string,string> all,string chosen){box.Items.Clear();foreach(var one in all){var item=new ComboBoxItem {Content=one.Value,Tag=one.Key};box.Items.Add(item);if(one.Key==chosen)box.SelectedItem=item;}if(box.SelectedItem==null)box.SelectedIndex=0;}
     static string Picked(ComboBox box){var item=box.SelectedItem as ComboBoxItem;return item==null?"":(string)item.Tag;}
     void FillCharacters(){
-        fillingCharacters=true;Fill(characterBox,Known(),characterId);Fill(outfitBox,Outfits(),outfitId);int things=0;for(int i=0;i<wearBoxes.Length;i++){string on;wearing.TryGetValue(WearPlaces[i],out on);var choice=Wardrobe(WearPlaces[i]);things+=choice.Count-1;Fill(wearBoxes[i],choice,on??"");}fillingCharacters=false;
-        moving.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;dressing.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;outfitPanel.Visibility=outfitBox.Items.Count>1?Visibility.Visible:Visibility.Collapsed;wearPanel.Visibility=things>0?Visibility.Visible:Visibility.Collapsed;
+        fillingCharacters=true;Fill(characterBox,Known(),characterId);fillingCharacters=false;
+        moving.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;dressing.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;ShowCloset();
+    }
+    // ---- everything Yak has, shown as pictures: what came with him and what he drew for himself ----
+    readonly StackPanel closet=new StackPanel();static readonly Dictionary<string,ImageSource> thumbs=new Dictionary<string,ImageSource>();
+    /// <summary>The thing alone, without the empty space around it. Kept, because the same pictures are shown again after every change.</summary>
+    static ImageSource Thumb(string file){
+        string key=file+"|"+File.GetLastWriteTimeUtc(file).Ticks;ImageSource known;if(thumbs.TryGetValue(key,out known))return known;
+        var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=500;image.UriSource=new Uri(file);image.EndInit();
+        var flat=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);int w=flat.PixelWidth,h=flat.PixelHeight,left=w,top=h,right=-1,bottom=-1;var dots=new byte[w*h*4];flat.CopyPixels(dots,w*4,0);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(dots[(y*w+x)*4+3]>25){if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;}
+        BitmapSource cut=right<left?(BitmapSource)flat:new CroppedBitmap(flat,new Int32Rect(left,top,right-left+1,bottom-top+1));cut.Freeze();return thumbs[key]=cut;
+    }
+    bool DrawnByYak(string part,string id){string own=IoPath.Combine(home,"wardrobe",characterId,part,id);return id.Length>0 && (File.Exists(own+".png") || Directory.Exists(own));}
+    void ShowCloset(){
+        closet.Children.Clear();if(puppet==null || !closet.IsVisible)return;
+        Shelf("character.outfit",Outfits(),outfitId,"outfits",id=>{
+            string at=id.Length==0?"":Closets().Select(c=>IoPath.Combine(c,"outfits",id)).FirstOrDefault(Directory.Exists)??"",key="outfit|"+characterId+"|"+at+(at.Length==0?"":"|"+Directory.GetLastWriteTimeUtc(at).Ticks);
+            ImageSource known;if(!thumbs.TryGetValue(key,out known)){var still=new Puppet(FolderOf(characterId),at,new Dictionary<string,string>(),Thing).Still(Acts["mood_rest"],180);still.Freeze();thumbs[key]=known=still;}return known;
+        },id=>{outfitId=id;});
+        var names=new[]{"character.on_head","character.on_neck","character.on_face","character.in_hand"};
+        for(int i=0;i<WearPlaces.Length;i++){
+            string place=WearPlaces[i],on;wearing.TryGetValue(place,out on);var all=Wardrobe(place);if(all.Count<2)continue;
+            Shelf(names[i],all,on??"","wear\\"+place,id=>id.Length==0?null:Thumb(Closets().Select(c=>IoPath.Combine(c,"wear",place,id+".png")).Last(File.Exists)),id=>{wearing[place]=id;});
+        }
+    }
+    void Shelf(string title,Dictionary<string,string> things,string worn,string part,Func<string,ImageSource> picture,Action<string> wear){
+        var name=new TextBlock {Text=L(title),FontWeight=FontWeights.SemiBold,Margin=new Thickness(4,12,4,6)};closet.Children.Add(name);
+        var row=new WrapPanel();closet.Children.Add(row);
+        foreach(var one in things){
+            string id=one.Key;bool on=id==worn,own=DrawnByYak(part,id);ImageSource seen=null;try{seen=picture(id);}catch(Exception){}
+            var inside=new StackPanel();
+            if(seen!=null){var show=Portrait(seen,76);show.MaxWidth=96;inside.Children.Add(show);}
+            else inside.Children.Add(new TextBlock {Text=L("character.empty_sign"),FontSize=30,Height=76,Padding=new Thickness(0,16,0,0),TextAlignment=TextAlignment.Center,Foreground=Ink("Soft")});
+            inside.Children.Add(new TextBlock {Text=one.Value,FontSize=14,Margin=new Thickness(0,8,0,0),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,TextAlignment=TextAlignment.Center});
+            string state=string.Join(" · ",new[]{on?L("character.on_now"):"",own?L("character.own"):""}.Where(t=>t.Length>0));
+            inside.Children.Add(new TextBlock {Text=state,FontSize=12,Margin=new Thickness(0,2,0,0),TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,Foreground=Ink("Soft")});
+            var tile=Dress(new ShownButton {Content=inside,Width=124,MinHeight=150,Margin=new Thickness(4,0,6,10)},Role.Soft);tile.Padding=new Thickness(8,10,8,8);tile.VerticalContentAlignment=VerticalAlignment.Top;
+            tile.Background=Ink(on?"Chosen":"Page");tile.BorderBrush=Ink(on?"Accent":"Line");tile.BorderThickness=new Thickness(on?2:1);tile.ToolTip=one.Value;
+            System.Windows.Automation.AutomationProperties.SetName(tile,L(title)+": "+one.Value+(state.Length>0?", "+state:""));System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"closet."+part+"."+id);
+            tile.Click+=delegate {wear(id);WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+1800;var again=closet.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="closet."+part+"."+id);if(again!=null)again.Focus();};
+            row.Children.Add(tile);
+        }
     }
     // ---- who draws the character: the graphics card or the processor ----
     string DrawingPath {get{return IoPath.Combine(home,"drawing.txt");}}
@@ -339,10 +380,10 @@ sealed partial class Yak {
     StackPanel CharacterSettings(){
         var all=new StackPanel();
         Action<Panel,string,ComboBox> line=(where,key,box)=>{where.Children.Add(new TextBlock {Text=L(key),Foreground=Ink("Soft"),Margin=new Thickness(4,6,4,2)});System.Windows.Automation.AutomationProperties.SetName(box,L(key));System.Windows.Automation.AutomationProperties.SetAutomationId(box,key);box.Margin=new Thickness(4,0,4,4);box.MaxWidth=360;box.HorizontalAlignment=HorizontalAlignment.Left;box.MinWidth=280;where.Children.Add(box);};
-        line(all,"character.who",characterBox);line(outfitPanel,"character.outfit",outfitBox);line(wearPanel,"character.on_head",wearBoxes[0]);line(wearPanel,"character.on_neck",wearBoxes[1]);line(wearPanel,"character.on_face",wearBoxes[2]);line(wearPanel,"character.in_hand",wearBoxes[3]);dressing.Children.Add(outfitPanel);dressing.Children.Add(wearPanel);all.Children.Add(dressing);
+        line(all,"character.who",characterBox);
+        var heading=new TextBlock {Text=L("character.closet"),FontSize=18,FontWeight=FontWeights.SemiBold,Margin=new Thickness(4,14,4,2)};var told=new TextBlock {Text=L("character.closet_help"),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(4,0,4,0)};
+        dressing.Children.Add(heading);dressing.Children.Add(told);dressing.Children.Add(closet);all.Children.Add(dressing);closet.IsVisibleChanged+=delegate {if(closet.IsVisible)ShowCloset();};
         characterBox.SelectionChanged+=delegate {if(fillingCharacters)return;characterId=Picked(characterBox);outfitId="";WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+2200;Draw();};
-        outfitBox.SelectionChanged+=delegate {if(fillingCharacters)return;outfitId=Picked(outfitBox);WearCharacter(true);};
-        for(int i=0;i<wearBoxes.Length;i++){int at=i;wearBoxes[at].SelectionChanged+=delegate {if(fillingCharacters)return;wearing[WearPlaces[at]]=Picked(wearBoxes[at]);WearCharacter(true);};}
         actBox.Items.Clear();foreach(var one in Acts)if(!one.Key.StartsWith("mood_"))actBox.Items.Add(new ComboBoxItem {Content=L("move."+one.Key),Tag=one.Key});
         line(moving,"character.act",actBox);actBox.SelectionChanged+=delegate {if(actBox.SelectedItem!=null)Perform(Picked(actBox));};all.Children.Add(moving);
         var drawer=new ComboBox();drawer.Items.Add(new ComboBoxItem {Content=L("character.draw_gpu"),Tag="gpu"});drawer.Items.Add(new ComboBoxItem {Content=L("character.draw_cpu"),Tag="cpu"});drawer.SelectedIndex=DrawsOnProcessor()?1:0;line(all,"character.drawn_by",drawer);

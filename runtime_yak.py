@@ -3754,6 +3754,8 @@ def session_context(req):
     except (OSError,sqlite3.Error,ValueError):
         return []
 
+MADE_PHASES=("image","drawing","video")
+
 def usage_summary(conv=None,turn=None,since=0):
     from contextlib import closing
     path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"usage-metrics.sqlite3"
@@ -3773,8 +3775,8 @@ def usage_summary(conv=None,turn=None,since=0):
         if kind!="usage":continue
         try:item=json.loads(raw)
         except (TypeError,ValueError):continue
-        key=(str(item.get("provider","unknown")),str(item.get("phase","unknown")))
-        group=groups.setdefault(key,dict(provider=key[0],phase=key[1],calls=0,input_tokens=0,output_tokens=0,cost_usd=0.0,input_missing=0,output_missing=0,cost_missing=0))
+        key=(str(item.get("provider","unknown")),str(item.get("phase","unknown")))+((str(item.get("model") or ""),) if item.get("phase") in MADE_PHASES else ())
+        group=groups.setdefault(key,dict(provider=key[0],phase=key[1],model=key[2] if len(key)>2 else "",calls=0,input_tokens=0,output_tokens=0,cost_usd=0.0,input_missing=0,output_missing=0,cost_missing=0))
         group["calls"]+=1
         for source,missing in (("input_tokens","input_missing"),("output_tokens","output_missing"),("cost_usd","cost_missing")):
             value=item.get(source)
@@ -3785,7 +3787,8 @@ def usage_summary(conv=None,turn=None,since=0):
 def usage_numbers(**which):
     """Plain numbers for the window. missing counts the online requests whose price was not reported; local counts the requests that cost nothing because the model runs here."""
     groups=usage_summary(**which).get("groups") or [];total=lambda key,rows=groups:sum(g[key] for g in rows)
-    return dict(calls=total("calls"),local=total("calls",[g for g in groups if g["provider"]=="local"]),input=total("input_tokens"),output=total("output_tokens"),cost=round(total("cost_usd"),6),missing=total("cost_missing"),tokens_missing=total("input_missing"))
+    return dict(calls=total("calls"),local=total("calls",[g for g in groups if g["provider"]=="local"]),input=total("input_tokens"),output=total("output_tokens"),cost=round(total("cost_usd"),6),missing=total("cost_missing"),tokens_missing=total("input_missing"),
+                made=[dict(kind=g["phase"],model=g["model"],calls=g["calls"],local=g["calls"] if g["provider"]=="local" else 0,cost=round(g["cost_usd"],6),missing=g["cost_missing"]) for g in groups if g["phase"] in MADE_PHASES])
 
 def usage_ranges(conv):
     import datetime
@@ -19453,7 +19456,18 @@ def media_request(req,url,payload=None):
 
 def media_json(req,url,payload=None):
     with media_request(req,url,payload) as response:
-        return json.loads(response.read(96*1024*1024))
+        result=json.loads(response.read(96*1024*1024))
+    if payload is not None and not url.endswith("/videos"):
+        media_usage(payload["model"],"image" if url.endswith("/images") or "image" in payload.get("modalities",()) else "drawing",result)
+    return result
+
+def media_usage(model,phase,result):
+    """Pictures, drawings and videos cost money too, so each one is kept beside the calls of the conversation, with its own name."""
+    used=result.get("usage") if isinstance(result,dict) else None
+    used=used if isinstance(used,dict) else {}
+    number=lambda *names:next((used[n] for n in names if type(used.get(n)) in (int,float)),None)
+    diagnostic("usage",provider=3,model=model,phase=phase,input_tokens=number("prompt_tokens","input_tokens"),
+               output_tokens=number("completion_tokens","output_tokens"),cost_usd=number("cost"))
 
 def save_picture(encoded):
     import io
@@ -19564,6 +19578,7 @@ def router_generate(req,kind,emit):
             emit("mediaProgress",tr("gen.poll",str(job.get("id",""))))
             time.sleep(10)
             job=media_json(req,link)
+        media_usage(payload["model"],"video",job)
         links=job["unsigned_urls"]
         if not links:raise ValueError("Empty video")
         for url in links:
