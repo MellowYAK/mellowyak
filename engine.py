@@ -274,6 +274,15 @@ def forget(model,name):
     row["profiles"].pop(name)
     if row["chosen"]==name:row["chosen"]="";release()
     write(PROFILES,rows);return True
+def without(kind,there):
+    """An engine was removed. Every model that worked with it goes on with the quickest stored way of an engine that is there, or with Ollama."""
+    rows=read(PROFILES);engine_of=lambda one:(one.get("layout") or {}).get("engine","");speed=lambda one:(one.get("result") or {}).get("step") or 9999
+    for row in rows.values():
+        kept=row.get("profiles") or {}
+        if engine_of(kept.get(row.get("chosen") or "") or {})!=kind:continue
+        rest=[(speed(one),name) for name,one in kept.items() if engine_of(one)!=kind and (not engine_of(one) or engine_of(one) in there)]
+        row["chosen"]=min(rest)[1] if rest else ""
+    write(PROFILES,rows)
 
 # ---- daily work ----
 def alive(now):

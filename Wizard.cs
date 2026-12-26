@@ -252,7 +252,9 @@ sealed partial class Calibration {
             var own=mine.FirstOrDefault(m=>Value(m,"name")==model);var kept=Part(own,"layout");var all=Part(kept,"profiles") ?? new Dictionary<string,object>();if(own==null)return;
             var box=new StackPanel();box.Children.Add(Words(L("layout.engine"),17,"#173B40",true));box.Children.Add(Words(L("layout.engine_help"),15,"#2F444C"));string now=Value(kept,"chosen");
             Action<string> with=delegate(string way){string wrong="";work("models.py","--engine \""+model+"\" --name "+way,delegate(Dictionary<string,object> r){if(Value(r,"event")=="engine_end")wrong=Value(r,"saved")=="True"?"":Value(r,"wrong");},delegate {if(wrong==""){work("models.py","--prove \""+model+"\"",delegate {},delegate {refresh();note=L("layout.engine_set");});return;}refresh();note=L("layout.why_"+wrong);});};
-            foreach(var name in all.Keys.Concat(new[]{""})){
+            // A stored way of an engine that was removed waits until the engine is back.
+            Func<string,bool> present=delegate(string k){return k=="" || motors.Any(m=>Value(m,"name")==k && Value(m,"installed")=="True");};Func<string,string> runs=delegate(string k){return Value(Part(Part(all,k),"layout"),"engine");};
+            foreach(var name in all.Keys.Where(k=>present(runs(k))).Concat(new[]{""})){
                 string n=name;var one=n==""?null:Part(all,n);var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var side=Row();DockPanel.SetDock(side,Dock.Right);string kind=Value(Part(one,"layout"),"engine");string says=n==""?L("layout.ollama"):motor(kind)+(n==kind?"":" · "+L(n=="own"?"layout.own":n=="start"?"layout.start":"layout.fast"));
                 if(n!=now){var b=soft(side,"layout.use",delegate {if(n=="")with("ollama");else work("models.py","--choose \""+model+"\" --name "+n,delegate {},refresh);});System.Windows.Automation.AutomationProperties.SetName(b,L("layout.use")+" "+says);}
                 // What is needed rarely waits behind one button, so that every row has one clear choice.
@@ -268,7 +270,7 @@ sealed partial class Calibration {
                 line.Children.Add(side);var text=new StackPanel();text.Children.Add(Words((n==now?"✓  ":"")+says+(n==now?" · "+L("layout.now"):""),15,n==now?"#0B7A3B":"#173B40",true));text.Children.Add(Words(one==null?L("layout.ollama_help"):place(Part(one,"layout"),null)+" · "+pace(Part(one,"result")),14,"#2F444C"));line.Children.Add(text);box.Children.Add(line);
             }
             // The engines without a stored way for this model: to try, or to add first.
-            var used=new HashSet<string>(all.Keys.Select(k=>Value(Part(Part(all,k),"layout"),"engine")));
+            var used=new HashSet<string>(all.Keys.Select(runs).Where(present));
             foreach(var name in new[]{""}.Concat(motors.Select(m=>Value(m,"name"))).Where(k=>!used.Contains(k))){
                 string kind=name;var m=motors.FirstOrDefault(x=>Value(x,"name")==kind);bool there=m==null || Value(m,"installed")=="True";var line=new DockPanel {Margin=new Thickness(0,4,0,4)};var side=Row();DockPanel.SetDock(side,Dock.Right);
                 var b=soft(side,there?"layout.use":"layout.engine_get",delegate {

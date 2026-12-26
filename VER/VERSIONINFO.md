@@ -3589,4 +3589,10 @@ Physical verification on alpha.412: see the results under Alpha.413.
 
 - Yak opens again by itself after another model was chosen in the studio. Before, it closed to read the new model and stayed closed, which left people who work only through Yak without it.
 - The check of chosen areas is part of the page "Check and tune", and the list of all checks is part of "Results and costs". The advanced view has two pages fewer.
+Physical verification on alpha.413: see the results under Alpha.414.
+
+## Alpha.414 Removed engines can come back
+
+- After an engine was removed, it can be downloaded again from the same list, and no row offers an engine that is not there.
+- A model that worked with a removed engine goes on with the quickest stored way of another engine instead of failing first.
 Physical verification pending.

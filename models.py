@@ -574,7 +574,10 @@ def main():
             if a.engine_offer:return say(event="engine_offer",ok=True,**{k:v for k,v in engines.offer(name).items() if k!="files"})
             row=engines.install(name,say,stopping.is_set);return say(event="engine_got",ok=True,name=name,version=row["version"])
         except (engines.Refused,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:return say(event="engine_offer" if a.engine_offer else "engine_got",ok=False,name=name,why=str(exc) if isinstance(exc,engines.Refused) else "failed")
-    if a.engine_remove:engine.release();return say(event="engine_removed",ok=engines.remove(a.engine_remove))
+    if a.engine_remove:
+        engine.release();gone=engines.remove(a.engine_remove)
+        if gone:engine.without(a.engine_remove,engines.found())
+        return say(event="engine_removed",ok=gone)
     if not engine.awake():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
     if a.speed or a.see or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
