@@ -16,7 +16,10 @@ def partly(about,layout):
 def mark(layout):return json.dumps({k:v for k,v in layout.items() if k!="plain"},sort_keys=True)
 def neighbours(about,layout,cards,cpu):
     """Every single small change of this layout that makes sense for this model and these cards."""
-    out=[];put=lambda name,**change:out.append((name,change))
+    out=[];kind=layout.get("engine","")
+    if kind=="lmstudio":return out # It decides by itself how the cards share the work.
+    def put(name,**change):
+        if not (kind=="kobold" and set(change)&{"guess","way","keep"}):out.append((name,change))
     at=min(range(len(BATCHES)),key=lambda i:abs(BATCHES[i]-layout.get("batch",512)))
     for i in (at+1,at-1,at+2):
         if 0<=i<len(BATCHES):put("batch",batch=BATCHES[i])
@@ -136,7 +139,7 @@ def tips(model,about,cards,cpu,stop=lambda:False):
     return fits,pages
 
 # ---- profiles for other people ----
-LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"way":str,"talk":str}
+LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"way":str,"talk":str,"engine":str}
 def tidy(layout):
     """Only known names with the right kind of value. A card is written as its place in the list, because its name in the engine differs from computer to computer."""
     out={}

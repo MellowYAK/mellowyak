@@ -1865,8 +1865,28 @@ layout.tried|What was tried, the quickest first|Что было испробов
 layout.engine|The engine that runs this model|Движок, который запускает эту модель
 layout.engine_help|Both work on this computer without the internet. You can change it at any time.|Оба работают на этом компьютере без интернета. Выбор можно изменить в любое время.
 layout.engine_set|Done. Yak uses this engine now.|Готово. Теперь Yak использует этот движок.
-layout.llama|llama.cpp|llama.cpp
-layout.llama_help|Works directly on the graphics cards and the processor, with the most settings to tune. Yak first measures one start setting.|Работает напрямую с видеокартами и процессором, больше всего настроек. Сначала Yak измерит одну начальную настройку.
+layout.engine_base|llama.cpp (came with Ollama)|llama.cpp (вместе с Ollama)
+layout.engine_llama|llama.cpp, the newest|llama.cpp, самая новая
+layout.engine_kobold|KoboldCpp|KoboldCpp
+layout.engine_lmstudio|LM Studio|LM Studio
+layout.about_base|Works directly on the graphics cards and the processor, with the most settings to tune.|Работает напрямую с видеокартами и процессором, больше всего настроек.
+layout.about_llama|The same engine straight from its makers, often quicker with new models.|Тот же движок прямо от авторов, с новыми моделями часто быстрее.
+layout.about_kobold|Built on llama.cpp, works directly on the cards too, with nearly the same settings.|Основан на llama.cpp, тоже работает напрямую с картами, настройки почти те же.
+layout.about_lmstudio|A well-known program for local models. It divides the work between the cards by itself.|Известная программа для локальных моделей. Сама распределяет работу между картами.
+layout.engine_get|Download|Скачать
+layout.engine_size|About {0} MB.|Около {0} МБ.
+layout.engine_ask|Download {0}?\n\nSize: {1} MB\nFrom: {2}\nLicence: {3}\nPlace: {4} ({5} GB free)\n\nBy continuing you accept the licence of its maker.|Скачать {0}?\n\nРазмер: {1} МБ\nОткуда: {2}\nЛицензия: {3}\nКуда: {4} (свободно {5} ГБ)\n\nПродолжая, вы принимаете лицензию автора.
+layout.engine_no_offer|The page of the maker did not answer. Try again later.|Страница автора не ответила. Попробуйте позже.
+layout.engine_unpack|Unpacking the engine…|Распаковываю движок…
+layout.engine_got|The engine is ready. Press "Use this" to run the model with it.|Движок готов. Нажмите «Использовать», чтобы запускать модель на нём.
+layout.engine_bad_failed|The engine could not be added. Nothing was changed.|Движок не удалось добавить. Ничего не изменено.
+layout.engine_bad_stopped|Stopped. Nothing was changed.|Остановлено. Ничего не изменено.
+layout.engine_bad_checksum|The downloaded file was damaged, so it was thrown away.|Скачанный файл повреждён и удалён.
+layout.engine_bad_no_room|There is not enough free space on the drive.|На диске недостаточно места.
+layout.engine_bad_start|The engine does not start on this computer.|Движок не запускается на этом компьютере.
+layout.engine_bad_nothing|There is no version for this computer now.|Сейчас нет версии для этого компьютера.
+layout.engine_drop|Remove|Удалить
+layout.engine_drop_ask|Remove {0} from this computer? Your models stay.|Удалить {0} с этого компьютера? Ваши модели останутся.
 layout.ollama|Ollama|Ollama
 layout.ollama_help|Decides most things by itself. Fewer settings.|Почти всё решает сам. Меньше настроек.
 layout.start|Start setting|Начальная настройка

@@ -3505,4 +3505,13 @@ A model without a stored division for llama.cpp gets a first one that is measure
 More settings by hand: processor threads while reading, quick attention, division of every layer, two strengths of packing, four ways of guessing ahead, priority in Windows, holding the model in memory, and how often it remembers its place.
 The search tries the new processor settings too when the processor does a part of the work.
 Checks on alpha.400: the 30B model without sight chose an entry of a long list for the first time, in 109 s, after Yak told it what the list accepts.
+Physical verification on alpha.401: see the results under Alpha.402.
+
+## Alpha.402 Add and choose inference engines from the interface
+
+- The Speed page lists every engine that can run the chosen model: the llama.cpp that came with Ollama, the newest llama.cpp, KoboldCpp, LM Studio and Ollama itself.
+- An engine that is not on the computer has a Download button. Yak first shows its version, size, source, licence and place, downloads only after a yes, checks the file and tries the engine before it is offered.
+- Every engine opens the same model file, so a model takes room only once.
+- The stored way of a model names its engine. The measurements, the search for better settings and Yak's own work all use it.
+- An added engine can be removed again on the same page. Models stay.
 Physical verification pending.

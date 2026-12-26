@@ -1,16 +1,16 @@
 # User-facing text must use translation keys only, including English. Edit language resources first.
 """Runs one model of this computer with full control over where it lies: which card, how it is divided between cards, what stays in ordinary memory.
 
-The engine is the one that came with Ollama, and it opens the files that Ollama downloaded. Nothing is installed, copied or changed.
+The usual engine is the llama.cpp that came with Ollama, and it opens the files that Ollama downloaded. Other engines that a person added are in engines.py; a layout names the one it belongs to.
 A layout that proved good is stored in engine-profiles.json. Yak then starts the model with it, and goes back to Ollama when that fails.
 engine.py --serve MODEL        holds the model for Yak and ends by itself when it is not used"""
 import json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
 from pathlib import Path
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
 OLLAMA="http://127.0.0.1:11434"
-PROFILES=HOME/"engine-profiles.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
+PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
 IDLE_SECONDS=900;QUIET=0x08000000
-_program=None
+_program={}
 
 def web(url,body=None,timeout=20):
     data=None if body is None else json.dumps(body).encode()
@@ -33,10 +33,14 @@ def listed(exe,env):
     try:text=subprocess.run([str(exe),"--list-devices"],capture_output=True,text=True,errors="replace",timeout=40,env=env,stdin=subprocess.DEVNULL,creationflags=QUIET);text=text.stdout+text.stderr
     except (OSError,subprocess.SubprocessError):return []
     return [dict(id=a,name=b.strip(),total=int(c),free=int(d)) for a,b,c,d in re.findall(r"^\s+(\w+\d+): (.+) \((\d+) MiB, (\d+) MiB free\)",text,re.M)]
-def program():
-    """The engine, what it needs around it, and the cards that it can use."""
-    global _program
-    if _program:return _program
+def program(kind=""):
+    """The engine, what it needs around it, and the cards that it can use. Without a kind it is the one that came with Ollama, or a newer llama.cpp when there is no Ollama."""
+    if kind in _program:return _program[kind]
+    if kind:
+        exe=Path((read(ENGINES).get(kind) or {}).get("program") or "-")
+        if not exe.is_file():return None
+        env=surroundings(exe.parent,None);env["PATH"]=os.pathsep.join([str(exe.parent),env.get("PATH","")])
+        cards=listed(exe,env) if kind=="llama" else (program() or (0,0,[]))[2];_program[kind]=(exe,env,cards);return _program[kind]
     import psutil
     folders=[Path(os.environ["LOCALAPPDATA"])/"Programs"/"Ollama"]
     for p in psutil.process_iter(["name","exe"]):
@@ -49,10 +53,10 @@ def program():
             env=surroundings(exe.parent,extra);cards=listed(exe,env)
             if cards and (best is None or len(cards)>len(best[2])):best=(exe,env,cards)
             if best and "cuda" in extra.name:break # Another way to the same cards is never faster on them.
-        _program=best or (exe,surroundings(exe.parent,None),[]);return _program
-    return None
-def cards_free():
-    found=program();return listed(found[0],found[1]) if found and found[2] else []
+        _program[kind]=best or (exe,surroundings(exe.parent,None),[]);return _program[kind]
+    return program("llama")
+def cards_free(kind=""):
+    found=program(kind);return listed(found[0],found[1]) if found and found[2] else []
 def fingerprint():
     """A layout belongs to these cards. With other cards it is not used."""
     found=program();return "|".join(f"{c['id']}:{c['name']}:{c['total']}" for c in found[2]) if found else ""
@@ -138,18 +142,27 @@ def arguments(about,layout,port):
 
 def free_port():
     with socket.socket() as s:s.bind(("127.0.0.1",0));return s.getsockname()[1]
+def start(about,layout,limit=300,stop=lambda:False,record=False):
+    """The model in the engine that its layout names."""
+    if layout.get("engine","") in ("","llama"):return Server(about,layout,limit,stop,record)
+    import engines
+    return engines.SERVERS[layout["engine"]](about,layout,limit,stop,record)
 class Server:
     """One running model. It ends together with the program that started it."""
-    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
-        found=program()
+    def command(self,record):
+        found=program(self.layout.get("engine",""))
         if not found:raise RuntimeError("no engine")
-        self.port=free_port();self.about=about;self.layout=layout;self.log=HOME/"Logs"/"Private"/"LocalAI"/"engine.log";self.log.parent.mkdir(parents=True,exist_ok=True);began=time.monotonic()
-        with open(self.log,"wb") as out:self.process=subprocess.Popen([str(found[0]),*arguments(about,layout,self.port),*(["-lv","4"] if record else [])],env=found[1],cwd=str(found[0].parent),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=QUIET)
+        return [str(found[0]),*arguments(self.about,self.layout,self.port),*(["-lv","4"] if record else [])],found[1]
+    def up(self):return web(f"http://127.0.0.1:{self.port}/health",timeout=3).get("status")=="ok"
+    def alive(self):return self.process.poll() is None
+    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
+        self.port=free_port();self.about=about;self.layout=layout;command,env=self.command(record);self.log=HOME/"Logs"/"Private"/"LocalAI"/"engine.log";self.log.parent.mkdir(parents=True,exist_ok=True);began=time.monotonic()
+        with open(self.log,"wb") as out:self.process=subprocess.Popen(command,env=env,cwd=str(Path(command[0]).parent),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=QUIET)
         try:
             self.together();self.ready=False
             while time.monotonic()-began<limit and self.process.poll() is None and not stop():
                 try:
-                    if web(f"http://127.0.0.1:{self.port}/health",timeout=3).get("status")=="ok":self.ready=True;break
+                    if self.up():self.ready=True;break
                 except (OSError,ValueError):pass
                 time.sleep(.2)
         except BaseException:self.close();raise
@@ -196,7 +209,7 @@ def forget(model,name):
 
 # ---- daily work ----
 def alive(now):
-    try:return bool(now.get("port")) and web(f"http://127.0.0.1:{now['port']}/health",timeout=3).get("status")=="ok"
+    try:return bool(now.get("port")) and (web(f"http://127.0.0.1:{now['port']}/health",timeout=3).get("status")=="ok" if now.get("kind","") in ("","llama") else bool(web(f"http://127.0.0.1:{now['port']}/v1/models",timeout=3).get("data")))
     except (OSError,ValueError):return False
 def release():
     """The holder sees that its note is gone, ends the model and frees the cards."""
@@ -230,11 +243,11 @@ def serve(model):
     if not about:raise SystemExit(4)
     try:web(OLLAMA+"/api/generate",dict(model=model,keep_alive=0)) # The same model does not have to lie on the cards twice.
     except (OSError,ValueError):pass
-    server=Server(about,one["layout"])
+    server=start(about,one["layout"])
     if not server.ready:raise SystemExit(5)
-    me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,holder=me))
+    me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,kind=one["layout"].get("engine",""),holder=me))
     try:
-        while server.process.poll() is None and read(NOW).get("holder")==me:
+        while server.alive() and read(NOW).get("holder")==me:
             try:quiet=time.time()-USED.stat().st_mtime
             except OSError:quiet=0
             if quiet>IDLE_SECONDS:break
@@ -242,6 +255,13 @@ def serve(model):
     finally:
         server.close()
         if read(NOW).get("holder")==me:NOW.unlink(missing_ok=True)
+        if one["layout"].get("engine")=="lmstudio":import engines;engines.rest()
+def shape(model,body):
+    """The same request in the form that the engine of this model understands."""
+    kind=((chosen(model) or {}).get("layout") or {}).get("engine","")
+    if kind in ("","llama"):return body
+    import engines
+    return engines.shape(kind,body)
 def messages_for(rows):
     """Ollama takes pictures beside the text, the engine takes them inside it."""
     return [dict(role=m["role"],content=[dict(type="text",text=m["content"])]+[dict(type="image_url",image_url=dict(url="data:image/jpeg;base64,"+x)) for x in m["images"]]) if m.get("images") else {k:v for k,v in m.items() if k!="images"} for m in rows]

@@ -4886,6 +4886,7 @@ def chat(req,messages,threads=None):
     port=engine_port(model)
     if port:
         data=dict(model=model,messages=__import__("engine").messages_for(messages),temperature=opts["temperature"],max_tokens=opts["num_predict"],response_format={"type":"json_object"},chat_template_kwargs=dict(enable_thinking=thinking["think"]))
+        data=__import__("engine").shape(model,data)
         try:return local_chat_response(port,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
         except __import__("urllib.error").error.HTTPError as exc:
             if exc.code!=400:raise

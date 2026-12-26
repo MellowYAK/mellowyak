@@ -14,7 +14,7 @@ One JSON line for each event on stdout. "stop" on stdin ends it. Nothing is dele
 import argparse,json,re,sqlite3,statistics,subprocess,sys,threading,time,urllib.error,urllib.request
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import engine,exam,studio,tuner
+import engine,engines,exam,studio,tuner
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 SERVER="http://127.0.0.1:11434"
 # What a request of Yak really needs: its rules, the screen and the last steps.
@@ -212,7 +212,7 @@ def lay(about,layout,best=None,short=False):
     server=None;ready=fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
-        server=engine.Server(about,ready,240,stopping.is_set,record=True)
+        server=engine.start(about,ready,240,stopping.is_set,record=True)
         if not server.ready:return None if stopping.is_set() else dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
         out=workload(server,bool(about["eyes"]) and not short,best,short)
         if out is not None:out.update(places=server.places(),load=server.seconds)
@@ -220,8 +220,17 @@ def lay(about,layout,best=None,short=False):
     except (OSError,ValueError,KeyError,RuntimeError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
     finally:
         if server:server.close()
-def layouts(about,cards,context):
+def layouts(about,cards,context,kind=""):
     """What is worth trying on these cards. Each card alone comes first, because two unequal cards are often slower than the better one."""
+    if kind:
+        plan=layouts(about,cards,context)
+        if kind=="lmstudio":
+            # It chooses the cards itself. Only the share that stays in ordinary memory can be given.
+            part=min((l["layers"] for _,l in plan if "layers" in l),default=0);plan=[(n,l) for n,l in plan if n in ("several_cards","one_card")][-1:] or [("with_memory",dict(context=context,cards=[c["id"] for c in cards],layers=part)) if part else ("memory_only",dict(context=context,cards=[]))]
+            for _,l in plan:
+                if l.get("cards"):l["cards"]=[c["id"] for c in cards]
+                l.pop("split",None);l.pop("batch",None)
+        return [(n,dict(l,engine=kind)) for n,l in plan]
     need=about["mb"]*1.04+about["eyes_mb"]+900+context*.03;base=dict(context=context,batch=512);out=[]
     for c in sorted(cards,key=lambda c:-c["free"]):
         if need<=c["free"]:out.append(("one_card",dict(base,cards=[c["id"]])))
@@ -278,7 +287,7 @@ def fastest(model,minutes,rounds=1,web=False):
     """Round one tries every way to divide the model. Each further round changes the best one a little and joins changes that were good. The best two are measured once more, and the better one is stored only when it beats the usual way."""
     about=engine.facts(model);found=engine.program()
     if not about or not found:return speed(model,minutes)
-    rounds=max(1,min(20,rounds));until=time.time()+minutes*60*rounds;engine.release();before=engine.chosen(model);tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);cpu=processor()
+    rounds=max(1,min(20,rounds));until=time.time()+minutes*60*rounds;engine.release();before=engine.chosen(model);kind=before["layout"].get("engine","") if before else "";tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);cpu=processor()
     say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"],rounds=rounds)
     options=dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0)));first=None;usual=None
     def by_ollama(options):
@@ -298,7 +307,7 @@ def fastest(model,minutes,rounds=1,web=False):
         if row is None:break
         say(event="speed_other_result",value=size,step=row["step"],ok=row["ok"])
         if row["ok"] and row["right"]>=first["right"] and row["step"]<(usual or first)["step"]*.96:usual=dict(row,options=dict(options,num_batch=size))
-    cards=engine.cards_free();best=None;number=0;total=0;looked=0;ideas=[]
+    cards=engine.cards_free(kind);best=None;number=0;total=0;looked=0;ideas=[]
     def attempt(name,layout,source=""):
         nonlocal best,number
         number+=1;say(event="speed_try",setting=name,value=layout,number=number,all=max(total,number));result=lay(about,layout,best)
@@ -308,11 +317,11 @@ def fastest(model,minutes,rounds=1,web=False):
         if good:best=row
         return True
     more=lambda:not stopping.is_set() and time.time()<until
-    plan=([("before",before["layout"],"")] if before else [])+[(n,l,"") for n,l in layouts(about,cards,context)]
+    plan=([("before",before["layout"],"")] if before else [])+[(n,l,"") for n,l in layouts(about,cards,context,kind)]
     # What somebody else measured for this model comes early, in the terms of these cards.
     for row in engine.read(tuner.SHARED).get(model,[])[:6]:
         layout=tuner.here(row["layout"],cards)
-        if layout:plan.append(("shared",dict(layout,context=max(context,layout.get("context",0))),"shared"))
+        if layout and layout.get("engine","")==kind:plan.append(("shared",dict(layout,context=max(context,layout.get("context",0))),"shared"))
     total=len(plan)+6*rounds
     for name,layout,source in plan:
         if tuner.mark(layout) in {tuner.mark(r["layout"]) for r in tried}:continue
@@ -342,7 +351,7 @@ def fastest(model,minutes,rounds=1,web=False):
         if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
             # The way in use stays, but what is shown about it is what was measured now.
             engine.store(model,engine.profiles(model)["chosen"],before["layout"],dict(again,usual=first["step"],source=(before.get("result") or {}).get("source","")))
-        if saved:engine.store(model,"fast",fitted(about,kept) or kept,dict(again,usual=first["step"],source=again["source"]));way="engine"
+        if saved:engine.store(model,kind or "fast",fitted(about,kept) or kept,dict(again,usual=first["step"],source=again["source"]));way="engine"
     if not saved and usual and not stopping.is_set():
         again=by_ollama(usual["options"])
         if again and again["ok"] and again["right"]>=first["right"] and again["step"]<first["step"]*.95:keep(model,usual["options"]);engine.choose(model,"");saved=True;way="ollama";kept={}
@@ -401,7 +410,7 @@ def see(model):
     try:held=any(m.get("name")==model for m in ask("/api/ps").get("models",[]))
     except (OSError,ValueError):held=True
     try:
-        port=one and engine.release();server=engine.Server(about,one["layout"],240,stopping.is_set) if one else None
+        port=one and engine.release();server=engine.start(about,one["layout"],240,stopping.is_set) if one else None
         talk=server if server and server.ready else Ollama(model,dict(stored(model),num_ctx=max(8192,stored(model).get("num_ctx",0))))
         for name,question,image,right in tests:
             if stopping.is_set():break
@@ -419,13 +428,13 @@ def see(model):
 
 def own_layout(model,values):
     """A layout that a person typed. It is measured before it is stored, so that a model which does not start never becomes the one in use."""
-    about=engine.facts(model);found=engine.program();wrong=""
+    about=engine.facts(model);kind=((engine.chosen(model) or {}).get("layout") or {}).get("engine","");found=engine.program(kind);wrong=""
     if not about or not found:return say(event="layout_end",model=model,saved=False,wrong="engine")
     typed={}
     for part in values.split(","):
         key,_,value=part.partition("=")
         if value.strip():typed[key.strip()]=value.strip()
-    layout=dict(context=NEEDED_CONTEXT,batch=512,cards=[c["id"] for c in found[2]][:1])
+    layout=dict(context=NEEDED_CONTEXT,batch=512,cards=[c["id"] for c in found[2]][:1],**(dict(engine=kind) if kind else {}))
     try:
         if "shares" in typed:
             wrong="shares";shares=[float(x) for x in typed["shares"].split("/")]
@@ -450,17 +459,19 @@ def own_layout(model,values):
     say(event="layout_end",model=model,saved=saved,wrong="" if saved else "stopped" if result is None else result["why"],after=result,**engine.profiles(model))
 
 def run_with(model,way):
-    """The person decides which engine runs the model. llama.cpp needs to know how to divide it, so a first division is measured when none is stored for these cards."""
+    """The person decides which engine runs the model: ollama, base for the llama.cpp that came with it, or one that was added. A first division is measured when none is stored for these cards."""
+    kind="" if way=="base" else way
+    if way!="ollama" and kind and kind not in engines.KNOWN:raise SystemExit("not an engine")
     if way=="ollama":
         engine.choose(model,"");return say(event="engine_end",model=model,saved=not engine.chosen(model),wrong="",**engine.profiles(model))
-    about=engine.facts(model);found=engine.program();result=None
+    about=engine.facts(model);found=engine.program(kind);result=None
     if not about or not found:return say(event="engine_end",model=model,saved=False,wrong="engine")
-    ready={n:p for n,p in (engine.profiles(model).get("profiles") or {}).items() if p.get("cards")==engine.fingerprint()}
+    ready={n:p for n,p in (engine.profiles(model).get("profiles") or {}).items() if p.get("cards")==engine.fingerprint() and p["layout"].get("engine","")==kind}
     if ready:saved=engine.choose(model,min(ready,key=lambda n:(ready[n].get("result") or {}).get("step") or 9999))
     else:
-        engine.release();unload(model);context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);layout=layouts(about,engine.cards_free(),context)[0][1]
+        engine.release();unload(model);context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);layout=layouts(about,engine.cards_free(kind),context,kind)[0][1]
         say(event="speed_try",number=1,all=1,setting="start",value=layout);result=lay(about,layout);saved=bool(result and result["ok"])
-        if saved:engine.store(model,"start",fitted(about,layout) or layout,result)
+        if saved:engine.store(model,kind or "start",fitted(about,layout) or layout,result)
     say(event="engine_end",model=model,saved=saved,wrong="" if saved else "stopped" if ready or result is None else result["why"],after=result,**engine.profiles(model))
 
 BY_HAND=dict(num_ctx=(4096,262144),num_gpu=(0,200),num_batch=(32,4096),num_thread=(1,256),temperature=(0,1))
@@ -516,7 +527,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove")];ap.add_argument("--rounds",type=int,default=1);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -524,6 +535,13 @@ def main():
     threading.Thread(target=listen,daemon=True).start()
     if a.search is not None:return search(a.search)
     if a.use_cloud:return say(event="used",model=a.use_cloud,before=studio.switch(a.use_cloud,"3")[11])
+    if a.engine_offer or a.engine_get:
+        name=a.engine_offer or a.engine_get
+        try:
+            if a.engine_offer:return say(event="engine_offer",ok=True,**{k:v for k,v in engines.offer(name).items() if k!="files"})
+            row=engines.install(name,say,stopping.is_set);return say(event="engine_got",ok=True,name=name,version=row["version"])
+        except (engines.Refused,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:return say(event="engine_offer" if a.engine_offer else "engine_got",ok=False,name=name,why=str(exc) if isinstance(exc,engines.Refused) else "failed")
+    if a.engine_remove:engine.release();return say(event="engine_removed",ok=engines.remove(a.engine_remove))
     if not running():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
     if a.speed or a.see or a.places or a.layout or a.engine:
@@ -552,7 +570,9 @@ def main():
     good=[r for r in rows if r["sees"] and r["fit"]=="card" and not r["weak"]];best=max(good,key=lambda r:(r["score"] or 0,r["gb"]),default=None)
     if best:best["recommended"]=True
     rows.sort(key=lambda r:(not r.get("recommended"),r["weak"],r["fit"]!="card",not r["sees"],-r["gb"]))
-    say(event="models",pc=pc,models=rows,chosen=exam.chosen_model())
+    say(event="models",pc=pc,models=rows,chosen=exam.chosen_model(),engines=[dict(name=n,installed=engines.ready(n),version=(engines.found().get(n) or {}).get("version",""),**k) for n,k in engines.KNOWN.items()])
 
 if __name__=="__main__":
-    sys.stdout.reconfigure(encoding="utf-8");sys.stdin.reconfigure(encoding="utf-8");main()
+    sys.stdout.reconfigure(encoding="utf-8");sys.stdin.reconfigure(encoding="utf-8")
+    try:main()
+    finally:engines.rest()

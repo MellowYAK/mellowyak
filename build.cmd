@@ -26,6 +26,7 @@ copy /y models.py dist\models.py >nul
 if errorlevel 1 exit /b 1
 copy /y engine.py dist\engine.py >nul
 copy /y tuner.py dist\tuner.py >nul
+copy /y engines.py dist\engines.py >nul
 if errorlevel 1 exit /b 1
 copy /y exam.py dist\exam.py >nul
 if errorlevel 1 exit /b 1
