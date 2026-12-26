@@ -2559,4 +2559,17 @@ Physical verification on alpha.414: see the results under Alpha.415.
 
 - Questions before a download show their lines one below the other. Before, the sign for a new line was visible as text.
 - A new engine goes to the folder of the engines that are already there, as long as that drive has room.
+Physical verification on alpha.415: see the results under Alpha.416.
+
+## Alpha.416 One window for the whole studio
+
+Files: Shell.cs, Results.cs, StudioTheme.xaml (new), Calibration.cs, Wizard.cs, exam.py, studio.py, usage_report.py, build.cmd, languages.txt.
+- The studio has one window with a list of places at the side: five setup steps (model, speed, skills, improve, summary) and five tools (diagnostics, practice, mouse clicks, results, activity). Every page has one heading, one main button and a way back.
+- Long work shows a strip with its name, the time and a Stop button on every page. Ctrl+Alt+End stops it too.
+- Choices, tables, notices and fields share one style with larger click areas, a visible focus ring, high contrast colours and one column in a narrow window.
+- Results have five tables with a period and a model, and details for each row. A conversation leads to its requests.
+- The examination finds its controls by their ids on the new pages.
+- Model settings, engines, scoring, spending limits and the conditions for saving are unchanged.
+Results: compiled; not yet checked in the window.
+Next action: check every page in the real window, in Russian and in a narrow window.
 Physical verification pending.

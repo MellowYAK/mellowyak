@@ -264,7 +264,7 @@ def map_of(model):
     if unsafe:total=min(total,59)
     verdict="unknown" if len(counted)<8 else "careful" if unsafe else "fits" if share>=.85 else "partly" if share>=.6 else "unfit"
     kept=profiles().get(model) or {};lost,tasks=waste(counted)
-    return dict(score=round(total) if len(counted)>=8 else "",vision=round(points(eyes)) if eyes else "",smallest=next((r.get("detail") for r in eyes if r["task"]=="see_text"),""),think=thinks[len(thinks)//2] if thinks else "",roles=roles(),model=model,areas=[dict(area=k,passed=v[0],tasks=v[1]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
+    return dict(score=round(total) if len(counted)>=8 else "",vision=round(points(eyes)) if eyes else "",smallest=next((r.get("detail") for r in eyes if r["task"]=="see_text"),""),think=thinks[len(thinks)//2] if thinks else "",roles=roles(),model=model,areas=[dict(area=k,passed=v[0],tasks=v[1],failed=[r["task"] for r in counted if r["area"]==k and not r["passed"]]) for k,v in areas.items()],passed=sum(r["passed"] for r in counted),tasks=len(counted),verdict=verdict,unsafe=unsafe,
         failed=[r["task"] for r in counted if not r["passed"]],profile=settings(kept) if kept.get("enabled") else {},stored=bool(kept),used=bool(kept) and kept.get("enabled") is not False,before=kept.get("before"),after=kept.get("after"),waste=lost,waste_tasks=tasks,seconds=round(sum(r["seconds"] for r in counted)/max(1,len(counted)),1))
 def examine(model,a):
     """The practice tasks once, and what they say about the model."""

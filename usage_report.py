@@ -2,7 +2,7 @@
 """What the models cost and how well they did, for each model, conversation and request. It only reads what Yak has stored on this computer.
 
 usage_report.py [--days N]   prints one JSON object. 0 days means everything that is stored."""
-import argparse,json,os,sqlite3,sys,time
+import argparse,hashlib,json,os,sqlite3,sys,time
 from contextlib import closing
 from pathlib import Path
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
@@ -63,8 +63,8 @@ def report(days):
     for turn,row in turns.items():
         used={m:g for m,g in row["models"].items() if g["calls"]}
         if not used:continue
-        known=results.get(turn,{});text=texts.get(turn) or known.get("title") or "";whole=known.get("duration",0)
-        talk=conversations.setdefault(row["conversation"],dict(blank(),name=titles.get(row["conversation"]) or text,requests=0,models=[],time=row["time"]))
+        known=results.get(turn,{});talk_id=hashlib.sha256(row["conversation"].encode()).hexdigest()[:12];text=texts.get(turn) or known.get("title") or "";whole=known.get("duration",0)
+        talk=conversations.setdefault(row["conversation"],dict(blank(),talk=talk_id,name=titles.get(row["conversation"]) or text,requests=0,models=[],time=row["time"]))
         talk["requests"]+=1;talk["time"]=row["time"]
         if not talk["name"]:talk["name"]=text
         for model,group in used.items():
@@ -73,7 +73,7 @@ def report(days):
             total["requests"]+=1
             if whole:total["seconds"]+=whole;total["timed"]+=1;total["model_timed"]+=min(whole,group["model_seconds"])
             if model not in talk["models"]:talk["models"].append(model)
-            prompts.append(dict(group,text=text,model=model,conversation=talk["name"],time=row["time"],seconds=whole,result=known.get("result","")))
+            prompts.append(dict(group,talk=talk_id,text=text,model=model,conversation=talk["name"],time=row["time"],seconds=whole,result=known.get("result","")))
     # Only the examination knows from the programs themselves whether a task succeeded.
     exam={}
     for row in lines(HOME/"exam-tasks.jsonl"):
@@ -98,7 +98,7 @@ def report(days):
     whole=blank()
     for m in models.values():
         for key in whole:whole[key]+=m[key]
-    return dict(total=dict(whole,requests=len({p for p,r in turns.items() if any(g["calls"] for g in r["models"].values())})),best=best,models=out,conversations=talks,prompts=prompts[:200],
+    return dict(total=dict(whole,requests=len({p for p,r in turns.items() if any(g["calls"] for g in r["models"].values())})),best=best,models=out,conversations=talks,prompts=prompts[:1000],
         phases=[dict(g,phase=k) for k,g in sorted(phases.items(),key=lambda x:-x[1]["cost"])])
 
 if __name__=="__main__":

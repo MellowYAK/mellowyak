@@ -145,7 +145,7 @@ class Places:
             if not own("clicks.title"):
                 subprocess.Popen([str(HERE/"YakCalibration.exe")],cwd=str(HERE));wait(lambda:own("clicks.title"),15);time.sleep(.6)
             self.main=element(own("clicks.title")[0])
-        self.tab("clicks.tab_practice")
+        self.tab("practice.quick")
     def find(self,kind,right):
         """A page that was just opened needs a moment until its parts can be found."""
         found=[]
@@ -156,26 +156,32 @@ class Places:
     def start_over(self):
         """What an earlier task or an earlier model left behind must not do a part of this one."""
         import win32gui
-        self.find("Button",lambda b:b.window_text()==L("practice.start_over")).iface_invoke.Invoke()
+        self.tab("practice.quick");self.part("Button","StartOver").iface_invoke.Invoke()
         for handle in self.page():win32gui.PostMessage(handle,16,0,0)
         titles={L(k) for k in ("studio.title","paint.title","game.title","pfiles.title","command.title","layers.title","maze.title","vision.title","reflex.title","document.title")}
         if not wait(lambda:not windows(lambda t:t in titles,"yakcalibration.exe") and not self.page(),6):raise Busy("a practice window stays open")
         time.sleep(.3)
     def tab(self,key):
-        # The simple view shows only the guide. Its hidden pages can still be found, but Yak has to meet them the way a person does.
-        view=self.find("Button",lambda b:b.element_info.automation_id=="AdvancedTools")
-        if view.window_text()==L("wizard.advanced"):view.iface_invoke.Invoke();time.sleep(.3)
-        item=self.find("TabItem",lambda t:t.window_text()==L(key))
+        # A page is drawn anew when it is opened, therefore its parts are looked up again each time.
+        there=lambda:[t for t in self.main.descendants(control_type="TabItem") if t.element_info.automation_id=="Tab_"+key]
+        if not there():
+            home=lambda:[b for b in self.main.descendants(control_type="Button") if b.element_info.automation_id=="Nav_"+key.split(".")[0]]
+            if not home():self.part("Button","Nav_menu").iface_invoke.Invoke()
+            if not wait(home,5):raise Busy("a part of the practice window is missing: "+key)
+            home()[0].iface_invoke.Invoke();wait(there,5)
+        item=self.part("TabItem","Tab_"+key)
         if not item.is_selected():item.iface_selection_item.Select();time.sleep(.4)
+    def part(self,kind,name):return self.find(kind,lambda x:x.element_info.automation_id==name)
     def text(self,name):return next((t.window_text() for t in self.main.descendants(control_type="Text") if t.element_info.automation_id==name),"")
     def open(self,key,title):
         if not own(title):
-            self.find("Button",lambda b:b.window_text()==L(key)).iface_invoke.Invoke()
-            wait(lambda:own(title));time.sleep(.5)
+            what=key.replace("practice.open_","");self.tab("practice.games" if what in ("game","maze","reflex","vision") else "practice.apps")
+            self.part("Button","Open_"+what).iface_invoke.Invoke();wait(lambda:own(title));self.tab("practice.quick");time.sleep(.5)
     def surprise(self,on):
-        self.tab("clicks.tab_practice") # The task may have left another page open.
-        box=self.find("CheckBox",lambda b:b.window_text()==L("practice.surprise"))
+        self.tab("practice.apps") # The task may have left another page open.
+        box=self.part("CheckBox","Surprise")
         if bool(box.get_toggle_state())!=on:box.toggle()
+        self.tab("practice.quick")
     def page(self):return windows(lambda t:L("web.title") in t,None)
     def web(self):
         if not self.page():
@@ -403,9 +409,9 @@ def change_settings(text):
     return values
 def calibrate(what):
     """Presses the real targets of the calibration window without a model, or searches for the best settings. Prints what every target noticed."""
-    P.ready();P.tab("clicks.tab_presses");began=time.time();name={"test":"clicks.test","find":"clicks.find"}[what]
-    next(b for b in P.main.descendants(control_type="Button") if b.window_text()==L(name)).iface_invoke.Invoke()
-    done=wait(lambda:[r for r in notes(began) if r[0] in ("test","best","speed","error")] and any(b.window_text()==L(name) and b.is_enabled() for b in P.main.descendants(control_type="Button")),240)
+    P.ready();P.tab("clicks.buttons");began=time.time()
+    P.part("Button",{"test":"ClickTest","find":"ClickFind"}[what]).iface_invoke.Invoke()
+    done=wait(lambda:[r for r in notes(began) if r[0] in ("test","best","speed","error")] and any(b.element_info.automation_id=="ClickFind" and b.is_enabled() for b in P.main.descendants(control_type="Button")),240)
     say(event="presses",finished=bool(done),noticed=notes(began)[-60:],settings=change_settings("show"))
 
 def evidence(task,result,rows,events):

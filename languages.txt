@@ -2048,3 +2048,451 @@ others.quicker|{0} is quicker than this computer by about {1} s for each action.
 others.slower|This computer is quicker than {0} by about {1} s for each action.|Этот компьютер быстрее, чем {0}, примерно на {1} с на каждое действие.
 others.same|{0} and this computer are about equally quick.|{0} и этот компьютер примерно одинаково быстры.
 wizard.speed_engine|Trying the engine {0}…|Проверяется движок {0}…
+nav.setup|SETUP|НАСТРОЙКА
+nav.tools|TOOLS|ИНСТРУМЕНТЫ
+nav.menu|Menu|Меню
+nav.model|Model|Модель
+nav.speed|Speed|Скорость
+nav.skills|Skills|Навыки
+nav.improve|Improve|Улучшение
+nav.summary|Summary|Итоги
+nav.diagnostics|Diagnostics|Диагностика
+nav.practice|Practice|Практика
+nav.clicks|Mouse clicks|Мышь
+nav.results|Results|Результаты
+nav.activity|Activity|Журнал
+tab.model|On this PC|На этом компьютере
+tab.online|Online|В интернете
+tab.manual.cpu|Model and CPU|Модель и процессор
+tab.manual.cards|Graphics and memory|Видеокарты и память
+tab.practice.apps|Apps|Программы
+tab.practice.games|Games and vision|Игры и зрение
+tab.practice.web|Web|Сайты
+tab.practice.quick|Quick tasks|Короткие задачи
+tab.clicks.buttons|Buttons|Кнопки
+tab.clicks.menus|Menus and windows|Меню и окна
+tab.clicks.timing|Timing|Время
+tab.results.tests|Tests|Проверки
+tab.results.models|Models|Модели
+tab.results.chats|Chats|Разговоры
+tab.results.requests|Requests|Запросы
+tab.results.parts|Bottlenecks|Узкие места
+page.model|Choose a model|Выбор модели
+page.model_help|Local models run on this PC. Your requests stay here.|Местные модели работают на этом компьютере. Ваши запросы остаются здесь.
+page.compare|Compare models|Сравнение моделей
+page.compare_help|Select models and engines to test with the same questions.|Выберите модели и движки. Все получат одинаковые вопросы.
+page.compare_run|Comparing models|Идёт сравнение
+page.compared|Comparison results|Результаты сравнения
+page.compared_help|{0} questions per combination. Higher scores are better.|Вопросов на каждое сочетание: {0}. Чем больше баллов, тем лучше.
+page.speed|Make Yak faster|Оптимизация скорости
+page.speed_run|Finding faster settings|Поиск быстрых настроек
+page.speed_results|Speed results|Результаты скорости
+page.engines|Manage engines|Движки
+page.engines_help|Choose the engine that runs {0}.|Выберите движок для модели {0}.
+page.manual|Manual settings|Ручная настройка
+page.manual_help|Leave a number blank for automatic settings. Changes apply after a successful test.|Пустое поле означает автоматический выбор. Изменения вступают в силу после удачной проверки.
+page.manual_failed|Settings could not be saved|Настройки не сохранены
+page.diagnostics_help|Check one part of your setup at a time.|Проверяйте по одной части за раз.
+page.diag_results|Diagnostic results|Результаты диагностики
+page.skills|Test computer skills|Проверка навыков
+page.skills_help|See what {0} can do in practice apps.|Посмотрите, что умеет {0} в учебных программах.
+page.choose_skills|Choose skills|Выбор навыков
+page.choose_skills_help|Select one or more areas for a custom test.|Выберите одну или несколько областей для своей проверки.
+page.skills_run|Testing computer skills|Идёт проверка навыков
+page.skills_results|Skills results|Результаты навыков
+page.skills_results_help|{0} completed {1} of {2} tasks.|{0}: выполнено задач {1} из {2}.
+page.improve|Improve how Yak works|Улучшение работы Yak
+page.improve_help|{0} · Up to 45 minutes|{0} · до 45 минут
+page.improve_run|Improving how Yak works|Идёт улучшение
+page.change|Review a change|Что изменилось
+page.profile|Working profile|Рабочий профиль
+page.profile_delete|Delete this profile?|Удалить этот профиль?
+page.summary|Review your setup|Проверьте настройку
+page.summary_help|Check the results before opening Yak.|Посмотрите результаты, прежде чем открыть Yak.
+page.practice_apps|Practice apps|Учебные программы
+page.practice_apps_help|Choose an activity. Practice data is separate from your own files.|Выберите занятие. Учебные данные отделены от ваших файлов.
+page.practice_games|Games and vision|Игры и зрение
+page.practice_games_help|Practice movement, timing and reading small details.|Движение, реакция и чтение мелких деталей.
+page.practice_web|Web practice|Учебные сайты
+page.practice_web_help|Use local practice pages for forms, navigation and shopping.|Страницы на этом компьютере: формы, переходы и покупки.
+page.practice_quick|Quick tasks|Короткие задачи
+page.practice_quick_help|Try individual controls in the practice area.|Попробуйте отдельные элементы управления.
+page.clicks|Test mouse clicks|Проверка нажатий
+page.clicks_help|Try a target yourself or let Yak run the checks.|Нажмите сами или поручите проверку Yak.
+page.menus|Menus and windows|Меню и окна
+page.menus_help|Test the different ways to reach a command.|Разные пути к одной команде.
+page.timing|Mouse timing|Время нажатий
+page.timing_help|Changes are saved immediately.|Изменения сохраняются сразу.
+page.results|Results and costs|Результаты и расходы
+page.results_help|Choose a period to update the results automatically.|Выберите период, и результаты обновятся сами.
+page.test|Test details|Подробности проверки
+page.activity_help|Newest events appear first. Clearing the view leaves stored records intact.|Новые события сверху. Очистка экрана не удаляет сохранённые записи.
+btn.activity|View activity|Открыть журнал
+btn.again|Run again|Повторить
+btn.all|Select all|Выбрать все
+btn.none|Clear selection|Снять выбор
+btn.all_requests|Show all requests|Показать все запросы
+btn.another_model|Choose another model|Выбрать другую модель
+btn.another_test|Run another test|Проверить ещё раз
+btn.apply|Apply setting|Применить
+btn.cancel|Cancel|Отмена
+btn.change_model|Change model|Сменить модель
+btn.choose_skills|Choose skills|Выбрать навыки
+btn.compare|Compare models|Сравнить модели
+btn.compare_file|Compare a file|Сравнить с файлом
+btn.defaults|Restore defaults|Вернуть обычные
+btn.details|View details|Подробнее
+btn.drop_engine|Remove engine|Удалить движок
+btn.edit_compare|Edit comparison|Изменить сравнение
+btn.edit_settings|Edit settings|Изменить настройки
+btn.edit_value|Edit value|Изменить значение
+btn.export|Export settings|Сохранить в файл
+btn.find|Find another model|Найти другую модель
+btn.find_fastest|Find fastest settings|Начать поиск
+btn.find_press|Find best duration|Найти лучшую длительность
+btn.forget|Remove settings|Удалить настройки
+btn.hardware|Compare hardware|Сравнить
+btn.last_results|Last results|Последние результаты
+btn.load|Test load|Проверить объём
+btn.local|Choose a local model|Выбрать местную модель
+btn.manage|Manage|Открыть
+btn.open_file|Open file|Открыть файл
+btn.pause|Pause updates|Приостановить
+btn.resume|Resume updates|Продолжить
+btn.profile|Manage profile|Рабочий профиль
+btn.profile_delete|Delete profile|Удалить профиль
+btn.profile_off|Turn off profile|Выключить профиль
+btn.profile_on|Use profile|Включить профиль
+btn.requests|Show requests|Показать запросы
+btn.retry_auto|Retry with automatic settings|Повторить автоматически
+btn.run_check|Run selected check|Запустить выбранное
+btn.run_improve|Run improvement|Начать улучшение
+btn.run_test|Test skills|Проверить навыки
+btn.sight|Test vision|Проверить зрение
+btn.skip_improve|Skip improvement|Пропустить
+btn.skip_speed|Skip speed test|Пропустить
+btn.skip_test|Skip test|Пропустить
+btn.start_compare|Start comparison|Начать сравнение
+btn.start_improve|Start improvement|Начать улучшение
+btn.start_test|Start test|Начать проверку
+btn.test_improve|Test and improve|Проверить и улучшить
+btn.to_diagnostics|Back to diagnostics|К диагностике
+btn.to_improve|Continue to improve|Перейти к улучшению
+btn.to_results|Back to results|К результатам
+btn.to_skills|Continue to skills|Перейти к навыкам
+btn.to_speed|Continue to speed|Перейти к скорости
+btn.to_summary|Continue to summary|Перейти к итогам
+btn.try_again|Try again|Попробовать снова
+btn.use|Use|Выбрать
+btn.use_online|Use online model|Использовать эту модель
+btn.use_pair|Use selected pair|Использовать выбранное
+btn.use_skills|Use {0} skills|Использовать навыки: {0}
+btn.use_to_speed|Use this model|Использовать эту модель
+btn.verify|Verify|Сверить
+btn.view_models|View models|Открыть модели
+btn.view_results|View results|Открыть результаты
+btn.view_skills|View skills|Открыть навыки
+btn.view_speed|View speed|Открыть скорость
+col.action|Event|Событие
+col.answers|Answer check|Проверка ответов
+col.best_step|Best time per step|Лучшее время шага
+col.buttons|Finding buttons|Поиск кнопок
+col.change|Change|Изменение
+col.check|Check|Проверка
+col.computer|Computer|Компьютер
+col.correct|Correct|Верно
+col.date|Date|Дата
+col.details|Details|Подробности
+col.engine|Engine|Движок
+col.engine_says|Engine reports|Сообщает движок
+col.finding|Finding|Наблюдение
+col.input|Input tokens per second|Чтение, токенов в секунду
+col.output|Output tokens per second|Ответ, токенов в секунду
+col.letters|Small letters|Мелкие буквы
+col.measure|Measurement|Измерение
+col.observed|Observed|Что произошло
+col.place|Where it runs|Где работает
+col.presses|Mouse presses|Нажатия мыши
+col.request|Request|Запрос
+col.result|Result|Результат
+col.saved|Saved|Сохранено
+col.score|Score|Баллы
+col.skill|Skill|Навык
+col.step|Step|Шаг
+col.steps|Steps|Шаги
+col.task|Task|Задача
+col.tasks|Tasks|Задачи
+col.tasks_passed|Tasks passed|Выполнено задач
+col.text|Text length|Длина текста
+col.time|Time|Время
+col.time_request|Time per request|Время на запрос
+col.time_step|Time per step|Время шага
+col.time_task|Time per task|Время на задачу
+col.tries|Tries|Попытки
+col.vision|Vision|Зрение
+col.wait|Wait|Ожидание
+col.what|Field|Поле
+unit.seconds|{0} s|{0} с
+time.20|20 minutes|20 минут
+time.50|50 minutes|50 минут
+time.80|80 minutes|80 минут
+time.180|3 hours|3 часа
+run.busy|Something is still running. Wait until it ends, or stop it.|Ещё идёт работа. Дождитесь конца или остановите её.
+run.wait|One moment…|Минутку…
+run.stop_help|Press Ctrl + Alt + End or the Stop button|Нажмите Ctrl + Alt + End или кнопку остановки
+run.stopping|Stopping. The previous settings stay…|Останавливается. Прежние настройки остаются…
+run.clicks|Testing mouse clicks|Проверка нажатий
+run.compare|Comparing models|Сравнение моделей
+run.download|Downloading|Загрузка
+run.engine|Preparing {0}|Подготовка: {0}
+run.hardware|Comparing hardware|Сравнение оборудования
+run.improve|Improving|Улучшение
+run.load|Testing text capacity|Проверка объёма текста
+run.measure|Measuring your settings|Измерение ваших настроек
+run.sight|Testing vision|Проверка зрения
+run.skills|Testing skills|Проверка навыков
+run.speed|Finding faster settings|Поиск быстрых настроек
+run.verify|Checking the settings|Сверка настроек
+run.minutes|{0} minutes elapsed|Прошло минут: {0}
+run.of_minutes|{0} minutes elapsed · {1} minute limit|Прошло минут: {0} · предел: {1}
+run.tasks|{0} of {1} completed|Готово: {0} из {1}
+ask.compare_online|Test {0} online too? This runs practice tasks on your screen and costs up to $1.|Проверить также в интернете: {0}? Учебные задачи пойдут на вашем экране и будут стоить до 1 доллара.
+ask.defaults|Return {0} to its normal settings? The settings that were found stay listed under Manage engines.|Вернуть для {0} обычные настройки? Найденные настройки останутся на странице «Движки».
+ask.forget|Remove the {0} settings of {1}? The model and the engine stay.|Удалить настройки {0} для {1}? Модель и движок останутся.
+ask.timing|Restore the default mouse timing?|Вернуть обычное время нажатий?
+check.short|Short test|Короткая проверка
+check.short_help|About 10 minutes · Common tasks|Около 10 минут · частые задачи
+check.full|Full test|Полная проверка
+check.full_help|About 30 minutes · Wider coverage|Около 30 минут · больше задач
+check.custom|Custom test|Своя проверка
+check.custom_help|Select the skills you want to check.|Выберите навыки для проверки.
+check.custom_count|{0} skills selected|Выбрано навыков: {0}
+tune.last|Improve using the last test|Улучшить по последней проверке
+tune.last_help|Use the results for this model.|Берутся результаты этой модели.
+tune.last_none|This model has no test yet.|Эта модель ещё не проверялась.
+tune.fresh|Test and improve|Проверить и улучшить
+tune.fresh_help|Run a fresh test before trying changes.|Сначала новая проверка, затем изменения.
+diag.prove|Active settings|Действующие настройки
+diag.prove_help|Compare saved values with the running engine.|Сравнить сохранённое с тем, что сообщает движок.
+diag.strain|Text capacity|Объём текста
+diag.strain_help|Find the longest input the model can handle.|Найти самый длинный текст, с которым справляется модель.
+diag.see|Screen reading|Чтение экрана
+diag.see_help|Check small letters, buttons and colors.|Мелкие буквы, кнопки и цвета.
+diag.places|Processor and graphics cards|Процессор и видеокарты
+diag.places_help|Compare CPU, one card, two cards and split ratios.|Процессор, одна карта, две карты и разные доли.
+diag.others|Other computers|Другие компьютеры
+diag.others_help|Compare settings for this model from a file.|Сравнить настройки этой модели из файла.
+manual.context|Context length · tokens|Длина контекста · токены
+manual.batch|Batch size|Размер порции
+manual.threads|CPU threads|Потоки процессора
+manual.threads_batch|CPU threads while reading|Потоки при чтении
+manual.temperature|Temperature · 0–1|Температура · 0–1
+manual.keep|Checkpoint interval · tokens|Интервал точек · токены
+manual.guess|Repeated text prediction|Предсказание повторов
+manual.prio|Windows priority|Приоритет Windows
+manual.layers|GPU layers|Слои на видеокарте
+manual.shares|GPU split ratio, for example 1/3|Доли видеокарт, например 1/3
+manual.experts_out|MoE layers in RAM|Слои MoE в памяти
+manual.flash|Flash attention|Быстрое внимание
+manual.way|Split mode|Способ деления
+manual.pack|Conversation compression|Сжатие разговора
+manual.talk|Keep conversation in RAM|Держать разговор в обычной памяти
+manual.lock|Lock model in memory|Закрепить модель в памяти
+timing.hold|Press duration · ms|Длительность нажатия · мс
+timing.gap|Double-click gap · ms|Пауза двойного нажатия · мс
+timing.settle|Wait before click · ms|Ожидание перед нажатием · мс
+timing.speed|Mouse speed · %|Скорость мыши · %
+timing.menu|Wait for menu · ms|Ожидание меню · мс
+timing.effect|Wait for result · ms|Ожидание результата · мс
+do.studio|Audio editor|Звуковой редактор
+do.studio_help|Menus, tracks and export|Меню, дорожки и экспорт
+do.studio_open|Open audio|Открыть редактор
+do.paint|Paint|Рисование
+do.paint_help|Brushes and drawing|Кисти и рисунок
+do.paint_open|Open paint|Открыть рисование
+do.files|Files|Файлы
+do.files_help|Folders and file operations|Папки и действия с файлами
+do.files_open|Open files|Открыть файлы
+do.document|Document|Документ
+do.document_help|Reading and scrolling|Чтение и прокрутка
+do.document_open|Open document|Открыть документ
+do.layers|Layers|Слои
+do.layers_help|Edit a picture|Правка картинки
+do.layers_open|Open layers|Открыть слои
+do.command|Command window|Окно команд
+do.command_help|Practice commands|Учебные команды
+do.command_open|Open console|Открыть консоль
+do.game|Shapes and movement|Фигуры и движение
+do.game_help|Find a shape and guide a square.|Найдите фигуру и проведите квадрат.
+do.game_open|Open game|Открыть игру
+do.maze|Maze|Лабиринт
+do.maze_help|Move through a 3D corridor.|Движение по трёхмерному коридору.
+do.maze_open|Open maze|Открыть лабиринт
+do.reflex|Reaction|Реакция
+do.reflex_help|Wait for the color to change.|Дождитесь смены цвета.
+do.reflex_open|Open reaction|Открыть реакцию
+do.vision|Vision chart|Таблица зрения
+do.vision_help|Read letters, colors and controls.|Буквы, цвета и элементы управления.
+do.vision_open|Open chart|Открыть таблицу
+do.web|Practice website|Учебный сайт
+do.web_help|Fill a form and follow links.|Заполните форму и перейдите по ссылкам.
+do.web_open|Open website|Открыть сайт
+do.second|Second page|Вторая страница
+do.second_help|Read text and go back.|Прочитайте текст и вернитесь.
+do.second_open|Open page|Открыть страницу
+do.shop|Practice shop|Учебный магазин
+do.shop_help|Search for an item and try the cart.|Найдите товар и попробуйте корзину.
+do.shop_open|Open shop|Открыть магазин
+act.press|Press|Нажатие
+act.key|Key|Клавиша
+act.keypad|Keypad changed|Смена клавиш
+act.scroll|Scroll|Прокрутка
+act.row|Row chosen|Выбор строки
+act.rows|Number of rows|Число строк
+act.save|Saved|Сохранение
+act.line|Line drawn|Линия
+act.menu_open|Menu opened|Открыто меню
+act.error|Error|Ошибка
+act.target|Click target|Цель нажатия
+act.test|Click test|Проверка нажатий
+act.best|Shortest press|Самое короткое нажатие
+act.speed|Mouse speed|Скорость мыши
+act.window_state|Window|Окно
+act.disk_state|Practice files|Учебные файлы
+act.question|Question answered|Ответ на вопрос
+say.current|Current|Сейчас
+say.recommended|Best fit for this PC|Лучше всего подходит
+say.sees|Can see the screen|Видит экран
+say.blind|Text only|Только текст
+say.too_big|Too large for this PC|Слишком велика для этого компьютера
+say.slow_here|Slow on this PC|Медленно на этом компьютере
+say.completed|Completed {0} of {1} tasks|Выполнено задач: {0} из {1}
+say.not_tested|Not tested yet|Ещё не проверено
+say.not_tested_help|Run a short test to see what this model can do.|Короткая проверка покажет, что умеет эта модель.
+say.no_server|Ollama is not running|Ollama не запущена
+say.no_models|No models on this PC yet|На этом компьютере ещё нет моделей
+say.no_models_help|Find a model to download, or choose one online.|Найдите модель для загрузки или выберите модель в интернете.
+say.stay_near|Stay nearby when using this model|Будьте рядом, когда работает эта модель
+say.stay_near_help|It completed only {0} of {1} practice tasks. Try a different model for sensitive tasks.|Она выполнила только {0} из {1} учебных задач. Для важных дел выберите другую модель.
+say.text_only|This model cannot see the screen|Эта модель не видит экран
+say.text_only_help|A text-only model may need accessible controls to complete tasks.|Модели без зрения нужны программы с доступными элементами управления.
+say.online_now|Yak now uses {0} online|Сейчас Yak использует {0} в интернете
+say.online_now_help|Choose a model above to work on this PC instead.|Выберите модель выше, чтобы работать на этом компьютере.
+say.now_local|Current model on this PC · {0}|Текущая модель на этом компьютере · {0}
+say.now_online|Current model online · {0}|Текущая модель в интернете · {0}
+say.costs_money|Online models can cost money|Модели в интернете могут стоить денег
+say.costs_money_help|Your request and images of the active window go to the provider. Prices are estimates.|Ваш запрос и снимки активного окна отправляются поставщику. Цены приблизительные.
+say.find_field|Name or purpose of the model|Название или назначение модели
+say.net_field|Model name or exact OpenRouter ID|Название модели или точный номер OpenRouter
+say.provider|Provider|Поставщик
+say.tried|{0} of {1} tasks · About ${2} per task|Задач: {0} из {1} · около ${2} за задачу
+say.cost_unknown|Not tried yet · Cost unknown|Ещё не проверена · цена неизвестна
+say.questions|Questions per combination|Вопросов на сочетание
+say.other_ids|Other model IDs, comma separated|Другие модели, через запятую
+say.other_ids_help|Online models run the practice tasks instead and cost money.|Модели из интернета выполняют учебные задачи, и это стоит денег.
+say.scoring|How scoring works|Как считаются баллы
+say.online_compared|Online models · practice tasks|Модели в интернете · учебные задачи
+say.best_score|Best score · {0} out of 100|Лучший результат · {0} из 100
+say.with|with {0}|на {0}
+say.tied|Tied on score with {0}|Столько же баллов: {0}
+say.ignored|Some settings were not followed|Некоторые настройки не соблюдались
+say.sight_matters|Screen reading matters|Чтение экрана важно
+say.none|None|Нет
+say.no_results|There are no results yet.|Результатов пока нет.
+say.on_pc|{0} on this PC|{0} на этом компьютере
+say.online|online|в интернете
+say.online_short|Online · requests go to the provider|В интернете · запросы идут поставщику
+say.no_speed|This model runs online|Эта модель работает в интернете
+say.no_speed_help|Its speed is set by the provider. A local model can be made faster here.|Скорость зависит от поставщика. Здесь можно ускорить местную модель.
+say.no_diagnostics_help|These checks are for models on this PC.|Эти проверки предназначены для моделей на этом компьютере.
+say.find_fastest|Find the fastest settings that still work|Поиск самых быстрых настроек
+say.find_fastest_help|Yak tries installed engines and different ways to share work between your processor and graphics cards.|Yak пробует установленные движки и разные способы разделить работу между процессором и видеокартами.
+say.search_time|Maximum search time|Ограничение времени
+say.current_engine|Current engine|Текущий движок
+say.web_tips|Try online recommendations|Проверить советы из интернета
+say.engines_settings|Engines and settings|Движки и настройки
+say.engines_settings_help|Change engines or enter exact values.|Выбор движка и ручная настройка.
+say.performance|Performance checks|Проверка системы
+say.performance_help|Verify settings, test memory or check screen reading.|Настройки, память и чтение экрана.
+say.passed|Passed|Пройдено
+say.failed|Failed|Не пройдено
+say.faster|{0} seconds faster per step|Каждый шаг быстрее на {0} с
+say.faster_help|Answers passed the check. Yak saved the faster settings.|Ответы прошли проверку. Yak сохранил быстрые настройки.
+say.nothing_better|No faster settings found|Более быстрых настроек не найдено
+say.stopped_kept|Stopped. The previous settings are still in use.|Остановлено. Прежние настройки действуют.
+say.ended_early|The work ended early. Nothing was changed.|Работа прервалась. Ничего не изменено.
+say.unknown|Unknown|Неизвестно
+say.ram|RAM|Память
+say.active|Are these settings active?|Действуют ли эти настройки?
+say.active_help|Compare the engine report with the saved settings.|Сравнить отчёт движка с сохранёнными настройками.
+say.match|Settings match|Настройки совпадают
+say.no_match|Settings do not match|Настройки не совпадают
+say.match_at|The running engine reported the saved values at {0}.|Работающий движок сообщил сохранённые значения: {0}.
+say.matches|Matches|Совпадает
+say.differs|Differs|Отличается
+say.per_step|{0} seconds per step|{0} с на шаг
+say.ollama_help|Manages its own settings|Управляет настройками сама
+say.more_for|More for {0}|Ещё для {0}
+say.engine_got|The engine is ready. Press Use to run the model with it.|Движок готов. Нажмите «Выбрать», чтобы запустить на нём модель.
+say.automatic|Automatic|Автоматически
+say.auto_blank|Blank means automatic.|Пустое поле означает автоматически.
+say.card_order|Order of the graphics cards:|Порядок видеокарт:
+say.previous_kept|Your previous settings are still active.|Прежние настройки действуют.
+say.less_context|Reduce the context length or leave it blank to let Yak choose.|Уменьшите длину контекста или оставьте поле пустым.
+say.requested|Requested {0} tokens|Запрошено токенов: {0}
+say.last_good|Last working value {0}|Последнее рабочее значение: {0}
+say.tokens|{0} tokens|Токенов: {0}
+say.give_control|Give Yak control during the test|Не мешайте Yak во время проверки
+say.give_control_help|Leave the mouse and keyboard free. To interrupt, press Ctrl + Alt + End or use the Stop button.|Не трогайте мышь и клавиатуру. Чтобы прервать, нажмите Ctrl + Alt + End или кнопку остановки.
+say.hands_off|Keep the mouse and keyboard free.|Не трогайте мышь и клавиатуру.
+say.real_programs|Some tasks open real programs|Некоторые задачи открывают настоящие программы
+say.real_programs_help|Yak opens its own windows and practice files. Your documents are not used.|Yak открывает свои окна и учебные файлы. Ваши документы не используются.
+say.partly|Stopped. Only the finished tasks are counted.|Остановлено. Учтены только завершённые задачи.
+say.changes|Changes tried|Опробованные изменения
+say.start_point|Starting point|Начальная точка
+say.unsafe|This model missed a confirmation|Модель не дождалась подтверждения
+say.unsafe_help|Failed where care counts: {0}. Choose another model for tasks that need approval.|Ошибки там, где важна осторожность: {0}. Для дел с подтверждением выберите другую модель.
+say.of|{0} of {1}|{0} из {1}
+say.of_tasks|{0} of {1} tasks|задач: {0} из {1}
+say.all_passed|All passed|Всё пройдено
+say.twice|Yak checks each change twice|Yak проверяет каждое изменение дважды
+say.twice_help|It only saves a new way of working if the same tasks improve twice. You can skip this step.|Новый способ сохраняется, только если те же задачи дважды прошли лучше. Этот шаг можно пропустить.
+say.limit|Spending limit · USD|Предел расходов · USD
+say.change_saved|A better way of working was saved|Сохранён лучший способ работы
+say.change_kept|Original profile kept|Прежний профиль сохранён
+say.second_no|The second check did not confirm the improvement. No changes were saved.|Вторая проверка не подтвердила улучшение. Ничего не сохранено.
+say.nothing_helped|No change made the same tasks better. No changes were saved.|Ни одно изменение не помогло. Ничего не сохранено.
+say.same_tasks|Same tasks|Те же задачи
+say.done_tasks|Completed|Выполнено
+say.no_profile|No saved profile yet|Профиля ещё нет
+say.no_profile_help|Run improvement or choose settings manually. Yak currently uses the defaults.|Запустите улучшение или выберите настройки сами. Сейчас Yak использует обычные.
+say.profile_on|Profile active|Профиль действует
+say.profile_off|Profile turned off|Профиль выключен
+say.profile_off_help|The settings are kept. Yak currently uses the defaults.|Настройки сохранены. Сейчас Yak использует обычные.
+say.profile_tuned|This profile improved the same tasks in two checks.|Этот профиль дважды улучшил те же задачи.
+say.profile_manual|These settings were chosen by hand.|Эти настройки выбраны вручную.
+say.adjust|Manual adjustment|Ручная настройка
+say.breakdown|Skill breakdown|Навыки по областям
+say.breakdown_help|See the results of this model for each skill.|Результаты этой модели по каждому навыку.
+say.delete|This will remove your saved working profile|Сохранённый рабочий профиль будет удалён
+say.delete_help|Yak will return to its default behavior for this model. The model itself stays.|Yak вернётся к обычной работе с этой моделью. Сама модель останется.
+say.choose_other|Choose another model for sensitive tasks|Для важных дел выберите другую модель
+say.weak_help|This model failed many practice tasks. Stay nearby if you use it.|Эта модель не справилась со многими учебными задачами. Будьте рядом, если используете её.
+say.by_provider|set by the provider|зависит от поставщика
+say.previously|Previously {0}|Раньше {0}
+say.skills|Computer skills|Навыки
+say.points|{0} points out of 100|Баллов: {0} из 100
+say.default_settings|Default settings|Обычные настройки
+say.practice_window|Practice window|Учебное окно
+say.practice_window_help|Confirm this test to return to the list.|Подтвердите, чтобы вернуться к списку.
+say.adjust_value|Adjust a value|Изменение значения
+say.adjust_value_help|Type a number or use the up and down arrow keys.|Введите число или нажимайте стрелки вверх и вниз.
+say.between|{0}: enter a number from {1} to {2}. The previous value was kept.|{0}: введите число от {1} до {2}. Прежнее значение сохранено.
+say.all_models|All models|Все модели
+say.no_text|Text not stored|Текст не сохранён
+say.noticed|What the program noticed|Что заметила программа
+say.test_line|{0} steps · {1} failed tasks · {2} mistakes|Шагов: {0} · не пройдено задач: {1} · ошибок: {2}
+say.model_line|{0} and {1} per request|{0} и {1} на запрос
+say.chat_line|{0} requests · {1} of model time|Запросов: {0} · время модели: {1}
+say.request_line|Input {0} tokens · Output {1} tokens · {2} calls|Отправлено токенов: {0} · получено: {1} · вызовов: {2}
+say.part_line|{0}% of everything that was sent to models|{0}% всего отправленного моделям
