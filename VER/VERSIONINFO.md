@@ -3755,4 +3755,16 @@ Files: languages.txt.
 - After a search without a better result the window says that no clearly better configuration was found and that the star stays.
 Checked in the window with a small model: choosing the star, five new configurations without a repeated one, and Yak loading the starred one.
 Next action: the owner chooses which of the numbered design remarks to correct.
+Physical verification on alpha.433: see the results under Alpha.434.
+
+## Alpha.434 New chat design with named steps and plain questions
+
+Files: Look.cs, Companion.cs, Chat.cs, Interaction.cs, StudioTheme.xaml, worker.py, runtime_yak.py, languages.txt.
+- The chat window has a new design: soft background instead of frames, the Yak figure in the opening, working, listening and finished states, one main button at a time, named signs, and a calm scroll bar.
+- A step names the control and the window (Pressing 7, in Calculator). It is called done only after the action was carried out, and a step that did not work says so.
+- The question before an action is one plain sentence with two buttons. The exact call is behind Show details.
+- While Yak works only Stop is shown. The buttons of an earlier failure no longer stay after a new task or chat.
+- Clearer words for an unconfirmed result.
+Checked in a trial copy with a small local model: opening, menu, a multi-step task, question and refusal, stop, listening, finish, settings.
+Next action: the owner looks at the new chat; then the same design for the settings.
 Physical verification pending.

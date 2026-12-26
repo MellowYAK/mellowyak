@@ -31,7 +31,7 @@ ui.reading_the_selected_window|Reading the selected window…|Читаю окн�
 ui.reading|Reading · |Читаю · 
 ui.verified|Verified · |Проверено · 
 ui.applying_step|Applying · |Выполняю · 
-ui.outcome_unknown_check_the_window_before_retrying|Outcome unknown. Check the window before retrying.|Результат неизвестен. Проверьте окно.
+ui.outcome_unknown_check_the_window_before_retrying|I do not know whether the last step was finished. Please look at the window before you ask again.|Не знаю, завершился ли последний шаг. Посмотрите на окно, прежде чем просить ещё раз.
 ui.window_changed_or_worker_stopped_refresh|Window changed or worker stopped. Refresh.|Окно изменилось или процесс остановлен. Обновите.
 ui.select_a_window_enter_a_request_and_check_the_model|Select a window, enter a request and check the model.|Выберите окно, введите запрос и проверьте модель.
 ui.check_the_window_and_local_model|Check your connection, model or selected window · |Проверьте окно и модель · 
@@ -758,7 +758,7 @@ agent.cannot_continue|I could not finish this. What got in the way: {0} Nothing 
 agent.obstacle_foreground|another window keeps coming to the front.|другое окно постоянно выходит на передний план.
 agent.obstacle_changing|the window keeps changing before I can act.|окно меняется раньше, чем я успеваю действовать.
 agent.no_progress|Stopped: no new evidence or action limit reached. Task not confirmed complete.|Остановлено: нет новых данных или достигнут лимит. Завершение не подтверждено.
-agent.unverified|Action result does not establish that the requested goal was achieved.|Результат действия не подтверждает достижение цели.
+agent.unverified|I could not make sure that this worked. Please look at the window before you ask again.|Не удалось убедиться, что всё получилось. Посмотрите на окно, прежде чем просить ещё раз.
 agent.observed_assessment|Observed result, based on the available evidence (may be uncertain).\n{0}|Наблюдаемый результат по доступным данным (возможна неопределённость).\n{0}
 agent.url_observation_limit|The window and rendered page were observed. The window title matches the requested host. The exact URL and full page content were not independently verified.|Окно и отображённая страница наблюдались. Заголовок окна соответствует запрошенному узлу. Точный URL и полное содержимое страницы независимо не проверены.
 agent.one_time_authorization|Authorize this one operation only? It is bound to the exact tool and parameters below, runs once, and then protection is restored. The earlier action stays unresolved and unchanged.|Разрешить только эту одну операцию? Она привязана к точному инструменту и параметрам ниже, выполняется один раз, после чего защита восстанавливается. Предыдущее действие остаётся нерешённым и неизменным.
@@ -1780,14 +1780,14 @@ wizard.speed_is_own|Now in use: {0} with settings chosen for this computer.|Се
 wizard.improve_help_free|Yak practises with this model to make fewer mistakes and work faster. It keeps a change only when the same tasks went better twice. It takes at most 45 minutes, and you can skip this step.|Yak тренируется с этой моделью, чтобы ошибаться реже и работать быстрее. Изменение остаётся, только если те же задачи дважды прошли лучше. Не дольше 45 минут, этот шаг можно пропустить.
 wizard.partly_checked|You can start now. Yak has not checked this model fully yet.|Можно начинать. Yak ещё не полностью проверил эту модель.
 wizard.skip|Skip this step|Пропустить этот шаг
-welcome.title|What should I do for you?|Что мне сделать для вас?
+welcome.title|What can I do for you?|Что мне сделать для вас?
 welcome.how|Press Talk and say it, or write it below. I do it on this computer.|Нажмите «Говорить» и скажите, или напишите ниже. Я сделаю это на компьютере.
 welcome.try_open|Open the calculator|Открой калькулятор
 welcome.try_screen|What is on my screen now?|Что сейчас на экране?
 welcome.try_web|What will the weather be tomorrow?|Какая завтра будет погода?
 welcome.try_write|Open Notepad and write a shopping list|Открой Блокнот и напиши список покупок
 welcome.then|An example fills the field below. You can change it, then press Send. To stop: Ctrl + Alt + Esc.|Пример появится в поле ниже. Его можно изменить, затем нажмите «Пуск». Остановить: Ctrl + Alt + Esc.
-compose.empty|Write here what I should do|Напишите здесь, что мне сделать
+compose.empty|Write what you need|Напишите, что нужно
 word.talk|Talk|Говорить
 word.file|Add a file|Файл
 word.media|Pictures & video|Фото и видео
@@ -2509,7 +2509,7 @@ ask.yes|Yes, do it|Да, выполнить
 ask.no|No|Нет
 ask.declined|You said no. This action was not done.|Вы ответили «нет». Действие не выполнено.
 end.failed|This did not work|Не получилось
-end.declined|Permission declined|Разрешение не дано
+end.declined|All right, not done|Хорошо, не выполняю
 end.stopped|Stopped|Остановлено
 fold.open|{0} ›|{0} ›
 fold.close|{0} ⌄|{0} ⌄
@@ -2670,3 +2670,99 @@ configs.starred_line|★ {0}|★ {0}
 configs.engine_base|llama.cpp|llama.cpp
 configs.no_time|–|–
 configs.chosen_row|The chosen line|Выбранная строка
+did.find|Looked for the program|Поиск программы выполнен
+may.find|Look for the program?|Найти программу?
+did.open|Opened the program|Программа открыта
+may.open|Open the program?|Открыть программу?
+doing.open_named|Opening {0}|Открываю: {0}
+did.open_named|Opened {0}|Открыто: {0}
+may.open_named|Open {0}?|Открыть «{0}»?
+did.page|Opened the page|Страница открыта
+may.page|Open the page?|Открыть страницу?
+doing.page_named|Opening {0}|Открываю: {0}
+did.page_named|Opened {0}|Открыто: {0}
+may.page_named|Open {0}?|Открыть «{0}»?
+did.windows|Checked which windows are open|Открытые окна проверены
+may.windows|Check which windows are open?|Посмотреть, какие окна открыты?
+did.front|Brought the window to the front|Окно выведено вперёд
+may.front|Bring the window to the front?|Вывести окно вперёд?
+doing.front_named|Bringing {0} to the front|Вывожу вперёд: {0}
+did.front_named|Brought {0} to the front|Выведено вперёд: {0}
+may.front_named|Bring {0} to the front?|Вывести вперёд «{0}»?
+did.close|Asked the window to close|Окну отправлена команда закрыться
+may.close|Close the window?|Закрыть окно?
+doing.close_named|Closing {0}|Закрываю: {0}
+did.close_named|Asked {0} to close|Отправлена команда закрыться: {0}
+may.close_named|Close {0}?|Закрыть «{0}»?
+did.exit|Asked the program to close|Программе отправлена команда закрыться
+may.exit|Close the program?|Закрыть программу?
+did.check|Checked the result|Результат проверен
+may.check|Check the result?|Проверить результат?
+doing.check_named|Checking {0}|Проверяю: {0}
+did.check_named|Checked {0}|Проверено: {0}
+may.check_named|Check {0}?|Проверить «{0}»?
+did.controls|Looked for buttons and fields|Кнопки и поля просмотрены
+may.controls|Look for buttons and fields?|Посмотреть кнопки и поля?
+doing.controls_named|Looking for buttons in {0}|Ищу кнопки: {0}
+did.controls_named|Looked for buttons in {0}|Кнопки просмотрены: {0}
+may.controls_named|Look for buttons in {0}?|Посмотреть кнопки в «{0}»?
+did.look|Looked at the window|Окно просмотрено
+may.look|Look at the window?|Посмотреть на окно?
+doing.look_named|Looking at {0}|Смотрю: {0}
+did.look_named|Looked at {0}|Просмотрено: {0}
+may.look_named|Look at {0}?|Посмотреть на «{0}»?
+did.type|Typed the text|Текст введён
+may.type|Type this text?|Ввести этот текст?
+doing.type_named|Typing in {0}|Печатаю: {0}
+did.type_named|Typed in {0}|Текст введён: {0}
+may.type_named|Type this in {0}?|Ввести текст в «{0}»?
+did.keys|Pressed keys|Клавиши нажаты
+may.keys|Press keys?|Нажать клавиши?
+doing.keys_named|Pressing {0}|Нажимаю {0}
+did.keys_named|Pressed {0}|Нажато: {0}
+may.keys_named|Press {0}?|Нажать {0}?
+did.click|Clicked|Нажато
+may.click|Click here?|Нажать здесь?
+doing.click_named|Pressing {0}|Нажимаю «{0}»
+did.click_named|Pressed {0}|Нажато: {0}
+may.click_named|Press {0}?|Нажать «{0}»?
+did.scroll|Scrolled|Прокручено
+may.scroll|Scroll?|Прокрутить?
+doing.scroll_named|Scrolling {0}|Прокручиваю: {0}
+did.scroll_named|Scrolled {0}|Прокручено: {0}
+may.scroll_named|Scroll {0}?|Прокрутить «{0}»?
+did.drag|Dragged|Перетащено
+may.drag|Drag this?|Перетащить?
+doing.drag_named|Dragging {0}|Перетаскиваю: {0}
+did.drag_named|Dragged {0}|Перетащено: {0}
+may.drag_named|Drag {0}?|Перетащить «{0}»?
+did.point|Moved the pointer|Указатель перемещён
+may.point|Move the pointer?|Передвинуть указатель?
+doing.point_named|Moving to {0}|Двигаюсь к: {0}
+did.point_named|Moved to {0}|Указатель на: {0}
+may.point_named|Move to {0}?|Навести на «{0}»?
+may.other|Allow this step: {0}?|Разрешить этот шаг: {0}?
+step.place|in {0}|в «{0}»
+review.text|“{0}”|«{0}»
+step.times|{0} × {1}|{0} × {1}
+step.missed|{0} · did not work|{0} · не получилось
+head.ready|Ready|Готов
+head.working|Working|Работаю
+head.ask|Waiting for you|Жду вашего ответа
+head.listen|Listening|Слушаю
+head.here|on this computer|на этом компьютере
+head.online|online|через интернет
+head.look|only looks|только смотрит
+head.free|acts without asking|действует без вопросов
+head.line|{0} · {1}|{0} · {1}
+sign.history|History|История
+sign.menu|Menu|Меню
+sign.hide|Hide|Скрыть
+sign.back|Chat|Чат
+ask.show|Show details|Показать подробности
+ask.hide|Hide details|Скрыть подробности
+ask.stop|No, stop here|Нет, остановиться
+rate.yes|Yes|Да
+rate.no|No|Нет
+stop.keys|Ctrl + Alt + Esc also stops|Ctrl + Alt + Esc тоже останавливает
+end.why|What happened?|Что произошло?

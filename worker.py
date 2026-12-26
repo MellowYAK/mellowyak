@@ -2183,20 +2183,54 @@ STEP_WORDS=dict(app_find="find",app_open="open",saved_app="open",app_open_url="p
     control_list="controls",target_window_observe="look",window_text="look",surface_observe="look",surface_visual_observe="look",desktop_observe="look")
 INPUT_WORDS=dict(text="type",fill="type",replace="type",append="type",keys="keys",scroll="scroll",scroll_horizontal="scroll",drag="drag",move="point",move_relative="point",hover="point")
 
-def step_words(req,name,args):
-    """What the person sees while this step runs, in plain words instead of a tool name."""
+LOOKING={"find","windows","check","controls","look"}
+
+def step_name(req,ref):
+    """The name of a control as the person sees it. A name that the model gave itself stays as it is."""
+    import re
+    if not isinstance(ref,str):return ""
+    entry=(req.get("_uia_control_refs") or {}).get(ref)
+    if entry:return " ".join(str(entry[3].get("label") or "").split())[:60]
+    return "" if re.search(r"[:_]|[0-9a-f]{8}",ref) else ref.strip()[:60]
+
+def step_parts(req,name,args,form="doing"):
+    """What a step does in plain words, where it does it, and whether it only looks. form is doing, did or may (a question)."""
     args=args if isinstance(args,dict) else {}
     key=name[4:] if name.startswith("yak.") else ""
     word=INPUT_WORDS.get(args.get("operation"),"click") if key in ("surface_input","control_action","desktop_click") else STEP_WORDS.get(key)
-    if word is None:return rt.tr("speed.run",name)
+    if word is None:return None
     target=args.get("target")
     record=(req.get("_observed_windows") or {}).get(target) if isinstance(target,str) else None
-    place=str((record or {}).get("title") or args.get("title") or "").strip()[:60]
-    entry=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if isinstance(args.get("ref"),str) else None
-    label=str(entry[3].get("label") or "").strip()[:60] if entry else ""
-    text=rt.tr("doing."+word)
-    if label:text+=" · "+label
-    return text+(" · "+place if place and place!=label else "")
+    if record is None and isinstance(args.get("frame"),str):
+        binding=((req.get("_surface_observations") or {}).get(args["frame"]) or {}).get("binding")
+        record=next((r for r in (req.get("_observed_windows") or {}).values() if binding and r.get("binding")==binding),None)
+    place=" ".join(str((record or {}).get("title") or args.get("title") or "").split())[:60]
+    label=step_name(req,args.get("ref"))
+    if word=="click" and label:
+        more=[step_name(req,r) for r in (args.get("then") or []) if isinstance(r,str)][:6] if isinstance(args.get("then"),list) else []
+        label=", ".join([label]+[m for m in more if m])[:90]
+    elif word=="keys" and isinstance(args.get("keys"),list):label=" + ".join(str(k) for k in args["keys"][:4])[:40]
+    elif word=="page":
+        address=str(args.get("url") or "")
+        from urllib.parse import urlsplit
+        try:label=(urlsplit(address).hostname or "").removeprefix("www.")[:60]
+        except ValueError:label=""
+    elif word=="open":
+        known=(req.get("_app_discovery_refs") or {}).get(args.get("discovery_ref")) if isinstance(args.get("discovery_ref"),str) else None
+        label=str((known or {}).get("display_name") or (known or {}).get("requested_name") or args.get("name") or "").strip()[:60]
+    elif word in ("front","close","look","check","controls") and place:label,place=place,""
+    text=rt.tr(form+"."+word+"_named",label) if label else rt.tr(form+"."+word)
+    return text,"" if place==label else place,word in LOOKING
+
+def step_words(req,name,args,form="doing"):
+    """The same in the two lines that the window shows: what, and where."""
+    parts=step_parts(req,name,args,form)
+    if parts is None:return rt.tr("may.other",name) if form=="may" else rt.tr("speed.run",name)
+    return parts[0]+("\n"+rt.tr("step.place",parts[1]) if parts[1] else "")
+
+def step_kind(req,name,args):
+    parts=step_parts(req,name,args)
+    return "look" if parts and parts[2] else "step"
 
 rt.step_words=step_words
 
@@ -4762,7 +4796,7 @@ def run_tools(req,choice):
             req["_route_hint"]="desktop"
             contracts=tool_contracts()
         step_label=step_words(req,name,choice.get("arguments"))
-        emit("toolStep",step_label,"step")
+        emit("toolStep",step_label,step_kind(req,name,choice.get("arguments")))
         # The catalog already contains the validated schema for this request.
         item=catalog[name][0]
         packet=dict(goal=goal,tool=item,prior=compact_observations(req,observations))
@@ -5125,6 +5159,10 @@ def run_tools(req,choice):
         rt.trace("task_state",dict(goal=req["goal"],status="dispatch_pending",step=index+1,tool=name),True)
         req.pop("_last_shell_receipt",None)
         recovery=None
+        # Only now it is settled which control is meant, so the line in the window gets its name. The words for afterwards are made here too, because the control may be gone then.
+        step_label=step_words(req,name,call["arguments"])
+        emit("toolStep",step_label,"named")
+        step_done=step_words(req,name,call["arguments"],"did")
         dispatch_started=time.monotonic()
         if not req.get("_first_dispatch_recorded"):
             req["_first_dispatch_recorded"]=True
@@ -5578,6 +5616,7 @@ def run_tools(req,choice):
             pressed=req.setdefault("_press_changed",set())
             if not failed and call["arguments"].get("operation")=="invoke" and re.search(r'"changed": ?true',result[:4000]):pressed.add(repeat_fingerprint)
             else:pressed.discard(repeat_fingerprint);req.get("_pressed_again",{}).pop(repeat_fingerprint,None)
+        emit("toolStep",step_done,"failed" if failed else "done")
         obs=dict(id=str(index+1),tool=name,result=result if name=="yak.list_windows" else result[:12000],failed=failed,requires_inspection=bool(req.get("_verify_next")),automatic_check=automatic_check)
         if name in ("yak.control_list","yak.surface_observe","yak.target_window_observe"):
             args=call["arguments"]

@@ -48,6 +48,7 @@ sealed partial class Yak : Window {
     readonly BitmapSource[] desktopYakFrames=new BitmapSource[8];
     BitmapSource desktopYakListening;
     readonly BitmapSource[] settingsYaks=new BitmapSource[7];
+    BitmapSource calmYak,listenYak;
     readonly DispatcherTimer clock = new DispatcherTimer(), deadline = new DispatcherTimer();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
@@ -63,7 +64,7 @@ sealed partial class Yak : Window {
     readonly TextBox input = new TextBox(), model = new TextBox { Text="qwen2.5:7b" };
     readonly ComboBox windows = new ComboBox { Margin=new Thickness(3) };
     readonly TextBlock status = new TextBlock { TextWrapping=TextWrapping.Wrap, Margin=new Thickness(5) };
-    readonly Border card = new Border { Background=Ink("Page"), CornerRadius=new CornerRadius(12), BorderBrush=Ink(Hairline), BorderThickness=new Thickness(1),
+    readonly Border card = new Border { Background=Ink("Side"), CornerRadius=new CornerRadius(20), BorderBrush=Ink(Hairline), BorderThickness=new Thickness(1),
         Width=460, Margin=new Thickness(4), Visibility=Visibility.Collapsed };
     readonly string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak");
     readonly JavaScriptSerializer json = new JavaScriptSerializer {MaxJsonLength=12582912};
@@ -183,7 +184,7 @@ sealed partial class Yak : Window {
             for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(data[y*stride+x*4+3]>24){left=Math.Min(left,x);right=Math.Max(right,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);}
             if(left>right){left=top=0;right=width-1;bottom=height-1;}
             var box=new Int32Rect(left,top,right-left+1,bottom-top+1);
-            var crop=new CroppedBitmap(bmp,box);double scale=Math.Min(138.0/box.Width,145.0/box.Height);
+            var crop=new CroppedBitmap(bmp,box);listenYak=crop;double scale=Math.Min(138.0/box.Width,145.0/box.Height);
             var drawing=new DrawingVisual();
             using(var dc=drawing.RenderOpen())dc.DrawImage(crop,new Rect(80-box.Width*scale/2,155-box.Height*scale,box.Width*scale,box.Height*scale));
             var frame=new RenderTargetBitmap(160,160,96,96,PixelFormats.Pbgra32);frame.Render(drawing);frame.Freeze();desktopYakListening=frame;
@@ -205,7 +206,7 @@ sealed partial class Yak : Window {
                 }
                 if(left>right){left=top=0;right=width-1;bottom=height-1;}
                 var box=new Int32Rect(left,top,right-left+1,bottom-top+1);
-                bounds[i]=box;crops[i]=new CroppedBitmap(tile,box);
+                bounds[i]=box;crops[i]=new CroppedBitmap(tile,box);if(i==0)calmYak=crops[i];
                 maxWidth=Math.Max(maxWidth,box.Width);maxHeight=Math.Max(maxHeight,box.Height);
             }
             double scale=Math.Min(146.0/maxWidth,150.0/maxHeight);
@@ -233,20 +234,19 @@ sealed partial class Yak : Window {
     readonly TextBlock modeLabel=new TextBlock {TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold,Foreground=Ink("warnText"),Margin=new Thickness(4)};
     string failureText="";
     Button detailsButton,reviewButton,gear,toolsButton,historyButton;
-    readonly StackPanel welcome=new StackPanel {Margin=new Thickness(0,10,0,0)};
-    readonly TextBlock inputHint=new TextBlock {Text=L("compose.empty"),TextWrapping=TextWrapping.Wrap,FontSize=16,Foreground=Ink(InkSoft),Margin=new Thickness(9,6,6,4),IsHitTestVisible=false};
+    readonly StackPanel welcome=new StackPanel();
+    readonly TextBlock inputHint=new TextBlock {Text=L("compose.empty"),TextWrapping=TextWrapping.Wrap,FontSize=16,Foreground=Ink(InkSoft),Margin=new Thickness(9,0,6,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
     // What an empty conversation shows: what Yak is for, and examples that need one press.
     void BuildWelcome(){
-        welcome.Children.Add(Words(L("welcome.title"),24,InkMain,true));
-        var how=Words(L("welcome.how"),16,InkSoft);how.Margin=new Thickness(0,6,0,20);welcome.Children.Add(how);
-        foreach(var key in new[]{"welcome.try_open","welcome.try_screen","welcome.try_web","welcome.try_write"}){
+        welcome.Children.Add(Portrait(settingsYaks[0],186));
+        var title=Words(L("welcome.title"),26,InkMain,true);title.TextAlignment=TextAlignment.Center;title.Margin=new Thickness(0,0,0,18);welcome.Children.Add(title);
+        foreach(var key in new[]{"welcome.try_open","welcome.try_screen","welcome.try_web"}){
             string words=L(key);
             // An example only fills the field. The person can still change it before it is sent.
-            var line=Press(welcome,key,Role.Second,delegate {if(child!=null || input.IsReadOnly)return;input.Text=words;input.CaretIndex=words.Length;input.Focus();});
+            var line=Press(welcome,key,Role.Soft,delegate {if(child!=null || input.IsReadOnly)return;input.Text=words;input.CaretIndex=words.Length;input.Focus();});
             var inside=new DockPanel();var next=new TextBlock {Text=L("glyph.next"),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=13,Foreground=Ink(Teal),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(next,Dock.Right);inside.Children.Add(next);inside.Children.Add(new TextBlock {Text=words,TextWrapping=TextWrapping.Wrap});
-            line.Content=inside;line.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.MinHeight=54;line.Margin=new Thickness(0,0,0,10);
+            line.Content=inside;line.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.MinHeight=56;line.Padding=new Thickness(18,10,16,10);line.Margin=new Thickness(0,0,0,10);
         }
-        welcome.Children.Add(Words(L("welcome.then"),14,InkSoft));
         thread.LayoutUpdated+=delegate {var wanted=thread.Children.Count==0?Visibility.Visible:Visibility.Collapsed;if(welcome.Visibility!=wanted)welcome.Visibility=wanted;};
     }
     void ShowInputHint(){inputHint.Visibility=input.Text.Length==0 && child==null?Visibility.Visible:Visibility.Collapsed;RefreshWriting();}
@@ -344,6 +344,8 @@ sealed partial class Yak : Window {
         toolsButton.Visibility=tools?Visibility.Visible:Visibility.Collapsed;
         historyButton.Visibility=tools?Visibility.Collapsed:Visibility.Visible;
     }
+    // These two buttons belong to the task that ended. A new task or chat starts clean; the menu keeps the check of an earlier result.
+    void ForgetFailure(){failureText="";detailsButton.Visibility=reviewButton.Visibility=Visibility.Collapsed;UpdateBadge(false);}
     void RememberFailure(string message){
         failureText=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"  ·  "+workerPhase+Environment.NewLine+message;
         detailsButton.Visibility=Visibility.Visible;
@@ -543,7 +545,7 @@ sealed partial class Yak : Window {
             Finish(Mood.Sigh,timeoutMessage);
             return;
         }
-        status.Text=planningLabel+"  ·  "+String.Format(L("speed.clock"),seconds,planningLimit);
+        if(live==null)status.Text=planningLabel+"  ·  "+String.Format(L("speed.clock"),seconds,planningLimit);
     }
     void ComposeCard(){
         var access=Row();access.Children.Add(readOnlyMode);
@@ -571,18 +573,15 @@ sealed partial class Yak : Window {
         readOnlyMode.Checked+=delegate {RefreshStrip();};readOnlyMode.Unchecked+=delegate {RefreshStrip();};
         readOnlyMode.Checked+=delegate {modeLabel.Text=L(child!=null && reviewToken==null?"speed.next":"ui.read_only");if(reviewToken!=null){Stop();ShowTools(false);input.Focus();}};
         readOnlyMode.Unchecked+=delegate {modeLabel.Text="";};
-        detailsButton=Add(alerts,L("desktop.error"),ShowFailure);
+        detailsButton=Add(alerts,L("end.why"),ShowFailure);
         reviewButton=Add(alerts,L("review.check"),delegate {Execute("review");});
         detailsButton.Visibility=reviewButton.Visibility=Visibility.Collapsed;
         alerts.Children.Add(modeLabel);
-        pane.Children.Add(alerts);
+        foreach(var one in new[]{detailsButton,reviewButton}){Dress(one,Role.Soft);one.Margin=new Thickness(0,0,8,8);}
         pane.Children.Add(reviewRow);
         pane.Children.Add(footer);
         footer.Visibility=Visibility.Collapsed;pane.Margin=new Thickness(16,6,16,16);
-        var editor=new StackPanel();
-        var writing=new Grid {Margin=new Thickness(0,0,0,8)};writing.Children.Add(input);writing.Children.Add(inputHint);
-        editor.Children.Add(writing);editor.Children.Add(writeButtons);BuildWelcome();
-        pane.Children.Add(new Border {Child=editor,Background=Ink("Page"),BorderBrush=Ink(Edge),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(10),Margin=new Thickness(0,4,0,0)});
+        var writing=new Grid();writing.Children.Add(input);writing.Children.Add(inputHint);BuildWelcome();
         input.Style=new Style(typeof(TextBox));input.AcceptsReturn=true;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=0;
         input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;input.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
         input.BorderThickness=new Thickness(0);input.Padding=new Thickness(5,4,5,4);input.FontSize=16;input.Foreground=Ink(InkMain);
@@ -602,9 +601,8 @@ sealed partial class Yak : Window {
             }
         };
         Labelling(mic,"glyph.mic","word.talk","word.talk");Labelling(send,"glyph.send","ui.send","ui.send");Labelling(stop,"glyph.stop","ui.stop","ui.stop");
-        stop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
-        stop.IsEnabledChanged+=delegate {stop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;};
-        BuildWriting();BuildAsk();pane.Children.Insert(pane.Children.IndexOf(reviewRow),askPanel);
+        stop.IsEnabledChanged+=delegate {RefreshWriting();};
+        BuildWriting(writing);BuildAsk();
         AutoDirection(status);
         RefreshPages();FitCard(SystemParameters.WorkArea.Height-200);
     }
@@ -612,7 +610,7 @@ sealed partial class Yak : Window {
     void State(Mood next,string message) {
         if(detailsButton!=null && (next==Mood.Sigh || (next==Mood.Halt && message!=L("ui.stopped") && message!=L("ask.declined"))))RememberFailure(message);
         unread=card.IsVisible?null:next==Mood.Happy?"desktop.done":next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
-        mood=next; elapsed.Restart(); status.Text=message==L("desktop.prompt")||message==L("desktop.done")?"":message;
+        mood=next; elapsed.Restart(); status.Text=message==L("desktop.prompt")||message==L("desktop.done")||message==L("ui.listening")||message==L("ui.stopped")?"":message;
         // What the conversation shows already is not written a second time below it.
         if(inChat)status.Text="";
         if(child==null)inChat=false;
@@ -638,9 +636,9 @@ sealed partial class Yak : Window {
         foreach(var control in busyLockedSettings)control.IsEnabled=settingsAvailable;
         vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; bool reopened=input.IsReadOnly && child==null; input.IsReadOnly=child!=null; if(reopened)RestoreTyping(); stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         bool asks=next==Mood.Ask && reviewToken==null;
-        if(asks)askText.Text=DisplayMessage(message);
+        if(asks)ShowAsk(message);if(live!=null)live.Visibility=asks?Visibility.Collapsed:Visibility.Visible;
         askPanel.Visibility=asks?Visibility.Visible:Visibility.Collapsed;if(asks)status.Text="";
-        RefreshWriting();RefreshListening();
+        RefreshWriting();RefreshListening();RefreshStrip();
     }
     // A text box that was read-only during a task still looks focused afterwards but ignores typing until it is focused again.
     void RestoreTyping(){
@@ -739,17 +737,14 @@ sealed partial class Yak : Window {
         Content=root;root.Children.Add(card);card.Child=shellView;
         card.MouseMove+=delegate {MarkActive();};
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
-        var head=new DockPanel {Height=60,Margin=new Thickness(22,0,10,0)};top.Children.Add(head);
+        var head=new DockPanel {Height=72,Margin=new Thickness(14,2,8,0)};top.Children.Add(head);
         var signs=Row();signs.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(signs,Dock.Right);head.Children.Add(signs);
-        var heading=Words(L("app.name"),22,InkMain,true);heading.VerticalAlignment=VerticalAlignment.Center;head.Children.Add(heading);
-        toolsButton=Add(signs,String.Empty,delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});Sign(toolsButton,"glyph.back","desktop.chat");
-        historyButton=Add(signs,String.Empty,Archive);Sign(historyButton,"glyph.history","ui.history");
-        gear=Add(signs,String.Empty,delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});Sign(gear,"glyph.settings","ui.settings");
-        Sign(Add(signs,String.Empty,MenuSheet),"glyph.menu","sheet.menu");
-        Sign(Add(signs,String.Empty,delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","ui.hide");
-        strip=new ShownButton {HorizontalContentAlignment=HorizontalAlignment.Stretch};Dress(strip,Role.Quiet);strip.Padding=new Thickness(22,10,20,10);
-        strip.Click+=delegate {if(Object.Equals(strip.Tag,true)){ShowSetup();return;}ShowSettings();OpenSettingsPage("settings.safety");};
-        top.Children.Add(new Border {Child=strip,BorderBrush=Ink(Hairline),BorderThickness=new Thickness(0,1,0,0)});
+        BuildHead(top,head);
+        toolsButton=Add(signs,String.Empty,delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});NamedSign(toolsButton,"glyph.back","sign.back","desktop.chat");
+        historyButton=Add(signs,String.Empty,Archive);NamedSign(historyButton,"glyph.history","sign.history","ui.history");
+        gear=Add(signs,String.Empty,delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});Sign(gear,"glyph.settings","ui.settings");gear.Visibility=Visibility.Collapsed;
+        NamedSign(Add(signs,String.Empty,MenuSheet),"glyph.menu","sign.menu","sheet.menu");
+        NamedSign(Add(signs,String.Empty,delegate {if(mood!=Mood.Ask)card.Visibility=Visibility.Collapsed;}),"glyph.down","sign.hide","ui.hide");
         provider.SelectionChanged+=delegate {RefreshStrip();};
         model.TextChanged+=delegate {RefreshStrip();};
         secret.PasswordChanged+=delegate {RefreshStrip();};
@@ -1029,7 +1024,7 @@ sealed partial class Yak : Window {
         sceneChat=mode=="chat";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;
-        if(mode=="chat" || mode=="media"){BeginChat();input.Clear();}
+        if(mode=="chat" || mode=="media"){ForgetFailure();BeginChat();input.Clear();}
         activeTarget=active?t.Item1:0;
         if(warmCore!=null && (!String.Equals(warmPython,python,StringComparison.OrdinalIgnoreCase) || warmCore.HasExited))RetireWarmCore();
         bool reuseCore=warmCore!=null;
@@ -1095,7 +1090,7 @@ sealed partial class Yak : Window {
                         planningLimit=Math.Max(1,Math.Min(OutsideBrain?910:93,budget+3));
                         planningLabel=ev.text;
                         State(Mood.Think,ev.text);
-                        if(mode=="chat")ShowProgress(ev.text,false);
+                        if(mode=="chat")ShowProgress(ev.text,"wait");
                         planningWatch.Restart();planningTimer.Start();TimeoutAfter(planningLimit+1);break;
                     case "observation":
                         if(active)desktopPresentation=true;
@@ -1126,7 +1121,7 @@ sealed partial class Yak : Window {
                         TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
                     case "toolStep":
                         StepTimeout(110);State(Mood.Work,ev.text);
-                        if(mode=="chat" && ev.token=="step")ShowProgress(ev.text,true);
+                        if(mode=="chat" && !String.IsNullOrEmpty(ev.token))ShowProgress(ev.text,ev.token);
                         break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}

@@ -378,14 +378,16 @@ sealed partial class Yak {
         settings.Children.Insert(0,new Expander {Header=L("bridge.title"),Content=controls});
     }
     bool ReviewCommand(string detail){
-        var dialog=new Window {Owner=this,Title=L("bridge.review"),Width=650,Height=460,WindowStartupLocation=WindowStartupLocation.CenterScreen};
-        var body=new DockPanel {Margin=new Thickness(12)};
-        var notice=new TextBlock {Text=L("bridge.notice"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)};
+        var dialog=new Window {Owner=this,Title=L("bridge.review"),Width=650,Height=500,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Side"),FontFamily=new System.Windows.Media.FontFamily("Segoe UI"),FontSize=15};
+        var body=new DockPanel {Margin=new Thickness(24,18,24,20)};var part=AskParts(detail);bool said=part[2].Length>0;
+        if(said){var asked=Words(part[0]+(part[1].Length>0?"\n"+part[1]:""),22,InkMain,true);asked.Margin=new Thickness(0,0,0,8);DockPanel.SetDock(asked,Dock.Top);body.Children.Add(asked);}
+        var notice=new TextBlock {Text=L("bridge.notice"),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(0,0,0,12)};
         DockPanel.SetDock(notice,Dock.Top);body.Children.Add(notice);
         var buttons=Row();DockPanel.SetDock(buttons,Dock.Bottom);body.Children.Add(buttons);
         var cancel=Add(buttons,L("bridge.cancel"),delegate {dialog.DialogResult=false;});
-        Add(buttons,L("bridge.run"),delegate {dialog.DialogResult=true;});
-        body.Children.Add(new TextBox {Text=detail,IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var run=Add(buttons,L("bridge.run"),delegate {dialog.DialogResult=true;});buttons.Margin=new Thickness(0,14,0,0);
+        Dress(cancel,Role.Second);Dress(run,Role.Primary);foreach(var one in new[]{cancel,run}){one.MinHeight=52;one.MinWidth=130;one.Margin=new Thickness(0,0,10,0);}
+        body.Children.Add(new TextBox {Text=said?part[2]:detail,BorderThickness=new Thickness(0),Background=Ink("Page"),Foreground=Ink("Text"),Padding=new Thickness(12),IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         // Start on Cancel so that keyboard-only users can reach both choices and never approve by accident.
         cancel.IsCancel=true;
         dialog.Loaded+=delegate {dialog.Activate();cancel.Focus();};

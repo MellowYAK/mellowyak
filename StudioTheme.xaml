@@ -12,6 +12,21 @@
     </ControlTemplate></Setter.Value></Setter>
   </Style>
 
+  <!-- A calm bar in the colours of the theme, still wide enough to take hold of. -->
+  <Style x:Key="BarPage" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="BarHold" TargetType="Thumb"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+      <Border Background="Transparent"><Border x:Name="Hold" Margin="4" CornerRadius="4" Background="{DynamicResource Edge}" Opacity="0.55"/></Border>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hold" Property="Opacity" Value="1"/><Setter TargetName="Hold" Property="Margin" Value="2"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Hold" Property="Opacity" Value="1"/><Setter TargetName="Hold" Property="Margin" Value="2"/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="ScrollBar"><Setter Property="Background" Value="Transparent"/>
+    <Style.Triggers>
+      <Trigger Property="Orientation" Value="Vertical"><Setter Property="Width" Value="16"/><Setter Property="MinWidth" Value="16"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Grid Background="Transparent"><Track x:Name="PART_Track" IsDirectionReversed="True">
+        <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource BarPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton><Track.Thumb><Thumb Style="{StaticResource BarHold}" MinHeight="36"/></Track.Thumb><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource BarPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton></Track></Grid></ControlTemplate></Setter.Value></Setter></Trigger>
+      <Trigger Property="Orientation" Value="Horizontal"><Setter Property="Height" Value="16"/><Setter Property="MinHeight" Value="16"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Grid Background="Transparent"><Track x:Name="PART_Track">
+        <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource BarPage}" Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton><Track.Thumb><Thumb Style="{StaticResource BarHold}" MinWidth="36"/></Track.Thumb><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource BarPage}" Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton></Track></Grid></ControlTemplate></Setter.Value></Setter></Trigger>
+    </Style.Triggers></Style>
+
   <Style x:Key="Plain" TargetType="Button">
     <Setter Property="MinHeight" Value="44"/><Setter Property="MinWidth" Value="44"/><Setter Property="Padding" Value="16,8"/>
     <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>

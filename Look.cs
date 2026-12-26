@@ -14,13 +14,13 @@ using System.Windows.Threading;
 // How the windows of Yak look: buttons, the conversation, the steps of a task and the question before an action.
 sealed partial class Yak {
     const string InkMain="Text",InkSoft="Soft",Teal="Accent",TealPale="Chosen",Blue="infoText",BluePale="info",Red="Danger",RedPale="bad",Amber="warnText",AmberPale="warn",Edge="Edge",Hairline="Line",Side="Side",Off="Off",OffInk="OffText";
-    enum Role {Primary,Second,Quiet,Danger}
+    enum Role {Primary,Second,Quiet,Danger,Soft}
     static T Dress<T>(T button,Role role) where T:Button {
         bool full=role==Role.Primary || role==Role.Danger;
         button.Background=full?Ink(role==Role.Primary?Teal:Red):role==Role.Quiet?Brushes.Transparent:Ink("Page");
         button.ClearValue(Control.ForegroundProperty);button.Style=Lettering(full?"OnAccent":role==Role.Quiet?Teal:InkMain);
         button.BorderBrush=role==Role.Second?Ink(Edge):Brushes.Transparent;button.BorderThickness=new Thickness(role==Role.Second?1:0);
-        button.FontWeight=FontWeights.SemiBold;button.FontSize=15;button.MinHeight=44;button.MinWidth=44;
+        button.FontWeight=role==Role.Soft?FontWeights.Normal:FontWeights.SemiBold;button.FontSize=role==Role.Soft?16:15;button.MinHeight=44;button.MinWidth=44;
         button.Padding=role==Role.Quiet?new Thickness(8,6,8,6):new Thickness(14,8,14,8);
         RoundButton(button);return button;
     }
@@ -39,10 +39,10 @@ sealed partial class Yak {
     // Every state is told by colour that stays readable: under the pointer, pressed, chosen by the keyboard, and switched off.
     static ControlTemplate MakeButtonShape(){
         var root=new FrameworkElementFactory(typeof(Grid));
-        var ring=new FrameworkElementFactory(typeof(Border),"ring");ring.SetValue(FrameworkElement.MarginProperty,new Thickness(-3));ring.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));ring.SetValue(Border.BorderThicknessProperty,new Thickness(3));ring.SetValue(UIElement.IsHitTestVisibleProperty,false);
-        var box=new FrameworkElementFactory(typeof(Border),"box");box.SetValue(Border.CornerRadiusProperty,new CornerRadius(9));
+        var ring=new FrameworkElementFactory(typeof(Border),"ring");ring.SetValue(FrameworkElement.MarginProperty,new Thickness(-3));ring.SetValue(Border.CornerRadiusProperty,new CornerRadius(17));ring.SetValue(Border.BorderThicknessProperty,new Thickness(3));ring.SetValue(UIElement.IsHitTestVisibleProperty,false);
+        var box=new FrameworkElementFactory(typeof(Border),"box");box.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));
         box.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));box.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));box.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));
-        var shade=new FrameworkElementFactory(typeof(Border),"shade");shade.SetValue(Border.CornerRadiusProperty,new CornerRadius(9));shade.SetResourceReference(Border.BackgroundProperty,"Text");shade.SetValue(UIElement.OpacityProperty,0.0);shade.SetValue(UIElement.IsHitTestVisibleProperty,false);
+        var shade=new FrameworkElementFactory(typeof(Border),"shade");shade.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));shade.SetResourceReference(Border.BackgroundProperty,"Text");shade.SetValue(UIElement.OpacityProperty,0.0);shade.SetValue(UIElement.IsHitTestVisibleProperty,false);
         var words=new FrameworkElementFactory(typeof(ContentPresenter),"words");words.SetValue(FrameworkElement.MarginProperty,new TemplateBindingExtension(Control.PaddingProperty));words.SetValue(FrameworkElement.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));words.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
         root.AppendChild(box);root.AppendChild(shade);root.AppendChild(ring);root.AppendChild(words);
         var shape=new ControlTemplate(typeof(Button)){VisualTree=root};
@@ -63,26 +63,40 @@ sealed partial class Yak {
         button.Content=new TextBlock {Text=L(glyph),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=19};
         button.ToolTip=L(hint);System.Windows.Automation.AutomationProperties.SetName(button,L(hint));
     }
+    // A sign with its name under it, so that nobody has to guess what a picture means.
+    static void NamedSign(Button button,string glyph,string word,string hint){
+        Sign(button,glyph,hint);button.Width=Double.NaN;button.Height=52;button.MinWidth=56;button.Padding=new Thickness(4,0,4,0);
+        var inside=new StackPanel();var picture=(TextBlock)button.Content;button.Content=null;picture.FontSize=18;picture.HorizontalAlignment=HorizontalAlignment.Center;inside.Children.Add(picture);
+        inside.Children.Add(new TextBlock {Text=L(word),FontSize=12,Margin=new Thickness(0,3,0,0),HorizontalAlignment=HorizontalAlignment.Center});button.Content=inside;
+    }
+    static Image Portrait(ImageSource source,double height){
+        var image=new Image {Source=source,Height=height,Stretch=Stretch.Uniform,IsHitTestVisible=false};RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);return image;
+    }
     static TextBlock Words(string text,double size,string color,bool bold=false){
         var line=new TextBlock {Text=text,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal};AutoDirection(line);return line;
     }
     static void Say(TextBlock line){System.Windows.Automation.AutomationProperties.SetLiveSetting(line,System.Windows.Automation.AutomationLiveSetting.Polite);}
 
     // ---- the line under the name: where Yak thinks, and what it may do without asking ----
-    Button strip;
+    Button strip,missing;TextBlock headLine;
+    void BuildHead(StackPanel top,DockPanel head){
+        strip=new ShownButton {HorizontalContentAlignment=HorizontalAlignment.Left,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};Dress(strip,Role.Quiet);strip.Padding=new Thickness(8,4,8,5);strip.FontWeight=FontWeights.Normal;
+        var name=new StackPanel();name.Children.Add(Words(L("app.name"),20,InkMain,true));headLine=Words("",14,InkSoft);name.Children.Add(headLine);strip.Content=name;
+        strip.Click+=delegate {ShowSettings();OpenSettingsPage("settings.safety");};head.Children.Add(strip);
+        missing=new ShownButton {HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(16,0,16,6)};Dress(missing,Role.Quiet);missing.Background=Ink(AmberPale);missing.Style=Lettering(Amber);missing.Padding=new Thickness(14,10,14,10);
+        missing.Content=new TextBlock {Text=L("connection.missing"),TextWrapping=TextWrapping.Wrap};System.Windows.Automation.AutomationProperties.SetName(missing,L("connection.missing"));missing.Click+=delegate {ShowSetup();};top.Children.Add(missing);
+    }
     void RefreshStrip(){
         if(strip==null)return;
-        bool missing=!OutsideBrain && (provider.SelectedIndex>0 && secret.Password.Length==0 || model.Text.Trim().Length==0);
+        bool absent=!OutsideBrain && (provider.SelectedIndex>0 && secret.Password.Length==0 || model.Text.Trim().Length==0);
         bool free=readOnlyMode.IsChecked!=true && developerMode.IsChecked==true;
-        string place=OutsideBrain?L("outside_brain.connection"):L(provider.SelectedIndex>0?"strip.online":"strip.here");
+        string place=OutsideBrain?L("outside_brain.connection"):L(provider.SelectedIndex>0?"head.online":"head.here");
+        string now=L(mood==Mood.Ask?"head.ask":mood==Mood.Listen?"head.listen":child!=null?"head.working":readOnlyMode.IsChecked==true?"head.look":free?"head.free":"head.ready");
+        headLine.Text=String.Format(L("head.line"),Char.ToUpper(now[0])+now.Substring(1),place);headLine.Foreground=Ink(free && child==null?Amber:InkSoft);
+        missing.Visibility=absent?Visibility.Visible:Visibility.Collapsed;
         string rule=L(readOnlyMode.IsChecked==true?"strip.look":free?"strip.free":autoApproveActions.IsChecked==true?"strip.risky":"strip.each");
-        string text=missing?L("connection.missing"):String.Format(L("strip.line"),place,rule);
-        var color=missing || free?Amber:InkSoft;
-        var inside=new DockPanel {LastChildFill=true};
-        var next=new TextBlock {Text=L("glyph.next"),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=13,VerticalAlignment=VerticalAlignment.Center,Foreground=Ink(color)};DockPanel.SetDock(next,Dock.Right);inside.Children.Add(next);
-        inside.Children.Add(new TextBlock {Text=text,FontSize=14,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink(color)});
-        strip.Content=inside;strip.Background=Ink(missing || free?AmberPale:Side);strip.ToolTip=provider.SelectedItem+" · "+model.Text;strip.Tag=missing;
-        System.Windows.Automation.AutomationProperties.SetName(strip,text);
+        strip.ToolTip=rule+" · "+provider.SelectedItem+" · "+model.Text;
+        System.Windows.Automation.AutomationProperties.SetName(strip,L("app.name")+". "+headLine.Text+". "+rule);
     }
 
     // ---- the lists that open over the conversation: the plus and the menu ----
@@ -95,7 +109,7 @@ sealed partial class Yak {
         sheetName=title;sheetBody.Children.Clear();sheet.Content=sheetBody;sheetBody.Children.Add(Words(L(title),22,InkMain,true));
         for(int i=0;i+1<lines.Length;i+=2){
             var action=(Action)lines[i+1];
-            var b=Press(sheetBody,(string)lines[i],Role.Second,delegate {CloseSheet();action();});b.Margin=new Thickness(0,i==0?12:0,0,10);b.MinHeight=48;Forward(b);
+            var b=Press(sheetBody,(string)lines[i],Role.Soft,delegate {CloseSheet();action();});b.Margin=new Thickness(0,i==0?12:0,0,10);b.MinHeight=52;Forward(b);
         }
         Press(sheetBody,"sheet.close",Role.Quiet,CloseSheet).HorizontalAlignment=HorizontalAlignment.Left;
         toolPage.Visibility=Visibility.Collapsed;sheet.Visibility=Visibility.Visible;RefreshPages();sheet.ScrollToTop();
@@ -106,7 +120,7 @@ sealed partial class Yak {
         ShowSheet("sheet.add","sheet.file",(Action)PickAttachment,"sheet.window",(Action)CaptureWindow,"sheet.media",(Action)PickGeneration,"desktop.tools",(Action)delegate {ShowTools(true);targetSection.IsExpanded=true;},"sheet.plan",(Action)OpenPlan);
     }
     void MenuSheet(){
-        ShowSheet("sheet.menu","chat.new",(Action)NewChat,"sheet.window",(Action)CaptureWindow,"sheet.plan",(Action)OpenPlan,"costs.title",(Action)ShowUsage,"colors.title",(Action)ShowColors,"chat.save_file",(Action)ExportConversation,"timing.open",(Action)ShowTaskTiming,"diag.support",(Action)delegate {ExportReport(true);},"review.check",(Action)delegate {if(child==null)Execute("review");},"sheet.help",(Action)delegate {ShowSettings();OpenSettingsPage("settings.advanced");},"ui.settings",(Action)ShowSettings);
+        ShowSheet("sheet.menu","chat.new",(Action)NewChat,"ui.settings",(Action)ShowSettings,"sheet.window",(Action)CaptureWindow,"sheet.plan",(Action)OpenPlan,"costs.title",(Action)ShowUsage,"colors.title",(Action)ShowColors,"chat.save_file",(Action)ExportConversation,"timing.open",(Action)ShowTaskTiming,"diag.support",(Action)delegate {ExportReport(true);},"review.check",(Action)delegate {if(child==null)Execute("review");},"sheet.help",(Action)delegate {ShowSettings();OpenSettingsPage("settings.advanced");});
     }
     void PickAttachment(){
         if(child!=null)return;
@@ -125,40 +139,40 @@ sealed partial class Yak {
         inside.Children.Add(new TextBlock {Text=L(word),VerticalAlignment=VerticalAlignment.Center});
         button.Content=inside;button.ToolTip=L(hint);System.Windows.Automation.AutomationProperties.SetName(button,L(hint));
     }
-    void BuildWriting(){
-        controls.Children.Clear();
-        plus=new ShownButton();Sign(plus,"glyph.new","sheet.add");Dress(plus,Role.Second);plus.Padding=new Thickness(0);plus.Click+=delegate {PlusSheet();};
-        foreach(var one in new[]{plus,mic,send,stop}){writeButtons.Children.Add(one);one.HorizontalAlignment=HorizontalAlignment.Stretch;}
+    Border writeBox;readonly StackPanel stopBox=new StackPanel {Visibility=Visibility.Collapsed};
+    void BuildWriting(Grid writing){
+        controls.Children.Clear();writing.Margin=new Thickness(2,0,8,0);writing.VerticalAlignment=VerticalAlignment.Center;
+        plus=new ShownButton();Sign(plus,"glyph.new","sheet.add");plus.Click+=delegate {PlusSheet();};
+        foreach(var width in new[]{GridLength.Auto,new GridLength(1,GridUnitType.Star),GridLength.Auto})writeButtons.ColumnDefinitions.Add(new ColumnDefinition {Width=width});
+        int column=0;foreach(var one in new FrameworkElement[]{plus,writing,mic,send}){writeButtons.Children.Add(one);Grid.SetColumn(one,Math.Min(2,column++));}
+        writeBox=new Border {Child=writeButtons,Background=Ink("Page"),CornerRadius=new CornerRadius(22),Padding=new Thickness(8),Margin=new Thickness(0,6,0,0)};pane.Children.Add(writeBox);
+        Dress(stop,Role.Danger);stop.FontSize=17;stop.MinHeight=56;stop.Margin=new Thickness(0,6,0,0);stop.HorizontalAlignment=HorizontalAlignment.Stretch;stopBox.Children.Add(stop);
+        var keys=Words(L("stop.keys"),14,InkSoft);keys.HorizontalAlignment=HorizontalAlignment.Center;keys.Margin=new Thickness(0,6,0,0);stopBox.Children.Add(keys);pane.Children.Add(stopBox);
         RefreshWriting();
     }
+    // One thing to do at a time: write or talk when Yak is free, stop while it works, and only the answer while it asks.
     void RefreshWriting(){
         if(plus==null)return;
-        bool written=input.Text.Trim().Length>0,busy=stop.IsEnabled;
-        plus.IsEnabled=send.IsEnabled;
-        Dress(mic,written?Role.Second:Role.Primary);Dress(send,Role.Primary);Dress(stop,Role.Danger);
-        if(!written && send.IsEnabled){send.Background=Ink(Off);send.Foreground=Ink(OffInk);send.BorderBrush=Ink(Edge);send.BorderThickness=new Thickness(1);}
-        foreach(var one in new[]{mic,send,stop}){one.MinHeight=50;one.Padding=new Thickness(6,8,6,8);}
-        writeButtons.ColumnDefinitions.Clear();writeButtons.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-        plus.MinHeight=50;plus.Height=Double.NaN;plus.Width=48;plus.Margin=new Thickness(0);
-        int column=1;
-        foreach(var one in new[]{mic,send,stop}){
-            if(one==stop && !busy)continue;
-            writeButtons.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetColumn(one,column++);one.Margin=new Thickness(8,0,0,0);
-        }
+        bool written=input.Text.Trim().Length>0,asks=mood==Mood.Ask && reviewToken==null && child!=null;
+        plus.IsEnabled=send.IsEnabled;Dress(mic,Role.Primary);Dress(send,Role.Primary);
+        foreach(var one in new[]{mic,send}){one.MinHeight=48;one.Padding=new Thickness(16,8,18,8);one.Margin=new Thickness(0);one.VerticalAlignment=VerticalAlignment.Bottom;}
+        plus.Height=48;plus.VerticalAlignment=VerticalAlignment.Bottom;
+        mic.Visibility=written?Visibility.Collapsed:Visibility.Visible;send.Visibility=written?Visibility.Visible:Visibility.Collapsed;
+        writeBox.Visibility=send.IsEnabled && !asks?Visibility.Visible:Visibility.Collapsed;stopBox.Visibility=stop.IsEnabled && !asks?Visibility.Visible:Visibility.Collapsed;
     }
 
     // ---- the conversation ----
     Border Notice(string title,string text,string color,string back){
         var inside=new StackPanel();if(title.Length>0)inside.Children.Add(Words(title,16,color,true));
         if(text.Length>0)inside.Children.Add(Words(text,15,InkMain));
-        return new Border {Background=Ink(back),CornerRadius=new CornerRadius(8),Padding=new Thickness(16,12,16,12),Margin=new Thickness(0,8,0,8),Child=inside};
+        return new Border {Background=Ink(back),CornerRadius=new CornerRadius(16),Padding=new Thickness(18,14,18,14),Margin=new Thickness(0,8,0,8),Child=inside};
     }
     static StackPanel HolderOf(TextBlock line){return line==null?null:line.Tag as StackPanel;}
     TextBlock Turn(string name,string text,bool user,string again=null){
         var line=Words(DisplayMessage(text),16,InkMain);line.LineHeight=23;
         if(user){
             var bubbleButton=new ShownButton {HorizontalAlignment=HorizontalAlignment.Right,HorizontalContentAlignment=HorizontalAlignment.Left,MaxWidth=330,Margin=new Thickness(0,10,0,8),ToolTip=L("message.actions")};
-            Dress(bubbleButton,Role.Quiet);bubbleButton.Background=Ink(BluePale);bubbleButton.FontWeight=FontWeights.Normal;bubbleButton.Padding=new Thickness(16,11,16,11);bubbleButton.Content=line;
+            Dress(bubbleButton,Role.Quiet);bubbleButton.Background=Ink(TealPale);bubbleButton.FontWeight=FontWeights.Normal;bubbleButton.Padding=new Thickness(16,11,16,11);bubbleButton.Content=line;
             System.Windows.Automation.AutomationProperties.SetName(bubbleButton,name+": "+text);
             string request=again??text;var menu=new ContextMenu {FontSize=15};
             Action<string,Action> put=delegate(string key,Action action){var item=new MenuItem {Header=L(key),MinHeight=40,VerticalContentAlignment=VerticalAlignment.Center};item.Click+=delegate {action();};menu.Items.Add(item);};
@@ -176,23 +190,28 @@ sealed partial class Yak {
     void TurnAction(Panel row,string key,bool user,Action action){Press(row,key,Role.Second,action);}
     // A short answer is what the person waited for, so it is large. A long one is for reading.
     static void AnswerSize(TextBlock line,string text){
-        bool large=text.Length<=48 && text.IndexOf('\n')<0;line.FontSize=large?24:16;line.FontWeight=large?FontWeights.SemiBold:FontWeights.Normal;line.LineHeight=large?32:23;
+        bool large=text.Length<=48 && text.IndexOf('\n')<0;
+        if(large && text.Length>1 && Char.IsLower(text[0]) && Char.IsLower(text[1]))line.Text=DisplayMessage(Char.ToUpper(text[0])+text.Substring(1));line.FontSize=large?24:16;line.FontWeight=large?FontWeights.SemiBold:FontWeights.Normal;line.LineHeight=large?32:23;
     }
 
     // ---- what happens now ----
-    sealed class Step {public string key,text;public DateTime at;public double seconds=-1;public bool failed;}
+    // state: 0 going on, 1 done, 2 did not work
+    sealed class Step {public string text,place="";public DateTime at;public double seconds=-1;public int state,times=1;public bool look;}
     readonly List<Step> steps=new List<Step>();
     readonly DispatcherTimer liveClock=new DispatcherTimer {Interval=TimeSpan.FromSeconds(1)};
-    StackPanel live,liveSteps;TextBlock liveTitle,liveSub;ProgressBar liveBar;
+    StackPanel live,liveSteps;TextBlock liveTitle,liveWhere,liveSub;ProgressBar liveBar;Border liveCard;
     DateTime taskStart,lastChange;bool waitingNow,loadingNow,allSteps;
     void BeginLive(){
         steps.Clear();waitingNow=true;loadingNow=allSteps=false;taskStart=lastChange=DateTime.UtcNow;
         var stack=HolderOf(pendingText);if(stack==null)return;
         pendingText.Visibility=Visibility.Collapsed;
-        live=new StackPanel();liveTitle=Words(L("live.preparing"),22,InkMain,true);Say(liveTitle);liveSub=Words("",15,InkSoft);liveSub.Margin=new Thickness(0,4,0,10);
-        liveBar=new ProgressBar {IsIndeterminate=quiet.IsChecked!=true,Height=4,BorderThickness=new Thickness(0),Background=Ink(BluePale),Foreground=Ink(Blue),Margin=new Thickness(0,0,0,12)};
-        liveSteps=new StackPanel();
-        live.Children.Add(liveTitle);live.Children.Add(liveSub);live.Children.Add(liveBar);live.Children.Add(liveSteps);stack.Children.Insert(0,live);
+        live=new StackPanel();liveTitle=Words(L("live.preparing"),22,InkMain,true);Say(liveTitle);liveWhere=Words("",16,InkSoft);liveWhere.Visibility=Visibility.Collapsed;
+        var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};words.Children.Add(liveTitle);words.Children.Add(liveWhere);
+        var head=new DockPanel {Margin=new Thickness(0,0,0,12)};var yak=Portrait(settingsYaks[5],112);yak.Margin=new Thickness(-10,0,12,0);DockPanel.SetDock(yak,Dock.Left);head.Children.Add(yak);head.Children.Add(words);
+        liveBar=new ProgressBar {IsIndeterminate=quiet.IsChecked!=true,Height=4,BorderThickness=new Thickness(0),Background=Ink(TealPale),Foreground=Ink(Teal),Margin=new Thickness(0,0,0,12)};
+        liveSteps=new StackPanel();liveCard=new Border {Child=liveSteps,Background=Ink("Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(18,10,18,10),Margin=new Thickness(0,0,0,10),Visibility=Visibility.Collapsed};
+        liveSub=Words("",14,InkSoft);
+        live.Children.Add(head);live.Children.Add(liveBar);live.Children.Add(liveCard);live.Children.Add(liveSub);stack.Children.Insert(0,live);
         liveClock.Tick-=LiveTick;liveClock.Tick+=LiveTick;liveClock.Start();LiveTick(null,null);feed.ScrollToEnd();
     }
     static string Seconds(double s){return s<60?String.Format(L("live.seconds"),Math.Max(0,(int)Math.Round(s))):String.Format(L("live.minutes"),(int)s/60,(int)s%60);}
@@ -200,46 +219,58 @@ sealed partial class Yak {
         if(live==null){liveClock.Stop();return;}
         double quietFor=(DateTime.UtcNow-lastChange).TotalSeconds;
         string spent=LiveTokens();
-        liveSub.Text=loadingNow?String.Format(L("load.time"),Seconds(quietFor)):waitingNow && steps.Count>0 && quietFor>=5?String.Format(L("live.quiet"),Seconds(quietFor)):steps.Count==0?String.Format(L("live.first"),Seconds(quietFor)):Seconds((DateTime.UtcNow-taskStart).TotalSeconds);
+        liveSub.Text=loadingNow?String.Format(L("load.time"),Seconds(quietFor)):Seconds((DateTime.UtcNow-taskStart).TotalSeconds);
         if(spent.Length>0)liveSub.Text+=" · "+spent;
     }
     UsageRow Used(){try{return usage.StartsWith("{")?json.Deserialize<UsageRow>(usage):null;}catch(Exception){return null;}}
     string LiveTokens(){var row=Used();return row==null || row.calls==0 || row.tokens_missing>=row.calls?"":String.Format(L("costs.tokens"),Number(row.input+row.output));}
+    void LiveWords(string title,string where){liveTitle.Text=DisplayMessage(title);liveWhere.Text=DisplayMessage(where);liveWhere.Visibility=where.Length>0?Visibility.Visible:Visibility.Collapsed;}
     void ShowLoading(string note,bool begins){
         loadingNow=begins;lastChange=DateTime.UtcNow;
         if(live==null){status.Text=begins?note:"";return;}
-        liveTitle.Text=L(begins?"load.title":steps.Count>0?"live.waiting":"live.preparing");liveBar.Visibility=begins || steps.Count==0?Visibility.Visible:Visibility.Collapsed;
-        var old=live.Children.OfType<Border>().FirstOrDefault();if(old!=null)live.Children.Remove(old);
-        if(begins)live.Children.Add(Notice("",note,Blue,BluePale));
+        LiveWords(L(begins?"load.title":steps.Count>0?"live.waiting":"live.preparing"),"");liveBar.Visibility=begins || steps.Count==0?Visibility.Visible:Visibility.Collapsed;
+        var old=live.Children.OfType<Border>().FirstOrDefault(x=>x!=liveCard);if(old!=null)live.Children.Remove(old);
+        if(begins)live.Children.Add(Notice("",note,InkMain,"Page"));
         LiveTick(null,null);feed.ScrollToEnd();
     }
-    /// <summary>While a task runs, one place shows what happens now and the latest steps. Steps of the same kind in the same window are one line.</summary>
-    void ShowProgress(string now,bool step){
+    /// <summary>One place shows what happens now and what has happened. A step is called done only after the worker said so. A look at the screen makes room for the next step, so that the list tells what was done.</summary>
+    void ShowProgress(string now,string kind){
         if(pendingText==null || live==null)return;
-        waitingNow=!step;var before=steps.Count==0?null:steps[steps.Count-1];
-        if(!step){liveTitle.Text=L(steps.Count==0?"live.preparing":"live.waiting");DrawSteps();LiveTick(null,null);return;}
-        lastChange=DateTime.UtcNow;
-        var parts=now.Split(new[]{" · "},StringSplitOptions.RemoveEmptyEntries);string row=parts.Length>2?parts[0]+" · "+parts[parts.Length-1]:now;
-        if(before==null || before.key!=row){
-            if(before!=null)before.seconds=(DateTime.UtcNow-before.at).TotalSeconds;
-            steps.Add(new Step {key=row,text=row,at=DateTime.UtcNow});
+        var last=steps.Count==0?null:steps[steps.Count-1];waitingNow=kind=="wait" || kind=="done" || kind=="failed";
+        if(kind=="wait"){LiveWords(L(steps.Count==0?"live.preparing":"live.waiting"),"");DrawSteps();LiveTick(null,null);return;}
+        var lines=now.Split(new[]{'\n'},2);string what=lines[0],where=lines.Length>1?lines[1]:"";lastChange=DateTime.UtcNow;
+        if(kind=="done" || kind=="failed"){
+            if(last==null || last.state!=0)return;
+            last.seconds=(DateTime.UtcNow-last.at).TotalSeconds;last.state=kind=="done"?1:2;
+            if(last.state==1){last.text=what;last.place=where;}
+            var before=steps.Count>1?steps[steps.Count-2]:null;
+            if(before!=null && before.state==last.state && before.text==last.text && before.place==last.place){before.times++;before.seconds+=last.seconds;steps.Remove(last);}
+        }else{
+            if(kind=="named" && last!=null && last.state==0){last.text=what;last.place=where;}
+            else{
+                // A step that never started, and a look that led to this step, leave the list.
+                if(last!=null && (last.state==0 || last.look))steps.Remove(last);
+                steps.Add(new Step {text=what,place=where,look=kind=="look",at=DateTime.UtcNow});
+            }
+            LiveWords(what,where);
         }
-        liveBar.Visibility=Visibility.Collapsed;liveTitle.Text=DisplayMessage(now);DrawSteps();LiveTick(null,null);feed.ScrollToEnd();
+        liveBar.Visibility=Visibility.Collapsed;DrawSteps();LiveTick(null,null);feed.ScrollToEnd();
     }
     void DrawSteps(){
-        liveSteps.Children.Clear();int from=allSteps?0:Math.Max(0,steps.Count-4);
-        if(from>0){var more=Press(liveSteps,"live.earlier",Role.Quiet,delegate {allSteps=true;DrawSteps();});((TextBlock)more.Content).Text=String.Format(L("live.earlier"),from);System.Windows.Automation.AutomationProperties.SetName(more,String.Format(L("live.earlier"),from));more.HorizontalAlignment=HorizontalAlignment.Left;}
-        for(int i=from;i<steps.Count;i++)liveSteps.Children.Add(StepLine(steps[i],i==from,i==steps.Count-1,!waitingNow && i==steps.Count-1,false));
+        liveSteps.Children.Clear();int from=allSteps?0:Math.Max(0,steps.Count-5);
+        if(from>0){var more=Press(liveSteps,"live.earlier",Role.Quiet,delegate {allSteps=true;DrawSteps();});((TextBlock)more.Content).Text=String.Format(L("live.earlier"),from);System.Windows.Automation.AutomationProperties.SetName(more,String.Format(L("live.earlier"),from));more.HorizontalAlignment=HorizontalAlignment.Left;more.Margin=new Thickness(-8,0,0,0);}
+        for(int i=from;i<steps.Count;i++)liveSteps.Children.Add(StepLine(steps[i],false));
+        liveCard.Visibility=steps.Count>0?Visibility.Visible:Visibility.Collapsed;
     }
-    static UIElement StepLine(Step step,bool first,bool last,bool now,bool timed){
+    static UIElement StepLine(Step step,bool timed){
         var row=new Grid {MinHeight=36};
-        foreach(var width in new[]{new GridLength(32),new GridLength(1,GridUnitType.Star),GridLength.Auto})row.ColumnDefinitions.Add(new ColumnDefinition {Width=width});
-        var track=new Grid {Width=2,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(11,0,0,0)};track.RowDefinitions.Add(new RowDefinition());track.RowDefinitions.Add(new RowDefinition());
-        for(int half=0;half<2;half++)if(half==0?!first:!last){var bar=new Border {Background=Ink(Hairline)};Grid.SetRow(bar,half);track.Children.Add(bar);}
-        row.Children.Add(track);
-        UIElement mark=now?(UIElement)new Border {Width=8,Height=8,CornerRadius=new CornerRadius(4),Background=Ink("Page")}:step.failed?new TextBlock {Text=L("glyph.failed"),FontSize=15,FontWeight=FontWeights.Bold,Foreground=Ink("Page"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}:new TextBlock {Text=L("glyph.check"),FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=12,Foreground=Ink("Page"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        row.Children.Add(new Border {Width=24,Height=24,CornerRadius=new CornerRadius(12),Background=Ink(now?Blue:step.failed?Red:Teal),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Child=mark});
-        var text=Words(DisplayMessage(step.text),15,now?Blue:step.failed?Red:InkMain,now);text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new Thickness(4,4,8,4);Grid.SetColumn(text,1);row.Children.Add(text);
+        foreach(var width in new[]{new GridLength(30),new GridLength(1,GridUnitType.Star),GridLength.Auto})row.ColumnDefinitions.Add(new ColumnDefinition {Width=width});
+        bool now=step.state==0 && !timed;
+        UIElement mark=step.state==0?(UIElement)new Border {Width=10,Height=10,CornerRadius=new CornerRadius(5),Background=Ink(now?Teal:Edge),Margin=new Thickness(3,0,0,0),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center}:
+            new TextBlock {Text=L(step.state==2?"glyph.failed":"glyph.check"),FontFamily=new FontFamily(step.state==2?"Segoe UI":"Segoe MDL2 Assets"),FontSize=step.state==2?18:16,FontWeight=step.state==2?FontWeights.Bold:FontWeights.Normal,Foreground=Ink(step.state==2?Red:Teal),Margin=new Thickness(step.state==2?5:0,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        row.Children.Add(mark);
+        string said=step.times>1?String.Format(L("step.times"),step.text,step.times):step.text;if(step.state==2)said=String.Format(L("step.missed"),said);
+        var text=Words(DisplayMessage(said),16,InkMain,now);text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new Thickness(0,5,8,5);Grid.SetColumn(text,1);row.Children.Add(text);
         if(timed && step.seconds>=0){var time=new TextBlock {Text=Seconds(step.seconds),FontSize=14,Foreground=Ink(InkSoft),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(time,2);row.Children.Add(time);}
         return row;
     }
@@ -261,13 +292,20 @@ sealed partial class Yak {
         var line=pendingText;pendingText=null;if(line==null)return;
         var stack=HolderOf(line);liveClock.Stop();
         if(live!=null && stack!=null)stack.Children.Remove(live);live=null;
-        if(steps.Count>0){var end=steps[steps.Count-1];if(end.seconds<0)end.seconds=(DateTime.UtcNow-end.at).TotalSeconds;end.failed=mood==Mood.Sigh;}
+        if(steps.Count>0){var end=steps[steps.Count-1];if(end.seconds<0)end.seconds=(DateTime.UtcNow-end.at).TotalSeconds;if(end.state==0 && mood==Mood.Sigh)end.state=2;}
         line.Visibility=Visibility.Visible;line.Text=DisplayMessage(text);
         if(stack!=null && (mood==Mood.Halt || mood==Mood.Sigh)){
-            bool bad=mood==Mood.Sigh;stack.Children.Remove(line);line.FontSize=15;
-            var inside=new StackPanel();inside.Children.Add(Words(L(bad?"end.failed":text==L("ask.declined")?"end.declined":"end.stopped"),16,bad?Red:Blue,true));inside.Children.Add(line);
-            stack.Children.Insert(0,new Border {Background=Ink(bad?RedPale:BluePale),CornerRadius=new CornerRadius(8),Padding=new Thickness(16,12,16,12),Child=inside});
-        }else AnswerSize(line,text);
+            bool bad=mood==Mood.Sigh;stack.Children.Remove(line);string title=L(bad?"end.failed":text==L("ask.declined")?"end.declined":"end.stopped");
+            // The heading says it already, so the same word does not stand under it again.
+            var parts=text.Split('\n');if(parts[0].Trim().TrimEnd('.')==title){text=String.Join("\n",parts.Skip(1)).Trim();line.Text=DisplayMessage(text);if(text.Length==0)line.Visibility=Visibility.Collapsed;}
+            var inside=new StackPanel();inside.Children.Add(Words(title,20,bad?Red:InkMain,true));line.Margin=new Thickness(0,4,0,0);inside.Children.Add(line);
+            stack.Children.Insert(0,new Border {Background=Ink(bad?RedPale:"Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(20,16,20,16),Child=inside});
+        }else{
+            AnswerSize(line,text);
+            if(stack!=null && mood==Mood.Happy && line.FontSize>20 && text!=L("chat.interrupted")){
+                stack.Children.Remove(line);var both=new DockPanel();var yak=Portrait(calmYak,104);yak.Margin=new Thickness(0,0,16,0);DockPanel.SetDock(yak,Dock.Left);both.Children.Add(yak);line.VerticalAlignment=VerticalAlignment.Center;both.Children.Add(line);stack.Children.Insert(0,both);
+            }
+        }
         if(stack!=null)Afterwards(stack,line);
         AskIfWorked(line);feed.ScrollToEnd();
     }
@@ -276,14 +314,14 @@ sealed partial class Yak {
         double took=(DateTime.UtcNow-taskStart).TotalSeconds;var done=steps.ToArray();
         var row=new WrapPanel {Margin=new Thickness(-8,4,0,0)};stack.Children.Add(row);
         Action<Button,string> name=(b,text)=>{((TextBlock)b.Content).Text=text;System.Windows.Automation.AutomationProperties.SetName(b,text);};
-        var list=new StackPanel {Visibility=Visibility.Collapsed,Margin=new Thickness(0,4,0,8)};
+        var rows=new StackPanel();var list=new Border {Child=rows,Background=Ink("Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(18,10,18,10),Visibility=Visibility.Collapsed,Margin=new Thickness(0,4,0,8)};
         if(done.Length>0){
-            for(int i=0;i<done.Length;i++)list.Children.Add(StepLine(done[i],i==0,i==done.Length-1,false,true));
+            for(int i=0;i<done.Length;i++)rows.Children.Add(StepLine(done[i],true));
             string label=String.Format(L(done.Length==1?"live.one_step":"live.steps"),done.Length);Button open=null;
             Action<bool> set=on=>{list.Visibility=on?Visibility.Visible:Visibility.Collapsed;name(open,String.Format(L(on?"fold.close":"fold.open"),label));};
             open=Press(row,"live.steps",Role.Quiet,delegate {set(list.Visibility!=Visibility.Visible);});set(false);
         }
-        var numbers=new Border {Background=Ink(Side),CornerRadius=new CornerRadius(8),Padding=new Thickness(14,10,14,8),Margin=new Thickness(0,4,0,8)};
+        var numbers=new Border {Background=Ink("Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(18,12,18,10),Margin=new Thickness(0,4,0,8)};
         if(used!=null && used.calls>0){
             bool here=used.local==used.calls;string label=here?(used.tokens_missing>=used.calls?L("costs.unknown_tokens"):String.Format(L("costs.tokens"),Number(used.input+used.output))):Price(used);label+=" · "+Seconds(took);
             var facts=new StackPanel();numbers.Child=facts;
@@ -300,7 +338,7 @@ sealed partial class Yak {
             bool wanted=false;try{wanted=File.Exists(DetailsFile) && File.ReadAllText(DetailsFile).Trim()=="1";}catch(Exception){}set(wanted);
         }else{numbers.Visibility=Visibility.Collapsed;var time=Words(Seconds(took),15,InkSoft);time.VerticalAlignment=VerticalAlignment.Center;time.Margin=new Thickness(8,0,4,0);row.Children.Add(time);}
         Press(row,"chat.copy",Role.Quiet,delegate {try{Clipboard.SetText(line.Text);status.Text=L("chat.copied");}catch(Exception){status.Text=L("chat.failed");}});
-        foreach(var b in row.Children.OfType<Button>())b.Margin=new Thickness(0,0,4,0);
+        foreach(var b in row.Children.OfType<Button>()){b.Margin=new Thickness(0,0,4,0);b.Style=Lettering(InkSoft);b.FontWeight=FontWeights.Normal;}
         stack.Children.Add(list);stack.Children.Add(numbers);
     }
 
@@ -429,16 +467,32 @@ sealed partial class Yak {
     }
 
     // ---- the question before an action ----
-    readonly StackPanel askPanel=new StackPanel {Visibility=Visibility.Collapsed,Margin=new Thickness(0,0,0,10)};
-    readonly TextBlock askText=Words("",18,InkMain,true);
-    Button refuse;
+    readonly Border askPanel=new Border {Visibility=Visibility.Collapsed,Background=Ink("Page"),CornerRadius=new CornerRadius(22),Padding=new Thickness(22,20,22,14),Margin=new Thickness(0,6,0,10)};
+    readonly TextBlock askText=Words("",24,InkMain,true),askWhere=Words("",16,InkMain),askCall=Words("",13,InkSoft);
+    Button refuse,askMore;ScrollViewer askCode;
     void BuildAsk(){
-        Say(askText);askPanel.Children.Add(new ScrollViewer {Content=askText,MaxHeight=150,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,0,0,10)});
-        var two=new Grid();two.ColumnDefinitions.Add(new ColumnDefinition());two.ColumnDefinitions.Add(new ColumnDefinition());
+        var inside=new StackPanel();askPanel.Child=inside;Say(askText);inside.Children.Add(askText);
+        askWhere.Margin=new Thickness(0,8,0,0);inside.Children.Add(new ScrollViewer {Content=askWhere,MaxHeight=150,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,0,0,18)});
         refuse=new ShownButton();refuse.Click+=delegate {Decline();};
-        Dress(accept,Role.Primary);Dress(refuse,Role.Second);accept.Content=L("ask.yes");refuse.Content=L("ask.no");
-        System.Windows.Automation.AutomationProperties.SetName(accept,L("ask.yes"));System.Windows.Automation.AutomationProperties.SetName(refuse,L("ask.no"));
-        accept.MinHeight=refuse.MinHeight=58;accept.Margin=new Thickness(0);refuse.Margin=new Thickness(10,0,0,0);Grid.SetColumn(refuse,1);two.Children.Add(accept);two.Children.Add(refuse);askPanel.Children.Add(two);
+        Dress(accept,Role.Primary);Dress(refuse,Role.Second);accept.Content=L("ask.yes");refuse.Content=L("ask.stop");refuse.Background=Ink(TealPale);refuse.BorderThickness=new Thickness(0);
+        System.Windows.Automation.AutomationProperties.SetName(accept,L("ask.yes"));System.Windows.Automation.AutomationProperties.SetName(refuse,L("ask.stop"));
+        accept.MinHeight=refuse.MinHeight=56;accept.FontSize=refuse.FontSize=17;accept.Margin=new Thickness(0);refuse.Margin=new Thickness(0,10,0,6);inside.Children.Add(accept);inside.Children.Add(refuse);
+        // The exact call stays reachable for who wants to read it, but nobody has to read code to decide.
+        askMore=Press(inside,"ask.show",Role.Quiet,delegate {AskDetails(askCode.Visibility!=Visibility.Visible);});askMore.HorizontalAlignment=HorizontalAlignment.Center;askMore.Margin=new Thickness(0);
+        askCode=new ScrollViewer {Content=askCall,MaxHeight=140,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,4,0,8)};inside.Children.Add(askCode);
+    }
+    void AskDetails(bool on){askCode.Visibility=on?Visibility.Visible:Visibility.Collapsed;((TextBlock)askMore.Content).Text=L(on?"ask.hide":"ask.show");System.Windows.Automation.AutomationProperties.SetName(askMore,L(on?"ask.hide":"ask.show"));if(on)feed.ScrollToEnd();}
+    // A question comes as: what will happen, where or with which words, and after a fixed heading the exact call.
+    static string[] AskParts(string message){
+        string mark="\n\n"+L("review.details")+"\n",text=message.Replace("\r\n","\n");int at=text.IndexOf(mark,StringComparison.Ordinal);
+        string head=at<0?text:text.Substring(0,at),code=at<0?"":text.Substring(at+mark.Length);var lines=head.Split(new[]{'\n'},2);
+        return new[]{lines[0],lines.Length>1?lines[1]:"",code};
+    }
+    void ShowAsk(string message){
+        var part=AskParts(message);askText.Text=DisplayMessage(part[0]);askWhere.Text=DisplayMessage(part[1]);askWhere.Visibility=part[1].Length>0?Visibility.Visible:Visibility.Collapsed;askCall.Text=part[2];
+        askMore.Visibility=part[2].Length>0?Visibility.Visible:Visibility.Collapsed;AskDetails(false);
+        if(toolPage.Visibility==Visibility.Visible)ShowTools(false);if(sheetName.Length>0)CloseSheet();
+        Dispatcher.BeginInvoke(new Action(delegate {feed.ScrollToEnd();}),DispatcherPriority.Background);
     }
     /// <summary>No means that this action is not done, in no other way either. The task ends and nothing was sent.</summary>
     void Decline(){
@@ -447,18 +501,19 @@ sealed partial class Yak {
     }
 
     // ---- listening ----
-    readonly StackPanel listening=new StackPanel {Visibility=Visibility.Collapsed,Margin=new Thickness(22,20,22,0)};
-    readonly ProgressBar heardLevel=new ProgressBar {Minimum=0,Maximum=1,Height=18,BorderThickness=new Thickness(0),Background=Ink("Page"),Foreground=Ink(Teal)};
+    readonly StackPanel listening=new StackPanel {Visibility=Visibility.Collapsed,Margin=new Thickness(22,6,22,0)};
+    readonly ProgressBar heardLevel=new ProgressBar {Minimum=0,Maximum=1,Height=12,BorderThickness=new Thickness(0),Background=Ink(TealPale),Foreground=Ink(Teal)};
     readonly TextBlock heardTime=Words("",16,Teal,true);
     readonly DispatcherTimer listenClock=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(500)};
     DateTime listenStart;bool finishSpeaking;
     void BuildListening(){
-        var title=Words(L("ui.listening"),24,InkMain,true);Say(title);listening.Children.Add(title);
-        var hint=Words(L("listen.hint"),15,InkSoft);hint.Margin=new Thickness(0,4,0,16);listening.Children.Add(hint);
+        listening.Children.Add(Portrait(listenYak,170));
+        var title=Words(L("ui.listening"),26,InkMain,true);title.HorizontalAlignment=HorizontalAlignment.Center;title.Margin=new Thickness(0,10,0,0);Say(title);listening.Children.Add(title);
+        var hint=Words(L("listen.hint"),15,InkSoft);hint.Margin=new Thickness(0,4,0,18);hint.TextAlignment=TextAlignment.Center;listening.Children.Add(hint);
         var inside=new StackPanel();inside.Children.Add(heardLevel);heardTime.Margin=new Thickness(0,14,0,0);heardTime.HorizontalAlignment=HorizontalAlignment.Center;inside.Children.Add(heardTime);
         heardLevel.SetBinding(System.Windows.Controls.Primitives.RangeBase.ValueProperty,new Binding("Value"){Source=microphoneLevel});
-        listening.Children.Add(new Border {Background=Ink(TealPale),CornerRadius=new CornerRadius(8),Padding=new Thickness(20,26,20,18),Margin=new Thickness(0,0,0,18),Child=inside});
-        Press(listening,"listen.finish",Role.Primary,delegate {finishSpeaking=true;}).HorizontalAlignment=HorizontalAlignment.Left;
+        listening.Children.Add(new Border {Background=Ink("Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(20,20,20,14),Margin=new Thickness(0,0,0,14),Child=inside});
+        var finish=Press(listening,"listen.finish",Role.Primary,delegate {finishSpeaking=true;});finish.MinHeight=56;finish.FontSize=17;finish.Margin=new Thickness(0);
         listenClock.Tick+=delegate {var past=DateTime.UtcNow-listenStart;heardTime.Text=String.Format(L("listen.time"),((int)past.TotalMinutes).ToString("00"),past.Seconds.ToString("00"));};
         pages.Children.Add(listening);
     }

@@ -204,8 +204,7 @@ sealed partial class Yak {
         string turn=ratingTurn;ratingTurn="";
         var stack=HolderOf(line);
         if(turn=="" || stack==null)return;
-        stack.Children.Add(new Border {Height=1,Background=Ink(Hairline),Margin=new Thickness(0,8,0,8)});
-        var row=new WrapPanel();stack.Children.Add(row);
+        var row=new WrapPanel {Margin=new Thickness(0,10,0,0)};stack.Children.Add(row);
         Action<string> show=delegate(string key){
             var note=new TextBlock {Text=L(key),FontSize=15,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink(InkMain),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,8)};
             System.Windows.Automation.AutomationProperties.SetLiveSetting(note,System.Windows.Automation.AutomationLiveSetting.Polite);AutoDirection(note);row.Children.Add(note);
@@ -220,8 +219,7 @@ sealed partial class Yak {
             else{show("rate.not_saved");ask();}
         };
         ask=delegate {
-            TurnAction(row,"rate.worked",false,delegate {give(true);});
-            TurnAction(row,"rate.failed",false,delegate {give(false);});
+            foreach(bool good in new[]{true,false}){bool worked=good;var b=Press(row,good?"rate.worked":"rate.failed",Role.Soft,delegate {give(worked);});((TextBlock)b.Content).Text=L(good?"rate.yes":"rate.no");b.MinWidth=72;}
         };
         show("rate.question");ask();
     }
@@ -371,7 +369,7 @@ sealed partial class Yak {
     }
     void NewChat(){
         if(child!=null || speech!=null || openingMic)return;
-        thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;
+        thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;ForgetFailure();
         ResetContext();conversation=Guid.NewGuid().ToString("N");resumedChat=false;Open();ShowTools(false);status.Text="";
     }
     void MenuAction(ContextMenu menu,string key,Action action){
@@ -971,7 +969,7 @@ sealed partial class Yak {
         dismiss.Tick+=delegate {bubble.IsOpen=false;dismiss.Stop();};
         Closed+=delegate {dismiss.Stop();bubble.IsOpen=false;};
         IsVisibleChanged+=delegate {if(!IsVisible)bubble.IsOpen=false;};
-        var talk=new StackPanel {Margin=new Thickness(24,10,22,16)};talk.Children.Add(welcome);talk.Children.Add(thread);feed.Content=talk;
+        var talk=new StackPanel {Margin=new Thickness(24,10,22,16)};talk.Children.Add(welcome);talk.Children.Add(thread);talk.Children.Add(askPanel);talk.Children.Add(alerts);feed.Content=talk;
         var bar=footer;
         generationButton=new ShownButton();
         try{
