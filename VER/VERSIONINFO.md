@@ -3649,4 +3649,13 @@ Files: Calibration.cs.
 - Opening the studio directly on the results no longer ends the program. The first page is drawn when the window runs, so that the report comes back to it.
 Results: alpha.416 to 419 ended with an error when the studio was closed and Yak opened its results.
 Next action: wait for the owner's view of the studio, then the same picture package for the windows of Yak.
+Physical verification on alpha.420: see the results under Alpha.421.
+
+## Alpha.421 Approval that waits and speaks plainly
+
+Files: Companion.cs, worker.py, runtime_yak.py, languages.txt.
+- A question before a step waits until the person decides. It ended the task after 30 seconds before, too short for a person who needs longer to press or to speak.
+- The question says the step in plain words first. The exact call stays below it under "Details".
+Limits: a program that was found more than ten minutes ago is looked for again after the approval.
+Next action: finish the picture package for the windows of Yak.
 Physical verification pending.

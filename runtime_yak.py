@@ -18592,6 +18592,12 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             routine_desktop=control.get("tag")=="a" and bool(control.get("href")) and not browser_preview.get("form") and urlsplit(href).scheme in ("http","https")
         if recovery_reason:
             detail=tr("review.operation_recovery",len(recovery_effects))+"\n"+name+"\n"+detail
+        # First what the step does, in the person's words. The exact call stays below it.
+        said=req.get("_step_words")
+        if said and said[0]==name:
+            known=req.get("_app_discovery_refs",{}).get(args.get("discovery_ref")) if name=="yak.app_open" and isinstance(args.get("discovery_ref"),str) else None
+            program=str((known or {}).get("requested_name") or "").strip()[:60]
+            detail=tr("review.plain",said[1]+(" · "+program if program else ""))+"\n\n"+tr("review.details")+"\n"+detail
         reviewed_exit_effects=blocking_effect_set() if name=="yak.application_graceful_exit" else None
         if recovery_reason and reviewed_exit_effects is not None and reviewed_exit_effects!=recovery_effects:
             raise NativeActionRejected("authorization_changed")

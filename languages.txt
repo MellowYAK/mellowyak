@@ -612,6 +612,8 @@ bridge.send|Send to model|Отправить модели
 bridge.folder|Workspace|Рабочая папка
 bridge.required|Set the server alias, turn off read-only mode and add a prompt, image or audio.|Укажите имя сервера, выключите режим чтения и добавьте запрос, изображение или звук.
 bridge.title|MCP tools and media models|Инструменты MCP и модели мультимедиа
+review.plain|Yak asks before this step: {0}. It waits until you decide.|Як спрашивает перед этим шагом: {0}. Он ждёт вашего решения.
+review.details|Details:|Подробности:
 bridge.review|Review command|Проверка команды
 bridge.notice|This command runs with your Windows account permissions. Review all lines before running. Stopping cannot undo changes.|Команда выполняется с правами вашей учётной записи Windows. Проверьте все строки. Остановка не отменит изменения.
 bridge.cancel|Cancel|Отмена

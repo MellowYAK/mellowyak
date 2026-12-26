@@ -4760,6 +4760,7 @@ def run_tools(req,choice):
             req["_route_hint"]="desktop"
             contracts=tool_contracts()
         step_label=step_words(req,name,choice.get("arguments"))
+        req["_step_words"]=(name,step_label)
         emit("toolStep",step_label,"step")
         # The catalog already contains the validated schema for this request.
         item=catalog[name][0]

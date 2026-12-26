@@ -1176,7 +1176,8 @@ sealed partial class Yak : Window {
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)) {
                             Finish(Mood.Halt,L("ui.change_blocked_in_read_only_mode")); return;
                         }
-                        pending=ev.token; TimeoutAfter(30); State(Mood.Ask,ev.text); break;
+                        // The person decides in their own time. A hand or a voice that needs longer must not lose the task.
+                        pending=ev.token; deadline.Stop(); State(Mood.Ask,ev.text); break;
                     case "dispatch": StepTimeout(mode=="media"?540:115);State(Mood.Work,L("ui.applying_step")+ev.text); break;
                     case "verified":
                         if(!approved) { Finish(Mood.Sigh,L("ui.target_changed_refresh")); return; }
