@@ -1,0 +1,29 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Row=System.Collections.Generic.Dictionary<string,object>;
+
+// One configuration of a local model in words, the same in Yak and in Yak Studio.
+static class Configs {
+    static string Value(Row row,string key){object v;return row!=null && row.TryGetValue(key,out v) && v!=null?Convert.ToString(v,CultureInfo.InvariantCulture):"";}
+    static double Number(Row row,string key){double v;return Double.TryParse(Value(row,key),NumberStyles.Float,CultureInfo.InvariantCulture,out v)?v:0;}
+    static List<string> Texts(Row row,string key){object v;var many=row!=null && row.TryGetValue(key,out v)?v as System.Collections.IEnumerable:null;return many==null || many is string?new List<string>():many.Cast<object>().Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).ToList();}
+    internal static string Card(string name){return name.Replace("NVIDIA ","").Replace("GeForce ","");}
+    internal static string Motor(Func<string,string> say,Row layout){var kind=Value(layout,"engine");return say(kind==""?"configs.engine_base":"layout.engine_"+kind);}
+    internal static string Place(Func<string,string> say,Row layout,Row result,Func<string,string> card){
+        if(Value(layout,"engine")=="ollama")return say("configs.ollama");
+        var cards=Texts(layout,"cards").Select(card).ToList();var split=Texts(layout,"split").Select(x=>Double.Parse(x,CultureInfo.InvariantCulture)).ToList();double all=split.Sum();
+        var text=cards.Count==0?say("layout.memory"):split.Count==cards.Count && all>0?String.Join(" + ",cards.Select((c,i)=>c+" "+Math.Round(100*split[i]/all)+"%")):String.Join(" + ",cards);
+        if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+say("layout.memory")+(Number(layout,"experts_out")>0?" ("+say("layout.experts")+")":Value(result,"on_cards")==""?"":" "+(100-Number(result,"on_cards"))+"%");
+        return text;
+    }
+    internal static string Extras(Func<string,string> say,Row layout){
+        var text=new List<string>();foreach(var key in new[]{"layers","experts_out"})if(Number(layout,key)>0 && Number(layout,key)<999)text.Add(say("configs."+key)+" "+Value(layout,key));
+        foreach(var key in new[]{"batch","threads","threads_batch","keep"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text.Add(say("layout."+key)+" "+Value(layout,key));
+        foreach(var key in new[]{"talk","pack","eyes","lock"})if(Value(layout,key)!="")text.Add(say("layout."+key));if(Value(layout,"guess")!="")text.Add(say("layout.guess")+" ("+Value(layout,"guess")+")");
+        if(Number(layout,"prio")>0)text.Add(say("layout.pick_prio")+": "+say("layout.prio_"+Value(layout,"prio")));
+        if(Value(layout,"flash")!="")text.Add(say("layout.flash_"+Value(layout,"flash")));if(Value(layout,"way")=="row")text.Add(say("layout.way"));return String.Join(", ",text);
+    }
+}

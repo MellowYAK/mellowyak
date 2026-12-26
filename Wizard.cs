@@ -11,10 +11,10 @@ using System.Windows.Controls;
 using Data=System.Collections.Generic.Dictionary<string,object>;
 // The five steps of the setup, from the first choice of a model to daily work, and the checks that belong to them.
 sealed partial class Calibration {
-    static readonly int[] Rounds={1,3,5,10},RoundMinutes={20,50,80,180};
+    static readonly int[] Counts={5,10,20,40};
     // Internet models that did the same practice tasks on one evening: name, tasks done, all tasks, dollars for one task.
     static readonly string[][] Tried={new[]{"qwen/qwen4-35b-a3b","8","8","0.004"},new[]{"deepseek/deepseek-v4.1-flash-1214","8","8","0.009"},new[]{"anthropic/claude-haiku-5.5","8","8","0.011"}};
-    string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int rounds=3,asked=20;
+    string model="",pick="",netPick="",netWords="",findWords="",others="",spend="1.00";bool local,server=true,loaded,finding,searched,webTips=true,quickTune,freshTest;int most=10,asked=20;string starring="";
     Data map,speed,tuned,failed,pc=new Data(),stored=new Data();List<Data> mine=new List<Data>(),library=new List<Data>(),motors=new List<Data>(),compared=new List<Data>();List<string> catalog;
     HashSet<string> rivals,fuels;string winner="",moreFor="",check="short";readonly HashSet<string> areas=new HashSet<string>(areaNames);
 
@@ -37,17 +37,8 @@ sealed partial class Calibration {
     string Motor(string kind){var m=motors.FirstOrDefault(x=>Value(x,"name")==kind);return Engine(kind)+(m==null || Value(m,"version")==""?"":" "+Value(m,"version"));}
     string With(){return Short(model)+(local?" "+String.Format(L("say.with"),Engine(EngineOf(Own))):" · "+L("say.online"));}
     // A layout in words: where the model lies.
-    string Where(Data layout,Data result){
-        var cards=Texts(layout,"cards").Select(c=>CardName(pc,c)).ToList();var split=Texts(layout,"split").Select(x=>Double.Parse(x,CultureInfo.InvariantCulture)).ToList();double all=split.Sum();
-        var text=cards.Count==0?L("layout.memory"):split.Count==cards.Count && all>0?String.Join(" + ",cards.Select((c,i)=>c+" "+Math.Round(100*split[i]/all)+"%")):String.Join(" + ",cards);
-        if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+L("layout.memory")+(Number(layout,"experts_out")>0?" ("+L("layout.experts")+")":Value(result,"on_cards")==""?"":" "+(100-Number(result,"on_cards"))+"%");
-        return text;
-    }
-    string Extras(Data layout){
-        var text=new List<string>();foreach(var key in new[]{"batch","threads","threads_batch","keep"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text.Add(L("layout."+key)+" "+Value(layout,key));
-        foreach(var key in new[]{"talk","pack","guess","eyes","lock"})if(Value(layout,key)!="")text.Add(L("layout."+key));if(Number(layout,"prio")>0)text.Add(L("layout.pick_prio")+": "+L("layout.prio_"+Value(layout,"prio")));
-        if(Value(layout,"flash")!="")text.Add(L("layout.flash_"+Value(layout,"flash")));if(Value(layout,"way")=="row")text.Add(L("layout.way"));return String.Join(", ",text);
-    }
+    string Where(Data layout,Data result){return Configs.Place(L,layout,result,c=>CardName(pc,c));}
+    string Extras(Data layout){return Configs.Extras(L,layout);}
     string Memory(Data result){
         var p=Part(result,"places");if(p==null || p.Count==0)return L("say.unknown");
         return String.Join(" + ",p.Keys.Select(k=>(k=="memory"?L("say.ram"):k=="cards"?L("strain.cards"):CardName(pc,k))+" "+(Number(p,k)/1024).ToString("0.0",CultureInfo.CurrentCulture)+" GB"));
@@ -77,7 +68,7 @@ sealed partial class Calibration {
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
         Add("summary","summary",SummaryPage);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
     }
-    bool Tuned {get {return speed!=null || Part(Part(Way(Own),"result"),"before")!=null;}}
+    bool Tuned {get {return speed!=null || Rows(Own,"tries").Count>0;}}
     // Where a place at the side leads: to its results when there are some, otherwise to its first page.
     void OpenPart(string key){
         if(key=="colors"){new ColorsWindow(window).ShowDialog();return;}
@@ -102,6 +93,7 @@ sealed partial class Calibration {
         if(chosen!=null && Yes(chosen,"weak"))Put(Notice("warn",L("say.stay_near"),String.Format(L("say.stay_near_help"),Value(chosen,"done"),Value(chosen,"tasks"))));
         else if(chosen!=null && !Yes(chosen,"sees"))Put(Notice("info",L("say.text_only"),L("say.text_only_help")));
         if(!local && model!="")Put(Notice("info",String.Format(L("say.online_now"),Short(model)),L("say.online_now_help")));
+        if(chosen!=null)Put(Group(new[]{Entry(L("configs.title"),Starred(chosen),"",B(L("configs.open"),delegate {if(local && pick==model)Go(Tuned?"speed.results":"speed");else Use(pick,true,"speed.results");},"Plain","OpenConfigs"))}));
         Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,server?B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}):null));
         if(finding)FindModels();
         if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},"Primary"));
@@ -213,14 +205,15 @@ sealed partial class Calibration {
     void SpeedPage(){
         Top(L("page.speed"),local?String.Format(L("say.on_pc"),Short(model)):Short(model));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
         Put(Notice("info",L("say.find_fastest"),L("say.find_fastest_help")));
-        var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(Labelled(L("say.search_time"),Pick(Rounds.Select((n,i)=>new KeyValuePair<string,string>(n.ToString(),L("time."+RoundMinutes[i]))),rounds.ToString(),delegate(string v){rounds=Int32.Parse(v);})));
+        var fields=new Fields {Margin=new Thickness(0,0,0,10)};fields.Children.Add(HowMany());
         fields.Children.Add(Labelled(L("say.current_engine"),Edit(Motor(EngineOf(Own)),true)));Put(fields);var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);Put(tips);
         Put(Group(new[]{Entry(L("say.engines_settings"),L("say.engines_settings_help"),"",B(L("btn.manage"),delegate {Go("engines");},"Plain",null,L("btn.manage")+", "+L("say.engines_settings"))),Entry(L("say.performance"),L("say.performance_help"),"",B(L("nav.diagnostics"),delegate {Go("diagnostics");},"Plain","OpenDiagnostics"))}));
-        Left(B(L("wizard.back"),delegate {Back("model");}));if(Tuned)Right(B(L("btn.last_results"),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),B(L("btn.find_fastest"),FindFastest,"Primary"));
+        Left(B(L("wizard.back"),delegate {Back("model");}));if(Tuned)Right(B(String.Format(L("btn.configs"),Rows(Own,"tries").Count),delegate {Go("speed.results");}));Right(B(L("btn.skip_speed"),delegate {Go("skills");}),B(L("btn.find_fastest"),FindFastest,"Primary"));
     }
+    FrameworkElement HowMany(){return Labelled(L("say.how_many"),Pick(Counts.Select(n=>new KeyValuePair<string,string>(n.ToString(),String.Format(L("say.up_to"),n,n*2))),most.ToString(),delegate(string v){most=Int32.Parse(v);}));}
     void FindFastest(){
-        Data end=null;Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Minutes=RoundMinutes[Array.IndexOf(Rounds,rounds)]},"models.py","--speed \""+model+"\" --rounds "+rounds+(webTips?" --web":""),delegate(Data r){if(Value(r,"event")=="speed_end")end=r;},
-            delegate {if(end!=null && Part(end,"before")!=null){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
+        Data end=null;Run(new Job {Kind="speed",Page="speed.run",Title=L("run.speed"),Total=most},"models.py","--speed \""+model+"\" --most "+most+" --minutes "+most*2+(webTips?" --web":""),delegate(Data r){if(Value(r,"event")=="speed_end")end=r;},
+            delegate {starring="";if(end!=null && (Part(end,"before")!=null || Tuned)){speed=end;Turn("speed.results");if(Value(end,"ended")=="stopped")note=L("say.stopped_kept");}else {Turn("speed");note=L(end==null?"say.ended_early":"say.stopped_kept");}Refresh();});
     }
     void SpeedRun(){
         Top(L("page.speed_run"),String.Format(L("say.on_pc"),Short(model)));if(job==null){Left(B(L("wizard.back"),delegate {Turn("speed");}));return;}
@@ -230,25 +223,41 @@ sealed partial class Calibration {
         }
         if(lines.Count>0)Put(Boxed(Sheet(new[]{L("col.engine"),L("col.best_step"),L("col.answers"),L("col.tries")},new[]{2.0,1.3,1.8,.8},lines)));
     }
+    // Every configuration that was measured, the quickest first. The one with the star is loaded with the model.
     void SpeedResults(){
-        Top(L("page.speed_results"),With());if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
-        var kept=Part(Way(Own),"result");var before=Part(speed,"before") ?? Part(kept,"before");var after=Part(speed,"after") ?? kept;
-        if(before==null || after==null)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
-        else {
-            bool saved=speed==null || Yes(speed,"saved");double less=Number(before,"step")-Number(after,"step");
-            Put(saved && less>0?Notice("good",String.Format(L("say.faster"),less.ToString("0.#",CultureInfo.CurrentCulture)),L("say.faster_help")):Notice("info",L("say.nothing_better"),L("wizard.speed_kept")));
-            Func<Data,string,string> per=delegate(Data r,string k){return Number(r,k).ToString("#,0.0",CultureInfo.CurrentCulture);};
-            Put(Boxed(Sheet(new[]{L("col.measure"),L("strain.before"),L("strain.after")},new[]{1.6,1.2,1.7},new[]{new[]{L("col.time_step"),Seconds(Number(before,"step")),Seconds(Number(after,"step"))},new[]{L("col.input"),per(before,"reading"),per(after,"reading")},new[]{L("col.output"),per(before,"writing"),per(after,"writing")},new[]{L("strain.memory"),Memory(before),Memory(after)}}.Select(c=>new Line {Cells=c}))));
-            if(speed!=null){
-                if(Number(speed,"pages")>0)Put(T(String.Format(L(Rows(speed,"rows").Any(r=>Value(r,"setting")=="tip")?"wizard.web_used":"wizard.web_none"),Value(speed,"pages")),15,"Soft"));
-                var tries=Rows(speed,"rows").OrderBy(r=>Yes(r,"ok")?Number(r,"step"):9999).ToList();if(tries.Count>0){Put(Under(L("layout.tried")));Put(Boxed(Sheet(new[]{L("col.engine"),L("col.place"),L("col.time_step")},new[]{1.3,3.4,1.3},tries.Select(r=>new Line {Cells=new[]{Motor(Value(Part(r,"layout"),"engine")),Joined(", ",Where(Part(r,"layout"),r),Extras(Part(r,"layout"))),Yes(r,"ok")?Seconds(Number(r,"step")):Why(Value(r,"why"))}}))));}
-            }
+        Top(String.Format(L("page.configs"),Short(model)),L("page.configs_help"));if(!loaded){Put(T(L("wizard.looking")));return;}if(NeedsLocal())return;
+        var tries=Rows(Own,"tries");
+        if(speed!=null && Part(speed,"after")!=null){
+            string pages=Number(speed,"pages")>0?" "+String.Format(L("configs.pages"),Value(speed,"pages")):"";string counted=String.Format(L("configs.counted"),Value(speed,"tried"),Value(speed,"known"))+pages;
+            Put(Yes(speed,"moved")?Notice("good",L("configs.moved"),counted):Yes(speed,"quicker")?Notice("info",L("configs.quicker"),L("configs.quicker_help")+" "+counted):Notice("info",L("configs.same"),(Yes(speed,"empty")?L("configs.empty")+" ":"")+counted));
         }
+        if(tries.Count==0)Put(Notice("info",L("say.not_tested"),L("say.find_fastest_help")));
+        else {
+            double right=tries.Where(r=>Yes(r,"ok")).Select(r=>Number(r,"right")).DefaultIfEmpty(0).Max();Func<Data,string,string> per=delegate(Data r,string k){return Yes(r,"ok")?Number(r,k).ToString("#,0",CultureInfo.CurrentCulture):"";};
+            if(!tries.Any(r=>Value(r,"id")==starring))starring=Value(tries.FirstOrDefault(r=>Yes(r,"star")) ?? tries[0],"id");
+            var about=T("",15,"Text");about.Margin=new Thickness(2,0,0,12);Button use=null;
+            Action show=delegate {
+                var r=tries.First(x=>Value(x,"id")==starring);bool fine=Yes(r,"ok");
+                about.Text=!fine?Why(Value(r,"why")):Joined(" · ",Motor(Value(Part(r,"layout"),"engine")),Where(Part(r,"layout"),r),Extras(Part(r,"layout")),String.Format(L("configs.right"),Value(r,"right")),L("strain.memory")+": "+Memory(r),String.Format(L("configs.measured"),Math.Max(1,Number(r,"runs")),Value(r,"time")));
+                if(use!=null)use.IsEnabled=fine && !Yes(r,"star") && job==null;
+            };
+            var view=Sheet(new[]{L("configs.star"),L("col.config"),L("col.response"),L("col.tokens_in"),L("col.tokens_out")},new[]{.7,4.5,1.45,1.1,1.1},tries.Select(r=>new Line {Tag=r,Cells=new[]{Yes(r,"star")?"★":"",Joined(" · ",Where(Part(r,"layout"),r),Extras(Part(r,"layout")),Configs.Motor(L,Part(r,"layout")),!Yes(r,"ok")?Why(Value(r,"why")):Number(r,"right")<right?L("configs.wrong"):""),Yes(r,"ok")?Seconds(Number(r,"step")):L("configs.no_time"),per(r,"reading"),per(r,"writing")}}),
+                delegate(Line l){starring=Value((Data)l.Tag,"id");show();},delegate(Line l){starring=Value((Data)l.Tag,"id");Star();});
+            view.SelectedIndex=tries.FindIndex(r=>Value(r,"id")==starring);AutomationProperties.SetName(view,L("page.configs_list"));
+            use=B(L("btn.star"),Star,"Primary");show();Put(Under(L("configs.chosen_row")));Put(about);Put(Boxed(view));Right(B(L("btn.more_configs"),FindFastest));Right(use);
+        }
+        Put(Under(L("configs.more")));Put(T(L("configs.more_help"),15,"Soft"));var fields=new Fields {Margin=new Thickness(0,8,0,8)};fields.Children.Add(HowMany());Put(fields);var tips=Mark(L("say.web_tips"),webTips,delegate(bool on){webTips=on;});tips.Margin=new Thickness(0,0,0,10);Put(tips);
+        Put(Buttons(tries.Count==0?B(L("btn.more_configs"),FindFastest):null,B(L("page.manual"),delegate {draft=null;Go("manual.cpu");}),B(L("page.engines"),delegate {Go("engines");})));
         var p=Part(Own,"proof");Put(Group(new[]{Entry(L("say.active"),p==null?L("say.active_help"):ProofText(p),"",B(L("proof.go"),delegate {Verify("speed.results");},"Plain","CheckActive"))}));
-        Put(Buttons(B(L("btn.defaults"),delegate {
-            if(Sure(String.Format(L("ask.defaults"),Short(model)),L("btn.defaults")))Ask("models.py","--standard \""+model+"\"",true,delegate {},delegate {speed=null;note=L("wizard.standard");Refresh();});
-        }),B(L("page.engines"),delegate {Go("engines");}),B(L("nav.diagnostics"),delegate {Go("diagnostics");},"Plain","OpenDiagnostics")));
-        Left(B(L("btn.again"),delegate {Go("speed");}));Right(B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));
+        Left(B(L("wizard.back"),delegate {Back("model");}));Left(B(L("btn.to_skills"),delegate {Go("skills");}));
+    }
+    void Star(){
+        bool done=false;var row=Rows(Own,"tries").FirstOrDefault(r=>Value(r,"id")==starring);if(!Yes(row,"ok") || Yes(row,"star") || job!=null)return;
+        Ask("models.py","--star \""+model+"\" --name "+starring,true,delegate(Data r){if(Value(r,"event")=="star")done=Yes(r,"done");},delegate {speed=null;note=L(done?"configs.starred":"configs.not_starred");Refresh();});
+    }
+    string Starred(Data own){
+        var all=Rows(own,"tries");var one=all.FirstOrDefault(r=>Yes(r,"star"));if(all.Count==0)return L("configs.none");
+        return String.Format(L("configs.count"),all.Count)+(one==null?"":" · ★ "+Seconds(Number(one,"step"))+", "+Joined(" · ",Where(Part(one,"layout"),one),Configs.Motor(L,Part(one,"layout"))));
     }
     static string Joined(string between,params string[] parts){return String.Join(between,parts.Where(p=>!String.IsNullOrEmpty(p)));}
     string ProofText(Data p){

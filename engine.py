@@ -4,11 +4,11 @@
 The usual engine is the llama.cpp that came with Ollama, and it opens the files that Ollama downloaded. Other engines that a person added are in engines.py; a layout names the one it belongs to.
 A layout that proved good is stored in engine-profiles.json. Yak then starts the model with it, and goes back to Ollama when that fails.
 engine.py --serve MODEL        holds the model for Yak and ends by itself when it is not used"""
-import json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
+import hashlib,json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
 from pathlib import Path
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
 OLLAMA="http://127.0.0.1:11434"
-PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
+TRIES=HOME/"engine-tries.json";PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
 IDLE_SECONDS=900;QUIET=0x08000000
 _program={}
 
@@ -283,6 +283,53 @@ def without(kind,there):
         rest=[(speed(one),name) for name,one in kept.items() if engine_of(one)!=kind and (not engine_of(one) or engine_of(one) in there)]
         row["chosen"]=min(rest)[1] if rest else ""
     write(PROFILES,rows)
+
+# ---- every configuration that was measured ----
+def mark(layout):return json.dumps({k:v for k,v in layout.items() if k!="plain"},sort_keys=True)
+def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
+SHOWN=("ok","why","right","step","reading","writing","look","kept","places","load")
+def remember(model,layout,result,setting="",source=""):
+    """Keeps what was measured, so that no search does the same work twice. Measured again, a configuration shows the average, because one lucky moment says little."""
+    if not result or result.get("why")=="stopped":return
+    rows=read(TRIES);kept=rows.setdefault(model,[]);cards=fingerprint();old=next((r for r in kept if mark(r["layout"])==mark(layout) and same_cards(r.get("cards"))),None)
+    new={k:result[k] for k in SHOWN if k in result}
+    if old and old.get("ok") and not new.get("ok"):return
+    if old and old.get("ok"):
+        n=min(5,old.get("runs",1))
+        for k in ("step","reading","writing","look"):
+            if k in new:new[k]=round((old.get(k,new[k])*n+new[k])/(n+1),2 if k=="look" else 1)
+        old.update(new,runs=old.get("runs",1)+1,time=time.strftime("%Y-%m-%d %H:%M"))
+    else:
+        if old:kept.remove(old)
+        kept.append(dict(new,layout={k:v for k,v in layout.items() if k!="plain"},setting=setting or (old or {}).get("setting",""),source=source,runs=1,cards=cards,time=time.strftime("%Y-%m-%d %H:%M")))
+    write(TRIES,rows)
+def tries(model):
+    """Every configuration that was measured with the cards of now, the quickest first. The one with the star is loaded together with the model."""
+    same={};fits=lambda cards:same.setdefault(cards,same_cards(cards));out={}
+    for r in read(TRIES).get(model,[]):
+        if fits(r.get("cards")):out[mark(r["layout"])]=dict(r)
+    kept=profiles(model)
+    for p in (kept.get("profiles") or {}).values():
+        r=p.get("result") or {}
+        if fits(p.get("cards")) and r.get("step"):out.setdefault(mark(p["layout"]),dict({k:r[k] for k in SHOWN if k in r},layout={k:v for k,v in p["layout"].items() if k!="plain"},setting="",source="",runs=1,time=p.get("time","")))
+    one=chosen(model);star=mark(one["layout"]) if one else "";rows=list(out.values());usual=[r for r in rows if r["layout"].get("engine")=="ollama" and r.get("ok")]
+    for r in rows:r.update(id=short(r["layout"]),star=bool(star) and mark(r["layout"])==star)
+    if not one and usual:
+        batch=ollama_batch(model);(next((r for r in usual if r["layout"].get("batch")==batch),None) or usual[0])["star"]=True
+    return sorted(rows,key=lambda r:(not r.get("ok"),r.get("step") or 9999))
+def ollama_batch(model):
+    """How much Ollama was told to read at once for this model."""
+    import sqlite3
+    try:
+        c=sqlite3.connect(HOME/"memory.sqlite3",timeout=10)
+        try:row=c.execute("SELECT options FROM optimized WHERE model=?",(model,)).fetchone()
+        finally:c.close()
+        return (json.loads(row[0]) if row and row[0] else {}).get("num_batch")
+    except (sqlite3.Error,ValueError):return None
+def hold(model,held):
+    """A configuration that a person chose instead of the quickest one stays when a later search finds a quicker one."""
+    rows=read(PROFILES)
+    if model in rows and bool(rows[model].get("held"))!=held:rows[model]["held"]=held;write(PROFILES,rows)
 
 # ---- daily work ----
 def alive(now):

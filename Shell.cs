@@ -249,6 +249,7 @@ sealed partial class Calibration {
         if(kind=="tune_try")one.Detail=String.Format(L("studio2.try"),Value(row,"number"),Value(row,"all"),SettingName(Value(row,"setting")),SettingValue(Value(row,"setting"),Value(row,"value")));
         if(kind=="tune_confirm")one.Detail=L("studio2.confirm");
         if(kind=="speed_try")one.Detail=String.Format(L("wizard.speed_try"),Value(row,"number"),Value(row,"all"),Engine(Value(Part(row,"value"),"engine")));
+        if(kind=="speed_try")one.Done=Math.Max(0,(int)Number(row,"number")-1);
         if(kind=="speed_round")one.Detail=String.Format(L("wizard.speed_round"),Value(row,"number"),Value(row,"all"));
         if(kind=="speed_engine")one.Detail=String.Format(L("wizard.speed_engine"),Engine(Value(row,"kind")));
         if(kind=="speed_start" || kind=="speed_confirm" || kind=="speed_web" || kind=="speed_other")one.Detail=L("wizard."+kind);

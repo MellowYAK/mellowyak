@@ -2689,4 +2689,13 @@ Files: runtime_yak.py, Companion.cs, Look.cs, languages.txt.
 - Tokens used so far and the time stand under the present action while a model works.
 - The line below the answer shows tokens and time together. They are also there after a stopped task. An online model shows its price and the time.
 Next action: the owner chooses which of the numbered design remarks to correct.
+Physical verification on alpha.430: see the results under Alpha.431.
+
+## Alpha.431 Every measured configuration of a local model, with a star
+
+Files: Configs.cs, Look.cs, Companion.cs, Wizard.cs, Shell.cs, build.cmd, engine.py, models.py, tuner.py, languages.txt.
+- Every configuration of a local model that was measured is kept with its response time and its tokens in and out per second. Yak Studio lists them, the quickest first.
+- A star marks the configuration that is loaded with the model. A person can give it to another one, in Yak Studio or in the settings of Yak. A choice other than the quickest one stays when a later search finds a quicker one.
+- A search measures a chosen number of new configurations and goes on where the last one ended. Nothing in the list is measured again, except the best two at the end.
+Next action: the owner chooses which of the numbered design remarks to correct.
 Physical verification pending.

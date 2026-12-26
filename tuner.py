@@ -13,7 +13,7 @@ SHARED=engine.HOME/"shared-profiles.json"
 def partly(about,layout):
     """True when the processor does a part of the work."""
     return not layout.get("cards") or bool(layout.get("experts_out")) or layout.get("layers",999)<about["layers"]
-def mark(layout):return json.dumps({k:v for k,v in layout.items() if k!="plain"},sort_keys=True)
+mark=engine.mark
 def neighbours(about,layout,cards,cpu):
     """Every single small change of this layout that makes sense for this model and these cards."""
     out=[];kind=layout.get("engine","")

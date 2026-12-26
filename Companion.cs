@@ -495,7 +495,7 @@ sealed partial class Yak : Window {
             if(i==1){
                 var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
                 panel.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
-                var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);
+                BuildConfigs(panel);var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);
                 panel.Children.Add(new Expander {Header=new TextBlock {Text=L("brain.by_hand"),FontSize=15,Margin=new Thickness(6)},Content=byHand,Margin=new Thickness(0,4,0,0)});content.Children.Add(panel);}
             else {
             var entries=groups[i].Children.OfType<UIElement>().ToArray();

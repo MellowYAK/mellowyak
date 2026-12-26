@@ -2627,3 +2627,46 @@ costs.later|The numbers can be read when the present task has ended.|Цифры 
 costs.some_missing|Some requests have no reported price. The real total may be higher.|У некоторых запросов нет цены. Настоящая сумма может быть больше.
 switch.on|On|Вкл.
 switch.off|Off|Выкл.
+page.configs|Configurations of {0}|Конфигурации {0}
+page.configs_help|Everything that was measured on this computer, the quickest first. The one with the star is loaded with the model.|Всё, что измерено на этом компьютере, сначала самое быстрое. Со звёздочкой та, что загружается вместе с моделью.
+page.configs_list|Measured configurations|Измеренные конфигурации
+configs.title|Configurations|Конфигурации
+configs.open|Choose|Выбрать
+configs.none|Nothing was measured yet. The model works with the usual settings.|Пока ничего не измерено. Модель работает с обычными настройками.
+configs.count|{0} measured|Измерено: {0}
+configs.star|Star|Звезда
+configs.ollama|chosen by Ollama|выбирает Ollama
+configs.layers|layers on the cards|слоёв на картах
+configs.experts_out|layers with parts in ordinary memory|слоёв с частями в обычной памяти
+configs.wrong|fewer right answers|меньше верных ответов
+configs.right|{0} of 2 answers right|верных ответов: {0} из 2
+configs.measured|measurements: {0}, last {1}|измерений: {0}, последнее {1}
+configs.counted|{0} new configurations were measured, {1} were known already.|Измерено новых конфигураций: {0}, уже известных: {1}.
+configs.pages|{0} pages on the internet were read.|Прочитано страниц в интернете: {0}.
+configs.moved|A quicker configuration was found. It has the star now.|Найдена более быстрая конфигурация. Звезда теперь у неё.
+configs.quicker|A quicker configuration was found|Найдена более быстрая конфигурация
+configs.quicker_help|Your own choice keeps the star. Choose the quicker one in the list if you want it.|Звезда остаётся у вашего выбора. Если хотите, выберите более быструю в списке.
+configs.same|The one with the star is still the best|Лучшей остаётся конфигурация со звёздочкой
+configs.empty|There is nothing new left to try close to it.|Рядом с ней больше нечего пробовать.
+configs.more|Look for a better one|Искать лучшую
+configs.more_help|The search goes on where it ended. What is in the list is not measured again; only the two best are checked once more at the end.|Поиск продолжается с того же места. То, что уже в списке, заново не измеряется; только две лучшие проверяются ещё раз в конце.
+configs.starred|Done. This configuration is loaded with the model from now on.|Готово. Теперь эта конфигурация загружается вместе с моделью.
+configs.not_starred|This configuration could not be chosen. Nothing was changed.|Эту конфигурацию не удалось выбрать. Ничего не изменено.
+configs.usual|Usual settings|Обычные настройки
+configs.pick_help|Response time for one step, then the tokens a second it reads and writes. More can be measured in Yak Studio, under Speed.|Время одного шага, затем сколько токенов в секунду читается и пишется. Измерить ещё можно в Yak Studio, раздел «Скорость».
+configs.line|{0} s · in {1} · out {2} · {3}|{0} с · чтение {1} · ответ {2} · {3}
+col.config|Configuration|Конфигурация
+col.response|Response time|Время ответа
+col.tokens_in|Tokens in / s|Вход, ток./с
+col.tokens_out|Tokens out / s|Выход, ток./с
+btn.star|Use with this model ★|Использовать с моделью ★
+btn.configs|Configurations ({0})|Конфигурации ({0})
+btn.more_configs|Continue the search|Продолжить поиск
+say.how_many|New configurations to try|Сколько новых попробовать
+say.up_to|{0} new, up to {1} minutes|{0} новых, до {1} минут
+configs.local_only|Configurations belong to a model on this computer. The model in use now is on the internet.|Конфигурации есть у модели на этом компьютере. Сейчас используется модель в интернете.
+configs.unread|The configurations could not be read.|Не удалось прочитать конфигурации.
+configs.starred_line|★ {0}|★ {0}
+configs.engine_base|llama.cpp|llama.cpp
+configs.no_time|–|–
+configs.chosen_row|The chosen line|Выбранная строка
