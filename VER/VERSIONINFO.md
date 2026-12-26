@@ -3687,4 +3687,11 @@ Physical verification on alpha.424: see the results under Alpha.425.
 Files: worker.py.
 - When keys or mouse buttons may still be held after a stopped task, the message names that reason. Before, it showed an old, unrelated action.
 Next action: finish the picture package for the windows of Yak.
+Physical verification on alpha.425: see the results under Alpha.426.
+
+## Alpha.426 Cut button beside the notice
+
+Files: Companion.cs, Interaction.cs.
+- The button "Change this" beside the notice about working without questions is no longer cut off at the edge of the chat window. The sentence uses two lines when needed, and other notices move to the next line.
+Next action: build the new design of the windows of Yak when the owner brings it.
 Physical verification pending.

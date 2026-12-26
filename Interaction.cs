@@ -182,7 +182,7 @@ sealed partial class Yak {
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
     readonly CheckBox developerPersist=new Tick {Content=L("developer.persist"),Margin=new Thickness(5),IsChecked=true};
     readonly TextBlock developerWarning=new TextBlock {Text=L("developer.warning"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#925216")};
-    readonly TextBlock developerIndicator=new TextBlock {Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216")};
+    readonly TextBlock developerIndicator=new TextBlock {TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216")};
     bool appliedDeveloperMode;
     bool syncingDesktopSettings;
     static string DesktopPreferencePath(string name){
@@ -254,9 +254,13 @@ sealed partial class Yak {
         developerMode.IsChecked=stored=="1";
         appliedDeveloperMode=developerMode.IsChecked==true;
         askEach.Click+=delegate {ChooseAsking(false,false);};askRisky.Click+=delegate {ChooseAsking(true,false);};askNever.Click+=delegate {ChooseAsking(true,true);};
-        alerts.Children.Add(developerIndicator);
-        var change=Add(alerts,L("ask.change"),delegate {ShowSettings();OpenSettingsPage("settings.safety");});
-        change.HorizontalAlignment=HorizontalAlignment.Left;change.Background=Ink("#F6E7DA");change.Foreground=Ink("#7A4410");change.Padding=new Thickness(12,6,12,6);
+        // The button keeps its full width and the sentence takes the rest, on two lines when it has to.
+        var notice=new Grid();
+        notice.ColumnDefinitions.Add(new ColumnDefinition());
+        notice.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
+        alerts.Children.Add(notice);notice.Children.Add(developerIndicator);
+        var change=Add(notice,L("ask.change"),delegate {ShowSettings();OpenSettingsPage("settings.safety");});
+        Grid.SetColumn(change,1);change.VerticalAlignment=VerticalAlignment.Center;change.Background=Ink("#F6E7DA");change.Foreground=Ink("#7A4410");change.Padding=new Thickness(12,6,12,6);
         change.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility") {Source=developerIndicator});
         developerMode.Click+=delegate {
             bool requested=developerMode.IsChecked==true;

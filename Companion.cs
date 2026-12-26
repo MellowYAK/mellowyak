@@ -143,7 +143,7 @@ sealed partial class Yak : Window {
     }
     Button accept, send, mic, stop;
     static StackPanel Row() { return new StackPanel { Orientation=Orientation.Horizontal }; }
-    static Button Add(StackPanel row,string caption,Action action) {
+    static Button Add(Panel row,string caption,Action action) {
         var b=new ShownButton { Content=caption, Margin=new Thickness(2), Padding=new Thickness(6,5,6,5),
             Background=Brushes.Teal, Foreground=Brushes.White, BorderThickness=new Thickness(0) };
         RoundButton(b);b.Click+=delegate { action(); }; row.Children.Add(b); return b;
@@ -226,9 +226,10 @@ sealed partial class Yak : Window {
     readonly StackPanel workTools=new StackPanel();
     readonly ScrollViewer toolPage=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Visibility=Visibility.Collapsed};
     readonly ScrollViewer settingsPage=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-    readonly StackPanel alerts=Row();
+    // Wraps, because the notices together are often wider than the window and the last one was cut off.
+    readonly WrapPanel alerts=new WrapPanel();
     readonly StackPanel footer=Row();
-    readonly TextBlock modeLabel=new TextBlock {VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216"),Margin=new Thickness(4)};
+    readonly TextBlock modeLabel=new TextBlock {TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216"),Margin=new Thickness(4)};
     string failureText="";
     Button detailsButton,reviewButton,gear,toolsButton,historyButton;
     readonly StackPanel welcome=new StackPanel {Margin=new Thickness(8,10,8,0)};
