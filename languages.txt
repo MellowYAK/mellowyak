@@ -2891,3 +2891,22 @@ may.self_wear|Change clothes?|Переодеться?
 doing.self_look|Looking at what he has|Смотрю, что у меня есть
 did.self_look|Looked at what he has|Посмотрел, что у меня есть
 may.self_look|Look at what he has?|Посмотреть, что у меня есть?
+say.size_unknown|Size not known|Размер неизвестен
+say.divided|Fits when divided between the cards and memory|Помещается, если разделить между картами и памятью
+wizard.old_server|This model needs a newer Ollama. Nothing was loaded. A model file (GGUF) can be added without it.|Этой модели нужна более новая версия Ollama. Ничего не загружено. Файл модели (GGUF) можно добавить и без неё.
+btn.add_file|Add a model file|Добавить файл модели
+say.model_file|Model file (GGUF)|Файл модели (GGUF)
+say.file_added|{0} was added.|Модель {0} добавлена.
+say.file_not_added|This file could not be added. Choose the first part of a complete GGUF model.|Этот файл не удалось добавить. Выберите первую часть полной модели GGUF.
+proof.key_guesser|Model that guesses ahead|Модель, которая угадывает вперёд
+configs.guess_built|guesses ahead by itself|сама угадывает вперёд
+configs.guess_beside|a small model made for it|маленькая модель, сделанная для неё
+configs.guess_card|{0} guesses ahead on {1}|{0} угадывает вперёд на {1}
+layout.cache|room on the cards for visiting experts, MB|место на картах для экспертов из памяти, МБ
+layout.ahead|words guessed ahead|слов угадывается вперёд
+manual.cache|Room on the cards for experts from RAM, MB|Место на картах для экспертов из памяти, МБ
+manual.ahead|Words guessed ahead|Сколько слов угадывать вперёд
+manual.guesser|Who guesses ahead|Кто угадывает вперёд
+manual.draft|Card of the guesser|Карта для угадывания
+layout.guesser_built|The model itself|Сама модель
+layout.guesser_beside|A small model made for it|Маленькая модель, сделанная для неё

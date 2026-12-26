@@ -2800,4 +2800,14 @@ Yak corrects size and place first, which is free and quick, and draws a thing ag
 After a No one button is enough: Yak looks at himself and fixes it. Words and a picture are only for those who want to add them.
 The steps say in plain words what Yak does with himself. A stop in the middle of a drawing no longer leaves half a picture.
 A request that is only about Yak himself ends as soon as his own window has confirmed it. It could end as unsure before, although the thing was on.
+Physical verification on alpha.443: see the results under Alpha.444.
+
+## Alpha.444 Large models divided between two cards and memory, with a guesser
+
+The studio divides a large model of experts between two cards and ordinary memory, and shows its size in GB. A model that fits only when it is divided is no longer called too large.
+A small model can guess words ahead for a large one. The studio offers only guessers with exactly the same word list, and also the guesser that some models carry inside themselves.
+The automatic search tries guessers, how far they guess, the order of the cards and room for visiting experts. Half of the tries are kept for improving the best division.
+By hand a person can choose who guesses, on which card and how far.
+A model file from the disk can be added without Ollama. Large models are read straight from the disk and are ready in a quarter of the time.
+The search joins what was quickest in reading, in writing and with pictures, even when the layouts they came from were slower as a whole.
 Physical verification pending.

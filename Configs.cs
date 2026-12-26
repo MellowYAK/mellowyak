@@ -19,10 +19,10 @@ static class Configs {
         if(cards.Count>0 && (Number(layout,"layers")>0 && Number(layout,"layers")<999 || Number(layout,"experts_out")>0))text+=" + "+say("layout.memory")+(Number(layout,"experts_out")>0?" ("+say("layout.experts")+")":Value(result,"on_cards")==""?"":" "+(100-Number(result,"on_cards"))+"%");
         return text;
     }
-    internal static string Extras(Func<string,string> say,Row layout){
+    internal static string Extras(Func<string,string> say,Row layout,Func<string,string> card){
         var text=new List<string>();foreach(var key in new[]{"layers","experts_out"})if(Number(layout,key)>0 && Number(layout,key)<999)text.Add(say("configs."+key)+" "+Value(layout,key));
-        foreach(var key in new[]{"batch","threads","threads_batch","keep"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text.Add(say("layout."+key)+" "+Value(layout,key));
-        foreach(var key in new[]{"talk","pack","eyes","lock"})if(Value(layout,key)!="")text.Add(say("layout."+key));if(Value(layout,"guess")!="")text.Add(say("layout.guess")+" ("+Value(layout,"guess")+")");
+        foreach(var key in new[]{"batch","threads","threads_batch","keep","cache","ahead"})if(Value(layout,key)!="" && !(key=="batch" && Value(layout,key)=="512"))text.Add(say("layout."+key)+" "+Value(layout,key));
+        foreach(var key in new[]{"talk","pack","eyes","lock"})if(Value(layout,key)!="")text.Add(say("layout."+key));var guesser=Value(layout,"guesser");if(guesser!="")text.Add(guesser=="built"?say("configs.guess_built")+(Value(layout,"draft")==""?"":" ("+card(Value(layout,"draft"))+")"):String.Format(say("configs.guess_card"),guesser=="beside"?say("configs.guess_beside"):guesser.Substring(guesser.LastIndexOf('/')+1),card(Value(layout,"draft"))));if(Value(layout,"guess")!="")text.Add(say("layout.guess")+" ("+Value(layout,"guess")+")");
         if(Number(layout,"prio")>0)text.Add(say("layout.pick_prio")+": "+say("layout.prio_"+Value(layout,"prio")));
         if(Value(layout,"flash")!="")text.Add(say("layout.flash_"+Value(layout,"flash")));if(Value(layout,"way")=="row")text.Add(say("layout.way"));return String.Join(", ",text);
     }

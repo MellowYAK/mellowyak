@@ -457,7 +457,7 @@ sealed partial class Yak {
             bool starred=rows.Any(r=>yes(r,"star"));if(!starred)configsPick.Items.Add(new ComboBoxItem {Content=String.Format(L("configs.starred_line"),L("configs.usual")),IsSelected=true,IsEnabled=false});
             foreach(var r in rows){
                 var layout=(Dictionary<string,object>)r["layout"];
-                var about=String.Join(" · ",new[]{Configs.Place(L,layout,r,c=>cards.ContainsKey(c)?cards[c]:c),Configs.Extras(L,layout),Configs.Motor(L,layout)}.Where(x=>x.Length>0));
+                var about=String.Join(" · ",new[]{Configs.Place(L,layout,r,c=>cards.ContainsKey(c)?cards[c]:c),Configs.Extras(L,layout,c=>cards.ContainsKey(c)?cards[c]:c),Configs.Motor(L,layout)}.Where(x=>x.Length>0));
                 string line=String.Format(L("configs.line"),number(r,"step").ToString("0.0"),number(r,"reading").ToString("#,0"),number(r,"writing").ToString("#,0"),about);if(yes(r,"star"))line=String.Format(L("configs.starred_line"),line);
                 configsPick.Items.Add(new ComboBoxItem {Content=line,Tag=r["id"],IsSelected=yes(r,"star"),ToolTip=line});
             }

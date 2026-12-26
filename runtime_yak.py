@@ -6922,6 +6922,8 @@ def visual_model_route(req):
         if supports(prefix+model):return "primary"
     elif not provider and not chosen.get("llama"):
         try:
+            import engine
+            if model in engine.read(engine.OWN):return "primary" if (engine.own_facts(model) or {}).get("sees") else "structured"
             request=urllib.request.Request("http://127.0.0.1:11434/api/show",json.dumps({"model":model}).encode(),{"Content-Type":"application/json"})
             with http.open(request,timeout=3) as response:
                 if "vision" in json.loads(response.read(4194304)).get("capabilities",[]):return "primary"
@@ -19419,7 +19421,8 @@ def utility(req,emit,read):
     if mode=="models":
         if req["llama"]:
             return "\n".join(m["id"] for m in request(8080,"/v1/models")[0]["data"])
-        return "\n".join(m["name"] for m in request(11434,"/api/tags")[0]["models"])
+        import engine
+        return "\n".join([m["name"] for m in request(11434,"/api/tags")[0]["models"]]+list(engine.read(engine.OWN)))
     if mode=="tune":
         if req["llama"]:
             return tune_llama(req,emit)
@@ -20895,7 +20898,8 @@ def readiness(req):
             if req["llama"]:
                 names=[m["id"] for m in request(8080,"/v1/models",timeout=4)[0]["data"]]
             else:
-                names=[m["name"] for m in request(11434,"/api/tags",timeout=4)[0]["models"]]
+                import engine
+                names=[m["name"] for m in request(11434,"/api/tags",timeout=4)[0]["models"]]+list(engine.read(engine.OWN))
             lines.append(tr("ready.count",len(names)))
             found=any(req["model"]==name or req["model"]+":latest"==name for name in names)
             show("ready.match",found)

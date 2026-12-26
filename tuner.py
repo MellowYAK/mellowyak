@@ -12,7 +12,7 @@ SHARED=engine.HOME/"shared-profiles.json"
 # ---- variations ----
 def partly(about,layout):
     """True when the processor does a part of the work."""
-    return not layout.get("cards") or bool(layout.get("experts_out")) or layout.get("layers",999)<about["layers"]
+    return not layout.get("cards") or bool(about.get("table")) or bool(layout.get("experts_out")) or layout.get("layers",999)<about["layers"]
 mark=engine.mark
 def neighbours(about,layout,cards,cpu):
     """Every single small change of this layout that makes sense for this model and these cards."""
@@ -30,6 +30,8 @@ def neighbours(about,layout,cards,cpu):
             for i in range(len(split) if len(split)>2 else 1):
                 part=split[i]/whole+step
                 if .03<part<.97:put("several_cards",split=[round(100*part) if j==i else round(100*(1-part)*x/max(.001,whole-split[i])) for j,x in enumerate(split)])
+        # The guesser and the last step lie on the card that is named last.
+        if len(many)==2:put("order",cards=many[::-1],split=split[::-1])
         put("way",way="row" if layout.get("way")!="row" else "layer")
     if about["eyes"]:
         for c in cards:
@@ -41,10 +43,26 @@ def neighbours(about,layout,cards,cpu):
         put("prio",prio=0 if layout.get("prio") else 2)
         few=max(1,about["layers"]//16)
         if layout.get("layers",999)<about["layers"]:put("more_layers",layers=min(about["layers"],layout["layers"]+few));put("more_layers",layers=max(1,layout["layers"]-few))
+        if layout.get("experts_out") and kind=="llama":
+            # Experts that lie in ordinary memory can visit the cards. That needs some room on them.
+            for room in (1000,2000,4000):
+                if room!=layout.get("cache"):put("cache",cache=room)
+            if layout.get("cache"):put("cache",cache="")
         if layout.get("experts_out"):put("more_layers",experts_out=max(0,layout["experts_out"]-few));put("more_layers",experts_out=min(about["layers"],layout["experts_out"]+few))
     put("pack",pack="" if layout.get("pack") else "q8_0")
     put("flash",flash="off" if layout.get("flash")!="off" else "on")
-    for way in GUESSES:
+    if about.get("guessers") and kind=="llama":
+        # Who guesses ahead, how far, and on which card. The card that guesses can also take a part of the large model.
+        for g in about["guessers"]:
+            if g["id"]!=layout.get("guesser"):put("guesser",guesser=g["id"],ahead=2 if g["id"]=="built" else 4,**({} if g["id"]=="built" else dict(draft=layout.get("draft") or next((c["id"] for c in cards if c["id"]!=(many or [""])[0]),""))))
+        if layout.get("guesser"):
+            put("guesser",guesser="",ahead="",draft="")
+            if layout["guesser"]=="built":
+                for c in ["",*many]:
+                    if c!=layout.get("draft","") and len(many)>1:put("guesser",draft=c)
+            for far in (1,2,3,4,6,8):
+                if far!=layout.get("ahead"):put("ahead",ahead=far)
+    for way in () if layout.get("guesser") else GUESSES:
         if way!=layout.get("guess"):put("guess",guess=way)
     if layout.get("guess"):put("guess",guess="")
     return out
@@ -56,8 +74,15 @@ def round_of(number,about,best,rows,cards,cpu,most=6):
         layout=clean(layout)
         if mark(layout) not in seen:seen.add(mark(layout));fresh.append((name,layout))
     single=neighbours(about,best["layout"],cards,cpu);good=sorted((r for r in rows if r["ok"] and r["step"]<best["step"]*1.03 and r["layout"]!=best["layout"]),key=lambda r:r["step"])[:4]
+    # The quickest in writing, in reading and with pictures can each be another layout. What makes them so quick is joined with the best one first.
+    fine=[r for r in rows if r["ok"] and r["right"]>=best.get("right",0) and r["layout"]!=best["layout"]];lead=[]
+    for key,sign in (("writing",-1),("reading",-1),("look",1)):
+        one=min((r for r in fine if r.get(key)),key=lambda r:sign*r[key],default=None)
+        if one and best.get(key) and sign*one[key]<sign*best[key]-abs(best[key])*.05 and one not in lead:lead.append(one)
+    for r in lead:
+        if r["layout"].get("split") and best["layout"].get("split"):add("together",dict(r["layout"],**{k:v for k,v in best["layout"].items() if k not in ("cards","split","layers","experts_out","eyes","guesser","ahead","draft")}))
     # What was nearly as quick may help together with the best.
-    for r in good:
+    for r in lead+good:
         change={k:v for k,v in r["layout"].items() if best["layout"].get(k)!=v and k not in ("cards","split","layers","experts_out")}
         if change:add("together",dict(best["layout"],**change))
     dice.shuffle(single)
@@ -139,7 +164,7 @@ def tips(model,about,cards,cpu,stop=lambda:False):
     return fits,pages
 
 # ---- profiles for other people ----
-LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"way":str,"talk":str,"engine":str}
+LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"guesser":str,"ahead":int,"cache":int,"draft":str,"way":str,"talk":str,"engine":str}
 def tidy(layout):
     """Only known names with the right kind of value. A card is written as its place in the list, because its name in the engine differs from computer to computer."""
     out={}

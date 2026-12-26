@@ -97,8 +97,97 @@ def awake(seconds=25):
     return answers()
 
 # ---- the model ----
+OWN=HOME/"own-models.json" # Models from files of the person, which Ollama does not know.
+def head(file):
+    """The plain numbers and texts at the head of a GGUF file, up to its word list."""
+    import struct
+    kinds={0:"B",1:"b",2:"H",3:"h",4:"I",5:"i",6:"f",7:"?",10:"Q",11:"q",12:"d"};out={}
+    with open(file,"rb",buffering=1<<20) as f:
+        number=lambda form:struct.unpack("<"+form,f.read(struct.calcsize("<"+form)))[0]
+        if f.read(4)!=b"GGUF" or number("I")<2:return out
+        number("Q")
+        for _ in range(min(number("Q"),5000)):
+            key=f.read(number("Q")).decode("utf-8","replace");sort=number("I")
+            if key.startswith("tokenizer."):break
+            if sort==8:
+                size=number("Q");text=f.read(min(size,4096));f.seek(max(0,size-4096),1);out[key]=text.decode("utf-8","replace")
+            elif sort==9:
+                inner=number("I");count=number("Q")
+                if inner==8:
+                    for _ in range(count):f.seek(number("Q"),1)
+                elif inner in kinds:f.seek(struct.calcsize("<"+kinds[inner])*count,1)
+                else:break
+            elif sort in kinds:out[key]=number(kinds[sort])
+            else:break
+    return out
+def words_of(file):
+    """What a model writes with: how many words it has, and a checksum of all of them. Only a model with the same words can guess for another one, whatever its list is called."""
+    import struct
+    sizes={0:1,1:1,2:2,3:2,4:4,5:4,6:4,7:1,10:8,11:8,12:8}
+    with open(file,"rb",buffering=1<<20) as f:
+        number=lambda form:struct.unpack("<"+form,f.read(struct.calcsize("<"+form)))[0]
+        if f.read(4)!=b"GGUF" or number("I")<2:return None
+        number("Q")
+        for _ in range(min(number("Q"),5000)):
+            key=f.read(number("Q")).decode("utf-8","replace");sort=number("I")
+            if sort==8:
+                size=number("Q");f.seek(size,1)
+            elif sort==9:
+                inner=number("I");count=number("Q")
+                if key=="tokenizer.ggml.tokens" and inner==8:
+                    total=hashlib.sha256()
+                    for _ in range(count):total.update(f.read(number("Q"))+b"\0")
+                    return [count,total.hexdigest()]
+                if inner==8:
+                    for _ in range(count):f.seek(number("Q"),1)
+                else:f.seek(sizes[inner]*count,1)
+            else:f.seek(sizes[sort],1)
+    return None
+def guessers(about):
+    """The models that can guess ahead for this one: a part of its own, a small one made for it, and smaller models of this computer with the same words."""
+    out=[]
+    if about.get("built"):out.append(dict(id="built",file="",mb=0))
+    if about.get("draft"):out.append(dict(id="beside",file=about["draft"],mb=about["draft_mb"]))
+    try:mine=words_of(about["file"]);rows=web(OLLAMA+"/api/tags").get("models",[])
+    except (OSError,ValueError,KeyError):return out
+    for m in rows:
+        if not mine or m["name"]==about["model"] or m.get("size",0)/2**20>min(7000,about["mb"]*.4):continue
+        try:
+            other=facts(m["name"])
+            if other and words_of(other["file"])==mine:out.append(dict(id=m["name"],file=other["file"],mb=other["mb"]))
+        except (OSError,ValueError,KeyError):pass
+    return out
+def guess_arguments(about,layout):
+    """Who guesses ahead (guesser), on which card (draft) and how far (ahead)."""
+    who=layout.get("guesser","")
+    if not who:return []
+    far=["--spec-draft-n-max",str(max(1,min(16,int(layout["ahead"]))))] if layout.get("ahead") else [];card=layout.get("draft","")
+    if who=="built":return ["--spec-type","draft-mtp"]+far if about.get("built") else []
+    file=about.get("draft") if who=="beside" else (facts(who) or {}).get("file")
+    if not file or not re.fullmatch(r"[A-Za-z]+\d+",card):return []
+    return ["--spec-type","draft-dflash" if who=="beside" else "draft-simple","-md",file,"-devd",card,"-ngld","99"]+far
+def own_facts(model):
+    row=read(OWN).get(model)
+    if not row or not Path(row["file"]).is_file():return None
+    body=Path(row["file"]);there=lambda key:row.get(key) if row.get(key) and Path(row[key]).is_file() else "";eyes=there("eyes");size=lambda p:round(Path(p).stat().st_size/2**20) if p else 0
+    # A table of words in a file of its own is read from the disk when a word needs it, so it takes no room on the cards.
+    table=there("table");parts=[p for p in body.parent.glob(re.sub(r"-00001-of-(\d+)",r"-*-of-\1",body.name)) if str(p)!=table]
+    return dict(model=model,file=str(body),eyes=eyes,draft=there("draft"),table=bool(table),own=True,mb=sum(map(size,parts)),table_mb=size(table),eyes_mb=size(eyes),draft_mb=size(there("draft")),layers=row["layers"],built=bool(row.get("built")),experts=row["experts"],context=row["context"],quiet=quiet_template(body),sees=bool(eyes))
+def add_own(file):
+    """A model from a file on this computer. What lies beside it is recognised: the other parts, the eyes and the small model that guesses ahead."""
+    body=Path(file);first=re.search(r"-0*(\d+)-of-(\d+)\.gguf$",body.name)
+    if first and int(first[1])!=1:body=body.with_name(re.sub(r"-\d+-of-","-"+"1".zfill(5)+"-of-",body.name))
+    rows=head(body);kind_=rows.get("general.architecture","")
+    if not kind_ or kind_=="clip":return ""
+    value=lambda end:int(rows.get(kind_+end) or 0);near=[p for p in body.parent.glob("*.gguf")];of=lambda test:next((str(p) for p in near if p!=body and test(p)),"")
+    parts=[p for p in near if first and re.sub(r"-\d+-of-","-*-of-",p.name)==re.sub(r"-\d+-of-","-*-of-",body.name)]
+    if first and len(parts)<int(first[2]):return ""
+    table=str(max(parts,key=lambda p:p.name)) if len(parts)>1 and b"per_layer_token_embd" in open(max(parts,key=lambda p:p.name),"rb").read(1<<20) else ""
+    name=re.sub(r"(-\d+-of-\d+)?\.gguf$","",body.name);name=re.sub(r"[^A-Za-z0-9._-]","-",name).lower()
+    listed_=read(OWN);listed_[name]=dict(file=str(body),eyes=of(lambda p:kind(p)=="clip"),draft=of(lambda p:p.name.lower().startswith("dflash")),table=table,layers=value(".block_count"),built=value(".nextn_predict_layers"),experts=value(".expert_count"),context=value(".context_length"),parameters=str(rows.get("general.size_label") or ""));write(OWN,listed_);return name
 def facts(model):
-    """The files and the build of a model that Ollama has."""
+    """The files and the build of a model that Ollama has, or of one from a file of the person."""
+    if model in read(OWN):return own_facts(model)
     row=web(OLLAMA+"/api/show",dict(model=model));info=row.get("model_info") or {};value=lambda end:next((v for k,v in info.items() if k.endswith(end) and isinstance(v,int)),0)
     files=[Path(x.strip().strip('"')) for x in re.findall(r"^FROM (.+)$",row.get("modelfile") or "",re.M)];files=[f for f in files if f.is_file()]
     if not files:return None
@@ -169,7 +258,14 @@ def arguments(about,layout,port):
     if layout.get("lock"):out+=["-lm","mmap+mlock"]
     if layout.get("prio"):out+=["--prio",str(number("prio",0,2,0))]
     if layout.get("plain"):out+=["--no-repack"]
-    if layout.get("guess"):out+=["--spec-type",layout["guess"] if layout["guess"] in ("ngram-mod","ngram-simple","ngram-map-k","ngram-cache") else "ngram-mod"]
+    if layout.get("guess") and not layout.get("guesser"):out+=["--spec-type",layout["guess"] if layout["guess"] in ("ngram-mod","ngram-simple","ngram-map-k","ngram-cache") else "ngram-mod"]
+    fixed=["per_layer_token_embd=CPU"] if about.get("table") else []
+    # The guesser inside a model is its last layer. It can have a card of its own, whatever share of the model that card holds.
+    if about.get("built") and layout.get("guesser")=="built" and layout.get("draft") in cards and about["layers"]:fixed.append(rf"blk\.{about['layers']-1}\.={layout['draft']}")
+    if fixed:out+=["-ot",",".join(fixed)]
+    if about.get("table"):out+=["--lazy-mode","on"]+([] if layout.get("lock") else ["-lm","dio"]) # Read straight from the disk, a large model is ready in a quarter of the time.
+    if layout.get("cache"):out+=["--moe-cache-mib",str(number("cache",0,65536,0))]
+    ahead=guess_arguments(about,layout);out+=ahead
     if about["eyes"]:
         out+=["-mm",about["eyes"]]
         if layout.get("eyes"):out+=["-mmdev",layout["eyes"] if re.fullmatch(r"[A-Za-z]+\d+|none",layout["eyes"]) else "none"]
@@ -185,7 +281,7 @@ def start(about,layout,limit=300,stop=lambda:False,record=False):
 class Server:
     """One running model. It ends together with the program that started it."""
     def command(self,record):
-        found=program(self.layout.get("engine",""))
+        found=program(self.layout.get("engine","") or ("llama" if self.about.get("own") else ""))
         if not found:raise RuntimeError("no engine")
         return [str(found[0]),*arguments(self.about,self.layout,self.port),*(["-lv","4"] if record else [])],found[1]
     def up(self):return web(f"http://127.0.0.1:{self.port}/health",timeout=3).get("status")=="ok"
@@ -245,6 +341,7 @@ class Server:
         if layout.get("threads_batch"):put("threads_batch",layout["threads_batch"],last(r"n_threads_batch\s*= (\d+)") or last(r"and (\d+) blasthreads"))
         if layout.get("lock"):put("lock",layout["lock"],layout["lock"] if "mlock" in (last(r"load_mode = ([\w+]+)") or "") else None)
         if layout.get("guess"):put("guess",layout["guess"],layout["guess"] if re.search(re.escape(layout["guess"]).replace("\\-","[-_]"),text) else None)
+        if layout.get("guesser"):put("guesser",layout["guesser"],layout["guesser"] if re.search(r"draft[ -](?:model|mtp|dflash|simple)|speculative decoding context initialized",text) else None)
         for key in ("experts_out","keep","talk","way","eyes"):
             if layout.get(key):put(key,layout[key],None)
         return rows

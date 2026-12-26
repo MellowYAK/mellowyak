@@ -38,7 +38,7 @@ sealed partial class Calibration {
     string With(){return Short(model)+(local?" "+String.Format(L("say.with"),Engine(EngineOf(Own))):" · "+L("say.online"));}
     // A layout in words: where the model lies.
     string Where(Data layout,Data result){return Configs.Place(L,layout,result,c=>CardName(pc,c));}
-    string Extras(Data layout){return Configs.Extras(L,layout);}
+    string Extras(Data layout){return Configs.Extras(L,layout,c=>CardName(pc,c));}
     string Memory(Data result){
         var p=Part(result,"places");if(p==null || p.Count==0)return L("say.unknown");
         return String.Join(" + ",p.Keys.Select(k=>(k=="memory"?L("say.ram"):k=="cards"?L("strain.cards"):CardName(pc,k))+" "+(Number(p,k)/1024).ToString("0.0",CultureInfo.CurrentCulture)+" GB"));
@@ -94,7 +94,7 @@ sealed partial class Calibration {
         else if(chosen!=null && !Yes(chosen,"sees"))Put(Notice("info",L("say.text_only"),L("say.text_only_help")));
         if(!local && model!="")Put(Notice("info",String.Format(L("say.online_now"),Short(model)),L("say.online_now_help")));
         if(chosen!=null)Put(Group(new[]{Entry(L("configs.title"),Starred(chosen),"",B(L("configs.open"),delegate {if(local && pick==model)Go(Tuned?"speed.results":"speed");else Use(pick,true,"speed.results");},"Plain","OpenConfigs"))}));
-        Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,server?B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}):null));
+        Put(Buttons(mine.Count>0?B(L("btn.compare"),delegate {Go("compare");}):null,server?B(L("btn.find"),delegate {finding=!finding;Draw();if(finding)FocusOn("TextBox|"+L("say.find_field"));}):null,server?B(L("btn.add_file"),AddFile):null));
         if(finding)FindModels();
         if(chosen!=null)Right(B(L(local && pick==model?"btn.to_speed":"btn.use_to_speed"),delegate {if(local && pick==model)Go("speed");else Use(pick,true,"speed");},"Primary"));
         else if(!local && model!="")Right(B(L("btn.to_skills"),delegate {Go("skills");},"Primary"));
@@ -106,13 +106,17 @@ sealed partial class Calibration {
         Put(Under(L("btn.find")));Put(Labelled(L("say.find_field"),words));var go=Buttons(B(L("wizard.search"),search));go.Margin=new Thickness(0,12,0,8);Put(go);if(searched)Put(T(L("wizard.looking")));
         var rows=new List<FrameworkElement>();
         foreach(var one in library.Take(12)){
-            string name=Value(one,"best"),head=name==""?Value(one,"name"):name;var text=(Yes(one,"sees")?L("say.sees")+" · ":"")+(name==""?L("say.too_big"):Value(one,"about"));
+            string name=Value(one,"best"),head=name==""?Value(one,"name"):name;var text=(Yes(one,"known")?Value(one,"gb")+" GB · ":"")+(Yes(one,"sees")?L("say.sees")+" · ":"")+(!Yes(one,"known")?L("say.size_unknown"):name==""?L("say.too_big"):Value(one,"fit")=="shared"?L("say.divided")+" · "+Value(one,"about"):Value(one,"about"));
             rows.Add(Entry(head,text,"",name==""?null:B(L("wizard.download"),delegate {Download(name);},"Plain",null,L("wizard.download")+" "+name)));
         }
         if(rows.Count>0)Put(Group(rows));
     }
+    void AddFile(){
+        var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("say.model_file")+"|*.gguf"};if(ask.ShowDialog(window)!=true)return;string added="";
+        Ask("models.py","--add-file \""+ask.FileName+"\"",true,delegate(Data r){if(Value(r,"event")=="added" && Yes(r,"ok"))added=Value(r,"model");},delegate {note=added==""?L("say.file_not_added"):String.Format(L("say.file_added"),added);if(added!="")pick=added;Refresh();});
+    }
     void Download(string name){
-        bool ok=false;Run(new Job {Kind="get",Title=L("run.download")},"models.py","--get \""+name+"\"",delegate(Data row){if(Value(row,"event")=="get_end")ok=Yes(row,"ok");},delegate {note=L(ok?"wizard.got":"wizard.not_got");if(ok){library.Clear();finding=false;pick=name;}Refresh();});
+        bool ok=false;string why="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--get \""+name+"\"",delegate(Data row){if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");}},delegate {note=L(ok?"wizard.got":why=="old_server"?"wizard.old_server":"wizard.not_got");if(ok){library.Clear();finding=false;pick=name;}Refresh();});
     }
     // The list of the provider is public. No key and nothing about the person is sent for it.
     void ReadCatalog(){
@@ -313,19 +317,20 @@ sealed partial class Calibration {
     }
     // Both pages of exact values share one draft. It is stored only after the model worked with it.
     Dictionary<string,string> draft;
-    static readonly string[] NumbersCpu={"context","batch","threads","threads_batch","temperature","keep"},NumbersCards={"layers","shares","experts_out"};
-    static readonly string[][] Picks={new[]{"guess","ngram-mod","ngram-simple","ngram-map-k","ngram-cache"},new[]{"prio","1","2"},new[]{"flash","on","off"},new[]{"way","row"},new[]{"pack","q8_0","q4_0"}};
+    static readonly string[] NumbersCpu={"context","batch","threads","threads_batch","temperature","keep"},NumbersCards={"layers","shares","experts_out","cache","ahead"};
+    static readonly string[][] Picks={new[]{"guess","ngram-mod","ngram-simple","ngram-map-k","ngram-cache"},new[]{"prio","1","2"},new[]{"flash","on","off"},new[]{"way","row"},new[]{"pack","q8_0","q4_0"},new[]{"guesser","built","beside"}};
     void ManualPage(){
         Top(L("page.manual"),L("page.manual_help"));TabRow("manual.cpu","manual.cards");if(NeedsLocal())return;
         if(draft==null){
             draft=new Dictionary<string,string>();var start=Part(Way(Own),"layout");foreach(var k in NumbersCpu.Concat(NumbersCards))draft[k]=Value(start,k);foreach(var p in Picks)draft[p[0]]=p.Contains(Value(start,p[0]))?Value(start,p[0]):"";foreach(var k in new[]{"talk","lock"})draft[k]=Value(start,k)==""?"":"1";
-            draft["shares"]=Joined("/",Texts(start,"split").ToArray());if(draft["layers"]=="999")draft["layers"]="";draft["temperature"]=Value(Part(Own,"settings"),"temperature");
+            draft["shares"]=Joined("/",Texts(start,"split").ToArray());if(draft["layers"]=="999")draft["layers"]="";draft["temperature"]=Value(Part(Own,"settings"),"temperature");draft["draft"]=Value(start,"draft");
         }
         bool first=page=="manual.cpu";var fields=new Fields {Margin=new Thickness(0,0,0,12)};
         foreach(var one in first?NumbersCpu:NumbersCards){string k=one;var box=Edit(draft[k],false,L("say.automatic"));AutomationProperties.SetAutomationId(box,"Manual_"+k);AutomationProperties.SetHelpText(box,L("say.auto_blank"));box.TextChanged+=delegate {draft[k]=box.Text;};fields.Children.Add(Labelled(L("manual."+k),box));}
         foreach(var one in Picks.Where(p=>first==(p[0]=="guess" || p[0]=="prio"))){
             var p=one;var entries=new[]{new KeyValuePair<string,string>("",L("say.automatic"))}.Concat(p.Skip(1).Select(v=>new KeyValuePair<string,string>(v,p[0]=="guess"?v:L("layout."+p[0]+"_"+v))));fields.Children.Add(Labelled(L("manual."+p[0]),Pick(entries,draft[p[0]],delegate(string v){draft[p[0]]=v;})));
         }
+        if(!first)fields.Children.Add(Labelled(L("manual.draft"),Pick(new[]{new KeyValuePair<string,string>("",L("say.automatic"))}.Concat(Rows(pc,"cards").Select(c=>new KeyValuePair<string,string>(Value(c,"id"),PlainCard(Value(c,"name"))))),draft["draft"],delegate(string v){draft["draft"]=v;})));
         Put(fields);if(!first){foreach(var one in new[]{"talk","lock"}){string k=one;Put(Mark(L("manual."+k),draft[k]=="1",delegate(bool on){draft[k]=on?"1":"";}));}Put(T(L("say.card_order")+" "+String.Join(", ",Rows(pc,"cards").Select(c=>PlainCard(Value(c,"name")))),15,"Soft"));}
         Left(B(L("btn.cancel"),delegate {draft=null;Back("engines");}));Right(B(L("layout.hand_go"),MeasureDraft,"Primary"));
     }

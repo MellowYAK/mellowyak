@@ -46,6 +46,10 @@ def installed():
     for m in ask("/api/tags").get("models",[]):
         size=round(m.get("size",0)/2**30,1);kinds=m.get("capabilities") or []
         out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),settings=stored(m["name"]),layout=engine.profiles(m["name"]),tries=engine.tries(m["name"]),shared=engine.read(tuner.SHARED).get(m["name"],[]),sight=engine.read(SEEN).get(m["name"])))
+    for name in engine.read(engine.OWN):
+        about=engine.own_facts(name)
+        if about:
+            pack=re.search(r"(?i)(?:ud-)?(?:i?q\d\w*|bf16|f16)$",name);out.append(dict(name=name,gb=round((about["mb"]+about["table_mb"]+about["eyes_mb"]+about["draft_mb"])/1024,1),parameters="",pack=pack[0].upper() if pack else "",sees=about["sees"],tools=True,context=about["context"],fit=fit((about["mb"]+about["eyes_mb"])/1024,pc),own=True))
     return pc,sorted(out,key=lambda m:({"card":0,"shared":1,"memory":1,"too_big":2}[m["fit"]],not m["sees"],-m["gb"]))
 
 # ---- settings, in the place where Yak reads them ----
@@ -278,6 +282,22 @@ def layouts(about,cards,context,kind=""):
             if about["experts"]:out.append(("experts_memory",dict(base,cards=ids,experts_out=min(about["layers"],round(about["layers"]*(1-share)*1.15)+1),**extra)))
             out.append(("with_memory",dict(base,cards=ids,layers=max(1,int(about["layers"]*share)),**extra)))
     if not cards or not out:out.append(("memory_only",dict(base,cards=[])))
+    if kind=="" and about.get("guessers") and len(cards)>1:
+        # The large model on the largest card, with the experts that find no room there in ordinary memory. The small one that guesses ahead, and the eyes, have another card for themselves.
+        big,*rest=sorted(cards,key=lambda c:-c["free"]);small=rest[0];room=big["free"]-1800-context*.05;left=max(0,1-room/max(1,about["mb"]*1.02))
+        whole=dict(base,cards=[big["id"]],eyes=small["id"],**(dict(experts_out=min(about["layers"],int(about["layers"]*left*1.15)+1)) if about["experts"] and left else {}))
+        if about["experts"] or not left:
+            first=[("experts_alone",whole)]
+            for g in sorted(about["guessers"],key=lambda g:g["mb"]):
+                if g["mb"]*1.05+about["eyes_mb"]+context*.03+400>small["free"] and g["id"]!="built":continue
+                guess=dict(guesser=g["id"],ahead=2 if g["id"]=="built" else 4,**({} if g["id"]=="built" else dict(draft=small["id"])));first.append(("experts_guess",dict(whole,**guess)))
+                # What is left on the second card holds a part of the large model, so that less of it lies in ordinary memory.
+                room=small["free"]-g["mb"]*1.05-about["eyes_mb"]-1500-context*.03;part=room/max(1,about["mb"])
+                if part>.05 and left:first.append(("experts_both",dict(whole,cards=[big["id"],small["id"]],split=[round(100*(1-part)),round(100*part)],**dict(guess,**({"experts_out":max(1,int(about["layers"]*(left-part)*1.15)+1)} if left>part and about["experts"] else {})))))
+                if part>.05 and left and part>=left:first[-1][1].pop("experts_out",None)
+            # The guesser and the last layers side by side on the second card were the quickest, so these come first.
+            out[:0]=sorted(first,key=lambda one:one[0]!="experts_both")
+    if about.get("own"):out=[(n,dict(l,engine="llama")) for n,l in out]
     return out
 def divisions(about,cards,context):
     """One example of every way to divide a model between the processor and the cards, so that a person can compare them."""
@@ -306,11 +326,15 @@ def compare_places(model):
 def processor():
     import psutil
     return dict(cores=psutil.cpu_count(logical=False) or 1,threads=psutil.cpu_count() or 1)
+def quicker(one,other,share):
+    """Clearly less time for a step, or as good as the same time and clearly quicker in writing, which counts in every longer answer."""
+    return one["step"]<other["step"]*share or one["step"]<=other["step"]*1.01 and one["writing"]>other["writing"]*1.15
 def fastest(model,minutes,most=10,web=False):
     """Measures up to this many configurations that were never measured on this computer. First every way to divide the model and every engine, then small changes of the best one and pairs of changes that were good. A later search goes on where this one ended. The best two are measured once more, and the better one is stored only when it beats the usual way."""
-    about=engine.facts(model);found=engine.program()
-    if not about or not found:return speed(model,minutes)
-    most=max(1,min(100,most));until=time.time()+minutes*60;known=engine.tries(model);held=bool(engine.profiles(model).get("held"));engine.release();before=engine.chosen(model);kind=before["layout"].get("engine","") if before else "";tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);cpu=processor()
+    about=engine.facts(model);own=bool(about and about.get("own"));found=engine.program("llama" if own else "")
+    if own and found:about["guessers"]=engine.guessers(about)
+    if not about or not found:return say(event="speed_end",model=model,saved=False,ended="engine",tried=0) if own or not about and model in engine.read(engine.OWN) else speed(model,minutes)
+    most=max(1,min(100,most));until=time.time()+minutes*60;known=engine.tries(model);held=bool(engine.profiles(model).get("held"));engine.release();before=engine.chosen(model);kind=before["layout"].get("engine","") if before else "llama" if own else "";tried=[];context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);cpu=processor()
     say(event="speed_start",model=model,settings=before["layout"] if before else {},cards=found[2],mb=about["mb"],most=most,known=len(known))
     options=dict(stored(model),num_ctx=max(context,stored(model).get("num_ctx",0)));first=None;usual=None
     def as_layout(options):return dict(engine="ollama",context=options["num_ctx"],**(dict(batch=options["num_batch"]) if options.get("num_batch") else {}))
@@ -322,7 +346,7 @@ def fastest(model,minutes,most=10,web=False):
             return row
         except (OSError,ValueError,KeyError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
         finally:unload(model)
-    number=0;first=before_now(options)
+    number=0;first=dict(ok=False,why="own",right=0,step=9999,reading=0,writing=0,look=0,places={}) if own else before_now(options)
     if first is None:
         first=by_ollama(options);number=1
         if first is None:return say(event="speed_end",model=model,saved=False,ended="stopped",tried=0)
@@ -337,7 +361,8 @@ def fastest(model,minutes,most=10,web=False):
         nonlocal best,number
         number+=1;say(event="speed_try",setting=name,value=layout,number=number,all=most);result=lay(about,layout,best,note=name,source=source)
         if result is None:return False
-        row=dict(setting=name,layout=layout,source=source,**result);tried.append(row);good=result["ok"] and (best is None or result["right"]>=best["right"] and result["step"]<best["step"]*.96)
+        if result.get("why")=="no_room" and not result.get("places"):number-=1 # Nothing was measured, so it does not cost a try.
+        row=dict(setting=name,layout=layout,source=source,**result);tried.append(row);good=result["ok"] and (best is None or result["right"]>=best["right"] and quicker(result,best,.96))
         say(event="speed_result",setting=name,value=layout,better=good,source=source,**result)
         if good:best=row
         return True
@@ -349,9 +374,11 @@ def fastest(model,minutes,most=10,web=False):
         if layout and layout.get("engine","")==kind:plan.append(("shared",dict(layout,context=max(context,layout.get("context",0))),"shared"))
     for name,layout,source in plan:
         if seen(layout):continue
+        # Half of the tries are kept for small changes of the best division. The divisions left over come first in the next search.
+        if best and number>=max(2,most//2) and source!="shared":continue
         if not more() or not attempt(name,layout,source):break
     # Every engine that is here runs the model the way that was quickest so far, and the quickest engine is the one that is adjusted further.
-    for other in [""]+[n for n in engines.KNOWN if engine.program(n)]:
+    for other in [] if own else [""]+[n for n in engines.KNOWN if engine.program(n)]:
         if not best or not more():break
         if other==kind or any(r["layout"].get("engine","")==other for r in tried):continue
         division={k:v for k,v in best["layout"].items() if k in ("context","batch","cards","split","layers")}
@@ -361,7 +388,7 @@ def fastest(model,minutes,most=10,web=False):
         if other=="lmstudio":engines.rest()
         if not went:break
     # Ollama gets its chance too, with the one setting of it that changes the reading.
-    for size in (1024,2048):
+    for size in () if own else (1024,2048):
         with_size=dict(options,num_batch=size);row=before_now(with_size)
         if row is None:
             if not more():break
@@ -392,7 +419,7 @@ def fastest(model,minutes,most=10,web=False):
         # Among many tries the luckiest looks best, so the two best ones have to show it a second time.
         for row in [best]+sorted((r for r in tried if r["ok"] and r["right"]>=best["right"] and r is not best),key=lambda r:r["step"])[:1]:
             second=lay(about,row["layout"])
-            if second and second["ok"] and (again is None or second["step"]<again["step"]*.97):again=dict(second,source=row["source"]);kept=row["layout"]
+            if second and second["ok"] and (again is None or quicker(second,again,.97)):again=dict(second,source=row["source"]);kept=row["layout"]
         saved=bool(again and again["right"]>=first["right"] and (not first["ok"] or again["step"]<(usual or first)["step"]*.95))
         if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
             # The way in use stays, but what is shown about it is what was measured now.
@@ -490,7 +517,7 @@ def see(model):
 
 def own_layout(model,values):
     """A layout that a person typed. It is measured before it is stored, so that a model which does not start never becomes the one in use."""
-    about=engine.facts(model);kind=((engine.chosen(model) or {}).get("layout") or {}).get("engine","");found=engine.program(kind);wrong=""
+    about=engine.facts(model);kind=((engine.chosen(model) or {}).get("layout") or {}).get("engine","") or ("llama" if (about or {}).get("own") else "");found=engine.program(kind);wrong=""
     if not about or not found:return say(event="layout_end",model=model,saved=False,wrong="engine")
     typed={}
     for part in values.split(","):
@@ -503,15 +530,20 @@ def own_layout(model,values):
             if len(shares)!=len(found[2]) or min(shares)<0 or max(shares)>1000:raise ValueError
             layout["cards"]=[c["id"] for c,s in zip(found[2],shares) if s>0]
             if len(layout["cards"])>1:layout["split"]=[s for s in shares if s>0]
-        for key,low,high in (("layers",0,999),("context",2048,262144),("batch",32,8192),("threads",1,256),("threads_batch",1,256),("experts_out",0,999),("keep",1,16384),("prio",0,2)):
+        for key,low,high in (("layers",0,999),("context",2048,262144),("batch",32,8192),("threads",1,256),("threads_batch",1,256),("experts_out",0,999),("cache",0,65536),("ahead",1,16),("keep",1,16384),("prio",0,2)):
             if key in typed:
                 wrong=key;layout[key]=int(typed[key])
                 if not low<=layout[key]<=high:raise ValueError
-        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES)):
+        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES),("guesser",("built","beside")),("draft",[c["id"] for c in found[2]])):
             if key in typed:
                 wrong=key
                 if typed[key] not in known:raise ValueError
                 layout[key]=typed[key]
+        if layout.get("guesser"):
+            wrong="guesser"
+            if not about.get("built" if layout["guesser"]=="built" else "draft"):raise ValueError
+            if layout["guesser"]=="beside":layout.setdefault("draft",next((c["id"] for c in found[2] if c["id"] not in layout["cards"]),layout["cards"][0]))
+        else:layout.pop("draft",None)
         for key in ("talk","lock"):
             if typed.get(key)=="1":layout[key]="memory"
     except ValueError:return say(event="layout_end",model=model,saved=False,wrong=wrong)
@@ -555,6 +587,21 @@ def by_hand(model,text):
     say(event="by_hand",model=model,saved=not wrong,wrong=wrong,settings=stored(model))
 
 # ---- finding and downloading ----
+def real_sizes(rows,pc):
+    """What each packed size of a model really weighs, from the page that lists its files. A number that was only worked out is replaced by it."""
+    from concurrent.futures import ThreadPoolExecutor
+    def look(m):
+        try:
+            with urllib.request.urlopen(urllib.request.Request("https://ollama.com/library/"+m["name"]+"/tags",headers={"User-Agent":"HeyYak"}),timeout=8) as reply:text=re.sub(r"\s+"," ",re.sub(r"<[^>]*>"," ",reply.read(4000000).decode("utf-8","replace")))
+        except (OSError,ValueError):return
+        found={}
+        for tag,size,unit in re.findall(re.escape(m["name"])+r":([A-Za-z0-9._-]+) .{0,60}?(\d+(?:\.\d+)?) ?(GB|MB)",text):found.setdefault(tag,round(float(size)*(1 if unit=="GB" else .001)*10**9/2**30,1))
+        # The plain names are the usual packing. The others are for special programs or much larger.
+        plain={t:g for t,g in found.items() if t!="latest" and not re.search(r"mlx|bf16|fp16|nvfp4|q8|cloud",t)} or {t:g for t,g in found.items() if t!="latest"}
+        if not plain:return
+        good=[t for t in plain if fit(plain[t],pc)=="card"] or [t for t in plain if fit(plain[t],pc)!="too_big"]
+        tag=max(good,key=lambda t:(plain[t],-len(t))) if good else min(plain,key=lambda t:plain[t]);m.update(gb=plain[tag],known=True,best=m["name"]+":"+tag if good else "",fit=fit(plain[tag],pc))
+    with ThreadPoolExecutor(6) as pool:list(pool.map(look,rows))
 def search(words):
     """The public library of Ollama. Only the words are compared here, nothing about the person is sent."""
     with urllib.request.urlopen(urllib.request.Request("https://ollama.com/library",headers={"User-Agent":"HeyYak"}),timeout=20) as reply:page=reply.read(4000000).decode("utf-8","replace")
@@ -563,9 +610,10 @@ def search(words):
         about=re.search(r"<p\b[^>]*>([\s\S]*?)</p>",body);about=clean(about.group(1))[:200] if about else "";text=clean(body).lower()
         if any(m["name"]==name for m in out) or not all(w in (name+" "+text) for w in words.lower().split()):continue
         # A packed model needs about 0.65 GB for each billion parameters.
-        sizes=[dict(tag=t,gb=round(float(n.strip("e"))*(.001 if u=="m" else 1)*.65+.3,1)) for t,n,u in dict.fromkeys((a+b,a,b) for a,b in re.findall(r">\s*(e?\d+(?:\.\d+)?)([bm])\s*</span>",body.lower()) if b=="b" or "." not in a)]
+        sizes=[dict(tag=t,gb=round(float(n.strip("e"))*(.001 if u=="m" else 1)*.65+.3,1)) for t,n,u in dict.fromkeys((a+b,a,b) for a,b in re.findall(r">\s*(e?\d+(?:\.\d+)?)([bm])(?:-[a-z0-9-]+)?\s*</span>",body.lower()) if b=="b" or "." not in a)]
         fits=[s["tag"] for s in sizes if fit(s["gb"],pc)=="card"] or [s["tag"] for s in sizes if fit(s["gb"],pc)!="too_big"]
-        out.append(dict(name=name,about=about,sees="vision" in text,tools="tools" in text,sizes=[s["tag"] for s in sizes],best=name+":"+fits[-1] if fits else ""))
+        out.append(dict(name=name,about=about,sees="vision" in text,tools="tools" in text,sizes=[s["tag"] for s in sizes],best=name+":"+fits[-1] if fits else "",gb=max((s["gb"] for s in sizes if not fits or s["tag"]==fits[-1]),default=0),known=bool(sizes)))
+    real_sizes([m for m in out if len(words)>1][:6],pc)
     out.sort(key=lambda m:(not m["best"],not m["sees"],not m["tools"]));say(event="found",models=out[:40],all=len(out))
 def get(model):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{1,180}",model):raise SystemExit("not a model name")
@@ -576,7 +624,7 @@ def get(model):
             for line in reply:
                 if stopping.is_set():return say(event="get_end",model=model,ok=False,why="stopped") # What was loaded stays and is used the next time.
                 row=json.loads(line)
-                if row.get("error"):return say(event="get_end",model=model,ok=False,why="failed")
+                if row.get("error"):return say(event="get_end",model=model,ok=False,why="old_server" if "newer version" in row["error"] else "failed")
                 if row.get("total") and time.time()-last>1:last=time.time();say(event="get",model=model,percent=int(row.get("completed",0)*100/row["total"]),gb=round(row["total"]/2**30,1))
     except (OSError,ValueError):return say(event="get_end",model=model,ok=False,why="failed")
     say(event="get_end",model=model,ok=any(m["name"].split(":latest")[0]==model.split(":latest")[0] for m in installed()[1]))
@@ -589,7 +637,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","add-file","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -611,6 +659,10 @@ def main():
         return say(event="engine_removed",ok=gone)
     if not engine.awake():return say(event="no_server",pc=hardware())
     if a.get:return get(a.get)
+    if a.add_file:
+        try:name=engine.add_own(a.add_file)
+        except (OSError,ValueError,KeyError):name=""
+        return say(event="added",ok=bool(name),model=name)
     if a.speed or a.see or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
         lock=alone()
         if not lock:return say(event="busy")
