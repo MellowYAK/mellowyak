@@ -2582,4 +2582,12 @@ Files: Shell.cs, Wizard.cs, Results.cs, Calibration.cs, StudioTheme.xaml, langua
 - Activity keeps one line for one scroll movement and shows menu names without their key marks.
 Results of alpha.416 in the real window: all pages opened with the right heading; choosing a local model, engines, manual values with a wrong number, the check of the active settings with the Stop strip on other pages, details and the way back passed.
 Next action: Russian, a narrow window, the click test, stopping a long search, deleting a profile and a failed manual value.
+Physical verification on alpha.417: see the results under Alpha.418.
+
+## Alpha.418 Refresh after small changes
+
+Files: Shell.cs, Wizard.cs.
+- A page is drawn anew when a small change or a background reading has ended. Before, "One moment" stayed until another page was opened.
+- At the start the model list decides whether the model in use runs on this computer. Before, a local model could be shown as an online one.
+Next action: repeat the checks of stopping, leaving, profile and refused values.
 Physical verification pending.

@@ -56,9 +56,9 @@ sealed partial class Calibration {
     string Skilled(Data own){return Number(own,"tasks")>0?String.Format(L("say.completed"),Value(own,"done"),Value(own,"tasks")):L("say.not_tested");}
     void ReadModels(Data row){
         pc=Part(row,"pc") ?? pc;server=Value(row,"event")!="no_server";if(Value(row,"event")!="models")return;
-        mine=Rows(row,"models");motors=Rows(row,"engines");if(model==""){model=Value(row,"chosen");local=Mine(model)!=null;}if(pick=="" || Mine(pick)==null)pick=local?model:"";
+        mine=Rows(row,"models");motors=Rows(row,"engines");if(!loaded || model==""){if(Value(row,"chosen")!="")model=Value(row,"chosen");local=Mine(model)!=null;}if(pick=="" || Mine(pick)==null)pick=local?model:"";
     }
-    void ReadMap(Data row){if(Value(row,"event")=="map"){map=row;if(model=="")model=Value(row,"model");}}
+    void ReadMap(Data row){if(Value(row,"event")=="map"){map=row;if(model==""){model=Value(row,"model");local=model!="" && !model.Contains("/");}}}
     void ReadProfiles(Data row){if(Value(row,"event")=="profiles")stored=Part(row,"profiles") ?? new Data();}
     void Refresh(){Ask("models.py","--list",false,ReadModels,delegate {loaded=true;});}
     void RefreshMap(){Ask("studio.py","--map",false,ReadMap,delegate {});Ask("studio.py","--profiles",false,ReadProfiles,delegate {});}

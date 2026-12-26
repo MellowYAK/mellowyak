@@ -173,7 +173,7 @@ sealed partial class Calibration {
     static string KeyOf(object part){var e=part as FrameworkElement;if(e==null)return "";var id=AutomationProperties.GetAutomationId(e);return e.GetType().Name+"|"+(id!=""?id:AutomationProperties.GetName(e));}
     static IEnumerable<DependencyObject> Inside(DependencyObject root){for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++){var c=VisualTreeHelper.GetChild(root,i);yield return c;foreach(var d in Inside(c))yield return d;}}
     void FocusOn(string key){
-        if(String.IsNullOrEmpty(key) || key.EndsWith("|"))return;window.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {if(!window.IsActive)return;var part=Inside((DependencyObject)window.Content).OfType<FrameworkElement>().FirstOrDefault(e=>e.Focusable && e.IsVisible && KeyOf(e)==key);if(part!=null)part.Focus();}));
+        if(String.IsNullOrEmpty(key) || key.EndsWith("|"))return;window.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {if(!window.IsActive)return;var part=Inside((DependencyObject)window.Content).OfType<FrameworkElement>().FirstOrDefault(e=>e.Focusable && e.IsVisible && KeyOf(e)==key);if(part==null)return;part.Focus();var box=part as TextBox;if(box!=null)box.CaretIndex=box.Text.Length;}));
     }
     // Opening a page never starts or stores anything.
     void Go(string to){
@@ -231,7 +231,7 @@ sealed partial class Calibration {
     void Ask(string script,string arguments,bool changes,Action<Dictionary<string,object>> show,Action ended){
         if(changes && (job!=null || waiting>0)){Say(L("run.busy"));return;}
         Process p=null;if(changes){waiting++;Say(L("run.wait"));}
-        p=Script(script,arguments,show,delegate {helpers.Remove(p);if(changes){waiting--;note="";}ended();});
+        p=Script(script,arguments,show,delegate {helpers.Remove(p);if(changes){waiting--;note="";}ended();Draw();});
         if(p==null){if(changes)waiting--;Say(L("exam.missing"));}else helpers.Add(p);
     }
     // Every long piece of work goes through here: the bar with Stop appears, and only one can run.
