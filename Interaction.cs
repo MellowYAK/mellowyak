@@ -452,7 +452,7 @@ sealed partial class Yak {
             if(provider.SelectedIndex==0){
                 credentials.Visibility=Visibility.Collapsed; model.Text=savedLocal??"";
             }else{
-                if(credentials.Visibility!=Visibility.Visible) savedLocal=model.Text;
+                if(credentials.Visibility!=Visibility.Visible && model.Text.Trim().Length>0) savedLocal=model.Text.Trim();
                 credentials.Visibility=Visibility.Visible; model.Clear();
             }
             if(provider.SelectedIndex==3){

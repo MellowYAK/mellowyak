@@ -98,7 +98,7 @@ sealed partial class Yak {
     bool trackPointer;
     long keyAt=-1000,clickAt=-1000,syllableAt=-1000;
     int stroke;
-    double gazeX,gazeY,bodyGazeX;
+    double gazeX,gazeY,bodyGazeX,gazeSeen,bodySeen;
     int facingSide=1;
     int lastPointerX=int.MinValue,lastPointerY=int.MinValue;
     long pointerMotionAt=-10000;
@@ -216,10 +216,20 @@ sealed partial class Yak {
         Place(leftPaw,typing && left?px:25,typing && left?py:1);
         Place(rightPaw,typing?(left?57:px):x-2,typing?(left?1:py):y-11+5*click);
     }
+    // While Yak moves, every picture of the screen gets a new pose. While he only breathes, thirty in a second are enough.
+    bool flowing;long drawnAt;TimeSpan frameAt;
+    void Flow(bool on){
+        if(on==flowing)return;flowing=on;
+        if(on)CompositionTarget.Rendering+=NextFrame;else CompositionTarget.Rendering-=NextFrame;
+    }
+    void NextFrame(object sender,EventArgs args){
+        var at=((RenderingEventArgs)args).RenderingTime;if(at==frameAt)return;frameAt=at;Draw();
+    }
     void Draw(){
         clock.Stop();
-        if(!IsVisible)return;
+        if(!IsVisible){Flow(false);return;}
         long now=motionTime.ElapsedMilliseconds,ms=elapsed.ElapsedMilliseconds;
+        double steps=Math.Max(0,Math.Min(8,(now-drawnAt)/33.0));drawnAt=now;
         bool reduced=quiet.IsChecked==true || !SystemParameters.ClientAreaAnimation;
         bool terminal=mood==Mood.Happy || mood==Mood.Sigh || mood==Mood.Halt;
         if(terminal && ms>=2100){
@@ -279,9 +289,9 @@ sealed partial class Yak {
             double targetX=Math.Max(-1,Math.Min(1,dx/220));
             double targetY=Math.Max(-1,Math.Min(1,dy/170));
             double eyeRate=eyeSpeed.Value/100.0,bodyRate=bodySpeed.Value/100.0;
-            gazeX+=eyeRate*(targetX-gazeX);gazeY+=eyeRate*(targetY-gazeY);bodyGazeX+=bodyRate*(targetX-bodyGazeX);
+            eyeRate=1-Math.Pow(1-Math.Min(.99,eyeRate),steps);bodyRate=1-Math.Pow(1-Math.Min(.99,bodyRate),steps);gazeX+=eyeRate*(targetX-gazeX);gazeY+=eyeRate*(targetY-gazeY);bodyGazeX+=bodyRate*(targetX-bodyGazeX);
             wondering=!overControls && curiousActive && curiousFace.IsChecked==true && rest;
-        }else{gazeX*=.82;gazeY*=.82;bodyGazeX*=.82;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
+        }else{double fade=Math.Pow(.82,steps);gazeX*=fade;gazeY*=fade;bodyGazeX*=fade;lastPointerX=lastPointerY=int.MinValue;ResetCuriosity(now);}
         if(manualGaze && !asleep){gazeX=labGaze.Value;gazeY=labGazeY.Value;bodyGazeX=gazeX;}
         if(bodyGazeX<-.25)facingSide=-1;
         else if(bodyGazeX>.25)facingSide=1;
@@ -327,8 +337,10 @@ sealed partial class Yak {
             if(listening)listeningWaves[i].Opacity=reduced?.8:.3+.7*(.5+.5*Math.Sin(now*.006-i*1.05));
         }
         UpdateBadge(asleep);
-        if(reduced && !terminal)return;
-        clock.Interval=TimeSpan.FromMilliseconds(reduced ? 2200 : (working || speakingNow || terminal || gazeEnabled && rest) ? 33 : rest ? 90 : 60);
+        if(reduced && !terminal){Flow(false);return;}
+        bool lively=puppet!=null && !reduced && !asleep && (doing.Length>0 || !rest || speakingNow || now<greetUntil || now-shownSince<900 || Math.Abs(gazeX-gazeSeen)+Math.Abs(bodyGazeX-bodySeen)>.002);gazeSeen=gazeX;bodySeen=bodyGazeX;
+        Flow(lively);if(lively)return;
+        clock.Interval=puppet!=null && !reduced?TimeSpan.FromMilliseconds(asleep?60:30):TimeSpan.FromMilliseconds(reduced ? 2200 : (working || speakingNow || terminal || gazeEnabled && rest) ? 33 : rest ? 90 : 60);
         clock.Start();
     }
 }

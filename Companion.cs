@@ -49,7 +49,7 @@ sealed partial class Yak : Window {
     BitmapSource desktopYakListening;
     readonly BitmapSource[] settingsYaks=new BitmapSource[7];
     BitmapSource calmYak,listenYak;
-    readonly DispatcherTimer clock = new DispatcherTimer(), deadline = new DispatcherTimer();
+    readonly DispatcherTimer clock = new DispatcherTimer(DispatcherPriority.Render), deadline = new DispatcherTimer();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
     readonly ScaleTransform breath = new ScaleTransform();
     readonly Image pet = new Image { Width=160, Height=160, Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,-8) };
@@ -421,7 +421,7 @@ sealed partial class Yak : Window {
             if(item==followCursor || item==turnHead || item==curiousFace || item==wakeOnClick || item==sleepDelay || item==curiosityDelay || item==curiosityReturn || item==idleEnergy || button!=null && Object.Equals(button.Content,L("animation.lab")) || (label!=null && (label.Text==L("personality.sleep") || label.Text==L("personality.curious_delay") || label.Text==L("personality.curious_return") || label.Text==L("personality.energy"))))personalityGroup.Children.Add(item);
             else if(item==profile){localModels=true;localGroup.Children.Add(item);}
             else if(localModels && !(item is StackPanel && ((StackPanel)item).Children.Contains(memory)))localGroup.Children.Add(item);
-            else if(item==provider || item==credentials || item==model || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
+            else if(item==provider || item==credentials || item==modelChoice || (label!=null && label.Text==L("provider.model")))providerGroup.Children.Add(item);
             else if(item==agentToolsPanel || item==desktopInput || item==autoApproveActions || item==browserMode || item==developerMode || item==developerPersist || item==developerWarning || item==visualContext || item==visualExternal || (label!=null && label.Text==L("interaction.mode")))accessGroup.Children.Add(item);
             else if(item==askCloud || item==askActions || item==directTools || (label!=null && label.Text==L("cloud.notice")))accessGroup.Children.Add(item);
             else if(item==voiceOptionsPanel || item==voice || item==wakeWord || (label!=null && label.Text==L("voice.label")))voiceGroup.Children.Add(item);
@@ -499,7 +499,7 @@ sealed partial class Yak : Window {
                 var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
                 panel.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
                 BuildConfigs(panel);var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);
-                panel.Children.Add(new Expander {Header=new TextBlock {Text=L("brain.by_hand"),FontSize=15,Margin=new Thickness(6)},Content=byHand,Margin=new Thickness(0,4,0,0)});content.Children.Add(panel);}
+                byHandPart=new Expander {Header=new TextBlock {Text=L("brain.by_hand"),FontSize=15,Margin=new Thickness(6)},Content=byHand,Margin=new Thickness(0,4,0,0)};panel.Children.Add(byHandPart);content.Children.Add(panel);}
             else {
             var entries=groups[i].Children.OfType<UIElement>().ToArray();
             foreach(var entry in entries){
@@ -708,7 +708,7 @@ sealed partial class Yak : Window {
         if(managedServer!=null && !(managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias))StopManaged();
         try {
             Directory.CreateDirectory(home);
-            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0?model.Text.Trim():savedLocal,quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString(),managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias?"managed-local-v1":""});
+            File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0 && model.Text.Trim().Length>0?model.Text.Trim():savedLocal??"",quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString(),managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias?"managed-local-v1":""});
             SaveMediaChoice();
             SavePersonality();
             SaveVoiceOptions();
@@ -731,7 +731,7 @@ sealed partial class Yak : Window {
             int savedTone;
             if(prefs.Length>15 && Int32.TryParse(prefs[15],out savedTone) && savedTone>=0 && savedTone<tone.Items.Count)tone.SelectedIndex=savedTone;
             if(prefs.Length>3 && prefs[3].Length>0) voice.SelectedValue=prefs[3];
-            if(prefs.Length>=2) { model.Text=prefs[0]; quiet.IsChecked=prefs[1]=="True"; }
+            if(prefs.Length>=2) { model.Text=savedLocal=prefs[0]; quiet.IsChecked=prefs[1]=="True"; }
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         var root=new StackPanel { HorizontalAlignment=HorizontalAlignment.Right };
         model.FlowDirection=FlowDirection.LeftToRight;
@@ -752,7 +752,7 @@ sealed partial class Yak : Window {
         RefreshStrip();
         settings.Visibility=Visibility.Collapsed;
         settings.Children.Add(new TextBlock { Text=L("provider.model") });
-        settings.Children.Add(model);
+        BuildModelChoice();settings.Children.Add(modelChoice);
         settings.Children.Add(new TextBlock { Text=L("locale.label") });
         settings.Children.Add(locale);
         BuildVoiceOptions();settings.Children.Add(voiceOptionsPanel);settings.Children.Add(quiet); quiet.Click+=delegate { Draw(); };
@@ -802,7 +802,7 @@ sealed partial class Yak : Window {
         Desktop(root); Interaction(); Extras(); PersonalitySettings(); SetupEntry(); ComposeCard();
         SizeChanged+=delegate { Anchor(); };
         IsVisibleChanged+=delegate { Draw(); };
-        clock.Tick+=delegate { Draw(); };
+        clock.Tick+=delegate { Draw(); };SourceInitialized+=delegate {ApplyDrawing();};
         SystemParameters.StaticPropertyChanged+=MotionChanged;
         deadline.Tick+=delegate { deadline.Stop(); if(child!=null){ HostLog("timeout"); if(cancelPending)timeoutPending=true; StopWithReason(Mood.Halt,L("trace.timeout")+" "+workerPhase); } };
         tray.Text=Title+" "+appVersion; tray.Icon=System.Drawing.SystemIcons.Application; tray.Visible=true;

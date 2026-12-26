@@ -53,7 +53,7 @@ sealed partial class Yak {
     // A value that moves to its goal softly and settles without shaking.
     sealed class Soft {
         public double At;double speed;
-        public double To(double goal,double seconds,double pull){double push=pull*pull*(goal-At)-2*pull*speed;speed+=push*seconds;At+=speed*seconds;return At;}
+        public double To(double goal,double seconds,double pull){for(double left=seconds;left>1e-6;){double part=Math.Min(.008,left);left-=part;speed+=(pull*pull*(goal-At)-1.7*pull*speed)*part;At+=speed*part;}return At;}
         public void Jump(double goal){At=goal;speed=0;}
     }
     // What the body does, told in places and not in angles, so that every character can do it whatever its size. The list stands in actions.json.
@@ -78,7 +78,7 @@ sealed partial class Yak {
         readonly Canvas upper=new Canvas(),head=new Canvas(),face=new Canvas();
         readonly RotateTransform[] hips={new RotateTransform(),new RotateTransform()},knees={new RotateTransform(),new RotateTransform()};
         readonly ScaleTransform breathing=new ScaleTransform();readonly RotateTransform leaning=new RotateTransform(),nodding=new RotateTransform();
-        readonly TranslateTransform hopping=new TranslateTransform(),headShift=new TranslateTransform(),faceShift=new TranslateTransform(),hairShift=new TranslateTransform(),look=new TranslateTransform(),browShift=new TranslateTransform();
+        readonly TranslateTransform hopping=new TranslateTransform(),headShift=new TranslateTransform(),faceShift=new TranslateTransform(),muzzleShift=new TranslateTransform(),mouthShift=new TranslateTransform(),hairShift=new TranslateTransform(),look=new TranslateTransform(),browShift=new TranslateTransform();
         readonly Soft nod=new Soft(),turn=new Soft(),drop=new Soft(),browUp=new Soft(),lean=new Soft(),stride=new Soft();
         ImageSource held;double heldSize;
         readonly double k,travelX,travelY,handScale;double lidTop,lidBottom;long last=-1;
@@ -103,7 +103,7 @@ sealed partial class Yak {
                 if(name.StartsWith("leg_"))Children.Add(image);
                 else if(name.StartsWith("arm_")){}
                 else if(name=="fringe"){head.Children.Add(face);head.Children.Add(image);}
-                else if(name=="head")head.Children.Add(image);
+                else if(name=="head"){head.Children.Add(image);if(!sideways && spots.ContainsKey("mouth") && (File.Exists(IoPath.Combine(folder,"smile.png"))))head.Children.Add(Muzzle(image.Source));}
                 else if(name=="pupils"){var inside=new Canvas {Width=Width,Height=Height,OpacityMask=new ImageBrush(parts["eyes"].Source){Stretch=Stretch.Fill,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,Width,Height)}};inside.Children.Add(image);face.Children.Add(inside);}
                 else if(FaceParts.Contains(name))face.Children.Add(image);
                 else{upper.Children.Add(image);SetZIndex(image,name=="hood"?25:10);}
@@ -117,7 +117,14 @@ sealed partial class Yak {
             Point feet=spots["feet"],neck=spots["neck"];leaning.CenterX=breathing.CenterX=feet.X;leaning.CenterY=breathing.CenterY=feet.Y;nodding.CenterX=neck.X;nodding.CenterY=neck.Y;
             Join(this,leaning,hopping);Join(upper,breathing);Join(head,nodding,headShift);face.RenderTransform=faceShift;
             if(parts.ContainsKey("fringe"))parts["fringe"].RenderTransform=hairShift;if(parts.ContainsKey("brows"))parts["brows"].RenderTransform=browShift;
-            parts["pupils"].RenderTransform=look;Lids();
+            parts["pupils"].RenderTransform=look;if(!sideways)foreach(var one in new[]{"smile","talk","wow","sad"})if(parts.ContainsKey(one))parts[one].RenderTransform=mouthShift;Lids();
+        }
+        // Nose and muzzle are painted on the head. They get a layer of their own with a soft edge, so that they move with the face and, being nearest, a little further than it.
+        Image Muzzle(ImageSource head){
+            var image=Picture(head,Width,Height);Point mouth=spots["mouth"];var middle=new Point(mouth.X,mouth.Y-35*k);
+            var soft=new RadialGradientBrush {MappingMode=BrushMappingMode.Absolute,Center=middle,GradientOrigin=middle,RadiusX=165*k,RadiusY=110*k};
+            soft.GradientStops.Add(new GradientStop(Colors.Black,0));soft.GradientStops.Add(new GradientStop(Colors.Black,.64));soft.GradientStops.Add(new GradientStop(Colors.Transparent,1));soft.Freeze();
+            image.OpacityMask=soft;image.RenderTransform=muzzleShift;return image;
         }
         static void Join(UIElement item,params Transform[] all){var group=new TransformGroup();foreach(var one in all)group.Children.Add(one);item.RenderTransform=group;}
         static double Angle(Point from,Point to){return Math.Atan2(to.Y-from.Y,to.X-from.X)*180/Math.PI;}
@@ -178,7 +185,7 @@ sealed partial class Yak {
             bool carries=held!=null && a.side<0 && String.IsNullOrEmpty(prop) && Array.IndexOf(Resting,where??"down")>=0;if(carries){where="carry";shape="hold";prop="*";}
             where=where??"down";if(outfit.Length>0 && shape=="none"){shape="fist";where=where=="pocket"?"hip":where;}double all=a.upper+a.lower,touch=Array.IndexOf(Touching,where)>=0?a.palm:0;if(jump)a.more.Jump(touch);else a.more.To(touch,seconds,11);double low=a.lower+a.more.At;Point goal=Place(a,where);
             if(swing!=null && swing.Length>2 && !jump){goal.X+=a.side*swing[0]*all*Math.Sin(t*swing[2]*Math.PI);goal.Y+=swing[1]*all*Math.Sin(t*swing[2]*Math.PI);}
-            if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,11);a.y.To(goal.Y,seconds,11);}
+            if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,13);a.y.To(goal.Y,seconds,13);}
             var hand=new Point(a.x.At,a.y.At);var way=hand-a.shoulder;double far=Math.Max(Math.Abs(a.upper-low)+.5,Math.Min((a.upper+low)*.998,way.Length)),basis=Math.Atan2(way.Y,way.X),inner=Math.Acos(Math.Max(-1,Math.Min(1,(a.upper*a.upper+far*far-low*low)/(2*a.upper*far))));
             // Of the two ways an elbow can bend, the one that points away from the body and down.
             Point elbow=new Point();double best=double.MinValue,first=0;foreach(var bend in new[]{basis+inner,basis-inner}){var p=new Point(a.shoulder.X+a.upper*Math.Cos(bend),a.shoulder.Y+a.upper*Math.Sin(bend));double worth=(sideways?1:a.side)*p.X+.8*p.Y;if(worth>best){best=worth;elbow=p;first=bend;}}
@@ -193,16 +200,16 @@ sealed partial class Yak {
         static readonly string[] Resting={"down","pocket","hip","behind"};
         static readonly string[] Touching={"mouth","chin","ear","eyes","head","chest"};
         internal void Move(Stance p){
-            var act=p.act;double seconds=last<0?0:Math.Min(.05,(p.now-last)/1000.0),t=p.now/1000.0;bool jump=last<0 || p.still;last=p.now;
+            var act=p.act;double seconds=last<0?0:Math.Min(.25,(p.now-last)/1000.0),t=p.now/1000.0;bool jump=last<0 || p.still;last=p.now;
             bool talking=p.beat>.18;double breath=p.still?0:Math.Sin(t*(p.asleep?1.1:1.9))*p.energy,s=p.since/1000.0;
             double x=p.follows || act.look==null?p.gazeX:act.look[0],y=p.follows || act.look==null?p.gazeY:act.look[1],closed=p.asleep?1:p.closure;
             double nodTo=act.nod+(p.still?0:act.nod_swing*Math.Sin(t*(act.nod_speed>0?act.nod_speed:1.4)))+(p.follows?3.2*p.gazeX:0),dropTo=act.drop+(p.follows?1.6*p.gazeY:0),turnTo=act.turn+(p.still?0:act.turn_swing*Math.Sin(s*2.6))+(p.follows?p.gazeX:0),browTo=act.brow,leanTo=(p.still?0:.7*Math.Sin(t*.62)*p.energy+act.sway*Math.Sin(t*4.2));
             string mouth=act.mouth??"smile";if(p.wondering){mouth="wow";browTo=-2.6;}if(talking){mouth="talk";browTo-=1.2*p.beat;}if(p.asleep){nodTo=7;dropTo=4;turnTo=leanTo=0;mouth="smile";}if(!Has(mouth))mouth="smile";
-            foreach(var one in new[]{Tuple.Create(nod,nodTo,8.0),Tuple.Create(turn,turnTo,9.0),Tuple.Create(drop,dropTo,9.0),Tuple.Create(browUp,browTo,14.0),Tuple.Create(lean,leanTo,7.0),Tuple.Create(stride,act.step,8.0)}){if(jump)one.Item1.Jump(one.Item2);else one.Item1.To(one.Item2,seconds,one.Item3);}
+            foreach(var one in new[]{Tuple.Create(nod,nodTo,10.0),Tuple.Create(turn,turnTo,11.0),Tuple.Create(drop,dropTo,11.0),Tuple.Create(browUp,browTo,16.0),Tuple.Create(lean,leanTo,9.0),Tuple.Create(stride,act.step,8.0)}){if(jump)one.Item1.Jump(one.Item2);else one.Item1.To(one.Item2,seconds,one.Item3);}
             breathing.ScaleY=1+.009*breath;breathing.ScaleX=1-.004*breath;leaning.Angle=lean.At;hopping.Y=p.still?0:-act.hop*Math.Abs(Math.Sin(s*5.5))*(act.seconds>0?1:Math.Exp(-s*1.6));
             nodding.Angle=nod.At;headShift.X=1.4*turn.At;headShift.Y=drop.At;
             // The face moves further than the head, and the hair less than the face: that is what makes a flat picture seem to turn.
-            faceShift.X=2.6*turn.At;faceShift.Y=.5*drop.At;hairShift.X=1.5*turn.At;hairShift.Y=.2*drop.At;
+            faceShift.X=2.6*turn.At;faceShift.Y=.5*drop.At;muzzleShift.X=4*turn.At;muzzleShift.Y=1.1*drop.At;mouthShift.X=muzzleShift.X-faceShift.X;mouthShift.Y=muzzleShift.Y-faceShift.Y;hairShift.X=1.5*turn.At;hairShift.Y=.2*drop.At;
             if(act.turn_swing!=0 && !p.still)x+=act.turn_swing*Math.Sin(s*2.6+.35);double far=Math.Max(1,Math.Sqrt(x*x+y*y));look.X=travelX*x/far;look.Y=travelY*y/far;browShift.Y=browUp.At;
             Reach(arms[0],act.left,act.left_shape,null,0,act.left_swing,t,seconds,jump);Reach(arms[1],act.right,act.right_shape,act.prop,act.prop_turn,act.right_swing,t,seconds,jump);
             for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=sideways?-stride.At*1.5*Math.Max(0,Math.Cos(t*6.5+(i==0?0:Math.PI))):stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);}
@@ -322,6 +329,13 @@ sealed partial class Yak {
         fillingCharacters=true;Fill(characterBox,Known(),characterId);Fill(outfitBox,Outfits(),outfitId);int things=0;for(int i=0;i<wearBoxes.Length;i++){string on;wearing.TryGetValue(WearPlaces[i],out on);var choice=Wardrobe(WearPlaces[i]);things+=choice.Count-1;Fill(wearBoxes[i],choice,on??"");}fillingCharacters=false;
         moving.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;dressing.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;outfitPanel.Visibility=outfitBox.Items.Count>1?Visibility.Visible:Visibility.Collapsed;wearPanel.Visibility=things>0?Visibility.Visible:Visibility.Collapsed;
     }
+    // ---- who draws the character: the graphics card or the processor ----
+    string DrawingPath {get{return IoPath.Combine(home,"drawing.txt");}}
+    bool DrawsOnProcessor(){try{return File.Exists(DrawingPath) && File.ReadAllText(DrawingPath).Trim()=="cpu";}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}}
+    void ApplyDrawing(){
+        var source=PresentationSource.FromVisual(this) as System.Windows.Interop.HwndSource;
+        if(source!=null && source.CompositionTarget!=null)source.CompositionTarget.RenderMode=DrawsOnProcessor()?System.Windows.Interop.RenderMode.SoftwareOnly:System.Windows.Interop.RenderMode.Default;
+    }
     StackPanel CharacterSettings(){
         var all=new StackPanel();
         Action<Panel,string,ComboBox> line=(where,key,box)=>{where.Children.Add(new TextBlock {Text=L(key),Foreground=Ink("Soft"),Margin=new Thickness(4,6,4,2)});System.Windows.Automation.AutomationProperties.SetName(box,L(key));System.Windows.Automation.AutomationProperties.SetAutomationId(box,key);box.Margin=new Thickness(4,0,4,4);box.MaxWidth=360;box.HorizontalAlignment=HorizontalAlignment.Left;box.MinWidth=280;where.Children.Add(box);};
@@ -331,6 +345,8 @@ sealed partial class Yak {
         for(int i=0;i<wearBoxes.Length;i++){int at=i;wearBoxes[at].SelectionChanged+=delegate {if(fillingCharacters)return;wearing[WearPlaces[at]]=Picked(wearBoxes[at]);WearCharacter(true);};}
         actBox.Items.Clear();foreach(var one in Acts)if(!one.Key.StartsWith("mood_"))actBox.Items.Add(new ComboBoxItem {Content=L("move."+one.Key),Tag=one.Key});
         line(moving,"character.act",actBox);actBox.SelectionChanged+=delegate {if(actBox.SelectedItem!=null)Perform(Picked(actBox));};all.Children.Add(moving);
+        var drawer=new ComboBox();drawer.Items.Add(new ComboBoxItem {Content=L("character.draw_gpu"),Tag="gpu"});drawer.Items.Add(new ComboBoxItem {Content=L("character.draw_cpu"),Tag="cpu"});drawer.SelectedIndex=DrawsOnProcessor()?1:0;line(all,"character.drawn_by",drawer);
+        drawer.SelectionChanged+=delegate {try{Directory.CreateDirectory(home);File.WriteAllText(DrawingPath,Picked(drawer));ApplyDrawing();}catch(IOException){characterNote.Text=L("ui.cannot_save_preferences");}catch(UnauthorizedAccessException){characterNote.Text=L("ui.cannot_save_preferences");}};
         var row=new WrapPanel {Margin=new Thickness(4,6,0,0)};Press(row,"character.add",Role.Second,AskCharacterFile);all.Children.Add(row);
         Say(characterNote);characterNote.Foreground=Ink("Soft");all.Children.Add(characterNote);return all;
     }

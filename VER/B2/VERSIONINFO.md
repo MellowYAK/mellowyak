@@ -2758,4 +2758,13 @@ An SVG drawing is cleaned before it is drawn: no script, no style sheet and no a
 Clothes tab has a place for the hand. There is no shadow under Yak, and the thumbs of raised hands are on the right side.
 The package had no engine.py, engines.py, contest.py and tuner.py, so an installed Yak ran every local model in Ollama without its stored settings. The compiler now stops when a script of the build is missing in the package.
 Stop during the loading of a local model no longer leads to a second copy on the graphics cards and an HTTPError in the next request.
+Physical verification on alpha.437: see the results under Alpha.438.
+
+## Alpha.438 Models from a list and a smoother Yak
+
+The model on this computer is chosen from a list with its size, and no longer written by hand. A chosen model is not lost when the provider is changed.
+The offer to download a small ready model says what it downloads, who needs it and what changes afterwards.
+Yak moves more smoothly: a new pose for every picture of the screen while he moves, thirty in a second while he rests. The speed of a movement no longer depends on how fast the computer draws.
+Nose, muzzle and mouth move together with the face. They stood still on the head before.
+Settings, Yak on the screen: the graphics card or the processor draws Yak. The graphics card is the first choice.
 Physical verification pending.

@@ -392,9 +392,43 @@ sealed partial class Yak {
         configsBody.IsVisibleChanged+=delegate {if(configsBody.IsVisible)FillConfigs();};provider.SelectionChanged+=delegate {if(configsBody.IsVisible)FillConfigs();};model.LostFocus+=delegate {if(configsBody.IsVisible)FillConfigs();};
         card.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=configsBody});
     }
+    // ---- the model on this computer is chosen from a list, never written ----
+    readonly StackPanel modelChoice=new StackPanel();readonly ComboBox localPick=new ComboBox {MinHeight=44};readonly TextBlock localNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,0)};bool localFilling,localBusy;Expander byHandPart;
+    void BuildModelChoice(){
+        localNote.Foreground=Ink("Soft");localPick.Margin=new Thickness(0,4,0,0);
+        System.Windows.Automation.AutomationProperties.SetName(localPick,L("provider.model"));
+        modelChoice.Children.Add(model);modelChoice.Children.Add(localPick);modelChoice.Children.Add(localNote);
+        localPick.SelectionChanged+=delegate {
+            var item=localPick.SelectedItem as ComboBoxItem;if(localFilling || item==null)return;
+            model.Text=savedLocal=(string)item.Tag;managedSelected=false;llama.IsChecked=false;localNote.Text="";if(configsBody.IsVisible)FillConfigs();
+        };
+        modelChoice.IsVisibleChanged+=delegate {if(modelChoice.IsVisible)FillLocalModels();};
+        provider.SelectionChanged+=delegate {if(modelChoice.IsVisible)FillLocalModels();};
+    }
+    async void FillLocalModels(){
+        // A server that the person set up by hand has names of its own, which no list here knows.
+        bool pick=provider.SelectedIndex==0 && llama.IsChecked!=true;
+        model.Visibility=pick?Visibility.Collapsed:Visibility.Visible;localPick.Visibility=localNote.Visibility=pick?Visibility.Visible:Visibility.Collapsed;
+        if(!pick || localBusy)return;
+        localBusy=true;localPick.IsEnabled=false;localNote.Text=L("task.wait");
+        try{
+            var found=await ModelTool("--list","models");string now=model.Text.Trim();
+            var rows=((System.Collections.IEnumerable)found["models"]).OfType<Dictionary<string,object>>().ToList();
+            localFilling=true;localPick.Items.Clear();
+            foreach(var r in rows){
+                string name=Convert.ToString(r["name"]);object v;var says=new List<string> {name};
+                if(r.TryGetValue("gb",out v) && v!=null)says.Add(String.Format(L("local.size"),Convert.ToDouble(v,System.Globalization.CultureInfo.InvariantCulture).ToString("0.0")));
+                if(r.TryGetValue("sees",out v) && Object.Equals(v,true))says.Add(L("local.sees"));
+                localPick.Items.Add(new ComboBoxItem {Content=String.Join(" · ",says),Tag=name,IsSelected=name==now});
+            }
+            if(now.Length>0 && localPick.SelectedItem==null)localPick.Items.Insert(0,new ComboBoxItem {Content=String.Format(L("local.gone"),now),Tag=now,IsSelected=true});
+            localNote.Text=rows.Count==0?L("local.no_models"):now.Length==0?L("local.choose"):"";
+        }catch(Exception ex){HostLog(ex.GetType().Name);localNote.Text=L("local.unread");}
+        finally{localFilling=false;localBusy=false;localPick.IsEnabled=true;}
+    }
     async void FillConfigs(){
         string name=model.Text.Trim();if(configsBusy)return;
-        if(provider.SelectedIndex!=0 || !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/-]{1,180}$")){configsBody.Children.Clear();configsBody.Children.Add(Words(L("configs.local_only"),15,InkSoft));return;}
+        if(provider.SelectedIndex!=0 || !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/-]{1,180}$")){if(name.Length==0 && byHandPart!=null)byHandPart.IsExpanded=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L(provider.SelectedIndex==0?"configs.no_model":"configs.local_only"),15,InkSoft));return;}
         configsBusy=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L("task.wait"),15,InkSoft));
         try{ShowConfigs(await ModelTool("--tries \""+name+"\"","tries"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Clear();configsBody.Children.Add(Words(L("configs.unread"),15,Red));}
         finally{configsBusy=false;}
