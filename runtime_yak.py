@@ -4853,6 +4853,19 @@ def engine_port(model):
     except (ImportError,OSError,ValueError,KeyError) as exc:
         diagnostic("engine_layout",used=False,error=type(exc).__name__);return None
 
+def ollama_messages(messages):
+    """The own route of Ollama takes one text and a list of pictures for each message, not a list of parts."""
+    ready=[]
+    for message in messages:
+        parts=message.get("content")
+        if isinstance(parts,list):
+            words=[p.get("text","") for p in parts if isinstance(p,dict) and p.get("type")=="text"]
+            pictures=[p["image_url"]["url"].split(",",1)[1] for p in parts if isinstance(p,dict) and p.get("type")=="image_url" and p["image_url"]["url"].startswith("data:")]
+            message=dict(message,content="\n".join(words))
+            if pictures:message["images"]=message.get("images") or pictures
+        ready.append(message)
+    return ready
+
 @measured("chat")
 def chat(req,messages,threads=None):
     if req.get("provider"):
@@ -4894,7 +4907,7 @@ def chat(req,messages,threads=None):
         except __import__("urllib.error").error.HTTPError as exc:
             if exc.code!=400:raise
             diagnostic("engine_layout",used=False,status=exc.code) # Usually more text than the stored layout holds. Ollama shortens it.
-    return local_chat_response(11434,"/api/chat",dict(model=model,messages=messages,stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
+    return local_chat_response(11434,"/api/chat",dict(model=model,messages=ollama_messages(messages),stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.
 def layout_candidates(value):

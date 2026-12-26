@@ -2631,4 +2631,11 @@ Files: Tick.cs, Interaction.cs, Chat.cs, Companion.cs.
 - "When Yak asks you first" is now kept when a screen reader or voice control chooses it. Before, the mark moved and the old choice stayed in force.
 - Lists, sliders and fields in the settings carry the name of the text before them. Speech recognizers are read by their real names.
 Next action: finish the picture package for the windows of Yak.
+Physical verification on alpha.423: see the results under Alpha.424.
+
+## Alpha.424 Pictures in the last check with Ollama
+
+Files: runtime_yak.py.
+- A task with a local model of Ollama that sees pictures can finish now. The last check sends a picture, and it went in a form that Ollama refuses, so such tasks ended with an error after the work was done.
+Next action: finish the picture package for the windows of Yak.
 Physical verification pending.
