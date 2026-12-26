@@ -1572,6 +1572,11 @@ setting.style_plain|plain|обычный
 setting.style_controls|controls first|сначала элементы
 setting.style_check|check before answering|проверка перед ответом
 setting.style_brief|shortest way|кратчайший путь
+setting.effort|Thinking before each step|Обдумывание перед шагом
+setting.effort_none|off|выключено
+setting.effort_low|short|краткое
+setting.effort_medium|medium|среднее
+setting.effort_high|deep|глубокое
 setting.speed|Mouse speed, %|Скорость мыши, %
 setting.settle|Wait before a click, ms|Пауза перед нажатием, мс
 setting.hold|Hold a click, ms|Удержание нажатия, мс

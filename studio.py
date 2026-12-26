@@ -15,7 +15,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import exam
 HOME=exam.HOME;say=exam.say;stopping=exam.stopping
 PROFILES=HOME/"model-profiles.json";HISTORY=HOME/"tuning.jsonl"
-CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
+CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"),effort=("none","low","medium","high"))
 NUMBERS=exam.LIMITS
 HELPERS=("checker","web","thinker")
 # A few tasks that together ask for seeing, pressing, reading, a dialog, a web page and care.
@@ -160,13 +160,14 @@ class Studio:
         """What is worth trying, by what went wrong. Settings that are in use already are left out."""
         share,_=waste(first.rows);failed=first.passed<len(first.rows)
         plan=[("style","brief"),("detail","short"),("speed",180),("picture","small"),("quality","low")]
-        if failed:plan=[("picture","large"),("style","check"),("style","controls"),("detail","long"),("settle",60),*plan]
+        # Thinking before each step costs time, so it is tried first where tasks failed.
+        if failed:plan=[("effort","low"),("effort","medium"),("effort","high"),("picture","large"),("style","check"),("style","controls"),("detail","long"),("settle",60),*plan]
         if share.get("refused",0)>=10:plan.insert(0,("style","controls"))
         if share.get("looked_again",0)>=15:plan.insert(0,("style","brief"))
         # Actions that seemed to do nothing: the program may only be slower than Yak expected.
         if any(r.get("missed") for r in first.rows):plan=[("effect",1500),("menu",3000),("hold",100),*plan]
         plan+=helpers(self.model)
-        standard=dict(picture="normal",quality="normal",detail="normal",style="plain",speed=100,settle=0,hold=50,gap=50,menu=1500,effect=700);seen=set();out=[]
+        standard=dict(effort="none" if exam.local_model() else "low",picture="normal",quality="normal",detail="normal",style="plain",speed=100,settle=0,hold=50,gap=50,menu=1500,effect=700);seen=set();out=[]
         for key,value in plan:
             if (key,value) in seen or start.get(key,standard.get(key))==value:continue
             seen.add((key,value));out.append((key,value))

@@ -3879,4 +3879,10 @@ Physical verification on alpha.447: see the results under Alpha.448.
 
 Yak goes on as long as a task moves forward. Only three announcements in a row without a new action end it, and twelve in one task.
 A question that asks for leave is weighed once before the first action and once after it.
+Physical verification on alpha.448: see the results under Alpha.449.
+
+## Alpha.449 Levels of thinking for local models
+
+A local model can think before each step: off, short, medium or deep. Each level has a real limit, and the answer keeps its own room after it.
+The studio offers the level under Improve, and its automatic search tries the levels first when tasks failed.
 Physical verification pending.

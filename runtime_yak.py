@@ -4960,6 +4960,10 @@ def chat(req,messages,threads=None):
     port=engine_port(req,model)
     if port:
         data=dict(model=model,messages=__import__("engine").messages_for(messages),temperature=opts["temperature"],max_tokens=opts["num_predict"],response_format={"type":"json_object"},chat_template_kwargs=dict(enable_thinking=thinking["think"]))
+        if thinking["think"]:
+            # A level is a real amount: the template hears its name, and the engine ends the thinking at its limit. The answer has its own room after it.
+            limit=THINK_LIMITS[profile["effort"]]
+            data["chat_template_kwargs"]["reasoning_effort"]=profile["effort"];data["thinking_budget_tokens"]=limit;data["max_tokens"]=750+limit
         data=__import__("engine").shape(model,data)
         try:return local_chat_response(port,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
         except __import__("urllib.error").error.HTTPError as exc:
@@ -20440,6 +20444,7 @@ def model_profile(model):
     if type(row.get("temperature")) in (int,float) and 0<=row["temperature"]<=1:out["temperature"]=row["temperature"]
     return out
 
+THINK_LIMITS=dict(low=150,medium=500,high=1500)
 PROFILE_CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
 HELPERS=("checker","web","thinker")
 def helper_model(req,messages):
