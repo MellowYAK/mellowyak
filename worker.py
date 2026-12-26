@@ -6949,7 +6949,7 @@ def run(req):
     if mutable:
         open_rows=rt.unresolved()
         if open_rows and rt.pending_input_markers():
-            row=open_rows[0]
+            row=open_rows[-1] # The release of keys that blocks now stands last, after older open results.
             emit("blocked",rt.tr("review.not_started")+"\n"+rt.tr("review.request_history")+"\n"+rt.describe(row)+"\n"+rt.tr("review.blocked"),reason="recovery_required",
                  outcome=dict(effect_id=row[0],task_id=row[3],step=row[4],requires_review=True))
             return

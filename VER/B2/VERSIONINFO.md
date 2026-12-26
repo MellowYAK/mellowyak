@@ -2638,4 +2638,11 @@ Physical verification on alpha.423: see the results under Alpha.424.
 Files: runtime_yak.py.
 - A task with a local model of Ollama that sees pictures can finish now. The last check sends a picture, and it went in a form that Ollama refuses, so such tasks ended with an error after the work was done.
 Next action: finish the picture package for the windows of Yak.
+Physical verification on alpha.424: see the results under Alpha.425.
+
+## Alpha.425 Reason shown when a release of keys is open
+
+Files: worker.py.
+- When keys or mouse buttons may still be held after a stopped task, the message names that reason. Before, it showed an old, unrelated action.
+Next action: finish the picture package for the windows of Yak.
 Physical verification pending.
