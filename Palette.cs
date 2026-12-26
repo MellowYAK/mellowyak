@@ -22,6 +22,14 @@ static class Palette {
     static string first="";static DateTime seen;static DispatcherTimer watch;
     internal static readonly string[] Roles={"Flag","OnFlag","Night","OnNight","Accent","OnAccent","Chosen","Page","Side","Text","Soft","Line","Edge","Focus","infoText","info","warnText","warn","Danger","bad","goodText","good","Off","OffText","Pointer"};
     static string Store {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","colors.json");}}
+    // Ordinary windows are drawn without the graphics card: after the screen was off or changed, the card can leave them empty, and its memory is better kept for a model.
+    internal static void DrawSafely(){
+        EventManager.RegisterClassHandler(typeof(Window),FrameworkElement.LoadedEvent,new RoutedEventHandler(delegate(object sender,RoutedEventArgs args){
+            var win=sender as Window;if(win==null || win.AllowsTransparency)return;
+            var source=PresentationSource.FromVisual(win) as System.Windows.Interop.HwndSource;
+            if(source!=null && source.CompositionTarget!=null)source.CompositionTarget.RenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
+        }));
+    }
     static Palette(){
         using(var stream=typeof(Palette).Assembly.GetManifestResourceStream("themes.json"))using(var reader=new StreamReader(stream)){
             var all=json.Deserialize<Dictionary<string,object>>(reader.ReadToEnd());first=(string)all["default"];

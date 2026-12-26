@@ -13,15 +13,16 @@
 "drink": {"seconds": 5, "left": "pocket", "left_shape": "none", "right": "mouth", "right_shape": "hold", "prop": "cup", "right_swing": [0.01, 0.03, 0.8], "nod": -5, "look": [0.1, -0.4]},
 "phone": {"seconds": 6, "left": "pocket", "left_shape": "none", "right": "ear", "right_shape": "hold", "prop": "phone", "nod": 5, "nod_swing": 1.5, "nod_speed": 1.6, "mouth": "talk"},
 "read_book": {"seconds": 8, "left": "front", "left_shape": "hold", "right": "front", "right_shape": "hold", "prop": "book", "nod": 2, "drop": 2.5, "look": [0, 0.85], "nod_swing": 1, "nod_speed": 1},
-"point": {"seconds": 4, "left": "pocket", "left_shape": "none", "right": "side", "right_shape": "point", "look": [0.95, 0], "turn": 0.6, "brow": -1.5},
+"point": {"seconds": 4, "right": "pocket", "right_shape": "none", "left": "side", "left_shape": "point", "look": [-0.95, 0], "turn": -0.6, "brow": -1.5},
 "shy": {"seconds": 5, "left": "behind", "right": "head", "right_shape": "relaxed", "right_swing": [0.04, 0.02, 2], "nod": 7, "drop": 2, "look": [-0.5, 0.6], "brow": -1},
 "hands_on_hips": {"seconds": 6, "left": "hip", "right": "hip", "left_shape": "fist", "right_shape": "fist", "brow": -1, "nod_swing": 1, "nod_speed": 1.4},
 "cheer": {"seconds": 4, "left": "up", "right": "up", "left_shape": "fist", "right_shape": "fist", "left_swing": [0, 0.12, 2.4], "right_swing": [0, 0.12, 2.4], "hop": 8, "mouth": "talk", "brow": -2.4},
-"dance": {"seconds": 8, "left": "chest", "right": "up", "left_shape": "fist", "right_shape": "open", "left_swing": [0.12, 0.1, 2], "right_swing": [0.14, 0.1, 2], "sway": 5, "step": 9, "nod_swing": 6, "nod_speed": 8.4, "mouth": "talk"},
+"dance": {"seconds": 8, "left": "chest", "right": "up", "left_shape": "fist", "right_shape": "open", "left_swing": [0.12, 0.1, 2], "right_swing": [0.14, 0.1, 2], "sway": 5, "step": 7, "nod_swing": 6, "nod_speed": 8.4, "mouth": "talk"},
 "turn_around": {"seconds": 4, "left": "down", "right": "down", "view": "back"},
 "look_around": {"seconds": 4, "left": "pocket", "right": "pocket", "left_shape": "none", "right_shape": "none", "turn_swing": 0.9, "nod_swing": 2, "nod_speed": 1.6, "look": [0, -0.15]},
 "shift_weight": {"seconds": 4, "left": "pocket", "right": "down", "left_shape": "none", "sway": 1.4, "nod_swing": 1.5, "nod_speed": 2.1},
 "scratch_head": {"seconds": 3.2, "left": "pocket", "left_shape": "none", "right": "head", "right_shape": "relaxed", "right_swing": [0.04, 0.03, 5], "nod": 5, "look": [-0.3, -0.6], "brow": -1.4},
 "fix_glasses": {"seconds": 2.2, "left": "pocket", "left_shape": "none", "right": "eyes", "right_shape": "point", "right_swing": [0.01, 0.02, 2], "nod": -2, "brow": -1},
-"stretch": {"seconds": 3.4, "left": "up", "right": "up", "left_shape": "fist", "right_shape": "fist", "left_swing": [0.02, 0.05, 0.7], "right_swing": [0.02, 0.05, 0.7], "nod": -3, "drop": -2, "mouth": "wow", "look": [0, -0.6]}
+"stretch": {"seconds": 3.4, "left": "up", "right": "up", "left_shape": "fist", "right_shape": "fist", "left_swing": [0.02, 0.05, 0.7], "right_swing": [0.02, 0.05, 0.7], "nod": -3, "drop": -2, "mouth": "wow", "look": [0, -0.6]},
+"walk": {"seconds": 6, "left": "down", "right": "down", "left_swing": [0.3, 0, 2.07], "right_swing": [0.3, 0, 2.07], "step": 20, "view": "side", "hop": 0, "look": [0, 0]}
 }

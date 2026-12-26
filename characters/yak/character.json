@@ -1,0 +1,97 @@
+{
+ "id": "yak",
+ "name": {
+  "en": "Yak",
+  "ru": "Як"
+ },
+ "canvas": [
+  1400,
+  1680
+ ],
+ "points": {
+  "neck": [
+   697,
+   641
+  ],
+  "eyes": [
+   698,
+   432
+  ],
+  "mouth": [
+   697,
+   557
+  ],
+  "hat": [
+   697,
+   213
+  ],
+  "feet": [
+   697,
+   1635
+  ],
+  "shoulder_left": [
+   440,
+   789
+  ],
+  "elbow_left": [
+   351,
+   914
+  ],
+  "wrist_left": [
+   210,
+   1062
+  ],
+  "hip_left": [
+   578,
+   1209
+  ],
+  "knee_left": [
+   558,
+   1348
+  ],
+  "shoulder_right": [
+   957,
+   789
+  ],
+  "elbow_right": [
+   1045,
+   914
+  ],
+  "wrist_right": [
+   1184,
+   1062
+  ],
+  "hip_right": [
+   815,
+   1209
+  ],
+  "knee_right": [
+   834,
+   1348
+  ]
+ },
+ "eye_travel": [
+  22,
+  9
+ ],
+ "hand_scale": 0.64,
+ "draw_order": [
+  "leg_right_upper",
+  "leg_right_lower",
+  "leg_left_upper",
+  "leg_left_lower",
+  "torso",
+  "arm_left_upper",
+  "arm_left_lower",
+  "arm_right_upper",
+  "arm_right_lower",
+  "hood",
+  "head",
+  "eyes",
+  "pupils",
+  "brows",
+  "smile",
+  "fringe",
+  "glasses"
+ ]
+}

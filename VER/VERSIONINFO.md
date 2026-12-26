@@ -3778,4 +3778,15 @@ Characters have bones: shoulders, elbows, hips and knees. Movements stand in act
 Characters can change clothes and wear things on the head, around the neck and on the face, and can hold things.
 While waiting, a character breathes, blinks, looks around and makes small movements by itself.
 The present character stays the usual one and is called Yak Kid.
+Physical verification on alpha.435: see the results under Alpha.436.
+
+## Alpha.436 A new Yak, and windows that never stay empty
+
+Yak has a new grown-up character with glasses, a pink jacket and sneakers. It is the first choice; Yak Kid stays and can be chosen under Settings, Yak on the screen.
+It is drawn in parts with joints, from the front, the side and the back. It breathes, blinks, follows the pointer with eyes and head, walks and turns around.
+Two more sets of clothes, five things for the head, three for the neck and sunglasses come with it.
+A hand now reaches a mouth, an ear or a head with the palm, and what it holds can be seen. Pupils stay inside the eyes. Hands behind the back no longer show under the jacket.
+The characters travel inside HeyYak.exe (PackCharacters.ps1) and are unpacked once for each version.
+Ordinary windows of Yak and Yak Studio are drawn without the graphics card. After the screen had been off they could stay empty. It also leaves the memory of the card to the model.
+Clothes and hats are drawn from the front only, so a dressed character does not turn around.
 Physical verification pending.

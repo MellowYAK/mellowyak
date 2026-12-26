@@ -78,7 +78,7 @@ sealed partial class Calibration {
             using(var reader=new StreamReader(typeof(Calibration).Assembly.GetManifestResourceStream("languages.txt"))){
                 string line;while((line=reader.ReadLine())!=null){if(line.StartsWith("#") || line.Length==0)continue;var parts=line.Split('|');labels.Add(parts[0],parts[language+1]);}
             }
-            var program=new Calibration();new Application().Run(program.Build());
+            Palette.DrawSafely();var program=new Calibration();new Application().Run(program.Build());
         }
     }
     public sealed class Event {public string kind {get;set;} public string text {get;set;}}

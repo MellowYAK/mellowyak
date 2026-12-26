@@ -25,7 +25,7 @@ sealed partial class Yak {
     static readonly string[] FaceParts={"eyes","pupils","closed","brows","smile","talk","wow","sad","glasses"};
     const string Kid="kid",Older="older";
     static readonly string[] WearPlaces={"head","neck","face"};
-    string characterId=Kid,outfitId="";readonly Dictionary<string,string> wearing=new Dictionary<string,string>();
+    string characterId="yak",outfitId="";readonly Dictionary<string,string> wearing=new Dictionary<string,string>();
     Puppet puppet;long greetUntil=-1;
     readonly ComboBox characterBox=new ComboBox {MinHeight=40},outfitBox=new ComboBox {MinHeight=40},actBox=new ComboBox {MinHeight=40};readonly ComboBox[] wearBoxes=WearPlaces.Select(p=>new ComboBox {MinHeight=40}).ToArray();readonly StackPanel moving=new StackPanel(),wearPanel=new StackPanel(),outfitPanel=new StackPanel();
     readonly TextBlock characterNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,4)};
@@ -33,7 +33,22 @@ sealed partial class Yak {
     readonly List<Tuple<Image,ImageSource,Mood>> portraits=new List<Tuple<Image,ImageSource,Mood>>();
     bool fillingCharacters;
     string CharacterPath {get{return IoPath.Combine(home,"character.txt");}}
-    static string Shipped(string name){return IoPath.Combine(AppDomain.CurrentDomain.BaseDirectory,name);}
+    static string unpacked;
+    // The characters that come with the program travel inside it and are unpacked once for each version.
+    static string Shipped(string name){
+        if(unpacked==null){
+            string root=IoPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","shipped");unpacked=root;
+            try{using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("characters.zip")){
+                string mark=IoPath.Combine(root,"mark.txt"),now;using(var sum=System.Security.Cryptography.SHA256.Create())now=BitConverter.ToString(sum.ComputeHash(stream));stream.Position=0;
+                if(!File.Exists(mark) || File.ReadAllText(mark)!=now){
+                    if(Directory.Exists(root))Directory.Delete(root,true);
+                    using(var zip=new ZipArchive(stream,ZipArchiveMode.Read))foreach(var e in zip.Entries){if(e.Name.Length==0)continue;string to=IoPath.Combine(root,e.FullName.Replace('/','\\'));Directory.CreateDirectory(IoPath.GetDirectoryName(to));File.WriteAllBytes(to,Bytes(e));}
+                    File.WriteAllText(mark,now);
+                }
+            }}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+        return IoPath.Combine(unpacked,name);
+    }
 
     // A value that moves to its goal softly and settles without shaking.
     sealed class Soft {
@@ -55,11 +70,11 @@ sealed partial class Yak {
         sealed class Arm {
             public readonly Canvas all=new Canvas(),grip=new Canvas();public Image hand,thing;public double side,upper,lower,upperRest,lowerRest;public Point shoulder,elbow,wrist;
             public readonly RotateTransform high=new RotateTransform(),low=new RotateTransform(),wristTurn=new RotateTransform();public readonly TranslateTransform lowShift=new TranslateTransform(),handShift=new TranslateTransform();
-            public readonly Soft x=new Soft(),y=new Soft();public string shape="",prop="";
+            public readonly Soft x=new Soft(),y=new Soft();public string shape="",prop="";public bool far;public double palm;public readonly Soft more=new Soft();
         }
         readonly string folder,outfit;readonly Func<string,string,string> thingFile;
         readonly Dictionary<string,Image> parts=new Dictionary<string,Image>();readonly Dictionary<string,ImageSource> small=new Dictionary<string,ImageSource>();
-        readonly Dictionary<string,Point> spots=new Dictionary<string,Point>();readonly Arm[] arms=new Arm[2];
+        readonly Dictionary<string,Point> spots=new Dictionary<string,Point>();readonly Arm[] arms=new Arm[2];readonly List<string> order=new List<string>();readonly bool sideways;
         readonly Canvas upper=new Canvas(),head=new Canvas(),face=new Canvas();
         readonly RotateTransform[] hips={new RotateTransform(),new RotateTransform()},knees={new RotateTransform(),new RotateTransform()};
         readonly ScaleTransform breathing=new ScaleTransform();readonly RotateTransform leaning=new RotateTransform(),nodding=new RotateTransform();
@@ -74,12 +89,13 @@ sealed partial class Yak {
         }
         static Image Picture(ImageSource source,double w,double h){var image=new Image {Source=source,Width=w,Height=h,Stretch=Stretch.Fill};RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);return image;}
         internal Puppet(string folder,string outfit,Dictionary<string,string> wear,Func<string,string,string> thingFile){
-            this.folder=folder;this.outfit=outfit;this.thingFile=thingFile;
+            this.folder=folder;this.outfit=outfit;this.thingFile=thingFile;sideways=IoPath.GetFileName(folder)=="side";
             var plan=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(IoPath.Combine(folder,"character.json")));
             var size=Two(plan["canvas"]);k=Tall/size[1];Width=size[0]*k;Height=Tall;IsHitTestVisible=false;
             foreach(var one in (Dictionary<string,object>)plan["points"]){var at=Two(one.Value);spots[one.Key]=new Point(at[0]*k,at[1]*k);}
             var travel=Two(plan["eye_travel"]);travelX=travel[0]*k;travelY=travel[1]*k;handScale=k*(plan.ContainsKey("hand_scale")?Number(plan["hand_scale"]):1);
-            foreach(var name in PartOrder){
+            if(plan.ContainsKey("draw_order"))order=((System.Collections.IEnumerable)plan["draw_order"]).Cast<object>().Select(Convert.ToString).ToList();
+            foreach(var name in PartOrder.OrderBy(p=>p.StartsWith("leg_")?order.IndexOf(p):100)){
                 string dressed=outfit.Length==0?"":IoPath.Combine(folder,"outfits",outfit,name+".png"),plain=IoPath.Combine(folder,name+".png"),file=dressed.Length>0 && File.Exists(dressed)?dressed:plain;
                 if(!File.Exists(file)){if(PartsNeeded.Contains(name))throw new FileNotFoundException(name);continue;}
                 var image=Picture(Load(file,Sharp),Width,Height);parts[name]=image;
@@ -87,6 +103,7 @@ sealed partial class Yak {
                 else if(name.StartsWith("arm_")){}
                 else if(name=="fringe"){head.Children.Add(face);head.Children.Add(image);}
                 else if(name=="head")head.Children.Add(image);
+                else if(name=="pupils"){var inside=new Canvas {Width=Width,Height=Height,OpacityMask=new ImageBrush(parts["eyes"].Source){Stretch=Stretch.Fill,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,Width,Height)}};inside.Children.Add(image);face.Children.Add(inside);}
                 else if(FaceParts.Contains(name))face.Children.Add(image);
                 else{upper.Children.Add(image);SetZIndex(image,name=="hood"?25:10);}
             }
@@ -106,10 +123,11 @@ sealed partial class Yak {
         void Bones(int i){
             string name=i==0?"left":"right";var a=arms[i]=new Arm {side=i==0?-1:1,shoulder=spots["shoulder_"+name],elbow=spots["elbow_"+name],wrist=spots["wrist_"+name]};
             a.upper=(a.elbow-a.shoulder).Length;a.lower=(a.wrist-a.elbow).Length;a.upperRest=Angle(a.shoulder,a.elbow);a.lowerRest=Angle(a.elbow,a.wrist);
+            a.far=order.IndexOf("torso")>order.IndexOf("arm_"+name+"_upper") && order.Count>0;
             var high=parts["arm_"+name+"_upper"];var low=parts["arm_"+name+"_lower"];a.high.CenterX=a.shoulder.X;a.high.CenterY=a.shoulder.Y;high.RenderTransform=a.high;a.low.CenterX=a.elbow.X;a.low.CenterY=a.elbow.Y;Join(low,a.low,a.lowShift);
             // Hands and things are drawn once, for the hand on the left of the picture. The other hand is their mirror.
-            double hand=400*handScale;a.thing=Picture(null,hand,hand);a.hand=Picture(null,hand,hand);SetLeft(a.thing,-hand/2);SetTop(a.thing,0);SetLeft(a.hand,-hand/2);SetTop(a.hand,-hand*.1);a.thing.RenderTransformOrigin=new Point(.5,.5);
-            a.grip.Children.Add(a.thing);a.grip.Children.Add(a.hand);Join(a.grip,new ScaleTransform(i==0?1:-1,1),a.wristTurn,a.handShift);
+            double hand=400*handScale;a.palm=hand*.36;a.thing=Picture(null,hand,hand);a.hand=Picture(null,hand,hand);SetLeft(a.thing,-hand/2);SetTop(a.thing,-hand*.1);SetLeft(a.hand,-hand/2);SetTop(a.hand,-hand*.1);a.thing.RenderTransformOrigin=new Point(.5,.5);
+            a.grip.Children.Add(a.hand);a.grip.Children.Add(a.thing);Join(a.grip,new ScaleTransform(i==0?1:-1,1),a.wristTurn,a.handShift);
             a.all.Children.Add(high);a.all.Children.Add(a.grip);a.all.Children.Add(low);upper.Children.Add(a.all);SetZIndex(a.all,20);
         }
         void Leg(int i){
@@ -127,7 +145,7 @@ sealed partial class Yak {
         void Lids(){
             var plain=new FormatConvertedBitmap((BitmapSource)parts["closed"].Source,PixelFormats.Bgra32,null,0);int w=plain.PixelWidth,h=plain.PixelHeight,top=h,bottom=0;var data=new byte[w*4*h];plain.CopyPixels(data,w*4,0);
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(data[(y*w+x)*4+3]>40){top=Math.Min(top,y);bottom=Math.Max(bottom,y);}
-            lidTop=top*Height/h;lidBottom=(bottom+1)*Height/h;
+            if(top>bottom)top=bottom=0;lidTop=top*Height/h;lidBottom=(bottom+1)*Height/h;
         }
         bool Has(string part){return parts.ContainsKey(part);}
         ImageSource Small(string kind,string name){
@@ -138,7 +156,7 @@ sealed partial class Yak {
         Point Place(Arm a,string where){
             double s=a.side,all=a.upper+a.lower;Point neck=spots["neck"],mouth=spots["mouth"],o=a.shoulder;
             switch(where){
-                case "behind":return new Point(neck.X+s*all*.1,o.Y+all*.74);
+                case "behind":return new Point(neck.X+s*all*.1,o.Y+all*.5);
                 case "pocket":return new Point(o.X+s*all*.06,o.Y+all*.86);
                 case "hip":return new Point(o.X+s*all*.08,o.Y+all*.7);
                 case "mouth":return new Point(mouth.X+s*all*.16,mouth.Y+all*.12);
@@ -154,19 +172,20 @@ sealed partial class Yak {
             }
         }
         void Reach(Arm a,string where,string shape,string prop,double propTurn,double[] swing,double t,double seconds,bool jump){
-            where=where??"down";double all=a.upper+a.lower;Point goal=Place(a,where);
+            where=where??"down";if(outfit.Length>0 && shape=="none"){shape="fist";where=where=="pocket"?"hip":where;}double all=a.upper+a.lower,touch=Array.IndexOf(Touching,where)>=0?a.palm:0;if(jump)a.more.Jump(touch);else a.more.To(touch,seconds,11);double low=a.lower+a.more.At;Point goal=Place(a,where);
             if(swing!=null && swing.Length>2 && !jump){goal.X+=a.side*swing[0]*all*Math.Sin(t*swing[2]*Math.PI);goal.Y+=swing[1]*all*Math.Sin(t*swing[2]*Math.PI);}
             if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,11);a.y.To(goal.Y,seconds,11);}
-            var hand=new Point(a.x.At,a.y.At);var way=hand-a.shoulder;double far=Math.Max(Math.Abs(a.upper-a.lower)+.5,Math.Min(all*.998,way.Length)),basis=Math.Atan2(way.Y,way.X),inner=Math.Acos(Math.Max(-1,Math.Min(1,(a.upper*a.upper+far*far-a.lower*a.lower)/(2*a.upper*far))));
+            var hand=new Point(a.x.At,a.y.At);var way=hand-a.shoulder;double far=Math.Max(Math.Abs(a.upper-low)+.5,Math.Min((a.upper+low)*.998,way.Length)),basis=Math.Atan2(way.Y,way.X),inner=Math.Acos(Math.Max(-1,Math.Min(1,(a.upper*a.upper+far*far-low*low)/(2*a.upper*far))));
             // Of the two ways an elbow can bend, the one that points away from the body and down.
-            Point elbow=new Point();double best=double.MinValue,first=0;foreach(var bend in new[]{basis+inner,basis-inner}){var p=new Point(a.shoulder.X+a.upper*Math.Cos(bend),a.shoulder.Y+a.upper*Math.Sin(bend));double worth=a.side*p.X+.8*p.Y;if(worth>best){best=worth;elbow=p;first=bend;}}
-            var end=new Point(a.shoulder.X+far*Math.Cos(basis),a.shoulder.Y+far*Math.Sin(basis));double second=Angle(elbow,end);
+            Point elbow=new Point();double best=double.MinValue,first=0;foreach(var bend in new[]{basis+inner,basis-inner}){var p=new Point(a.shoulder.X+a.upper*Math.Cos(bend),a.shoulder.Y+a.upper*Math.Sin(bend));double worth=(sideways?1:a.side)*p.X+.8*p.Y;if(worth>best){best=worth;elbow=p;first=bend;}}
+            var end=new Point(a.shoulder.X+far*Math.Cos(basis),a.shoulder.Y+far*Math.Sin(basis));double second=Angle(elbow,end);end=elbow+(end-elbow)*(a.lower/low);
             a.high.Angle=first*180/Math.PI-a.upperRest;a.low.Angle=second-a.lowerRest;a.lowShift.X=elbow.X-a.elbow.X;a.lowShift.Y=elbow.Y-a.elbow.Y;
             a.wristTurn.Angle=second-90;a.handShift.X=end.X;a.handShift.Y=end.Y;
             shape=shape??"relaxed";if(shape!=a.shape){a.shape=shape;a.hand.Source=shape=="none"?null:Small("hands",shape)??Small("hands","relaxed");}
             prop=prop??"";if(prop!=a.prop){a.prop=prop;a.thing.Source=Small("props",prop);}a.thing.RenderTransform=new RotateTransform(propTurn);
-            SetZIndex(a.all,where=="behind"?5:hand.Y<spots["neck"].Y+all*.12?40:28);
+            SetZIndex(a.all,where=="behind" || a.far?5:hand.Y<spots["neck"].Y+all*.12?40:28);
         }
+        static readonly string[] Touching={"mouth","chin","ear","eyes","head","chest"};
         internal void Move(Stance p){
             var act=p.act;double seconds=last<0?0:Math.Min(.05,(p.now-last)/1000.0),t=p.now/1000.0;bool jump=last<0 || p.still;last=p.now;
             bool talking=p.beat>.18;double breath=p.still?0:Math.Sin(t*(p.asleep?1.1:1.9))*p.energy,s=p.since/1000.0;
@@ -180,7 +199,7 @@ sealed partial class Yak {
             faceShift.X=2.6*turn.At;faceShift.Y=.5*drop.At;hairShift.X=1.5*turn.At;hairShift.Y=.2*drop.At;
             if(act.turn_swing!=0 && !p.still)x+=act.turn_swing*Math.Sin(s*2.6+.35);double far=Math.Max(1,Math.Sqrt(x*x+y*y));look.X=travelX*x/far;look.Y=travelY*y/far;browShift.Y=browUp.At;
             Reach(arms[0],act.left,act.left_shape,null,0,act.left_swing,t,seconds,jump);Reach(arms[1],act.right,act.right_shape,act.prop,act.prop_turn,act.right_swing,t,seconds,jump);
-            for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);}
+            for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=sideways?-stride.At*1.5*Math.Max(0,Math.Cos(t*6.5+(i==0?0:Math.PI))):stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);}
             foreach(var one in new[]{"smile","talk","wow","sad"})if(Has(one))parts[one].Opacity=one==mouth?1:0;
             var lids=parts["closed"];lids.Opacity=closed>.04?1:0;lids.Clip=new RectangleGeometry(new Rect(0,0,Width,lidTop+(lidBottom-lidTop)*Math.Min(1,closed)));
         }
@@ -213,9 +232,10 @@ sealed partial class Yak {
     }
     // The same character seen from another side, if its folder has that side. Otherwise it stays in front.
     Puppet View(string side){
-        if(side.Length==0)return puppet;Puppet ready;if(views.TryGetValue(side,out ready))return ready;
+        // Clothes and hats are drawn from the front only, so a dressed character does not turn.
+        if(side.Length==0 || outfitId.Length>0 || wearing.Values.Any(v=>v.Length>0))return puppet;Puppet ready;if(views.TryGetValue(side,out ready))return ready;
         string folder=FolderOf(characterId),place=folder==null?"":IoPath.Combine(folder,"views",side);if(place.Length==0 || !File.Exists(IoPath.Combine(place,"character.json")))return puppet;
-        try{ready=new Puppet(place,"",new Dictionary<string,string>(),Thing);ready.HorizontalAlignment=HorizontalAlignment.Center;ready.VerticalAlignment=VerticalAlignment.Bottom;animationStage.Children.Insert(1,ready);return views[side]=ready;}catch(Exception){return views[side]=puppet;}
+        try{ready=new Puppet(place,"",new Dictionary<string,string>(),(kind,name)=>{string own=IoPath.Combine(place,kind,name+".png");return File.Exists(own)?own:Thing(kind,name);});ready.HorizontalAlignment=HorizontalAlignment.Center;ready.VerticalAlignment=VerticalAlignment.Bottom;animationStage.Children.Insert(1,ready);return views[side]=ready;}catch(Exception){return views[side]=puppet;}
     }
     string Thing(string kind,string name){
         string folder=FolderOf(characterId);var places=new List<string>();if(folder!=null)places.Add(IoPath.Combine(folder,kind));places.AddRange(Places(kind));
@@ -310,13 +330,13 @@ sealed partial class Yak {
                 if(zip.Entries.Count>400 || zip.Entries.Sum(e=>e.Length)>300L*1024*1024)throw new CharacterError(L("character.too_big"));
                 Func<ZipArchiveEntry,string> path=e=>e.FullName.Replace('\\','/');
                 // Test pictures and grey shapes may lie in the same file, so the folder of the character itself is looked for first.
-                var plan=zip.Entries.Where(e=>path(e).EndsWith("character.json",StringComparison.OrdinalIgnoreCase)).OrderBy(e=>path(e).IndexOf("characters/",StringComparison.OrdinalIgnoreCase)>=0?0:1).FirstOrDefault();
+                var plan=zip.Entries.Where(e=>path(e).EndsWith("character.json",StringComparison.OrdinalIgnoreCase)).OrderBy(e=>path(e).IndexOf("characters/",StringComparison.OrdinalIgnoreCase)>=0?0:1).ThenBy(e=>path(e).Length).FirstOrDefault();
                 if(plan==null)throw new CharacterError(L("character.bad_file"));
                 if(plan!=null){
                     string root=path(plan).Substring(0,path(plan).Length-"character.json".Length);Directory.CreateDirectory(fresh);
                     foreach(var e in zip.Entries){
                         if(!path(e).StartsWith(root,StringComparison.OrdinalIgnoreCase))continue;
-                        var part=Regex.Match(path(e).Substring(root.Length),@"^((?:outfits/[A-Za-z0-9_-]{1,40}|views/(?:side|back|three_quarter)|wear/(?:head|neck|face)|hands|props)/)?([a-z0-9_]{1,30}\.png|character\.json)$",RegexOptions.IgnoreCase);if(!part.Success)continue;
+                        var part=Regex.Match(path(e).Substring(root.Length),@"^((?:outfits/[A-Za-z0-9_-]{1,40}|views/(?:side|back|three_quarter)(?:/(?:hands|props))?|wear/(?:head|neck|face)|hands|props)/)?([a-z0-9_]{1,30}\.png|character\.json)$",RegexOptions.IgnoreCase);if(!part.Success)continue;
                         string into=part.Groups[1].Success?IoPath.Combine(fresh,part.Groups[1].Value.TrimEnd('/').Replace('/','\\')):fresh;Directory.CreateDirectory(into);File.WriteAllBytes(IoPath.Combine(into,part.Groups[2].Value.ToLowerInvariant()),Bytes(e));
                     }
                     var absent=PartsNeeded.Where(p=>!File.Exists(IoPath.Combine(fresh,p+".png"))).ToArray();if(absent.Length>0)throw new CharacterError(String.Format(L("character.absent"),String.Join(", ",absent)));

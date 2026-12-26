@@ -2821,3 +2821,4 @@ move.shift_weight|Shift from foot to foot|Переминаться
 move.scratch_head|Scratch the head|Почесать голову
 move.fix_glasses|Straighten the glasses|Поправить очки
 move.stretch|Stretch|Потянуться
+move.walk|Walk|Идти

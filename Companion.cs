@@ -1262,7 +1262,7 @@ sealed partial class Yak : Window {
             }
             try{
                 // The program comes first, because the windows take their colours from it.
-                var program=new Application();ResourceDictionary look;using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
+                Palette.DrawSafely();var program=new Application();ResourceDictionary look;using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
                 program.Resources=look;look["OnWord"]=L("switch.on");look["OffWord"]=L("switch.off");EasyToHit(look);Palette.Shape=button=>{Dress(button,Role.Second);};Palette.Begin(L);
                 var yak=new Yak();
                 if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
