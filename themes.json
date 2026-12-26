@@ -1,0 +1,11 @@
+{
+"_note": "Colour themes of Yak and Yak Studio. A theme gives a colour to each role; the lighter and darker shades are made from them. Names are keys of languages.txt.",
+"default": "theme.wool",
+"themes": {
+"theme.wool": {"Text":"#2B201A","Soft":"#65544A","Page":"#FFFFFF","Side":"#FBF5EF","Line":"#E3D5C8","Edge":"#8A7363","Accent":"#A5470B","OnAccent":"#FFFFFF","Chosen":"#FCE9DA","Off":"#F0EAE5","OffText":"#5E5048","Focus":"#1F5A96","Danger":"#B3202C","bad":"#FFF0F0","goodText":"#24613A","good":"#EAF6EC","warnText":"#6B4A00","warn":"#FFF3CC","infoText":"#1F5A96","info":"#EAF2FB","Pointer":"#FF7A00"},
+"theme.sky": {"Text":"#14233B","Soft":"#465871","Page":"#FFFFFF","Side":"#F3F6FB","Line":"#C9D5E5","Edge":"#667B96","Accent":"#1F4FA3","OnAccent":"#FFFFFF","Chosen":"#E3ECFB","Off":"#E9EDF3","OffText":"#4D5C70","Focus":"#B34700","Danger":"#AF2635","bad":"#FFF0F1","goodText":"#1F613F","good":"#E8F6EE","warnText":"#774400","warn":"#FFF4DA","infoText":"#1F4FA3","info":"#EAF1FC","Pointer":"#FF7A00"},
+"theme.plum": {"Text":"#281C33","Soft":"#5D4F69","Page":"#FFFFFF","Side":"#F8F4FB","Line":"#DBCFE5","Edge":"#7F6E8E","Accent":"#6B3590","OnAccent":"#FFFFFF","Chosen":"#F1E6F9","Off":"#EDE9F0","OffText":"#594E62","Focus":"#1F5A96","Danger":"#B3202C","bad":"#FFF0F1","goodText":"#24613A","good":"#EAF6EC","warnText":"#734600","warn":"#FFF3D6","infoText":"#4B3A94","info":"#EFECFC","Pointer":"#FF7A00"},
+"theme.stone": {"Text":"#1C1E22","Soft":"#54585F","Page":"#FFFFFF","Side":"#F5F5F6","Line":"#D5D7DB","Edge":"#74787F","Accent":"#2F343C","OnAccent":"#FFFFFF","Chosen":"#E6E8EC","Off":"#ECEDEF","OffText":"#54585F","Focus":"#1558AA","Danger":"#B62329","bad":"#FFF0EF","goodText":"#135C38","good":"#E8F7ED","warnText":"#794200","warn":"#FFF6E5","infoText":"#214C73","info":"#EDF2F7","Pointer":"#FF7A00"},
+"theme.contrast": {"Text":"#000000","Soft":"#262626","Page":"#FFFFFF","Side":"#F2F2F2","Line":"#595959","Edge":"#000000","Accent":"#00338F","OnAccent":"#FFFFFF","Chosen":"#FFE97A","Off":"#E0E0E0","OffText":"#333333","Focus":"#C2004B","Danger":"#960000","bad":"#FFE8E8","goodText":"#004D1F","good":"#E2F7E7","warnText":"#4D3000","warn":"#FFEFB8","infoText":"#00338F","info":"#E3EDFF","Pointer":"#FF4D00"}
+}
+}
