@@ -2698,4 +2698,11 @@ Files: Configs.cs, Look.cs, Companion.cs, Wizard.cs, Shell.cs, build.cmd, engine
 - A star marks the configuration that is loaded with the model. A person can give it to another one, in Yak Studio or in the settings of Yak. A choice other than the quickest one stays when a later search finds a quicker one.
 - A search measures a chosen number of new configurations and goes on where the last one ended. Nothing in the list is measured again, except the best two at the end.
 Next action: the owner chooses which of the numbered design remarks to correct.
+Physical verification on alpha.431: see the results under Alpha.432.
+
+## Alpha.432 No second measurement of nearly equal divisions
+
+Files: engine.py, models.py.
+- A division between the cards that differs by three parts in a hundred or less from one in the list counts as the same one and is not measured again.
+Next action: the owner chooses which of the numbered design remarks to correct.
 Physical verification pending.

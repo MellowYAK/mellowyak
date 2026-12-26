@@ -286,6 +286,11 @@ def without(kind,there):
 
 # ---- every configuration that was measured ----
 def mark(layout):return json.dumps({k:v for k,v in layout.items() if k!="plain"},sort_keys=True)
+def alike(a,b):
+    """The same configuration, also when the shares of the cards differ by so little that nobody would notice it."""
+    if mark(a)==mark(b):return True
+    one,two=a.get("split") or [],b.get("split") or []
+    return len(one)==len(two)>0 and sum(one)>0 and sum(two)>0 and mark(dict(a,split=0))==mark(dict(b,split=0)) and all(abs(x/sum(one)-y/sum(two))<=.03 for x,y in zip(one,two))
 def short(layout):return hashlib.sha1(mark(layout).encode()).hexdigest()[:8]
 SHOWN=("ok","why","right","step","reading","writing","look","kept","places","load")
 def remember(model,layout,result,setting="",source=""):

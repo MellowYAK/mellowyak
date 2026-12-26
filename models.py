@@ -332,7 +332,7 @@ def fastest(model,minutes,most=10,web=False):
     tried=[dict(r) for r in known if r["layout"].get("engine")!="ollama"]
     for r in tried:
         if r.get("ok") and (best is None or r["right"]>best["right"] or r["right"]==best["right"] and r["step"]<best["step"]):best=r
-    seen=lambda layout:engine.mark(layout) in {engine.mark(r["layout"]) for r in tried}
+    seen=lambda layout:any(engine.alike(layout,r["layout"]) for r in tried)
     def attempt(name,layout,source=""):
         nonlocal best,number
         number+=1;say(event="speed_try",setting=name,value=layout,number=number,all=most);result=lay(about,layout,best,note=name,source=source)
