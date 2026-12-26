@@ -3545,4 +3545,10 @@ Physical verification on alpha.405: see the results under Alpha.406.
 - Stored settings are no longer ignored when a card reports a little more or less memory than before. After a restart the Tesla P40 reported 24.5 instead of 22.9 GB, and Yak silently passed over every setting it had found.
 - LM Studio works without opening black windows. Its service and all its helpers now share one hidden console.
 - The check of engine and settings waits until the engine has written its record, so that llama.cpp confirms its settings instead of leaving them unknown.
+Physical verification on alpha.406: see the results under Alpha.407.
+
+## Alpha.407 The studio starts Ollama itself
+
+- The studio starts Ollama itself, without a window, when it is not running, for example after a restart of the computer. It remembers where Ollama and its models are. Before, the studio only said that Ollama was not running.
+- Yak does the same in daily work, before it starts a local model.
 Physical verification pending.

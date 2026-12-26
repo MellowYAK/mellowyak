@@ -67,6 +67,35 @@ def fingerprint():
     """A layout belongs to these cards. With other cards it is not used."""
     found=program();return "|".join(f"{c['id']}:{c['name']}:{c['total']}" for c in found[2]) if found else ""
 
+# ---- Ollama itself ----
+SERVICE=HOME/"ollama.json"
+def answers():
+    try:web(OLLAMA+"/api/version",timeout=3);return True
+    except (OSError,ValueError):return False
+def awake(seconds=25):
+    """Whether Ollama answers. After a restart of the computer it may not run, and the person should not have to know how to start it: it is started without a window, from the place and with the models it was last seen with."""
+    if answers():
+        known=read(SERVICE)
+        if not known or not Path(known.get("program") or "-").is_file():
+            import psutil
+            exe=next((p.info["exe"] for p in psutil.process_iter(["name","exe"]) if (p.info["name"] or "").lower()=="ollama.exe" and p.info["exe"]),"")
+            try:one=next((f for f in (facts(m["name"]) for m in web(OLLAMA+"/api/tags").get("models",[])) if f),None)
+            except (OSError,ValueError,KeyError):one=None
+            if exe and one:write(SERVICE,dict(program=exe,models=str(Path(one["file"]).parent.parent)))
+        return True
+    known=read(SERVICE);usual=Path(os.environ["LOCALAPPDATA"])/"Programs"/"Ollama"/"ollama.exe";exe=Path(known.get("program") or usual)
+    if not exe.is_file():exe=usual;known={}
+    if not exe.is_file():return False
+    env=dict(os.environ)
+    if known.get("models") and Path(known["models"]).is_dir():env["OLLAMA_MODELS"]=known["models"]
+    try:service=subprocess.Popen([str(exe),"serve"],cwd=str(exe.parent),env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET)
+    except OSError:return False
+    until=time.monotonic()+seconds
+    while time.monotonic()<until and service.poll() is None:
+        if answers():return True
+        time.sleep(.3)
+    return answers()
+
 # ---- the model ----
 def facts(model):
     """The files and the build of a model that Ollama has."""
@@ -261,11 +290,11 @@ def release():
 def ensure(model,check=lambda:None,limit=240):
     """The port where this model answers with its stored layout. Nothing when there is none, or when it could not start."""
     one=chosen(model)
-    if not one:return None
+    if not one:awake();return None
     now=read(NOW);mark=json.dumps(one["layout"],sort_keys=True)
     if now.get("model")==model and now.get("mark")==mark and alive(now):USED.touch();return now["port"]
     if now.get("failed")==[model,mark] and time.time()-now.get("time",0)<600:return None # It failed a moment ago. Ollama does the work meanwhile.
-    release();USED.touch()
+    release();USED.touch();awake()
     holder=subprocess.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
     until=time.monotonic()+limit
     while time.monotonic()<until:
