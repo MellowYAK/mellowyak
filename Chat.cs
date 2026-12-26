@@ -361,10 +361,7 @@ sealed partial class Yak {
         RememberGoal(currentGoal);currentGoal="";
         Detach();
         if(preview.IsChecked==true && !card.IsVisible && IsVisible){
-            var label=new TextBlock {Text=answer,MaxWidth=245,MaxHeight=104,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis};
-            bubble.Child=new Border {Background=Ink("Page"),Padding=new Thickness(12),CornerRadius=new CornerRadius(15),Child=label};
-            label.MouseLeftButtonUp+=delegate {Open();};
-            bubble.IsOpen=true;dismiss.Stop();dismiss.Start();
+            ShowBubble(L("app.name"),answer);
         }
     }
     void NewChat(){

@@ -2766,3 +2766,58 @@ rate.yes|Yes|Да
 rate.no|No|Нет
 stop.keys|Ctrl + Alt + Esc also stops|Ctrl + Alt + Esc тоже останавливает
 end.why|What happened?|Что произошло?
+theme.yak|Yak Pink|Yak Pink
+color.Flag|Flag colour of Yak: talk, bubble and marks|Фирменный цвет Yak: разговор, облачко и метки
+color.OnFlag|Text on the flag colour|Текст на фирменном цвете
+color.Night|Background of the bubble over Yak|Фон облачка над Yak
+color.OnNight|Text in the bubble over Yak|Текст в облачке над Yak
+bubble.ask|What should I do?|Что мне сделать?
+character.title|Your Yak|Ваш Yak
+character.help|Choose who stands on the screen, what he wears and what he does.|Выберите, кто стоит на экране, что он носит и что делает.
+character.who|Character|Персонаж
+character.kid|Yak Kid|Малыш Yak
+character.older|The first Yak|Самый первый Yak
+character.nothing|Nothing|Ничего
+character.usual|Usual clothes|Обычная одежда
+character.outfit|Clothes|Одежда
+character.on_head|On the head|На голове
+character.on_neck|Around the neck|На шее
+character.on_face|On the face|На лице
+character.act|Show a movement|Показать движение
+character.add|Add a character from a file|Добавить персонажа из файла
+character.file|Character of Yak|Персонаж Yak
+character.added|The new character is here.|Новый персонаж готов.
+character.missing|This character could not be shown. Yak Kid is here instead.|Не удалось показать этого персонажа. Вместо него здесь Малыш Yak.
+character.bad_file|This file holds no character for Yak.|В этом файле нет персонажа для Yak.
+character.too_big|This file is too large for a character.|Этот файл слишком велик для персонажа.
+character.absent|These parts are missing: {0}|Не хватает частей: {0}
+character.other_size|The part "{0}" has another size than the others.|Размер части «{0}» отличается от остальных.
+character.not_clear|The background of the part "{0}" cannot be seen through.|Фон части «{0}» непрозрачный.
+wear.crown|Crown|Корона
+wear.cap|Cap|Кепка
+wear.beanie|Knitted hat|Вязаная шапка
+wear.party|Party hat|Праздничный колпак
+wear.headphones|Headphones|Наушники
+wear.scarf|Winter scarf|Зимний шарф
+wear.bow_tie|Bow tie|Галстук-бабочка
+wear.medal|Medal|Медаль
+wear.sunglasses|Sunglasses|Солнечные очки
+wear.winter|Winter coat|Зимняя куртка
+wear.suit|Suit|Костюм
+move.wave|Wave|Помахать
+move.hands_behind|Hands behind the back|Руки за спину
+move.brush_teeth|Brush teeth|Почистить зубы
+move.drink|Drink|Попить
+move.phone|Talk on the phone|Говорить по телефону
+move.read_book|Read a book|Читать книгу
+move.point|Point|Показать пальцем
+move.shy|Be shy|Стесняться
+move.hands_on_hips|Hands on the hips|Руки в боки
+move.cheer|Cheer|Радоваться
+move.dance|Dance|Танцевать
+move.turn_around|Turn around|Повернуться
+move.look_around|Look around|Осмотреться
+move.shift_weight|Shift from foot to foot|Переминаться
+move.scratch_head|Scratch the head|Почесать голову
+move.fix_glasses|Straighten the glasses|Поправить очки
+move.stretch|Stretch|Потянуться

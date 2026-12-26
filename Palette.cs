@@ -20,7 +20,7 @@ static class Palette {
     internal static Action<Button> Shape=button=>{};
     internal static Book Mine=new Book();
     static string first="";static DateTime seen;static DispatcherTimer watch;
-    internal static readonly string[] Roles={"Accent","OnAccent","Chosen","Page","Side","Text","Soft","Line","Edge","Focus","infoText","info","warnText","warn","Danger","bad","goodText","good","Off","OffText","Pointer"};
+    internal static readonly string[] Roles={"Flag","OnFlag","Night","OnNight","Accent","OnAccent","Chosen","Page","Side","Text","Soft","Line","Edge","Focus","infoText","info","warnText","warn","Danger","bad","goodText","good","Off","OffText","Pointer"};
     static string Store {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HeyYak","colors.json");}}
     static Palette(){
         using(var stream=typeof(Palette).Assembly.GetManifestResourceStream("themes.json"))using(var reader=new StreamReader(stream)){
@@ -33,6 +33,8 @@ static class Palette {
         try{seen=File.GetLastWriteTimeUtc(Store);Mine=File.Exists(Store)?json.Deserialize<Book>(File.ReadAllText(Store)):null;}catch(Exception){Mine=null;}
         if(Mine==null)Mine=new Book();
         if(Mine.own==null)Mine.own=new Dictionary<string,Dictionary<string,string>>();
+        // A theme saved before a role existed takes that colour from the first theme.
+        foreach(var own in Mine.own.Values)foreach(var role in Roles)if(!own.ContainsKey(role) || !Valid(own[role]))own[role]=Shipped[first][role];
         if(String.IsNullOrEmpty(Mine.chosen) || !Shipped.ContainsKey(Mine.chosen) && !Mine.own.ContainsKey(Mine.chosen))Mine.chosen=first;
     }
     internal static bool Keep(){
@@ -47,7 +49,7 @@ static class Palette {
     static double Light(Color c){Func<byte,double> part=v=>{double x=v/255.0;return x<=.03928?x/12.92:Math.Pow((x+.055)/1.055,2.4);};return .2126*part(c.R)+.7152*part(c.G)+.0722*part(c.B);}
     internal static double Contrast(string a,string b){double x=Light(Parse(a)),y=Light(Parse(b));return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);}
     // The pairs that stand on each other as text and background.
-    static readonly string[][] Pairs={new[]{"Text","Page"},new[]{"Text","Side"},new[]{"Soft","Page"},new[]{"Soft","Side"},new[]{"OnAccent","Accent"},new[]{"Accent","Page"},new[]{"Accent","Chosen"},new[]{"OffText","Off"},new[]{"infoText","info"},new[]{"warnText","warn"},new[]{"Danger","bad"},new[]{"goodText","good"},new[]{"OnAccent","Danger"}};
+    static readonly string[][] Pairs={new[]{"Text","Page"},new[]{"Text","Side"},new[]{"Soft","Page"},new[]{"Soft","Side"},new[]{"OnAccent","Accent"},new[]{"Accent","Page"},new[]{"Accent","Chosen"},new[]{"OffText","Off"},new[]{"infoText","info"},new[]{"warnText","warn"},new[]{"Danger","bad"},new[]{"goodText","good"},new[]{"OnAccent","Danger"},new[]{"OnFlag","Flag"},new[]{"OnNight","Night"}};
     internal static List<string[]> Unreadable(Dictionary<string,string> colors){return Pairs.Where(p=>Contrast(colors[p[0]],colors[p[1]])<4.5).ToList();}
     /// <summary>A brush that changes its colour by itself when another theme is chosen.</summary>
     internal static SolidColorBrush Of(string role){
@@ -62,8 +64,8 @@ static class Palette {
     }
     // Who asked Windows for strong contrast gets the colours of Windows, whatever theme is chosen here.
     static Color Contrasting(string role){
-        if(role.StartsWith("Accent"))return SystemColors.HighlightColor;if(role=="OnAccent")return SystemColors.HighlightTextColor;if(role=="Pointer")return SystemColors.HighlightColor;
-        return Array.IndexOf(new[]{"Page","Side","Head","Chosen","ChosenRow","Off","Strip","good","warn","bad","info"},role)>=0?SystemColors.WindowColor:SystemColors.WindowTextColor;
+        if(role.StartsWith("Accent"))return SystemColors.HighlightColor;if(role=="OnAccent" || role=="OnFlag")return SystemColors.HighlightTextColor;if(role=="Pointer" || role=="Flag")return SystemColors.HighlightColor;
+        return Array.IndexOf(new[]{"Page","Night","Side","Head","Chosen","ChosenRow","Off","Strip","good","warn","bad","info"},role)>=0?SystemColors.WindowColor:SystemColors.WindowTextColor;
     }
     internal static void Paint(Dictionary<string,string> given){
         var c=new Dictionary<string,Color>();
@@ -125,7 +127,7 @@ sealed class ColorsWindow : Window {
         foreach(var name in Palette.Shipped.Keys.Concat(Palette.Mine.own.Keys).ToArray()){
             string one=name;var colors=Palette.Shipped.ContainsKey(one)?Palette.Shipped[one]:Palette.Mine.own[one];
             var row=new DockPanel {MinHeight=40};var swatches=new StackPanel {Orientation=Orientation.Horizontal};DockPanel.SetDock(swatches,Dock.Right);row.Children.Add(swatches);
-            foreach(var role in new[]{"Accent","Chosen","Side","Text","info","warn"})swatches.Children.Add(new Border {Width=30,Height=30,CornerRadius=new CornerRadius(6),Margin=new Thickness(5,0,0,0),BorderThickness=new Thickness(1),BorderBrush=Palette.Of("Edge"),Background=new SolidColorBrush(Palette.Parse(colors[role]))});
+            foreach(var role in new[]{"Flag","Accent","Chosen","Side","Text","info"})swatches.Children.Add(new Border {Width=30,Height=30,CornerRadius=new CornerRadius(6),Margin=new Thickness(5,0,0,0),BorderThickness=new Thickness(1),BorderBrush=Palette.Of("Edge"),Background=new SolidColorBrush(Palette.Parse(colors[role]))});
             row.Children.Add(Line(Palette.Title(one),16,"Text",true));
             var pick=new Pick {GroupName="theme",Content=row,IsChecked=one==Palette.Mine.chosen,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,6),Padding=new Thickness(10,0,0,0),FontSize=16};
             System.Windows.Automation.AutomationProperties.SetName(pick,Palette.Title(one));pick.Click+=delegate {Use(one);};list.Children.Add(pick);

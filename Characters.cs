@@ -1,0 +1,370 @@
+// User-facing text must use translation keys only, including English. Edit language resources first.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+using IoPath=System.IO.Path;
+
+// A character is a folder: character.json with its places, and one picture for each part. No character needs code of its own.
+// characters\NAME\ holds the parts, hands\ and props\ in it what the hands show and hold, views\SIDE\ the same from another side, characters\NAME\outfits\OUTFIT\ holds only the parts that look different, wear\head, wear\neck and wear\face what it can put on.
+sealed partial class Yak {
+    static readonly string[] PartOrder={"leg_left_upper","leg_left_lower","leg_right_upper","leg_right_lower","torso","arm_left_upper","arm_left_lower","arm_right_upper","arm_right_lower","hood","head","eyes","pupils","closed","brows","smile","talk","wow","sad","fringe","glasses"};
+    static readonly string[] PartsNeeded=PartOrder.Where(p=>Array.IndexOf(new[]{"hood","brows","talk","wow","sad","fringe","glasses"},p)<0).ToArray();
+    static readonly string[] FaceParts={"eyes","pupils","closed","brows","smile","talk","wow","sad","glasses"};
+    const string Kid="kid",Older="older";
+    static readonly string[] WearPlaces={"head","neck","face"};
+    string characterId=Kid,outfitId="";readonly Dictionary<string,string> wearing=new Dictionary<string,string>();
+    Puppet puppet;long greetUntil=-1;
+    readonly ComboBox characterBox=new ComboBox {MinHeight=40},outfitBox=new ComboBox {MinHeight=40},actBox=new ComboBox {MinHeight=40};readonly ComboBox[] wearBoxes=WearPlaces.Select(p=>new ComboBox {MinHeight=40}).ToArray();readonly StackPanel moving=new StackPanel(),wearPanel=new StackPanel(),outfitPanel=new StackPanel();
+    readonly TextBlock characterNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,4)};
+    readonly StackPanel dressing=new StackPanel();
+    readonly List<Tuple<Image,ImageSource,Mood>> portraits=new List<Tuple<Image,ImageSource,Mood>>();
+    bool fillingCharacters;
+    string CharacterPath {get{return IoPath.Combine(home,"character.txt");}}
+    static string Shipped(string name){return IoPath.Combine(AppDomain.CurrentDomain.BaseDirectory,name);}
+
+    // A value that moves to its goal softly and settles without shaking.
+    sealed class Soft {
+        public double At;double speed;
+        public double To(double goal,double seconds,double pull){double push=pull*pull*(goal-At)-2*pull*speed;speed+=push*seconds;At+=speed*seconds;return At;}
+        public void Jump(double goal){At=goal;speed=0;}
+    }
+    // What the body does, told in places and not in angles, so that every character can do it whatever its size. The list stands in actions.json.
+    public sealed class Act {
+        public double seconds {get;set;} public string left {get;set;} public string right {get;set;} public string left_shape {get;set;} public string right_shape {get;set;} public string prop {get;set;}
+        public double[] left_swing {get;set;} public double[] right_swing {get;set;} public double prop_turn {get;set;} public double nod {get;set;} public double nod_swing {get;set;} public double nod_speed {get;set;} public double drop {get;set;} public double turn {get;set;} public double turn_swing {get;set;}
+        public double brow {get;set;} public double[] look {get;set;} public string mouth {get;set;} public double hop {get;set;} public double step {get;set;} public double sway {get;set;} public string view {get;set;} public bool hidden {get;set;} public Dictionary<string,string> name {get;set;}
+    }
+    sealed class Stance {public Act act;public long now,since;public double gazeX,gazeY,beat,closure,energy=1;public bool asleep,wondering,still,follows;}
+
+    sealed class Puppet : Canvas {
+        const double Tall=174;const int Sharp=620;
+        // One arm: two bones and a hand. The place of the hand decides how the bones lie.
+        sealed class Arm {
+            public readonly Canvas all=new Canvas(),grip=new Canvas();public Image hand,thing;public double side,upper,lower,upperRest,lowerRest;public Point shoulder,elbow,wrist;
+            public readonly RotateTransform high=new RotateTransform(),low=new RotateTransform(),wristTurn=new RotateTransform();public readonly TranslateTransform lowShift=new TranslateTransform(),handShift=new TranslateTransform();
+            public readonly Soft x=new Soft(),y=new Soft();public string shape="",prop="";
+        }
+        readonly string folder,outfit;readonly Func<string,string,string> thingFile;
+        readonly Dictionary<string,Image> parts=new Dictionary<string,Image>();readonly Dictionary<string,ImageSource> small=new Dictionary<string,ImageSource>();
+        readonly Dictionary<string,Point> spots=new Dictionary<string,Point>();readonly Arm[] arms=new Arm[2];
+        readonly Canvas upper=new Canvas(),head=new Canvas(),face=new Canvas();
+        readonly RotateTransform[] hips={new RotateTransform(),new RotateTransform()},knees={new RotateTransform(),new RotateTransform()};
+        readonly ScaleTransform breathing=new ScaleTransform();readonly RotateTransform leaning=new RotateTransform(),nodding=new RotateTransform();
+        readonly TranslateTransform hopping=new TranslateTransform(),headShift=new TranslateTransform(),faceShift=new TranslateTransform(),hairShift=new TranslateTransform(),look=new TranslateTransform(),browShift=new TranslateTransform();
+        readonly Soft nod=new Soft(),turn=new Soft(),drop=new Soft(),browUp=new Soft(),lean=new Soft(),stride=new Soft();
+        readonly double k,travelX,travelY,handScale;double lidTop,lidBottom;long last=-1;
+        static double Number(object value){return Convert.ToDouble(value,System.Globalization.CultureInfo.InvariantCulture);}
+        static double[] Two(object value){return ((System.Collections.IEnumerable)value).Cast<object>().Take(2).Select(Number).ToArray();}
+        internal static BitmapSource Load(string file,int height){
+            var bitmap=new BitmapImage();using(var stream=new MemoryStream(File.ReadAllBytes(file))){bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;if(height>0)bitmap.DecodePixelHeight=height;bitmap.StreamSource=stream;bitmap.EndInit();}
+            bitmap.Freeze();return bitmap;
+        }
+        static Image Picture(ImageSource source,double w,double h){var image=new Image {Source=source,Width=w,Height=h,Stretch=Stretch.Fill};RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);return image;}
+        internal Puppet(string folder,string outfit,Dictionary<string,string> wear,Func<string,string,string> thingFile){
+            this.folder=folder;this.outfit=outfit;this.thingFile=thingFile;
+            var plan=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(IoPath.Combine(folder,"character.json")));
+            var size=Two(plan["canvas"]);k=Tall/size[1];Width=size[0]*k;Height=Tall;IsHitTestVisible=false;
+            foreach(var one in (Dictionary<string,object>)plan["points"]){var at=Two(one.Value);spots[one.Key]=new Point(at[0]*k,at[1]*k);}
+            var travel=Two(plan["eye_travel"]);travelX=travel[0]*k;travelY=travel[1]*k;handScale=k*(plan.ContainsKey("hand_scale")?Number(plan["hand_scale"]):1);
+            foreach(var name in PartOrder){
+                string dressed=outfit.Length==0?"":IoPath.Combine(folder,"outfits",outfit,name+".png"),plain=IoPath.Combine(folder,name+".png"),file=dressed.Length>0 && File.Exists(dressed)?dressed:plain;
+                if(!File.Exists(file)){if(PartsNeeded.Contains(name))throw new FileNotFoundException(name);continue;}
+                var image=Picture(Load(file,Sharp),Width,Height);parts[name]=image;
+                if(name.StartsWith("leg_"))Children.Add(image);
+                else if(name.StartsWith("arm_")){}
+                else if(name=="fringe"){head.Children.Add(face);head.Children.Add(image);}
+                else if(name=="head")head.Children.Add(image);
+                else if(FaceParts.Contains(name))face.Children.Add(image);
+                else{upper.Children.Add(image);SetZIndex(image,name=="hood"?25:10);}
+            }
+            if(!head.Children.Contains(face))head.Children.Add(face);
+            // Hair falls behind the glasses, so the glasses go on top of it.
+            if(parts.ContainsKey("glasses") && parts.ContainsKey("fringe")){face.Children.Remove(parts["glasses"]);head.Children.Add(parts["glasses"]);parts["glasses"].RenderTransform=faceShift;}
+            foreach(var one in wear)Wear(one.Key,one.Value);
+            for(int i=0;i<2;i++){Bones(i);Leg(i);}
+            upper.Children.Add(head);SetZIndex(head,30);Children.Add(upper);
+            Point feet=spots["feet"],neck=spots["neck"];leaning.CenterX=breathing.CenterX=feet.X;leaning.CenterY=breathing.CenterY=feet.Y;nodding.CenterX=neck.X;nodding.CenterY=neck.Y;
+            Join(this,leaning,hopping);Join(upper,breathing);Join(head,nodding,headShift);face.RenderTransform=faceShift;
+            if(parts.ContainsKey("fringe"))parts["fringe"].RenderTransform=hairShift;if(parts.ContainsKey("brows"))parts["brows"].RenderTransform=browShift;
+            parts["pupils"].RenderTransform=look;Lids();
+        }
+        static void Join(UIElement item,params Transform[] all){var group=new TransformGroup();foreach(var one in all)group.Children.Add(one);item.RenderTransform=group;}
+        static double Angle(Point from,Point to){return Math.Atan2(to.Y-from.Y,to.X-from.X)*180/Math.PI;}
+        void Bones(int i){
+            string name=i==0?"left":"right";var a=arms[i]=new Arm {side=i==0?-1:1,shoulder=spots["shoulder_"+name],elbow=spots["elbow_"+name],wrist=spots["wrist_"+name]};
+            a.upper=(a.elbow-a.shoulder).Length;a.lower=(a.wrist-a.elbow).Length;a.upperRest=Angle(a.shoulder,a.elbow);a.lowerRest=Angle(a.elbow,a.wrist);
+            var high=parts["arm_"+name+"_upper"];var low=parts["arm_"+name+"_lower"];a.high.CenterX=a.shoulder.X;a.high.CenterY=a.shoulder.Y;high.RenderTransform=a.high;a.low.CenterX=a.elbow.X;a.low.CenterY=a.elbow.Y;Join(low,a.low,a.lowShift);
+            // Hands and things are drawn once, for the hand on the left of the picture. The other hand is their mirror.
+            double hand=400*handScale;a.thing=Picture(null,hand,hand);a.hand=Picture(null,hand,hand);SetLeft(a.thing,-hand/2);SetTop(a.thing,0);SetLeft(a.hand,-hand/2);SetTop(a.hand,-hand*.1);a.thing.RenderTransformOrigin=new Point(.5,.5);
+            a.grip.Children.Add(a.thing);a.grip.Children.Add(a.hand);Join(a.grip,new ScaleTransform(i==0?1:-1,1),a.wristTurn,a.handShift);
+            a.all.Children.Add(high);a.all.Children.Add(a.grip);a.all.Children.Add(low);upper.Children.Add(a.all);SetZIndex(a.all,20);
+        }
+        void Leg(int i){
+            string name=i==0?"left":"right";Point hip=spots["hip_"+name],knee=spots["knee_"+name];hips[i].CenterX=hip.X;hips[i].CenterY=hip.Y;knees[i].CenterX=knee.X;knees[i].CenterY=knee.Y;
+            parts["leg_"+name+"_upper"].RenderTransform=hips[i];Join(parts["leg_"+name+"_lower"],knees[i],hips[i]);
+        }
+        // Things to wear are drawn on the same canvas as the body, in the place where they sit, so they need no numbers.
+        void Wear(string place,string file){
+            var image=Picture(Load(file,Sharp),Width,Height);
+            if(place=="neck"){image.RenderTransform=hairShift;upper.Children.Add(image);SetZIndex(image,34);}
+            else if(place=="face"){image.RenderTransform=faceShift;if(Has("glasses"))parts["glasses"].Visibility=Visibility.Collapsed;head.Children.Add(image);}
+            else{image.RenderTransform=hairShift;head.Children.Add(image);}
+        }
+        // Where the closed lids stand in their picture, so that they can come down over the eye instead of jumping.
+        void Lids(){
+            var plain=new FormatConvertedBitmap((BitmapSource)parts["closed"].Source,PixelFormats.Bgra32,null,0);int w=plain.PixelWidth,h=plain.PixelHeight,top=h,bottom=0;var data=new byte[w*4*h];plain.CopyPixels(data,w*4,0);
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(data[(y*w+x)*4+3]>40){top=Math.Min(top,y);bottom=Math.Max(bottom,y);}
+            lidTop=top*Height/h;lidBottom=(bottom+1)*Height/h;
+        }
+        bool Has(string part){return parts.ContainsKey(part);}
+        ImageSource Small(string kind,string name){
+            if(name.Length==0)return null;string key=kind+"/"+name;ImageSource ready;if(small.TryGetValue(key,out ready))return ready;
+            string file=thingFile(kind,name);return small[key]=file==null?null:Load(file,240);
+        }
+        // Where a hand goes. Every place is counted from the character's own joints.
+        Point Place(Arm a,string where){
+            double s=a.side,all=a.upper+a.lower;Point neck=spots["neck"],mouth=spots["mouth"],o=a.shoulder;
+            switch(where){
+                case "behind":return new Point(neck.X+s*all*.1,o.Y+all*.74);
+                case "pocket":return new Point(o.X+s*all*.06,o.Y+all*.86);
+                case "hip":return new Point(o.X+s*all*.08,o.Y+all*.7);
+                case "mouth":return new Point(mouth.X+s*all*.16,mouth.Y+all*.12);
+                case "chin":return new Point(mouth.X+s*all*.12,mouth.Y+all*.3);
+                case "ear":return new Point(neck.X+s*all*.78,spots["eyes"].Y+all*.12);
+                case "eyes":return new Point(spots["eyes"].X+s*all*.3,spots["eyes"].Y);
+                case "head":return new Point(neck.X+s*all*.42,spots["hat"].Y);
+                case "chest":return new Point(neck.X+s*all*.08,o.Y+all*.34);
+                case "front":return new Point(neck.X+s*all*.24,o.Y+all*.56);
+                case "up":return new Point(o.X+s*all*.56,o.Y-all*.72);
+                case "side":return new Point(o.X+s*all*.96,o.Y-all*.06);
+                default:return new Point(o.X+s*all*.2,o.Y+all*.95);
+            }
+        }
+        void Reach(Arm a,string where,string shape,string prop,double propTurn,double[] swing,double t,double seconds,bool jump){
+            where=where??"down";double all=a.upper+a.lower;Point goal=Place(a,where);
+            if(swing!=null && swing.Length>2 && !jump){goal.X+=a.side*swing[0]*all*Math.Sin(t*swing[2]*Math.PI);goal.Y+=swing[1]*all*Math.Sin(t*swing[2]*Math.PI);}
+            if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,11);a.y.To(goal.Y,seconds,11);}
+            var hand=new Point(a.x.At,a.y.At);var way=hand-a.shoulder;double far=Math.Max(Math.Abs(a.upper-a.lower)+.5,Math.Min(all*.998,way.Length)),basis=Math.Atan2(way.Y,way.X),inner=Math.Acos(Math.Max(-1,Math.Min(1,(a.upper*a.upper+far*far-a.lower*a.lower)/(2*a.upper*far))));
+            // Of the two ways an elbow can bend, the one that points away from the body and down.
+            Point elbow=new Point();double best=double.MinValue,first=0;foreach(var bend in new[]{basis+inner,basis-inner}){var p=new Point(a.shoulder.X+a.upper*Math.Cos(bend),a.shoulder.Y+a.upper*Math.Sin(bend));double worth=a.side*p.X+.8*p.Y;if(worth>best){best=worth;elbow=p;first=bend;}}
+            var end=new Point(a.shoulder.X+far*Math.Cos(basis),a.shoulder.Y+far*Math.Sin(basis));double second=Angle(elbow,end);
+            a.high.Angle=first*180/Math.PI-a.upperRest;a.low.Angle=second-a.lowerRest;a.lowShift.X=elbow.X-a.elbow.X;a.lowShift.Y=elbow.Y-a.elbow.Y;
+            a.wristTurn.Angle=second-90;a.handShift.X=end.X;a.handShift.Y=end.Y;
+            shape=shape??"relaxed";if(shape!=a.shape){a.shape=shape;a.hand.Source=shape=="none"?null:Small("hands",shape)??Small("hands","relaxed");}
+            prop=prop??"";if(prop!=a.prop){a.prop=prop;a.thing.Source=Small("props",prop);}a.thing.RenderTransform=new RotateTransform(propTurn);
+            SetZIndex(a.all,where=="behind"?5:hand.Y<spots["neck"].Y+all*.12?40:28);
+        }
+        internal void Move(Stance p){
+            var act=p.act;double seconds=last<0?0:Math.Min(.05,(p.now-last)/1000.0),t=p.now/1000.0;bool jump=last<0 || p.still;last=p.now;
+            bool talking=p.beat>.18;double breath=p.still?0:Math.Sin(t*(p.asleep?1.1:1.9))*p.energy,s=p.since/1000.0;
+            double x=p.follows || act.look==null?p.gazeX:act.look[0],y=p.follows || act.look==null?p.gazeY:act.look[1],closed=p.asleep?1:p.closure;
+            double nodTo=act.nod+(p.still?0:act.nod_swing*Math.Sin(t*(act.nod_speed>0?act.nod_speed:1.4)))+(p.follows?3.2*p.gazeX:0),dropTo=act.drop+(p.follows?1.6*p.gazeY:0),turnTo=act.turn+(p.still?0:act.turn_swing*Math.Sin(s*2.6))+(p.follows?p.gazeX:0),browTo=act.brow,leanTo=(p.still?0:.7*Math.Sin(t*.62)*p.energy+act.sway*Math.Sin(t*4.2));
+            string mouth=act.mouth??"smile";if(p.wondering){mouth="wow";browTo=-2.6;}if(talking){mouth="talk";browTo-=1.2*p.beat;}if(p.asleep){nodTo=7;dropTo=4;turnTo=leanTo=0;mouth="smile";}if(!Has(mouth))mouth="smile";
+            foreach(var one in new[]{Tuple.Create(nod,nodTo,8.0),Tuple.Create(turn,turnTo,9.0),Tuple.Create(drop,dropTo,9.0),Tuple.Create(browUp,browTo,14.0),Tuple.Create(lean,leanTo,7.0),Tuple.Create(stride,act.step,8.0)}){if(jump)one.Item1.Jump(one.Item2);else one.Item1.To(one.Item2,seconds,one.Item3);}
+            breathing.ScaleY=1+.009*breath;breathing.ScaleX=1-.004*breath;leaning.Angle=lean.At;hopping.Y=p.still?0:-act.hop*Math.Abs(Math.Sin(s*5.5))*(act.seconds>0?1:Math.Exp(-s*1.6));
+            nodding.Angle=nod.At;headShift.X=1.4*turn.At;headShift.Y=drop.At;
+            // The face moves further than the head, and the hair less than the face: that is what makes a flat picture seem to turn.
+            faceShift.X=2.6*turn.At;faceShift.Y=.5*drop.At;hairShift.X=1.5*turn.At;hairShift.Y=.2*drop.At;
+            if(act.turn_swing!=0 && !p.still)x+=act.turn_swing*Math.Sin(s*2.6+.35);double far=Math.Max(1,Math.Sqrt(x*x+y*y));look.X=travelX*x/far;look.Y=travelY*y/far;browShift.Y=browUp.At;
+            Reach(arms[0],act.left,act.left_shape,null,0,act.left_swing,t,seconds,jump);Reach(arms[1],act.right,act.right_shape,act.prop,act.prop_turn,act.right_swing,t,seconds,jump);
+            for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);}
+            foreach(var one in new[]{"smile","talk","wow","sad"})if(Has(one))parts[one].Opacity=one==mouth?1:0;
+            var lids=parts["closed"];lids.Opacity=closed>.04?1:0;lids.Clip=new RectangleGeometry(new Rect(0,0,Width,lidTop+(lidBottom-lidTop)*Math.Min(1,closed)));
+        }
+        internal BitmapSource Still(Act act,double height){
+            Move(new Stance {act=act,now=1,still=true});double scale=height*2/Tall;Measure(new Size(Width,Height));Arrange(new Rect(0,0,Width,Height));UpdateLayout();
+            var picture=new RenderTargetBitmap((int)(Width*scale),(int)(Tall*scale),96*scale,96*scale,PixelFormats.Pbgra32);picture.Render(this);picture.Freeze();return picture;
+        }
+    }
+
+    // ---- what it does ----
+    static Dictionary<string,Act> acts;string doing="";long doingSince;string shownAct="";long shownSince;readonly Dictionary<string,Puppet> views=new Dictionary<string,Puppet>();
+    static Dictionary<string,Act> Acts {get{
+        if(acts==null)using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("actions.json")))acts=new JavaScriptSerializer().Deserialize<Dictionary<string,Act>>(reader.ReadToEnd());
+        return acts;
+    }}
+    // Small things it does by itself while it waits, so that it never stands like a picture.
+    static readonly string[] Whims={"look_around","shift_weight","hands_behind","hands_on_hips","scratch_head","fix_glasses","stretch"};readonly Random chance=new Random();long nextWhim;
+    /// <summary>Starts a movement by its name, such as brush_teeth. An unknown name changes nothing and the answer is false.</summary>
+    bool Perform(string name){if(puppet==null || !Acts.ContainsKey(name))return false;doing=name;doingSince=motionTime.ElapsedMilliseconds;if(mood==Mood.Rest)elapsed.Restart();Draw();return true;}
+    static string ActOf(Mood mood){return "mood_"+mood.ToString().ToLowerInvariant();}
+    void MovePuppet(long now,Mood shown,bool asleep,bool wondering,bool follows,double beat,double closure,double energy,bool reduced){
+        if(shown!=Mood.Rest || asleep || reduced || follows && curiousActive || nextWhim==0)nextWhim=now+9000+chance.Next(14000);
+        else if(doing.Length==0 && now>nextWhim && idleEnergy.Value>0){string wish=Whims[chance.Next(Whims.Length)];doing=wish;doingSince=now;nextWhim=now+(long)((Acts[wish].seconds+12+chance.Next(22))*1000*50/Math.Max(15,idleEnergy.Value));}
+        if(doing.Length>0 && now-doingSince>=Acts[doing].seconds*1000)doing="";
+        string name=doing.Length>0 && (shown==Mood.Rest || shown==Mood.Happy)?doing:now<greetUntil && shown==Mood.Rest?"wave":ActOf(shown);
+        if(name!=shownAct){shownAct=name;shownSince=now;}
+        var act=Acts[name];var seen=View(act.view??"");
+        foreach(var one in views.Values.Concat(new[]{puppet}))one.Visibility=one==seen?Visibility.Visible:Visibility.Collapsed;
+        seen.Move(new Stance {act=act,now=now,since=now-shownSince,gazeX=gazeX,gazeY=gazeY,beat=beat,closure=closure,energy=energy,asleep=asleep && doing.Length==0,wondering=wondering && doing.Length==0,still=reduced,follows=follows && shown==Mood.Rest && act.look==null});
+    }
+    // The same character seen from another side, if its folder has that side. Otherwise it stays in front.
+    Puppet View(string side){
+        if(side.Length==0)return puppet;Puppet ready;if(views.TryGetValue(side,out ready))return ready;
+        string folder=FolderOf(characterId),place=folder==null?"":IoPath.Combine(folder,"views",side);if(place.Length==0 || !File.Exists(IoPath.Combine(place,"character.json")))return puppet;
+        try{ready=new Puppet(place,"",new Dictionary<string,string>(),Thing);ready.HorizontalAlignment=HorizontalAlignment.Center;ready.VerticalAlignment=VerticalAlignment.Bottom;animationStage.Children.Insert(1,ready);return views[side]=ready;}catch(Exception){return views[side]=puppet;}
+    }
+    string Thing(string kind,string name){
+        string folder=FolderOf(characterId);var places=new List<string>();if(folder!=null)places.Add(IoPath.Combine(folder,kind));places.AddRange(Places(kind));
+        return places.Select(p=>IoPath.Combine(p,name+".png")).FirstOrDefault(File.Exists);
+    }
+
+    // ---- which character, and what it wears ----
+    IEnumerable<string> Places(string kind){yield return IoPath.Combine(home,kind);yield return Shipped(kind);}
+    string FolderOf(string id){return Places("characters").Select(p=>IoPath.Combine(p,id)).FirstOrDefault(p=>File.Exists(IoPath.Combine(p,"character.json")));}
+    Dictionary<string,string> Known(){
+        var all=new Dictionary<string,string>();all[Kid]=L("character.kid");
+        foreach(var place in Places("characters"))if(Directory.Exists(place))foreach(var folder in Directory.GetDirectories(place)){
+            string id=IoPath.GetFileName(folder),file=IoPath.Combine(folder,"character.json");if(all.ContainsKey(id) || !File.Exists(file))continue;
+            try{var plan=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(file));var names=plan.ContainsKey("name")?plan["name"] as Dictionary<string,object>:null;string tongue=language==1?"ru":"en";all[id]=names!=null && names.ContainsKey(tongue)?Convert.ToString(names[tongue]):id;}
+            catch(Exception){}
+        }
+        all[Older]=L("character.older");return all;
+    }
+    static string Plain(string id){return Char.ToUpper(id[0])+id.Substring(1).Replace('_',' ');}
+    Dictionary<string,string> Wardrobe(string place){
+        var all=new Dictionary<string,string>();all[""]=L("character.nothing");string folder=FolderOf(characterId),from=folder==null?"":IoPath.Combine(folder,"wear",place);
+        if(from.Length>0 && Directory.Exists(from))foreach(var file in Directory.GetFiles(from,"*.png")){string id=IoPath.GetFileNameWithoutExtension(file),known;all[id]=labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
+        return all;
+    }
+    Dictionary<string,string> Outfits(){
+        var all=new Dictionary<string,string>();all[""]=L("character.usual");string folder=FolderOf(characterId),place=folder==null?"":IoPath.Combine(folder,"outfits");
+        if(place.Length>0 && Directory.Exists(place))foreach(var one in Directory.GetDirectories(place)){string id=IoPath.GetFileName(one);string known;all[id]=labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
+        return all;
+    }
+    Puppet Make(){
+        string folder=FolderOf(characterId);if(folder==null)return null;
+        var wear=new Dictionary<string,string>();foreach(var one in wearing){string file=IoPath.Combine(folder,"wear",one.Key,one.Value+".png");if(one.Value.Length>0 && File.Exists(file))wear[one.Key]=file;}
+        return new Puppet(folder,outfitId,wear,Thing);
+    }
+    void ReadCharacter(){
+        try{if(!File.Exists(CharacterPath))return;var a=File.ReadAllLines(CharacterPath);if(a.Length>0 && a[0].Length>0)characterId=IoPath.GetFileName(a[0]);if(a.Length>1)outfitId=IoPath.GetFileName(a[1]);for(int i=0;i<WearPlaces.Length && i+2<a.Length;i++)wearing[WearPlaces[i]]=IoPath.GetFileName(a[i+2]);}
+        catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
+    }
+    /// <summary>Puts the chosen character on the screen. If it cannot be shown the person is told and Yak Kid stands there instead.</summary>
+    void WearCharacter(bool keep){
+        if(puppet!=null){foreach(var one in views.Values.Concat(new[]{puppet}).Distinct())animationStage.Children.Remove(one);views.Clear();puppet=null;doing="";}
+        characterNote.Text="";
+        if(characterId!=Kid && characterId!=Older){
+            try{puppet=Make();}catch(Exception){puppet=null;}
+            if(puppet==null){characterNote.Text=L("character.missing");characterId=Kid;keep=false;}
+            else{puppet.HorizontalAlignment=HorizontalAlignment.Center;puppet.VerticalAlignment=VerticalAlignment.Bottom;animationStage.Children.Insert(1,puppet);}
+        }
+        classic.IsChecked=characterId==Older;shadow.Fill=puppet==null?Brushes.Black:Ink("Flag");
+        foreach(var one in portraits)one.Item1.Source=Posed(one.Item2,one.Item3);
+        if(keep){try{Directory.CreateDirectory(home);File.WriteAllLines(CharacterPath,new[]{characterId,outfitId}.Concat(WearPlaces.Select(p=>wearing.ContainsKey(p)?wearing[p]:"")).ToArray());}catch(IOException){characterNote.Text=L("ui.cannot_save_preferences");}catch(UnauthorizedAccessException){characterNote.Text=L("ui.cannot_save_preferences");}}
+        FillCharacters();Draw();
+    }
+    ImageSource Posed(ImageSource kid,Mood mood){
+        if(puppet==null)return kid;
+        try{return Make().Still(Acts[ActOf(mood)],200);}catch(Exception){return kid;}
+    }
+    Image Portrait(ImageSource kid,double height,Mood mood,bool stays){
+        var image=Portrait(Posed(kid,mood),height);if(stays)portraits.Add(Tuple.Create(image,kid,mood));return image;
+    }
+    static void Fill(ComboBox box,Dictionary<string,string> all,string chosen){box.Items.Clear();foreach(var one in all){var item=new ComboBoxItem {Content=one.Value,Tag=one.Key};box.Items.Add(item);if(one.Key==chosen)box.SelectedItem=item;}if(box.SelectedItem==null)box.SelectedIndex=0;}
+    static string Picked(ComboBox box){var item=box.SelectedItem as ComboBoxItem;return item==null?"":(string)item.Tag;}
+    void FillCharacters(){
+        fillingCharacters=true;Fill(characterBox,Known(),characterId);Fill(outfitBox,Outfits(),outfitId);int things=0;for(int i=0;i<wearBoxes.Length;i++){string on;wearing.TryGetValue(WearPlaces[i],out on);var choice=Wardrobe(WearPlaces[i]);things+=choice.Count-1;Fill(wearBoxes[i],choice,on??"");}fillingCharacters=false;
+        moving.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;dressing.Visibility=puppet!=null?Visibility.Visible:Visibility.Collapsed;outfitPanel.Visibility=outfitBox.Items.Count>1?Visibility.Visible:Visibility.Collapsed;wearPanel.Visibility=things>0?Visibility.Visible:Visibility.Collapsed;
+    }
+    StackPanel CharacterSettings(){
+        var all=new StackPanel();
+        Action<Panel,string,ComboBox> line=(where,key,box)=>{where.Children.Add(new TextBlock {Text=L(key),Foreground=Ink("Soft"),Margin=new Thickness(4,6,4,2)});System.Windows.Automation.AutomationProperties.SetName(box,L(key));System.Windows.Automation.AutomationProperties.SetAutomationId(box,key);box.Margin=new Thickness(4,0,4,4);box.MaxWidth=360;box.HorizontalAlignment=HorizontalAlignment.Left;box.MinWidth=280;where.Children.Add(box);};
+        line(all,"character.who",characterBox);line(outfitPanel,"character.outfit",outfitBox);line(wearPanel,"character.on_head",wearBoxes[0]);line(wearPanel,"character.on_neck",wearBoxes[1]);line(wearPanel,"character.on_face",wearBoxes[2]);dressing.Children.Add(outfitPanel);dressing.Children.Add(wearPanel);all.Children.Add(dressing);
+        characterBox.SelectionChanged+=delegate {if(fillingCharacters)return;characterId=Picked(characterBox);outfitId="";WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+2200;Draw();};
+        outfitBox.SelectionChanged+=delegate {if(fillingCharacters)return;outfitId=Picked(outfitBox);WearCharacter(true);};
+        for(int i=0;i<wearBoxes.Length;i++){int at=i;wearBoxes[at].SelectionChanged+=delegate {if(fillingCharacters)return;wearing[WearPlaces[at]]=Picked(wearBoxes[at]);WearCharacter(true);};}
+        actBox.Items.Clear();foreach(var one in Acts)if(!one.Key.StartsWith("mood_"))actBox.Items.Add(new ComboBoxItem {Content=L("move."+one.Key),Tag=one.Key});
+        line(moving,"character.act",actBox);actBox.SelectionChanged+=delegate {if(actBox.SelectedItem!=null)Perform(Picked(actBox));};all.Children.Add(moving);
+        var row=new WrapPanel {Margin=new Thickness(4,6,0,0)};Press(row,"character.add",Role.Second,AskCharacterFile);all.Children.Add(row);
+        Say(characterNote);characterNote.Foreground=Ink("Soft");all.Children.Add(characterNote);return all;
+    }
+    void AskCharacterFile(){
+        var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("character.file")+" (*.zip)|*.zip"};if(ask.ShowDialog(this)!=true)return;
+        try{string id=AddCharacter(ask.FileName);characterId=id;outfitId="";WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+2200;if(characterNote.Text.Length==0)characterNote.Text=L("character.added");}
+        catch(CharacterError problem){characterNote.Text=problem.Message;}
+        catch(Exception){characterNote.Text=L("character.bad_file");}
+    }
+    sealed class CharacterError : Exception {public CharacterError(string text):base(text){}}
+    static byte[] Bytes(ZipArchiveEntry entry){using(var from=entry.Open())using(var to=new MemoryStream()){from.CopyTo(to);return to.ToArray();}}
+    /// <summary>Takes only pictures and places from the file, never anything that could run. Everything is checked in a new folder before it takes the place of an older one.</summary>
+    string AddCharacter(string file){
+        string fresh=IoPath.Combine(home,"characters",".new");if(Directory.Exists(fresh))Directory.Delete(fresh,true);
+        try{
+            string id="";
+            using(var zip=ZipFile.OpenRead(file)){
+                if(zip.Entries.Count>400 || zip.Entries.Sum(e=>e.Length)>300L*1024*1024)throw new CharacterError(L("character.too_big"));
+                Func<ZipArchiveEntry,string> path=e=>e.FullName.Replace('\\','/');
+                // Test pictures and grey shapes may lie in the same file, so the folder of the character itself is looked for first.
+                var plan=zip.Entries.Where(e=>path(e).EndsWith("character.json",StringComparison.OrdinalIgnoreCase)).OrderBy(e=>path(e).IndexOf("characters/",StringComparison.OrdinalIgnoreCase)>=0?0:1).FirstOrDefault();
+                if(plan==null)throw new CharacterError(L("character.bad_file"));
+                if(plan!=null){
+                    string root=path(plan).Substring(0,path(plan).Length-"character.json".Length);Directory.CreateDirectory(fresh);
+                    foreach(var e in zip.Entries){
+                        if(!path(e).StartsWith(root,StringComparison.OrdinalIgnoreCase))continue;
+                        var part=Regex.Match(path(e).Substring(root.Length),@"^((?:outfits/[A-Za-z0-9_-]{1,40}|views/(?:side|back|three_quarter)|wear/(?:head|neck|face)|hands|props)/)?([a-z0-9_]{1,30}\.png|character\.json)$",RegexOptions.IgnoreCase);if(!part.Success)continue;
+                        string into=part.Groups[1].Success?IoPath.Combine(fresh,part.Groups[1].Value.TrimEnd('/').Replace('/','\\')):fresh;Directory.CreateDirectory(into);File.WriteAllBytes(IoPath.Combine(into,part.Groups[2].Value.ToLowerInvariant()),Bytes(e));
+                    }
+                    var absent=PartsNeeded.Where(p=>!File.Exists(IoPath.Combine(fresh,p+".png"))).ToArray();if(absent.Length>0)throw new CharacterError(String.Format(L("character.absent"),String.Join(", ",absent)));
+                    var places=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(IoPath.Combine(fresh,"character.json")));
+                    id=Regex.Replace(Convert.ToString(places.ContainsKey("id")?places["id"]:"yak").ToLowerInvariant(),"[^a-z0-9_-]","");if(id.Length==0 || id==Kid || id==Older)id="yak";
+                    CheckParts(fresh);new Puppet(fresh,"",new Dictionary<string,string>(),(kind,name)=>null).Still(Acts["mood_rest"],60);
+                }
+            }
+            if(id.Length>0){string place=IoPath.Combine(home,"characters",id);if(Directory.Exists(place)){string before=place+".before";if(Directory.Exists(before))Directory.Delete(before,true);Directory.Move(place,before);}Directory.Move(fresh,place);string older=place+".before";if(File.Exists(IoPath.Combine(older,"character.json")))File.Move(IoPath.Combine(older,"character.json"),IoPath.Combine(older,"character.before.json"));}
+            return id;
+        }finally{if(Directory.Exists(fresh))Directory.Delete(fresh,true);}
+    }
+    // All parts must have one size and a background that can be seen through, or the character falls apart on the screen.
+    static void CheckParts(string folder){
+        int w=0,h=0;
+        foreach(var name in PartOrder){
+            string file=IoPath.Combine(folder,name+".png");if(!File.Exists(file))continue;var picture=Puppet.Load(file,0);if(w==0){w=picture.PixelWidth;h=picture.PixelHeight;}
+            if(picture.PixelWidth!=w || picture.PixelHeight!=h)throw new CharacterError(String.Format(L("character.other_size"),name));
+            var corner=new byte[4];new FormatConvertedBitmap(picture,PixelFormats.Bgra32,null,0).CopyPixels(new Int32Rect(0,0,1,1),corner,4,0);if(corner[3]>8)throw new CharacterError(String.Format(L("character.not_clear"),name));
+        }
+    }
+
+    // ---- the glowing bubble over Yak ----
+    Action aim=delegate {};
+    // A bubble does not follow by itself when Yak is moved or his window grows.
+    void FollowBubble(){if(bubble.IsOpen)Dispatcher.BeginInvoke(aim,DispatcherPriority.Loaded);}
+    Point stagePoint(double x,double y){return animationStage.PointToScreen(new Point(x,y));}
+    void ShowBubble(string title,string text){
+        var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
+        var top=new TextBlock {Text=title,FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("OnNight")};var low=new TextBlock {Text=text,FontSize=16,Foreground=Ink("OnNight"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=250,MaxHeight=108};AutoDirection(low);words.Children.Add(top);words.Children.Add(low);
+        var sign=new Canvas {Width=46,Height=46,Margin=new Thickness(0,0,13,0),VerticalAlignment=VerticalAlignment.Center};sign.Children.Add(new Ellipse {Width=46,Height=46,Stroke=Ink("Flag"),StrokeThickness=1.8});
+        double[] bars={5,9,16,26,14,20,8,5};for(int i=0;i<bars.Length;i++)sign.Children.Add(new Line {X1=10.5+i*3.6,X2=10.5+i*3.6,Y1=23-bars[i]/2,Y2=23+bars[i]/2,Stroke=Ink("Flag"),StrokeThickness=2,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
+        var row=new DockPanel();DockPanel.SetDock(sign,Dock.Left);row.Children.Add(sign);row.Children.Add(words);
+        var box=new Border {Background=Ink("Night"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(2.2),CornerRadius=new CornerRadius(30),Padding=new Thickness(13,10,24,11),Child=row};
+        var tail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L13,17 26,0"),Fill=Ink("Night"),Stroke=Ink("Flag"),StrokeThickness=2.2,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(60,-2.6,0,0)};
+        var both=new StackPanel {Children={box,tail},Margin=new Thickness(20,20,20,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new DropShadowEffect {Color=((SolidColorBrush)Ink("Flag")).Color,BlurRadius=20,ShadowDepth=0,Opacity=.85}};
+        System.Windows.Automation.AutomationProperties.SetName(both,title+". "+text);both.MouseLeftButtonUp+=delegate {Open();};
+        both.Measure(new Size(420,400));bubble.Placement=System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;bubble.Child=both;
+        // Near the edge of the screen Windows moves the bubble aside. The tail then still points at Yak.
+        // The place is counted from Yak himself and kept inside the screen he stands on. The tail always points at him.
+        aim=delegate {
+            if(!pet.IsVisible || PresentationSource.FromVisual(pet)==null)return;var real=stagePoint(80,0);var units=Units();var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)real.X,(int)real.Y)));var at=units.Transform(real);
+            double wide=both.DesiredSize.Width,left=Math.Max(screen.Left,Math.Min(screen.Right-wide,at.X-wide/2));bubble.HorizontalOffset=left;bubble.VerticalOffset=Math.Max(screen.Top,at.Y-both.DesiredSize.Height+2);tail.Margin=new Thickness(Math.Max(28,Math.Min(wide-94,at.X-left-33)),-2.6,0,0);
+        };aim();
+        bubble.IsOpen=true;dismiss.Stop();dismiss.Start();
+    }
+    void Greet(){
+        if(card.IsVisible || bubble.IsOpen || child!=null || speech!=null || openingMic || held || !IsVisible)return;
+        greetUntil=motionTime.ElapsedMilliseconds+2400;if(mood==Mood.Rest)elapsed.Restart();ShowBubble(L("app.name"),L("bubble.ask"));Draw();
+    }
+}

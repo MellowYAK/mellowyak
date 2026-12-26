@@ -52,17 +52,15 @@ sealed partial class Yak {
             int x,y,z;
             if(a.Length==5 && Int32.TryParse(a[1],out x) && Int32.TryParse(a[2],out y) && Int32.TryParse(a[3],out z)){
                 monitorName=a[0];marginX=Math.Max(0,x);marginY=Math.Max(0,y);
-                sizeControl.Value=Math.Max(70,Math.Min(160,z));classic.IsChecked=a[4]=="True";
+                sizeControl.Value=Math.Max(70,Math.Min(160,z));classic.IsChecked=a[4]=="True";if(a[4]=="True")characterId=Older;
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
         zoom.ScaleX=zoom.ScaleY=sizeControl.Value/100;
-        settings.Children.Add(classic);
         settings.Children.Add(new TextBlock {Text=L("pet.size")});
         settings.Children.Add(sizeControl);
         Add(settings,L("pet.reset"),delegate {
             monitorName="";marginX=12;marginY=4;sizeControl.Value=100;Anchor();SaveLayout();
         });
-        classic.Click+=delegate {Draw();SaveLayout();};
         sizeControl.ValueChanged+=delegate {
             zoom.ScaleX=zoom.ScaleY=sizeControl.Value/100;Anchor();SaveLayout();
         };

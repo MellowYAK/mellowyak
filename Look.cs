@@ -154,7 +154,7 @@ sealed partial class Yak {
     void RefreshWriting(){
         if(plus==null)return;
         bool written=input.Text.Trim().Length>0,asks=mood==Mood.Ask && reviewToken==null && child!=null;
-        plus.IsEnabled=send.IsEnabled;Dress(mic,Role.Primary);Dress(send,Role.Primary);
+        plus.IsEnabled=send.IsEnabled;foreach(var one in new[]{mic,send}){Dress(one,Role.Primary);one.Background=Ink("Flag");one.Style=Lettering("OnFlag");}
         foreach(var one in new[]{mic,send}){one.MinHeight=48;one.Padding=new Thickness(16,8,18,8);one.Margin=new Thickness(0);one.VerticalAlignment=VerticalAlignment.Bottom;}
         plus.Height=48;plus.VerticalAlignment=VerticalAlignment.Bottom;
         mic.Visibility=written?Visibility.Collapsed:Visibility.Visible;send.Visibility=written?Visibility.Visible:Visibility.Collapsed;
@@ -207,7 +207,7 @@ sealed partial class Yak {
         pendingText.Visibility=Visibility.Collapsed;
         live=new StackPanel();liveTitle=Words(L("live.preparing"),22,InkMain,true);Say(liveTitle);liveWhere=Words("",16,InkSoft);liveWhere.Visibility=Visibility.Collapsed;
         var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};words.Children.Add(liveTitle);words.Children.Add(liveWhere);
-        var head=new DockPanel {Margin=new Thickness(0,0,0,12)};var yak=Portrait(settingsYaks[5],112);yak.Margin=new Thickness(-10,0,12,0);DockPanel.SetDock(yak,Dock.Left);head.Children.Add(yak);head.Children.Add(words);
+        var head=new DockPanel {Margin=new Thickness(0,0,0,12)};var yak=Portrait(settingsYaks[5],112,Mood.Ask,false);yak.Margin=new Thickness(-10,0,12,0);DockPanel.SetDock(yak,Dock.Left);head.Children.Add(yak);head.Children.Add(words);
         liveBar=new ProgressBar {IsIndeterminate=quiet.IsChecked!=true,Height=4,BorderThickness=new Thickness(0),Background=Ink(TealPale),Foreground=Ink(Teal),Margin=new Thickness(0,0,0,12)};
         liveSteps=new StackPanel();liveCard=new Border {Child=liveSteps,Background=Ink("Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(18,10,18,10),Margin=new Thickness(0,0,0,10),Visibility=Visibility.Collapsed};
         liveSub=Words("",14,InkSoft);
@@ -303,7 +303,7 @@ sealed partial class Yak {
         }else{
             AnswerSize(line,text);
             if(stack!=null && mood==Mood.Happy && line.FontSize>20 && text!=L("chat.interrupted")){
-                stack.Children.Remove(line);var both=new DockPanel();var yak=Portrait(calmYak,104);yak.Margin=new Thickness(0,0,16,0);DockPanel.SetDock(yak,Dock.Left);both.Children.Add(yak);line.VerticalAlignment=VerticalAlignment.Center;both.Children.Add(line);stack.Children.Insert(0,both);
+                stack.Children.Remove(line);var both=new DockPanel();var yak=Portrait(calmYak,104,Mood.Rest,false);yak.Margin=new Thickness(0,0,16,0);DockPanel.SetDock(yak,Dock.Left);both.Children.Add(yak);line.VerticalAlignment=VerticalAlignment.Center;both.Children.Add(line);stack.Children.Insert(0,both);
             }
         }
         if(stack!=null)Afterwards(stack,line);
@@ -507,7 +507,7 @@ sealed partial class Yak {
     readonly DispatcherTimer listenClock=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(500)};
     DateTime listenStart;bool finishSpeaking;
     void BuildListening(){
-        listening.Children.Add(Portrait(listenYak,170));
+        listening.Children.Add(Portrait(listenYak,170,Mood.Listen,true));
         var title=Words(L("ui.listening"),26,InkMain,true);title.HorizontalAlignment=HorizontalAlignment.Center;title.Margin=new Thickness(0,10,0,0);Say(title);listening.Children.Add(title);
         var hint=Words(L("listen.hint"),15,InkSoft);hint.Margin=new Thickness(0,4,0,18);hint.TextAlignment=TextAlignment.Center;listening.Children.Add(hint);
         var inside=new StackPanel();inside.Children.Add(heardLevel);heardTime.Margin=new Thickness(0,14,0,0);heardTime.HorizontalAlignment=HorizontalAlignment.Center;inside.Children.Add(heardTime);

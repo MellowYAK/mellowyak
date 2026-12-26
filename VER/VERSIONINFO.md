@@ -3767,4 +3767,15 @@ Files: Look.cs, Companion.cs, Chat.cs, Interaction.cs, StudioTheme.xaml, worker.
 - Clearer words for an unconfirmed result.
 Checked in a trial copy with a small local model: opening, menu, a multi-step task, question and refusal, stop, listening, finish, settings.
 Next action: the owner looks at the new chat; then the same design for the settings.
+Physical verification on alpha.434: see the results under Alpha.435.
+
+## Alpha.435 Yak Pink and characters with bones
+
+Yak Pink #FF0080 is the flag colour: the talk button, the bubble over Yak and the marks. Menus use a calmer colour that goes with it. It is the first theme and every colour can still be changed.
+A glowing bubble over Yak greets, shows previews of answers and stays inside the screen.
+A character is now a folder with parts, joints and places. New characters need no code and can be added from a ZIP file under Settings, Yak on the screen. The file is checked first and an incomplete one is refused with the reason.
+Characters have bones: shoulders, elbows, hips and knees. Movements stand in actions.json and are told in places, such as a hand to the mouth, so every character can do them.
+Characters can change clothes and wear things on the head, around the neck and on the face, and can hold things.
+While waiting, a character breathes, blinks, looks around and makes small movements by itself.
+The present character stays the usual one and is called Yak Kid.
 Physical verification pending.

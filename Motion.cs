@@ -163,14 +163,14 @@ sealed partial class Yak {
         stage.LayoutTransform=zoom;
         var accents=new Canvas {IsHitTestVisible=false};
         for(int i=0;i<3;i++){
-            beats[i]=new Ellipse {Width=8,Height=8,Fill=amber,Stroke=shell,StrokeThickness=1.5};
+            beats[i]=new Ellipse {Width=8,Height=8,Fill=Ink("Flag")};
             accents.Children.Add(beats[i]);
         }
         for(int i=0;i<listeningWaves.Length;i++){
             double x=25-i*6,span=8+i*4;
             var geometry=new PathGeometry();var figure=new PathFigure {StartPoint=new Point(x,73-span),IsClosed=false};
             figure.Segments.Add(new QuadraticBezierSegment(new Point(x-5-i*2,73),new Point(x,73+span),true));geometry.Figures.Add(figure);
-            listeningWaves[i]=new System.Windows.Shapes.Path {Data=geometry,Stroke=Ink("#32A8C5"),StrokeThickness=2.5,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Visibility=Visibility.Collapsed};
+            listeningWaves[i]=new System.Windows.Shapes.Path {Data=geometry,Stroke=Ink("Flag"),StrokeThickness=2.5,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,Visibility=Visibility.Collapsed};
             accents.Children.Add(listeningWaves[i]);
         }
         stage.Children.Add(accents);
@@ -311,6 +311,8 @@ sealed partial class Yak {
         double energy=idleEnergy.Value/50.0;
         breath.ScaleY=1+.018*energy*wave;breath.ScaleX=1-.006*energy*wave;
         shadow.Opacity=working?0:.19-.008*rise;
+        if(puppet!=null){foreach(var one in new UIElement[]{pet,petFace,petEyes,petMouth,wowMouth})one.Opacity=0;gazeEyes.Visibility=desk.Visibility=Visibility.Collapsed;shadow.Opacity=.3;MovePuppet(now,shownMood,asleep,wondering,gazeEnabled,syllable,closure,energy,reduced);}
+        else pet.Opacity=1;
         for(int i=0;i<beats.Length;i++){
             bool show=!reduced && (mood==Mood.Think || speakingNow || asleep);
             beats[i].Visibility=show?Visibility.Visible:Visibility.Collapsed;

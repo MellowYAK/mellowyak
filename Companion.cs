@@ -238,7 +238,7 @@ sealed partial class Yak : Window {
     readonly TextBlock inputHint=new TextBlock {Text=L("compose.empty"),TextWrapping=TextWrapping.Wrap,FontSize=16,Foreground=Ink(InkSoft),Margin=new Thickness(9,0,6,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
     // What an empty conversation shows: what Yak is for, and examples that need one press.
     void BuildWelcome(){
-        welcome.Children.Add(Portrait(settingsYaks[0],186));
+        welcome.Children.Add(Portrait(settingsYaks[0],186,Mood.Happy,true));
         var title=Words(L("welcome.title"),26,InkMain,true);title.TextAlignment=TextAlignment.Center;title.Margin=new Thickness(0,0,0,18);welcome.Children.Add(title);
         foreach(var key in new[]{"welcome.try_open","welcome.try_screen","welcome.try_web"}){
             string words=L(key);
@@ -436,7 +436,7 @@ sealed partial class Yak : Window {
             else if(button!=null && (Object.Equals(button.Content,L("setup.open")) || Object.Equals(button.Content,L("clicks.title"))))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("speech.setup")))voiceGroup.Children.Add(item);
             else if(item==tone || item==preview)personalityGroup.Children.Add(item);
-            else if(item==locale || item==classic || item==sizeControl || item==autoRest || item==quiet || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
+            else if(item==locale || item==sizeControl || item==autoRest || item==quiet || (label!=null && (label.Text==L("locale.label") || label.Text==L("pet.size"))) || (button!=null && Object.Equals(button.Content,L("pet.reset"))))displayGroup.Children.Add(item);
             else if(button!=null && Object.Equals(button.Content,L("settings.save"))){button.HorizontalAlignment=HorizontalAlignment.Left;Dress(button,Role.Primary);button.MinWidth=110;button.Margin=new Thickness(232,12,0,12);settings.Children.Add(item);}
             else extraGroup.Children.Add(item);
         }
@@ -453,7 +453,7 @@ sealed partial class Yak : Window {
         foreach(var one in new[]{smaller,larger}){one.FontSize=15;one.Padding=new Thickness(22,10,22,10);one.Margin=new Thickness(4,2,8,4);}
         Bundle(displayGroup,"pet.size",sizes,sizeControl,Find(displayGroup,"pet.reset"));displayGroup.Children.Remove(Find(displayGroup,"pet.size"));
         var paint=Row();Add(paint,L("colors.open"),ShowColors);Bundle(displayGroup,"colors.title",Note("colors.short"),paint);
-        Bundle(displayGroup,"group.calm",quiet,autoRest,classic);
+        Bundle(displayGroup,"group.calm",quiet,autoRest);
         var working=Bundle(accessGroup,"interaction.mode",browserMode,desktopInput);
         var asking=Bundle(accessGroup,"group.ask",askEach,askRisky,askNever,developerPersist,developerWarning);neverLocked.Add(working);neverLocked.Add(asking);
         Bundle(accessGroup,"group.net",askCloud,Find(accessGroup,"cloud.notice"),visualExternal,Find(extraGroup,"intent.search_mode"));
@@ -466,6 +466,7 @@ sealed partial class Yak : Window {
         var deleting=Bundle(memoryGroup,"group.delete",Note("group.delete_help"),Find(extraGroup,"memory.delete"));
         var deleteRow=deleting.Children[deleting.Children.Count-1] as StackPanel;if(deleteRow!=null)foreach(var one in deleteRow.Children)if(one is Button){((Button)one).Background=Ink("Danger");((Button)one).Padding=new Thickness(14,8,14,8);}
         accessGroup.Children.Remove(autoApproveActions);accessGroup.Children.Remove(developerMode);
+        Bundle(personalityGroup,"character.title",Note("character.help"),CharacterSettings());
         Bundle(personalityGroup,"group.tone",tone,preview);
         Bundle(personalityGroup,"group.mouse",followCursor,turnHead,curiousFace,wakeOnClick);
         Bundle(extraGroup,"group.how",Note("group.how_help"));
@@ -796,7 +797,7 @@ sealed partial class Yak : Window {
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
         pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); 
         pet.ToolTip=L("desktop.tip");
-        LayoutControls();
+        LayoutControls();ReadCharacter();LocationChanged+=delegate {FollowBubble();};SizeChanged+=delegate {FollowBubble();};Loaded+=delegate {WearCharacter(false);Dispatcher.BeginInvoke(new Action(Greet),System.Windows.Threading.DispatcherPriority.ApplicationIdle);};pet.MouseEnter+=delegate {Greet();};
         
         Desktop(root); Interaction(); Extras(); PersonalitySettings(); SetupEntry(); ComposeCard();
         SizeChanged+=delegate { Anchor(); };
