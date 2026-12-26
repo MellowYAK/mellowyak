@@ -2810,4 +2810,12 @@ The automatic search tries guessers, how far they guess, the order of the cards 
 By hand a person can choose who guesses, on which card and how far.
 A model file from the disk can be added without Ollama. Large models are read straight from the disk and are ready in a quarter of the time.
 The search joins what was quickest in reading, in writing and with pictures, even when the layouts they came from were slower as a whole.
+Physical verification on alpha.444: see the results under Alpha.445.
+
+## Alpha.445 Settings by hand keep the order of the cards
+
+A model that was added from a file shows its measured configurations and the one in use, like every other model.
+The settings by hand show the shares of the graphics cards in the order that is written under them. The best layout could name its cards in another order, and saving would then have turned the shares round.
+A person can choose the card for the last layers and the card for pictures.
+When two configurations need the same time for a step, the one that writes clearly quicker wins.
 Physical verification pending.

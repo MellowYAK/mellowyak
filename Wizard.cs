@@ -323,14 +323,17 @@ sealed partial class Calibration {
         Top(L("page.manual"),L("page.manual_help"));TabRow("manual.cpu","manual.cards");if(NeedsLocal())return;
         if(draft==null){
             draft=new Dictionary<string,string>();var start=Part(Way(Own),"layout");foreach(var k in NumbersCpu.Concat(NumbersCards))draft[k]=Value(start,k);foreach(var p in Picks)draft[p[0]]=p.Contains(Value(start,p[0]))?Value(start,p[0]):"";foreach(var k in new[]{"talk","lock"})draft[k]=Value(start,k)==""?"":"1";
-            draft["shares"]=Joined("/",Texts(start,"split").ToArray());if(draft["layers"]=="999")draft["layers"]="";draft["temperature"]=Value(Part(Own,"settings"),"temperature");draft["draft"]=Value(start,"draft");
+            // The shares are always shown in the order of the cards of this computer, whatever order the layout has.
+            var order=Texts(start,"cards").ToList();var parts=Texts(start,"split").ToList();draft["shares"]=parts.Count<2 || parts.Count!=order.Count?"":String.Join("/",Rows(pc,"cards").Select(c=>order.IndexOf(Value(c,"id"))).Select(i=>i<0?"0":parts[i]));
+            draft["last"]=parts.Count>1 && order.Count>0?order.Last():"";draft["eyes"]=Value(start,"eyes");
+            if(draft["layers"]=="999")draft["layers"]="";draft["temperature"]=Value(Part(Own,"settings"),"temperature");draft["draft"]=Value(start,"draft");
         }
         bool first=page=="manual.cpu";var fields=new Fields {Margin=new Thickness(0,0,0,12)};
         foreach(var one in first?NumbersCpu:NumbersCards){string k=one;var box=Edit(draft[k],false,L("say.automatic"));AutomationProperties.SetAutomationId(box,"Manual_"+k);AutomationProperties.SetHelpText(box,L("say.auto_blank"));box.TextChanged+=delegate {draft[k]=box.Text;};fields.Children.Add(Labelled(L("manual."+k),box));}
         foreach(var one in Picks.Where(p=>first==(p[0]=="guess" || p[0]=="prio"))){
             var p=one;var entries=new[]{new KeyValuePair<string,string>("",L("say.automatic"))}.Concat(p.Skip(1).Select(v=>new KeyValuePair<string,string>(v,p[0]=="guess"?v:L("layout."+p[0]+"_"+v))));fields.Children.Add(Labelled(L("manual."+p[0]),Pick(entries,draft[p[0]],delegate(string v){draft[p[0]]=v;})));
         }
-        if(!first)fields.Children.Add(Labelled(L("manual.draft"),Pick(new[]{new KeyValuePair<string,string>("",L("say.automatic"))}.Concat(Rows(pc,"cards").Select(c=>new KeyValuePair<string,string>(Value(c,"id"),PlainCard(Value(c,"name"))))),draft["draft"],delegate(string v){draft["draft"]=v;})));
+        if(!first)foreach(var one in new[]{"draft","last","eyes"}){string k=one;fields.Children.Add(Labelled(L("manual."+k),Pick(new[]{new KeyValuePair<string,string>("",L("say.automatic"))}.Concat(Rows(pc,"cards").Select(c=>new KeyValuePair<string,string>(Value(c,"id"),PlainCard(Value(c,"name"))))),draft[k],delegate(string v){draft[k]=v;})));}
         Put(fields);if(!first){foreach(var one in new[]{"talk","lock"}){string k=one;Put(Mark(L("manual."+k),draft[k]=="1",delegate(bool on){draft[k]=on?"1":"";}));}Put(T(L("say.card_order")+" "+String.Join(", ",Rows(pc,"cards").Select(c=>PlainCard(Value(c,"name")))),15,"Soft"));}
         Left(B(L("btn.cancel"),delegate {draft=null;Back("engines");}));Right(B(L("layout.hand_go"),MeasureDraft,"Primary"));
     }

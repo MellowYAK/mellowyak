@@ -2905,8 +2905,10 @@ configs.guess_card|{0} guesses ahead on {1}|{0} угадывает вперёд 
 layout.cache|room on the cards for visiting experts, MB|место на картах для экспертов из памяти, МБ
 layout.ahead|words guessed ahead|слов угадывается вперёд
 manual.cache|Room on the cards for experts from RAM, MB|Место на картах для экспертов из памяти, МБ
-manual.ahead|Words guessed ahead|Сколько слов угадывать вперёд
-manual.guesser|Who guesses ahead|Кто угадывает вперёд
+manual.ahead|Tokens guessed ahead|Сколько слов угадывать вперёд
+manual.guesser|Guesser|Кто угадывает вперёд
 manual.draft|Card of the guesser|Карта для угадывания
 layout.guesser_built|The model itself|Сама модель
 layout.guesser_beside|A small model made for it|Маленькая модель, сделанная для неё
+manual.last|Card for the last layers|Карта для последних слоёв
+manual.eyes|Card for pictures|Карта для снимков

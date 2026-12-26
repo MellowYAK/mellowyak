@@ -41,15 +41,18 @@ def fit(size_gb,pc):
     if room and size_gb*1.1+1.2<=room:return "card"
     if size_gb*1.1+1.2<=room+pc["ram_gb"]*.6:return "shared" if room else "memory"
     return "too_big"
+def known_of(name):
+    """What was stored and measured for a model, the same for every model wherever it came from."""
+    return dict(settings=stored(name),layout=engine.profiles(name),tries=engine.tries(name),shared=engine.read(tuner.SHARED).get(name,[]),sight=engine.read(SEEN).get(name))
 def installed():
     pc=hardware();out=[]
     for m in ask("/api/tags").get("models",[]):
         size=round(m.get("size",0)/2**30,1);kinds=m.get("capabilities") or []
-        out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),settings=stored(m["name"]),layout=engine.profiles(m["name"]),tries=engine.tries(m["name"]),shared=engine.read(tuner.SHARED).get(m["name"],[]),sight=engine.read(SEEN).get(m["name"])))
+        out.append(dict(name=m["name"],gb=size,parameters=(m.get("details") or {}).get("parameter_size",""),pack=(m.get("details") or {}).get("quantization_level",""),sees="vision" in kinds,tools="tools" in kinds,context=(m.get("details") or {}).get("context_length") or 0,fit=fit(size,pc),**known_of(m["name"])))
     for name in engine.read(engine.OWN):
         about=engine.own_facts(name)
         if about:
-            pack=re.search(r"(?i)(?:ud-)?(?:i?q\d\w*|bf16|f16)$",name);out.append(dict(name=name,gb=round((about["mb"]+about["table_mb"]+about["eyes_mb"]+about["draft_mb"])/1024,1),parameters="",pack=pack[0].upper() if pack else "",sees=about["sees"],tools=True,context=about["context"],fit=fit((about["mb"]+about["eyes_mb"])/1024,pc),own=True))
+            pack=re.search(r"(?i)(?:ud-)?(?:i?q\d\w*|bf16|f16)$",name);out.append(dict(name=name,gb=round((about["mb"]+about["table_mb"]+about["eyes_mb"]+about["draft_mb"])/1024,1),parameters="",pack=pack[0].upper() if pack else "",sees=about["sees"],tools=True,context=about["context"],fit=fit((about["mb"]+about["eyes_mb"])/1024,pc),own=True,**known_of(name)))
     return pc,sorted(out,key=lambda m:({"card":0,"shared":1,"memory":1,"too_big":2}[m["fit"]],not m["sees"],-m["gb"]))
 
 # ---- settings, in the place where Yak reads them ----
@@ -534,11 +537,15 @@ def own_layout(model,values):
             if key in typed:
                 wrong=key;layout[key]=int(typed[key])
                 if not low<=layout[key]<=high:raise ValueError
-        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES),("guesser",("built","beside")),("draft",[c["id"] for c in found[2]])):
+        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES),("guesser",("built","beside")),("draft",[c["id"] for c in found[2]]),("eyes",[c["id"] for c in found[2]]),("last",[c["id"] for c in found[2]])):
             if key in typed:
                 wrong=key
                 if typed[key] not in known:raise ValueError
                 layout[key]=typed[key]
+        last=layout.pop("last","")
+        if last in layout["cards"] and len(layout["cards"])>1:
+            # The last layers, and the guesser inside the model, lie on the card that is named last.
+            pairs=sorted(zip(layout["cards"],layout["split"]),key=lambda one:one[0]==last);layout["cards"]=[c for c,_ in pairs];layout["split"]=[s for _,s in pairs]
         if layout.get("guesser"):
             wrong="guesser"
             if not about.get("built" if layout["guesser"]=="built" else "draft"):raise ValueError
