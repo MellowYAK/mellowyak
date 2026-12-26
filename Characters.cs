@@ -278,6 +278,9 @@ sealed partial class Yak {
             if(wish.TryGetValue("clothes",out value)){outfitId=IoPath.GetFileName(value);dress=true;}
             foreach(var place in WearPlaces)if(wish.TryGetValue(place,out value)){wearing[place]=IoPath.GetFileName(value);dress=true;}
             if(dress)WearCharacter(true);
+            // The worker looks at this picture to see whether a new thing sits well.
+            if(wish.ContainsKey("picture") && puppet!=null){var shot=new PngBitmapEncoder();shot.Frames.Add(BitmapFrame.Create(Make().Still(Acts["mood_rest"],720)));using(var file=File.Create(IoPath.Combine(home,"character-view.png")))shot.Save(file);}
+            if(wish.TryGetValue("made",out value)){madeThing=value;if(ItemOfChat().Length>0)KeepItemChat(value,conversation);ShowItemBar();}
             bool done=characterNote.Text.Length==0;if(wish.TryGetValue("move",out value))done=Perform(value) && done;else if(dress)greetUntil=motionTime.ElapsedMilliseconds+2200;
             Draw();if(done)File.WriteAllText(IoPath.Combine(home,"character-done.txt"),mark);
         }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
@@ -334,23 +337,93 @@ sealed partial class Yak {
     /// <summary>The thing alone, without the empty space around it. Kept, because the same pictures are shown again after every change.</summary>
     static ImageSource Thumb(string file){
         string key=file+"|"+File.GetLastWriteTimeUtc(file).Ticks;ImageSource known;if(thumbs.TryGetValue(key,out known))return known;
-        var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=500;image.UriSource=new Uri(file);image.EndInit();
+        var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.CreateOptions=BitmapCreateOptions.IgnoreImageCache;image.DecodePixelWidth=500;image.UriSource=new Uri(file);image.EndInit();
         var flat=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);int w=flat.PixelWidth,h=flat.PixelHeight,left=w,top=h,right=-1,bottom=-1;var dots=new byte[w*h*4];flat.CopyPixels(dots,w*4,0);
         for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(dots[(y*w+x)*4+3]>25){if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;}
         BitmapSource cut=right<left?(BitmapSource)flat:new CroppedBitmap(flat,new Int32Rect(left,top,right-left+1,bottom-top+1));cut.Freeze();return thumbs[key]=cut;
     }
     bool DrawnByYak(string part,string id){string own=IoPath.Combine(home,"wardrobe",characterId,part,id);return id.Length>0 && (File.Exists(own+".png") || Directory.Exists(own));}
-    void ShowCloset(){
-        closet.Children.Clear();if(puppet==null || !closet.IsVisible)return;
-        Shelf("character.outfit",Outfits(),outfitId,"outfits",id=>{
+    ImageSource OutfitPicture(string id){
             string at=id.Length==0?"":Closets().Select(c=>IoPath.Combine(c,"outfits",id)).FirstOrDefault(Directory.Exists)??"",key="outfit|"+characterId+"|"+at+(at.Length==0?"":"|"+Directory.GetLastWriteTimeUtc(at).Ticks);
             ImageSource known;if(!thumbs.TryGetValue(key,out known)){var still=new Puppet(FolderOf(characterId),at,new Dictionary<string,string>(),Thing).Still(Acts["mood_rest"],180);still.Freeze();thumbs[key]=known=still;}return known;
-        },id=>{outfitId=id;});
+    }
+    void ShowCloset(){
+        closet.Children.Clear();if(puppet==null || !closet.IsVisible)return;
+        Shelf("character.outfit",Outfits(),outfitId,"outfits",OutfitPicture,id=>{outfitId=id;});
         var names=new[]{"character.on_head","character.on_neck","character.on_face","character.in_hand"};
         for(int i=0;i<WearPlaces.Length;i++){
             string place=WearPlaces[i],on;wearing.TryGetValue(place,out on);var all=Wardrobe(place);if(all.Count<2)continue;
             Shelf(names[i],all,on??"","wear\\"+place,id=>id.Length==0?null:Thumb(Closets().Select(c=>IoPath.Combine(c,"wear",place,id+".png")).Last(File.Exists)),id=>{wearing[place]=id;});
         }
+    }
+    // ---- every thing can have a chat of its own, in which the person says what to change ----
+    string madeThing="";Dictionary<string,string> itemChats;readonly Border itemBar=new Border {Visibility=Visibility.Collapsed,CornerRadius=new CornerRadius(16),Padding=new Thickness(10,6,10,6),Margin=new Thickness(0,6,0,0)};
+    string ItemChatsFile {get{return IoPath.Combine(home,"wardrobe","chats.json");}}
+    /// <summary>From a thing, written as character, place and name, to its conversation.</summary>
+    Dictionary<string,string> ItemChats(){
+        if(itemChats==null){try{itemChats=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(File.ReadAllText(ItemChatsFile));}catch(Exception){}if(itemChats==null)itemChats=new Dictionary<string,string>();}
+        return itemChats;
+    }
+    void KeepItemChat(string item,string chat){
+        var all=ItemChats();foreach(var old in all.Where(p=>p.Value==chat).Select(p=>p.Key).ToArray())all.Remove(old);all[characterId+"|"+item]=chat;
+        try{Directory.CreateDirectory(IoPath.GetDirectoryName(ItemChatsFile));File.WriteAllText(ItemChatsFile,new JavaScriptSerializer().Serialize(all));}catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    /// <summary>The thing that the open conversation is about, as place|name, or nothing.</summary>
+    string ItemOfChat(){foreach(var one in ItemChats())if(one.Value==conversation && one.Key.StartsWith(characterId+"|"))return one.Key.Substring(characterId.Length+1);return "";}
+    string NameOfItem(string item){string id=item.Substring(item.IndexOf('|')+1),known;return labels.TryGetValue("wear."+id,out known)?known:Plain(id);}
+    ImageSource PictureOfItem(string item){
+        string place=item.Split('|')[0],id=item.Substring(place.Length+1);
+        try{return place=="clothes"?OutfitPicture(id):Thumb(Closets().Select(c=>IoPath.Combine(c,"wear",place,id+".png")).Last(File.Exists));}catch(Exception){return null;}
+    }
+    void ShowItemBar(){
+        string item=ItemOfChat();itemBar.Visibility=item.Length>0?Visibility.Visible:Visibility.Collapsed;itemBar.Child=null;if(item.Length==0)return;
+        itemBar.Background=Ink("Page");var inside=new DockPanel();var seen=PictureOfItem(item);if(seen!=null){var show=Portrait(seen,40);show.MaxWidth=56;show.Margin=new Thickness(4,0,12,0);DockPanel.SetDock(show,Dock.Left);inside.Children.Add(show);}
+        var words=Words(String.Format(L("item.about"),NameOfItem(item)),15,InkMain,true);words.VerticalAlignment=VerticalAlignment.Center;inside.Children.Add(words);itemBar.Child=inside;
+    }
+    async System.Threading.Tasks.Task<HistoryConversation> ReadChat(string id){
+        showingSetup=true;try{var all=new JavaScriptSerializer {MaxJsonLength=int.MaxValue}.Deserialize<HistoryConversation[]>(await SetupJob(PythonPath(),new {strings=labels,mode="chatHistory"},new TextBlock()));return (all??new HistoryConversation[0]).FirstOrDefault(c=>c.id==id);}
+        finally{showingSetup=false;CancelSetupJob();}
+    }
+    /// <summary>Puts the thing on, so that both see it, and opens its own chat: the one from last time, or a new one.</summary>
+    async void EditItem(string item){
+        if(child!=null || speech!=null || openingMic || showingSetup)return;
+        string place=item.Split('|')[0],id=item.Substring(place.Length+1),chat;if(place=="clothes")outfitId=id;else wearing[place]=id;WearCharacter(true);
+        if(settingsWindow!=null)settingsWindow.Close();
+        if(ItemChats().TryGetValue(characterId+"|"+item,out chat)){
+            HistoryConversation old=null;
+            try{old=await ReadChat(chat);}catch(Exception){}
+            if(old!=null && child==null){ResumeChat(old);ShowItemBar();return;}
+        }
+        NewChat();KeepItemChat(item,conversation);ShowItemBar();input.Focus();
+    }
+    /// <summary>After a drawing: did it come out well? If not, the person says what is wrong, also with a picture, and Yak makes it better.</summary>
+    void AskAboutDrawing(StackPanel stack,string made,Action<bool> remember){
+        var row=new WrapPanel {Margin=new Thickness(0,10,0,0)};stack.Children.Add(row);
+        Action<string> say=delegate(string key){var note=Words(L(key),15,InkMain,true);note.VerticalAlignment=VerticalAlignment.Center;note.Margin=new Thickness(0,0,12,8);System.Windows.Automation.AutomationProperties.SetLiveSetting(note,System.Windows.Automation.AutomationLiveSetting.Polite);row.Children.Add(note);};
+        say("draw.question");
+        var yes=Press(row,"rate.worked",Role.Soft,delegate {row.Children.Clear();say("draw.thanks");remember(true);});((TextBlock)yes.Content).Text=L("rate.yes");yes.MinWidth=72;
+        var no=Press(row,"rate.failed",Role.Soft,delegate {
+            row.Children.Clear();var form=new StackPanel {MaxWidth=400};row.Children.Add(form);form.Children.Add(Words(L("draw.what"),15,InkMain,true));
+            var words=new TextBox {AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=64,MaxHeight=140,MaxLength=600,FontSize=15,Padding=new Thickness(8),Margin=new Thickness(0,8,0,8),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            System.Windows.Automation.AutomationProperties.SetName(words,L("draw.what"));form.Children.Add(words);
+            string shot="";var told=Words(L("draw.private"),13,InkSoft);told.Margin=new Thickness(0,2,0,0);var buttons=new WrapPanel();form.Children.Add(buttons);form.Children.Add(told);
+            Press(buttons,"draw.again",Role.Primary,delegate {
+                if(child!=null || !send.IsEnabled){status.Text=L("task.wait");return;}
+                string wish=words.Text.Trim();if(wish.Length==0)wish=L("draw.look_only");
+                yakPhoto=shot;row.Children.Clear();input.Text=String.Format(L("draw.request"),NameOfItem(made),L("place."+made.Split('|')[0]),wish);Execute("chat");
+            });
+            Press(buttons,"rate.paste",Role.Second,delegate {try{shot=Clipboard.ContainsImage()?Small(Clipboard.GetImage()):"";}catch(Exception){shot="";}told.Text=shot.Length>0?String.Format(L("rate.picture_count"),1):L("rate.no_picture");});
+            Press(buttons,"rate.picture",Role.Second,delegate {
+                var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("rate.pictures")+"|*.png;*.jpg;*.jpeg"};if(pick.ShowDialog(this)!=true)return;
+                try{shot=Small(Puppet.Load(pick.FileName,0));}catch(Exception){shot="";}told.Text=shot.Length>0?String.Format(L("rate.picture_count"),1):L("rate.no_picture");
+            });
+            words.Focus();form.BringIntoView();
+        });((TextBlock)no.Content).Text=L("rate.no");no.MinWidth=72;
+    }
+    string yakPhoto="";string TakeYakPhoto(){string one=yakPhoto;yakPhoto="";return one;}
+    static string Small(BitmapSource picture){
+        double scale=Math.Min(1,1200.0/Math.Max(picture.PixelWidth,picture.PixelHeight));var jpg=new JpegBitmapEncoder {QualityLevel=82};jpg.Frames.Add(BitmapFrame.Create(new TransformedBitmap(picture,new ScaleTransform(scale,scale))));
+        using(var to=new MemoryStream()){jpg.Save(to);return Convert.ToBase64String(to.ToArray());}
     }
     void Shelf(string title,Dictionary<string,string> things,string worn,string part,Func<string,ImageSource> picture,Action<string> wear){
         var name=new TextBlock {Text=L(title),FontWeight=FontWeights.SemiBold,Margin=new Thickness(4,12,4,6)};closet.Children.Add(name);
@@ -366,8 +439,11 @@ sealed partial class Yak {
             var tile=Dress(new ShownButton {Content=inside,Width=124,MinHeight=150,Margin=new Thickness(4,0,6,10)},Role.Soft);tile.Padding=new Thickness(8,10,8,8);tile.VerticalContentAlignment=VerticalAlignment.Top;
             tile.Background=Ink(on?"Chosen":"Page");tile.BorderBrush=Ink(on?"Accent":"Line");tile.BorderThickness=new Thickness(on?2:1);tile.ToolTip=one.Value;
             System.Windows.Automation.AutomationProperties.SetName(tile,L(title)+": "+one.Value+(state.Length>0?", "+state:""));System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"closet."+part+"."+id);
-            tile.Click+=delegate {wear(id);WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+1800;var again=closet.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>()).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="closet."+part+"."+id);if(again!=null)again.Focus();};
-            row.Children.Add(tile);
+            tile.Click+=delegate {wear(id);WearCharacter(true);greetUntil=motionTime.ElapsedMilliseconds+1800;var again=closet.Children.OfType<WrapPanel>().SelectMany(p=>p.Children.OfType<Button>().Concat(p.Children.OfType<StackPanel>().SelectMany(s=>s.Children.OfType<Button>()))).FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="closet."+part+"."+id);if(again!=null)again.Focus();};
+            if(id.Length==0){tile.VerticalAlignment=VerticalAlignment.Top;row.Children.Add(tile);continue;}
+            var both=new StackPanel {Margin=new Thickness(4,0,6,12)};tile.Margin=new Thickness(0);both.Children.Add(tile);
+            string item=(part=="outfits"?"clothes":part.Substring(5))+"|"+id;var edit=Press(both,"item.edit",Role.Quiet,delegate {EditItem(item);});edit.Margin=new Thickness(0,2,0,0);
+            System.Windows.Automation.AutomationProperties.SetName(edit,L("item.edit")+": "+one.Value);System.Windows.Automation.AutomationProperties.SetAutomationId(edit,"item.edit."+item);row.Children.Add(both);
         }
     }
     // ---- who draws the character: the graphics card or the processor ----

@@ -145,6 +145,7 @@ sealed partial class Yak {
         plus=new ShownButton();Sign(plus,"glyph.new","sheet.add");plus.Click+=delegate {PlusSheet();};
         foreach(var width in new[]{GridLength.Auto,new GridLength(1,GridUnitType.Star),GridLength.Auto})writeButtons.ColumnDefinitions.Add(new ColumnDefinition {Width=width});
         int column=0;foreach(var one in new FrameworkElement[]{plus,writing,mic,send}){writeButtons.Children.Add(one);Grid.SetColumn(one,Math.Min(2,column++));}
+        pane.Children.Add(itemBar);
         writeBox=new Border {Child=writeButtons,Background=Ink("Page"),CornerRadius=new CornerRadius(22),Padding=new Thickness(8),Margin=new Thickness(0,6,0,0)};pane.Children.Add(writeBox);
         Dress(stop,Role.Danger);stop.FontSize=17;stop.MinHeight=56;stop.Margin=new Thickness(0,6,0,0);stop.HorizontalAlignment=HorizontalAlignment.Stretch;stopBox.Children.Add(stop);
         var keys=Words(L("stop.keys"),14,InkSoft);keys.HorizontalAlignment=HorizontalAlignment.Center;keys.Margin=new Thickness(0,6,0,0);stopBox.Children.Add(keys);pane.Children.Add(stopBox);

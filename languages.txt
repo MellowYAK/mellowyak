@@ -2859,3 +2859,20 @@ costs.parts_month|What this month cost|На что ушли деньги в эт
 costs.part_image|Making pictures|Создание картинок
 costs.part_drawing|Making drawings|Создание рисунков
 costs.part_video|Making videos|Создание видео
+character.looking|Yak is looking at himself with the new thing on.|Yak смотрит на себя с новой вещью.
+draw.question|Did it come out well?|Хорошо получилось?
+draw.thanks|Good. It stays on until you ask to take it off.|Отлично. Вещь останется, пока вы не попросите её снять.
+draw.what|What should be better?|Что нужно исправить?
+draw.again|Improve it|Исправить
+draw.private|Yak looks at it, moves it or draws it again. A new drawing can cost money.|Yak посмотрит, подвинет вещь или нарисует заново. Новый рисунок может стоить денег.
+draw.request|Improve the thing you drew for yourself: {0} ({1}). {2}|Исправь вещь, которую ты себе нарисовал: {0} ({1}). {2}
+draw.look_only|Look at it and make it better.|Посмотри и сделай лучше.
+brain.yak_check|Yak looks at every new thing and corrects it by himself|Yak сам проверяет каждую новую вещь и исправляет её
+brain.yak_check_help|The main model has to see pictures. Size and place are corrected without a new drawing. At most two new drawings are paid for.|Основная модель должна видеть картинки. Размер и место исправляются без нового рисунка. Оплачивается не более двух новых рисунков.
+item.edit|Change it|Изменить
+item.about|About: {0}. Say what to change.|Речь о вещи: {0}. Скажите, что изменить.
+place.head|on the head|на голове
+place.neck|around the neck|на шее
+place.face|on the face|на лице
+place.hand|in the hand|в руке
+place.clothes|clothes|одежда

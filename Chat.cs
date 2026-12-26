@@ -201,8 +201,11 @@ sealed partial class Yak {
     }
     /// <summary>After a task that did something, the person can say whether it worked. The verdict strengthens or weakens the remembered way.</summary>
     void AskIfWorked(TextBlock line){
-        string turn=ratingTurn;ratingTurn="";
+        string turn=ratingTurn,made=madeThing;ratingTurn=madeThing="";
         var stack=HolderOf(line);
+        if(made!="" && stack!=null){
+            AskAboutDrawing(stack,made,async delegate(bool worked){if(turn=="" || setupProcess!=null)return;try{await SetupJob(PythonPath(),new {strings=labels,apiKey="",mode="taskFeedback",turn=turn,worked=worked},new TextBlock());}catch(Exception){}});return;
+        }
         if(turn=="" || stack==null)return;
         var row=new WrapPanel {Margin=new Thickness(0,10,0,0)};stack.Children.Add(row);
         Action<string> show=delegate(string key){
@@ -346,7 +349,7 @@ sealed partial class Yak {
     void BeginChat(){
         beforeChat=WindowSet();
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
-        usage="";ratingTurn="";bubble.IsOpen=false;
+        usage="";ratingTurn=madeThing="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
         inChat=true;pendingText=Turn(L("app.name"),L("task.wait"),false);BeginLive();
     }
@@ -367,7 +370,7 @@ sealed partial class Yak {
     void NewChat(){
         if(child!=null || speech!=null || openingMic)return;
         thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;ForgetFailure();
-        ResetContext();conversation=Guid.NewGuid().ToString("N");resumedChat=false;Open();ShowTools(false);status.Text="";
+        ResetContext();conversation=Guid.NewGuid().ToString("N");resumedChat=false;Open();ShowTools(false);status.Text="";ShowItemBar();
     }
     void MenuAction(ContextMenu menu,string key,Action action){
         var entry=new MenuItem {Header=L(key)};
@@ -402,7 +405,7 @@ sealed partial class Yak {
             if(entry.role=="user"){Turn(L("chat.you"),entry.text,true);RememberGoal(entry.text);}
             else if(entry.role=="terminal")Turn(L("app.name"),entry.text,false);
         }
-        Open();ShowTools(false);status.Text="";feed.ScrollToEnd();input.Focus();
+        Open();ShowTools(false);status.Text="";ShowItemBar();feed.ScrollToEnd();input.Focus();
     }
     void ShowChatHistory(){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
@@ -748,7 +751,7 @@ sealed partial class Yak {
         finally{showingSetup=false;CancelSetupJob();}
     }
 
-    string imageChoice="",videoChoice="",visionChoice="",storyChoice="",yakChoice="",yakWay="",yakSvg="",yakStyle="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
+    bool yakCheck=true;string imageChoice="",videoChoice="",visionChoice="",storyChoice="",yakChoice="",yakWay="",yakSvg="",yakStyle="",imageOptions="",videoOptions="",scenePrompt="",pendingScene="",lastMediaModel="";
     bool imageUseMain,videoUseMain;
     string MediaSettingsFile(){return Path.Combine(home,"media-preferences.json");}
     void UpdateMediaChoice(){
@@ -759,7 +762,7 @@ sealed partial class Yak {
         UpdateMediaChoice();
         try{
             Directory.CreateDirectory(home);
-            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice,visionChoice,storyChoice,imageUseMain.ToString(),videoUseMain.ToString(),yakChoice,yakWay,yakSvg,yakStyle}));
+            File.WriteAllText(MediaSettingsFile(),json.Serialize(new[]{imageChoice,videoChoice,visionChoice,storyChoice,imageUseMain.ToString(),videoUseMain.ToString(),yakChoice,yakWay,yakSvg,yakStyle,yakCheck.ToString()}));
         }catch(Exception){status.Text=L("chat.failed");}
     }
     Border BrainCard(UIElement content){
@@ -826,6 +829,8 @@ sealed partial class Yak {
         style.TextChanged+=delegate {yakStyle=style.Text.Trim();};
         body.Children.Add(new TextBlock {Text=L("brain.yak_way")});body.Children.Add(way);body.Children.Add(about);body.Children.Add(same);body.Children.Add(selected);
         Add(body,L("brain.find_model"),delegate {if(yakWay=="svg")PickBrainRole(false,delegate(string id){yakSvg=id;SaveMediaChoice();});else PickGeneration("yak");show();});
+        var check=new Tick {Content=new TextBlock {Text=L("brain.yak_check"),TextWrapping=TextWrapping.Wrap},IsChecked=yakCheck,Margin=new Thickness(0,14,0,2)};System.Windows.Automation.AutomationProperties.SetName(check,L("brain.yak_check"));
+        check.Click+=delegate {yakCheck=check.IsChecked==true;SaveMediaChoice();};body.Children.Add(check);body.Children.Add(new TextBlock {Text=L("brain.yak_check_help"),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft")});
         body.Children.Add(new TextBlock {Text=L("brain.yak_style"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,0)});body.Children.Add(style);
         body.IsVisibleChanged+=delegate {show();};show();
         return BrainCard(body);
@@ -1000,6 +1005,7 @@ sealed partial class Yak {
             if(choices.Length>=6){visionChoice=choices[2]??"";storyChoice=choices[3]??"";Boolean.TryParse(choices[4],out imageUseMain);Boolean.TryParse(choices[5],out videoUseMain);}
             if(choices.Length>=7)yakChoice=choices[6]??"";
             if(choices.Length>=10){yakWay=choices[7]??"";yakSvg=choices[8]??"";yakStyle=choices[9]??"";}
+            if(choices.Length>=11)Boolean.TryParse(choices[10],out yakCheck);
         }catch(Exception){}
         UpdateMediaChoice();
         Add(settings,L("scene.settings"),PickGeneration);

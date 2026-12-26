@@ -3825,4 +3825,12 @@ Physical verification on alpha.440: see the results under Alpha.441.
 
 Settings, Yak on the screen: everything Yak has is shown as pictures, with what he wears now and what he drew for himself. A thing is put on by choosing it. The lists of names are gone.
 The cost of an answer now includes pictures, drawings and videos. The details show the conversation and each picture model apart, and the costs page shows the same for the month. Before, only the conversation was counted.
+Physical verification on alpha.441: see the results under Alpha.442.
+
+## Alpha.442 Yak checks his drawings and every thing has a chat
+
+Yak looks at every new thing he drew, as he wears it. Size and place are corrected without a new drawing, and a bad drawing is made again, at most twice. This needs a main model that sees pictures and can be switched off under Settings, Model, Yak's looks.
+After a drawing Yak asks whether it came out well. After a No the person says what should be better, also with a picture, and Yak improves it.
+Every thing in the inventory has the button Change it. It opens a chat about that thing alone, which is kept and opens again the next time.
+A replaced drawing leaves the inventory but is not deleted. A thing around the neck is drawn without the part behind the neck.
 Physical verification pending.
