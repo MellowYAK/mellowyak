@@ -2831,4 +2831,10 @@ Yak goes on when a model only announces its next step. Before, a task ended ther
 A question that only asks for leave to do what was requested is weighed once more, and the step is done. Who asked to be asked first is still asked.
 A first decision in an unusual form no longer ends a task with an internal error.
 The skills test starts a new chat from the menu and knows the short name of the button that sends.
+Physical verification on alpha.447: see the results under Alpha.448.
+
+## Alpha.448 Yak goes on while a task moves forward
+
+Yak goes on as long as a task moves forward. Only three announcements in a row without a new action end it, and twelve in one task.
+A question that asks for leave is weighed once before the first action and once after it.
 Physical verification pending.

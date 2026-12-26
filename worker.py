@@ -3239,14 +3239,15 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
 
 def unfinished_report(req,observations):
-    """Whether an answer that calls the task unfinished came while nothing stood in the way. Three times at most, and only when something new was done or seen in between."""
-    count,at=req.get("_reports_continued",(0,None));now=(req.get("_desktop_last_action"),len(observations))
-    if not observations or observations[-1]["failed"] or count>=3 or at==now or (req.get("_planner") or {}).get("remaining",180)<30:return False
-    req["_reports_continued"]=(count+1,now);return True
+    """Whether an answer that calls the task unfinished came while nothing stood in the way. Three times in a row at most without a new action, twelve in a task, and only when something new was done or seen in between."""
+    count,at,still=req.get("_reports_continued",(0,None,0));now=(req.get("_desktop_last_action"),len(observations))
+    if at and at[0]!=now[0]:still=0
+    if not observations or observations[-1]["failed"] or still>=3 or count>=12 or at==now or (req.get("_planner") or {}).get("remaining",180)<30:return False
+    req["_reports_continued"]=(count+1,now,still+1);return True
 def needless_question(req,observations):
-    """Whether a question may only ask for leave to do what was requested. The model decides that itself, once in a task."""
-    if not observations or observations[-1]["failed"] or req.get("_question_weighed") or (req.get("_planner") or {}).get("remaining",180)<30:return False
-    req["_question_weighed"]=True;return True
+    """Whether a question may only ask for leave to do what was requested. The model decides that itself, once before the first action and once after it."""
+    if not observations or observations[-1]["failed"] or req.get("_question_weighed")==(bool(req.get("_desktop_last_action")),) or (req.get("_planner") or {}).get("remaining",180)<30:return False
+    req["_question_weighed"]=(bool(req.get("_desktop_last_action")),);return True
 
 STEADY_FIELDS=("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures","known_interface","steps_instruction","progress_instruction")
 def steady_request(req,prompt,packet):
@@ -4768,7 +4769,7 @@ def run_tools(req,choice):
                 continue
             if choice["status"]=="clarification" and not choice.get("pending_verification") and needless_question(req,observations):
                 rt.diagnostic("question_weighed")
-                choice=agent_json(req,follow+" You are about to ask the person something. If the question only asks whether to do what the request already asks for, the request is the leave: do its next step now with a tool. If the person told you to ask first, or a detail is missing that you cannot find out, or a verification challenge or a loss the person did not ask for is in front, return the same question again with status clarification.",
+                choice=agent_json(req,follow+" You are about to ask the person something. If the question only asks whether to do what the request already asks for, the request is the leave: do its next step now with a tool. A step that only looks, opens a page or presses what the request names never needs a question. If the person told you to ask first, or a detail is missing that you cannot find out, or a verification challenge or a loss the person did not ask for is in front, return the same question again with status clarification.",
                                   dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,your_question=choice["text"][:600]),next_valid,stream_validate=stream_next)
                 continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else "conversation" if conversational else choice["status"],evidence=choice["evidence"],verification=verification),True)
