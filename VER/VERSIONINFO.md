@@ -3885,4 +3885,10 @@ Physical verification on alpha.448: see the results under Alpha.449.
 
 A local model can think before each step: off, short, medium or deep. Each level has a real limit, and the answer keeps its own room after it.
 The studio offers the level under Improve, and its automatic search tries the levels first when tasks failed.
+Physical verification on alpha.449: see the results under Alpha.450.
+
+## Alpha.450 Time and names for thinking
+
+Medium and deep thinking work with every local model. Before, a model that does not know the name of a level answered with an error.
+A model that thinks gets the time for it. Before, its thought was cut off after 30 seconds.
 Physical verification pending.

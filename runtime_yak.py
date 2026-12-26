@@ -4830,7 +4830,7 @@ def recent(n=3):
 class PlanningExpired(TimeoutError):
     pass
 
-def model_timeout(req,default=65):
+def model_timeout(req,default=65,thinking=0):
     if brain_mode():return BRAIN_STEP_SECONDS
     deadline=req.get("_exit_selector_deadline")
     if deadline is not None:
@@ -4840,7 +4840,7 @@ def model_timeout(req,default=65):
     if budget is None:return default
     left=budget["remaining"]-(time.monotonic()-budget["start"])
     if left<.5:raise PlanningExpired()
-    return min(default,30,left)
+    return min(default+thinking,30+thinking,left)
 
 @measured("local_chat_response")
 def local_chat_response(port,route,body,format_key,timeout):
@@ -4963,9 +4963,16 @@ def chat(req,messages,threads=None):
         if thinking["think"]:
             # A level is a real amount: the template hears its name, and the engine ends the thinking at its limit. The answer has its own room after it.
             limit=THINK_LIMITS[profile["effort"]]
-            data["chat_template_kwargs"]["reasoning_effort"]=profile["effort"];data["thinking_budget_tokens"]=limit;data["max_tokens"]=750+limit
-        data=__import__("engine").shape(model,data)
-        try:return local_chat_response(port,"/v1/chat/completions",data,"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65))["choices"][0]["message"]["content"]
+            # Models know different names for the levels. Only the short one changes the way of thinking, the others differ by their limit.
+            if profile["effort"]=="low":data["chat_template_kwargs"]["reasoning_effort"]="low"
+            data["thinking_budget_tokens"]=limit;data["max_tokens"]=750+limit
+        # Thinking needs its own time. Even a slow card writes about 25 tokens in a second.
+        ask=lambda:local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))["choices"][0]["message"]["content"]
+        try:
+            try:return ask()
+            except __import__("urllib.error").error.HTTPError as exc:
+                if exc.code not in (400,500) or not data["chat_template_kwargs"].pop("reasoning_effort",None):raise
+                diagnostic("thinking_name_refused",status=exc.code);return ask() # This model does not know the name of the level.
         except __import__("urllib.error").error.HTTPError as exc:
             if exc.code!=400:raise
             diagnostic("engine_layout",used=False,status=exc.code) # Usually more text than the stored layout holds. Ollama shortens it.
