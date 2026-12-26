@@ -1,0 +1,243 @@
+# User-facing text must use translation keys only, including English. Edit language resources first.
+"""Inference engines that a person can add with one press, each from the place where its maker publishes it.
+
+Nothing is loaded before the person saw the name, the source, the size and the licence and agreed. Every file is compared with the checksum that the maker publishes for it, and a file that differs is thrown away.
+engines.json holds what is installed. Only folders that Yak made itself, with its mark in them, are ever removed."""
+import hashlib,json,os,re,shutil,subprocess,time,urllib.error,urllib.request,zipfile
+from pathlib import Path
+import engine
+STATE=engine.ENGINES;OWN=engine.HOME/"lmstudio-started";MARK="yak-engine.txt";SPARE_MB=12000
+KNOWN=dict(
+    llama=dict(source="github.com/ggml-org/llama.cpp",licence="MIT",about_mb=790),
+    kobold=dict(source="github.com/LostRuins/koboldcpp",licence="AGPL-3.0",about_mb=700),
+    lmstudio=dict(source="lmstudio.ai",licence="lmstudio.ai/app-terms",about_mb=1230))
+class Refused(Exception):pass
+
+# ---- what the makers offer ----
+def page(url,most=4000000):
+    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"engine-setup","Accept":"application/json, text/plain, */*"}),timeout=25) as reply:return reply.read(most).decode("utf-8","replace")
+def cards():
+    """What the NVIDIA cards understand. Nothing when there is none."""
+    try:text=subprocess.run(["nvidia-smi","--query-gpu=compute_cap,driver_version","--format=csv,noheader"],capture_output=True,text=True,timeout=20,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
+    except (OSError,subprocess.SubprocessError):return []
+    return [(float(a),float(b)) for a,b in re.findall(r"^\s*([\d.]+),\s*(\d+(?:\.\d+)?)",text,re.M)]
+def released(repo,wanted):
+    """The newest release that has every wanted file. One that is still being put together is passed over."""
+    for row in json.loads(page(f"https://api.github.com/repos/{repo}/releases?per_page=15")):
+        if row.get("draft"):continue
+        found=[next((a for a in row.get("assets") or [] if re.fullmatch(w,a["name"]) and str(a.get("digest") or "").startswith("sha256:")),None) for w in wanted]
+        if all(found):return row["tag_name"],[dict(name=a["name"],url=a["browser_download_url"],size=a["size"],digest=a["digest"]) for a in found]
+    raise Refused("nothing")
+def offer(name):
+    """The exact files for this computer: version, size and checksum of each."""
+    have=cards()
+    if name=="llama":
+        # The builds for CUDA 13 leave out cards older than the RTX 20 series and need a new driver.
+        build="13" if have and all(c>=7.5 and d>=580 for c,d in have) else "12"
+        version,files=released("ggml-org/llama.cpp",[rf"llama-b\d+-bin-win-cuda-{build}\.\d+-x64\.zip",rf"cudart-llama-bin-win-cuda-{build}\.\d+-x64\.zip"] if have else [r"llama-b\d+-bin-win-vulkan-x64\.zip"])
+    elif name=="kobold":version,files=released("LostRuins/koboldcpp",[r"koboldcpp\.exe" if have else r"koboldcpp-nocuda\.exe"])
+    elif name=="lmstudio":
+        text=page("https://lmstudio.ai/install.ps1");value=lambda key:(re.search(r"(?m)^\$"+key+r"\s*=\s*'([\w./-]+)'",text) or [None,""])[1]
+        version,base=value("APP_VERSION"),value("ARTIFACT_DOWNLOAD_URL");file=f"{version}-win32-x64.{value('APP_VARIANT') or 'full'}"
+        if not version or not re.fullmatch(r"[\w-]+\.lmstudio\.ai/[\w/-]+",base):raise Refused("nothing")
+        digest=re.match(r"\s*([0-9a-fA-F]{128})\b",page(f"https://{base}/{file}.sha512",4000))
+        if not digest:raise Refused("nothing")
+        with urllib.request.urlopen(urllib.request.Request(f"https://{base}/{file}.zip",headers={"User-Agent":"engine-setup"}),timeout=25) as reply:size=int(reply.headers.get("Content-Length") or 0)
+        files=[dict(name=file+".zip",url=f"https://{base}/{file}.zip",size=size,digest="sha512:"+digest[1].lower())]
+    else:raise Refused("nothing")
+    mb=round(sum(f["size"] for f in files)/10**6);folder=place(mb)
+    return dict(name=name,version=version,files=files,mb=mb,source=KNOWN[name]["source"],licence=KNOWN[name]["licence"],folder=str(folder),free_gb=round(shutil.disk_usage(folder.anchor).free/10**9,1))
+def place(mb):
+    """Beside Yak's own files. When that would nearly fill the drive, beside the models, if there is more room."""
+    first=engine.HOME/"Runtime"/"Engines";need=mb*4+SPARE_MB;free=lambda p:shutil.disk_usage(Path(p).anchor).free/10**6
+    if free(first)>=need:return first
+    try:
+        for m in engine.web(engine.OLLAMA+"/api/tags").get("models",[])[:3]:
+            about=engine.facts(m["name"])
+            if about:
+                second=Path(about["file"]).parent.parent.parent/"yak-engines"
+                if free(second)>free(first):return second
+                break
+    except (OSError,ValueError,KeyError):pass
+    return first
+
+# ---- loading and unpacking ----
+def hashed(path,kind):
+    with open(path,"rb") as stream:return hashlib.file_digest(stream,kind).hexdigest()
+def fetch(file,folder,done,all_,say,stopped):
+    """One file with its checksum. What an earlier installation of Yak already loaded is used again."""
+    kind,_,digest=file["digest"].partition(":");target=folder/file["name"]
+    for old in (target,*(engine.HOME/"Runtime"/"LocalAI").glob("*-download/"+file["name"])):
+        if old.is_file() and old.stat().st_size==file["size"] and hashed(old,kind)==digest:return old
+    part=folder/(file["name"]+".part");total=hashlib.new(kind);got=0;last=0
+    with urllib.request.urlopen(urllib.request.Request(file["url"],headers={"User-Agent":"engine-setup"}),timeout=60) as reply,open(part,"wb") as out:
+        while True:
+            if stopped():raise Refused("stopped")
+            piece=reply.read(1<<20)
+            if not piece:break
+            out.write(piece);total.update(piece);got+=len(piece)
+            if time.time()-last>1:last=time.time();say(event="get",percent=int(100*(done+got)/all_),gb=round(all_/10**9,1))
+    if got!=file["size"] or total.hexdigest()!=digest:part.unlink(missing_ok=True);raise Refused("checksum")
+    os.replace(part,target);return target
+def unpack(archive,folder):
+    root=folder.resolve()
+    with zipfile.ZipFile(archive) as pack:
+        for item in pack.infolist():
+            if not (root/item.filename).resolve().is_relative_to(root):raise Refused("checksum")
+        pack.extractall(root)
+def found():return engine.read(STATE)
+def ready(name):
+    row=found().get(name) or {};return bool(row.get("program")) and Path(row["program"]).is_file()
+def install(name,say,stopped):
+    """Loads, checks, unpacks and tries the engine. The one that was there before stays until the new one has started."""
+    want=offer(name);home=Path(want["folder"]);folder=home/f"{name}-{want['version']}";load=home/("loading-"+name)
+    if shutil.disk_usage(home.anchor).free/10**6<want["mb"]*3+2000:raise Refused("no_room")
+    say(event="engine_start",name=name,version=want["version"],mb=want["mb"]);load.mkdir(parents=True,exist_ok=True);(load/MARK).write_text(name,encoding="utf-8");all_=sum(f["size"] for f in want["files"]);done=0;files=[]
+    for f in want["files"]:files.append(fetch(f,load,done,all_,say,stopped));done+=f["size"]
+    say(event="engine_unpack",name=name)
+    if name=="lmstudio":program=studio_set_up(files[0],load,home/"lmstudio")
+    else:
+        drop_folder(folder);folder.mkdir(parents=True);(folder/MARK).write_text(name,encoding="utf-8")
+        for f in files:
+            if f.suffix==".zip":unpack(f,folder)
+            else:shutil.copy2(f,folder/f.name)
+        program=next(iter(folder.rglob("llama-server.exe" if name=="llama" else "koboldcpp*.exe")),None)
+        if not program:raise Refused("start")
+        if name=="kobold":
+            # It would unpack itself again at every start, which takes half a minute.
+            subprocess.run([str(program),"--unpack",str(folder/"open")],capture_output=True,timeout=300,stdin=subprocess.DEVNULL,creationflags=engine.QUIET);quick=folder/"open"/"koboldcpp-launcher.exe"
+            if quick.is_file():program.unlink();program=quick
+        env=engine.surroundings(program.parent,None);tried=subprocess.run([str(program),"--version"],capture_output=True,text=True,errors="replace",timeout=180,env=env,cwd=str(program.parent),stdin=subprocess.DEVNULL,creationflags=engine.QUIET)
+        if tried.returncode or not re.search(r"\d",tried.stdout+tried.stderr):drop_folder(folder);raise Refused("start")
+    rows=found();old=rows.get(name) or {};rows[name]=dict(version=want["version"],program=str(program),folder=str(program.parent if name=="lmstudio" else folder),time=time.strftime("%Y-%m-%d %H:%M"));engine.write(STATE,rows)
+    if name!="lmstudio" and old.get("folder") and old["folder"]!=str(folder):drop_folder(Path(old["folder"]))
+    drop_folder(load);return rows[name]
+def drop_folder(folder):
+    """Removes a folder only when Yak's own mark lies in it."""
+    if (folder/MARK).is_file():shutil.rmtree(folder,ignore_errors=True)
+def remove(name):
+    rows=found();row=rows.pop(name,None)
+    if not row or name=="lmstudio":return False # LM Studio keeps models and settings of its own, which belong to the person.
+    drop_folder(Path(row["folder"]));engine.write(STATE,rows);return True
+def studio_set_up(archive,load,home):
+    """The steps of the maker's own installer, without the change of the search path of Windows."""
+    pointer=Path.home()/".lmstudio-home-pointer";there=Path(pointer.read_text(encoding="utf-8").strip()) if pointer.is_file() else Path.home()/".lmstudio"
+    if not pointer.is_file() and not there.exists() and home.anchor.lower()!=there.anchor.lower():
+        home.mkdir(parents=True,exist_ok=True);pointer.write_text(str(home),encoding="utf-8");there=home # The system drive is nearly full, so LM Studio is told to live elsewhere.
+    room=load/"lmstudio";room.mkdir(exist_ok=True);unpack(archive,room);tool=room/"llmster.exe"
+    if not tool.is_file():raise Refused("start")
+    done=subprocess.run([str(tool),"bootstrap"],capture_output=True,timeout=600,env=dict(os.environ,LMS_BOOTSTRAP_INSTALL_SH="1"),stdin=subprocess.DEVNULL,creationflags=engine.QUIET)
+    program=there/"bin"/"lms.exe"
+    if done.returncode or not program.is_file():raise Refused("start")
+    return program
+
+# ---- running a model ----
+def shape(kind,body):
+    """What the engines understand differently from llama.cpp."""
+    body=dict(body)
+    if kind=="lmstudio":
+        if (body.get("response_format") or {}).get("type")=="json_object":body["response_format"]=dict(type="json_schema",json_schema=dict(name="answer",schema=dict(type="object")))
+        if not (body.pop("chat_template_kwargs",None) or {}).get("enable_thinking"):body["reasoning_effort"]="none"
+    return body
+def spoken(port,kind,body,limit):
+    """An answer that is read while it is written, because these engines do not say how quick they were."""
+    body=shape(kind,dict(body,stream=True,stream_options=dict(include_usage=True)));words=[];first=last=0;pieces=0;usage={};began=time.monotonic()
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json"}),timeout=limit) as reply:
+        for line in reply:
+            if not line.startswith(b"data:"):continue
+            piece=line[5:].strip()
+            if piece==b"[DONE]":break
+            row=json.loads(piece);usage=row.get("usage") or usage
+            for choice in row.get("choices") or []:
+                delta=choice.get("delta") or {};word=delta.get("content") or ""
+                if word or delta.get("reasoning_content"):last=time.monotonic();first=first or last;pieces+=1;words.append(word)
+    first=first or time.monotonic();read=usage.get("prompt_tokens") or 0;wrote=usage.get("completion_tokens") or pieces
+    return dict(choices=[dict(message=dict(content="".join(words)))],usage=usage,timings=dict(prompt_n=read,prompt_per_second=read/max(.001,first-began),predicted_n=wrote,predicted_per_second=max(0,wrote-1)/max(.001,last-first) if wrote>1 else 0))
+class Kobold(engine.Server):
+    """KoboldCpp opens the same model files and knows nearly the same settings as llama.cpp."""
+    def command(self,record):
+        found=engine.program("kobold")
+        if not found:raise RuntimeError("no engine")
+        about,layout=self.about,self.layout;cards=[c for c in layout.get("cards",[]) if re.fullmatch(r"[A-Za-z]+\d+",c)];number=lambda key,low,high,standard:str(max(low,min(high,int(layout.get(key,standard)))))
+        out=[str(found[0]),"--model",about["file"],"--host","127.0.0.1","--port",str(self.port),"--skiplauncher","--quiet","--contextsize",number("context",2048,262144,16384),"--batchsize",str(max(2048,int(number("batch",32,4096,512)))),"--ubatchsize",number("batch",32,4096,512),"--jinja","--jinja_kwargs",json.dumps(dict(enable_thinking=bool(layout.get("think"))))]
+        if about.get("quiet") and not layout.get("think"):out+=["--jinjatemplate",about["quiet"]]
+        if cards:
+            out+=["--usecuda" if cards[0].startswith("CUDA") else "--usevulkan","--device",",".join(cards),"--gpulayers",number("layers",0,999,999)]
+            if len(cards)>1 and layout.get("split"):out+=["--tensor_split",*[str(max(0,float(x))) for x in layout["split"]]]
+        else:out+=["--usecpu"]
+        if layout.get("experts_out"):out+=["--moecpu",number("experts_out",0,999,0)]
+        if layout.get("talk")=="memory":out+=["--lowvram"]
+        if layout.get("pack") in ("q8_0","q4_0"):out+=["--quantkv",layout["pack"]]
+        elif layout.get("flash")=="off":out+=["--noflashattention"]
+        if layout.get("threads"):out+=["--threads",number("threads",1,256,4)]
+        if layout.get("threads_batch"):out+=["--blasthreads",number("threads_batch",1,256,4)]
+        if layout.get("lock"):out+=["--usemlock"]
+        if layout.get("prio"):out+=["--highpriority"]
+        if about["eyes"]:out+=["--mmproj",about["eyes"]]
+        return out,found[1]
+    def up(self):return bool(engine.web(f"http://127.0.0.1:{self.port}/v1/models",timeout=3).get("data"))
+    def chat(self,messages,most=160,limit=120,**more):
+        out=spoken(self.port,"kobold",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
+        try:
+            # It gives a strict form in one piece, so its own record says how quick it was.
+            row=engine.web(f"http://127.0.0.1:{self.port}/api/extra/perf",timeout=5);read,wrote=row.get("last_input_count") or 0,row.get("last_token_count") or 0
+            if row.get("last_eval_time"):out["timings"].update(prompt_per_second=(read or out["timings"]["prompt_n"])/max(.001,row.get("last_process_time") or 0),predicted_per_second=wrote/row["last_eval_time"])
+        except (OSError,ValueError):pass
+        return out
+class LmStudio:
+    """LM Studio works as a service of its own. Yak starts it when it is needed, gives it the same model file and lets go of the model afterwards."""
+    PORT=1234
+    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
+        found=engine.program("lmstudio")
+        if not found:raise RuntimeError("no engine")
+        self.tool=str(found[0]);self.about=about;self.layout=layout;self.port=self.PORT;self.stop=stop;self.ready=False;self.looked=0;began=time.monotonic()
+        if not self.answers():
+            OWN.touch();self.lms(90,"daemon","up");self.lms(60,"server","start","--port",str(self.PORT))
+        key=self.linked() if self.answers() else ""
+        if key:
+            share="off" if not layout.get("cards") else "max" if layout.get("layers",999)>=about["layers"] else str(round(layout["layers"]/max(1,about["layers"]),2))
+            self.lms(30,"unload",about["model"]);done=self.lms(limit,"load",key,"--identifier",about["model"],"--context-length",str(max(2048,min(262144,int(layout.get("context",16384))))),"--gpu",share,"--parallel","1","--ttl","3600","-y");self.ready=done==0 and self.held()
+        self.seconds=round(time.monotonic()-began,1)
+    def lms(self,limit,*words):
+        """The tool of LM Studio. Nothing when it was stopped or took too long."""
+        process=subprocess.Popen([self.tool,*words],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=engine.QUIET);until=time.monotonic()+limit
+        while process.poll() is None:
+            if self.stop() or time.monotonic()>until:process.kill();return None
+            time.sleep(.1)
+        return process.returncode
+    def rows(self,path="models"):return engine.web(f"http://127.0.0.1:{self.PORT}/api/v0/"+path,timeout=5).get("data") or []
+    def answers(self):
+        try:return isinstance(self.rows(),list)
+        except (OSError,ValueError):return False
+    def held(self):
+        try:return any(m.get("id")==self.about["model"] and m.get("state")=="loaded" for m in self.rows())
+        except (OSError,ValueError):return False
+    def alive(self):
+        if time.monotonic()-self.looked>8:self.looked=time.monotonic();self.here=self.held()
+        return self.here
+    def linked(self):
+        """The file of the model under a second name, so that it takes no more room. Names whose model the person removed elsewhere go away here too."""
+        home=Path(self.tool).parent.parent;settings=engine.read(home/"settings.json");folder=Path(settings.get("downloadsFolder") or home/"models")/"yak";folder.mkdir(parents=True,exist_ok=True);(folder/MARK).touch()
+        for old in folder.glob("*/*.gguf"):
+            if old.stat().st_nlink==1:old.unlink()
+        name=re.sub(r"[^\w.-]","-",self.about["model"]);room=folder/name;room.mkdir(exist_ok=True)
+        for source,target in ((self.about["file"],room/(name+".gguf")),(self.about["eyes"],room/("mmproj-"+name+".gguf"))):
+            if not source or target.exists() and os.path.samefile(source,target):continue
+            target.unlink(missing_ok=True)
+            try:os.link(source,target)
+            except OSError:raise OSError("drive")
+        text=subprocess.run([self.tool,"ls","--json"],capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET).stdout
+        return next((m["modelKey"] for m in json.loads(text[text.find("["):] or "[]") if m.get("path","").replace("\\","/")==f"yak/{name}/{name}.gguf"),"")
+    def chat(self,messages,most=160,limit=120,**more):return spoken(self.port,"lmstudio",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more),limit)
+    def places(self):return {}
+    def close(self):self.stop=lambda:False;self.lms(30,"unload",self.about["model"])
+def rest():
+    """Ends the service of LM Studio when Yak had started it."""
+    found=engine.program("lmstudio")
+    if not found or not OWN.is_file():return
+    for words in (("server","stop"),("daemon","down")):
+        try:subprocess.run([str(found[0]),*words],capture_output=True,timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET)
+        except (OSError,subprocess.SubprocessError):pass
+    OWN.unlink(missing_ok=True)
+SERVERS=dict(kobold=Kobold,lmstudio=LmStudio)
