@@ -181,8 +181,8 @@ sealed partial class Yak {
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
     readonly CheckBox developerPersist=new Tick {Content=L("developer.persist"),Margin=new Thickness(5),IsChecked=true};
-    readonly TextBlock developerWarning=new TextBlock {Text=L("developer.warning"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("#925216")};
-    readonly TextBlock developerIndicator=new TextBlock {TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("#925216")};
+    readonly TextBlock developerWarning=new TextBlock {Text=L("developer.warning"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(5),Foreground=Ink("warnText")};
+    readonly TextBlock developerIndicator=new TextBlock {TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,Text=L("developer.active"),Visibility=Visibility.Collapsed,Margin=new Thickness(4),FontWeight=FontWeights.SemiBold,Foreground=Ink("warnText")};
     bool appliedDeveloperMode;
     bool syncingDesktopSettings;
     static string DesktopPreferencePath(string name){
@@ -218,7 +218,7 @@ sealed partial class Yak {
     void SyncAskChoice(){
         bool never=developerMode.IsChecked==true;
         (never?askNever:autoApproveActions.IsChecked==true?askRisky:askEach).IsChecked=true;
-        developerPersist.Visibility=developerWarning.Visibility=never?Visibility.Visible:Visibility.Collapsed;
+        developerPersist.Visibility=developerWarning.Visibility=never?Visibility.Visible:Visibility.Collapsed;RefreshStrip();
     }
     void ChooseAsking(bool automatic,bool never){
         Action<CheckBox,bool> press=(box,value)=>{if((box.IsChecked==true)==value)return;box.IsChecked=value;box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));};
@@ -254,14 +254,6 @@ sealed partial class Yak {
         developerMode.IsChecked=stored=="1";
         appliedDeveloperMode=developerMode.IsChecked==true;
         askEach.Click+=delegate {ChooseAsking(false,false);};askRisky.Click+=delegate {ChooseAsking(true,false);};askNever.Click+=delegate {ChooseAsking(true,true);};
-        // The button keeps its full width and the sentence takes the rest, on two lines when it has to.
-        var notice=new Grid();
-        notice.ColumnDefinitions.Add(new ColumnDefinition());
-        notice.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-        alerts.Children.Add(notice);notice.Children.Add(developerIndicator);
-        var change=Add(notice,L("ask.change"),delegate {ShowSettings();OpenSettingsPage("settings.safety");});
-        Grid.SetColumn(change,1);change.VerticalAlignment=VerticalAlignment.Center;change.Background=Ink("#F6E7DA");change.Foreground=Ink("#7A4410");change.Padding=new Thickness(12,6,12,6);
-        change.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility") {Source=developerIndicator});
         developerMode.Click+=delegate {
             bool requested=developerMode.IsChecked==true;
             if(requested && !ConfirmDeveloperMode()){

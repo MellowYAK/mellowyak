@@ -2659,4 +2659,17 @@ Physical verification on alpha.426: see the results under Alpha.427.
 Files: studio.py.
 - "Use this model" works when the studio was opened from Yak. Changing the model closes Yak for a moment, and it closed the studio and the change itself with it, before the choice was written, so Yak stayed with the old model.
 Next action: build the new design of the windows of Yak when the owner brings it.
+Physical verification on alpha.427: see the results under Alpha.428.
+
+## Alpha.428 One look and one set of colours
+
+Files: Look.cs, Palette.cs, themes.json, Companion.cs, Chat.cs, Interaction.cs, Microphone.cs, SetupWizard.cs, VoiceOptions.cs, Extras.cs, Calibration.cs, Shell.cs, Wizard.cs, StudioTheme.xaml, build.cmd, engine.py, runtime_yak.py, worker.py, languages.txt.
+- Leaving Yak frees a local model that Yak loaded. While Yak is open the model stays loaded.
+- A clear notice with the time so far is shown while a model is loaded into memory.
+- The conversation shows the present action, the last steps, and then the answer first. Steps and numbers open below the answer, and the choice is remembered. A local model shows tokens and no price.
+- Approval has its own place with Yes and No. No ends the task without the action.
+- Four signs and one status line replace the crowded head of the window. Further actions stand in the plus and in one menu.
+- Costs and use have a window with readable rows.
+- Every interface colour is a role in themes.json. Yak and Yak Studio share one theme, with five to choose from, single colours to change, and saving, loading and deleting of own themes.
+Next action: check loading, unloading, remembered details and themes on screen, then the settings and the other windows.
 Physical verification pending.

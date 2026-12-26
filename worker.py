@@ -6709,10 +6709,9 @@ def dispatch_request(req):
             except Exception as exc:
                 timing=""
                 rt.diagnostic("step_summary_failed",type=type(exc).__name__)
-            parts=[timing] if timing else []
-            if rt.usage_summary(conv).get("groups"):
-                parts+=[rt.tr("chat.usage_conversation",rt.usage_totals(conv)),rt.tr("chat.usage_all",rt.usage_totals())]
-            if parts:emit("usage","\n".join(parts))
+            # Numbers only. The window shows them when the person asks for them.
+            rt.keep_usage(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs",None,True)
+            emit("usage",json.dumps(dict(rt.usage_numbers(turn=rt.task_id),timing=rt.last_timing if timing else {})))
         req["_prepared"]=True
         try:rt.index_conversation(req)
         except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
@@ -6723,6 +6722,8 @@ def dispatch_request(req):
         rt.set_agent_guard(None)
         rt.trace_context=None
 
+
+rt.host_notice=emit
 
 def main():
     dispatch_request(read())
@@ -6859,11 +6860,7 @@ def run(req):
         emit("utility",rt.export_conversation(req))
         return
     if req["mode"]=="usageSummary":
-        conv=rt.conversation_id(req)
-        lines=([rt.tr("chat.usage_conversation",rt.usage_totals(conv))] if conv else [])
-        lines.append(rt.tr("chat.usage_all",rt.usage_totals()))
-        lines.append(rt.tr("chat.usage_notice"))
-        emit("utility","\n".join(lines))
+        emit("utility",json.dumps(rt.usage_ranges(rt.conversation_id(req))))
         return
     if sys.platform=="win32":
         try:

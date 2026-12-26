@@ -61,7 +61,7 @@ sealed partial class Yak {
             if(actionRing==null){
                 var ring=new System.Windows.Window {WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Background=System.Windows.Media.Brushes.Transparent,
                     ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,Width=size,Height=size,Left=-4000,Top=-4000,ResizeMode=System.Windows.ResizeMode.NoResize,
-                    Content=new System.Windows.Shapes.Ellipse {Stroke=Ink("#FF7A00"),StrokeThickness=5,Margin=new System.Windows.Thickness(2)}};
+                    Content=new System.Windows.Shapes.Ellipse {Stroke=Ink("Pointer"),StrokeThickness=5,Margin=new System.Windows.Thickness(2)}};
                 var handle=new System.Windows.Interop.WindowInteropHelper(ring).EnsureHandle();
                 // Transparent for the mouse, no activation, no entry in the window switcher.
                 SetWindowStyleBits(handle,-20,WindowStyleBits(handle,-20)|0x20|0x80|0x8000000);

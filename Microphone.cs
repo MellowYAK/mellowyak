@@ -44,7 +44,7 @@ static class MicrophoneCapture {
             wave.Position=0;using(var player=new System.Media.SoundPlayer(wave))player.PlaySync();
         }
     }
-    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false,Action started=null){
+    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false,Action started=null,Func<bool> finished=null){
         var format=new Format {tag=1,channels=1,rate=16000,bytesPerSecond=32000,blockAlign=2,bits=16,extra=0};
         var size=(uint)Marshal.SizeOf(typeof(Header));
         var buffers=new IntPtr[4];var data=new IntPtr[4];
@@ -81,6 +81,7 @@ static class MicrophoneCapture {
                         Marshal.StructureToPtr(new Header {data=data[i],length=3200},buffers[i],false);
                         if(waveInPrepareHeader(input,buffers[i],size)!=0 || waveInAddBuffer(input,buffers[i],size)!=0)throw new IOException("microphone_buffer");
                     }
+                    if(finished!=null && finished())break;
                     if(stopAfterSilence && heard && (DateTime.UtcNow-lastVoice).TotalMilliseconds>=1200)break;
                 }
                 var pcm=samples.ToArray();using(var wave=new MemoryStream())using(var writer=new BinaryWriter(wave)){

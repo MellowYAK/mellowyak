@@ -2503,3 +2503,121 @@ hint.models|Search models…|Поиск моделей…
 hint.ids|Enter model IDs|Введите номера моделей
 run.finished|Finished: {0}|Завершено: {0}
 costs.part_local|Model on this computer|Модель на этом компьютере
+load.title|Loading the model into memory|Модель загружается в память
+load.time|{0} so far|Прошло: {0}
+ask.yes|Yes, do it|Да, выполнить
+ask.no|No|Нет
+ask.declined|You said no. This action was not done.|Вы ответили «нет». Действие не выполнено.
+end.failed|This did not work|Не получилось
+end.declined|Permission declined|Разрешение не дано
+end.stopped|Stopped|Остановлено
+fold.open|{0} ›|{0} ›
+fold.close|{0} ⌄|{0} ⌄
+live.preparing|Getting ready|Подготовка
+live.waiting|Deciding what to do next|Выбор следующего действия
+live.stopping|Stopping…|Останавливаю…
+live.first|Yak is thinking about your request · {0}|Yak обдумывает запрос · {0}
+live.quiet|No new action for {0}|Нет нового действия: {0}
+live.seconds|{0} s|{0} с
+live.minutes|{0} min {1} s|{0} мин {1} с
+live.steps|{0} steps · {1}|Шагов: {0} · {1}
+live.one_step|{0} step · {1}|Шаг: {0} · {1}
+live.earlier|Show {0} earlier steps|Показать предыдущие шаги: {0}
+listen.hint|Speak now. Yak stops by itself when you finish.|Говорите. Yak сам остановится, когда вы закончите.
+listen.time|{0}:{1}|{0}:{1}
+listen.finish|Finish speaking|Закончить
+message.actions|Copy, edit or save|Копировать, изменить или сохранить
+message.copy|Copy|Копировать
+message.edit|Edit and send again|Изменить и отправить снова
+chat.save_file|Save the conversation|Сохранить разговор
+sheet.add|Add to this request|Добавить к запросу
+sheet.menu|Yak menu|Меню Yak
+sheet.close|Close|Закрыть
+sheet.file|Attach a file|Прикрепить файл
+sheet.window|Capture a window|Снимок окна
+sheet.media|Create an image or video|Создать изображение или видео
+sheet.plan|View the plan|Показать план
+sheet.help|Help|Помощь
+strip.line|{0} · {1}|{0} · {1}
+strip.online|Online|Через интернет
+strip.here|On this computer|На этом компьютере
+strip.look|Only looks, changes nothing|Только смотрит, ничего не меняет
+strip.free|Acts without asking|Действует без вопросов
+strip.risky|Asks before risky actions|Спрашивает перед рискованными действиями
+strip.each|Asks before each action|Спрашивает перед каждым действием
+costs.title|Costs and use|Расходы и использование
+costs.open|All costs and use|Все расходы и использование
+costs.none|Not used|Не использовалось
+costs.this_chat|This conversation|Этот разговор
+costs.today|Today|Сегодня
+costs.this_month|This month|Этот месяц
+costs.local|Of them on this computer|Из них на этом компьютере
+costs.note|Prices are what the online services reported. A model on this computer costs nothing per request.|Цены указаны по данным онлайн-сервисов. Модель на этом компьютере не берёт плату за запрос.
+costs.free|Free, on this computer|Бесплатно, на этом компьютере
+costs.unknown|Cost unavailable|Стоимость неизвестна
+costs.at_least|At least {0}|Не менее {0}
+costs.tokens|{0} tokens|Токенов: {0}
+costs.unknown_tokens|Not reported|Нет данных
+costs.model|Model|Модель
+costs.input|Tokens read|Прочитано токенов
+costs.output|Tokens written|Написано токенов
+costs.price|Cost|Стоимость
+costs.time|Whole task|Всё задание
+costs.think|Thinking|Обдумывание
+costs.act|Looking and acting|Просмотр и действия
+nav.colors|Style and colours|Стиль и цвета
+colors.title|Style and colours|Стиль и цвета
+colors.open|Choose or change colours|Выбрать или изменить цвета
+colors.short|One set of colours for Yak and Yak Studio.|Один набор цветов для Yak и Yak Studio.
+colors.help|One set of colours for Yak and Yak Studio. A choice shows at once in both.|Один набор цветов для Yak и Yak Studio. Выбор сразу виден в обоих.
+colors.save_as|Save as a new theme|Сохранить как новую тему
+colors.load|Load from a file|Загрузить из файла
+colors.export|Save to a file|Сохранить в файл
+colors.delete|Delete this theme|Удалить эту тему
+colors.each|Change single colours|Изменить отдельные цвета
+colors.each_help|The first change makes your own copy, so the original theme stays.|Первое изменение создаёт вашу копию, исходная тема остаётся.
+colors.pick|Choose a colour|Выбрать цвет
+colors.copy|My {0}|Моя {0}
+colors.name|Name of the theme|Название темы
+colors.keep|Save|Сохранить
+colors.cancel|Cancel|Отмена
+colors.saved|Saved: {0}|Сохранено: {0}
+colors.loaded|Loaded: {0}|Загружено: {0}
+colors.file|Colour theme|Цветовая тема
+colors.bad_file|This file holds no colour theme.|В этом файле нет цветовой темы.
+colors.not_kept|The colours could not be saved.|Не удалось сохранить цвета.
+colors.shipped|A theme that came with Yak cannot be deleted.|Встроенную тему удалить нельзя.
+colors.delete_ask|Delete the theme "{0}"? It cannot be restored.|Удалить тему «{0}»? Восстановить её нельзя.
+colors.weak|Hard to read together: {0}|Плохо читается вместе: {0}
+theme.wool|Warm wool|Тёплая шерсть
+theme.sky|Clear blue|Ясный синий
+theme.plum|Plum|Слива
+theme.stone|Stone|Камень
+theme.contrast|Strong contrast|Сильный контраст
+theme.own|My colours|Мои цвета
+color.Accent|Main colour: buttons and marks|Основной цвет: кнопки и метки
+color.OnAccent|Text on the main colour|Текст на основном цвете
+color.Chosen|Chosen item|Выбранный элемент
+color.Page|Background|Фон
+color.Side|Side areas and window edges|Боковые области и края окна
+color.Text|Text|Текст
+color.Soft|Secondary text|Второстепенный текст
+color.Line|Separating lines|Разделительные линии
+color.Edge|Outlines of fields and buttons|Контуры полей и кнопок
+color.Focus|Keyboard focus ring|Рамка клавиатурного фокуса
+color.infoText|Text of information|Текст сведений
+color.info|Background of information and your messages|Фон сведений и ваших сообщений
+color.warnText|Text of a warning|Текст предупреждения
+color.warn|Background of a warning|Фон предупреждения
+color.Danger|Stop, delete and failures|Стоп, удаление и сбои
+color.bad|Background of a failure|Фон сбоя
+color.goodText|Text of success|Текст успеха
+color.good|Background of success|Фон успеха
+color.Off|Switched-off button|Недоступная кнопка
+color.OffText|Text on a switched-off button|Текст недоступной кнопки
+color.Pointer|Ring that shows a place on the screen|Кольцо, показывающее место на экране
+glyph.check||
+glyph.next||
+glyph.menu||
+glyph.failed|!|!
+load.note|{0} is being loaded into memory. This happens once, and it stays ready while Yak is open.|{0} загружается в память. Это нужно один раз, пока Yak открыт, модель остаётся готовой.

@@ -296,15 +296,23 @@ def release():
     import psutil
     until=time.monotonic()+15
     while now.get("holder") and psutil.pid_exists(now["holder"]) and time.monotonic()<until:time.sleep(.1)
-def ensure(model,check=lambda:None,limit=240):
-    """The port where this model answers with its stored layout. Nothing when there is none, or when it could not start."""
+def lives(owner):
+    """owner is the running Yak as [process, start]. A number that Windows gave to another program later does not count."""
+    import psutil
+    try:return abs(psutil.Process(owner[0]).create_time()-owner[1])<2
+    except (psutil.Error,IndexError,TypeError):return False
+def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None):
+    """The port where this model answers with its stored layout. Nothing when there is none, or when it could not start. With an owner the model stays on the cards as long as that Yak is open, and leaves them with it."""
     one=chosen(model)
     if not one:awake();return None
     now=read(NOW);mark=json.dumps(one["layout"],sort_keys=True)
-    if now.get("model")==model and now.get("mark")==mark and alive(now):USED.touch();return now["port"]
+    if now.get("model")==model and now.get("mark")==mark and alive(now):
+        USED.touch()
+        if owner and now.get("owner")!=owner:write(NOW,dict(now,owner=owner))
+        return now["port"]
     if now.get("failed")==[model,mark] and time.time()-now.get("time",0)<600:return None # It failed a moment ago. Ollama does the work meanwhile.
-    release();USED.touch();awake()
-    holder=subprocess.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
+    loading();release();USED.touch();awake()
+    holder=subprocess.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model]+([json.dumps(owner)] if owner else []),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
     until=time.monotonic()+limit
     while time.monotonic()<until:
         check();now=read(NOW)
@@ -314,7 +322,7 @@ def ensure(model,check=lambda:None,limit=240):
     if holder.poll() is None:holder.kill()
     proofs=read(PROOFS);kind=one["layout"].get("engine","");proofs[model]=dict(profile=profiles(model).get("chosen"),kind=kind,rows=[dict(key="engine",want=kind or "base",seen="ollama",state="no")],time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
     write(NOW,dict(failed=[model,mark],time=time.time()));return None
-def serve(model):
+def serve(model,owner=None):
     one=chosen(model)
     if not one or not same_cards(one.get("cards")):raise SystemExit(3)
     about=facts(model)
@@ -326,9 +334,14 @@ def serve(model):
     try:rows=server.proof()
     except (OSError,ValueError,KeyError,RuntimeError):rows=[]
     proofs=read(PROOFS);proofs[model]=dict(profile=profiles(model).get("chosen"),kind=one["layout"].get("engine",""),rows=rows,time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
-    me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,kind=one["layout"].get("engine",""),holder=me))
+    me=os.getpid();write(NOW,dict(model=model,mark=json.dumps(one["layout"],sort_keys=True),port=server.port,kind=one["layout"].get("engine",""),holder=me,owner=owner))
     try:
-        while server.alive() and read(NOW).get("holder")==me:
+        while server.alive():
+            now=read(NOW)
+            if now.get("holder")!=me:break
+            if now.get("owner"):
+                if not lives(now["owner"]):break
+                time.sleep(.5);continue
             try:quiet=time.time()-USED.stat().st_mtime
             except OSError:quiet=0
             if quiet>IDLE_SECONDS:break
@@ -349,4 +362,4 @@ def messages_for(rows):
 
 if __name__=="__main__":
     sys.path.insert(0,str(Path(__file__).resolve().parent)) # The added engines are in a file beside this one.
-    if len(sys.argv)==3 and sys.argv[1]=="--serve":serve(sys.argv[2])
+    if len(sys.argv) in (3,4) and sys.argv[1]=="--serve":serve(sys.argv[2],json.loads(sys.argv[3]) if len(sys.argv)==4 else None)

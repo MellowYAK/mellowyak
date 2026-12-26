@@ -16,7 +16,7 @@ using System.Windows.Threading;
 sealed partial class Yak {
     readonly StackPanel thread=new StackPanel();
     readonly ScrollViewer feed=new ScrollViewer {Margin=new Thickness(0,6,0,0),HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-    readonly TextBlock fileLabel=new TextBlock {MaxWidth=112,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+    readonly TextBlock fileLabel=new TextBlock {MaxWidth=330,FontSize=15,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
     readonly ComboBox tone=new ComboBox {ItemsSource=new[]{L("chat.normal"),L("chat.pro"),L("chat.warm"),L("chat.fun"),L("chat.short")},SelectedIndex=0};
     readonly CheckBox preview=Option("chat.preview");
     readonly ComboBox intentSearch=new ComboBox {ItemsSource=new[]{L("intent.off"),L("intent.manual"),L("intent.auto"),L("intent.research")},SelectedIndex=0};
@@ -199,44 +199,15 @@ sealed partial class Yak {
             fileLabel.Text=info.Name; windows.SelectedIndex=-1;status.Text=L("chat.attached");
         }catch(Exception){Detach();status.Text=L("chat.badFile");}
     }
-    void TurnAction(Panel row,string key,bool user,Action action){
-        var b=new ShownButton {Content=L(key),Margin=new Thickness(0,6,6,0),Padding=new Thickness(8,3,8,3),FontSize=12,
-            Background=Brushes.Transparent,Foreground=user?Brushes.White:Ink("#086B67"),BorderThickness=new Thickness(1),BorderBrush=user?Brushes.White:Ink("#086B67")};
-        System.Windows.Automation.AutomationProperties.SetName(b,L(key));
-        b.Click+=delegate {action();};row.Children.Add(b);
-    }
-    TextBlock Turn(string name,string text,bool user,string again=null){
-        var line=new TextBlock {Text=DisplayMessage(text),TextWrapping=TextWrapping.Wrap,Foreground=user?Brushes.White:Ink("#173B40")};
-        AutoDirection(line);line.FontSize=15;
-        var stack=new StackPanel();
-        stack.Children.Add(new TextBlock {Text=name,FontWeight=FontWeights.Bold,TextWrapping=TextWrapping.Wrap,Foreground=line.Foreground,Margin=new Thickness(0,0,0,4)});
-        stack.Children.Add(line);
-        var actions=new WrapPanel();
-        TurnAction(actions,"chat.copy",user,delegate {
-            try{Clipboard.SetText(line.Text);status.Text=L("chat.copied");}catch(Exception){status.Text=L("chat.failed");}
-        });
-        if(user){
-            string request=again??line.Text;
-            TurnAction(actions,"chat.resend",user,delegate {
-                if(child!=null || speech!=null || openingMic || !send.IsEnabled)return;
-                input.Text=request;Run();
-            });
-        }
-        stack.Children.Add(actions);
-        thread.Children.Add(new Border {Child=stack,CornerRadius=new CornerRadius(14),Padding=new Thickness(12,8,12,8),
-            Margin=new Thickness(3),MaxWidth=310,HorizontalAlignment=user?HorizontalAlignment.Right:HorizontalAlignment.Left,
-            Background=user?Ink("#007F77"):Brushes.White});
-        while(thread.Children.Count>60)thread.Children.RemoveAt(0);
-        feed.ScrollToEnd();return line;
-    }
     /// <summary>After a task that did something, the person can say whether it worked. The verdict strengthens or weakens the remembered way.</summary>
     void AskIfWorked(TextBlock line){
         string turn=ratingTurn;ratingTurn="";
-        var stack=line==null?null:line.Parent as StackPanel;
+        var stack=HolderOf(line);
         if(turn=="" || stack==null)return;
+        stack.Children.Add(new Border {Height=1,Background=Ink(Hairline),Margin=new Thickness(0,8,0,8)});
         var row=new WrapPanel();stack.Children.Add(row);
         Action<string> show=delegate(string key){
-            var note=new TextBlock {Text=L(key),FontSize=12,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#527481"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,6,8,0)};
+            var note=new TextBlock {Text=L(key),FontSize=15,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink(InkMain),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,8)};
             System.Windows.Automation.AutomationProperties.SetLiveSetting(note,System.Windows.Automation.AutomationLiveSetting.Polite);AutoDirection(note);row.Children.Add(note);
         };
         Action ask=null;
@@ -259,24 +230,24 @@ sealed partial class Yak {
         row.Children.Clear();
         var form=new StackPanel {Margin=new Thickness(0,8,0,0),MaxWidth=280};row.Children.Add(form);
         Action<string> title=delegate(string key){
-            var line=new TextBlock {Text=L(key),FontSize=13,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#173B40"),Margin=new Thickness(0,6,0,2)};
+            var line=new TextBlock {Text=L(key),FontSize=13,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=Ink("Text"),Margin=new Thickness(0,6,0,2)};
             AutoDirection(line);form.Children.Add(line);
         };
         var kinds=new List<CheckBox>();var scopes=new List<RadioButton>();var pictures=new List<string>();
         title(worked?"rate.what_worked":"rate.what_failed");
         foreach(string kind in worked?new[]{"slow","partly","extra","said_failed"}:new[]{"nothing","missed","wrong","partly","said_failed","slow","extra"}){
-            var box=new Tick {Tag=kind,Content=new TextBlock {Text=L("rate.kind."+kind),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
+            var box=new Tick {Tag=kind,Content=new TextBlock {Text=L("rate.kind."+kind),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("Text")};
             System.Windows.Automation.AutomationProperties.SetName(box,L("rate.kind."+kind));kinds.Add(box);form.Children.Add(box);
         }
         title("rate.about");
         foreach(string scope in new[]{"task","last","chat"}){
-            var choice=new Pick {Tag=scope,GroupName="rate"+turn,IsChecked=scope=="task",Content=new TextBlock {Text=L("rate.scope."+scope),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("#173B40")};
+            var choice=new Pick {Tag=scope,GroupName="rate"+turn,IsChecked=scope=="task",Content=new TextBlock {Text=L("rate.scope."+scope),TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,3,0,3),Foreground=Ink("Text")};
             System.Windows.Automation.AutomationProperties.SetName(choice,L("rate.scope."+scope));scopes.Add(choice);form.Children.Add(choice);
         }
         title("rate.words");
         var words=new TextBox {AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=54,MaxHeight=120,MaxLength=2000,Padding=new Thickness(6),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         System.Windows.Automation.AutomationProperties.SetName(words,L("rate.words"));form.Children.Add(words);
-        var count=new TextBlock {FontSize=12,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#527481"),Margin=new Thickness(0,6,0,0)};
+        var count=new TextBlock {FontSize=12,TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(0,6,0,0)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(count,System.Windows.Automation.AutomationLiveSetting.Polite);
         Action<string> tell=delegate(string text){count.Text=text;AutoDirection(count);};
         tell(L("rate.private"));
@@ -379,24 +350,11 @@ sealed partial class Yak {
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
         usage="";ratingTurn="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
-        stepLines.Clear();
-        pendingText=Turn(L("app.name")+" · "+(OutsideBrain?L("outside_brain.name"):provider.SelectedItem+" · "+model.Text),L("task.wait"),false);
-    }
-    readonly List<string> stepLines=new List<string>();
-    /// <summary>While a task runs, its message lists the latest steps and what happens now. The answer replaces the list.</summary>
-    void ShowProgress(string now,bool step){
-        if(pendingText==null)return;
-        var lines=stepLines.Skip(Math.Max(0,stepLines.Count-6)).Select(x=>"•  "+x).ToList();
-        lines.Add("▸  "+now);
-        pendingText.Text=DisplayMessage(String.Join(Environment.NewLine,lines));
-        if(step)stepLines.Add(now);
-        feed.ScrollToEnd();
+        inChat=true;pendingText=Turn(L("app.name"),L("task.wait"),false);BeginLive();
     }
     void EndChat(string answer){
         if(pendingText==null)return;
-        pendingText.Text=answer==null?pendingText.Text+Environment.NewLine+L("chat.interrupted"):DisplayMessage(answer)+(usage==""?"":Environment.NewLine+usage);
-        AskIfWorked(pendingText);
-        pendingText=null;feed.ScrollToEnd();
+        Conclude(answer==null?L("chat.interrupted"):answer,Mood.Happy);
         if(answer==null)return;
         if(sceneChat && !sceneProduced && !String.IsNullOrWhiteSpace(currentGoal)){
             sceneDiscussion.Add(currentGoal);
@@ -406,7 +364,7 @@ sealed partial class Yak {
         Detach();
         if(preview.IsChecked==true && !card.IsVisible && IsVisible){
             var label=new TextBlock {Text=answer,MaxWidth=245,MaxHeight=104,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis};
-            bubble.Child=new Border {Background=Brushes.White,Padding=new Thickness(12),CornerRadius=new CornerRadius(15),Child=label};
+            bubble.Child=new Border {Background=Ink("Page"),Padding=new Thickness(12),CornerRadius=new CornerRadius(15),Child=label};
             label.MouseLeftButtonUp+=delegate {Open();};
             bubble.IsOpen=true;dismiss.Stop();dismiss.Start();
         }
@@ -444,7 +402,7 @@ sealed partial class Yak {
     void ResumeChat(HistoryConversation selected){
         if(selected==null || String.IsNullOrWhiteSpace(selected.id))return;
         ResetContext();conversation=selected.id;resumedChat=true;
-        thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;pendingText=null;bubble.IsOpen=false;
+        thread.Children.Clear();input.Clear();Detach();windows.SelectedIndex=-1;pendingText=null;live=null;bubble.IsOpen=false;
         foreach(var entry in selected.entries ?? new HistoryEntry[0]){
             if(entry.role=="user"){Turn(L("chat.you"),entry.text,true);RememberGoal(entry.text);}
             else if(entry.role=="terminal")Turn(L("app.name"),entry.text,false);
@@ -454,43 +412,43 @@ sealed partial class Yak {
     void ShowChatHistory(){
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         StopWake();showingSetup=true;
-        var win=new Window {Owner=this,Title=L("ui.history"),Width=790,Height=590,MinWidth=620,MinHeight=430,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
+        var win=new Window {Owner=this,Title=L("ui.history"),Width=790,Height=590,MinWidth=620,MinHeight=430,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Side"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
         HistoryConversation resume=null;
         var root=new DockPanel {Margin=new Thickness(16)};win.Content=root;
-        var heading=new TextBlock {Text=L("ui.history"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("#143952"),Margin=new Thickness(2,0,0,12)};
+        var heading=new TextBlock {Text=L("ui.history"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("Text"),Margin=new Thickness(2,0,0,12)};
         DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
-        var hint=new TextBlock {Text=L("history.open_hint"),Foreground=Ink("#527481"),Margin=new Thickness(2,0,0,12)};
+        var hint=new TextBlock {Text=L("history.open_hint"),Foreground=Ink("Soft"),Margin=new Thickness(2,0,0,12)};
         DockPanel.SetDock(hint,Dock.Top);root.Children.Add(hint);
-        var continueButton=new ShownButton {Content=L("history.continue"),Background=Ink("#008E83"),Foreground=Brushes.White,Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
+        var continueButton=new ShownButton {Content=L("history.continue"),Background=Ink("Accent"),Foreground=Ink("OnAccent"),Padding=new Thickness(15,7,15,7),HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0),IsEnabled=false};
         DockPanel.SetDock(continueButton,Dock.Bottom);root.Children.Add(continueButton);
         var find=new TextBox {Margin=new Thickness(0,0,0,10),Padding=new Thickness(6),ToolTip=L("history.find")};
         System.Windows.Automation.AutomationProperties.SetName(find,L("history.find"));
         DockPanel.SetDock(find,Dock.Top);root.Children.Add(find);
-        var findLabel=new TextBlock {Text=L("history.find"),Foreground=Ink("#527481"),Margin=new Thickness(2,0,0,4)};
+        var findLabel=new TextBlock {Text=L("history.find"),Foreground=Ink("Soft"),Margin=new Thickness(2,0,0,4)};
         DockPanel.SetDock(findLabel,Dock.Top);root.Children.Insert(root.Children.IndexOf(find),findLabel);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(270)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});root.Children.Add(columns);
         var list=new ListBox {Background=Brushes.Transparent,BorderThickness=new Thickness(0),Margin=new Thickness(0,0,12,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
         Grid.SetColumn(list,0);columns.Children.Add(list);
         var previewPanel=new StackPanel {Margin=new Thickness(8)};
-        var previewScroll=new ScrollViewer {Content=previewPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.White};
-        var previewBorder=new Border {Background=Brushes.White,BorderBrush=Ink("#D4E4E9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=previewScroll};
+        var previewScroll=new ScrollViewer {Content=previewPanel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Ink("Page")};
+        var previewBorder=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Child=previewScroll};
         Grid.SetColumn(previewBorder,1);columns.Children.Add(previewBorder);
         Action<HistoryConversation> show=delegate(HistoryConversation selected){
             previewPanel.Children.Clear();
             if(selected==null)return;
-            previewPanel.Children.Add(new TextBlock {Text=selected.title,FontSize=18,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,12)});
+            previewPanel.Children.Add(new TextBlock {Text=selected.title,FontSize=18,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,12)});
             foreach(var entry in selected.entries ?? new HistoryEntry[0]){
                 bool user=entry.role=="user";
                 var message=new StackPanel {Margin=new Thickness(10)};
-                message.Children.Add(new TextBlock {Text=L(user?"history.you":"history.yak"),FontWeight=FontWeights.Bold,Foreground=Ink("#075B55"),Margin=new Thickness(0,0,0,5)});
-                message.Children.Add(new TextBlock {Text=entry.text,TextWrapping=TextWrapping.Wrap,Foreground=Ink("#193747")});
-                previewPanel.Children.Add(new Border {Child=message,Background=Ink(user?"#E7F5F2":"#F2F7FA"),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,9)});
+                message.Children.Add(new TextBlock {Text=L(user?"history.you":"history.yak"),FontWeight=FontWeights.Bold,Foreground=Ink("Accent"),Margin=new Thickness(0,0,0,5)});
+                message.Children.Add(new TextBlock {Text=entry.text,TextWrapping=TextWrapping.Wrap,Foreground=Ink("Text")});
+                previewPanel.Children.Add(new Border {Child=message,Background=Ink(user?"Chosen":"Side"),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,9)});
             }
             previewScroll.ScrollToTop();
         };
         list.SelectionChanged+=delegate {
             var item=list.SelectedItem as ListBoxItem;continueButton.IsEnabled=item!=null;
-            foreach(ListBoxItem row in list.Items){var frame=row.Content as Border;if(frame==null)continue;frame.BorderBrush=Ink(row==item?"#008E83":"#D4E4E9");frame.BorderThickness=new Thickness(row==item?2:1);frame.Background=Ink(row==item?"#E7F5F2":"#FFFFFF");}
+            foreach(ListBoxItem row in list.Items){var frame=row.Content as Border;if(frame==null)continue;frame.BorderBrush=Ink(row==item?"Accent":"Line");frame.BorderThickness=new Thickness(row==item?2:1);frame.Background=Ink(row==item?"Chosen":"Page");}
             show(item==null?null:item.Tag as HistoryConversation);
         };
         find.TextChanged+=delegate {
@@ -520,11 +478,11 @@ sealed partial class Yak {
                 if(rows==null || rows.Length==0){previewPanel.Children.Add(new TextBlock {Text=L("history.empty"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12)});return;}
                 foreach(var row in rows){
                     var card=new StackPanel {Margin=new Thickness(10)};
-                    card.Children.Add(new TextBlock {Text=row.title,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=42,Foreground=Ink("#143952")});
-                    card.Children.Add(new TextBlock {Text=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("g"),FontSize=11,Foreground=Ink("#527481"),Margin=new Thickness(0,5,0,3)});
-                    if(!String.IsNullOrEmpty(row.tags))card.Children.Add(new TextBlock {Text=row.tags,TextWrapping=TextWrapping.Wrap,FontSize=11,Foreground=Ink("#075B55"),Margin=new Thickness(0,0,0,3)});
-                    card.Children.Add(new TextBlock {Text=row.preview,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=36,Foreground=Ink("#3F5862")});
-                    list.Items.Add(new ListBoxItem {Content=new Border {Child=card,Background=Brushes.White,BorderBrush=Ink("#D4E4E9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,8)},Tag=row,Padding=new Thickness(0),BorderThickness=new Thickness(0),Background=Brushes.Transparent});
+                    card.Children.Add(new TextBlock {Text=row.title,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=42,Foreground=Ink("Text")});
+                    card.Children.Add(new TextBlock {Text=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("g"),FontSize=11,Foreground=Ink("Soft"),Margin=new Thickness(0,5,0,3)});
+                    if(!String.IsNullOrEmpty(row.tags))card.Children.Add(new TextBlock {Text=row.tags,TextWrapping=TextWrapping.Wrap,FontSize=11,Foreground=Ink("Accent"),Margin=new Thickness(0,0,0,3)});
+                    card.Children.Add(new TextBlock {Text=row.preview,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=36,Foreground=Ink("Soft")});
+                    list.Items.Add(new ListBoxItem {Content=new Border {Child=card,Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,8)},Tag=row,Padding=new Thickness(0),BorderThickness=new Thickness(0),Background=Brushes.Transparent});
                 }
                 list.SelectedIndex=0;
             }catch(Exception){previewPanel.Children.Clear();previewPanel.Children.Add(new TextBlock {Text=L("chat.failed"),Margin=new Thickness(12)});}
@@ -540,7 +498,7 @@ sealed partial class Yak {
     }
     public sealed class MemoryScreen {public MemoryPerson[] people {get;set;} public MemoryRow[] rows {get;set;}}
     static Button MemoryButton(string caption,string color,Action action){
-        var button=new ShownButton {Content=caption,Background=Ink(color),Foreground=Brushes.White,BorderThickness=new Thickness(0),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),MinHeight=34,Cursor=System.Windows.Input.Cursors.Hand};
+        var button=new ShownButton {Content=caption,Background=Ink(color),Foreground=Ink("OnAccent"),BorderThickness=new Thickness(0),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),MinHeight=34,Cursor=System.Windows.Input.Cursors.Hand};
         button.Click+=delegate {action();};return button;
     }
     static Border MemoryBadge(string text,string back,string fore){
@@ -551,15 +509,15 @@ sealed partial class Yak {
         if(showingSetup || child!=null || speech!=null || loading || openingMic)return;
         var python=PythonPath();
         StopWake();showingSetup=true;
-        var win=new Window {Owner=this,Title=L("notes.title"),Width=940,Height=660,MinWidth=700,MinHeight=460,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#F5FAFD"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
+        var win=new Window {Owner=this,Title=L("notes.title"),Width=940,Height=660,MinWidth=700,MinHeight=460,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("Side"),FontFamily=new FontFamily("Segoe UI"),FontSize=13};
         var root=new DockPanel {Margin=new Thickness(18)};win.Content=root;
         var top=new DockPanel {Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var headings=new StackPanel();
-        headings.Children.Add(new TextBlock {Text=L("notes.title"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("#143952")});
-        headings.Children.Add(new TextBlock {Text=L("mem.help"),Foreground=Ink("#527481"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0)});
-        var addButton=MemoryButton(L("mem.add"),"#008E83",delegate {});addButton.Margin=new Thickness(12,0,0,0);addButton.VerticalAlignment=VerticalAlignment.Center;
+        headings.Children.Add(new TextBlock {Text=L("notes.title"),FontSize=23,FontWeight=FontWeights.Bold,Foreground=Ink("Text")});
+        headings.Children.Add(new TextBlock {Text=L("mem.help"),Foreground=Ink("Soft"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0)});
+        var addButton=MemoryButton(L("mem.add"),"Accent",delegate {});addButton.Margin=new Thickness(12,0,0,0);addButton.VerticalAlignment=VerticalAlignment.Center;
         DockPanel.SetDock(addButton,Dock.Right);top.Children.Add(addButton);top.Children.Add(headings);
-        var report=new TextBlock {Foreground=Ink("#527481"),Margin=new Thickness(2,10,0,0),TextWrapping=TextWrapping.Wrap};
+        var report=new TextBlock {Foreground=Ink("Soft"),Margin=new Thickness(2,10,0,0),TextWrapping=TextWrapping.Wrap};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(report,System.Windows.Automation.AutomationLiveSetting.Polite);
         DockPanel.SetDock(report,Dock.Bottom);root.Children.Add(report);
         var columns=new Grid();columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(215)});columns.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});root.Children.Add(columns);
@@ -567,7 +525,7 @@ sealed partial class Yak {
         System.Windows.Automation.AutomationProperties.SetName(groups,L("mem.groups"));
         ScrollViewer.SetHorizontalScrollBarVisibility(groups,ScrollBarVisibility.Disabled);columns.Children.Add(groups);
         var right=new DockPanel();Grid.SetColumn(right,1);columns.Children.Add(right);
-        var findLabel=new TextBlock {Text=L("mem.find"),Foreground=Ink("#527481"),Margin=new Thickness(2,0,0,4)};DockPanel.SetDock(findLabel,Dock.Top);right.Children.Add(findLabel);
+        var findLabel=new TextBlock {Text=L("mem.find"),Foreground=Ink("Soft"),Margin=new Thickness(2,0,0,4)};DockPanel.SetDock(findLabel,Dock.Top);right.Children.Add(findLabel);
         var find=new TextBox {Padding=new Thickness(8,6,8,6),Margin=new Thickness(0,0,0,12)};
         System.Windows.Automation.AutomationProperties.SetName(find,L("mem.find"));DockPanel.SetDock(find,Dock.Top);right.Children.Add(find);
         var cards=new StackPanel();right.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
@@ -592,20 +550,20 @@ sealed partial class Yak {
             string preset=row!=null?row.person??"":group.StartsWith("person:")?group.Substring(7):group=="general"?"*":"";
             owner.SelectedIndex=Math.Max(0,keys.IndexOf(preset));
             System.Windows.Automation.AutomationProperties.SetName(title,L("mem.topic"));System.Windows.Automation.AutomationProperties.SetName(body,L("mem.text"));System.Windows.Automation.AutomationProperties.SetName(owner,L("mem.owner"));
-            host.Children.Add(new TextBlock {Text=L("mem.topic"),Foreground=Ink("#527481")});host.Children.Add(title);
-            host.Children.Add(new TextBlock {Text=L("mem.text"),Foreground=Ink("#527481")});host.Children.Add(body);
-            if(row==null || personal(row)){host.Children.Add(new TextBlock {Text=L("mem.owner")+" · "+L("mem.owner_hint"),Foreground=Ink("#527481"),TextWrapping=TextWrapping.Wrap});host.Children.Add(owner);}
+            host.Children.Add(new TextBlock {Text=L("mem.topic"),Foreground=Ink("Soft")});host.Children.Add(title);
+            host.Children.Add(new TextBlock {Text=L("mem.text"),Foreground=Ink("Soft")});host.Children.Add(body);
+            if(row==null || personal(row)){host.Children.Add(new TextBlock {Text=L("mem.owner")+" · "+L("mem.owner_hint"),Foreground=Ink("Soft"),TextWrapping=TextWrapping.Wrap});host.Children.Add(owner);}
             var actions=Row();host.Children.Add(actions);
-            actions.Children.Add(MemoryButton(L("ui.save"),"#008E83",async delegate {
+            actions.Children.Add(MemoryButton(L("ui.save"),"Accent",async delegate {
                 if(title.Text.Trim()=="" || body.Text.Trim()==""){report.Text=L("mem.empty_fields");return;}
                 await change(row==null?"noteAdd":"noteEdit",row,title.Text,body.Text,owner.SelectedIndex>=0 && owner.Text==(string)owner.Items[owner.SelectedIndex] && (keys[owner.SelectedIndex]=="" && owner.Text==L("mem.unnamed") || keys[owner.SelectedIndex]=="*")?keys[owner.SelectedIndex]:owner.Text.Trim());
             }));
-            actions.Children.Add(MemoryButton(L("mem.cancel"),"#527481",delegate {draw();}));
+            actions.Children.Add(MemoryButton(L("mem.cancel"),"Soft",delegate {draw();}));
             title.Focus();
         };
         Func<StackPanel> card=delegate {
             var panel=new StackPanel {Margin=new Thickness(14,12,14,12)};
-            cards.Children.Add(new Border {Child=panel,Background=Brushes.White,BorderBrush=Ink("#D4E4E9"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Margin=new Thickness(0,0,8,10)});
+            cards.Children.Add(new Border {Child=panel,Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Margin=new Thickness(0,0,8,10)});
             return panel;
         };
         draw=delegate {
@@ -622,54 +580,54 @@ sealed partial class Yak {
                 found++;if(found>most)continue;
                 shown++;var panel=card();
                 var badges=new WrapPanel();panel.Children.Add(badges);
-                badges.Children.Add(MemoryBadge(belongs,personal(row)?"#DDF3EF":"#E4ECF7",personal(row)?"#075B55":"#274B7A"));
-                badges.Children.Add(MemoryBadge(L("memory.kind."+row.kind),"#EEF3F6","#3F5862"));
-                if(row.status!="active")badges.Children.Add(MemoryBadge(L("memory.status."+row.status),row.status=="failed"?"#FBE6DD":"#FFF3D6",row.status=="failed"?"#A54615":"#7A5300"));
-                var heading=new TextBlock {Text=row.kind=="map"?programName(row.title):row.title,FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
+                badges.Children.Add(MemoryBadge(belongs,personal(row)?"Chosen":"info",personal(row)?"Accent":"infoText"));
+                badges.Children.Add(MemoryBadge(L("memory.kind."+row.kind),"Side","Soft"));
+                if(row.status!="active")badges.Children.Add(MemoryBadge(L("memory.status."+row.status),row.status=="failed"?"bad":"warn",row.status=="failed"?"Danger":"warnText"));
+                var heading=new TextBlock {Text=row.kind=="map"?programName(row.title):row.title,FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
                 Direction(heading,heading.Text);panel.Children.Add(heading);
                 if(row.view!=row.title){
-                    var text=new TextBlock {Text=row.view,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=56,FontSize=14,Foreground=Ink("#193747"),Margin=new Thickness(0,0,0,4)};
+                    var text=new TextBlock {Text=row.view,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=56,FontSize=14,Foreground=Ink("Text"),Margin=new Thickness(0,0,0,4)};
                     Direction(text,row.view);panel.Children.Add(text);
                     if(row.view.Length>200 || row.view.Split('\n').Length>3){
-                        var more=new ShownButton {Content=L("mem.more"),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Ink("#00766D"),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(0,2,8,4)};
+                        var more=new ShownButton {Content=L("mem.more"),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Ink("Accent"),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(0,2,8,4)};
                         more.Click+=delegate {bool open=Double.IsInfinity(text.MaxHeight);text.MaxHeight=open?56:Double.PositiveInfinity;more.Content=L(open?"mem.more":"mem.less");};panel.Children.Add(more);
                     }
                 }
                 string origin=L("memory.source."+row.source)+" · "+new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("d");
                 if(row.kind=="method")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail)+" · "+String.Format(L("memory.confidence"),(row.ok+1)*100/(row.ok+row.fail+2));
-                panel.Children.Add(new TextBlock {Text=origin,FontSize=11,Foreground=Ink("#527481"),Margin=new Thickness(0,2,0,8)});
+                panel.Children.Add(new TextBlock {Text=origin,FontSize=11,Foreground=Ink("Soft"),Margin=new Thickness(0,2,0,8)});
                 var actions=Row();panel.Children.Add(actions);
                 if(row.kind!="map" && row.kind!="method" && row.kind!="lesson"){
-                    var change1=MemoryButton(L("mem.edit"),"#00766D",delegate {edit(panel,row);});
+                    var change1=MemoryButton(L("mem.edit"),"Accent",delegate {edit(panel,row);});
                     System.Windows.Automation.AutomationProperties.SetName(change1,L("mem.edit")+" "+row.title);actions.Children.Add(change1);
                 }
-                if(row.kind=="program")actions.Children.Add(MemoryButton(L("gen.bind"),"#527481",async delegate {
+                if(row.kind=="program")actions.Children.Add(MemoryButton(L("gen.bind"),"Soft",async delegate {
                     var picker=new Microsoft.Win32.OpenFileDialog {Filter=L("gen.exe")+"|*.exe",CheckFileExists=true};
                     if(picker.ShowDialog(win)!=true)return;
                     launcher=picker.FileName;await change("noteBind",row,row.title,row.body,"");launcher="";
                 }));
-                var remove=MemoryButton(L("chat.delete"),"#A54615",delegate {
+                var remove=MemoryButton(L("chat.delete"),"Danger",delegate {
                     actions.Children.Clear();
-                    actions.Children.Add(new TextBlock {Text=L("mem.sure"),VerticalAlignment=VerticalAlignment.Center,Foreground=Ink("#A54615"),FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,10,0)});
-                    actions.Children.Add(MemoryButton(L("mem.yes_delete"),"#A54615",async delegate {await change("noteDelete",row,row.title,row.body,"");}));
-                    var keep=MemoryButton(L("mem.keep"),"#527481",delegate {draw();});actions.Children.Add(keep);keep.Focus();
+                    actions.Children.Add(new TextBlock {Text=L("mem.sure"),VerticalAlignment=VerticalAlignment.Center,Foreground=Ink("Danger"),FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,10,0)});
+                    actions.Children.Add(MemoryButton(L("mem.yes_delete"),"Danger",async delegate {await change("noteDelete",row,row.title,row.body,"");}));
+                    var keep=MemoryButton(L("mem.keep"),"Soft",delegate {draw();});actions.Children.Add(keep);keep.Focus();
                 });
-                remove.Background=Brushes.White;remove.Foreground=Ink("#A54615");remove.BorderBrush=Ink("#D9A58C");remove.BorderThickness=new Thickness(1);
+                remove.Background=Ink("Page");remove.Foreground=Ink("Danger");remove.BorderBrush=Ink("badEdge");remove.BorderThickness=new Thickness(1);
                 System.Windows.Automation.AutomationProperties.SetName(remove,L("chat.delete")+" "+row.title);actions.Children.Add(remove);
             }
             if(found>shown){
-                var further=MemoryButton(String.Format(L("mem.next"),Math.Min(page,found-shown)),"#008E83",delegate {most+=page;draw();});further.FontSize=15;further.Padding=new Thickness(22,10,22,10);further.HorizontalAlignment=HorizontalAlignment.Left;cards.Children.Add(further);
+                var further=MemoryButton(String.Format(L("mem.next"),Math.Min(page,found-shown)),"Accent",delegate {most+=page;draw();});further.FontSize=15;further.Padding=new Thickness(22,10,22,10);further.HorizontalAlignment=HorizontalAlignment.Left;cards.Children.Add(further);
             }
-            if(shown==0)cards.Children.Add(new TextBlock {Text=L(words.Length>0?"mem.none_found":"mem.none"),Foreground=Ink("#527481"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
+            if(shown==0)cards.Children.Add(new TextBlock {Text=L(words.Length>0?"mem.none_found":"mem.none"),Foreground=Ink("Soft"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
             report.Text=String.Format(L("mem.count_of"),shown,found);
         };
         Action fill=delegate {
             filling=true;groups.Items.Clear();
             var counts=new Dictionary<string,int>();foreach(var row in data.rows){int n;string key=groupOf(row);counts.TryGetValue(key,out n);counts[key]=n+1;}
-            Action<string> section=delegate(string text){groups.Items.Add(new ListBoxItem {Content=new TextBlock {Text=text,FontSize=11,FontWeight=FontWeights.Bold,Foreground=Ink("#527481")},IsEnabled=false,Focusable=false,Margin=new Thickness(0,10,0,2)});};
+            Action<string> section=delegate(string text){groups.Items.Add(new ListBoxItem {Content=new TextBlock {Text=text,FontSize=11,FontWeight=FontWeights.Bold,Foreground=Ink("Soft")},IsEnabled=false,Focusable=false,Margin=new Thickness(0,10,0,2)});};
             Action<string,string,int> entry=delegate(string key,string text,int count){
-                var line=new DockPanel();var number=new TextBlock {Text=count.ToString(),Foreground=Ink("#527481")};DockPanel.SetDock(number,Dock.Right);line.Children.Add(number);
-                line.Children.Add(new TextBlock {Text=text,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("#143952"),FontWeight=FontWeights.SemiBold});
+                var line=new DockPanel();var number=new TextBlock {Text=count.ToString(),Foreground=Ink("Soft")};DockPanel.SetDock(number,Dock.Right);line.Children.Add(number);
+                line.Children.Add(new TextBlock {Text=text,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Ink("Text"),FontWeight=FontWeights.SemiBold});
                 var item=new ListBoxItem {Content=line,Tag=key,Padding=new Thickness(9,7,9,7)};System.Windows.Automation.AutomationProperties.SetName(item,text+" "+count);
                 groups.Items.Add(item);if(key==group)groups.SelectedItem=item;
             };
@@ -700,7 +658,7 @@ sealed partial class Yak {
         addButton.Click+=delegate {
             if(data==null)return;
             var panel=new StackPanel {Margin=new Thickness(14,12,14,12)};
-            draw();cards.Children.Insert(0,new Border {Child=panel,Background=Brushes.White,BorderBrush=Ink("#008E83"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(12),Margin=new Thickness(0,0,8,10)});
+            draw();cards.Children.Insert(0,new Border {Child=panel,Background=Ink("Page"),BorderBrush=Ink("Accent"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(12),Margin=new Thickness(0,0,8,10)});
             edit(panel,null);
         };
         groups.SelectionChanged+=delegate {var item=groups.SelectedItem as ListBoxItem;if(filling || item==null || item.Tag==null)return;group=(string)item.Tag;most=page;draw();};
@@ -779,17 +737,6 @@ sealed partial class Yak {
             System.Diagnostics.Process.Start("notepad.exe","\""+latest+"\"");
         }catch(Exception){status.Text=L("timing.none");}
     }
-    async void ShowUsage(){
-        if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
-        showingSetup=true;
-        try{
-            status.Text=L("task.wait");
-            string result=await SetupJob(PythonPath(),new {strings=labels,mode="usageSummary",conversation=conversation},status);
-            status.Text="";
-            MessageBox.Show(this,result,L("chat.usage_title"),MessageBoxButton.OK,MessageBoxImage.Information);
-        }catch(Exception){status.Text=L("chat.failed");}
-        finally{showingSetup=false;CancelSetupJob();}
-    }
     async void ExportReport(bool support){
         if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
         var dialog=new Microsoft.Win32.SaveFileDialog {Title=L(support?"diag.support":"diag.export"),FileName=support?"HeyYak-Support":"HeyYak-Private",Filter=L(support?"diag.zip":"diag.filters").Replace('¦','|'),FilterIndex=support?1:2,AddExtension=true,OverwritePrompt=true};
@@ -820,17 +767,17 @@ sealed partial class Yak {
         }catch(Exception){status.Text=L("chat.failed");}
     }
     Border BrainCard(UIElement content){
-        return new Border {Background=Brushes.White,BorderBrush=Ink("#D5E2E8"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(13),Margin=new Thickness(0,0,0,9),Child=content};
+        return new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(13),Margin=new Thickness(0,0,0,9),Child=content};
     }
-    TextBlock BrainHeading(string key){return new TextBlock {Text=L(key),FontSize=16,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),Margin=new Thickness(0,0,0,7)};}
+    TextBlock BrainHeading(string key){return new TextBlock {Text=L(key),FontSize=16,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(0,0,0,7)};}
     void BuildBrainPages(StackPanel host,StackPanel main,StackPanel local){
         var tabs=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,10)};
         var pages=new StackPanel[6];var buttons=new Button[6];
         var names=new[]{"brain.main","brain.vision","brain.image","brain.video","brain.story","brain.local"};
         for(int i=0;i<pages.Length;i++){
             int page=i;pages[i]=new StackPanel {Visibility=i==0?Visibility.Visible:Visibility.Collapsed};
-            buttons[i]=new ShownButton {Content=L(names[i]),Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("#008F80"):Ink("#EAF3F5"),Foreground=i==0?Brushes.White:Ink("#143952"),BorderThickness=new Thickness(0)};
-            buttons[i].Click+=delegate {for(int n=0;n<pages.Length;n++){pages[n].Visibility=n==page?Visibility.Visible:Visibility.Collapsed;buttons[n].Background=n==page?Ink("#008F80"):Ink("#EAF3F5");buttons[n].Foreground=n==page?Brushes.White:Ink("#143952");}};
+            buttons[i]=new ShownButton {Content=L(names[i]),Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,6,8,6),Background=i==0?Ink("Accent"):Ink("Side"),Foreground=i==0?Ink("OnAccent"):Ink("Text"),BorderThickness=new Thickness(0)};
+            buttons[i].Click+=delegate {for(int n=0;n<pages.Length;n++){pages[n].Visibility=n==page?Visibility.Visible:Visibility.Collapsed;buttons[n].Background=n==page?Ink("Accent"):Ink("Side");buttons[n].Foreground=n==page?Ink("OnAccent"):Ink("Text");}};
             tabs.Children.Add(buttons[i]);
         }
         host.Children.Add(tabs);
@@ -851,13 +798,13 @@ sealed partial class Yak {
     }
     Border BrainModelRole(string title,string help,bool visionRole){
         var body=new StackPanel();body.Children.Add(BrainHeading(title));
-        body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(0,0,0,9)});
+        body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(0,0,0,9)});
         var field=new TextBox {Text=visionRole?visionChoice:storyChoice,Padding=new Thickness(6),Margin=new Thickness(0,6,0,6)};
         var mainBox=new Tick {Content=L("brain.use_main"),IsChecked=field.Text.Length==0,Margin=new Thickness(0,0,0,5)};
         field.IsEnabled=mainBox.IsChecked!=true;
         mainBox.Click+=delegate {field.IsEnabled=mainBox.IsChecked!=true;if(mainBox.IsChecked==true){field.Text="";if(visionRole)visionChoice="";else storyChoice="";SaveMediaChoice();}};
         body.Children.Add(mainBox);
-        body.Children.Add(new TextBlock {Text=L("brain.model_id"),Foreground=Ink("#526577")});body.Children.Add(field);
+        body.Children.Add(new TextBlock {Text=L("brain.model_id"),Foreground=Ink("Soft")});body.Children.Add(field);
         field.TextChanged+=delegate {if(visionRole)visionChoice=field.Text.Trim();else storyChoice=field.Text.Trim();};
         field.LostFocus+=delegate {SaveMediaChoice();};
         Add(body,L("brain.find_model"),delegate {PickBrainRole(visionRole,delegate(string id){field.Text=id;mainBox.IsChecked=false;field.IsEnabled=true;SaveMediaChoice();});});
@@ -865,7 +812,7 @@ sealed partial class Yak {
     }
     Border BrainMediaRole(string title,string help,bool video){
         var body=new StackPanel();body.Children.Add(BrainHeading(title));
-        body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#526577"),Margin=new Thickness(0,0,0,9)});
+        body.Children.Add(new TextBlock {Text=L(help),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Soft"),Margin=new Thickness(0,0,0,9)});
         var selected=new TextBlock {Text=L("brain.selected")+" · "+(video?videoChoice:imageChoice),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,8)};
         var mainBox=new Tick {Content=L("brain.use_main"),IsChecked=video?videoUseMain:imageUseMain,Margin=new Thickness(0,0,0,8)};
         mainBox.Click+=delegate {if(video)videoUseMain=mainBox.IsChecked==true;else imageUseMain=mainBox.IsChecked==true;SaveMediaChoice();};
@@ -976,7 +923,7 @@ sealed partial class Yak {
         try{
             if(!String.Equals(Path.GetDirectoryName(Path.GetFullPath(path)),Path.Combine(home,"Generated"),StringComparison.OrdinalIgnoreCase)
                 || !File.Exists(path) || Path.GetExtension(path)!=(video?".mp4":".png"))throw new InvalidDataException();
-            var parent=pendingText==null?null:pendingText.Parent as StackPanel;
+            var parent=HolderOf(pendingText);
             if(parent==null)return;
             var controls=Row();
             if(video){
@@ -1025,14 +972,7 @@ sealed partial class Yak {
         IsVisibleChanged+=delegate {if(!IsVisible)bubble.IsOpen=false;};
         var talk=new StackPanel();talk.Children.Add(welcome);talk.Children.Add(thread);feed.Content=talk;
         var bar=footer;
-        Labelled(Add(bar,L("chat.new"),NewChat),"glyph.new","chat.new","chat.new",false);
-        var attachButton=Add(bar,L("chat.attach"),delegate {
-            if(child!=null)return;
-            var pick=new Microsoft.Win32.OpenFileDialog {Filter=L("chat.files")+"|*.txt;*.md;*.csv;*.json;*.png;*.jpg;*.jpeg;*.wav;*.mp3;*.ogg;*.flac"};
-            if(pick.ShowDialog(this)==true)Attach(pick.FileName);
-        });
-        Labelled(attachButton,"glyph.attach","word.file","chat.attach",false);
-        generationButton=Add(bar,L("gen.title"),PickGeneration);generationButton.Background=Brushes.Transparent;generationButton.Foreground=Ink("#086B67");generationButton.Padding=new Thickness(9,6,9,6);
+        generationButton=new ShownButton();
         try{
             var choices=json.Deserialize<string[]>(File.ReadAllText(MediaSettingsFile()));
             if(choices.Length>=2){imageChoice=choices[0]??"";videoChoice=choices[1]??"";}
@@ -1045,7 +985,7 @@ sealed partial class Yak {
         Icon(detachButton,"glyph.close","issue.closeFile");
         detachButton.Visibility=Visibility.Collapsed;
         var fileWatch=System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock));
-        EventHandler updateFile=delegate {detachButton.Visibility=fileLabel.Text.Length==0?Visibility.Collapsed:Visibility.Visible;};
+        EventHandler updateFile=delegate {detachButton.Visibility=footer.Visibility=fileLabel.Text.Length==0?Visibility.Collapsed:Visibility.Visible;};
         fileWatch.AddValueChanged(fileLabel,updateFile);
         Closed+=delegate {fileWatch.RemoveValueChanged(fileLabel,updateFile);};
         intentSearch.ToolTip=L("intent.search_notice");
@@ -1066,7 +1006,7 @@ sealed partial class Yak {
         });
         Add(settings,L("diag.support"),delegate {ExportReport(true);});
         Add(settings,L("diag.export"),ExportConversation);
-        Add(settings,L("chat.usage_title"),ShowUsage);
+        Add(settings,L("costs.title"),ShowUsage);
         Add(settings,L("timing.open"),ShowTaskTiming);
         Add(settings,L("clicks.title"),ShowClickLab);
         var vault=Row();credentials.Children.Add(vault);
@@ -1102,7 +1042,7 @@ sealed partial class Yak {
         MenuAction(menu,"chat.new",NewChat);
         MenuAction(menu,"diag.support",delegate {ExportReport(true);});
         MenuAction(menu,"diag.export",ExportConversation);
-        MenuAction(menu,"chat.usage_title",ShowUsage);
+        MenuAction(menu,"costs.title",ShowUsage);
         MenuAction(menu,"timing.open",ShowTaskTiming);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
         MenuAction(menu,"chat.capture",delegate {Open();ShowTools(true);targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});

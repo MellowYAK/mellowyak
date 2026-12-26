@@ -112,16 +112,11 @@ sealed partial class Calibration {
     // ---- the window ----
     Window window;ScrollViewer scroller;StackPanel longBody;DockPanel fullBody;Panel body;bool filling;Grid host;StackPanel side;Border sideFrame,foot,strip;WrapPanel footLeft,footRight;TextBlock noteLine,stripTitle,stripHelp;Button stripStop,menuButton;TextBlock heading;
     string page="model",note="";Job job;bool narrow;readonly List<KeyValuePair<string,string>> past=new List<KeyValuePair<string,string>>();readonly Dictionary<string,Button> nav=new Dictionary<string,Button>();readonly Dictionary<string,Action> pages=new Dictionary<string,Action>();readonly Dictionary<string,string> homes=new Dictionary<string,string>();
-    static readonly string[] Steps={"model","speed","skills","improve","summary"},Tools={"diagnostics","practice","clicks","results","activity"};
-    static readonly Dictionary<string,string> Pictures=new Dictionary<string,string>{{"diagnostics","M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6"},{"practice","M4 4h16v16H4z M4 10h16 M10 10v10"},{"clicks","M5 3l15 10-7 1-3 7z"},{"results","M4 20V9M11 20V4M18 20v-7"},{"activity","M2 12h5l3-8 4 16 3-8h5"}};
+    static readonly string[] Steps={"model","speed","skills","improve","summary"},Tools={"diagnostics","practice","clicks","results","activity","colors"};
+    static readonly Dictionary<string,string> Pictures=new Dictionary<string,string>{{"colors","M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"},{"diagnostics","M3 5h18M3 12h18M3 19h18M8 2v6M16 9v6M10 16v6"},{"practice","M4 4h16v16H4z M4 10h16 M10 10v10"},{"clicks","M5 3l15 10-7 1-3 7z"},{"results","M4 20V9M11 20V4M18 20v-7"},{"activity","M2 12h5l3-8 4 16 3-8h5"}};
     static void Theme(){
         ResourceDictionary look;using(var stream=typeof(Calibration).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
-        if(SystemParameters.HighContrast){
-            Action<Brush,string[]> put=delegate(Brush brush,string[] keys){foreach(var k in keys)look[k]=brush;};
-            put(SystemColors.WindowTextBrush,new[]{"Text","Soft","Line","Edge","ChosenText","goodText","warnText","badText","infoText","goodEdge","warnEdge","badEdge","infoEdge","OnStrip","Focus"});
-            put(SystemColors.WindowBrush,new[]{"Page","Side","Head","Chosen","ChosenRow","Off","Strip","Danger","good","warn","bad","info"});put(SystemColors.HighlightBrush,new[]{"Accent","AccentOver","AccentDown"});put(SystemColors.HighlightTextBrush,new[]{"OnAccent"});put(SystemColors.GrayTextBrush,new[]{"OffText"});
-        }
-        Application.Current.Resources=look;
+        Application.Current.Resources=look;Palette.Shape=button=>{button.Style=Look("Plain");};Palette.Begin(L);
     }
     void BuildShell(Window win){
         window=win;win.SetResourceReference(Control.BackgroundProperty,"Page");win.FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");win.FontSize=16;win.UseLayoutRounding=true;

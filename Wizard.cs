@@ -80,6 +80,7 @@ sealed partial class Calibration {
     bool Tuned {get {return speed!=null || Part(Part(Way(Own),"result"),"before")!=null;}}
     // Where a place at the side leads: to its results when there are some, otherwise to its first page.
     void OpenPart(string key){
+        if(key=="colors"){new ColorsWindow(window).ShowDialog();return;}
         if(job!=null && job.Page!="" && homes[job.Page]==key){Go(job.Page);return;}
         Go(key=="speed" && local && Tuned?"speed.results":key=="skills" && Tested?"skills.results":key=="practice"?"practice.apps":key=="clicks"?"clicks.buttons":key=="results"?"results.tests":key);
     }

@@ -84,7 +84,8 @@ sealed partial class Yak {
             } finally { if(setupProcess==p) CancelSetupJob(); }
         }
     }
-    static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
+    // A role of the chosen colour theme, or a fixed colour for the figure of Yak and drawn scenes.
+    static Brush Ink(string role){return role[0]=='#'?(Brush)new BrushConverter().ConvertFromString(role):Palette.Of(role);}
     static TextBlock Copy(string key,double size,string color){
         return new TextBlock {Text=L(key),FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,7)};
     }
@@ -93,20 +94,20 @@ sealed partial class Yak {
         StopWake();showingSetup=true;
         var win=new Window {Owner=this,Title=L("setup.open"),Width=Math.Min(560,SystemParameters.WorkArea.Width),
             Height=Math.Min(710,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,
-            Background=Ink("#FFF9EF"),FontFamily=FontFamily,ResizeMode=ResizeMode.CanResize,Topmost=true};
+            Background=Ink("Side"),FontFamily=FontFamily,ResizeMode=ResizeMode.CanResize,Topmost=true};
         var page=new StackPanel {Margin=new Thickness(26)};
         win.Content=new ScrollViewer {Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var hero=new DockPanel();
         var yak=new Image {Source=frames[0],Width=106,Height=106};
         DockPanel.SetDock(yak,Dock.Right); hero.Children.Add(yak);
         var title=new StackPanel();
-        var stage=Copy("setup.start",13,"#A54615");
-        var heading=Copy("setup.welcome",29,"#153F40");heading.FontWeight=FontWeights.Bold;
+        var stage=Copy("setup.start",13,"Danger");
+        var heading=Copy("setup.welcome",29,"Text");heading.FontWeight=FontWeights.Bold;
         title.Children.Add(stage);title.Children.Add(heading);hero.Children.Add(title);page.Children.Add(hero);
-        var intro=Copy("setup.intro",15,"#405859");page.Children.Add(intro);
+        var intro=Copy("setup.intro",15,"Soft");page.Children.Add(intro);
         var body=new StackPanel();
-        page.Children.Add(new Border {Background=Brushes.White,CornerRadius=new CornerRadius(18),Padding=new Thickness(18),Child=body});
-        var report=Copy("setup.tip",14,"#185B57");page.Children.Add(report);
+        page.Children.Add(new Border {Background=Ink("Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(18),Child=body});
+        var report=Copy("setup.tip",14,"Accent");page.Children.Add(report);
         var footer=Row();page.Children.Add(footer);
         var setupAutomatic=Option("setup.automatic_actions");setupAutomatic.IsChecked=autoApproveActions.IsChecked==true;
         setupAutomatic.Click+=delegate {
@@ -141,7 +142,7 @@ sealed partial class Yak {
         };
         cloudSearch.TextChanged+=delegate {applyCloudSearch();};
         localSearch.TextChanged+=delegate {applyLocalSearch();};
-        var routerHint=Copy("router.hint",13,"#7A3817");
+        var routerHint=Copy("router.hint",13,"warnText");
         var autoRow=Row();
         Add(autoRow,L("router.keys"),delegate {KeyPage(report);});
         Add(autoRow,L("router.openai"),delegate {wizardOpenAI=true;applyCloudSearch();});
@@ -151,7 +152,7 @@ sealed partial class Yak {
         showAuto();engine.SelectionChanged+=delegate {showAuto();};
         var ctx=new TextBox {Text=contextSize.Text,Padding=new Thickness(7)};
         var python=PythonPath();
-        var path=Copy("setup.python",12,"#605849");
+        var path=Copy("setup.python",12,"Soft");
         Action pathText=delegate {path.Text=File.Exists(python)?python:L("setup.python");};
         pathText();
         engine.SelectionChanged+=delegate {wizardIds=null;wizardOpenAI=false;cloudSearch.Clear();key.Password=ReadKey(engine.SelectedIndex+1);cloudName.ItemsSource=null;cloudName.Text=engine.SelectedIndex==2?RouterAuto:"";};
@@ -161,7 +162,7 @@ sealed partial class Yak {
         var cancel=Add(page,L("ui.stop"),CancelSetupJob);
         cancel.Visibility=Visibility.Collapsed;
         Action<string,Control> field=delegate(string label,Control c){
-            var caption=Copy(label,13,"#375856");caption.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=c});
+            var caption=Copy(label,13,"Soft");caption.SetBinding(VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=c});
             body.Children.Add(caption);c.MinHeight=32;body.Children.Add(c);
         };
         bool fetching=false;
@@ -217,25 +218,25 @@ sealed partial class Yak {
             intro.Text=L(step==0?"setup.intro":step==2?"setup.saved":cloud?"setup.cloud_help":"setup.local_help");
             if(step==0){
                 report.Text=L("setup.tip");
-                body.Children.Add(Copy("setup.automatic_help",13,"#405859"));
+                body.Children.Add(Copy("setup.automatic_help",13,"Soft"));
                 body.Children.Add(setupAutomatic);
-                body.Children.Add(Copy("setup.api_note",14,"#536563"));
+                body.Children.Add(Copy("setup.api_note",14,"Soft"));
                 for(int i=0;i<3;i++){
                     int pick=i;
                     var choice=Add(body,engine.Items[i].ToString(),delegate {cloud=true;engine.SelectedIndex=pick;draw(1);});
-                    choice.Background=Ink(i==1?"#A54615":"#115A56");choice.FontSize=17;choice.Height=45;
+                    choice.Background=Ink(i==1?"Danger":"Accent");choice.FontSize=17;choice.Height=45;
                 }
                 var api=Add(body,L("provider.deepseek"),delegate {cloud=true;engine.SelectedIndex=4;draw(1);});
-                api.Background=Ink("#115A56");api.FontSize=17;api.Height=45;
+                api.Background=Ink("Accent");api.FontSize=17;api.Height=45;
                 Add(body,L("provider.gemini"),delegate {cloud=true;engine.SelectedIndex=3;draw(1);});
                 Add(body,L("setup.local"),delegate {cloud=false;draw(1);});
                 Add(body,L("local.managed"),startManaged);
-                body.Children.Add(Copy("setup.pc_note",13,"#536563"));
+                body.Children.Add(Copy("setup.pc_note",13,"Soft"));
                 Add(footer,L("setup.later"),delegate {win.Close();});return;
             }
             if(step==2){
                 ((ScrollViewer)win.Content).ScrollToTop();
-                body.Children.Add(Copy("setup.model",13,"#536563"));
+                body.Children.Add(Copy("setup.model",13,"Soft"));
                 body.Children.Add(new TextBlock {Text=model.Text,FontSize=20,TextWrapping=TextWrapping.Wrap});
                 Add(footer,L("setup.enter"),delegate {win.Close();Open();});return;
             }

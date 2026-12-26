@@ -112,7 +112,7 @@ sealed partial class Yak {
         else if(File.Exists(VoiceKeyPath))File.Delete(VoiceKeyPath);
     }
     void BuildVoiceOptions(){
-        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.input_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),Margin=new Thickness(4,3,0,8)});
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.input_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(4,3,0,8)});
         var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;test.FontSize=15;test.Padding=new Thickness(18,9,18,9);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.level"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneLevel);
         voiceOptionsPanel.Children.Add(microphoneReport);
@@ -134,7 +134,7 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.listen_shortcut"),Margin=new Thickness(4)});
         listenShortcut.ItemsSource=new[]{L("speech.shortcut_off"),L("speech.shortcut_modifiers"),L("speech.shortcut_space")};listenShortcut.SelectedIndex=1;voiceOptionsPanel.Children.Add(listenShortcut);
         listenSound.IsChecked=true;voiceOptionsPanel.Children.Add(listenSound);
-        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("#143952"),Margin=new Thickness(4,14,0,8)});
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(4,14,0,8)});
         voiceOptionsPanel.Children.Add(speak);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_language"),Margin=new Thickness(4)});
         outputLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};outputLanguage.SelectedIndex=0;outputLanguage.SelectionChanged+=delegate {RefreshSpeechVoices();};voiceOptionsPanel.Children.Add(outputLanguage);
@@ -284,7 +284,7 @@ sealed partial class Yak {
         return "";
     }
     void SpeechInstallWizard(){
-        var win=new Window {Owner=settingsWindow??this,Title=L("speech.setup"),Width=580,Height=560,MinWidth=510,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("#F5FAFD"),Topmost=true};
+        var win=new Window {Owner=settingsWindow??this,Title=L("speech.setup"),Width=580,Height=560,MinWidth=510,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink("Side"),Topmost=true};
         var body=new StackPanel {Margin=new Thickness(18)};win.Content=new ScrollViewer {Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         body.Children.Add(new TextBlock {Text=L("speech.install_intro"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
         body.Children.Add(new TextBlock {Text=L("speech.folder"),FontWeight=FontWeights.SemiBold});
@@ -300,7 +300,7 @@ sealed partial class Yak {
         var compute=new ComboBox {ItemsSource=new[]{L("speech.cpu"),L("speech.cuda")},SelectedIndex=0,Margin=new Thickness(4)};
         body.Children.Add(new TextBlock {Text=L("speech.compute"),Margin=new Thickness(4,8,4,0)});body.Children.Add(compute);
         var progress=new ProgressBar {Height=8,Margin=new Thickness(0,14,0,8)};body.Children.Add(progress);
-        var report=new TextBlock {Text=L(SpeechInstalled()?"speech.installed":"speech.not_installed"),TextWrapping=TextWrapping.Wrap,Foreground=Ink("#143952"),Margin=new Thickness(0,0,0,10)};body.Children.Add(report);
+        var report=new TextBlock {Text=L(SpeechInstalled()?"speech.installed":"speech.not_installed"),TextWrapping=TextWrapping.Wrap,Foreground=Ink("Text"),Margin=new Thickness(0,0,0,10)};body.Children.Add(report);
         var install=Add(body,L("speech.install_now"),delegate {});install.HorizontalAlignment=HorizontalAlignment.Left;
         install.Click+=async delegate {
             if(speechPart.IsChecked!=true && dubbingPart.IsChecked!=true){report.Text=L("speech.choose_component");return;}

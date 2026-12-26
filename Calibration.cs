@@ -23,7 +23,8 @@ sealed partial class Calibration {
     static string python="";static int language;
     // languages.txt keeps one text per line, so a line break is written as a backslash and n there.
     static string L(string key){string value;return labels.TryGetValue(key,out value)?value.Replace("\\n","\n"):"["+key+"]";}
-    static Brush Ink(string hex){return (Brush)new BrushConverter().ConvertFromString(hex);}
+    // A role of the chosen colour theme, or a fixed colour for the figure of Yak and drawn scenes.
+    static Brush Ink(string role){return role[0]=='#'?(Brush)new BrushConverter().ConvertFromString(role):Palette.Of(role);}
     // What the controls themselves noticed, so that a check needs no guess. Typed text is not kept.
     static readonly object noteLock=new object();static event Action<string,string,string> Noted;
     static void Note(string target,string value){
@@ -310,7 +311,7 @@ sealed partial class Calibration {
         const int size=56;Spot at;if(!GetCursorPos(out at))return;
         if(ring==null){
             ring=new Window {WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,ShowActivated=false,Topmost=true,Focusable=false,IsHitTestVisible=false,Width=size,Height=size,Left=-4000,Top=-4000,
-                Content=new System.Windows.Shapes.Ellipse {Stroke=Ink("#FF7A00"),StrokeThickness=5,Margin=new Thickness(2)}};
+                Content=new System.Windows.Shapes.Ellipse {Stroke=Ink("Pointer"),StrokeThickness=5,Margin=new Thickness(2)}};
             // Transparent for the mouse, no activation, no entry in the window switcher.
             var handle=new WindowInteropHelper(ring).EnsureHandle();SetStyleBits(handle,-20,StyleBits(handle,-20)|0x20|0x80|0x8000000);
             ringTimer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(700)};ringTimer.Tick+=delegate {ringTimer.Stop();ring.Hide();};

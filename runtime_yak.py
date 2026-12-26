@@ -2354,6 +2354,7 @@ def step_report(lines):
     (folder/("Task-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")).write_text("\n".join(out),encoding="utf-8-sig")
 
 _steps_story=[]
+last_timing={}
 _failed_in_row=0
 
 def step_mark(kind,tool=None,operation=None):
@@ -2413,6 +2414,8 @@ def step_summary():
         totals={k:int(v*1000) for k,v in sums.items()},
         steps=[dict(name=g["name"],**{k:int(g[k]*1000) for k in ("think","look","act","gap")}) for g in groups]))
     diagnostic("task_timing_total",total_ms=int((now-s["start"])*1000),model_calls=calls,**{k+"_ms":int(v*1000) for k,v in sums.items()})
+    global last_timing
+    last_timing=dict(total=round(now-s["start"],1),**{k:round(v,1) for k,v in sums.items()})
     slow=max(groups,key=total)
     lines=[tr("timing.total",f(now-s["start"]),f(sums["think"]),f(sums["look"]),f(sums["act"]),f(sums["gap"])),
            tr("timing.bottleneck",slow["name"],f(total(slow)),int(100*total(slow)/max(.001,now-s["start"])),s["repeats"])]
@@ -3749,14 +3752,16 @@ def session_context(req):
     except (OSError,sqlite3.Error,ValueError):
         return []
 
-def usage_summary(conv=None):
+def usage_summary(conv=None,turn=None,since=0):
     from contextlib import closing
     path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"usage-metrics.sqlite3"
     if not path.is_file():return dict(available=False)
     try:
         with closing(sqlite3.connect(path,timeout=3)) as c:
-            if conv is None:
-                rows=c.execute("SELECT kind,metadata FROM events WHERE kind='usage' ORDER BY stamp").fetchall()
+            if turn is not None:
+                rows=c.execute("SELECT kind,metadata FROM events WHERE turn=? AND kind='usage' ORDER BY stamp",(turn,)).fetchall()
+            elif conv is None:
+                rows=c.execute("SELECT kind,metadata FROM events WHERE stamp>=? AND kind='usage' ORDER BY stamp",(since,)).fetchall()
             else:
                 rows=c.execute("SELECT kind,metadata FROM events WHERE conversation=? AND kind='usage' ORDER BY stamp",(conv,)).fetchall()
     except sqlite3.Error:
@@ -3772,8 +3777,18 @@ def usage_summary(conv=None):
         for source,missing in (("input_tokens","input_missing"),("output_tokens","output_missing"),("cost_usd","cost_missing")):
             value=item.get(source)
             if type(value) in (int,float) and value>=0:group[source]+=value
-            else:group[missing]+=1
+            elif source!="cost_usd" or key[0]!="local":group[missing]+=1 # A model on this computer has no price, so none is missing.
     return dict(available=True,groups=list(groups.values()),note="Totals include only reported values; missing counts are not zero-cost calls.")
+
+def usage_numbers(**which):
+    """Plain numbers for the window. missing counts the online requests whose price was not reported; local counts the requests that cost nothing because the model runs here."""
+    groups=usage_summary(**which).get("groups") or [];total=lambda key,rows=groups:sum(g[key] for g in rows)
+    return dict(calls=total("calls"),local=total("calls",[g for g in groups if g["provider"]=="local"]),input=total("input_tokens"),output=total("output_tokens"),cost=round(total("cost_usd"),6),missing=total("cost_missing"),tokens_missing=total("input_missing"))
+
+def usage_ranges(conv):
+    import datetime
+    day=datetime.datetime.now().replace(hour=0,minute=0,second=0,microsecond=0)
+    return dict(chat=usage_numbers(conv=conv or "-"),today=usage_numbers(since=day.timestamp()),month=usage_numbers(since=day.replace(day=1).timestamp()),all=usage_numbers())
 
 def usage_totals(conv=None):
     summary=usage_summary(conv)
@@ -4843,12 +4858,50 @@ def local_chat_response(port,route,body,format_key,timeout):
         else:raise
         return measured_result(request(port,route,compatible,timeout=timeout)[0])
 
-def engine_port(model):
+host_notice=None # The worker puts its way of telling the window here.
+def yak_owner():
+    """The Yak that started this worker. The model leaves the graphics cards together with it."""
+    try:
+        import psutil
+        host=psutil.Process(os.getppid());return [host.pid,host.create_time()] if host.name().lower()=="heyyak.exe" else None
+    except Exception:return None
+
+@contextlib.contextmanager
+def loading_model(req,model):
+    """Moving a model into memory can take a minute. The person is told, and this time is not taken from the time for thinking."""
+    began=[]
+    def start():
+        began.append(time.monotonic())
+        if host_notice:host_notice("loading",tr("load.note",model),"start")
+    try:yield start
+    finally:
+        if began:
+            took=time.monotonic()-began[0];budget=req.get("_planner") or {}
+            if "start" in budget:budget["start"]+=took
+            diagnostic("model_loaded",wait_ms=round(took*1000))
+            if host_notice:host_notice("loading","","end")
+
+_ollama_seen={}
+def ollama_ready(req,model,opts):
+    """Loads the model once and keeps it while Yak is open. What another program had loaded already is not noted, so Yak does not unload it when it closes."""
+    note=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"ollama-loaded.txt"
+    if time.monotonic()-_ollama_seen.get(model,-999)<60:return
+    try:
+        there=any(model in (m.get("name"),m.get("model")) for m in request(11434,"/api/ps",timeout=4)[0].get("models",[]))
+        if not there:
+            with loading_model(req,model) as start:
+                start();note.parent.mkdir(parents=True,exist_ok=True);note.write_text(model,encoding="utf-8")
+                request(11434,"/api/generate",dict(model=model,keep_alive="60m",stream=False,options=opts),timeout=240)
+        _ollama_seen[model]=time.monotonic()
+    except (OSError,ValueError) as exc:diagnostic("model_load_failed",error=type(exc).__name__)
+
+def engine_port(req,model):
     """The model studio may have found a quicker layout for this model. Without one, or when it does not start, Ollama runs the model."""
     try:
         import engine
         if not engine.chosen(model):return None
-        began=time.monotonic();port=engine.ensure(model,check_cancellation)
+        began=time.monotonic()
+        with loading_model(req,model) as start:port=engine.ensure(model,check_cancellation,owner=yak_owner(),loading=start)
         now=engine.read(engine.PROOFS).get(model) or {};diagnostic("engine_layout",used=bool(port),kind=((engine.chosen(model) or {}).get("layout") or {}).get("engine","") or "base",ignored=[r["key"] for r in now.get("rows",[]) if r["state"]=="no"] if port else [],wait_ms=round((time.monotonic()-began)*1000));return port
     except (ImportError,OSError,ValueError,KeyError) as exc:
         diagnostic("engine_layout",used=False,error=type(exc).__name__);return None
@@ -4899,7 +4952,7 @@ def chat(req,messages,threads=None):
     if deeper:opts["num_predict"]=max(3000,opts.get("num_predict",0))
     # Hidden thinking took more than half of each step on an ordinary computer, and a short decision was sometimes cut off by it. A profile can switch it on.
     thinking={"think":profile.get("effort","none")!="none"}
-    port=engine_port(model)
+    port=engine_port(req,model)
     if port:
         data=dict(model=model,messages=__import__("engine").messages_for(messages),temperature=opts["temperature"],max_tokens=opts["num_predict"],response_format={"type":"json_object"},chat_template_kwargs=dict(enable_thinking=thinking["think"]))
         data=__import__("engine").shape(model,data)
@@ -4907,7 +4960,8 @@ def chat(req,messages,threads=None):
         except __import__("urllib.error").error.HTTPError as exc:
             if exc.code!=400:raise
             diagnostic("engine_layout",used=False,status=exc.code) # Usually more text than the stored layout holds. Ollama shortens it.
-    return local_chat_response(11434,"/api/chat",dict(model=model,messages=ollama_messages(messages),stream=False,format="json",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
+    ollama_ready(req,model,opts)
+    return local_chat_response(11434,"/api/chat",dict(model=model,messages=ollama_messages(messages),stream=False,format="json",keep_alive="60m",options=opts,**thinking),"format",model_timeout(req,20 if req.get("_intent_probe") else 65))["message"]["content"]
 
 # Input understanding is deliberately separate from tools, permissions and execution.
 def layout_candidates(value):
