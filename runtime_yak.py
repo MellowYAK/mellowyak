@@ -4963,6 +4963,9 @@ def local_answer(choice,native,req):
         if choice.get("finish_reason")=="length":raise NativeToolProtocolError("Incomplete calls")
         call=accept_native_calls([dict(id=c.get("id") or "call_"+uuid.uuid4().hex,name=c["function"]["name"],arguments=c["function"]["arguments"]) for c in calls],native,req)
         record=req.get("_action_record")
+        thought=" ".join(str(message.get("reasoning_content") or "").split())
+        # Why this step was chosen is told again with the step. Without it the model sees only a place that it clicked and forgets what was there.
+        if thought:call["reasoning_note"]=thought[-320:]
         if record:diagnostic("native_call_ready",finish=choice.get("finish_reason"));record(dict(name=native[call["wire"]]["name"],arguments=call["arguments"]))
     return message.get("content") or ""
 
@@ -8054,7 +8057,7 @@ def pointer_move(a,req):
     return dict(action_id=uuid.uuid4().hex,dispatched=True,cursor_screen=list(last),verified=last==end)
 
 @serialized_input
-def desktop_click(a,req,dispatch_gate=None):
+def desktop_click(a,req,dispatch_gate=None,known=None):
     """Click once. A hand on the mouse before the press is not an unknown effect: wait briefly and aim again."""
     import win32gui
     target=req.get("_desktop_targets",{}).get(a["ref"])
@@ -8062,20 +8065,29 @@ def desktop_click(a,req,dispatch_gate=None):
     started=state["started"] if state else False
     for attempt in range(3):
         progress={"pressed":False}
-        try:return desktop_click_once(a,req,dispatch_gate,progress)
+        try:return desktop_click_once(a,req,dispatch_gate,progress,known)
         except InterruptedError as exc:
             check_cancellation()
             if progress["pressed"]:raise
             # Only the pointer moved. No button was pressed, so nothing in the application changed.
             if state:state["started"]=started
             foreground=bool(target) and win32gui.GetForegroundWindow()==target["binding"][0]
-            diagnostic("pointer_interrupted",attempt=attempt+1,foreground=foreground,pressed=False)
+            diagnostic("pointer_interrupted",attempt=attempt+1,foreground=foreground,pressed=False,reason=str(exc)[:60])
             if attempt==2 or not foreground:
                 raise NativeExecutionError("frame_changed" if foreground else "foreground_mismatch","input_prepare") from exc
             time.sleep(.4)
             req.setdefault("_desktop_targets",{})[a["ref"]]=target
 
-def desktop_click_once(a,req,dispatch_gate,progress):
+def still_there(known,point):
+    """Whether the control that is to be clicked is itself still at this place and reached by a click. What answers for a place on the screen can be Yak's own ring, or another object for the same control."""
+    try:
+        element=known.element_info.element;r=element.CurrentBoundingRectangle
+        same=(r.left<=point[0]<r.right and r.top<=point[1]<r.bottom and element.CurrentIsEnabled and not element.CurrentIsPassword and not element.CurrentIsOffscreen
+              and point_hits_control(element,point))
+    except Exception as exc:check_cancellation();diagnostic("still_there_failed",type=type(exc).__name__);return False
+    diagnostic("known_control_checked",same=bool(same));return bool(same)
+
+def desktop_click_once(a,req,dispatch_gate,progress,known=None):
     require_physical_mode(req)
     import __main__ as host,win32api,win32gui,ctypes
     from ctypes import wintypes as w
@@ -8100,7 +8112,7 @@ def desktop_click_once(a,req,dispatch_gate,progress):
     el=item.element_info.element
     rect=item.rectangle()
     if element_rid(el)!=target["rid"] or [rect.left,rect.top,rect.right,rect.bottom]!=target["bounds"] or el.CurrentIsPassword or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
-        raise InterruptedError("Desktop control changed")
+        if known is None or not still_there(known,point):raise InterruptedError("Desktop control changed")
     if any(u.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):raise InterruptedError("User input")
     mouse,_,send=native_input_executor()
     down,up=buttons[button]
@@ -8239,7 +8251,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
         raise InterruptedError("Control is obscured")
     if not point_hits_control(item.element_info.element,point):raise InterruptedError("Control is obscured")
-    return desktop_click(dict(ref=observed["ref"],count=count),req,dispatch_gate)
+    return desktop_click(dict(ref=observed["ref"],count=count),req,dispatch_gate,item)
 
 FILE_WINDOWS=("CabinetWClass","ExploreWClass","Progman","WorkerW")
 

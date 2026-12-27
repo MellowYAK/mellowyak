@@ -3512,7 +3512,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             messages[1]=dict(role="user",content=[dict(type="text",text=messages[1]["content"])]+
                              [dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}) for data in (visual.get("images") or [visual["data"]])])
         for exchange in history:
-            messages.append(dict(role="assistant",content=None,tool_calls=[
+            messages.append(dict(role="assistant",content=next((c["reasoning_note"] for c in exchange if c.get("reasoning_note")),None),tool_calls=[
                 dict(id=c["id"],type="function",function=dict(name=c["wire"],
                     arguments=json.dumps(c["arguments"],ensure_ascii=False))) for c in exchange]))
             messages.extend(dict(role="tool",tool_call_id=c["id"],

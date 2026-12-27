@@ -2898,4 +2898,10 @@ Physical verification on alpha.456: see the results under Alpha.457.
 
 After a click by its place in the picture, Yak tells the model the name of the button that was really pressed, so a wrong key is corrected at once.
 The advice to press the remaining buttons together now reaches the model.
+Physical verification on alpha.457: see the results under Alpha.458.
+
+## Alpha.458 Menu clicks no longer refused, reasons remembered
+
+Yak no longer refuses its own click when only its own pointer ring, or another object for the same control, answers for the place. Menus such as File, Save could not be opened for this reason.
+A local model is told again why it chose each of its last steps, so it remembers what it clicked.
 Physical verification pending.
