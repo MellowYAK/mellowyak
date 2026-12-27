@@ -11928,7 +11928,9 @@ def extra_call(key,a,req):
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
                 if page.get("lists"):result.update(lists=page["lists"],lists_note=page["lists_note"])
                 # In front, because a long look is cut at its end.
-                if page.get("page_words"):result=dict(page_words=page["page_words"],**result)
+                if page.get("page_words"):
+                    result=dict(page_words=page["page_words"],**result);read=req.setdefault("_read_here",[])
+                    if not read or read[-1]!=page["page_words"]:read.append(page["page_words"]);del read[:-8]
                 shown=req.pop("_shown_by_name",None)
                 if shown:result.update(shown_by_name=shown,shown_note="This thing has no action of its own and was not used yet. It is in the picture now: use surface_input at its place there.")
                 if page.get("elsewhere_in_page"):result.update(elsewhere_in_page=page["elsewhere_in_page"],elsewhere_note="These are also in this page but not in controls; some stand further up or down, outside the picture. To use one, call control_action with its name as ref; Yak brings it into view by itself. Do not scroll to look for it.")
@@ -20290,6 +20292,8 @@ def one_meant(fits,operation,req):
     """Several controls carry the same name. The operation often says which one is meant: only a menu can be expanded and only a field filled in. A control that is listed twice is still one."""
     known=req.get("_uia_control_refs") or {}
     able=[r for r in fits if operation in [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+    # An entry around a button has the same name, but Windows is sure of the action only for the button.
+    able=[r for r in able if operation in (r.get("actions") or [])] or able
     box=lambda r:(known.get(r["ref"]) or (0,0,0,{}))[3].get("bounds_screen")
     # A drop-down or a number field has a small field for typing inside, with the same name. The whole one is meant.
     whole=[box(r) for r in able if r["role"] in ("ComboBox","Spinner") and box(r)]
@@ -20397,6 +20401,15 @@ def named_refs(args,req):
         out["operation"]=next((op for op in order if op in offered),out["operation"])
     diagnostic("control_named",count=len(found))
     return out
+
+def pressed_choice(args,req):
+    """Pressing a choice, a tab or a box means what a press does there: it is chosen, or switched."""
+    record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if isinstance(args.get("ref"),str) else None
+    if not record or args.get("operation") not in ("invoke","press","click") or args.get("refs") or args.get("text"):return args
+    row=record[3];known=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])];meant={"RadioButton":"select","TabItem":"select","CheckBox":"toggle"}.get(row.get("role"))
+    if "invoke" in known or meant not in known:return args
+    diagnostic("press_understood",role=row["role"],operation=meant)
+    return dict(args,operation=meant)
 
 def reopened_menu(args,req):
     """An entry of a menu that has closed again is still named in the last list. It is reached the way a person does it: open the menu, then choose the entry."""

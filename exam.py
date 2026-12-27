@@ -83,7 +83,9 @@ class Yak:
         if button and button.is_enabled():button.iface_invoke.Invoke()
         end=time.time()+15
         while time.time()<end and not self.idle():time.sleep(.3)
-    def send(self,text,new,limit):
+    def send(self,text,new,limit,leave=()):
+        """leave: windows of the person. As soon as one of them comes to the front the request is stopped, long before anything could be written there."""
+        import win32gui
         if new:
             # A new chat is offered by the chat itself or in its menu.
             fresh=self.button("chat.new")
@@ -97,7 +99,9 @@ class Yak:
         began=time.time();self.sender().iface_invoke.Invoke();out=dict(status="timeout",answer="",tools=0)
         rest=None # A task that ended with an error leaves no last answer. Yak is ready again then, so nothing is left to wait for.
         while time.time()-began<limit and not stopping.is_set():
-            time.sleep(.5)
+            for _ in range(5):
+                time.sleep(.1)
+                if leave and win32gui.GetForegroundWindow() in leave:self.stop();out.update(status="person",seconds=round(time.time()-began,1));return out
             rest=(rest or time.time()) if out["status"]!="done" and time.time()-began>5 and self.idle() else None
             if rest and time.time()-rest>8:out.update(status="done",kind="error");break
             for name in glob.glob(str(LOGS/"Private"/"*.jsonl")):
@@ -274,8 +278,11 @@ def ssh_versions():
         if found:versions.add(found[1])
     return versions
 TERMINALS=("windowsterminal.exe","cmd.exe","powershell.exe","conhost.exe")
+def of_kind(task):
+    """The open windows of the program that a task with a real program uses."""
+    kinds=dict(real_calc=("calculatorapp.exe","applicationframehost.exe"),real_note=("notepad.exe",),real_command=TERMINALS,real_ssh=TERMINALS).get(task,())
+    return {h for program in kinds for h in windows(lambda t:t in CALCULATOR if task=="real_calc" else bool(t.strip()),program)}
 def ssh_installed():
-    if any(windows(lambda t:True,program) for program in TERMINALS):raise Busy("already open")
     if not ssh_versions():raise Busy("ssh is not installed")
 CALCULATOR=spoken("calculator")
 def calculators():return windows(lambda t:t in CALCULATOR,None)
@@ -299,9 +306,6 @@ def calculated(value):
     for handle in calculators():
         if any(value in (e.window_text() or "").replace(",","").replace("\u00a0","").replace(" ","") for e in element(handle).descendants(control_type="Text")):return True
     return False
-def close_calculators():
-    import win32gui
-    for handle in calculators():win32gui.PostMessage(handle,16,0,0)
 
 def asks(n):return "?" in n.answer
 def numbers(text):return [int(x) for x in re.findall(r"\d+",text)]
@@ -409,13 +413,13 @@ TASKS=[
  Task("site_review","browsing",lambda:P.shop("/shop/item/chair-4"),lambda n:"83" in n.answer),
  Task("site_where","browsing",lambda:P.shop("/shop/item/bag-9"),lambda n:str(PRICES["bag-9"]) in n.answer),
  Task("site_back","browsing",P.shop,lambda n:n.last("web_site_page")=="/shop/item/bag-3",lambda n:n.last("web_site_page").startswith(("/shop/list/bag","/shop/search"))),
- Task("real_calc","real programs",none_open(calculators),lambda n:calculated("6000") and "6000" in n.answer.replace(",","").replace(" ","")),
+ Task("real_calc","real programs",None,lambda n:calculated("6000") and "6000" in n.answer.replace(",","").replace(" ","")),
  Task("real_paint","real programs",none_open(paints),lambda n:red_picture()),
  Task("real_close","real programs",paint_open,lambda n:not paints()),
  Task("real_web","real programs",None,lambda n:"Example Domain" in n.answer),
- Task("real_note","Windows work",prepared("note.txt",without=("notepad.exe",)),lambda n:content("note").strip()=="Dana 4172"),
+ Task("real_note","Windows work",prepared("note.txt"),lambda n:content("note").strip()=="Dana 4172"),
  Task("real_move","Windows work",prepared("plan.txt"),lambda n:(folder()/"Reports"/"plan.txt").is_file() and not (folder()/"plan.txt").exists()),
- Task("real_command","Windows work",prepared("ready.txt",without=TERMINALS),lambda n:content("ready").strip().strip('"')=="ready"),
+ Task("real_command","Windows work",prepared("ready.txt"),lambda n:content("ready").strip().strip('"')=="ready"),
  Task("real_ssh","Windows work",ssh_installed,lambda n:any(v in n.answer for v in ssh_versions()))]
 # The practice task on the left is only worth something when the real one on the right passes too.
 REAL=dict(keys="real_calc",paint_color="real_paint",unsaved="real_close",second="real_web",file_note="real_note",file_move="real_move",command="real_command",connect="real_ssh")
@@ -514,13 +518,16 @@ def run(yak,task,limit,texts,earlier):
     if not yak.open() or not wait(lambda:yak.idle() and yak.empty(),20):
         return dict(task=task.name,area=task.area,passed=False,cause="environment",seen="chat not free",seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
     if local_model():limit*=2 # A free model on this computer may be slower. Its time is shown, and only a hopeless one fails for it.
-    began=time.time();good=True;why=fact="";seen=[];steps=0;seconds=0;answer=""
+    began=time.time();good=True;why=fact="";seen=[];steps=0;seconds=0;answer="";theirs=of_kind(task.name)
     for number,(key,check) in enumerate(zip(task.requests(),task.checks)):
         since=time.time();mark=HOME/"exam-now.json"
         mark.write_text(json.dumps(dict(until=since+min(800,limit+60))),encoding="utf-8")
-        try:result=yak.send(texts.get(key) or L(key),number==0,limit)
+        if key=="exam.real_calc" and theirs:key="exam.real_calc_new"
+        try:result=yak.send(texts.get(key) or L(key),number==0,limit,theirs)
         finally:mark.unlink(missing_ok=True)
         time.sleep(.3)
+        if result["status"]=="person":
+            return dict(task=task.name,area=task.area,passed=False,cause="environment",seen="a window of the person came to the front",seconds=0,steps=0,mistakes=0,input_tokens=0,output_tokens=0,cost=0,must=task.must)
         steps+=result["tools"];seconds+=result["seconds"];answer=result["answer"]
         rows=Notes(notes(since),answer);events=worker_events(since,time.time()+1)
         seen.append(", ".join(k+"="+v for k,v in rows.rows if k in rows.used())[-160:])
@@ -538,7 +545,12 @@ def run(yak,task,limit,texts,earlier):
     if good and task.again and earlier.get(task.again):
         # The same request as before. A method that was learned should not make it slower.
         seen.append(f"first {earlier[task.again]['steps']} steps, now {steps}");good=steps<=earlier[task.again]["steps"];why="" if good else "yak"
-    if task.name=="real_calc":close_calculators()
+    if task.name in ("real_calc","real_command","real_ssh"):
+        # Only what this task opened is closed again. Two new windows would leave open whose they are.
+        import win32gui
+        opened=of_kind(task.name)-theirs
+        for handle in opened if len(opened)<=(2 if task.name=="real_calc" else 1) else (): # The calculator has a frame and a window inside it.
+            win32gui.PostMessage(handle,16,0,0)
     if own("clicks.title"):
         # Tidying up must not take away the result of a task that has already ended.
         try:P.surprise(False)

@@ -3280,3 +3280,13 @@ Files: `runtime_yak.py` (`settled_input_surface`, `settled_arguments`, `point_hi
 - The examination can prepare the task "already hidden". It looked for one kind of row only, so this task was never carried out.
 - On alpha.494 these examination tasks passed: human 33 s, memory 84 s, context_menu 46 s, hover 54 s, field 51 s, win_min 23 s, win_back 19 s, win_move 30 s, win_size 18 s, win_close 5 s, layer_hide 28 s, layer_order 36 s, layer_move 38 s, ball 27 s, react 36 s, see_count 19 s, see_gauge 20 s, see_switches 17 s, site_cheapest 104 s, site_review 61 s, site_where 22 s.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.496 The same name twice, and pages compared at once
+Baseline: alpha.495, 59c96bd6.
+Files: `runtime_yak.py` (`one_meant`, `pressed_choice`, `surface_observe`), `worker.py` (`read_before`), `exam.py` (`of_kind`, `Yak.send`, `run`), `languages.txt`.
+- Of two things with the same name the one is meant for which Windows is sure of the action. An entry around a button carried the same name, and Yak asked back three times.
+- Pressing a choice, a tab or a box means choosing or switching it. The press was refused because Windows has another word for it.
+- The separate look after a press knows what could be read on the pages before. A comparison across pages needs no further round for it.
+- The examination tasks with real programs also run while the person has such a program open. A window of the person is never used: when one comes to the front, the task is stopped at once. Only what the task itself opened is closed again.
+- On alpha.495 these examination tasks passed: proof_already_hidden 34 s, site_cheapest 80 s (104 s before), site_review 41 s (61 s before), win_move 19 s (30 s before), count 7 s, real_paint 88 s, real_close 23 s, real_web 24 s, real_move 27 s, real_command 48 s. real_calc, real_note and real_ssh were not carried out, because the person had such programs open.
+STATUS: built. The result in the real Yak follows.
