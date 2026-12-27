@@ -2855,4 +2855,14 @@ Physical verification on alpha.450: see the results under Alpha.451.
 
 A local model gets the actions as real functions, like a model of a provider, when its engine says that it knows them. Before, it had to write each action as text and often only told what it was going to do.
 When a model answers in a wrong form, the task goes on in the old way.
+Physical verification on alpha.451: see the results under Alpha.452.
+
+## Alpha.452 Local models: time, one tool list, current picture
+
+A model on this computer has ten minutes to think in one task instead of three. Before, Yak stopped good work in the middle.
+The actions are sent to a local model once, as functions, and no longer a second time as text. Each step is read faster and long tasks fit into its memory.
+After an action that changed nothing on the screen, the model still gets the current picture. Before, it had to judge without seeing.
+A menu that is open already is not pressed a second time, which closed it. The entry inside it is pressed at once.
+In the studio, models can be found and downloaded from Hugging Face into a folder that you choose. A stopped download goes on where it was, and each file is checked at the end.
+A small guessing model beside the main file is recognised for more kinds of models.
 Physical verification pending.

@@ -101,7 +101,7 @@ sealed partial class Calibration {
     }
     void FindModels(){
         var words=Edit(findWords);words.TextChanged+=delegate {findWords=words.Text;};
-        Action search=delegate {searched=true;library.Clear();Ask("models.py","--search \""+Regex.Replace(findWords,@"[^\w .:-]","")+"\"",false,delegate(Data row){if(Value(row,"event")=="found")library=Rows(row,"models");},delegate {searched=false;note=library.Count==0?L("wizard.nothing"):"";});Draw();};
+        Action search=delegate {searched=true;library.Clear();Ask("models.py","--search \""+Regex.Replace(findWords,@"[^\w .:-]","")+"\"",false,delegate(Data row){if(Value(row,"event")=="found")library=Rows(row,"models");},delegate {searched=false;note=library.Count==0 && hub.Count==0?L("wizard.nothing"):"";});string plain=Regex.Replace(findWords,@"[^\w .:-]","").Trim();hub=new List<Data>();if(plain!="")Ask("models.py","--hub \""+plain+"\"",false,delegate(Data row){ReadFolder(row);if(Value(row,"event")=="hub")hub=Rows(row,"models");},delegate {if(hub.Count>0)note="";Draw();});Draw();};
         words.KeyDown+=delegate(object s,System.Windows.Input.KeyEventArgs e){if(e.Key==System.Windows.Input.Key.Enter)search();};
         Put(Under(L("btn.find")));Put(Labelled(L("say.find_field"),words));var go=Buttons(B(L("wizard.search"),search));go.Margin=new Thickness(0,12,0,8);Put(go);if(searched)Put(T(L("wizard.looking")));
         var rows=new List<FrameworkElement>();
@@ -110,6 +110,21 @@ sealed partial class Calibration {
             rows.Add(Entry(head,text,"",name==""?null:B(L("wizard.download"),delegate {Download(name);},"Plain",null,L("wizard.download")+" "+name)));
         }
         if(rows.Count>0)Put(Group(rows));
+        // Files from Hugging Face go into a folder that the person chooses.
+        if(hub.Count==0 && folder=="")return;
+        Put(Under(L("hub.title")));
+        Put(Group(new[]{Entry(L("hub.folder"),folder+" · "+String.Format(L("hub.free"),folderFree),"",B(L("hub.change"),PickFolder,"Plain","HubFolder"))}));
+        var files=new List<FrameworkElement>();foreach(var one in hub){string name=Value(one,"name");files.Add(Entry(name,Value(one,"gb")+" GB · "+L(Yes(one,"sees")?"say.sees":"say.blind")+(Value(one,"fit")=="card"?"":" · "+L("say.divided")),"",B(L("wizard.download"),delegate {HubDownload(name);},"Plain",null,L("wizard.download")+" "+name)));}
+        if(files.Count>0)Put(Group(files));
+    }
+    List<Data> hub=new List<Data>();string folder="",folderFree="";
+    void ReadFolder(Data r){if(Value(r,"event")=="folder"){folder=Value(r,"folder");folderFree=Value(r,"free_gb");}}
+    void PickFolder(){
+        using(var ask=new System.Windows.Forms.FolderBrowserDialog()){ask.Description=L("hub.folder");ask.ShowNewFolderButton=true;ask.SelectedPath=folder;if(ask.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+            Ask("models.py","--folder \""+ask.SelectedPath.TrimEnd('\\')+(ask.SelectedPath.Length<4?"/":"")+"\"",true,ReadFolder,delegate {Draw();});}
+    }
+    void HubDownload(string name){
+        bool ok=false;string why="",got="";Run(new Job {Kind="get",Title=L("run.download")},"models.py","--hub-get \""+name+"\"",delegate(Data row){ReadFolder(row);if(Value(row,"event")=="get_end"){ok=Yes(row,"ok");why=Value(row,"why");got=Value(row,"model");}},delegate {note=L(ok?"wizard.got":why=="space"?"hub.space":why=="damaged"?"hub.damaged":"wizard.not_got");if(ok){library.Clear();hub.Clear();folder="";finding=false;pick=got;}Refresh();});
     }
     void AddFile(){
         var ask=new Microsoft.Win32.OpenFileDialog {Filter=L("say.model_file")+"|*.gguf"};if(ask.ShowDialog(window)!=true)return;string added="";

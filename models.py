@@ -622,6 +622,80 @@ def search(words):
         out.append(dict(name=name,about=about,sees="vision" in text,tools="tools" in text,sizes=[s["tag"] for s in sizes],best=name+":"+fits[-1] if fits else "",gb=max((s["gb"] for s in sizes if not fits or s["tag"]==fits[-1]),default=0),known=bool(sizes)))
     real_sizes([m for m in out if len(words)>1][:6],pc)
     out.sort(key=lambda m:(not m["best"],not m["sees"],not m["tools"]));say(event="found",models=out[:40],all=len(out))
+HUB="https://huggingface.co/";FOLDER=engine.HOME/"models-folder.json"
+def hub_rows(repo):
+    with urllib.request.urlopen(urllib.request.Request(HUB+"api/models/"+repo+"/tree/main?recursive=true",headers={"User-Agent":"HeyYak"}),timeout=15) as reply:rows=json.loads(reply.read(8000000))
+    return [dict(path=r["path"],size=r["size"],sha=(r.get("lfs") or {}).get("oid","")) for r in rows if r.get("type")=="file" and r["path"].lower().endswith(".gguf")]
+def hub_choice(rows,pc):
+    """The packing of one model that suits this computer: the usual four-bit ones first, with all their parts, and the file for pictures and the small guesser beside it."""
+    body=[r for r in rows if not re.search(r"mmproj|(^|/)(mtp|dflash)|imatrix",r["path"],re.I)]
+    for pattern in (r"UD-Q4_K_XL",r"Q4_K_M",r"UD-Q4_K_M",r"Q4_K_S",r"UD-Q3_K_XL",r"Q3_K_M"):
+        parts=[r for r in body if re.search(r"[-_.]"+pattern+r"(-\d+-of-\d+)?\.gguf$",r["path"],re.I)]
+        gb=round(sum(r["size"] for r in parts)/2**30,1)
+        if parts and len({re.sub(r"-\d+-of-","-",r["path"]) for r in parts})==1 and fit(gb,pc)!="too_big":
+            eyes=sorted((r for r in rows if re.search(r"mmproj.*(bf16|f16)",r["path"],re.I)),key=lambda r:r["size"])[:1];more=sorted((r for r in rows if re.match(r"(mtp|dflash)[-_.]",r["path"].split("/")[-1],re.I)),key=lambda r:r["size"])[:1]
+            return dict(files=parts+eyes+more,gb=round(sum(r["size"] for r in parts+eyes+more)/2**30,1),sees=bool(eyes),fit=fit(gb,pc))
+    return None
+def models_folder(new=""):
+    """Where model files are put. Without a choice it is where the last own model lies, else the drive with the most room."""
+    import shutil,psutil
+    if new:
+        try:Path(new).mkdir(parents=True,exist_ok=True);engine.write(FOLDER,dict(folder=str(Path(new))))
+        except OSError:pass
+    place=engine.read(FOLDER).get("folder","")
+    if not place:
+        known=[Path(r["file"]).parent.parent for r in engine.read(engine.OWN).values() if Path(r.get("file","")).is_file()]
+        drives=[p.mountpoint for p in psutil.disk_partitions() if "fixed" in p.opts]
+        place=str(known[-1]) if known and len(known[-1].parts)>1 else str(Path(max(drives,key=lambda d:shutil.disk_usage(d).free))/"YakModels")
+    try:free=round(shutil.disk_usage(Path(place).anchor).free/2**30)
+    except OSError:free=0
+    say(event="folder",folder=place,free_gb=free);return Path(place)
+def hub(words):
+    """Models as files from Hugging Face. Only the words are sent."""
+    from concurrent.futures import ThreadPoolExecutor
+    from urllib.parse import quote
+    pc=hardware();models_folder()
+    with urllib.request.urlopen(urllib.request.Request(HUB+"api/models?search="+quote(words)+"&filter=gguf&sort=downloads&limit=10",headers={"User-Agent":"HeyYak"}),timeout=15) as reply:found=[m["id"] for m in json.loads(reply.read(4000000))]
+    def look(repo):
+        try:one=hub_choice(hub_rows(repo),pc)
+        except (OSError,ValueError,KeyError):return None
+        return dict(name=repo,gb=one["gb"],sees=one["sees"],fit=one["fit"]) if one else None
+    with ThreadPoolExecutor(5) as pool:say(event="hub",models=[r for r in pool.map(look,found) if r])
+def hub_get(repo,folder):
+    """Loads the files into the chosen folder, goes on where it stopped, compares the fingerprints and adds the model."""
+    import hashlib,shutil
+    if not re.fullmatch(r"[A-Za-z0-9][\w.-]{0,95}/[\w.-]{1,95}",repo):raise SystemExit("not a model name")
+    end=lambda ok,why="",model="":say(event="get_end",model=model or repo,ok=ok,why=why)
+    try:
+        chosen=hub_choice(hub_rows(repo),hardware());place=models_folder(folder)/repo.split("/")[1];place.mkdir(parents=True,exist_ok=True)
+        if not chosen:return end(False,"failed")
+        have=lambda r:(place/r["path"].split("/")[-1]).stat().st_size if (place/r["path"].split("/")[-1]).is_file() else 0
+        total=sum(r["size"] for r in chosen["files"]);missing=total-sum(min(have(r),r["size"]) for r in chosen["files"])
+        if shutil.disk_usage(place).free<missing+5*2**30:return end(False,"space")
+        done=0;last=0
+        for r in chosen["files"]:
+            target=place/r["path"].split("/")[-1];part=target.with_name(target.name+".part");size=r["size"]
+            if have(r)!=size:
+                began=part.stat().st_size if part.is_file() else 0
+                if began<size:
+                    with urllib.request.urlopen(urllib.request.Request(HUB+repo+"/resolve/main/"+r["path"],headers={"User-Agent":"HeyYak",**({"Range":f"bytes={began}-"} if began else {})}),timeout=60) as reply,open(part,"ab" if began and reply.status==206 else "wb") as out:
+                        if reply.status!=206:began=0
+                        while True:
+                            if stopping.is_set():return end(False,"stopped")
+                            block=reply.read(4<<20)
+                            if not block:break
+                            out.write(block);began+=len(block)
+                            if time.time()-last>1:last=time.time();say(event="get",model=repo,percent=int((done+began)*100/total),gb=round(total/2**30,1))
+                if part.stat().st_size<size:return end(False,"failed")
+                if r["sha"]:
+                    mark=hashlib.sha256()
+                    with open(part,"rb") as f:
+                        for block in iter(lambda:f.read(8<<20),b""):mark.update(block)
+                    if mark.hexdigest()!=r["sha"]:part.unlink();return end(False,"damaged")
+                os.replace(part,target)
+            done+=size
+        name=engine.add_own(place/chosen["files"][0]["path"].split("/")[-1]);end(bool(name),"" if name else "failed",name)
+    except (OSError,ValueError,KeyError):end(False,"failed")
 def get(model):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{1,180}",model):raise SystemExit("not a model name")
     import shutil
@@ -644,13 +718,16 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","add-file","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
             if line.strip()=="stop":stopping.set();return
     threading.Thread(target=listen,daemon=True).start()
     if a.search is not None:return search(a.search)
+    if a.hub:return hub(a.hub)
+    if a.hub_get:return hub_get(a.hub_get,a.folder)
+    if a.folder:models_folder("" if a.folder=="?" else a.folder);return
     if a.star:return star(a.star,a.name)
     if a.tries:return say(event="tries",model=a.tries,rows=engine.tries(a.tries),cards=(engine.program() or (0,0,[]))[2])
     if a.use_cloud:old=studio.switch(a.use_cloud,"3")[11];studio.reopen();return say(event="used",model=a.use_cloud,before=old)

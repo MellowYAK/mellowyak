@@ -1924,7 +1924,7 @@ def planned_chat(req,messages,schema=None):
     messages=without_pictures(req,messages)
     # Charge only inference time, never time spent reviewing or executing an action.
     from urllib.error import URLError
-    budget=req.setdefault("_planner",dict(remaining=180.0,calls=0))
+    budget=req.setdefault("_planner",dict(remaining=planning_seconds(req),calls=0))
     ceiling=os.environ.get("HEY_YAK_ASSESSMENT_MAX_MODEL_CALLS")
     if ceiling is not None:
         try:limit=int(ceiling)
@@ -1952,6 +1952,9 @@ def planned_chat(req,messages,schema=None):
     return result
 
 StreamActionReady=rt.StreamActionReady
+def planning_seconds(req):
+    """How long a task may think in all. A model on this computer costs nothing and needs longer for each step, so it is not cut off in the middle of its work."""
+    return 180.0 if req.get("provider") or rt.brain_mode() else 600.0
 
 def select_graceful_exit(req,observation,deadline,step):
     """One nonstreaming, tool-free nomination from current native evidence."""
@@ -3250,7 +3253,7 @@ def needless_question(req,observations):
     req["_question_weighed"]=(bool(req.get("_desktop_last_action")),);return True
 
 STEADY_FIELDS=("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures","known_interface","steps_instruction","progress_instruction")
-def steady_request(req,prompt,packet):
+def steady_request(req,prompt,packet,functions=False):
     """For a model on this computer: the rules and the tool list stand first and stay the same from step to step, so that the engine keeps them and reads only what is new. What belongs to this one step comes last."""
     rules,tools=req.get("_steady_rules"),packet.get("tool_contracts")
     if req.get("provider") or rt.brain_mode() or not rules or not tools or not prompt.startswith(rules):return prompt,packet
@@ -3262,11 +3265,12 @@ def steady_request(req,prompt,packet):
     if absent:sent["tools_not_available_now"]=absent
     if now:sent["instruction_for_this_step"]=now
     if "first_decision" in packet:sent["first_decision"]=packet["first_decision"]
+    if functions:return rules+rt.profile_style(req),dict(sent,tool_contracts=whole) # The engine gets the actions as functions, so they are not written out a second time.
     return rules+rt.profile_style(req)+"\ntool_contracts: "+json.dumps(whole,ensure_ascii=False),sent
 
 @rt.measured("agent_json")
 def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
-    req.setdefault("_planner",dict(remaining=180.0,calls=0))
+    req.setdefault("_planner",dict(remaining=planning_seconds(req),calls=0))
     if "goal" in packet and "observations" in packet and not req.get("_desktop_last_action") and req["_planner"].get("calls",0)<5:
         packet=dict(packet,reminder="If goal.original only states something, greets or introduces someone, stop inspecting and return the final result now with evidence [] and basis conversation.")
     next_visual=req.pop("_next_visual",None)
@@ -3289,7 +3293,7 @@ def agent_json(req,prompt,packet,validate,visual=None,stream_validate=None):
         record=req.get("_surface_observations",{}).get(capture.get("frame"))
         window=req.get("_observed_windows",{}).get(capture.get("target"),{})
         if (record and record.get("binding")==window.get("binding") and
-            0<=time.monotonic()-record.get("captured_at",0)<=60):
+            0<=time.monotonic()-record.get("captured_at",0)<=120):
             visual=saved
             packet=dict(packet,visual_capture=dict(capture,after_tool=saved["after_tool"],
                 observation=retained["observation"]))
@@ -3386,7 +3390,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             finally:rt.diagnostic("visual_inference",duration_ms=int((time.monotonic()-stamp)*1000))
             visual=None
         elif route!="primary":visual=None
-    rules,sent=steady_request(req,prompt,packet)
+    functions=bool(stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req))
+    rules,sent=steady_request(req,prompt,packet,functions)
     if sent is packet:rules=prompt+rt.profile_style(req)
     content=json.dumps(sent,ensure_ascii=False)
     if visual:
@@ -3417,8 +3422,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
     native_tools={}
     native_meta={}
     base_messages=list(messages)
-    if stream_validate is not None and packet.get("tool_contracts") and not req.get("_native_tools_unavailable") and rt.native_planning_supported(req):
-        native_tools=rt.native_planning_tools(packet["tool_contracts"],req)
+    if functions:
+        native_tools=rt.native_planning_tools(sent["tool_contracts"],req)
         # Some models answer only through a function when functions are offered. Without this one they pick a pointless inspection first.
         native_tools[FINAL_RESULT]=dict(name=FINAL_RESULT,schema=FINAL_RESULT_SCHEMA,advertised=dict(FINAL_RESULT_SCHEMA,required=[*FINAL_RESULT_SCHEMA["required"],"basis","task"]),
             description="Give the person the final answer or a clarification. Use it at once for plain conversation, greetings, statements and questions that need nothing from this computer. Same fields as the final result format. Never put a search query here.")
@@ -3450,7 +3455,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                     row=json.loads(call["result"])
                     if row.get("observation"):recent_rows[str(row["observation"])]=row
                 except (ValueError,TypeError,KeyError):pass
-        native_packet={k:v for k,v in packet.items() if k!="tool_contracts"}
+        native_packet={k:v for k,v in sent.items() if k!="tool_contracts"}
         if "observations" in native_packet:
             def covered(o):
                 replacement=recent_rows.get(str(o.get("id")),{})
@@ -6414,10 +6419,10 @@ def run_tools(req,choice):
             try:
                 scoped_visual=pending_visual in ("yak.surface_observe","yak.surface_visual_observe")
                 frame_id=json.loads(result).get("frame") if scoped_visual else None
-                if (not direct and frame_id and frame_id in req.setdefault("_sent_visual_frames",set()) and
-                    pending_visual!="yak.surface_visual_observe"):
-                    visual=None
-                    packet["visual_unchanged"]=True
+                same=not direct and frame_id and frame_id in req.setdefault("_sent_visual_frames",set()) and pending_visual!="yak.surface_visual_observe"
+                if same:packet["visual_unchanged"]=True
+                # A request holds only its own picture. After an action the earlier one is gone, so an unchanged picture is still shown.
+                if same and req.get("_current_primary_visual"):visual=None
                 else:
                     visual=observed_visual(req,result,pending_visual) if scoped_visual else visual_checkpoint(req,pending_visual)
                     if frame_id:req.setdefault("_sent_visual_frames",set()).add(frame_id)

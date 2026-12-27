@@ -8839,8 +8839,12 @@ def press_path(a,req):
             if not offset:break
         return names
     in_menu=record[3].get("role")=="MenuItem"
-    before=program_windows(origin[0]);result=ui_action("control_action",first,req);done=[label];reason=None;seen=[]
     plain=lambda text:" ".join(str(text or "").split("\t")[0].replace("&","").split()).casefold().rstrip(".\u2026")
+    before=program_windows(origin[0]);done=[label];reason=None;seen=[]
+    # A second press on a menu that is open already closes it. Its entries are there, so the next one is pressed at once.
+    ready={h for h in before if h!=origin[0] and plain(names[0]) in [plain(x["label"]) for x in menu_in_window([h]).get("menu_entries",[])]} if in_menu else set()
+    if ready:before=before-ready;result={};diagnostic("menu_open_already",count=len(ready))
+    else:result=ui_action("control_action",first,req)
     def places():
         found=[a["target"]] if win32gui.IsWindow(origin[0]) and win32gui.IsWindowEnabled(origin[0]) else []
         for hwnd in program_windows(origin[0])-before if win32gui.IsWindow(origin[0]) else ():

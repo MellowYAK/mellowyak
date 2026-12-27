@@ -2899,6 +2899,12 @@ may.self_look|Look at what he has?|Посмотреть, что у меня ес
 say.size_unknown|Size not known|Размер неизвестен
 say.divided|Fits when divided between the cards and memory|Помещается, если разделить между картами и памятью
 wizard.old_server|This model needs a newer Ollama. Nothing was loaded. A model file (GGUF) can be added without it.|Этой модели нужна более новая версия Ollama. Ничего не загружено. Файл модели (GGUF) можно добавить и без неё.
+hub.title|Model files from Hugging Face|Файлы моделей с Hugging Face
+hub.folder|Folder for model files|Папка для файлов моделей
+hub.free|{0} GB free|свободно {0} ГБ
+hub.change|Change folder|Изменить папку
+hub.space|There is not enough room in this folder. Choose a folder on another drive.|В этой папке мало места. Выберите папку на другом диске.
+hub.damaged|A downloaded file was damaged and was removed. Press Download again.|Скачанный файл повреждён и удалён. Нажмите «Скачать» ещё раз.
 btn.add_file|Add a model file|Добавить файл модели
 say.model_file|Model file (GGUF)|Файл модели (GGUF)
 say.file_added|{0} was added.|Модель {0} добавлена.

@@ -165,7 +165,7 @@ def guess_arguments(about,layout):
     if who=="built":return ["--spec-type","draft-mtp"]+far if about.get("built") else []
     file=about.get("draft") if who=="beside" else (facts(who) or {}).get("file")
     if not file or not re.fullmatch(r"[A-Za-z]+\d+",card):return []
-    return ["--spec-type","draft-dflash" if who=="beside" else "draft-simple","-md",file,"-devd",card,"-ngld","99"]+far
+    return ["--spec-type",("draft-mtp" if Path(file).name.lower().startswith("mtp") else "draft-dflash") if who=="beside" else "draft-simple","-md",file,"-devd",card,"-ngld","99"]+far
 def own_facts(model):
     row=read(OWN).get(model)
     if not row or not Path(row["file"]).is_file():return None
@@ -184,7 +184,7 @@ def add_own(file):
     if first and len(parts)<int(first[2]):return ""
     table=str(max(parts,key=lambda p:p.name)) if len(parts)>1 and b"per_layer_token_embd" in open(max(parts,key=lambda p:p.name),"rb").read(1<<20) else ""
     name=re.sub(r"(-\d+-of-\d+)?\.gguf$","",body.name);name=re.sub(r"[^A-Za-z0-9._-]","-",name).lower()
-    listed_=read(OWN);listed_[name]=dict(file=str(body),eyes=of(lambda p:kind(p)=="clip"),draft=of(lambda p:p.name.lower().startswith("dflash")),table=table,layers=value(".block_count"),built=value(".nextn_predict_layers"),experts=value(".expert_count"),context=value(".context_length"),parameters=str(rows.get("general.size_label") or ""));write(OWN,listed_);return name
+    listed_=read(OWN);listed_[name]=dict(file=str(body),eyes=of(lambda p:kind(p)=="clip"),draft=of(lambda p:re.match(r"(dflash|mtp)[-_.]",p.name.lower())),table=table,layers=value(".block_count"),built=value(".nextn_predict_layers"),experts=value(".expert_count"),context=value(".context_length"),parameters=str(rows.get("general.size_label") or ""));write(OWN,listed_);return name
 def facts(model):
     """The files and the build of a model that Ollama has, or of one from a file of the person."""
     if model in read(OWN):return own_facts(model)
