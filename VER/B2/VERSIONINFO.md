@@ -3134,3 +3134,14 @@ Not built, with the reason:
 - Item 9, events in place of looking again: the waits after an action are tenths of a second, while one decision of the model takes about 10 seconds. The gain would not be noticed.
 - Item 10, a debugger for web pages: Edge describes its page to Windows without one, including the fields of the form.
 STATUS: built. Physical verification follows in the next entry.
+
+### Alpha.483 Faults found while testing alpha.482
+Original goal: test alpha.482 in the built Yak. Baseline: alpha.482, 399e534.
+Files: `runtime_yak.py`, `worker.py`.
+Tested on alpha.482: the web form, which had failed three times, was filled in with one call, sent, and the page confirmed it. Choosing the last row of a list reached the right row, but only after a false report: the wheel was measured at the wrong place, so it said that nothing had moved.
+- The wheel is measured where the pointer really is.
+- Title and scroll bar buttons are left out by what belongs to those bars, not by their outline, which some programs report too small.
+- An entry counted without naming a list belongs to the one list of the window. With several lists the person is asked which.
+- The first instruction to the model says that a thing named by its order is given as its place at once.
+Checked from source before the build: `count3.py` 18 of 18 and 5 of 5, `count3t.py` 5 of 5, `scroll3.py` in a list, a folder with 300 files, a web page and a long text 12 of 12, each end reached and proven within 0.4 seconds.
+STATUS: built. Results in Yak follow in the next entry.

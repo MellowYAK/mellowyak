@@ -8570,8 +8570,15 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False):
             rows.append(row)
         except Exception:check_cancellation()
     if frames:
-        edges=[r["box"] for r in rows if r["kind"] in frames]
-        rows=[r for r in rows if r["kind"] not in frames and not any(boxes_inside(r["box"],edge) for edge in edges)]
+        # Only what belongs to the frame is left out. A program may put buttons of its own at the height of the title, and those do count.
+        parts=set()
+        for r in [r for r in rows if r["kind"] in frames][:40]:
+            try:
+                own=r["element"].FindAllBuildCache(4,wanted,cache)
+                for i in range(own.Length):
+                    edge=own.GetElement(i).CachedBoundingRectangle;parts.add((int(edge.left),int(edge.top),int(edge.right),int(edge.bottom)))
+            except Exception:check_cancellation()
+        rows=[r for r in rows if r["kind"] not in frames and r["box"] not in parts]
     if 50000 in kinds:rows=[r for r in rows if not caption_part(hwnd,((r["box"][0]+r["box"][2])//2,(r["box"][1]+r["box"][3])//2))]
     # The arrow inside a split button is a part of that one button.
     split=[r for r in rows if r["kind"]==50031]
@@ -8673,15 +8680,23 @@ def find_place(hwnd,place):
             # More entries can follow or come before what is on the screen.
             result["only_visible"]=True
         return dict(result,names=[r["name"][:40] for r in rows[:15]])
-    if not place["relation"]:return count(root,False)
+    def innermost(found):
+        holding=[r for r in found if shown_controls(r["element"],kinds,hwnd,cap=60)[0]]
+        # Of frames that lie in one another, the innermost is the bar or list itself.
+        return [r for r in holding if not any(o is not r and o["box"]!=r["box"] and boxes_inside(o["box"],r["box"]) for o in holding)]
+    if not place["relation"]:
+        if positions:
+            # An entry belongs to a list. With one list in the window it is that one; with several, the person says which.
+            inner=innermost(shown_controls(root,(50008,50028,50036,50018),hwnd)[0])
+            if len({r["box"] for r in inner})>1:return dict(problem="several_places",total=0,names=[r["name"][:40] for r in inner[:10]])
+            if inner:return count(inner[-1]["element"])
+        return count(root,False)
     if place["relation"]=="in":
         said=place["anchor"];role=PLACE_CONTAINERS.get(said.replace(" ","").casefold())
         found,_=shown_controls(root,tuple(PLACE_CONTAINERS.values()),hwnd,None if role else said)
         found=[r for r in found if not role or r["kind"]==role]
-        holding=[r for r in found if shown_controls(r["element"],kinds,hwnd,cap=60)[0]]
-        if not holding:return dict(problem="none_there" if found else "place_missing",total=0)
-        # Of frames that lie in one another, the innermost is the bar or list itself.
-        inner=[r for r in holding if not any(o is not r and o["box"]!=r["box"] and boxes_inside(o["box"],r["box"]) for o in holding)]
+        inner=innermost(found)
+        if not inner:return dict(problem="none_there" if found else "place_missing",total=0)
         if len({r["box"] for r in inner})>1:return dict(problem="several_places",total=0,names=[r["name"][:40] for r in inner[:10]])
         return count(inner[-1]["element"])
     anchors=outermost(shown_controls(root,(),hwnd,place["anchor"])[0])
@@ -10772,7 +10787,7 @@ def physical_input(a,req):
                 send([mouse(up)]);dragging=False
         elif op in ("scroll","scroll_horizontal"):
             if op=="scroll":
-                try:rolled=scroll_of(item_at((x,y)).element_info.element);stood=scroll_place(rolled) if rolled else None
+                try:rolled=scroll_of(item_at(start).element_info.element);stood=scroll_place(rolled) if rolled else None
                 except Exception:check_cancellation();rolled=stood=None
             for n in range(abs(a["ticks"])):
                 guard()
