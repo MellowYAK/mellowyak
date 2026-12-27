@@ -3154,3 +3154,14 @@ Files: `runtime_yak.py`, `worker.py`.
 - A window with a list that is only partly visible says which list it is and how an entry is chosen by its order or its name in one call. In alpha.483 the model moved the page around the list, then used the wheel and the scroll bar.
 - A scroll says which part it moved, and that the lists inside it did not move.
 STATUS: built. Results in Yak follow in the next entry.
+
+### Alpha.485 Several layers against mistakes
+Original goal of the owner: no mistakes. Try different ways and layers until it holds. Baseline: alpha.484, 64e281f.
+Files: `runtime_yak.py`, `worker.py`, `words.json`, `languages.txt` (1 new row).
+Tested on alpha.484 in Yak: the last row of a list and then the third row were each chosen with one call. The web form was filled in with one call and sent; the call again came without its first reference, and that no longer mattered. Row 40 failed: the list creates only the entries on the screen, so counting ended at ten, and then the same old picture was clicked three times.
+- First layer, without the model. A request that says everything is carried out at once, in English, Hebrew and Russian: an entry by its order or its name in a list, a control by its name, and any of these inside a named program. Whatever does not fit exactly one control goes to the model unchanged.
+- Second layer, the list itself. Windows can ask a list for one entry after another, also for those that are not created yet. A list that can only be scrolled is read in overlapping pages; if the overlap is not clear, nothing is claimed.
+- A picture that became old always leads to a new look. It did so only once for each window.
+- A task is not ended by an answer that only announces the next step when the last step failed because the window had moved on.
+- An answer in another language than the request is recognised with the language detection that Windows has built in, and translated. One request in English had been answered in German.
+STATUS: built. Results in Yak follow in the next entry.

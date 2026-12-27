@@ -171,6 +171,31 @@ def execution_state(req,route,reason,remaining=False,definitions=False):
                global_tools=global_agent_tools_enabled(),request_tools=agent_tools_allowed(req),
                local_desktop_count=sum(1 for name in NATIVE if name in DESKTOP_AGENT_TOOLS))
 
+_language_service=None
+def languages_of(text):
+    """The languages a text can be in, the most likely first, from the detection that Windows has built in. Empty when it cannot tell, for example for very few words."""
+    global _language_service
+    import ctypes
+    from ctypes import wintypes as w
+    text=str(text)[:2000]
+    if len(text.split())<4:return []
+    class Guid(ctypes.Structure):_fields_=[("a",w.DWORD),("b",w.WORD),("c",w.WORD),("d",ctypes.c_ubyte*8)]
+    class Wanted(ctypes.Structure):_fields_=[("size",ctypes.c_size_t)]+[("text%d"%i,w.LPWSTR) for i in range(7)]+[("guid",ctypes.POINTER(Guid)),("bits",w.DWORD)]
+    class Range(ctypes.Structure):_fields_=[("start",w.DWORD),("end",w.DWORD),("description",w.LPWSTR),("description_length",w.DWORD),("data",ctypes.c_void_p),("size",w.DWORD),("kind",w.LPWSTR),("actions",ctypes.c_void_p),("count",w.DWORD),("names",ctypes.c_void_p)]
+    class Bag(ctypes.Structure):_fields_=[("size",ctypes.c_size_t),("ranges",ctypes.POINTER(Range)),("count",w.DWORD),("service",ctypes.c_void_p),("service_size",w.DWORD),("caller",ctypes.c_void_p),("caller_size",w.DWORD),("context",ctypes.c_void_p)]
+    try:
+        api=ctypes.WinDLL("elscore.dll")
+        if _language_service is None:
+            wanted=Wanted();wanted.size=ctypes.sizeof(Wanted);found,count=ctypes.c_void_p(),w.DWORD()
+            wanted.guid=ctypes.pointer(Guid(0xCF7E00B1,0x909B,0x4D95,(ctypes.c_ubyte*8)(0xA8,0xF4,0x61,0x1F,0x7C,0x37,0x77,0x02))) # Microsoft Language Detection
+            if api.MappingGetServices(ctypes.byref(wanted),ctypes.byref(found),ctypes.byref(count)) or not count.value:return []
+            _language_service=found
+        bag=Bag();bag.size=ctypes.sizeof(Bag)
+        if api.MappingRecognizeText(_language_service,w.LPCWSTR(text),w.DWORD(len(text)),w.DWORD(0),None,ctypes.byref(bag)):return []
+        try:return [x for x in ctypes.wstring_at(bag.ranges[0].data,bag.ranges[0].size//2).split("\0") if x] if bag.count else []
+        finally:api.MappingFreePropertyBag(ctypes.byref(bag))
+    except Exception as exc:diagnostic("language_unread",type=type(exc).__name__);return []
+
 _answer_language=""
 
 def answer_language(goal):
@@ -1079,6 +1104,21 @@ INSTANT_FILE_WORK=spoken("instant_file_work")
 # "Choose X in the message": the one button with this name in any window of the program in use.
 INSTANT_CHOICE=spoken("instant_choice")
 
+def instant_place(said):
+    """"The last row in the list" as a place that the host counts itself, or None. Buttons are left out: which of them belong together is a question for the eye."""
+    import re
+    for pattern in spoken("instant_place"):
+        found=re.fullmatch(pattern,said,flags=re.I)
+        if not found:continue
+        order=found["order"].casefold();digits=re.match(r"\d+",order)
+        n=int(digits[0]) if digits else next((n for words,n in spoken("instant_place_orders") if re.fullmatch(words,order)),None)
+        if not n:return None
+        where=(found["where"] or "").strip(" \"'")
+        if where.casefold() in spoken("instant_place_lists"):where=""
+        kind="TabItem" if found["noun"].casefold() in spoken("instant_place_tabs") else "ListItem"
+        return dict(kind="place",place="#"+("last" if n<0 else str(n))+" "+kind+(" in "+where if where else ""),open=found["verb"].casefold() in spoken("instant_place_opens"))
+    return None
+
 def named_entry(entries,name,folders=None):
     """The one entry of a folder that has this name, with or without its ending, or None."""
     name=name.strip().strip("\"'").casefold()
@@ -1129,12 +1169,26 @@ def instant_parse(goal):
     for word in sorted((w for words in INSTANT_WORDS.values() for w in words["polite"]),key=len,reverse=True):
         if bare.casefold().startswith(word+" "):bare=bare[len(word):].strip()
         if bare.casefold().endswith(" "+word):bare=bare[:-len(word)].strip()
+    place=instant_place(bare)
+    if place:return place
+    for pattern in spoken("instant_entry"):
+        found=re.fullmatch(pattern,bare,flags=re.I)
+        if found:return dict(kind="entry",name=found["a"].strip(" \"'"),open=found["verb"].casefold() in spoken("instant_place_opens"))
+    for pattern in spoken("instant_inside"):
+        found=re.fullmatch(pattern,bare,flags=re.I)
+        # "In program X, ..." is the same command for the window of that program.
+        inner=instant_parse(found["rest"]) if found else None
+        if inner and not inner.get("app") and inner["kind"] in ("place","entry","named","keys","type","scroll"):return dict(inner,app=found["app"].strip(" \"'"))
     for work,pattern in INSTANT_FILE_WORK:
         found=re.fullmatch(pattern,bare,flags=re.I)
         if found:return dict(kind="file_work",work=work,a=found["a"],b=found.groupdict().get("b"))
     for pattern in INSTANT_CHOICE:
         found=re.fullmatch(pattern,bare,flags=re.I)
         if found and len(found["a"])<=60:return dict(kind="named",name=found["a"].strip(" \"'"),message=True)
+    for pattern in spoken("instant_click"):
+        found=re.fullmatch(pattern,bare,flags=re.I)
+        # Whether exactly one control has this very name is checked in the window; everything else goes to the model.
+        if found and len(found["a"])<=60:return dict(kind="named",name=found["a"].strip(" \"'"),clicked=True)
     for words in INSTANT_WORDS.values():
         whole=said
         for word in words["polite"]:
@@ -1449,6 +1503,19 @@ def instant_command(source,emit,read):
         if used:
             # In quiet mode the window of the task stays behind, so the last window in front is another one, the person's.
             handle=used["window_handle"];source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
+        if plan.get("app"):
+            # The program is named. Exactly one window that the person can see must have that name.
+            wanted=plan["app"].casefold();fits=[]
+            def one(h,_):
+                if win32gui.IsWindowVisible(h) and not win32gui.GetWindow(h,4) and window_visible_on_desktop(h):
+                    title=win32gui.GetWindowText(h).strip().casefold()
+                    if title and (title==wanted or re.split(r" [-\u2013\u2014] ",title)[-1]==wanted):fits.append(h)
+                return True
+            win32gui.EnumWindows(one,None)
+            if len(fits)!=1:return False
+            if fits[0]!=handle:
+                handle=fits[0];source=dict(source,externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1])
+                if not quiet_mode(req) and not win32gui.IsIconic(handle):present_user_window(handle,host.window_identity(handle))
         if not (handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle)):return False
         pid=win32process.GetWindowThreadProcessId(handle)[1]
         if pid!=source.get("externalPid"):return False
@@ -1469,6 +1536,19 @@ def instant_command(source,emit,read):
             if moved is None:return False # Nothing was sent. The model may know another way.
             _last_scroll=(time.monotonic(),plan)
             emit("answer",tr("instant.done" if moved else "instant.unchanged",source["goal"]));return True
+        if kind in ("place","entry"):
+            page=call("control_list",target=target,query=plan["place"] if kind=="place" else plan["name"],limit=20);mark("look");rows=page.get("items") or []
+            wish="invoke" if plan["open"] and not (kind=="place" and plan["place"].split()[1]=="TabItem") else "select"
+            if kind=="entry":
+                rows=[r for r in rows if r.get("role") in ("ListItem","DataItem","TreeItem") and " ".join(str(r.get("label") or "").split()).casefold()==plan["name"].casefold()]
+                if page.get("next_offset") is not None:return False
+            # Nothing is guessed: no such list, several lists or fewer entries go to the model, which can look and ask.
+            if page.get("place_problem") or len(rows)!=1 or rows[0].get("enabled") is False or wish not in (rows[0].get("actions") or []):return False
+            sent=True;result=call("control_action",target=page.get("window_target") or target,ref=rows[0]["ref"],operation=wish);mark("response")
+            good=result.get("stated_outcome") in ("done","already_so")
+            diagnostic("instant_command",kind=kind,verified=good,program=exe,outcome=result.get("stated_outcome"),**times)
+            if not good and wish=="select":return False # Choosing an entry once more does no harm, so the model may look and finish it.
+            emit("answer",tr("instant.chosen" if good else "instant.unchanged",str(rows[0].get("label") or "")[:120] if good else source["goal"]));return True
         if kind=="named":
             wanted=plan["name"].casefold()
             if plan.get("message"):
@@ -1480,11 +1560,13 @@ def instant_command(source,emit,read):
                 if len(holders)!=1:return False
                 handle=holders[0];binding=host.window_identity(handle);target=bind_observation_window(binding,req);req["_in_use_window"]=handle
             page=call("control_list",target=target,query=plan["name"],limit=20);mark("look")
+            presses=dict(Button="invoke",MenuItem="invoke",TabItem="invoke",SplitButton="invoke",Hyperlink="invoke")
+            if plan.get("clicked"):presses.update(TabItem="select",ListItem="select",RadioButton="select",CheckBox="toggle")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
-                  and x.get("role") in ("Button","MenuItem","TabItem","SplitButton") and "invoke" in (x.get("actions") or [])]
+                  and presses.get(x.get("role")) in (x.get("actions") or [])]
             if len(same)==1 and page.get("next_offset") is None:
                 rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
-                sent=True;call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation="invoke");mark("sent")
+                sent=True;call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
                 good=False;until=time.monotonic()+1.5
                 while not good and time.monotonic()<until:
                     check_cancellation();good=not win32gui.IsWindow(handle) or screen_differs(before,instant_view(handle,rect,req))
@@ -8650,6 +8732,46 @@ def partial_lists(rows,elements):
 LISTS_NOTE=("Each of these lists has entries outside the window. Choose an entry by its order with one control_action: ref is its place as shown in third and last, with any number, and operation is select. "
             "Choose an entry by its name with that exact name as ref, also when it is not visible. Both find it without scrolling, dragging a scroll bar or counting.")
 
+def entry_of_list(element,n,kinds):
+    """The n-th entry of a list, from the list itself. Windows can ask a list for one entry after another, also for those that the program has not created yet. (row, how many there are) or None when the list cannot be asked."""
+    from pywinauto.uia_defines import IUIA
+    from comtypes.automation import VARIANT
+    api=IUIA().UIA_dll
+    try:
+        pattern=element.GetCurrentPattern(10019)
+        if not pattern:return None
+        box=pattern.QueryInterface(api.IUIAutomationItemContainerPattern);item=None;count=0;until=time.monotonic()+3
+        while count<n:
+            check_cancellation()
+            item=box.FindItemByProperty(item,0,VARIANT())
+            if not item:return None,count
+            if time.monotonic()>until:return None
+            if not kinds or item.CurrentControlType in kinds:count+=1
+        made=item.GetCurrentPattern(10020)
+        if made:made.QueryInterface(api.IUIAutomationVirtualizedItemPattern).Realize()
+        into=item.GetCurrentPattern(10017)
+        if into:into.QueryInterface(api.IUIAutomationScrollItemPattern).ScrollIntoView()
+        time.sleep(.12);r=item.CurrentBoundingRectangle
+        return dict(element=item,kind=item.CurrentControlType,name=str(item.CurrentName or "").strip(),box=(int(r.left),int(r.top),int(r.right),int(r.bottom))),count
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("list_not_asked",type=type(exc).__name__);return None
+
+def entry_by_pages(element,pattern,rows,kinds,hwnd,n):
+    """The n-th entry of a list that can only be scrolled. Every page has to overlap the one before it, and in one way only, or nothing is claimed."""
+    names=[r["name"] for r in rows];until=time.monotonic()+6
+    while time.monotonic()<until:
+        check_cancellation();stood=scroll_place(pattern)
+        if not stood:return None
+        if stood["at_end"]:return None,len(names)
+        # Two thirds of what is visible at once.
+        pattern.SetScrollPercent(-1,min(100.0,stood["position"]+66*stood["visible_share"]/max(1,100-stood["visible_share"])));time.sleep(.12)
+        page,_=shown_controls(element,kinds,hwnd);new=[r["name"] for r in page]
+        fits=[k for k in range(1,min(len(new),len(names))+1) if names[-k:]==new[:k]]
+        if len(fits)!=1:return None
+        start=len(names)-fits[0];names+=new[fits[0]:]
+        if n<=len(names):return page[n-1-start],None
+    return None
+
 def counted_in_list(element,rows,kinds,hwnd,n,result):
     """A list shows only a part of its entries. The program is asked for all of them first. A list that creates only the visible ones is moved to the end that is meant and counted there."""
     pattern=scroll_of(element,1);place=scroll_place(pattern) if pattern else None
@@ -8663,7 +8785,10 @@ def counted_in_list(element,rows,kinds,hwnd,n,result):
         place,growing=scroll_to_limit(pattern,n==-1);time.sleep(.1)
         rows,_=shown_controls(element,kinds,hwnd)
         if growing or not place or not place["at_end" if n==-1 else "at_start"]:return dict(problem="not_on_screen",total=len(rows))
-    if n>len(rows):return dict(problem="not_on_screen",total=len(rows),wanted=n)
+    if n>len(rows):
+        found=entry_of_list(element,n,kinds) or entry_by_pages(element,pattern,rows,kinds,hwnd,n)
+        if not found:return dict(problem="not_on_screen",total=len(rows),wanted=n)
+        return dict(row=found[0],total=found[1],order="of_the_program") if found[0] else dict(problem="fewer",total=found[1])
     return dict(row=rows[n-1 if n>0 else -1],total=len(rows),order="of_the_program") if rows else result
 
 def outermost(rows):
