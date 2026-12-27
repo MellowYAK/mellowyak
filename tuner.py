@@ -34,8 +34,9 @@ def neighbours(about,layout,cards,cpu):
         if len(many)==2:put("order",cards=many[::-1],split=split[::-1])
         put("way",way="row" if layout.get("way")!="row" else "layer")
     if about["eyes"]:
-        for c in cards:
-            if c["id"]!=layout.get("eyes") and c["id"]!=(many or [""])[0]:put("eyes",eyes=c["id"])
+        # The eyes can lie beside the large model, on another card, or with the processor.
+        for place in [c["id"] for c in cards]+["none"]:
+            if place!=(layout.get("eyes") or (many or ["none"])[0]):put("eyes",eyes=place)
     if partly(about,layout):
         for n in dict.fromkeys((cpu["cores"],max(1,cpu["cores"]-1),cpu["threads"],max(1,cpu["cores"]//2))):
             if n!=layout.get("threads"):put("threads",threads=n)
@@ -60,6 +61,9 @@ def neighbours(about,layout,cards,cpu):
             if layout["guesser"]=="built":
                 for c in ["",*many]:
                     if c!=layout.get("draft","") and len(many)>1:put("guesser",draft=c)
+            else:
+                for c in cards:
+                    if c["id"]!=layout.get("draft"):put("guesser",draft=c["id"])
             for far in (1,2,3,4,6,8):
                 if far!=layout.get("ahead"):put("ahead",ahead=far)
     for way in () if layout.get("guesser") else GUESSES:
@@ -164,7 +168,7 @@ def tips(model,about,cards,cpu,stop=lambda:False):
     return fits,pages
 
 # ---- profiles for other people ----
-LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"pack":str,"flash":str,"guess":str,"guesser":str,"ahead":int,"cache":int,"draft":str,"way":str,"talk":str,"engine":str}
+LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"see_min":int,"see_max":int,"pack":str,"flash":str,"guess":str,"guesser":str,"ahead":int,"cache":int,"draft":str,"way":str,"talk":str,"engine":str}
 def tidy(layout):
     """Only known names with the right kind of value. A card is written as its place in the list, because its name in the engine differs from computer to computer."""
     out={}

@@ -427,7 +427,9 @@ def fastest(model,minutes,most=10,web=False):
         if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
             # The way in use stays, but what is shown about it is what was measured now.
             engine.store(model,engine.profiles(model)["chosen"],before["layout"],dict(again,usual=first["step"],source=(before.get("result") or {}).get("source","")))
-        if saved:engine.store(model,kept.get("engine","") or "fast",fitted(about,kept) or kept,dict(again,usual=first["step"],before={k:first.get(k) for k in ("ok","step","reading","writing","places")},tries=len(tried),source=again["source"]),choose=not held);way="engine"
+        # How finely pictures are taken in was found by another check and stays.
+        sharp={k:before["layout"][k] for k in ("see_min","see_max") if before and before["layout"].get(k)}
+        if saved:engine.store(model,kept.get("engine","") or "fast",dict(fitted(about,kept) or kept,**sharp),dict(again,usual=first["step"],before={k:first.get(k) for k in ("ok","step","reading","writing","places")},tries=len(tried),source=again["source"]),choose=not held);way="engine"
     if not saved and usual and not held and not stopping.is_set():
         again=by_ollama(usual["options"])
         if again and again["ok"] and again["right"]>=first["right"] and again["step"]<first["step"]*.95:keep(model,usual["options"]);engine.choose(model,"");saved=True;way="ollama";kept={}
@@ -515,8 +517,72 @@ def see(model):
         if not (server and server.ready) and not held:unload(model)
     good=sum(r["passed"] for r in rows);small=[int(r["test"][5:]) for r in rows if r["test"].startswith("read_") and r["passed"]]
     out=dict(model=model,score=round(100*good/max(1,len(rows))),passed=good,tests=len(rows),smallest=min(small) if small else 0,points=sum(r["passed"] for r in rows if r["test"]=="point"),seconds=round(statistics.median([r["seconds"] for r in rows] or [0]),1),time=time.strftime("%Y-%m-%d %H:%M"))
-    if len(rows)==len(tests):seen=engine.read(SEEN);seen[model]=out;engine.write(SEEN,seen)
+    if len(rows)==len(tests):seen=engine.read(SEEN);seen[model]=dict(seen.get(model) or {},**out);engine.write(SEEN,seen)
     say(event="see_end",sees=True,**out)
+
+def aims():
+    """Small buttons at known places in windows of different sizes, asked in both ways of naming a place. Nothing on the screen is touched."""
+    import random
+    dice=random.Random(11);tests=[]
+    for w,h in ((640,400),(802,507),(1280,720),(1440,900)):
+        signs=dice.sample("ABCDEFGHKLMNPRSTUVWXYZ",12);spots={}
+        while len(spots)<12:
+            x,y=dice.randrange(30,w-30),dice.randrange(30,h-30)
+            if all(abs(x-a)>44 or abs(y-b)>44 for a,b in spots.values()):spots[signs[len(spots)]]=(x,y)
+        def draw(d,spots=spots):
+            for sign,(x,y) in spots.items():button(d,(x-13,y-13,x+13,y+13),sign,15)
+        shot=picture(draw,(w,h))
+        for sign in signs[:2]:
+            x,y=spots[sign]
+            for scale,words in (("grid","two whole numbers from 0 to 999: how far from the left edge and how far from the top edge on a grid over the whole picture"),("pixels",f"two whole numbers: x and y in pixels of the picture, which is {w} wide and {h} high")):
+                def right(v,x=x,y=y,w=w,h=h,scale=scale):
+                    if not isinstance(v,list) or len(v)!=2 or not all(isinstance(n,(int,float)) for n in v):return False
+                    a,b=(v[0]*w/1000,v[1]*h/1000) if scale=="grid" else v
+                    return abs(a-x)<=14 and abs(b-y)<=14
+                tests.append((scale,f"Where is the middle of the small button with the letter {sign}? The answer is a list of {words}.",shot,right))
+    return tests
+SHARPNESS=({},dict(see_min=1024),dict(see_min=1536),dict(see_min=2048),dict(see_min=3072,see_max=4096))
+def clear(model):
+    """The best way to take in pictures: how finely, and in which scale the model names a place. Every way is measured once and remembered. The one with the most right answers is used."""
+    about=engine.facts(model);one=engine.chosen(model)
+    if not about or not about["sees"] or not one or one["layout"].get("engine")!="llama":return say(event="clear_end",model=model,done=False)
+    base={k:v for k,v in one["layout"].items() if k not in ("see_min","see_max")};now={k:one["layout"][k] for k in ("see_min","see_max") if one["layout"].get(k)}
+    tests=sights()+aims();seen=engine.read(SEEN).get(model) or {};known=[r for r in seen.get("sharp",[]) if r.get("tests")==len(tests)];rows=[];count=0;engine.release();unload(model)
+    todo=[w for w in SHARPNESS if not any(r["way"]==w for r in known)];say(event="see_start",model=model,tests=len(tests)*len(todo))
+    for way in SHARPNESS:
+        old=next((r for r in known if r["way"]==way),None)
+        if old:rows.append(old);continue
+        if stopping.is_set():break
+        server=None;row=dict(way=way,tests=len(tests),sight=0,grid=0,pixels=0,seconds=0,ok=False,wrong=[]);times=[]
+        try:
+            server=engine.start(about,dict(base,**way),240,stopping.is_set)
+            if server.ready:
+                for name,question,image,right in tests:
+                    if stopping.is_set():break
+                    began=time.monotonic();passed,answer=looked(server,question,image,right);times.append(time.monotonic()-began);count+=1;key=name if name in ("grid","pixels") else "sight"
+                    if passed:row[key]+=1
+                    else:row["wrong"].append([name,answer])
+                    say(event="see_result",number=count,tests=len(tests)*len(todo),test=name,passed=passed,way=way)
+                row["ok"]=len(times)==len(tests)
+        except (OSError,ValueError,KeyError,RuntimeError):pass
+        finally:
+            if server:server.close()
+        if stopping.is_set():break
+        row["seconds"]=round(statistics.median(times or [0]),1);row["right"]=row["sight"]+max(row["grid"],row["pixels"]);rows.append(row);say(event="clear_result",**row)
+        keep_=engine.read(SEEN);keep_[model]=dict(keep_.get(model) or {},sharp=rows+[r for r in known if r not in rows]);engine.write(SEEN,keep_)
+    good=[r for r in rows if r["ok"]];mine=next((r for r in good if r["way"]==now),None);best=max(good,key=lambda r:(r["right"],r is mine,-r["seconds"]),default=None);changed=False;scale=""
+    # Seeing right comes first. One answer more can be chance, so only then a way that is clearly quicker is taken instead.
+    if best:best=min((r for r in good if r["right"]>=best["right"]-1 and r["seconds"]<best["seconds"]*.7),key=lambda r:(-r["right"],r["seconds"]),default=best)
+    if best and not stopping.is_set():
+        hits=max(best["grid"],best["pixels"]);asked=len(aims())//2;missed=[n for n,_ in best["wrong"]];whole=best["tests"]-asked
+        small=[int(n[5:]) for n in ("read_28","read_18","read_13","read_10") if n not in missed];keep_=engine.read(SEEN)
+        keep_[model]=dict(keep_.get(model) or {},model=model,score=round(100*best["right"]/whole),passed=best["right"],tests=whole,smallest=min(small,default=0),points=2 if hits>=asked*.85 else 1 if hits>=asked*.3 else 0,seconds=best["seconds"],time=time.strftime("%Y-%m-%d %H:%M"));engine.write(SEEN,keep_)
+        if best["way"]!=now:engine.store(model,engine.profiles(model)["chosen"],dict(base,**best["way"]),one.get("result") or {});engine.release();changed=True
+        if abs(best["grid"]-best["pixels"])>=2:
+            # Which scale the model really means. A profile that the person switched off stays as it is.
+            scale="grid" if best["grid"]>best["pixels"] else "pixels";stored_=studio.profiles();row=stored_.get(model)
+            if not row or row.get("enabled") is not False:stored_[model]=dict(row or dict(enabled=True,source="tuned"),places=scale);studio.store(stored_)
+    say(event="clear_end",model=model,done=bool(best),changed=changed,best=best,places=scale,rows=rows)
 
 def own_layout(model,values):
     """A layout that a person typed. It is measured before it is stored, so that a model which does not start never becomes the one in use."""
@@ -718,7 +784,7 @@ def alone():
     except OSError:file.close();return None
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--list",action="store_true");ap.add_argument("--minutes",type=float,default=15);ap.add_argument("--language",type=int,default=0)
-    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
+    ap.add_argument("--search");[ap.add_argument("--"+n,default="") for n in ("get","hub","hub-get","folder","add-file","speed","standard","use","use-cloud","set","values","see","choose","forget","name","layout","places","share","take","clear","file","engine","engine-offer","engine-get","engine-remove","contest","strain","prove")];ap.add_argument("--tests",type=int,default=20);ap.add_argument("--star");ap.add_argument("--tries");ap.add_argument("--most",type=int,default=10);ap.add_argument("--web",action="store_true")
     a=ap.parse_args()
     def listen():
         for line in sys.stdin:
@@ -747,13 +813,18 @@ def main():
         try:name=engine.add_own(a.add_file)
         except (OSError,ValueError,KeyError):name=""
         return say(event="added",ok=bool(name),model=name)
-    if a.speed or a.see or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
+    if a.speed or a.see or a.clear or a.places or a.layout or a.engine or a.contest or a.strain or a.prove:
         lock=alone()
         if not lock:return say(event="busy")
     if a.prove:return prove(a.prove)
     if a.strain:return contest.strain(sys.modules[__name__],a.strain,stopping.is_set)
     if a.contest:return contest.run(sys.modules[__name__],[m for m in a.contest.split(",") if any(x["name"]==m for x in installed()[1])],a.name.split(","),a.tests,stopping.is_set)
-    if a.speed:return fastest(a.speed,a.minutes,a.most,a.web)
+    if a.speed:
+        fastest(a.speed,a.minutes,a.most,a.web)
+        # Speed alone is not enough: the quickest way is then adjusted until it sees best.
+        if not stopping.is_set():clear(a.speed)
+        return
+    if a.clear:return clear(a.clear)
     if a.share:return share(a.share,a.name,a.file)
     if a.take:return take(a.take)
     if a.see:return see(a.see)

@@ -269,6 +269,10 @@ def arguments(about,layout,port):
     if about["eyes"]:
         out+=["-mm",about["eyes"]]
         if layout.get("eyes"):out+=["-mmdev",layout["eyes"] if re.fullmatch(r"[A-Za-z]+\d+|none",layout["eyes"]) else "none"]
+        # How finely a picture is taken in. Many models find places reliably only when also a small window gets enough of their picture parts.
+        if layout.get("engine")=="llama":
+            for key,flag in (("see_min","--image-min-tokens"),("see_max","--image-max-tokens")):
+                if layout.get(key):out+=[flag,str(number(key,64,8192,1024))]
     return out
 
 def free_port():
@@ -326,7 +330,8 @@ class Server:
         try:own=psutil.Process(self.process.pid);wanted=os.path.normcase(str(program(layout.get("engine",""))[0]));found=[p for p in [own]+own.children(recursive=True) if os.path.normcase(p.exe())==wanted];put("engine",layout.get("engine","") or "base",(layout.get("engine","") or "base") if found else own.name())
         except (psutil.Error,OSError,TypeError):put("engine",layout.get("engine","") or "base",None)
         put("context",layout.get("context",16384),last(r"n_ctx\s+= (\d+)"),lambda v:int(v)>=layout.get("context",16384));put("batch",layout.get("batch",512),last(r"n_ubatch\s+= (\d+)"))
-        lies=self.places();cards=layout.get("cards") or [];on=[k for k in lies if k!="memory"];put("cards",cards,on if lies else None,lambda v:set(v)==set(cards))
+        lies=self.places();cards=layout.get("cards") or [];on=[k for k in lies if k!="memory"];helpers={layout.get("eyes"),layout.get("draft")} # Eyes and guesser may have a card of their own, as it was asked for.
+        put("cards",cards,[k for k in on if k in cards or k not in helpers] if lies else None,lambda v:set(v)==set(cards))
         if len(cards)>1 and layout.get("split") and lies:
             whole=sum(layout["split"]);filled=sum(lies.get(c,0) for c in cards) or 1;shares=[round(100*lies.get(c,0)/filled) for c in cards];put("split",[round(100*x/whole) for x in layout["split"]],shares,lambda v:all(abs(a-100*b/whole)<=20 for a,b in zip(v,layout["split"])))
         moved=re.findall(r"offloaded (\d+)/(\d+) layers",text)
@@ -342,7 +347,7 @@ class Server:
         if layout.get("lock"):put("lock",layout["lock"],layout["lock"] if "mlock" in (last(r"load_mode = ([\w+]+)") or "") else None)
         if layout.get("guess"):put("guess",layout["guess"],layout["guess"] if re.search(re.escape(layout["guess"]).replace("\\-","[-_]"),text) else None)
         if layout.get("guesser"):put("guesser",layout["guesser"],layout["guesser"] if re.search(r"draft[ -](?:model|mtp|dflash|simple)|speculative decoding context initialized",text) else None)
-        for key in ("experts_out","keep","talk","way","eyes"):
+        for key in ("experts_out","keep","talk","way","eyes","see_min","see_max"):
             if layout.get(key):put(key,layout[key],None)
         return rows
     def close(self):

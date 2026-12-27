@@ -2288,6 +2288,20 @@ diag.strain|Text capacity|Объём текста
 diag.strain_help|Find the longest input the model can handle.|Найти самый длинный текст, с которым справляется модель.
 diag.see|Screen reading|Чтение экрана
 diag.see_help|Check small letters, buttons and colors.|Мелкие буквы, кнопки и цвета.
+diag.clear|Best picture settings|Лучшие настройки зрения
+diag.clear_help|Tries how finely the model looks and how it names a place, and keeps what sees best.|Проверяет, насколько подробно модель смотрит и как указывает место, и сохраняет лучший вариант.
+btn.clear|Find the best|Найти лучшие
+run.clear|Finding the best picture settings|Поиск лучших настроек зрения
+say.clear_done|The best picture settings were found and are used now.|Лучшие настройки зрения найдены и уже используются.
+say.clear_same|The settings in use already see best.|Текущие настройки уже видят лучше всего.
+say.clear_none|This needs the llama.cpp engine and a stored speed profile. Search for the best speed first.|Для этого нужны движок llama.cpp и сохранённый профиль скорости. Сначала найдите лучшую скорость.
+clear.usual|Usual sharpness|Обычная чёткость
+clear.at_least|At least {0} picture parts|Не меньше {0} частей снимка
+clear.found|Read {0}, hit {1} on the grid and {2} in pixels, {3} s for one picture|Прочитано {0}, попаданий {1} по сетке и {2} в пикселях, {3} с на снимок
+proof.key_see_min|Least sharpness of pictures|Наименьшая чёткость снимков
+proof.key_see_max|Most sharpness of pictures|Наибольшая чёткость снимков
+layout.see_min|sharper pictures|более чёткие снимки
+layout.see_max|limit for pictures|предел для снимков
 diag.places|Processor and graphics cards|Процессор и видеокарты
 diag.places_help|Compare CPU, one card, two cards and split ratios.|Процессор, одна карта, две карты и разные доли.
 diag.others|Other computers|Другие компьютеры
