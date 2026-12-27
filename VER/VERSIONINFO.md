@@ -3926,4 +3926,12 @@ Physical verification on alpha.454: see the results under Alpha.455.
 ## Alpha.455 A local model sees plainly what its click did
 
 After a click, a local model is told plainly at the end of the message what its click did. Before, it overlooked that a thing had vanished because it was hit, and went on clicking.
+Physical verification on alpha.455: see the results under Alpha.456.
+
+## Alpha.456 Saved files as proof, new windows named, shorter reports
+
+A file that was saved and read back from the disk counts as proof. Before, Yak refused a right answer and went on until the time ran out.
+When an action opens a new window, Yak names it at once and goes on there instead of looking for it.
+A model that presses buttons one by one is told to press the rest together.
+A local model gets a shorter report of what was done so far.
 Physical verification pending.

@@ -18546,7 +18546,45 @@ def with_click_trace(watch,req,result):
     try:point=json.loads(result).get("cursor_screen")
     except (ValueError,AttributeError):point=None
     if args.get("frame") and point:req["_clicked_spot"]=dict(frame=args["frame"],point=point)
+    if point:note_button_row(watch["handle"],point,req)
     return result
+
+def note_button_row(handle,point,req):
+    """Several buttons pressed one after another by their place in the picture take one decision each. Named together they take one in all."""
+    import win32gui
+    try:
+        if not win32gui.IsWindow(handle):return
+        found=item_at(tuple(point)).element_info.element
+        if found.CurrentControlType==50020: # A text that lies on its button.
+            from pywinauto.uia_defines import IUIA
+            found=IUIA().iuia.ControlViewWalker.GetParentElement(found) or found
+        name=str(found.CurrentName or "").strip()
+        if found.CurrentControlType!=50000 or not name:req.pop("_button_row",None);return
+        row=req.setdefault("_button_row",[]);row.append(name[:40])
+        if len(row)>1:
+            req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke and refs holding the names written on them, in order. What was pressed already must not be pressed again.")
+            diagnostic("button_row",count=len(row))
+    except Exception as exc:check_cancellation();diagnostic("button_row_failed",type=type(exc).__name__)
+
+def with_new_window(watch,req,result):
+    """A window that opened because of this action is named in its result, with a reference to it. Otherwise the next steps look for it."""
+    import __main__ as host,win32gui
+    try:
+        until=time.monotonic()+.4
+        while True:
+            opened=[h for h in program_windows(watch["handle"])-watch["windows"] if win32gui.GetWindowText(h).strip() and win32gui.GetWindowLong(h,-16)&0xC00000==0xC00000]
+            if opened or time.monotonic()>=until:break
+            check_cancellation();time.sleep(.05)
+        data=json.loads(result)
+        if not opened or not isinstance(data,dict) or data.get("target_destroyed") or data.get("opened_windows"):return result
+        data["opened_windows"]=[win32gui.GetWindowText(h).strip()[:120] for h in opened]
+        if len(opened)==1:
+            data["observation_target"]=bind_observation_window(host.window_identity(opened[0]),req)
+            if isinstance(req.get("_native_receipt"),dict):req["_native_receipt"]["observation_target"]=data["observation_target"]
+            data["opened_note"]="This action opened the window named in opened_windows. observation_target is that window: go on there."
+        diagnostic("window_opened_by_action",count=len(opened))
+        return json.dumps(data,ensure_ascii=False)
+    except Exception as exc:check_cancellation();diagnostic("new_window_failed",type=type(exc).__name__);return result
 
 def clicked_spot(req,result,binding):
     """Tell when the picture changed exactly where the last click went. An item that vanishes after it was hit otherwise looks as if it had never been there."""
@@ -18607,7 +18645,7 @@ def with_visible_effect(watch,req,result):
         except (ValueError,AttributeError):pass
         if changed:
             counts.clear()
-            if not watch.get("command"):return with_click_trace(watch,req,with_drag_trace(watch,req,result))
+            if not watch.get("command"):return with_click_trace(watch,req,with_new_window(watch,req,with_drag_trace(watch,req,result)))
             opened=program_windows(watch["handle"])-watch["windows"]
             if opened and menu_in_window(opened):
                 # This entry only opened a menu. Nothing was carried out, so it may be opened as often as needed.

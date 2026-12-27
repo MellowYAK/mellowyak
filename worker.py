@@ -2511,7 +2511,8 @@ def native_completion_assessment(req,row,goal,proposed=None,readings=()):
         req.pop("_assessment_missing",None)
         if not isinstance(observed,str) or not 8<=len(observed.strip())<=1000:return reject("assessment_invalid")
         # What the host itself read back from a field stays proven when its window is closed. No control is left then that could be named.
-        kept=any(s.get("read_back") for s in req.get("_steps_done") or [])
+        # The same holds for a file that was read back from the disk after it was saved.
+        kept=any(s.get("read_back") for s in req.get("_steps_done") or []) or bool(req.get("_saved_document_path"))
         if source=="readback":
             if not any(e["ref"]==verdict.get("ref") for e in [*evidence,*readings]):
                 if not kept:return reject("assessment_invalid")
@@ -3495,6 +3496,11 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         if near and "goal" in native_packet:
             # What stays the same stands first, then what was done, and the present state with its picture last. The engine then reads only the end again.
             steady=dict(role="user",content=json.dumps(native_projection({k:native_packet.pop(k) for k in ("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures") if k in native_packet}),ensure_ascii=False))
+            native_packet.pop("inspection_progress",None)
+            native_packet["execution_ledger"]=[{k:e[k] for k in ("id","tool","outcome") if k in e} for e in native_packet.get("execution_ledger",[])][-10:]
+            looks=[o["id"] for o in native_packet.get("observations",[]) if o.get("tool")=="yak.surface_observe" and not o.get("failed")]
+            native_packet["observations"]=[o for o in native_packet.get("observations",[]) if o["id"] not in looks[:-1]]
+            if req.get("_press_together"):native_packet["press_several_at_once"]=req.pop("_press_together")
             effect=last_effect(packet)
             if effect:native_packet["effect_of_your_last_click"]=effect
             history=recent_exchanges(req.get("_native_tool_history",[]),lambda c:len(json.dumps(shorter(json.loads(json.loads(c["result"]).get("result") or "{}")) if '"capture' in c["result"] else c["result"],ensure_ascii=False)))
@@ -3808,7 +3814,7 @@ def compact_observations(req,observations,reserved=0):
                 field="controls" if obs["tool"]=="yak.surface_observe" else "items"
                 entries=data.get(field,[])
                 # Shorter rows first, fewer rows last: an entry that is left out has to be asked for again.
-                if field=="controls" and rt.quiet_mode(req):
+                if field=="controls" and (rt.quiet_mode(req) or not req.get("provider") and not rt.brain_mode()): # A local model sees places in the picture; the names need the room more.
                     # Nothing is clicked by its place in this mode, so places only take room.
                     for spare in ("capture","cursor","display_topology","masked_regions","owned_overlays","dpi","rect","window_rect","input_owner_pid","started_us","vision_profiles","owner_handles","focus"):data.pop(spare,None)
                     for entry in entries:
