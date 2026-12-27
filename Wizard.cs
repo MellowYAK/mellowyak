@@ -333,7 +333,7 @@ sealed partial class Calibration {
     // Both pages of exact values share one draft. It is stored only after the model worked with it.
     Dictionary<string,string> draft;
     static readonly string[] NumbersCpu={"context","batch","threads","threads_batch","temperature","keep"},NumbersCards={"layers","shares","experts_out","cache","ahead"};
-    static readonly string[][] Picks={new[]{"guess","ngram-mod","ngram-simple","ngram-map-k","ngram-cache"},new[]{"prio","1","2"},new[]{"flash","on","off"},new[]{"way","row"},new[]{"pack","q8_0","q4_0"},new[]{"guesser","built","beside"}};
+    static readonly string[][] Picks={new[]{"guess","ngram-mod","ngram-simple","ngram-map-k","ngram-cache"},new[]{"prio","1","2"},new[]{"flash","on","off"},new[]{"way","row"},new[]{"pack","q8_0","q4_0"},new[]{"guesser","built","beside","beside2"}};
     void ManualPage(){
         Top(L("page.manual"),L("page.manual_help"));TabRow("manual.cpu","manual.cards");if(NeedsLocal())return;
         if(draft==null){

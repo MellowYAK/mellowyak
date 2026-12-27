@@ -2945,4 +2945,9 @@ Physical verification on alpha.464: see the results under Alpha.465.
 Before every model the Studio waits until the one before has really left the memory of the computer and of the cards.
 A setting that fills a card only during the work is now recognised and remembered, so no search tries it again. A lack of memory and another failure are told apart.
 The search also moves single groups of experts between a card and the processor.
+Physical verification on alpha.465: see the results under Alpha.466.
+
+## Alpha.466 Several guessers beside one model
+
+Several small guessers that lie beside a model are recognised and compared, also together with guessing from the text itself.
 Physical verification pending.

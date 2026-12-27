@@ -2930,6 +2930,7 @@ say.file_not_added|This file could not be added. Choose the first part of a comp
 proof.key_guesser|Model that guesses ahead|Модель, которая угадывает вперёд
 configs.guess_built|guesses ahead by itself|сама угадывает вперёд
 configs.guess_beside|a small model made for it|маленькая модель, сделанная для неё
+configs.guess_beside2|a second small model made for it|вторая маленькая модель, сделанная для неё
 configs.guess_card|{0} guesses ahead on {1}|{0} угадывает вперёд на {1}
 layout.cache|room on the cards for visiting experts, MB|место на картах для экспертов из памяти, МБ
 layout.ahead|words guessed ahead|слов угадывается вперёд
@@ -2939,5 +2940,6 @@ manual.guesser|Guesser|Кто угадывает вперёд
 manual.draft|Card of the guesser|Карта для угадывания
 layout.guesser_built|The model itself|Сама модель
 layout.guesser_beside|A small model made for it|Маленькая модель, сделанная для неё
+layout.guesser_beside2|A second small model made for it|Вторая маленькая модель, сделанная для неё
 manual.last|Card for the last layers|Карта для последних слоёв
 manual.eyes|Card for pictures|Карта для снимков

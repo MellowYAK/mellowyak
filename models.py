@@ -641,7 +641,7 @@ def own_layout(model,values):
             if key in typed:
                 wrong=key;layout[key]=int(typed[key])
                 if not low<=layout[key]<=high:raise ValueError
-        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES),("guesser",("built","beside")),("draft",[c["id"] for c in found[2]]),("eyes",[c["id"] for c in found[2]]),("last",[c["id"] for c in found[2]])):
+        for key,known in (("flash",("on","off")),("way",("row",)),("pack",("q8_0","q4_0")),("guess",tuner.GUESSES),("guesser",("built","beside","beside2")),("draft",[c["id"] for c in found[2]]),("eyes",[c["id"] for c in found[2]]),("last",[c["id"] for c in found[2]])):
             if key in typed:
                 wrong=key
                 if typed[key] not in known:raise ValueError
@@ -652,8 +652,8 @@ def own_layout(model,values):
             pairs=sorted(zip(layout["cards"],layout["split"]),key=lambda one:one[0]==last);layout["cards"]=[c for c,_ in pairs];layout["split"]=[s for _,s in pairs]
         if layout.get("guesser"):
             wrong="guesser"
-            if not about.get("built" if layout["guesser"]=="built" else "draft"):raise ValueError
-            if layout["guesser"]=="beside":layout.setdefault("draft",next((c["id"] for c in found[2] if c["id"] not in layout["cards"]),layout["cards"][0]))
+            if not about.get(dict(built="built",beside2="draft2").get(layout["guesser"],"draft")):raise ValueError
+            if layout["guesser"]!="built":layout.setdefault("draft",next((c["id"] for c in found[2] if c["id"] not in layout["cards"]),layout["cards"][0]))
         else:layout.pop("draft",None)
         for key in ("talk","lock"):
             if typed.get(key)=="1":layout[key]="memory"

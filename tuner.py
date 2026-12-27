@@ -65,9 +65,9 @@ def neighbours(about,layout,cards,cpu):
             else:
                 for c in cards:
                     if c["id"]!=layout.get("draft"):put("guesser",draft=c["id"])
-            for far in (1,2,3,4,6,8):
+            for far in (1,2,3,4,6,8,12):
                 if far!=layout.get("ahead"):put("ahead",ahead=far)
-    for way in () if layout.get("guesser") else GUESSES:
+    for way in GUESSES[:2] if layout.get("guesser") else GUESSES:
         if way!=layout.get("guess"):put("guess",guess=way)
     if layout.get("guess"):put("guess",guess="")
     return out

@@ -166,6 +166,7 @@ def guessers(about):
     out=[]
     if about.get("built"):out.append(dict(id="built",file="",mb=0))
     if about.get("draft"):out.append(dict(id="beside",file=about["draft"],mb=about["draft_mb"]))
+    if about.get("draft2"):out.append(dict(id="beside2",file=about["draft2"],mb=round(Path(about["draft2"]).stat().st_size/2**20)))
     try:mine=words_of(about["file"]);rows=web(OLLAMA+"/api/tags").get("models",[])
     except (OSError,ValueError,KeyError):return out
     for m in rows:
@@ -181,16 +182,16 @@ def guess_arguments(about,layout):
     if not who:return []
     far=["--spec-draft-n-max",str(max(1,min(16,int(layout["ahead"]))))] if layout.get("ahead") else [];card=layout.get("draft","")
     if who=="built":return ["--spec-type","draft-mtp"]+far if about.get("built") else []
-    file=about.get("draft") if who=="beside" else (facts(who) or {}).get("file")
+    beside={"beside":"draft","beside2":"draft2"}.get(who);file=about.get(beside) if beside else (facts(who) or {}).get("file")
     if not file or not re.fullmatch(r"[A-Za-z]+\d+",card):return []
-    return ["--spec-type",("draft-mtp" if Path(file).name.lower().startswith("mtp") else "draft-dflash") if who=="beside" else "draft-simple","-md",file,"-devd",card,"-ngld","99"]+far
+    return ["--spec-type",("draft-mtp" if Path(file).name.lower().startswith("mtp") else "draft-dflash") if beside else "draft-simple","-md",file,"-devd",card,"-ngld","99"]+far
 def own_facts(model):
     row=read(OWN).get(model)
     if not row or not Path(row["file"]).is_file():return None
     body=Path(row["file"]);there=lambda key:row.get(key) if row.get(key) and Path(row[key]).is_file() else "";eyes=there("eyes");size=lambda p:round(Path(p).stat().st_size/2**20) if p else 0
     # A table of words in a file of its own is read from the disk when a word needs it, so it takes no room on the cards.
     table=there("table");parts=[p for p in body.parent.glob(re.sub(r"-00001-of-(\d+)",r"-*-of-\1",body.name)) if str(p)!=table]
-    return dict(model=model,file=str(body),eyes=eyes,draft=there("draft"),table=bool(table),own=True,mb=sum(map(size,parts)),table_mb=size(table),eyes_mb=size(eyes),draft_mb=size(there("draft")),layers=row["layers"],built=bool(row.get("built")),experts=row["experts"],context=row["context"],quiet=quiet_template(body),sees=bool(eyes))
+    return dict(model=model,file=str(body),eyes=eyes,draft=there("draft"),draft2=there("draft2"),table=bool(table),own=True,mb=sum(map(size,parts)),table_mb=size(table),eyes_mb=size(eyes),draft_mb=size(there("draft")),layers=row["layers"],built=bool(row.get("built")),experts=row["experts"],context=row["context"],quiet=quiet_template(body),sees=bool(eyes))
 def add_own(file):
     """A model from a file on this computer. What lies beside it is recognised: the other parts, the eyes and the small model that guesses ahead."""
     body=Path(file);first=re.search(r"-0*(\d+)-of-(\d+)\.gguf$",body.name)
@@ -202,7 +203,7 @@ def add_own(file):
     if first and len(parts)<int(first[2]):return ""
     table=str(max(parts,key=lambda p:p.name)) if len(parts)>1 and b"per_layer_token_embd" in open(max(parts,key=lambda p:p.name),"rb").read(1<<20) else ""
     name=re.sub(r"(-\d+-of-\d+)?\.gguf$","",body.name);name=re.sub(r"[^A-Za-z0-9._-]","-",name).lower()
-    listed_=read(OWN);listed_[name]=dict(file=str(body),eyes=of(lambda p:kind(p)=="clip"),draft=of(lambda p:re.match(r"(dflash|mtp)[-_.]",p.name.lower())),table=table,layers=value(".block_count"),built=value(".nextn_predict_layers"),experts=value(".expert_count"),context=value(".context_length"),parameters=str(rows.get("general.size_label") or ""));write(OWN,listed_);return name
+    listed_=read(OWN);listed_[name]=dict(file=str(body),eyes=of(lambda p:kind(p)=="clip"),draft=(small:=[str(p) for k in ("mtp","dflash") for p in near if p!=body and re.match(k+r"[-_.]",p.name.lower())]+["",""])[0],draft2=small[1],table=table,layers=value(".block_count"),built=value(".nextn_predict_layers"),experts=value(".expert_count"),context=value(".context_length"),parameters=str(rows.get("general.size_label") or ""));write(OWN,listed_);return name
 def facts(model):
     """The files and the build of a model that Ollama has, or of one from a file of the person."""
     if model in read(OWN):return own_facts(model)
@@ -283,7 +284,10 @@ def arguments(about,layout,port):
     if fixed:out+=["-ot",",".join(fixed)]
     if about.get("table"):out+=["--lazy-mode","on"]+([] if layout.get("lock") else ["-lm","dio"]) # Read straight from the disk, a large model is ready in a quarter of the time.
     if layout.get("cache"):out+=["--moe-cache-mib",str(number("cache",0,65536,0))]
-    ahead=guess_arguments(about,layout);out+=ahead
+    ahead=guess_arguments(about,layout)
+    # Words that repeat are guessed from the text itself, which costs nothing. The small model guesses the rest.
+    if ahead and layout.get("guess") in ("ngram-mod","ngram-simple","ngram-map-k"):ahead[1]=layout["guess"]+","+ahead[1]
+    out+=ahead
     if about["eyes"]:
         out+=["-mm",about["eyes"]]
         if layout.get("eyes"):out+=["-mmdev",layout["eyes"] if re.fullmatch(r"[A-Za-z]+\d+|none",layout["eyes"]) else "none"]
