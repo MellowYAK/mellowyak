@@ -2977,4 +2977,13 @@ Files: `engines.py`, `models.py`, `tuner.py`, `Configs.cs`, `languages.txt`, `RE
 - A model that an engine does not know is told in plain words instead of an error.
 Results: Qwen 4 35B on a Tesla P40, the same Studio test: a step 8.9 s, reading 804, writing 58.9, look 0.83 s, quality 9 of 10. llama.cpp on two cards: 10.1 s, 876, 41.2, 1.77 s, 9 of 10. KoboldCpp: 16.8 s, 1007, 30.9. LM Studio did not run this model.
 Next action: the full functional exam with this engine, compared with 18 of 19 on llama.cpp; then one search that carries the best way from engine to engine.
+Physical verification on alpha.469: see the results under Alpha.470.
+
+## Alpha.470 An honest count of what is read again
+
+Files: `models.py`.
+- The Studio's test counts what an engine really reads again in every step. An engine that keeps only whole pieces is no longer taken for quicker than it is.
+- Strata starts with reading in pieces of 4096, the size that keeps the most.
+Results with the corrected test, Qwen 4 35B: Strata on a Tesla P40 needs 9.5 s for a step, llama.cpp on two cards 10.3 s. The 8.9 s reported for 469 was too low. A second card as a helper of Strata made it slower (16.8 s).
+Next action: the full functional exam with Strata, compared with 18 of 19 on llama.cpp.
 Physical verification pending.

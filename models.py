@@ -212,7 +212,7 @@ def workload(talk,sees,best=None,short=False):
     # A good setting keeps what stays the same and reads only what is new.
     spent=[r.get("prompt_n",0)/max(.1,r["prompt_per_second"]) for r in rows];kept=spent[1]<spent[0]*.7
     # Ollama counts what it kept as read. Only one of the three parts of the text was new.
-    if kept and rows[1]["prompt_n"]>rows[0]["prompt_n"]*.8:rows[1]=dict(rows[1],prompt_per_second=rows[1]["prompt_per_second"]/3)
+    if kept and rows[1]["prompt_n"]>rows[0]["prompt_n"]*.8:rows[1]=dict(rows[1],prompt_per_second=rows[1]["prompt_per_second"]/3,prompt_n=rows[1]["prompt_n"]/3)
     # New text, because repeated text can be guessed ahead and would look quicker than the decisions of Yak are.
     long=talk.chat([dict(role="user",content=f"{time.time_ns()} Tell a long story about a lighthouse and a lost boat. Never repeat a sentence.")],48 if short else 128,120)["timings"]
     look=0
@@ -221,7 +221,10 @@ def workload(talk,sees,best=None,short=False):
         for n in range(2):
             began=time.monotonic();talk.chat([dict(role="user",content=[dict(type="text",text=f"{time.time_ns()} Is this a screen? Answer yes or no."),frame])],3,120);times.append(time.monotonic()-began)
         look=round(min(times),2)
-    out=dict(ok=True,why="",right=right,reading=round(rows[1]["prompt_per_second"] if kept else statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look,kept=kept);out["step"]=round((5000 if kept else 12000)/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
+    out=dict(ok=True,why="",right=right,reading=round(rows[1]["prompt_per_second"] if kept else statistics.median(r["prompt_per_second"] for r in rows),1),writing=round(long["predicted_per_second"],1),look=look,kept=kept)
+    # Some engines keep only whole pieces, so they read more again than the third that was new. A step takes that much longer.
+    again=max(1,rows[1]["prompt_n"]/max(1,rows[0]["prompt_n"]/3)) if kept else 1;out["again"]=round(again,2)
+    out["step"]=round((5000*again if kept else 12000)/max(.1,out["reading"])+110/max(.1,out["writing"])+look,1);return out
 def fitted(about,layout):
     """The part outside the cards is normally kept twice, once rearranged for the processor. When that would leave Windows without memory it is kept once, and when even that is too much the layout is not tried."""
     import psutil
@@ -285,7 +288,7 @@ def layouts(about,cards,context,kind=""):
         if kind=="strata":
             # One card holds the experts that are used most, so the largest card comes first. The rest may lie in ordinary memory.
             if not engines.suits(kind,about):return []
-            return [("one_card",dict(context=context,batch=8192,cards=[c["id"]],guesser="built",ahead=3,engine=kind,**(dict(dense=1) if engines.older(c["id"]) else {}))) for c in sorted(cards,key=lambda c:-c["total"]) if c["id"].startswith("CUDA") and c["free"]>=7000][:1]
+            return [("one_card",dict(context=context,batch=4096,cards=[c["id"]],guesser="built",ahead=3,engine=kind,**(dict(dense=1) if engines.older(c["id"]) else {}))) for c in sorted(cards,key=lambda c:-c["total"]) if c["id"].startswith("CUDA") and c["free"]>=7000][:1]
         plan=layouts(about,cards,context)
         if kind=="lmstudio":
             # It chooses the cards itself. Only the share that stays in ordinary memory can be given.
