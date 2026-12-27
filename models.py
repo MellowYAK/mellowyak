@@ -282,6 +282,10 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False):
 def layouts(about,cards,context,kind=""):
     """What is worth trying on these cards. Each card alone comes first, because two unequal cards are often slower than the better one."""
     if kind:
+        if kind=="strata":
+            # One card holds the experts that are used most, so the largest card comes first. The rest may lie in ordinary memory.
+            if not engines.suits(kind,about):return []
+            return [("one_card",dict(context=context,batch=8192,cards=[c["id"]],guesser="built",ahead=3,engine=kind,**(dict(dense=1) if engines.older(c["id"]) else {}))) for c in sorted(cards,key=lambda c:-c["total"]) if c["id"].startswith("CUDA") and c["free"]>=7000][:1]
         plan=layouts(about,cards,context)
         if kind=="lmstudio":
             # It chooses the cards itself. Only the share that stays in ordinary memory can be given.
@@ -410,12 +414,13 @@ def fastest(model,minutes,most=10,web=False):
         if best and number>=max(2,most//2) and source!="shared":continue
         if not more() or not attempt(name,layout,source):break
     # Every engine that is here runs the model the way that was quickest so far, and the quickest engine is the one that is adjusted further.
-    for other in [] if own else [""]+[n for n in engines.KNOWN if engine.program(n)]:
+    for other in [] if own else [""]+[n for n in engines.KNOWN if engine.program(n) and engines.suits(n,about)]:
         if not best or not more():break
         if other==kind or any(r["layout"].get("engine","")==other for r in tried):continue
         division={k:v for k,v in best["layout"].items() if k in ("context","batch","cards","split","layers")}
         if "cards" not in division:division=layouts(about,engine.cards_free(other),context,"")[0][1]
-        layout=layouts(about,engine.cards_free(other),context,other)[0][1] if other=="lmstudio" else dict(division,**(dict(engine=other) if other else {}))
+        if other=="strata" and not layouts(about,engine.cards_free(other),context,other):continue
+        layout=layouts(about,engine.cards_free(other),context,other)[0][1] if other in ("lmstudio","strata") else dict(division,**(dict(engine=other) if other else {}))
         say(event="speed_engine",kind=other or "base");went=attempt("engine",layout)
         if other=="lmstudio":engines.rest()
         if not went:break
@@ -674,7 +679,9 @@ def run_with(model,way):
     ready={n:p for n,p in (engine.profiles(model).get("profiles") or {}).items() if engine.same_cards(p.get("cards")) and p["layout"].get("engine","")==kind}
     if ready:saved=engine.choose(model,min(ready,key=lambda n:(ready[n].get("result") or {}).get("step") or 9999))
     else:
-        engine.release();unload(model);context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);layout=layouts(about,engine.cards_free(kind),context,kind)[0][1]
+        engine.release();unload(model);context=min(NEEDED_CONTEXT,about["context"] or NEEDED_CONTEXT);ways=layouts(about,engine.cards_free(kind),context,kind)
+        if not ways:return say(event="engine_end",model=model,saved=False,wrong="engine_model")
+        layout=ways[0][1]
         say(event="speed_try",number=1,all=1,setting="start",value=layout);result=lay(about,layout);saved=bool(result and result["ok"])
         if saved:engine.store(model,kind or "start",fitted(about,layout) or layout,result)
     say(event="engine_end",model=model,saved=saved,wrong="" if saved else "stopped" if ready or result is None else result["why"],after=result,**engine.profiles(model))

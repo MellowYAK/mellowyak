@@ -10,7 +10,8 @@ STATE=engine.ENGINES;OWN=engine.HOME/"lmstudio-started";MARK="yak-engine.txt";SP
 KNOWN=dict(
     llama=dict(source="github.com/ggml-org/llama.cpp",licence="MIT",about_mb=790),
     kobold=dict(source="github.com/LostRuins/koboldcpp",licence="AGPL-3.0",about_mb=700),
-    lmstudio=dict(source="lmstudio.ai",licence="lmstudio.ai/app-terms",about_mb=1230))
+    lmstudio=dict(source="lmstudio.ai",licence="lmstudio.ai/app-terms",about_mb=1230),
+    strata=dict(source="github.com/Niko1221/Strata",licence="MIT",about_mb=1500))
 class Refused(Exception):pass
 
 # ---- what the makers offer ----
@@ -36,6 +37,9 @@ def offer(name):
         build="13" if have and all(c>=7.5 and d>=580 for c,d in have) else "12"
         version,files=released("ggml-org/llama.cpp",[rf"llama-b\d+-bin-win-cuda-{build}\.\d+-x64\.zip",rf"cudart-llama-bin-win-cuda-{build}\.\d+-x64\.zip"] if have else [r"llama-b\d+-bin-win-vulkan-x64\.zip"])
     elif name=="kobold":version,files=released("LostRuins/koboldcpp",[r"koboldcpp\.exe" if have else r"koboldcpp-nocuda\.exe"])
+    elif name=="strata":
+        if not have:raise Refused("nothing") # It needs a card from NVIDIA.
+        version,files=released("Niko1221/Strata",[r"strata-control-[\d.]+-windows-x86_64\.zip"])
     elif name=="lmstudio":
         text=page("https://lmstudio.ai/install.ps1");value=lambda key:(re.search(r"(?m)^\$"+key+r"\s*=\s*'([\w./-]+)'",text) or [None,""])[1]
         version,base=value("APP_VERSION"),value("ARTIFACT_DOWNLOAD_URL");file=f"{version}-win32-x64.{value('APP_VARIANT') or 'full'}"
@@ -106,8 +110,8 @@ def install(name,say,stopped):
         for f in files:
             if f.suffix==".zip":unpack(f,folder)
             else:shutil.copy2(f,folder/f.name)
-        program=next(iter(folder.rglob("llama-server.exe" if name=="llama" else "koboldcpp*.exe")),None)
-        if not program:raise Refused("start")
+        program=folder/"python"/"python.exe" if name=="strata" else next(iter(folder.rglob("llama-server.exe" if name=="llama" else "koboldcpp*.exe")),None)
+        if not program or not program.is_file():raise Refused("start")
         if name=="kobold":
             # It would unpack itself again at every start, which takes half a minute.
             subprocess.run([str(program),"--unpack",str(folder/"open")],capture_output=True,timeout=300,stdin=subprocess.DEVNULL,creationflags=engine.QUIET);quick=folder/"open"/"koboldcpp-launcher.exe"
@@ -123,6 +127,7 @@ def drop_folder(folder):
 def remove(name):
     rows=found();row=rows.pop(name,None)
     if not row or name=="lmstudio":return False # LM Studio keeps models and settings of its own, which belong to the person.
+    if name=="strata":drop_folder(Path(row.get("files") or Path(row["folder"]).parent/"strata-files")) # The prepared copies go too. The models themselves lie elsewhere.
     drop_folder(Path(row["folder"]));engine.write(STATE,rows);return True
 def studio_set_up(archive,load,home):
     """The steps of the maker's own installer, without the change of the search path of Windows."""
@@ -143,6 +148,7 @@ def shape(kind,body):
     if kind=="lmstudio":
         if (body.get("response_format") or {}).get("type")=="json_object":body["response_format"]=dict(type="json_schema",json_schema=dict(name="answer",schema=dict(type="object")))
         if not (body.pop("chat_template_kwargs",None) or {}).get("enable_thinking"):body["reasoning_effort"]="none"
+    if kind=="strata" and "chat_template_kwargs" not in body and "reasoning_effort" not in body:body["chat_template_kwargs"]=dict(enable_thinking=False) # It thinks unless every request says otherwise.
     return body
 def spoken(port,kind,body,limit):
     """An answer that is read while it is written, because these engines do not say how quick they were."""
@@ -267,4 +273,89 @@ def rest():
         try:subprocess.run([str(found[0]),*words],capture_output=True,timeout=40,stdin=subprocess.DEVNULL,creationflags=engine.QUIET)
         except (OSError,subprocess.SubprocessError):pass
     OWN.unlink(missing_ok=True)
-SERVERS=dict(kobold=Kobold,lmstudio=LmStudio)
+class Strata(engine.Server):
+    """Strata keeps the experts that a mixture model really uses on one card and the rest in ordinary memory. It has its own prepared copy of a model, which is made once.
+    Everything it writes lies in one folder beside it, and it answers this computer only."""
+    LOG=engine.HOME/"Logs"/"Private"/"LocalAI"/"strata.log"
+    def __init__(self,about,layout,limit=300,stop=lambda:False,record=False):
+        # The first use of a model checks and rearranges its files, which can take ten minutes. That is not part of the time to start.
+        if not self.settings(about).is_file():self.prepare(about,layout,stop)
+        super().__init__(about,layout,limit,stop,record)
+    @staticmethod
+    def root():
+        row=found().get("strata") or {};return Path(row.get("files") or Path(row["folder"]).parent/"strata-files")
+    @staticmethod
+    def settings(about):return Strata.root()/"yak"/(re.sub(r"[^\w.-]","-",about["model"])+".json")
+    @staticmethod
+    def around():
+        root=Strata.root();(root/"yak").mkdir(parents=True,exist_ok=True);(root/MARK).touch()
+        env=dict(os.environ,LOCALAPPDATA=str(root/"home"),STRATA_DATA_DIR=str(root/"data"),STRATA_INSTALL_DIR=str(root/"install"),STRATA_NO_PATH="1",PYTHONUTF8="1");env.pop("STRATA_API_KEY",None);return env
+    @staticmethod
+    def card(layout):
+        numbers=[int(c[4:]) for c in layout.get("cards") or [] if re.fullmatch(r"CUDA\d+",c)];return numbers[0] if numbers else 0
+    def prepare(self,about,layout,stop):
+        python=engine.program("strata")
+        if not python:raise RuntimeError("no engine")
+        which=known_to_strata(about)
+        if not which:raise RuntimeError("not this model")
+        root=self.root();env=self.around()
+        if shutil.disk_usage(root.anchor).free/2**20<about["mb"]*1.1+4000:raise OSError("no room")
+        control=python[0].parent.parent;tool=[str(python[0]),"-X","utf8",str(control/"strata.py"),"launch"];port=engine.free_port()
+        with open(root/"yak"/"prepare.log","wb") as out:
+            work=subprocess.Popen([*tool,"--model-path",about["file"],"--family",which[0],"--model",which[1],"--context","32k","--vision","on" if about["eyes"] else "off","--tune","skip","--access","local","--port",str(port),"--gpu",str(self.card(layout)),"--drafting","mtp","--data-dir",str(root/"Strata-data"),"--yes","--no-tui"],env=env,cwd=str(control),stdin=subprocess.DEVNULL,stdout=out,stderr=out,creationflags=engine.QUIET);until=time.monotonic()+2400
+            try:
+                while work.poll() is None and not stop() and time.monotonic()<until:time.sleep(.5)
+            finally:
+                if work.poll() is None:work.kill()
+                subprocess.run([*tool,"--stop"],env=env,cwd=str(control),capture_output=True,timeout=60,stdin=subprocess.DEVNULL,creationflags=engine.QUIET)
+        made=sorted((p for p in (root/"home"/"Strata"/"launch").glob("*.json") if not p.name.endswith(".choices.json")),key=lambda p:p.stat().st_mtime)
+        if work.returncode or not made:raise RuntimeError("not prepared")
+        engine.write(self.settings(about),engine.read(made[-1]))
+    def command(self,record):
+        python=engine.program("strata")
+        if not python:raise RuntimeError("no engine")
+        about,layout=self.about,self.layout;config=engine.read(self.settings(about));words=list(config["args"]);number=lambda key,low,high,standard:str(max(low,min(high,int(layout.get(key) or standard))))
+        def put(name,value):
+            while name in words:at=words.index(name);del words[at:at+2]
+            if value is not None:words.extend([name,value])
+        sure=str(max(.1,min(.95,float(layout["sure"])))) if layout.get("sure") else None
+        guesses=layout.get("guesser")=="built" and bool(config.get("qwen4_mtp"))
+        put("--max-context",number("context",2048,262144,16384));put("--prefill",number("batch",256,8192,4096));put("--spec",number("ahead",1,7,3) if guesses else None);put("--spec-min-p",sure if guesses else None)
+        # Without places to return to in the middle of a text it would read the unchanged beginning again at every step.
+        put("--prompt-cache-every","1024");put("--prompt-cache","16");put("--conversation-cache-min-tokens","2000")
+        config.update(args=words,gpu=self.card(layout),host="127.0.0.1",open_browser=False,drafting="mtp" if guesses else "off",log=str(self.LOG))
+        config["thinking"]=config["ui_thinking_written"]="on" if layout.get("think") else "off"
+        for key in ("args_written","args_derived","user_args","launch_set","ui_effort_base"):config.pop(key,None)
+        if not guesses:
+            for key in ("qwen4_mtp","qwen4_mtp_mode","qwen4_mtp_spec"):config.pop(key,None)
+        else:config["qwen4_mtp_spec"]=int(number("ahead",1,7,3))
+        if config.get("vision"):config["vision"]["gpu"]=layout.get("eyes","none")!="none"
+        now=self.root()/"yak"/"now.json";env=self.around()
+        if layout.get("dense"):env["STRATA_DENSE_F32"]="1" # Its makers measured quicker reading with it on cards like the Tesla P40.
+        engine.write(now,config);control=python[0].parent.parent
+        return [str(python[0]),str(control/"serve"/"server.py"),"--engine","strata","--config",str(now),"--host","127.0.0.1","--port",str(self.port)],env
+    def up(self):
+        row=engine.web(f"http://127.0.0.1:{self.port}/health",timeout=3);return row.get("status")=="ok" and bool(row.get("loaded",True))
+    def record(self):
+        try:return self.LOG.read_text(encoding="utf-8",errors="replace")
+        except OSError:return ""
+    def chat(self,messages,most=160,limit=120,**more):
+        if self.layout.get("think"):more.setdefault("chat_template_kwargs",dict(enable_thinking=True))
+        return engine.web(f"http://127.0.0.1:{self.port}/v1/chat/completions",shape("strata",dict(model=self.about["model"],messages=messages,temperature=0,max_tokens=most,**more)),limit)
+    def places(self):
+        seen=re.findall(r"expert cache \d+ slots, ([\d.]+) GiB of VRAM",self.record());return {f"CUDA{self.card(self.layout)}":round(float(seen[-1])*1024)} if seen else {}
+    def proof(self):
+        rows=[];put=lambda key,want,seen,good:rows.append(dict(key=key,want=want,seen=seen,state="told" if seen is None else "yes" if good else "no"))
+        try:row=engine.web(f"http://127.0.0.1:{self.port}/health",timeout=5)
+        except (OSError,ValueError):row={}
+        want=self.layout.get("context",16384);seen=row.get("max_context");put("engine","strata",row.get("service") or "",row.get("service")=="strata");put("context",want,seen,seen is not None and seen>=want)
+        if self.layout.get("guesser"):drafts="draft layer loaded" in self.record();put("guesser",self.layout["guesser"],self.layout["guesser"] if drafts else "",drafts)
+        return rows
+def known_to_strata(about):
+    """The names under which Strata knows this model, or nothing. It runs only the families that its makers prepared, and only from the original parts."""
+    name=Path(about.get("file") or "").name.lower();same=re.match(r"(qwen4-35b-a3b)-((?:ud-)?i?q\d\w*?)(?:-\d+-of-\d+)?\.gguf$",name);return (same[1],same[2]) if same else None
+def older(card):
+    """Cards of the generation of the Tesla P40 calculate large tables quicker in a wider form."""
+    have=cards();number=re.fullmatch(r"CUDA(\d+)",card);return bool(number) and int(number[1])<len(have) and have[int(number[1])][0]<7
+def suits(kind,about):return kind!="strata" or bool(known_to_strata(about))
+SERVERS=dict(kobold=Kobold,lmstudio=LmStudio,strata=Strata)

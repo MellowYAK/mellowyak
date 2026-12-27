@@ -18,6 +18,17 @@ def neighbours(about,layout,cards,cpu):
     """Every single small change of this layout that makes sense for this model and these cards."""
     out=[];kind=layout.get("engine","")
     if kind=="lmstudio":return out # It decides by itself how the cards share the work.
+    if kind=="strata":
+        # It places the experts by itself. What is left is how far it guesses, how much it reads at once, and where the eyes and the model lie.
+        for far in (2,3,4,5,1):
+            if far!=layout.get("ahead"):out.append(("ahead",dict(guesser="built",ahead=far)))
+        for size in (2048,4096,8192,1024):
+            if size!=layout.get("batch"):out.append(("batch",dict(batch=size)))
+        out.append(("dense",dict(dense="" if layout.get("dense") else 1)))
+        for sure in (.3,.7):
+            if sure!=layout.get("sure"):out.append(("sure",dict(sure=sure)))
+        if about["eyes"]:out.append(("eyes",dict(eyes=(layout.get("cards") or ["none"])[0] if layout.get("eyes","none")=="none" else "")))
+        return out
     def put(name,**change):
         if not (kind=="kobold" and set(change)&{"guess","way","keep"}):out.append((name,change))
     at=min(range(len(BATCHES)),key=lambda i:abs(BATCHES[i]-layout.get("batch",512)))
@@ -176,7 +187,7 @@ def tips(model,about,cards,cpu,stop=lambda:False):
     return fits,pages
 
 # ---- profiles for other people ----
-LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"see_min":int,"see_max":int,"pack":str,"flash":str,"guess":str,"guesser":str,"ahead":int,"cache":int,"draft":str,"way":str,"talk":str,"engine":str}
+LAYOUT={"context":int,"batch":int,"layers":int,"experts_out":int,"threads":int,"threads_batch":int,"prio":int,"lock":str,"keep":int,"split":list,"cards":list,"eyes":str,"see_min":int,"see_max":int,"pack":str,"flash":str,"guess":str,"guesser":str,"ahead":int,"dense":int,"cache":int,"draft":str,"way":str,"talk":str,"engine":str}
 def tidy(layout):
     """Only known names with the right kind of value. A card is written as its place in the list, because its name in the engine differs from computer to computer."""
     out={}

@@ -4008,4 +4008,15 @@ Files: `backup.py`, `Backup.cs`, `Companion.cs`, `build.cmd`, `Compile.ps1`, `la
 - Guides: the text lives in `languages.txt`, opens inside Yak, and is written to `docs/guides` by a tool. The README is now a short start for people; the earlier notes moved to `docs/VERSION_HISTORY.md` unchanged.
 Results: the helper saved the real data (76 files, 47 MB, 7 s) and read it back. The restore was not yet run.
 Next action: test the buttons and a restore on the built program, then try the next inference engine.
+Physical verification on alpha.468: see the results under Alpha.469.
+
+## Alpha.469 Strata as an engine of the Studio
+
+Files: `engines.py`, `models.py`, `tuner.py`, `Configs.cs`, `languages.txt`, `README.md`, `docs/guides`.
+- A new engine can be chosen, downloaded, compared and adjusted in the Studio: Strata, made for large mixture models. It starts directly on this computer only, ends together with Yak, and keeps everything in one folder beside it. A model is prepared once, on first use.
+- It returns to places in the middle of a text, so the unchanged beginning is not read again at every step.
+- The search adjusts how far it guesses, how sure a guess must be, how much it reads at once, the place of the eyes, and the wider calculation that its makers recommend for cards like the Tesla P40.
+- A model that an engine does not know is told in plain words instead of an error.
+Results: Qwen 4 35B on a Tesla P40, the same Studio test: a step 8.9 s, reading 804, writing 58.9, look 0.83 s, quality 9 of 10. llama.cpp on two cards: 10.1 s, 876, 41.2, 1.77 s, 9 of 10. KoboldCpp: 16.8 s, 1007, 30.9. LM Studio did not run this model.
+Next action: the full functional exam with this engine, compared with 18 of 19 on llama.cpp; then one search that carries the best way from engine to engine.
 Physical verification pending.

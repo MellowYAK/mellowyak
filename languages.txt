@@ -1882,10 +1882,12 @@ layout.engine_base|llama.cpp (came with Ollama)|llama.cpp (вместе с Ollam
 layout.engine_llama|llama.cpp, the newest|llama.cpp, самая новая
 layout.engine_kobold|KoboldCpp|KoboldCpp
 layout.engine_lmstudio|LM Studio|LM Studio
+layout.engine_strata|Strata|Strata
 layout.about_base|Works directly on the graphics cards and the processor, with the most settings to tune.|Работает напрямую с видеокартами и процессором, больше всего настроек.
 layout.about_llama|The same engine straight from its makers, often quicker with new models.|Тот же движок прямо от авторов, с новыми моделями часто быстрее.
 layout.about_kobold|Built on llama.cpp, works directly on the cards too, with nearly the same settings.|Основан на llama.cpp, тоже работает напрямую с картами, настройки почти те же.
 layout.about_lmstudio|A well-known program for local models. It divides the work between the cards by itself.|Известная программа для локальных моделей. Сама распределяет работу между картами.
+layout.about_strata|Made for large mixture models such as Qwen 4. Often the quickest with an NVIDIA card. The first use of a model takes about ten minutes and needs as much free space as the model.|Создан для больших моделей-смесей, таких как Qwen 4. С видеокартой NVIDIA часто самый быстрый. Первый запуск модели занимает около десяти минут и требует столько же свободного места, сколько сама модель.
 layout.engine_get|Download|Скачать
 layout.engine_size|About {0} MB.|Около {0} МБ.
 layout.engine_ask|Download {0}?\n\nSize: {1} MB\nFrom: {2}\nLicence: {3}\nPlace: {4} ({5} GB free)\n\nBy continuing you accept the licence of its maker.|Скачать {0}?\n\nРазмер: {1} МБ\nОткуда: {2}\nЛицензия: {3}\nКуда: {4} (свободно {5} ГБ)\n\nПродолжая, вы принимаете лицензию автора.
@@ -1973,6 +1975,7 @@ layout.row_more|More|Ещё
 wizard.extra|More checks: long texts, sight, processor and cards|Другие проверки: длинные тексты, зрение, процессор и карты
 layout.why_no_room|did not start, there is not enough room|не запустилась, не хватает места
 layout.why_slow|stopped, much slower than the best|остановлено, намного медленнее лучшего
+layout.why_engine_model|This engine does not know this model. Choose another engine.|Этот движок не знает эту модель. Выберите другой.
 layout.why_failed|did not answer|не ответила
 layout.why_stopped|Stopped. Nothing was changed.|Остановлено. Ничего не изменено.
 layout.why_engine|llama.cpp cannot run this model here.|llama.cpp не может запустить эту модель на этом компьютере.
@@ -2934,6 +2937,7 @@ configs.guess_beside2|a second small model made for it|вторая малень
 configs.guess_card|{0} guesses ahead on {1}|{0} угадывает вперёд на {1}
 layout.cache|room on the cards for visiting experts, MB|место на картах для экспертов из памяти, МБ
 layout.ahead|words guessed ahead|слов угадывается вперёд
+layout.dense|quicker reading on older cards|быстрое чтение на старых картах
 manual.cache|Room on the cards for experts from RAM, MB|Место на картах для экспертов из памяти, МБ
 manual.ahead|Tokens guessed ahead|Сколько слов угадывать вперёд
 manual.guesser|Guesser|Кто угадывает вперёд
@@ -2967,7 +2971,7 @@ guide.backup.t1|A backup is one file with what Yak learnt and what you chose. Wi
 guide.backup.h2|When do I need it?|Когда это нужно?
 guide.backup.t2|Before you install Windows again, before you move to another computer, and now and then to be safe.|Перед переустановкой Windows, перед переходом на другой компьютер и время от времени для надёжности.
 guide.backup.h3|How do I save one?|Как сохранить?
-guide.backup.t3|1. Open Settings, then the page about memory.\n2. Press Save a backup.\n3. Choose a place on another drive or a USB stick. A file on the Windows drive is lost when Windows is erased.\n4. Wait for the word Saved.|1. Откройте настройки, затем страницу о памяти.\n2. Нажмите «Сохранить копию».\n3. Выберите место на другом диске или флешке. Файл на диске Windows пропадёт, если стереть Windows.\n4. Дождитесь слова «Сохранено».
+guide.backup.t3|1. Open Settings, then Memory.\n2. Press Save a backup.\n3. Choose a place on another drive or a USB stick. A file on the Windows drive is lost when Windows is erased.\n4. Wait for the word Saved.|1. Откройте настройки, затем «Память».\n2. Нажмите «Сохранить копию».\n3. Выберите место на другом диске или флешке. Файл на диске Windows пропадёт, если стереть Windows.\n4. Дождитесь слова «Сохранено».
 guide.backup.h4|How do I bring it back?|Как вернуть?
 guide.backup.t4|1. Open Yak on the new Windows.\n2. On the same page press Restore from a backup and choose the file.\n3. Yak checks the file, shows its date and asks once more.\n4. Yak closes, puts everything back and opens again.\n5. Enter the key of your cloud model again, if you use one.|1. Откройте Yak в новой Windows.\n2. На той же странице нажмите «Восстановить из копии» и выберите файл.\n3. Yak проверит файл, покажет его дату и спросит ещё раз.\n4. Yak закроется, вернёт всё на место и откроется снова.\n5. Если вы пользуетесь облачной моделью, введите её ключ снова.
 guide.backup.h5|What is inside?|Что внутри?

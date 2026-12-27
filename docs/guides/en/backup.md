@@ -10,7 +10,7 @@ Before you install Windows again, before you move to another computer, and now a
 
 ## How do I save one?
 
-1. Open Settings, then the page about memory.
+1. Open Settings, then Memory.
 
 2. Press Save a backup.
 
