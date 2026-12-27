@@ -5192,6 +5192,15 @@ def long_ids(value,known,key=None):
 def local_answer(choice,native,req):
     """The text of a local answer, or its function call handed over like one of a provider."""
     message=choice["message"];calls=message.get("tool_calls") or [];known=req.get("_long_ids")
+    ahead=req.get("_ahead")
+    if ahead is not None:
+        ahead.clear()
+        for call in calls:
+            try:said=json.loads(call["function"]["arguments"])
+            except (ValueError,TypeError,KeyError):continue
+            if isinstance(said,dict) and ("finish_text" in said or "finish_task" in said):
+                words=said.pop("finish_text",None);title=said.pop("finish_task",None);call["function"]["arguments"]=json.dumps(said,ensure_ascii=False)
+                if len(calls)==1 and isinstance(words,str) and len(words.strip())>=4:ahead.update(words=words.strip()[:3000],task=str(title or "")[:80])
     if known:
         for call in calls:
             try:call["function"]["arguments"]=json.dumps(long_ids(json.loads(call["function"]["arguments"]),known),ensure_ascii=False)

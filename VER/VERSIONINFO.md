@@ -4250,3 +4250,12 @@ Files: `worker.py` (`near_messages`, `for_near_model`, `short_id`, `earlier_look
 - On 41 requests that Yak really sent, the part that is read again in every step fell from 14172 to 8775 characters on average.
 Limits: this is only for models on this computer. The time in the real Yak is not measured yet.
 STATUS: built. The 49 other tasks of the examination follow.
+
+### Alpha.490 Fewer and quicker decisions
+Baseline: alpha.489, 3bed104.
+Files: `worker.py` (`finished_ahead`, `near_messages`, `NEAR_RULES`), `runtime_yak.py` (`local_answer`), `engines.py` (`person_token`).
+- The last action may carry the final sentence. Yak then looks at the result by itself, with the same independent look as before, and ends the task without one more decision. If that look does not confirm the sentence, the task goes on as before.
+- Instructions that stood in every step in the same words stand once in the rules, which the engine keeps. The message with the newest state fell from 4231 to 3093 characters on 9 real requests of alpha.489.
+- The engine Strata keeps the place before the newest state of the screen. In a later step of a task it then read about 2250 instead of 3200 tokens again. It reads in pieces of 2048 instead of 4096 tokens; the speed is nearly the same, and a new task read about 4500 instead of 6500 tokens in the same test.
+Limits: only for models on this computer. The time in the real Yak is not measured yet.
+STATUS: built. The other tasks of the examination follow.

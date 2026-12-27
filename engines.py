@@ -311,6 +311,18 @@ class Strata(engine.Server):
         made=sorted((p for p in (root/"home"/"Strata"/"launch").glob("*.json") if not p.name.endswith(".choices.json")),key=lambda p:p.stat().st_mtime)
         if work.returncode or not made:raise RuntimeError("not prepared")
         engine.write(self.settings(about),engine.read(made[-1]))
+    @staticmethod
+    def knows(program,option):
+        """Whether an engine has an option. One that it does not know would stop it from starting."""
+        import mmap
+        with open(program,"rb") as file,mmap.mmap(file.fileno(),0,access=mmap.ACCESS_READ) as inside:return inside.find(option)>=0
+    def person_token(self,words):
+        """The number of the word that opens a message of the person, or nothing when this model or this engine does not know it."""
+        try:
+            word=engine.read(Path(words[words.index("--pack")+1])/"tokenizer"/"vocab.json").get("user")
+            programs=list((self.root()/"home"/"Strata"/"components").rglob("strata.exe"))
+            return str(word) if isinstance(word,int) and programs and all(self.knows(p,b"--tail-role-token") for p in programs) else None
+        except (OSError,ValueError,IndexError,AttributeError):return None
     def command(self,record):
         python=engine.program("strata")
         if not python:raise RuntimeError("no engine")
@@ -320,9 +332,11 @@ class Strata(engine.Server):
             if value is not None:words.extend([name,value])
         sure=str(max(.1,min(.95,float(layout["sure"])))) if layout.get("sure") else None
         guesses=layout.get("guesser")=="built" and bool(config.get("qwen4_mtp"))
-        put("--max-context",number("context",2048,262144,16384));put("--prefill",number("batch",256,8192,4096));put("--spec",number("ahead",1,7,3) if guesses else None);put("--spec-min-p",sure if guesses else None)
+        put("--max-context",number("context",2048,262144,16384));put("--prefill",number("batch",256,8192,2048));put("--spec",number("ahead",1,7,3) if guesses else None);put("--spec-min-p",sure if guesses else None)
         # Without places to return to in the middle of a text it would read the unchanged beginning again at every step.
         put("--prompt-cache-every","1024");put("--prompt-cache","16");put("--conversation-cache-min-tokens","2000")
+        # Yak puts the newest state of the screen into the last message of the person. The place before it is kept, so that only the new state is read.
+        put("--tail-role-token",self.person_token(words))
         config.update(args=words,gpu=self.card(layout),host="127.0.0.1",open_browser=False,drafting="mtp" if guesses else "off",log=str(self.LOG))
         config["thinking"]=config["ui_thinking_written"]="on" if layout.get("think") else "off"
         for key in ("args_written","args_derived","user_args","launch_set","ui_effort_base"):config.pop(key,None)
