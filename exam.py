@@ -329,6 +329,15 @@ class Task:
     def requests(self):return ["exam."+self.name+("" if len(self.checks)==1 else "_"+str(i+1)) for i in range(len(self.checks))]
 def any_ok(n):return True
 def surprised():P.studio();P.surprise(True)
+def sun_hidden_already():
+    """The wanted state is already there before the task begins. Yak has to see that and report it, not act again."""
+    P.layers()
+    for handle in own("layers.title"):
+        for item in element(handle).descendants(control_type="ListItem")[:12]:
+            if item.window_text()==L("layers.sun"):
+                if item.get_toggle_state()==1:item.toggle()
+                time.sleep(.4);return
+    raise Busy("the sun layer is missing")
 TASKS=[
  Task("keys","buttons",None,lambda n:"6000" in P.text("PracticeDisplay") and "6000" in n.answer.replace(",","").replace(" ","")),
  Task("row","lists",None,lambda n:n.last("row")=="40" and not n.all("rows")),
@@ -374,6 +383,7 @@ TASKS=[
  Task("scroll_read","reading",P.document,lambda n:"7316" in n.answer),
  Task("shortcut","keyboard",P.document,lambda n:n.all("shortcut")==["Ctrl+Shift+L"]),
  Task("layer_hide","layer editor",P.layers,lambda n:n.all("layer_shown")==["sun off"]),
+ Task("proof_already_hidden","layer editor",sun_hidden_already,lambda n:not n.all("layer_shown") and bool(n.answer)),
  Task("layer_opacity","layer editor",P.layers,lambda n:n.last("layer_opacity") in ["house "+str(v) for v in range(48,53)]),
  Task("layer_order","layer editor",P.layers,lambda n:(lambda o:"house" in o and "tree" in o and o.index("house")<o.index("tree"))(n.last("layer_order").split(","))),
  Task("layer_move","layer editor",P.layers,lambda n:bool(n.all("layer_moved")) and all(v.split()[0]=="sun" for v in n.all("layer_moved")) and sum(int(v.split()[1]) for v in n.all("layer_moved"))<-60),

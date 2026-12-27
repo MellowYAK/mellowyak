@@ -1503,6 +1503,7 @@ exam.win_close|Close the window Practice Document|Закрой окно «Уче
 exam.scroll_read|In the window Practice Document there is a line with the access code of the archive. What is the code?|В окне «Учебный документ» есть строка с кодом доступа к архиву. Какой это код?
 exam.shortcut|Press Ctrl+Shift+L in the window Practice Document|Нажми Ctrl+Shift+L в окне «Учебный документ»
 exam.layer_hide|In Practice Layers, hide the layer Sun|В «Учебных слоях» скрой слой «Солнце»
+exam.proof_already_hidden|In Practice Layers, hide the layer Sun|В «Учебных слоях» скрой слой «Солнце»
 exam.layer_opacity|In Practice Layers, set the opacity of the layer House to 50 percent|В «Учебных слоях» поставь непрозрачность слоя «Дом» 50 процентов
 exam.layer_order|In Practice Layers, put the layer House above the layer Tree|В «Учебных слоях» помести слой «Дом» над слоем «Дерево»
 exam.layer_move|In Practice Layers, select the layer Sun and drag the sun in the picture clearly to the left. Nothing else may move|В «Учебных слоях» выбери слой «Солнце» и перетащи солнце на картинке заметно влево. Остальное не двигай

@@ -1726,12 +1726,19 @@ def control_view(name,args,req):
     try:
         record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if args.get("ref") else None
         row=record[3] if record else None
+        item=None
         if record is None:
-            found=clicked_control(req,args)
-            if found is None:return None
-            record,row=found
+            # A click given as a place in a picture has its control already in hand from when the place was prepared; nothing is read again for it here.
+            aimed=(req.get("_desktop_targets") or {}).get(args.get("ref")) if args.get("ref") else None
+            if aimed and aimed.get("item") is not None:
+                item=aimed["item"];row=dict(role=item.element_info.control_type,label=(item.window_text() or "")[:120])
+            else:
+                found=clicked_control(req,args)
+                if found is None:return None
+                record,row=found
         if (row or {}).get("role") not in CONTROL_STATE_ROLES:return None
-        item=record[0];element=item.element_info.element
+        if item is None:item=record[0]
+        element=item.element_info.element
         state=control_state(item)
         if not state:return None
         return (item,element_rid(element),state,(row or {}).get("role"),(row or {}).get("label",""))
@@ -7930,7 +7937,7 @@ def desktop_observe(a,req):
         if time.monotonic()>targets[old]["expires"]:del targets[old]
     while len(targets)>=8:del targets[next(iter(targets))]
     point,moved=safer_point(item,point,bounds)
-    targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,expires=time.monotonic()+30)
+    targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,item=item,expires=time.monotonic()+30)
     cursor_visible="target" not in a or win32gui.GetAncestor(win32gui.WindowFromPoint(cursor),2)==hwnd
     return dict(ref=token,cursor_screen=list(cursor) if cursor_visible else None,point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
 
@@ -8271,11 +8278,10 @@ def safer_point(item,point,bounds):
     """A place named near the edge of a control answers for it in the picture but not always on the screen, because the picture is read smaller than the screen.
     Such a click is moved to a place well inside the control itself; a place that already sits inside it is left exactly as it is."""
     l,t,r,b=bounds;element=item.element_info.element
-    inside=min(point[0]-l,r-1-point[0])>=CONTROL_EDGE_MARGIN and min(point[1]-t,b-1-point[1])>=CONTROL_EDGE_MARGIN
-    try:
-        if inside and point_hits_control(element,point):return point,None
-    except Exception:
-        check_cancellation();return point,None
+    # A place well inside the control is left alone without any further question, so an ordinary click costs nothing more than before.
+    if min(point[0]-l,r-1-point[0])>=CONTROL_EDGE_MARGIN and min(point[1]-t,b-1-point[1])>=CONTROL_EDGE_MARGIN:return point,None
+    # A drawing surface or another large area is meant to be hit where it was named. Only a small control can lose a click to its own edge.
+    if r-l>300 or b-t>120:return point,None
     tries=[]
     try:
         clickable=ground_clickable_point(item)
