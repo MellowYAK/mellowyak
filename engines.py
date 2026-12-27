@@ -329,7 +329,12 @@ class Strata(engine.Server):
         if not guesses:
             for key in ("qwen4_mtp","qwen4_mtp_mode","qwen4_mtp_spec"):config.pop(key,None)
         else:config["qwen4_mtp_spec"]=int(number("ahead",1,7,3))
-        if config.get("vision"):config["vision"]["gpu"]=layout.get("eyes","none")!="none"
+        if config.get("vision"):
+            # By itself it shrinks every picture so far that small buttons can no longer be told apart and places shift.
+            config["vision"].update(gpu=layout.get("eyes","none")!="none",max_tokens=int(number("see_max",300,8192,2048)))
+            seat=re.fullmatch(r"CUDA(\d+)",str(layout.get("eyes") or ""))
+            if seat:config["vision"]["cuda_device"]=int(seat[1])
+            else:config["vision"].pop("cuda_device",None)
         now=self.root()/"yak"/"now.json";env=self.around()
         if layout.get("dense"):env["STRATA_DENSE_F32"]="1" # Its makers measured quicker reading with it on cards like the Tesla P40.
         engine.write(now,config);control=python[0].parent.parent

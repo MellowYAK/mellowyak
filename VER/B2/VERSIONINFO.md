@@ -2986,4 +2986,14 @@ Files: `models.py`.
 - Strata starts with reading in pieces of 4096, the size that keeps the most.
 Results with the corrected test, Qwen 4 35B: Strata on a Tesla P40 needs 9.5 s for a step, llama.cpp on two cards 10.3 s. The 8.9 s reported for 469 was too low. A second card as a helper of Strata made it slower (16.8 s).
 Next action: the full functional exam with Strata, compared with 18 of 19 on llama.cpp.
+Physical verification on alpha.470: see the results under Alpha.471.
+
+## Alpha.471 Sharp pictures with Strata
+
+Files: `engines.py`, `models.py`.
+- With Strata the pictures were read on the processor, and Strata then shrinks every picture to about 300 parts. Small buttons ran together and the places that the model named were shifted. The pictures are now read on the model's own graphics card, up to 2048 parts for a picture.
+- Strata uses the card that is chosen for the pictures, not only the first one.
+Results, Qwen 4 35B on a Tesla P40, 24 drawn controls on dense screens, places from 0 to 1000: 24 of 24 hit, middle distance 2 pixels, before 15 of 24 and 32 pixels. The functional exam before this change: 13 of 19, llama.cpp 18 of 19.
+On harder screens with tight radio buttons, icons without words and 30 equal rows it also hit 24 of 24.
+Next action: the functional exam again with sharp pictures, then a second model for places on the free card.
 Physical verification pending.

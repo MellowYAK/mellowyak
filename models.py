@@ -288,7 +288,7 @@ def layouts(about,cards,context,kind=""):
         if kind=="strata":
             # One card holds the experts that are used most, so the largest card comes first. The rest may lie in ordinary memory.
             if not engines.suits(kind,about):return []
-            return [("one_card",dict(context=context,batch=4096,cards=[c["id"]],guesser="built",ahead=3,engine=kind,**(dict(dense=1) if engines.older(c["id"]) else {}))) for c in sorted(cards,key=lambda c:-c["total"]) if c["id"].startswith("CUDA") and c["free"]>=7000][:1]
+            return [("one_card",dict(context=context,batch=4096,cards=[c["id"]],guesser="built",ahead=3,engine=kind,**(dict(eyes=c["id"],see_max=2048) if about["eyes"] else {}),**(dict(dense=1) if engines.older(c["id"]) else {}))) for c in sorted(cards,key=lambda c:-c["total"]) if c["id"].startswith("CUDA") and c["free"]>=7000][:1]
         plan=layouts(about,cards,context)
         if kind=="lmstudio":
             # It chooses the cards itself. Only the share that stays in ordinary memory can be given.
