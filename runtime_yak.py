@@ -1782,12 +1782,35 @@ def save_interface(req):
             for label,(role,via,place,shortcut) in seen["items"].items():
                 old=items.pop(label,None)
                 items[label]=[role,via or (old[1] if old else ""),place,(old[3] if old else 0)+1,shortcut]
+            items,misses=forget_moved_names(items,data.get("misses") or {},seen["items"],program)
             # The oldest unseen names leave first.
-            data=dict(exe=seen["exe"],items=dict(list(items.items())[-240:]))
+            data=dict(exe=seen["exe"],items=dict(list(items.items())[-240:]),misses=misses)
             text=json.dumps(data,ensure_ascii=False)
             if row:c.execute("UPDATE memory SET body=?,ok=ok+1,updated=? WHERE id=?",(text,now,row[0]))
             else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('map',?,?,?,'observed',1,?,?)",(program,program,text,now,now))
             diagnostic("interface_saved",program=program,count=len(data["items"]))
+
+FORGET_AFTER_MISSES=3
+
+def forget_moved_names(items,misses,seen,program):
+    """A program changes with an update: a button is moved or taken away. A remembered name that is no longer answered for must not be offered for ever.
+    A miss counts only when this task really looked at the very place where the name belongs and the name was not there; after three such times the name leaves.
+    A name that is seen again starts from nothing, so a page that was simply not opened costs it nothing."""
+    if len(seen)<5:return items,misses
+    visited={entry[1] for entry in seen.values() if len(entry)>1}
+    misses=dict(misses);gone=[]
+    for label,entry in list(items.items()):
+        via=entry[1] if len(entry)>1 else ""
+        if label in seen:
+            misses.pop(label,None);continue
+        if via and via not in visited:continue
+        if not via and "" not in visited:continue
+        count=int(misses.get(label,0))+1
+        if count>=FORGET_AFTER_MISSES:
+            items.pop(label,None);misses.pop(label,None);gone.append(label)
+        else:misses[label]=count
+    if gone:diagnostic("interface_forgotten",program=program,count=len(gone))
+    return items,{k:v for k,v in misses.items() if k in items}
 
 def interface_text(data,limit=900):
     """One line per place: how it is reached, then the names found there."""
@@ -10201,8 +10224,11 @@ def physical_input(a,req):
         path=[coordinates(*p) for p in drag_points(a["points"])] if op=="drag" and "points" in a else None
         x,y=path[0] if path else ((cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"]))
         start=point(x,y)
-        if op in ("click","double","double_primary","primary","secondary","right","middle","press") and a.get("aim"):
-            check_aim(a["aim"],start,req)
+        if op in ("click","double","double_primary","primary","secondary","right","middle","press"):
+            if a.get("aim"):check_aim(a["aim"],start,req)
+            elif not a.get("visual_ref"):
+                # A press at a place that names nothing cannot be checked against what really answers there, and a guessed place then presses whatever happens to be under it.
+                error=NativeActionRejected("aim_required");error.input_not_started=True;raise error
         if op in ("click","double","double_primary","primary","press"):
             guard_implicit_close(binding,req,point=start)
         ends=[point(*p) for p in path[1:]] if path else ([point(*coordinates(a["end_x"],a["end_y"]))] if op=="drag" else [])
