@@ -2873,4 +2873,10 @@ The ring around Yak's pointer no longer stands in the way of a click. Before, Ya
 When an action was refused and Yak has looked again already, the model is told so and acts at once. An older look is renewed when the model asks for it.
 A local model gets what stays the same first and the present picture last, without technical facts it does not need. It has less to read in each step.
 After one field was filled in, the model is told to set the remaining fields together.
+Physical verification on alpha.453: see the results under Alpha.454.
+
+## Alpha.454 Long tasks fit into the memory of a local model
+
+A long task no longer outgrows the memory of a local model: older steps are left out in blocks, before the request gets too long.
+When one answer of a local model cannot be read, the task goes on instead of ending with an error.
 Physical verification pending.
