@@ -18631,6 +18631,12 @@ def clicked_spot(req,result,binding):
         box=(max(0,x-12),max(0,y-12),min(w,x+13),min(h,y+13));delta=ImageChops.difference(*(v.crop(box) for v in views)).convert("L")
         share=sum(delta.histogram()[25:])/((box[2]-box[0])*(box[3]-box[1]));diagnostic("click_trace",share=round(100*share))
         if share<.4:return {}
+        if not req.get("provider") and not brain_mode():
+            around=views[0].crop((max(0,x-80),max(0,y-80),min(w,x+81),min(h,y+81)));around=around.resize((around.width*3,around.height*3),Image.LANCZOS)
+            views[1].thumbnail((900,900));pictures=[]
+            for view in (around,views[1]):
+                out=io.BytesIO();view.save(out,"JPEG",quality=88);pictures.append(__import__("base64").b64encode(out.getvalue()).decode())
+            req["_click_views"]=pictures
         return dict(clicked_place_changed=True,clicked_place_note="Compared with the picture before, this window changed exactly where you clicked: what was there reacted or is gone. This is the effect of your own click. If this click was the whole request, it is done: finish. Do not look for the same item again and do not click a similar one instead.")
     except Exception as exc:
         check_cancellation();diagnostic("click_trace_failed",type=type(exc).__name__);return {}

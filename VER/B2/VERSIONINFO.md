@@ -2904,4 +2904,9 @@ Physical verification on alpha.457: see the results under Alpha.458.
 
 Yak no longer refuses its own click when only its own pointer ring, or another object for the same control, answers for the place. Menus such as File, Save could not be opened for this reason.
 A local model is told again why it chose each of its last steps, so it remembers what it clicked.
+Physical verification on alpha.458: see the results under Alpha.459.
+
+## Alpha.459 A separate look at what a click hit
+
+When a clicked item vanishes, Yak looks separately at the picture from before the click and tells the local model what it hit and whether the request is done.
 Physical verification pending.
