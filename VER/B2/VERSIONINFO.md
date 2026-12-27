@@ -3073,3 +3073,43 @@ Asking the same question twice tells nothing: at temperature zero the model repe
 What remains is the one source of truth that owes nothing to the model: Windows' own list of what a window holds. The guard of alpha.477 used it at the moment of pressing. It is now used one step earlier, where the invention happens. When the search is asked where a thing is and the place it returns belongs to something else that Windows names, no place is given back: the answer says what really answers there and tells the model to use a listed control or to say plainly that the thing is not in the window. A place with nothing named at it, a drawing surface or an empty area, is untouched, because there the place is all there is.
 This is what the owner asked for in his own words: rather than invent, say "I do not know where it is" or let the task fail.
 Physical verification pending.
+
+### The measurement that decides the architecture
+The same real controls of Notepad, the calculator and a folder window were put to the model twice: once as a picture, the way the search stage works, and once as the list Windows itself provides, the way the control stage works.
+
+| asked for | from a picture | from Windows' list |
+| --- | --- | --- |
+| a control by its name | 54 of 60 | 42 of 44 |
+| a name that is in no window | 2 of 15 | 12 of 12 |
+| the third button, the fifth button | not asked | 9 of 12 |
+
+The invention that no prompt could stop disappears completely once the model is given the list: twelve times out of twelve it said the thing is not there. From a picture it invented a place thirteen times out of fifteen. The fault was never the model's honesty; it was being asked a question only a picture could answer.
+Counting is the one thing left: of twelve questions about the first, second, third or fifth button, three were miscounted. Counting a list is not work for a model at all. Yak holds the list and must resolve a place in an order itself, which is right every time.
+Public documentation of Microsoft's own Power Automate Desktop says it acts through UI elements "without resorting to image recognition and absolute coordinates", keeps a chain of selectors per control with fallbacks in order, prefers AutomationId because it survives localisation, and falls back to MSAA for programs that expose nothing. Yak reads AutomationId today only to confirm that a control has not been swapped between two moments; it does not search by it and keeps no chain of alternatives. That is the gap to close, and it is also the answer to a program update that moves or renames a button.
+
+### Alpha.481 Windows by their own functions, one stated outcome, and Yak counts
+Original goal: the first three items of the work order in the accessibility handoff of 27 December. Baseline: alpha.480, 04f8984b.
+Files: `runtime_yak.py`, `worker.py`. No new text for the person, so `languages.txt` is unchanged.
+STATUS: SOURCE ONLY. Written in a session that could reach the files but could not run anything on Windows. Not built, not installed, not tested physically. The logic was checked against a simulated Windows only (77 checks), which is no substitute for the physical test.
+
+What was found first:
+- Minimize, maximize, restore, move and close were not missing. They ran through ShowWindow, SetWindowPos and WM_CLOSE. Missing were the check of what a window allows, the reading of the state from the same window as part of the action, and any look at the neighbouring window.
+- `iface_legacy_iaccessible` does not exist in the pywinauto 0.6.9 that is shipped. Three places in `worker.py` used it, raised AttributeError and swallowed it, so the older accessibility interface has never worked in the product.
+
+Windows. `change_window_state` reads the state, sends nothing when it is right already, uses the Window pattern, and falls back to ShowWindow when the pattern is missing or returns without an effect. The state is then read from the same window by Windows and by the pattern, and both have to agree. A window that was maximized before it was minimized comes back maximized. A window without a maximize box is refused before anything is sent. `place_window` uses Transform first and says when a window has a fixed size. The other windows of the same program are compared before and after; if one changed, the receipt is not verified and names it.
+Closing deliberately stays the posted WM_CLOSE. The Close function of the pattern can hold the caller until a save question is answered, and that is exactly the case that matters here.
+
+One action per intent. `direct_action` chooses: a split button separates its command from its arrow, a button that only knows on and off is toggled, and only then comes the default action of the older interface. That one is accepted by the role of the control, because its words follow the language of Windows. Opening an entry is never offered in place of marking it. Expand and collapse read the state first, toggle takes on or off, and a box that was switched since it was read is not switched blindly. Several entries of one list can be marked together.
+Every action result carries `stated_outcome`: done, already_so, not_supported, choice_needed, failed or not_verified.
+
+Yak counts. A thing can be named by its place wherever a name is accepted: `#3 Button in Formatting`, `#last ListItem in Files`, `#1 Button below Price`, `#1 Button beside Documents`. Code finds the bar or list, counts and returns one reference. The window's own title buttons do not count, a switched off button does. In a list the program's own position is used, so the last shown entry is never taken for the last entry. When the order in the program and on the screen name different controls, both are returned and the person is asked.
+
+Known limits and risks to watch in the test:
+- A control without Invoke now gets its default action before a click. If a program accepts it and does nothing, the result is not_verified and no click follows by itself.
+- Writing text through the older interface was switched off on purpose rather than repaired. It would change how text goes into rich editors, which belongs to the form experiment.
+- Checking the neighbours adds one listing of windows before and one after a change of state. Its time was not measured.
+- An overlapping control is not recognised while counting; only what Windows reports as off the screen is left out.
+
+Next action, on the machine: build, then in `TestTools\work` run `python windows3.py` (all steps must pass, any change of the neighbour is a failure), `python real4.py none` (by code must be 12 of 12; look at each difference under live), `python legacy3.py` (offered default actions), then the practice exam, which must not fall below 18 of 19, and the aiming check of alpha.479. If something falls, the three parts are separate functions and can be judged one by one.
+Not started: items 4 to 10 of the work order. The selector chain is next.
+Physical verification pending.
