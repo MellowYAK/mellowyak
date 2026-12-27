@@ -4802,7 +4802,9 @@ def prepare_control_operation(args,req):
         raise NativeActionRejected("element_disabled")
     el=item.element_info.element
     if el.CurrentIsPassword:raise PermissionError("Protected control")
-    if not row.get("enabled") or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+    if row.get("enabled") and out_of_view(el) and (place:=bring_into_view(item,row)):
+        row=dict(row,bounds_screen=place);req["_uia_control_refs"][args["ref"]]=(item,scope,record[2],row,record[4],observed_at)
+    if not row.get("enabled") or out_of_view(el) or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
     if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
     if quiet_mode(req) and args.get("operation") in ("set","replace","fill") and args["operation"] not in row.get("actions",[]) and list_entry(item,row) is not None:return # A new name for the entry goes to its own small field.
@@ -8409,6 +8411,222 @@ def default_action(item,operation):
         return legacy.DoDefaultAction
     except Exception:check_cancellation();return None
 
+def offers(element,pattern):
+    """Whether a control says that it has this ability. The answer was read together with the control."""
+    try:return element.GetCachedPropertyValue(pattern) is True
+    except Exception:return False
+
+# Bars and frames also report abilities, but what is meant there is always one of the controls in them.
+FRAME_ROLES=frozenset(("Window","TitleBar","ScrollBar","Thumb","MenuBar","Menu","ToolBar","Tab","StatusBar","Document","Edit"))
+
+def offered_actions(element,role,name):
+    """What the control itself says it can do, whatever kind it calls itself: a row with a check box, a drawn switch, a title of a column, a cell."""
+    if role in FRAME_ROLES or not str(name or "").strip():return []
+    found=[op for pattern,op in ((30031,"invoke"),(30036,"select"),(30041,"toggle")) if offers(element,pattern)]
+    if offers(element,30028):found+=["expand","collapse"]
+    if role=="CheckBox":found=[op for op in found if op not in ("select","invoke")]
+    if role in ("DataItem","TreeItem") and "select" not in found:found.append("select") # Whether it really can is asked once more before it is offered.
+    if role=="HeaderItem" and "invoke" not in found:found.append("invoke") # The title of a column is always there to be pressed.
+    return found
+
+def cached_rid(element):
+    """The identity of a control as it was read together with the control. Asking again for each one took a third of the time of a look."""
+    try:
+        found=element.GetCachedPropertyValue(30000)
+        if found:return tuple(found)
+    except Exception:pass
+    return element_rid(element)
+
+def shown_anyway(element):
+    """Some programs say of an entry of an open menu that it is not on the screen. It is, when exactly this entry is found at its place."""
+    try:
+        from pywinauto.uia_defines import IUIA
+        from ctypes import wintypes
+        box=element.CurrentBoundingRectangle
+        if box.right-box.left<3 or box.bottom-box.top<3:return False
+        found=IUIA().iuia.ElementFromPoint(wintypes.POINT((box.left+box.right)//2,(box.top+box.bottom)//2))
+        if IUIA().iuia.CompareElements(found,element):return True
+        over=found.CurrentBoundingRectangle
+        # Or the open menu itself answers for the place, without telling its entries apart.
+        return (found.CurrentName==element.CurrentName and found.CurrentControlType==element.CurrentControlType and over.top==box.top or
+                element.CurrentControlType==50011 and found.CurrentControlType==50009 and found.CurrentProcessId==element.CurrentProcessId and boxes_inside((box.left,box.top,box.right,box.bottom),(over.left-2,over.top-2,over.right+2,over.bottom+2)))
+    except Exception:check_cancellation();return False
+
+def out_of_view(element):
+    return bool(element.CurrentIsOffscreen) and not shown_anyway(element)
+
+def ask_native(handle,message,wparam=0,text=None,lparam=0):
+    """One question to a standard control, answered as a number. Text is only sent with messages that Windows itself carries to the other program."""
+    import ctypes
+    send=ctypes.WinDLL("user32").SendMessageTimeoutW;answer=ctypes.c_size_t()
+    send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_ssize_t,ctypes.c_void_p,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)];send.restype=ctypes.c_ssize_t
+    words=ctypes.create_unicode_buffer(text) if text is not None else None
+    if not send(handle,message,wparam,ctypes.addressof(words) if words is not None else lparam,2,1500,ctypes.byref(answer)):raise NativeExecutionError("execution_incomplete","native_dispatch")
+    return ctypes.c_int32(answer.value&0xFFFFFFFF).value
+
+def top_of_list(item,row):
+    """Move a standard list so that this entry is shown. The entry is found by its full text, or by its order when the text is there more than once."""
+    import win32gui
+    try:
+        parent=item.parent();handle=int(parent.element_info.handle or 0) if parent is not None else 0
+        if not handle or "LISTBOX" not in win32gui.GetClassName(handle).upper():return False
+        label=str(row.get("label") or "");place=ask_native(handle,0x1A2,-1,label)
+        if place<0 or ask_native(handle,0x1A2,place,label)!=place:
+            own=element_rid(item.element_info.element)
+            place=next((i for i,x in enumerate(parent.children()[:2000]) if element_rid(x.element_info.element)==own),-1)
+            if place<0:return False
+        native_invocation("accessibility",ask_native,handle,0x197,max(0,place-1));return True
+    except InterruptedError:raise
+    except Exception:check_cancellation();return False
+
+def native_choice(item,value):
+    """Choose an entry of a standard drop-down by its full text, without opening it, and tell the program. False when the list does not have it."""
+    import win32gui
+    try:
+        handle=int(item.element_info.handle or 0)
+        if not handle or "COMBOBOX" not in win32gui.GetClassName(handle).upper():return False
+        place=ask_native(handle,0x158,-1,value)
+        if place<0:return False
+        native_invocation("accessibility",ask_native,handle,0x14E,place)
+        # Where text can also be typed, the text itself has changed as well.
+        tell_program(handle,9,1,*((5,) if win32gui.GetWindowLong(handle,-16)&3 in (1,2) else ()));return True
+    except InterruptedError:raise
+    except Exception:check_cancellation();return False
+
+def bring_into_view(item,row):
+    """An entry further down its list or page exists already but is not on the screen. It is brought there the way Windows offers it. The new place, or None."""
+    if row.get("role") in ("MenuItem","Menu"):return None # An entry of a closed menu is reached by opening the menu.
+    try:
+        pattern=item.element_info.element.GetCurrentPattern(10017)
+        if pattern:
+            from pywinauto.uia_defines import IUIA
+            native_invocation("accessibility",pattern.QueryInterface(IUIA().UIA_dll.IUIAutomationScrollItemPattern).ScrollIntoView)
+        elif not top_of_list(item,row):return None
+    except Exception:
+        check_cancellation()
+        if not top_of_list(item,row):return None
+    until=time.monotonic()+1;last=None
+    while time.monotonic()<until:
+        check_cancellation()
+        try:rect=item.rectangle();place=[rect.left,rect.top,rect.right,rect.bottom];hidden=item.element_info.element.CurrentIsOffscreen
+        except Exception:return None
+        if not hidden and place==last and rect.right>rect.left and rect.bottom>rect.top:diagnostic("brought_into_view",role=row.get("role"));return place
+        last=place;time.sleep(.04)
+    return None
+
+def tell_program(handle,*codes):
+    """Windows changes a standard control without telling the program that owns it. A press of a person is always reported, so the same report is sent."""
+    import ctypes,win32gui
+    parent=win32gui.GetParent(handle)
+    if not parent:return
+    send=ctypes.WinDLL("user32").SendMessageTimeoutW;answer=ctypes.c_size_t()
+    send.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t,ctypes.c_uint,ctypes.c_uint,ctypes.POINTER(ctypes.c_size_t)];send.restype=ctypes.c_ssize_t
+    for code in codes:send(parent,0x111,win32gui.GetDlgCtrlID(handle)&0xFFFF|code<<16,handle,2,2000,ctypes.byref(answer))
+    diagnostic("program_told",count=len(codes))
+
+def report_change(item,role):
+    """After a change through accessibility: the report that a standard list, a drop-down or a field of several lines leaves out."""
+    import win32gui
+    try:
+        at=item
+        if role=="ListItem":
+            at=item.parent()
+            if at is None:return
+        handle=int(at.element_info.handle or 0)
+        if not handle:return
+        kind=win32gui.GetClassName(handle).upper()
+        if role=="ListItem" and "LISTBOX" in kind and "COMBO" not in kind:tell_program(handle,1)
+        elif role=="ComboBox" and "COMBOBOX" in kind:tell_program(handle,9,1)
+        elif role=="Edit" and "EDIT" in kind and "RICH" not in kind and win32gui.GetWindowLong(handle,-16)&4:tell_program(handle,0x400,0x300)
+    except Exception as exc:check_cancellation();diagnostic("program_not_told",type=type(exc).__name__)
+
+def native_lines(item,text):
+    """A standard field of Windows needs both signs of a line break. With one of them everything stays on one line."""
+    import win32gui
+    if "\n" not in text:return text
+    try:
+        handle=int(item.element_info.handle or 0)
+        if handle and "EDIT" in win32gui.GetClassName(handle).upper() and "RICH" not in win32gui.GetClassName(handle).upper():return text.replace("\r\n","\n").replace("\n","\r\n")
+    except Exception:check_cancellation()
+    return text
+
+def web_free_text(item):
+    """A freely editable area of a page, such as a message box. It takes a value, but its page is not told and would go on as if it were empty, so it is typed into."""
+    try:
+        element=item.element_info.element
+        return element.CurrentFrameworkId=="Chrome" and element.CurrentControlType==50004 and element.GetCurrentPropertyValue(30103) is False and "multiline=true" in str(element.CurrentAriaProperties or "")
+    except Exception:check_cancellation();return False
+
+class PageDate:
+    """A date or time field of a page. Its parts are small fields of their own; which part is which is told by their limits, not by their names."""
+    def __init__(self,item):
+        self.item=item;self.parts=[]
+        for part in item.children():
+            if part.element_info.control_type!="Spinner":continue
+            low,high=part.iface_range_value.CurrentMinimum,part.iface_range_value.CurrentMaximum;have=[k for k,_ in self.parts]
+            kind="year" if high>=9999 else "day" if low==1 and 28<=high<=31 else "month" if (low,high)==(1,12) and "month" not in have else "hour" if high in (11,12,23,24) and low in (0,1) else "minute" if high==59 and "minute" not in have else "second" if high==59 else None
+            if kind:self.parts.append((kind,part))
+        if len(self.parts)<2:raise NativeActionRejected("pattern_unavailable")
+    def read(self):
+        held={k:int(p.iface_range_value.CurrentValue) for k,p in self.parts};return held if all(held[k] or k in ("hour","minute","second") for k in held) else None
+    def write(self,wanted,binding,req):
+        from pywinauto.uia_defines import IUIA
+        import win32gui
+        require_physical_mode(req);_,key,send=native_input_executor()
+        for kind,part in self.parts:
+            if kind not in wanted:raise NativeActionRejected("invalid_fields")
+            check_cancellation();native_invocation("accessibility",part.element_info.element.SetFocus);until=time.monotonic()+1
+            while element_rid(IUIA().iuia.GetFocusedElement())!=element_rid(part.element_info.element):
+                if time.monotonic()>until:raise InterruptedError("Focus changed")
+                time.sleep(.03)
+            if win32gui.GetForegroundWindow()!=binding[0]:raise InterruptedError("Foreground changed")
+            digits=str(wanted[kind]).zfill(4 if kind=="year" else 2)
+            for c in digits:send([key(ord(c)),key(ord(c),True)]);time.sleep(.02)
+            time.sleep(.05)
+
+class NativeDate:
+    """The date field of Windows. It is set as a whole; then one step forward and back in it makes the program notice, as with a person."""
+    def __init__(self,item):
+        import win32gui
+        self.handle=int(item.element_info.handle or 0)
+        if not self.handle or "SYSDATETIMEPICK32" not in win32gui.GetClassName(self.handle).upper():raise NativeActionRejected("pattern_unavailable")
+        from pywinauto.controls.common_controls import DateTimePickerWrapper
+        self.box=DateTimePickerWrapper(self.handle)
+    def read(self):
+        t=self.box.get_time();return dict(year=t.wYear,month=t.wMonth,day=t.wDay,hour=t.wHour,minute=t.wMinute,second=t.wSecond)
+    def write(self,wanted,binding,req):
+        import win32api
+        now=self.read();goal={**now,**wanted};import datetime
+        moment=datetime.datetime(*(goal[k] for k in ("year","month","day","hour","minute","second")))
+        def put():native_invocation("accessibility",self.box.set_time,year=moment.year,month=moment.month,day_of_week=(moment.weekday()+1)%7,day=moment.day,hour=moment.hour,minute=moment.minute,second=moment.second,milliseconds=0)
+        def press(vk):
+            for message in (0x100,0x101):win32api.SendMessage(self.handle,message,vk,1 if message==0x100 else 0xC0000001)
+        for _ in range(6):
+            check_cancellation();put();press(0x26);moved=self.read()!=goal;press(0x28)
+            if moved and all(self.read()[k]==goal[k] for k in wanted):return
+            press(0x27)
+        put()
+
+def date_field(item):
+    """The date or time field that this control is, or None."""
+    for kind in (NativeDate,PageDate):
+        try:
+            if kind is PageDate and item.element_info.element.CurrentFrameworkId!="Chrome":continue
+            return kind(item)
+        except InterruptedError:raise
+        except Exception:check_cancellation()
+    return None
+
+def spoken_date(text):
+    """A date as year-month-day, with or without a time, or a time alone. None for anything else: 3/5 means two different days."""
+    import re,datetime
+    found=re.fullmatch(r"\s*(?:(\d{4})-(\d{1,2})-(\d{1,2}))?[T ]*(?:(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*",str(text))
+    if not found or not (found[1] or found[4]):return None
+    out={k:int(v) for k,v in zip(("year","month","day","hour","minute","second"),found.groups()) if v is not None}
+    try:datetime.datetime(out.get("year",2000),out.get("month",1),out.get("day",1),out.get("hour",0),out.get("minute",0),out.get("second",0))
+    except ValueError:return None
+    return out
+
 def toggle_state(item):
     """0 off, 1 on, 2 in between; None when the control does not say."""
     try:return int(item.iface_toggle.CurrentToggleState)
@@ -8455,6 +8673,11 @@ def direct_action(item,operation):
     else:return None,None
     if call is None:
         call=default_action(item,operation)
+        if call is None and operation=="select" and role in (50007,50024,50029) and (older:=legacy_accessible(item)) is not None:
+            # Selectable, and with no newer way to be marked: the older interface marks it and gives it the focus.
+            try:
+                if older.CurrentState&0x200000:call=lambda:older.Select(3)
+            except Exception:check_cancellation()
         if call is not None:diagnostic("default_action",offered=True,operation=operation)
     return (call,"accessibility") if call is not None else (None,None)
 
@@ -9166,7 +9389,7 @@ def control_capabilities(item,role):
         except NoPatternInterfaceError:pass
         except Exception:unknown.append(op)
     # Without a function of its own, a press may still be what the control calls its default action.
-    for op in {"Button":("invoke",),"SplitButton":("invoke",),"MenuItem":("invoke",),"Hyperlink":("invoke",),"CheckBox":("toggle",),"RadioButton":("select",),"TabItem":("select",)}.get(role,()):
+    for op in {"Button":("invoke",),"SplitButton":("invoke",),"MenuItem":("invoke",),"Hyperlink":("invoke",),"CheckBox":("toggle",),"RadioButton":("select",),"TabItem":("select",),"DataItem":("select",),"TreeItem":("select",)}.get(role,()):
         if op not in supported and op not in unknown and direct_action(item,op)[0] is not None:supported.append(op)
     if role=="TabItem" and "select" in supported:supported.append("close")
     if role=="CheckBox":
@@ -9182,6 +9405,8 @@ def control_capabilities(item,role):
         try:
             if settable(item,role):supported.append("set")
         except Exception:unknown.append("set")
+    if role=="HeaderItem" and "invoke" not in supported:supported.append("invoke")
+    if role=="Pane" and date_field(item):supported.append("set")
     return supported,unknown
 
 class StandardSlider:
@@ -9731,6 +9956,7 @@ def select_several(req,binding,refs,keep):
         check_cancellation()
         if position==0 and not keep:native_invocation("accessibility",mark.Select)
         elif not mark.CurrentIsSelected:native_invocation("accessibility",mark.AddToSelection)
+    if (record:=(req.get("_uia_control_refs") or {}).get(refs[-1])) and record[3]["role"]=="ListItem":report_change(record[0],"ListItem")
     time.sleep(.1);missing=[label for label,mark in plan if not mark.CurrentIsSelected];lost=0
     api=IUIA().UIA_dll
     for element in before:
@@ -9764,7 +9990,9 @@ def set_fields(req,binding,refs,values):
         if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==record[2] for f in frame.values()):
             raise NativeActionRejected("identity_mismatch")
         item,_,_,row=record[:4];role=row["role"]
-        if role not in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):raise NativeActionRejected("operation_unavailable")
+        if role not in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner","Pane"):raise NativeActionRejected("operation_unavailable")
+        day=date_field(item) if role in ("Edit","Pane") else None
+        if role=="Pane" and day is None:raise NativeActionRejected("operation_unavailable")
         if item.element_info.element.CurrentIsPassword:raise PermissionError("Protected control")
         if not isinstance(value,str) or len(value)>2000 or not all(c.isprintable() or c in "\r\n\t" for c in value):raise NativeActionRejected("invalid_text")
         if role in ("CheckBox","RadioButton"):
@@ -9777,7 +10005,8 @@ def set_fields(req,binding,refs,values):
             except ValueError:raise NativeActionRejected("invalid_fields") from None
             pattern=writable_range(item)
             if not pattern.CurrentMinimum<=value<=pattern.CurrentMaximum:raise NativeActionRejected("value_out_of_range")
-        if role=="Edit":value=without_hidden_ending(binding[0],host.read_control(item,300),value)
+        if day is not None:value=(day,value)
+        elif role=="Edit":value=without_hidden_ending(binding[0],host.read_control(item,300),value)
         plan.append((item,role,str(row["label"])[:80],value,row.get("bounds_screen")))
     def same(found,value):
         if isinstance(value,float):return isinstance(found,(int,float)) and abs(found-value)<1e-6
@@ -9790,6 +10019,15 @@ def set_fields(req,binding,refs,values):
         try:
             host.check_identity(binding,allow_hidden=quiet_mode(req))
             if item.element_info.element.CurrentIsPassword or not item.element_info.element.CurrentIsEnabled:missed.append(label+": not available");continue
+            if isinstance(value,tuple):
+                day,said=value;wanted=spoken_date(said)
+                if wanted is None:missed.append(label+": write a date as year-month-day, for example 2027-03-05, and a time as 14:30");continue
+                fits=lambda:(now:=day.read()) is not None and all(now[k]==v for k,v in wanted.items() if k in now)
+                if fits():done.append(label+" = "+said[:60]);kept+=1;continue
+                if item.element_info.element.CurrentIsOffscreen:bring_into_view(item,dict(role=role))
+                day.write(wanted,binding,req);until=time.monotonic()+1
+                while not fits() and time.monotonic()<until:time.sleep(.05)
+                (done if fits() else missed).append(label+(" = "+said[:60] if fits() else ": holds something else"));continue
             shown=("on" if value else "off") if role in ("CheckBox","RadioButton") else f"{value:g}" if isinstance(value,float) else value[:60]
             if same(field_state(item,role),value):done.append(label+" = "+shown);kept+=1;continue
             if box and not quiet_mode(req):
@@ -9804,8 +10042,9 @@ def set_fields(req,binding,refs,values):
             elif role=="RadioButton":native_invocation("accessibility",item.iface_selection_item.Select)
             elif isinstance(value,float):native_invocation("accessibility",writable_range(item).SetValue,value)
             elif role=="ComboBox":
-                writer=writable_value(item)
-                if writer:
+                writer=writable_value(item);before_it=field_state(item,role);told=native_choice(item,value)
+                if told:time.sleep(.05)
+                elif writer:
                     native_invocation("accessibility",writer.SetValue,value);time.sleep(.1)
                 if not same(field_state(item,role),value):
                     inner=typed_part(item);listed=[str(x).strip().casefold() for x in list_choices(item).get("options",[])] if inner else []
@@ -9814,7 +10053,11 @@ def set_fields(req,binding,refs,values):
                         native_invocation("accessibility",writable_value(inner).SetValue,value);time.sleep(.1)
                         if same(field_state(inner,"Edit"),value):typed.append(label or role);done.append(label+" = "+shown);continue
                     offered=choose_option(item,binding,value)
-            else:native_invocation("accessibility",host.value_writer(item),value)
+                if not told and not same(before_it,value) and same(field_state(item,role),value):report_change(item,role)
+            elif role=="Edit" and web_free_text(item) and not quiet_mode(req):fill_observed_control(item,binding,value,req,replace=True)
+            else:
+                native_invocation("accessibility",host.value_writer(item),native_lines(item,value))
+                if role=="Edit":report_change(item,role)
             good=False;until=time.monotonic()+1.2
             while not good:
                 good=same(field_state(item,role),value)
@@ -9843,9 +10086,10 @@ def fill_observed_control(item,binding,text,req,replace=False,force_physical=Fal
     if not force_physical and not physical_preferred(req):
         try:writer=host.value_writer(item)
         except ValueError:pass
+        if writer is not None and desktop_mode(req)!=1 and web_free_text(item):writer=None
     if writer is not None:
         host.check_identity(binding)
-        native_invocation("accessibility",writer,text)
+        native_invocation("accessibility",writer,native_lines(item,text));report_change(item,"Edit")
         return
     if desktop_mode(req)==1:raise ValueError("Programmatic text entry unavailable")
     click_observed_control(item,binding,req)
@@ -9999,7 +10243,7 @@ def type_into_observed_control(item,binding,text,req):
     import __main__ as host,win32gui
     from pywinauto.uia_defines import IUIA
     require_physical_mode(req)
-    expected=element_rid(item.element_info.element)
+    expected=element_rid(item.element_info.element);free=web_free_text(item)
     _,key,send=native_input_executor()
     def guard():
         check_cancellation()
@@ -10016,7 +10260,8 @@ def type_into_observed_control(item,binding,text,req):
         if char in ("\n","\t"):
             _,key,send=native_input_executor()
             vk=13 if char=="\n" else 9
-            send([key(vk),key(vk,True)])
+            # In the message box of a page Enter often sends the message. A new line in the text must not do that.
+            send([key(16),key(vk),key(vk,True),key(16,True)] if free and vk==13 else [key(vk),key(vk,True)])
             continue
         if char=="\r":continue
         raw=char.encode("utf-16-le")
@@ -13481,7 +13726,8 @@ def ui_action(key,a,req):
         import win32gui
         def collect_menu(hwnd,_):
             try:
-                if hwnd!=binding[0] and win32gui.IsWindowVisible(hwnd):
+                # Only a window that has an owner can belong to this one. The many others need no closer look.
+                if hwnd!=binding[0] and win32gui.IsWindowVisible(hwnd) and win32gui.GetWindow(hwnd,4):
                     candidate=host.window_identity(hwnd)
                     if binding in host.window_owner_chain(candidate,allow_hidden=allow_hidden):
                         scopes.append((candidate,Desktop(backend="uia").window(handle=hwnd).wrapper_object()))
@@ -13509,8 +13755,14 @@ def ui_action(key,a,req):
                           "TabItem":["select","close"],"ListItem":["select"],"RadioButton":["select"],
                           "CheckBox":["toggle"],"ComboBox":["expand","collapse"],"TreeItem":["expand","collapse"]}.get(role,[]))
                 if role in ("Edit","CheckBox","RadioButton","ComboBox","Slider","Spinner"):actions=actions+["set"]
+                if role=="Pane" and "SysDateTimePick32" in str(meta.get("className")):
+                    actions=["set"]
+                    try:value="{year:04d}-{month:02d}-{day:02d}".format(**NativeDate(item).read())
+                    except Exception:check_cancellation()
+                offered=meta.pop("offers",[])
                 # An entry that can be selected may also open, like a file in a folder. Which of both it really offers is asked below.
                 if role=="ListItem":actions=["invoke"] if value=="" else ["select","invoke"]
+                actions=actions+[op for op in offered if op not in actions]
                 if role=="Button" and meta.get("bounds_screen"):
                     b=meta["bounds_screen"]
                     if window_close_effect(binding,((b[0]+b[2])//2,(b[1]+b[3])//2)):
@@ -13601,7 +13853,9 @@ def ui_action(key,a,req):
             words=[w.strip() for w in query.split("|") if w.strip()] or [query]
             def named(row,word):return any(word in str(row.get(field,"")).casefold() for field in ("label","automationId","role"))
             shown=[row for row in rows if any(named(row,w) for w in words)]
-            missing=[w for w in words if not any(named(row,w) for row in rows)];further=False
+            import re
+            entire=lambda row,word:re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)"," ".join(str(row.get(field,"")) for field in ("label","automationId","role")).casefold())
+            missing=[w for w in words if not any(named(row,w) if not w[-1:].isdigit() else entire(row,w) for row in rows)];further=False
             if missing and not a.get("scope"):
                 # Not on the visible part. A page often continues further down.
                 more,below=inspect(further=True);have={row["ref"] for row in shown}
@@ -13769,7 +14023,8 @@ def ui_action(key,a,req):
     el=item.element_info.element
     if el.CurrentIsPassword:
         raise PermissionError("Protected control")
-    if not row["enabled"] or el.CurrentIsOffscreen or not el.CurrentIsEnabled:
+    if row["enabled"] and key=="control_action" and out_of_view(el) and (place:=bring_into_view(item,row)):row=dict(row,bounds_screen=place)
+    if not row["enabled"] or out_of_view(el) or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","focus_prepare")
     if key=="control_resolve":return item,binding,row
     op=a["operation"]
@@ -13784,12 +14039,14 @@ def ui_action(key,a,req):
         if not host.target_is_hidden(req,a.get("target")) and not quiet_mode(req):
             if not win32gui.GetForegroundWindow()==binding[0]:
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
-    def opened_menu():
+    def opened_menu(seen_now=None):
         """The entries that appeared when a menu opened, with usable references, so that no second look is needed."""
         try:
-            now_valid,now_rows=inspect()
             known={r["ref"] for r in rows}
-            entries=[r for r in now_rows if r["role"]=="MenuItem" and r["ref"] not in known and str(r["label"]).strip()]
+            new=lambda found:[r for r in found if r["role"]=="MenuItem" and r["ref"] not in known and str(r["label"]).strip()]
+            # The look that noticed the change usually shows the entries already.
+            now_valid,now_rows=seen_now if seen_now and new(seen_now[1]) else inspect()
+            entries=new(now_rows)
             # An open menu is seen both inside its window and as a window of its own.
             # The menu bar was there before; some programs give its items new references once a menu is open.
             seen={(r["label"],tuple(r.get("bounds_screen") or ())) for r in rows if r["role"]=="MenuItem" and r.get("bounds_screen")};single=[]
@@ -13828,10 +14085,11 @@ def ui_action(key,a,req):
         else:
             result.setdefault("status","physical_fallback_dispatched_unverified")
         return result
+    pressed_open=False
     if op=="expand" and role=="MenuItem":
         # Many menus only know a press. Opening such an entry is pressing it, with the same care as every press.
         try:item.iface_expand_collapse
-        except Exception:op="invoke";diagnostic("menu_opened_by_press")
+        except Exception:op="invoke";pressed_open=True;diagnostic("menu_opened_by_press")
     if op=="select" and len(a.get("refs") or [])>1 and role in ("ListItem","DataItem","TreeItem"):
         return select_several(req,binding,[ref]+[r for r in a["refs"] if r!=ref],str(a.get("text") or "").strip().casefold()=="add")
     if op=="select" and role=="CheckBox" and (marked:=checklist_row(item)) is not None:
@@ -13841,6 +14099,7 @@ def ui_action(key,a,req):
     if op=="select" and (role=="ListItem" and row["value"] is True or op not in (row.get("actions") or [])) and (entry:=list_entry(item,row)) is not None:
         # The entry is marked already, or the name inside it was meant. Marking an entry twice changes nothing.
         native_invocation("accessibility",entry.iface_selection_item.Select)
+        if entry.element_info.control_type=="ListItem":report_change(entry,"ListItem")
         if entry.iface_selection_item.CurrentIsSelected:return dict(verified=True,selected=True,chosen=str(row["label"])[:120])
         return dict(dispatched=True,verified=False,requires_inspection=True,status="dispatched_unverified")
     if op in ("set","replace","fill") and quiet_mode(req) and op not in (row.get("actions") or []) and (entry:=list_entry(item,row)) is not None:
@@ -13870,7 +14129,7 @@ def ui_action(key,a,req):
         except Exception as exc:raise NativeActionRejected("pattern_unavailable") from exc
         host.check_identity(binding,allow_hidden=allow_hidden)
         native_invocation("accessibility",opener.Invoke)
-    elif op=="invoke" and role in ("Button","SplitButton","Hyperlink","MenuItem","ListItem"):
+    elif op=="invoke" and (role in ("Button","SplitButton","Hyperlink","MenuItem","ListItem") or op in (row.get("actions") or []) and role not in ("Edit","Document","ComboBox")):
         bounds=row.get("bounds_screen")
         point=((bounds[0]+bounds[2])//2,(bounds[1]+bounds[3])//2) if bounds else None
         guard_implicit_close(binding,req,point=point,row=row)
@@ -13910,9 +14169,10 @@ def ui_action(key,a,req):
             if not physical_preferred(req):
                 try:writer=host.value_writer(item)
                 except ValueError:pass
+                if writer and desktop_mode(req)!=1 and web_free_text(item):writer=None
             if writer:
                 host.check_identity(binding)
-                native_invocation("accessibility",writer,expected)
+                native_invocation("accessibility",writer,native_lines(item,expected));report_change(item,"Edit")
             else:
                 if desktop_mode(req)==1:raise validation_error("pattern_unavailable","Programmatic text entry unavailable")
                 click_observed_control(item,binding,req)
@@ -13941,6 +14201,12 @@ def ui_action(key,a,req):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
             if result is None:raise
             return action_result(result,op)
+        if role=="ListItem":report_change(item,role)
+    elif op=="select" and role not in ("ListItem","TabItem","RadioButton","CheckBox") and op in (row.get("actions") or []):
+        # A cell, an entry of a tree or anything else that can be marked.
+        chosen_before=set()
+        if chosen_state(item):return dict(verified=True,already=True,selected=True,label=row["label"][:80],note="This was selected already, so nothing was sent.")
+        activate_observed_control(item,binding,req,"select",allow_hidden=allow_hidden)
     elif op=="select" and role in ("ListItem","TabItem","RadioButton") and row["value"]:
         return dict(verified=True,already=True,selected=True,label=row["label"][:80],note="This was selected already, so nothing was sent. Selecting it again changes nothing. If what you need is not in the list you have, read more of it with control_list, by query with its name or by offset.")
     elif op=="close" and role=="TabItem":
@@ -13959,12 +14225,17 @@ def ui_action(key,a,req):
         if live is not None and live!=row["value"]:
             return dict(dispatched=False,verified=False,requires_inspection=True,state=live,note="Nothing was sent. This box was switched since it was last read; state is what it holds now. If that is what the person wants, it is done. Otherwise call set with on or off.")
         activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
+    elif op=="toggle" and role!="CheckBox" and op in (row.get("actions") or []) and (live:=toggle_state(item)) is not None:
+        # A row with a check box, a button that stays down, a drawn switch.
+        wanted=str(a.get("text") or "").strip().casefold()
+        if wanted in ("on","off") and live==int(wanted=="on"):return dict(dispatched=False,verified=True,already=True,state=live,note="It was like this already, so nothing was sent.")
+        row=dict(row,value=live);activate_observed_control(item,binding,req,"toggle",allow_hidden=allow_hidden)
     elif op=="expand" and role=="MenuItem" and closed_menus(req) and ref not in req.setdefault("_menus_read",set()) and (closed_menu:=read_closed_menu(binding[0],row["label"])):
         # Opening a menu brings the program in front of the person's own window. Its entries can be read without that.
         req["_menus_read"].add(ref)
         return dict(verified=True,expanded=False,menu_name=row["label"][:80],menu_entries=closed_menu,
                     menu_note="These are all entries of this menu. They were read without opening it, so that the person is not disturbed. If the person only asked what it contains, answer now, in full. If one of them must be chosen, call control_action again with the ref of this same menu, operation invoke and text set to the entry's name exactly as given here; it is then carried out without opening the menu. Choose an entry inside a submenu in the same single call, with text set to its path, for example Submenu name > Entry name. Only a submenu listed without entries must be opened by expanding the same menu again.")
-    elif op in ("expand","collapse") and role in ("TreeItem","ComboBox","MenuItem","SplitButton"):
+    elif op in ("expand","collapse") and (role in ("TreeItem","ComboBox","MenuItem","SplitButton") or op in (row.get("actions") or [])):
         try:open_now=item.iface_expand_collapse.CurrentExpandCollapseState
         except Exception:open_now=None
         if open_now==3 and role=="TreeItem":
@@ -14014,9 +14285,18 @@ def ui_action(key,a,req):
         raise NativeActionRejected("operation_unavailable")
     if fast_ref:
         diagnostic("uia_reference_dispatch",duration_ms=round((time.monotonic()-observed_at)*1000))
-    read_unavailable_count=empty_read_count=content_mismatch_count=0
+    read_unavailable_count=empty_read_count=content_mismatch_count=0;looking=time.monotonic()
     for attempt in range(8):
+        if attempt>2 and time.monotonic()-looking>3:break
         time.sleep(.15)
+        if pressed_open and attempt==1 and not quiet_mode(req) and (still:=row.get("bounds_screen")):
+            # Some entries open their own menu only while the pointer rests on them. The entry is still there, so no command was carried out.
+            try:
+                if not out_of_view(el):
+                    middle=((still[0]+still[2])//2,(still[1]+still[3])//2);diagnostic("menu_opened_by_pointer")
+                    glide_early(req,lambda:middle,binding[0]);finish_glide(req);time.sleep(.45)
+            except (InterruptedError,PermissionError):raise
+            except Exception:check_cancellation()
         # Invoking a control may legitimately destroy its owning window.
         # Record the original identity for an independent absence observation.
         disappeared=post_action_window(binding,req,host,win32gui)
@@ -14043,7 +14323,7 @@ def ui_action(key,a,req):
                 return dict(dispatched=True,changed=True,**({"note":"The entry is now marked, but it did not open: no window and no new content appeared. To open it, use the command of this program for that, such as Open in its File menu: control_action on that menu, operation invoke, with then."} if marked else {}),verified=False,requires_inspection=True,
                             status="dispatched_unverified",state_before=before_state,state_after=after_state,
                             changes=changes[:24],more_changes=max(0,len(changes)-24),
-                            **(opened_menu() if role=="MenuItem" else {}),**(came_to_front(in_front,req,binding[0]) if opening else {}))
+                            **(opened_menu((shown_now,after)) if role=="MenuItem" else {}),**(came_to_front(in_front,req,binding[0]) if opening else {}))
         elif op in ("fill","replace","append"):
             actual=host.read_control(item,2001)
             if actual is None:
@@ -19778,6 +20058,10 @@ def one_meant(fits,operation,req):
     """Several controls carry the same name. The operation often says which one is meant: only a menu can be expanded and only a field filled in. A control that is listed twice is still one."""
     known=req.get("_uia_control_refs") or {}
     able=[r for r in fits if operation in [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+    box=lambda r:(known.get(r["ref"]) or (0,0,0,{}))[3].get("bounds_screen")
+    # A drop-down or a number field has a small field for typing inside, with the same name. The whole one is meant.
+    whole=[box(r) for r in able if r["role"] in ("ComboBox","Spinner") and box(r)]
+    able=[r for r in able if not (r["role"]=="Edit" and box(r) and any(boxes_inside(box(r),w) for w in whole))]
     one={}
     for row in able or fits:
         box=(known.get(row["ref"]) or (0,0,0,{}))[3].get("bounds_screen")
@@ -19831,6 +20115,7 @@ def named_refs(args,req):
         known=req.get("_uia_control_refs") or {};many=[x for x in args.get("refs") or [] if isinstance(x,str)] if many else many
     named=lambda x:isinstance(x,str) and 0<len(x.strip())<=80 and x not in known and not re.fullmatch(r"\W*[0-9a-f]{24}\W*",x)
     plain=lambda x:" ".join(str(x or "").split("\t")[0].replace("&","").split()).casefold()
+    core=lambda x:" ".join(re.findall(r"\w+(?:[-.'+#%/]\w+)*[+#%]*",plain(x)))
     bare=lambda x:re.sub(r"^(?:message: )?(?:(?:button|checkbox|choice|link|item) )?","",x.strip())
     wanted=list(dict.fromkeys(bare(x) for x in (args.get("ref"),*many) if named(x)))
     if not wanted or len(wanted)>20 or any("|" in x for x in wanted) or not isinstance(target,str) or not target.startswith("window:"):return args
@@ -19846,6 +20131,9 @@ def named_refs(args,req):
     found={};kept=None
     for name in wanted:
         fits=[r for r in rows if plain(r.get("label"))==plain(name) and [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+        if not fits and core(name):
+            # "Email" is written as "Email: *" on the page. Signs around the words are no other name.
+            fits=[r for r in rows if core(r.get("label"))==core(name) and [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
         if len(fits)>1:
             fits=one_meant(fits,args.get("operation"),req)
             if len(fits)==1:diagnostic("name_settled_by",way="operation")
@@ -19878,7 +20166,7 @@ def reopened_menu(args,req):
     if not record or args.get("operation") not in ("invoke","select","expand") or args.get("refs") or args.get("text") or record[3].get("role")!="MenuItem":return args
     def hidden(entry):
         try:
-            rect=entry[0].rectangle();return bool(entry[0].element_info.element.CurrentIsOffscreen) or rect.right<=rect.left or rect.bottom<=rect.top
+            rect=entry[0].rectangle();return out_of_view(entry[0].element_info.element) or rect.right<=rect.left or rect.bottom<=rect.top
         except Exception:check_cancellation();return True
     path=[];at=record;opener=None
     for _ in range(4):

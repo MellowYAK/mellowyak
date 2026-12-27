@@ -3165,3 +3165,18 @@ Tested on alpha.484 in Yak: the last row of a list and then the third row were e
 - A task is not ended by an answer that only announces the next step when the last step failed because the window had moved on.
 - An answer in another language than the request is recognised with the language detection that Windows has built in, and translated. One request in English had been answered in German.
 STATUS: built. Results in Yak follow in the next entry.
+
+### Alpha.486 Every kind of control, in Windows programs and on web pages
+Original goal of the owner: windows, menus, buttons, websites, every possible interface and every part of it, at 100 of 100. Baseline: alpha.485, 848e262.
+Files: `runtime_yak.py`, `worker.py`.
+Results of alpha.485 in Yak: last row, third row and Row 40 were each chosen with one call (count and row 2 of 2, 9 and 5 seconds).
+How it was checked: a Windows program with 31 kinds of controls and a web page with 24 record by themselves what really happened. Every control was used through Yak's own control action, without a model. Before the change 19 of 31 and 17 of 24 were right; with this source 31 of 31 and 24 of 24.
+- Yak had reported success although the program was never told: a choice in a standard list or drop-down, text of several lines, and free text areas of web pages. The report that a press of a person causes is now sent as well, and free text areas are typed into.
+- What a control can do is asked from the control and no longer concluded from its kind: rows with a check box, drawn switches, buttons that stay down, fold-out parts, titles of columns, cells.
+- A control outside the visible part is brought into view before it is used.
+- Dates and times, in Windows and on pages, are set as a whole and read back.
+- An entry of an open menu that its program wrongly calls hidden is recognised by what is really at its place, so a menu inside a menu works.
+- "Email" also finds "Email: *". A drop-down with a field inside counts as one control.
+- A look takes less time: the identity of each control is read together with it, windows that cannot belong to the program are skipped, and a menu that opened is not read twice.
+Limits: a standard date field is set by messages, free text areas and page dates need the keyboard, so in quiet mode the last two are not told to the page.
+STATUS: built. The full practice examination in Yak follows in the next entry.

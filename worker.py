@@ -598,7 +598,8 @@ def observe(window, revision, include_offscreen=False):
     automation=IUIA().iuia
     req=automation.CreateCacheRequest()
     req.TreeScope=1 # Element only; never allocate an unbounded subtree.
-    for prop in (30003,30005,30010,30011,30012,30019,30022,30024):
+    # The last five say what a control can do. Asking them together with the rest costs next to nothing.
+    for prop in (30000,30003,30005,30010,30011,30012,30019,30022,30024,30028,30031,30036,30041):
         req.AddProperty(prop)
     walker=automation.ControlViewWalker
     root=window.element_info.element.BuildUpdatedCache(req)
@@ -617,7 +618,7 @@ def observe(window, revision, include_offscreen=False):
         el,depth,parent=(page if inside else queue).popleft()
         visited+=1
         try:
-            if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen):
+            if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen and not (el.CachedControlType==50011 and rt.shown_anyway(el))):
                 continue
             role=CONTROL_TYPES.get(el.CachedControlType,"Custom")
             name=(el.CachedName or "")[:140]
@@ -642,6 +643,10 @@ def observe(window, revision, include_offscreen=False):
                     value=item.iface_expand_collapse.CurrentExpandCollapseState
                 except Exception:
                     pass
+            elif role in ("Button","Custom","Image") and rt.offers(el,30041):
+                # A button that stays down, or a switch: its state belongs to what the person sees.
+                state=rt.toggle_state(item)
+                if state is not None:value=state
             ref=f"{revision}.{visited}"
             # A part without a name that only holds other parts is no level that a person sees.
             holder=role in ("Pane","Group","Custom","Document") and (not name.strip() or role=="Document")
@@ -649,12 +654,12 @@ def observe(window, revision, include_offscreen=False):
             level=depth if holder else depth+1
             if role=="Document" and not inside:level=0
             if inside:shown+=1
-            refs[ref]=(item,name,role,rt.element_rid(el))
+            refs[ref]=(item,name,role,rt.cached_rid(el))
             rect=item.rectangle()
             bounds=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
             nodes.append([ref,role,name,value,{"parent":parent,"depth":depth,"automationId":(el.CachedAutomationId or "")[:160],
                 "className":(el.CachedClassName or "")[:100],
-                "framework":(el.CachedFrameworkId or "")[:60],"enabled":bool(el.CachedIsEnabled),"bounds_screen":bounds}])
+                "framework":(el.CachedFrameworkId or "")[:60],"enabled":bool(el.CachedIsEnabled),"bounds_screen":bounds,"offers":rt.offered_actions(el,role,name)}])
             handle=0
             if role in ("List","Tree","DataGrid","Table","Pane","Custom"):
                 try:handle=el.CurrentNativeWindowHandle or 0
