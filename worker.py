@@ -4125,6 +4125,14 @@ def observation_recovery(name,args,req,error):
                     next_observation=dict(name="yak.surface_observe",arguments={"target":args["target"]}),
                     instruction="The visual_ref is unknown or expired. Do not replay the rejected input or reuse the old reference. Observe the same window again and choose a fresh target from the returned frame, or supply direct current-frame coordinates without visual_ref.")
     if (name=="yak.surface_input" and not req.get("_physical_input_started") and
+        getattr(error,"category",None)=="aim_mismatch"):
+        found=getattr(error,"found_name","")
+        return dict(status="aim_mismatch",dispatch_attempted=False,found=found,
+                    next_observation=dict(name="yak.surface_observe",arguments={"target":args["target"]}) if str(args.get("target","")).startswith("window:") else None,
+                    instruction=("Nothing was sent. What answers at that place is named "+json.dumps(found)+", which is not what you aimed at. "
+                                 "The place was wrong, so repeating it presses the wrong thing. Look at the window again and use a listed control with its ref. "
+                                 "If what you want is not in the window at all, say so instead of choosing a place."))
+    if (name=="yak.surface_input" and not req.get("_physical_input_started") and
         getattr(error,"category",None)=="frame_changed" and
         getattr(error,"stage",None) in ("input_prepare","native_preview") and
         str(args.get("target","")).startswith("window:")):

@@ -6487,7 +6487,7 @@ EXTRA={
  "desktop_snapshot":("read","Inspect visible desktop windows and their accessible labels without selecting a particular browser. Optionally filter window titles with query. Bounded UI Automation only; omitted content is not evidence of absence.","query"),
  "interaction_capabilities":("read","Inspect available interaction methods for a named window without changing it. Managed browser availability does not mean it controls the named user's browser.","target"),
  "desktop_click":("system","Move to and click a fresh target ref returned by desktop_observe. button is primary, secondary, left, right or middle. Reobserve the resulting desktop; dispatch alone is not success.","ref* button duration_ms:i"),
- "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array: one chord, or up to 30 arrow, tab, home, end and page keys pressed one after another) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. When something has to be pressed at the very moment it changes or lights up, as in a game, do not wait yourself: give operation click with when_changed_s (1-20, the longest wait in seconds) and, when it has to be one certain colour, when_color (red, green, blue, yellow, white or black). The host then watches this place and presses within milliseconds. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i when_changed_s:i when_color button keys:a points:a text visual_ref item onto"),
+ "surface_input":("system","Foreground only with a current frame hash; the one exception is a window whose observation has console_text, which takes text or one key as it is, without window_focus. Use press (bounded hold then release), move, move_relative (dx, dy from actual cursor), hover, click, double, double_primary, right, middle, primary, secondary, drag, scroll, scroll_horizontal (ticks), keys (array: one chord, or up to 30 arrow, tab, home, end and page keys pressed one after another) or text. coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image; points remain in the observed window. vision_image coordinates are pixels in the displayed scoped image, not screen coordinates. To drag one listed control onto another, such as a file onto a folder, an entry to another place in a list or a card to another column, give operation drag with item and onto, the refs of both from the current observation, and no coordinates: the host takes their exact places. Use coordinates for a drag only when one of the two is not a listed control, for example when drawing. Otherwise, for drag, optionally supply points as an ordered array of [x,y] pairs in the same coordinate space. duration_ms 0-2000, dwell_ms 0-2000, scroll_interval_ms 0-250; drag button: left, right, middle, primary or secondary. For direct coordinates, supply the current frame and coordinate_space without visual_ref. For a visual target, supply visual_ref only as an unexpired UUID issued for a visual region by yak.surface_visual_observe (visual_region), with its exact window coordinates. surface_visual_target only revalidates an issued reference. Unknown visual_ref values are rejected; obtain a fresh visual target instead of reusing or rewriting the reference. For a transient menu or popup visible in the fresh scoped image, prefer surface_input with vision_image pixel coordinates when accessibility identity is unreliable; obtain a new visual observation after a menu opens, each physical click requires its own approval, and if the popup disappears or changes observe again without clicking old coordinates. When something has to be pressed at the very moment it changes or lights up, as in a game, do not wait yourself: give operation click with when_changed_s (1-20, the longest wait in seconds) and, when it has to be one certain colour, when_color (red, green, blue, yellow, white or black). The host then watches this place and presses within milliseconds. When you give a place rather than a listed control, also give aim: the name or a few words for the thing you are pressing, as it is written on the screen. The host reads what really answers at that place and refuses a click that lands on something else, so a guessed place cannot press the wrong thing. Inspect the resulting state after dispatch; verify the intended effect.","target* frame* operation* aim x:i y:i dx:i dy:i end_x:i end_y:i coordinate_space ticks:i duration_ms:i dwell_ms:i scroll_interval_ms:i when_changed_s:i when_color button keys:a points:a text visual_ref item onto"),
  "project_index":("write_reversible","Index bounded local source text under root. Returns coverage and revision.","root*"),
  "project_index_settings":("write_reversible","Set indexing enabled flag, max_files (1-3000) and mode fast or full.","root* enabled:b max_files:i mode"),
  "project_index_status":("read","Read index revision, coverage and limits.","root*"),
@@ -8300,6 +8300,31 @@ def safer_point(item,point,bounds):
         except Exception:
             check_cancellation();break
     return point,None
+
+def aim_words(text):
+    import re
+    return {w for w in re.split(r"[^0-9a-z\u0400-\u04ff\u0590-\u05ff]+",str(text).casefold()) if len(w)>2}
+
+def check_aim(aim,point,req):
+    """What the model says it is pressing, against what really answers at that place.
+    A place that was guessed and lands on something else is refused instead of pressed. A place with nothing named at it,
+    such as a drawing surface or an empty area, is left to the action itself."""
+    wanted=aim_words(aim)
+    if not wanted:return
+    try:
+        item=item_at(point);element=item.element_info.element
+        found=(element.CurrentName or "").strip();role=item.element_info.control_type
+    except Exception:
+        check_cancellation();return
+    if not found:return
+    here=aim_words(found);low=found.casefold();said=str(aim).casefold()
+    if (wanted&here) or any(w in low for w in wanted) or any(w in said for w in here):
+        diagnostic("aim_matched",role=role);return
+    diagnostic("aim_mismatch",role=role,named=bool(found))
+    error=NativeExecutionError("aim_mismatch","input_prepare")
+    error.found_name=found[:120];error.found_role=role
+    error.input_not_started=True
+    raise error
 
 def item_at(point):
     """The control at a place on the screen. A window that is just appearing or leaving there can make Windows refuse the question for a moment."""
@@ -10176,6 +10201,8 @@ def physical_input(a,req):
         path=[coordinates(*p) for p in drag_points(a["points"])] if op=="drag" and "points" in a else None
         x,y=path[0] if path else ((cursor[0]+a["dx"]-rect[0],cursor[1]+a["dy"]-rect[1]) if op=="move_relative" else coordinates(a["x"],a["y"]))
         start=point(x,y)
+        if op in ("click","double","double_primary","primary","secondary","right","middle","press") and a.get("aim"):
+            check_aim(a["aim"],start,req)
         if op in ("click","double","double_primary","primary","press"):
             guard_implicit_close(binding,req,point=start)
         ends=[point(*p) for p in path[1:]] if path else ([point(*coordinates(a["end_x"],a["end_y"]))] if op=="drag" else [])
