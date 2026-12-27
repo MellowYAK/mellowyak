@@ -8328,6 +8328,14 @@ def aim_words(text):
     import re
     return {w for w in re.split(r"[^0-9a-z\u0400-\u04ff\u0590-\u05ff]+",str(text).casefold()) if len(w)>2}
 
+def names_agree(wanted_text,found_text):
+    """Whether what was asked for and what is written on the thing at that place are the same thing.
+    A word in common either way is enough, because a name on the screen often carries more than the request does."""
+    wanted=aim_words(wanted_text);here=aim_words(found_text)
+    if not wanted or not found_text:return True
+    low=str(found_text).casefold();said=str(wanted_text).casefold()
+    return bool(wanted&here) or any(w in low for w in wanted) or any(w in said for w in here)
+
 def check_aim(aim,point,req):
     """What the model says it is pressing, against what really answers at that place.
     A place that was guessed and lands on something else is refused instead of pressed. A place with nothing named at it,
@@ -8341,8 +8349,7 @@ def check_aim(aim,point,req):
         check_cancellation();return
     req["_aimed_item"]=item   # the proof layer watches this very control, without asking Windows a second time
     if not found:return
-    here=aim_words(found);low=found.casefold();said=str(aim).casefold()
-    if (wanted&here) or any(w in low for w in wanted) or any(w in said for w in here):
+    if names_agree(aim,found):
         diagnostic("aim_matched",role=role);return
     diagnostic("aim_mismatch",role=role,named=bool(found))
     error=NativeExecutionError("aim_mismatch","input_prepare")
@@ -10691,6 +10698,20 @@ def visual_region(a,req):
     x,y=image_point((0,0,*original),image.size,ix,iy)
     rect=frame["rect"]
     point=(rect[0]+x,rect[1]+y)
+    # A model of this kind almost always gives a place rather than admit that a thing is absent. Windows is asked who really answers there,
+    # and a place that belongs to something else is given back as not found, so the task fails honestly instead of pressing the wrong thing.
+    try:
+        named=(item_at((rect[0]+x,rect[1]+y)).element_info.element.CurrentName or "").strip()
+    except Exception:
+        check_cancellation();named=""
+    if named and not names_agree(a["query"],named):
+        diagnostic("locate_mismatch",named=True)
+        return dict(found=False,description=str(obj.get("description",""))[:500],source="vision_candidate",
+                    scope="selected_window_visible_pixels",target=a["target"],uncertain=True,
+                    answers_here=named[:120],not_what_was_asked=True,
+                    instruction=("No place is given. What really answers where the picture pointed is "+json.dumps(named[:120])+
+                                 ", which is not what was asked for. Look at the window's own list of controls and use one with its ref. "
+                                 "If what the person asked for is not in the window at all, say so plainly instead of pressing anywhere."))
     hit=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
     if hit!=frame["hwnd"]:
         result=dict(found=False,occluded=True,description=str(obj.get("description",""))[:500],source="vision_candidate",scope="selected_window_visible_pixels",target=a["target"],uncertain=True,target_screen=list(point),requires_inspection=True)
