@@ -18546,25 +18546,45 @@ def with_click_trace(watch,req,result):
     try:point=json.loads(result).get("cursor_screen")
     except (ValueError,AttributeError):point=None
     if args.get("frame") and point:req["_clicked_spot"]=dict(frame=args["frame"],point=point)
-    if point:note_button_row(watch["handle"],point,req)
     return result
 
+def with_pressed_button(watch,req,result):
+    """A click by its place in the picture can reach the neighbour of what was meant. The name of the button that it reached is told, whether or not anything changed."""
+    name,args=watch.get("call") or (None,{})
+    if name!="yak.surface_input" or args.get("operation") not in ("click","press","primary"):return result
+    try:data=json.loads(result);point=data.get("cursor_screen")
+    except (ValueError,AttributeError):return result
+    if not point or data.get("target_destroyed"):return result
+    pressed=note_button_row(watch["handle"],point,req)
+    if not pressed:return result
+    return json.dumps(dict(data,pressed_button=pressed,pressed_button_note="This is the name of the button that the click reached. If it is not the one you meant, correct that first."),ensure_ascii=False)
+
+def button_at(handle,point):
+    """The name of the button of this window at a place on the screen. It is looked up in the window itself, so nothing that lies above it can answer instead."""
+    from pywinauto.uia_defines import IUIA
+    uia=IUIA();x,y=point;best=None
+    rows=uia.iuia.ElementFromHandle(handle).FindAll(uia.tree_scope["descendants"],uia.iuia.CreatePropertyCondition(30003,50000))
+    for i in range(min(rows.Length,400)):
+        e=rows.GetElement(i);r=e.CurrentBoundingRectangle
+        if r.left<=x<r.right and r.top<=y<r.bottom and not e.CurrentIsOffscreen:
+            size=(r.right-r.left)*(r.bottom-r.top)
+            if best is None or size<best[0]:best=(size,str(e.CurrentName or "").strip())
+    return best[1][:60] if best else ""
+
 def note_button_row(handle,point,req):
-    """Several buttons pressed one after another by their place in the picture take one decision each. Named together they take one in all."""
+    """Several buttons pressed one after another by their place in the picture take one decision each. Named together they take one in all.
+    Returns the name of the button that the click reached."""
     import win32gui
     try:
-        if not win32gui.IsWindow(handle):return
-        found=item_at(tuple(point)).element_info.element
-        if found.CurrentControlType==50020: # A text that lies on its button.
-            from pywinauto.uia_defines import IUIA
-            found=IUIA().iuia.ControlViewWalker.GetParentElement(found) or found
-        name=str(found.CurrentName or "").strip()
-        if found.CurrentControlType!=50000 or not name:req.pop("_button_row",None);return
-        row=req.setdefault("_button_row",[]);row.append(name[:40])
+        if not win32gui.IsWindow(handle):return ""
+        name=button_at(handle,point)
+        if not name:req.pop("_button_row",None);diagnostic("button_row_none");return ""
+        row=req.setdefault("_button_row",[]);row.append(name)
+        diagnostic("button_row",count=len(row))
         if len(row)>1:
-            req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke and refs holding the names written on them, in order. What was pressed already must not be pressed again.")
-            diagnostic("button_row",count=len(row))
-    except Exception as exc:check_cancellation();diagnostic("button_row_failed",type=type(exc).__name__)
+            req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke and refs holding the names written on them, in order. What was pressed already must not be pressed again. If a wrong button is among them, correct that first.")
+        return name
+    except Exception as exc:check_cancellation();diagnostic("button_row_failed",type=type(exc).__name__);return ""
 
 def with_new_window(watch,req,result):
     """A window that opened because of this action is named in its result, with a reference to it. Otherwise the next steps look for it."""
@@ -18605,7 +18625,7 @@ def clicked_spot(req,result,binding):
 
 def with_visible_effect(watch,req,result):
     import win32gui
-    changed=None
+    changed=None;result=with_pressed_button(watch,req,result)
     if watch.get("state"):
         seen=req.setdefault("_same_state",{});seen[watch["state"]]=seen.get(watch["state"],0)+1
     # The control itself confirmed its new state. A menu opens as another window, which this picture does not show.

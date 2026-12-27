@@ -3256,7 +3256,10 @@ def needless_question(req,observations):
 LONG_FACTS=("display_topology","masked_regions","owned_overlays","started_us","window_rect","rect","dpi","input_owner_pid","foreground_hwnd","focus","controls_scope","control_window_target","cursor")
 def last_effect(packet):
     """What the last click did, taken out of the long result. A small model overlooks it there, takes a thing that vanished for one that never existed, and goes on clicking."""
-    try:return json.loads(packet["observations"][-1]["result"]).get("clicked_place_note")
+    try:
+        told=json.loads(packet["observations"][-1]["result"])
+        pressed="The click reached the button '"+told["pressed_button"]+"'. If you meant another one, correct that first." if told.get("pressed_button") else ""
+        return " ".join(x for x in (pressed,told.get("clicked_place_note")) if x) or None
     except (KeyError,IndexError,TypeError,ValueError,AttributeError):return None
 def recent_exchanges(history,size,most=14000,left=6000):
     """The latest steps that fit into the memory of a local model. They are dropped in blocks and not one by one, so that the beginning stays the same for several steps and need not be read again."""

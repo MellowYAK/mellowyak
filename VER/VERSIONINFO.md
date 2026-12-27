@@ -3934,4 +3934,10 @@ A file that was saved and read back from the disk counts as proof. Before, Yak r
 When an action opens a new window, Yak names it at once and goes on there instead of looking for it.
 A model that presses buttons one by one is told to press the rest together.
 A local model gets a shorter report of what was done so far.
+Physical verification on alpha.456: see the results under Alpha.457.
+
+## Alpha.457 The pressed button is named to the model
+
+After a click by its place in the picture, Yak tells the model the name of the button that was really pressed, so a wrong key is corrected at once.
+The advice to press the remaining buttons together now reaches the model.
 Physical verification pending.
