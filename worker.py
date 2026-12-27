@@ -3409,7 +3409,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         if host_observation is not None:
             try:packet=dict(packet,host_context_observation=json.loads(host_observation["result"]))
             except (ValueError,TypeError,KeyError):pass
-        prompt+=" Use conversation history and live window evidence to resolve follow-ups. A red cross marks the sampled cursor when stable. Cursor position is a hint only. Prefer accessibility targets; clarify consequential ambiguity. Use window target tokens to observe the chosen window. For a displayed scoped image use surface_input with its frame and coordinate_space vision_image, using pixels of the displayed image. Initial monitor images cannot authorize input."
+        prompt+=" Use conversation history and live window evidence to resolve follow-ups. Four short purple lines point at the sampled cursor when stable; they are not part of the program. Cursor position is a hint only. Prefer accessibility targets; clarify consequential ambiguity. Use window target tokens to observe the chosen window. For a displayed scoped image use surface_input with its frame and coordinate_space vision_image, using pixels of the displayed image. Initial monitor images cannot authorize input."
         prompt=rt.place_words(prompt,req)
     if req.get("_desktop_context_ready") and (not req.get("provider") or req.get("shareResults") is True):
         # The pointer is background data. Whatever tells the model how to decide stays last.
@@ -4294,9 +4294,9 @@ def observed_visual(req,result,tool="yak.surface_observe"):
         x=x*image.width//original[0];y=y*image.height//original[1]
         cursor_image=[x,y]
         draw=ImageDraw.Draw(image)
-        draw.ellipse((x-7,y-7,x+7,y+7),outline="red",width=2)
-        draw.line((x-10,y,x+10,y),fill="red",width=2)
-        draw.line((x,y-10,x,y+10),fill="red",width=2)
+        # The middle stays free. A mark on the place itself hid small controls, and the model took a click that had worked for a miss.
+        for colour,width in (("white",4),("#7A00CC",2)):
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):draw.line((x+dx*15,y+dy*15,x+dx*23,y+dy*23),fill=colour,width=width)
     if req.get("_visual_route")=="primary":
         record["image_size"]=list(image.size)
         record["encoded_frame"]=dict(image_size=list(image.size),original_size=original,

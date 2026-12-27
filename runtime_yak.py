@@ -7141,9 +7141,9 @@ def desktop_context(req,host,encode=False):
                 row["cursor_image"]=[x,y]
                 crop=crop.copy()
                 draw=ImageDraw.Draw(crop)
-                draw.ellipse((x-7,y-7,x+7,y+7),outline="red",width=2)
-                draw.line((x-10,y,x+10,y),fill="red",width=2)
-                draw.line((x,y-10,x,y+10),fill="red",width=2)
+                # The middle stays free, so that the mark does not hide a small control.
+                for colour,width in (("white",4),("#7A00CC",2)):
+                    for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):draw.line((x+dx*15,y+dy*15,x+dx*23,y+dy*23),fill=colour,width=width)
             buf=io.BytesIO();crop.save(buf,"JPEG",quality=78)
             images.append(base64.b64encode(buf.getvalue()).decode("ascii"))
         rows.append(row)

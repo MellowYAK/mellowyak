@@ -2996,4 +2996,12 @@ Files: `engines.py`, `models.py`.
 Results, Qwen 4 35B on a Tesla P40, 24 drawn controls on dense screens, places from 0 to 1000: 24 of 24 hit, middle distance 2 pixels, before 15 of 24 and 32 pixels. The functional exam before this change: 13 of 19, llama.cpp 18 of 19.
 On harder screens with tight radio buttons, icons without words and 30 equal rows it also hit 24 of 24.
 Next action: the functional exam again with sharp pictures, then a second model for places on the free card.
+Physical verification on alpha.471: see the results under Alpha.472.
+
+## Alpha.472 A pointer mark that hides nothing
+
+Files: `worker.py`, `runtime_yak.py`.
+- Yak drew a red cross over the place of the pointer in the picture for the model. The cross hid small controls completely, so after a click that had worked the model no longer found the control and clicked again and again. Four short lines now point at the place and leave its middle free.
+Results: with sharp pictures on Strata, Qwen 4 35B passed 19 of 19 tasks on one card in 1433 s (6 that had failed before, then the other 13, one run each). llama.cpp on two cards: 18 of 19 in 1725 s. The task with the small red square took 205 s and 15 steps because of the cross.
+Next action: the task with the small square again, then a second model that confirms places on the free card.
 Physical verification pending.
