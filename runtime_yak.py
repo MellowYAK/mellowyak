@@ -5179,9 +5179,25 @@ def accept_native_calls(calls,native,req):
     if meta is not None:meta.update(id=ordered[0]["id"],wire=ordered[0]["wire"],arguments=ordered[0]["arguments"],calls=ordered)
     return ordered[0]
 
+def long_ids(value,known,key=None):
+    """The short names of near_messages back into the ids they stand for. Text that the person wants written is left alone."""
+    if isinstance(value,dict):return {k:v if k in ("text","values","keys") else long_ids(v,known,k) for k,v in value.items()}
+    if isinstance(value,list):return [long_ids(v,known,key) for v in value]
+    if isinstance(value,str):
+        if value in known:return known[value]
+        # A window was sometimes named without the word in front of it.
+        if key=="target" and "window:"+value in known:return known["window:"+value]
+    return value
+
 def local_answer(choice,native,req):
     """The text of a local answer, or its function call handed over like one of a provider."""
-    message=choice["message"];calls=message.get("tool_calls") or []
+    message=choice["message"];calls=message.get("tool_calls") or [];known=req.get("_long_ids")
+    if known:
+        for call in calls:
+            try:call["function"]["arguments"]=json.dumps(long_ids(json.loads(call["function"]["arguments"]),known),ensure_ascii=False)
+            except (ValueError,TypeError,KeyError):pass
+        try:message=dict(message,content=json.dumps(long_ids(json.loads(message["content"]),known),ensure_ascii=False))
+        except (ValueError,TypeError,KeyError):pass
     if native and calls:
         if choice.get("finish_reason")=="length":raise NativeToolProtocolError("Incomplete calls")
         call=accept_native_calls([dict(id=c.get("id") or "call_"+uuid.uuid4().hex,name=c["function"]["name"],arguments=c["function"]["arguments"]) for c in calls],native,req)

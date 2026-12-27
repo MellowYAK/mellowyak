@@ -3197,3 +3197,14 @@ Files: `runtime_yak.py`, `worker.py`.
 - Clicking the small red square passed, but took 105 seconds: the pointer covered the square after the click, so the model moved the pointer away and clicked again, three times. It is told now that the pointer can cover a small item, and that a repeated click was delivered already.
 - The parts of a panel are read with one question instead of one after another. Nine open windows were read with the old and the new way: the same controls in each, and 1625 instead of 1782 milliseconds for all together.
 STATUS: built. The 49 tasks of the examination that are not among these 19 follow.
+
+### Alpha.489 The local model reads less in every step
+Baseline: alpha.488, 9136bb9.
+Files: `worker.py` (`near_messages`, `for_near_model`, `short_id`, `earlier_look`), `runtime_yak.py` (`long_ids`, `local_answer`).
+- Measured in the examination of alpha.487: of the time in which the local model worked, 634 seconds went into reading and 237 into writing. Reading was therefore shortened.
+- Long ids of windows, pictures and controls get a short name that stays the same during a task. The answer of the model is turned back into the real id before anything is checked or done.
+- A result is given as it is and no longer as text inside text. Facts that are kept only for the proof are left out of what the model reads; the proof itself is unchanged.
+- An earlier look at a window stays in the history as a list of what stood there, without references that are no longer valid. The present look stands once, at the end.
+- On 41 requests that Yak really sent, the part that is read again in every step fell from 14172 to 8775 characters on average.
+Limits: this is only for models on this computer. The time in the real Yak is not measured yet.
+STATUS: built. The 49 other tasks of the examination follow.

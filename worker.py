@@ -3309,6 +3309,70 @@ def looked_again(row,packet):
             return dict(row,result=json.dumps(said,ensure_ascii=False))
     except (KeyError,TypeError,ValueError,AttributeError):pass
     return row
+SHORT_IDS=dict(ref="ref",refs="ref",frame="frame",target="view",observation_target="view",state="state")
+UNREAD=("verification_state","receipt","binding","uia_attempt","automatic_check","requires_inspection","after_action","action_id","state_before","state_after","relationship_is_authorization","owned_by_linked_window","expires_seconds","process_stamp","started_us","window_class","owner_handles","text_integrity","live_pointer","verification_options","next_expected_observation")
+def short_id(req,kind,value):
+    """A long id costs the model as much as a whole sentence, each time it reads or writes it. It gets a short name that stays the same during the task."""
+    import re
+    found=re.fullmatch(r"(window:)?([0-9a-f]{24}|[0-9a-f]{32}|[0-9a-f]{64})",value)
+    if not found:return value
+    names=req.setdefault("_short_ids",{});back=req.setdefault("_long_ids",{})
+    if value not in names:
+        names[value]=(found[1] or "")+kind+"_"+str(1+sum(n.rsplit("_",1)[0].endswith(kind) for n in names.values()));back[names[value]]=value
+    return names[value]
+def for_near_model(req,value,key=None):
+    """What one decision needs, without what is only kept for the proof. A result is given as it is and not as text inside text."""
+    if isinstance(value,dict):
+        out={}
+        for k,v in value.items():
+            if k in UNREAD or v is None:continue
+            if k=="result" and isinstance(v,str) and v[:1] in "{[":
+                try:v=json.loads(v)
+                except ValueError:pass
+            out[k]=for_near_model(req,v,k)
+        if "frame" in out and "controls" in out:
+            for k in ("hwnd","pid","width","height"):out.pop(k,None)
+        return out
+    if isinstance(value,list):return [for_near_model(req,v,key) for v in value]
+    return short_id(req,SHORT_IDS[key],value) if key in SHORT_IDS and isinstance(value,str) else value
+def earlier_look(row):
+    """An earlier look at a window, inside the history: what stood there, without the references, which are no longer valid."""
+    import re
+    data=row.get("result")
+    if row.get("tool")!="yak.surface_observe" or row.get("failed"):return row
+    if isinstance(data,str):
+        # A long look was cut in the middle, so it can no longer be read as a whole.
+        said=lambda t:json.loads('"'+t+'"') if t else ""
+        try:data=dict(controls=[dict(role=m[0],label=said(m[1]),value=said(m[2])) for m in re.findall(r'"role": "(\w+)", "label": "((?:[^"\\]|\\.)*)"(?:, "(?:actions|unknown_actions|automationId)": (?:\[[^\]]*\]|"[^"]*"))*(?:, "value": "((?:[^"\\]|\\.)*)")?',data)])
+        except ValueError:return row
+    if not isinstance(data,dict) or not isinstance(data.get("controls"),list):return row
+    seen=[]
+    for c in data["controls"]:
+        text=" ".join(str(c[k]) for k in ("role","label") if c.get(k))
+        if c.get("value") not in (None,"") and c.get("value")!=c.get("label"):text+=" = "+str(c["value"])[:120]
+        if sum(map(len,seen))+len(text)>1200:break
+        seen.append(text)
+    return dict({k:row[k] for k in ("tool","observation","failed") if k in row},window_title=data.get("window_title"),stood_there=seen,note="An earlier look. The present state and the valid references are in observations.")
+def near_messages(req,messages):
+    """The same conversation for a model on this computer, as short as it can be without losing a fact."""
+    def short(text,look=False):
+        try:data=json.loads(text)
+        except (ValueError,TypeError):return text
+        if not isinstance(data,dict):return text
+        data=for_near_model(req,data)
+        if look:data=earlier_look(data)
+        if isinstance(data.get("execution_ledger"),list):data["execution_ledger"]=", ".join(" ".join(str(e.get(k,"")) for k in ("id","tool","outcome")).replace("yak.","") for e in data["execution_ledger"])
+        if isinstance(data.get("last_operation"),dict):data["last_operation"]={k:v for k,v in data["last_operation"].items() if k in ("tool","status")}
+        if isinstance(data.get("visual_capture"),dict):data["visual_capture"]={k:v for k,v in data["visual_capture"].items() if k in ("scope","target","frame","image_size","cursor_image","observation","masked_image_regions") and v!=[]}
+        return json.dumps(data,ensure_ascii=False)
+    out=[messages[0]]
+    for m in messages[1:]:
+        if isinstance(m.get("content"),list):m=dict(m,content=[dict(p,text=short(p["text"])) if p.get("type")=="text" else p for p in m["content"]])
+        elif m.get("role") in ("user","tool"):m=dict(m,content=short(m["content"],m["role"]=="tool"))
+        if m.get("tool_calls"):m=dict(m,tool_calls=[dict(c,function=dict(c["function"],arguments=short(c["function"]["arguments"]))) for c in m["tool_calls"]])
+        out.append(m)
+    return out
+
 STEADY_FIELDS=("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures","known_interface","steps_instruction","progress_instruction")
 def steady_request(req,prompt,packet,functions=False):
     """For a model on this computer: the rules and the tool list stand first and stay the same from step to step, so that the engine keeps them and reads only what is new. What belongs to this one step comes last."""
@@ -3515,12 +3579,14 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             for call in exchange:
                 try:
                     row=json.loads(call["result"])
+                    if near and row.get("tool")=="yak.surface_observe":continue # The newest look stands in observations, and only there.
                     if row.get("observation"):recent_rows[str(row["observation"])]=row
                 except (ValueError,TypeError,KeyError):pass
         native_packet={k:v for k,v in sent.items() if k!="tool_contracts"}
         if "observations" in native_packet:
             def covered(o):
                 replacement=recent_rows.get(str(o.get("id")),{})
+                if near:return bool(replacement)
                 return all(replacement.get("observation" if k=="id" else k)==v for k,v in o.items())
             native_packet["observations"]=[o for o in native_packet["observations"] if not covered(o)]
         if "execution_ledger" in native_packet:
@@ -3531,6 +3597,12 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             # What stays the same stands first, then what was done, and the present state with its picture last. The engine then reads only the end again.
             steady=dict(role="user",content=json.dumps(native_projection({k:native_packet.pop(k) for k in ("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures") if k in native_packet}),ensure_ascii=False))
             native_packet.pop("inspection_progress",None)
+            if "known_interface" in native_packet:
+                # The first one stands in front and is read once. A longer one of a later step brings little.
+                if "_steady_interface" not in req:req["_steady_interface"]=native_packet["known_interface"] if len(req.get("_native_tool_history",[]))==0 else None
+                if req["_steady_interface"]:
+                    native_packet.pop("known_interface")
+            if req.get("_steady_interface"):steady["content"]=json.dumps(dict(json.loads(steady["content"]),known_interface=req["_steady_interface"]),ensure_ascii=False)
             native_packet["execution_ledger"]=[{k:e[k] for k in ("id","tool","outcome") if k in e} for e in native_packet.get("execution_ledger",[])][-10:]
             looks=[o["id"] for o in native_packet.get("observations",[]) if o.get("tool")=="yak.surface_observe" and not o.get("failed")]
             native_packet["observations"]=[o for o in native_packet.get("observations",[]) if o["id"] not in looks[:-1]]
@@ -3550,6 +3622,10 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             messages.extend(dict(role="tool",tool_call_id=c["id"],
                 content=json.dumps(native_projection(looked_again(json.loads(c["result"]),packet)),ensure_ascii=False)) for c in exchange)
         if steady:messages[1:]=[steady,*messages[2:],messages[1]]
+        if near:
+            req.setdefault("_long_ids",{});plan_req["_long_ids"]=req["_long_ids"]
+            before=sum(len(str(m.get("content"))) for m in messages if not isinstance(m.get("content"),list));messages=near_messages(req,messages)
+            rt.diagnostic("near_text",before=before,after=sum(len(str(m.get("content"))) for m in messages if not isinstance(m.get("content"),list)))
         system=messages[0]["content"]
         system=system.replace('Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. ',
             'For a tool action call the provided function with arguments matching its schema. Do not add planning metadata. ')
