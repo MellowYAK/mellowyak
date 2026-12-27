@@ -11768,7 +11768,7 @@ def extra_call(key,a,req):
     if key=="surface_observe":
         from pywinauto import Desktop
         import __main__ as host
-        result,binding=surface(a,req,True);clicked=clicked_spot(req,result,binding)
+        result,binding=surface(a,req,True);clicked=clicked_spot(req,result,binding);pressed_views(req,result,binding)
         if quiet_mode(req):
             try:shown=console_helper(dict(hwnd=result["hwnd"],title=result["window_title"]))
             except Exception as exc:
@@ -19839,7 +19839,9 @@ def with_drag_trace(watch,req,result):
 
 def with_click_trace(watch,req,result):
     """Remember where a click went and what the model saw there. The next picture shows what became of it."""
-    name,args=watch.get("call") or (None,{})
+    name,args=watch.get("call") or (None,{});req.pop("_pressed_from",None)
+    if name=="yak.surface_input" and args.get("operation") in ("keys","key","drag") and args.get("frame") and not req.get("provider") and not brain_mode():
+        req["_pressed_from"]=dict(frame=args["frame"],did={k:args[k] for k in ("operation","keys","key","aim") if args.get(k)})
     if name!="yak.surface_input" or args.get("operation") not in ("click","press","primary","double","double_primary"):return result
     try:point=json.loads(result).get("cursor_screen")
     except (ValueError,AttributeError):point=None
@@ -19921,16 +19923,36 @@ def clicked_spot(req,result,binding):
             if again:
                 diagnostic("click_repeated")
                 return dict(clicked_place_note="You clicked this very place before, and each of these clicks was delivered. One more click on it brings nothing new. If this is the right place and the request was only this click, it is done: finish, and say so if the program shows no reaction. If something else was meant, click another place.")
-            return dict(clicked_place_note="The click was delivered. Your pointer lies on this place in the picture now and can cover a small item, so an item that you no longer see there was not missed because of that.") if share>=.05 else {}
+            if share<.05:return {}
         if not req.get("provider") and not brain_mode():
+            req["_click_little"]=share<.4
             around=views[0].crop((max(0,x-80),max(0,y-80),min(w,x+81),min(h,y+81)));around=around.resize((around.width*3,around.height*3),Image.LANCZOS)
             views[1].thumbnail((900,900));pictures=[]
             for view in (around,views[1]):
                 out=io.BytesIO();view.save(out,"JPEG",quality=88);pictures.append(__import__("base64").b64encode(out.getvalue()).decode())
             req["_click_views"]=pictures
+        if share<.4:return dict(clicked_place_note="The click was delivered. Your pointer lies on this place in the picture now and can cover a small item, so an item that you no longer see there was not missed because of that.")
         return dict(clicked_place_changed=True,clicked_place_note="Compared with the picture before, this window changed exactly where you clicked: what was there reacted or is gone. This is the effect of your own click. If this click was the whole request, it is done: finish. Do not look for the same item again and do not click a similar one instead.")
     except Exception as exc:
         check_cancellation();diagnostic("click_trace_failed",type=type(exc).__name__);return {}
+
+_TELLING_ROLES={"Edit","Document","Text","ListItem","DataItem","TreeItem","TabItem","CheckBox","RadioButton","ComboBox","Slider","Spinner","Hyperlink"}
+def pressed_views(req,result,binding):
+    """The window before and after keys or a drag, when the window is only a picture. What moves can then cover the place it was led to, and the newest picture alone looks as if that place had never been there."""
+    spot=req.pop("_pressed_from",None)
+    if not spot or any(c.get("role") in _TELLING_ROLES for c in result.get("controls") or []):return
+    try:
+        from PIL import Image,ImageChops
+        frames=req.get("_surface_observations") or {};before,now=frames.get(spot["frame"]),frames.get(result["frame"])
+        if not before or not now or before["binding"]!=binding or before["rect"]!=now["rect"]:return
+        views=[Image.open(io.BytesIO(row["png"])).convert("RGB") for row in (before,now)]
+        if views[0].size!=views[1].size or not ImageChops.difference(*views).convert("L").point(lambda v:255 if v>25 else 0).getbbox():return
+        pictures=[]
+        for view in views:
+            view.thumbnail((900,900));out=io.BytesIO();view.save(out,"JPEG",quality=88);pictures.append(__import__("base64").b64encode(out.getvalue()).decode())
+        req["_press_views"]=dict(pictures=pictures,did=spot["did"])
+    except Exception as exc:
+        check_cancellation();diagnostic("press_trace_failed",type=type(exc).__name__)
 
 def with_visible_effect(watch,req,result):
     import win32gui

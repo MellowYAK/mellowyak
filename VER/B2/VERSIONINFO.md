@@ -3217,3 +3217,15 @@ Files: `worker.py` (`finished_ahead`, `near_messages`, `NEAR_RULES`), `runtime_y
 - The engine Strata keeps the place before the newest state of the screen. In a later step of a task it then read about 2250 instead of 3200 tokens again. It reads in pieces of 2048 instead of 4096 tokens; the speed is nearly the same, and a new task read about 4500 instead of 6500 tokens in the same test.
 Limits: only for models on this computer. The time in the real Yak is not measured yet.
 STATUS: built. The other tasks of the examination follow.
+
+### Alpha.491 A right click ends the task
+Baseline: alpha.490, 07b5333.
+Files: `worker.py` (`finished_ahead`, `click_check`, `NEAR_RULES`), `runtime_yak.py` (`clicked_spot`).
+- When the separate look at a click finds that it was the wanted thing and that nothing is left of the request, the task ends with the sentence of that look. Before, the model decided once more and sometimes doubted a click that was right.
+- A click on a small thing that the pointer covers afterwards gets this separate look too.
+- The rules say plainly that a call which completes the request carries the final sentence, and that the person is answered in the language of the request.
+- After keys or a drag in a window that is only a picture, a separate look compares the window before and after. A thing that covers its goal has arrived; the newest picture alone looked as if the goal were gone.
+- An action that was already carried out from the same state is answered inside the running conversation. Before, a new kind of question made the model on this computer read 13944 tokens again.
+- An older look no longer passes for the present state when the newest one stands in the conversation.
+- On alpha.490, 10 examination tasks passed: shortcut, game_find, layer_opacity, see_point, draw, two, zoom, surprise, paint_color, paint_size. game_move wandered for 4 minutes and was stopped.
+STATUS: built. The result in the real Yak follows.
