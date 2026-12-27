@@ -23,6 +23,8 @@ foreach($f in Get-ChildItem -Path *.cs,*.py,*.cmd,*.ps1,tools/YakCompiler/*.cmd,
   $key=$match.Groups[1].Value+$match.Groups[2].Value
   if(!$words.PSObject.Properties[$key]){throw ($m.missing+' '+$match.Value)}
  }
+ # A second function with the same name silently takes the place of the first one.
+ if($f.Extension -eq '.py'){$twice=[regex]::Matches($source,'(?m)^(?:def|class) (\w+)')|ForEach-Object{$_.Groups[1].Value}|Group-Object -CaseSensitive|Where-Object Count -gt 1|Select-Object -First 1;if($twice){throw ($m.twice+' '+$f.Name+' '+$twice.Name)}}
  if($f.Extension -in '.cs','.py'){
   $number=0
   foreach($line in $source.Split([char]10)){

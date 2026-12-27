@@ -3180,3 +3180,12 @@ How it was checked: a Windows program with 31 kinds of controls and a web page w
 - A look takes less time: the identity of each control is read together with it, windows that cannot belong to the program are skipped, and a menu that opened is not read twice.
 Limits: a standard date field is set by messages, free text areas and page dates need the keyboard, so in quiet mode the last two are not told to the page.
 STATUS: built. The full practice examination in Yak follows in the next entry.
+
+### Alpha.487 Repair of alpha.486 and a guard in the build
+Baseline: alpha.486, d19333b.
+Files: `runtime_yak.py`, `CheckLanguages.ps1`, `build.en.json`.
+- Alpha.486 added a function whose name was already in use. The older one was replaced silently, so many presses in Yak ended with an internal error: the dialog and the web form failed in the examination. The examination of alpha.486 was stopped; its results do not count.
+- Both functions are joined now, and the check before every build refuses two functions with the same name.
+- The control test uses the same preparation steps as Yak itself now, so an error of this kind shows there first.
+- In quiet mode, text in a free text area of a web page is no longer reported as done, because its page is not told.
+STATUS: built. The full practice examination follows.

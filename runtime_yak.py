@@ -4692,10 +4692,8 @@ def bring_into_view(record,binding):
     item,row=record[0],record[3];box=row.get("bounds_screen");l,t,r,b=win32gui.GetWindowRect(binding[0])
     try:
         if not item.element_info.element.CurrentIsOffscreen and box and l<=box[0] and t<=box[1] and box[2]<=r and box[3]<=b:return
-        item.iface_scroll_item.ScrollIntoView() # Changes nothing but the visible part.
-        time.sleep(.25);rect=item.rectangle()
-        row["bounds_screen"]=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
-        diagnostic("control_brought_into_view",role=row.get("role"))
+        place=scroll_into_sight(item,row) # Changes nothing but the visible part.
+        if place:row["bounds_screen"]=[int(x) for x in place]
     except Exception:check_cancellation()
 
 def refresh_control_execution_frame(args,req):
@@ -4802,7 +4800,7 @@ def prepare_control_operation(args,req):
         raise NativeActionRejected("element_disabled")
     el=item.element_info.element
     if el.CurrentIsPassword:raise PermissionError("Protected control")
-    if row.get("enabled") and out_of_view(el) and (place:=bring_into_view(item,row)):
+    if row.get("enabled") and out_of_view(el) and (place:=scroll_into_sight(item,row)):
         row=dict(row,bounds_screen=place);req["_uia_control_refs"][args["ref"]]=(item,scope,record[2],row,record[4],observed_at)
     if not row.get("enabled") or out_of_view(el) or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","input_prepare")
@@ -8493,7 +8491,7 @@ def native_choice(item,value):
     except InterruptedError:raise
     except Exception:check_cancellation();return False
 
-def bring_into_view(item,row):
+def scroll_into_sight(item,row):
     """An entry further down its list or page exists already but is not on the screen. It is brought there the way Windows offers it. The new place, or None."""
     if row.get("role") in ("MenuItem","Menu"):return None # An entry of a closed menu is reached by opening the menu.
     try:
@@ -10024,7 +10022,7 @@ def set_fields(req,binding,refs,values):
                 if wanted is None:missed.append(label+": write a date as year-month-day, for example 2027-03-05, and a time as 14:30");continue
                 fits=lambda:(now:=day.read()) is not None and all(now[k]==v for k,v in wanted.items() if k in now)
                 if fits():done.append(label+" = "+said[:60]);kept+=1;continue
-                if item.element_info.element.CurrentIsOffscreen:bring_into_view(item,dict(role=role))
+                if item.element_info.element.CurrentIsOffscreen:scroll_into_sight(item,dict(role=role))
                 day.write(wanted,binding,req);until=time.monotonic()+1
                 while not fits() and time.monotonic()<until:time.sleep(.05)
                 (done if fits() else missed).append(label+(" = "+said[:60] if fits() else ": holds something else"));continue
@@ -10054,7 +10052,9 @@ def set_fields(req,binding,refs,values):
                         if same(field_state(inner,"Edit"),value):typed.append(label or role);done.append(label+" = "+shown);continue
                     offered=choose_option(item,binding,value)
                 if not told and not same(before_it,value) and same(field_state(item,role),value):report_change(item,role)
-            elif role=="Edit" and web_free_text(item) and not quiet_mode(req):fill_observed_control(item,binding,value,req,replace=True)
+            elif role=="Edit" and web_free_text(item):
+                if quiet_mode(req):missed.append(label+": this area of the page has to be typed into, and quiet mode does not type");continue
+                fill_observed_control(item,binding,value,req,replace=True)
             else:
                 native_invocation("accessibility",host.value_writer(item),native_lines(item,value))
                 if role=="Edit":report_change(item,role)
@@ -14023,7 +14023,7 @@ def ui_action(key,a,req):
     el=item.element_info.element
     if el.CurrentIsPassword:
         raise PermissionError("Protected control")
-    if row["enabled"] and key=="control_action" and out_of_view(el) and (place:=bring_into_view(item,row)):row=dict(row,bounds_screen=place)
+    if row["enabled"] and key=="control_action" and out_of_view(el) and (place:=scroll_into_sight(item,row)):row=dict(row,bounds_screen=place)
     if not row["enabled"] or out_of_view(el) or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","focus_prepare")
     if key=="control_resolve":return item,binding,row
@@ -14334,6 +14334,8 @@ def ui_action(key,a,req):
                            read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
                            content_mismatch_count=content_mismatch_count,
                            wrapper_present=item is not None)
+                if quiet_mode(req) and web_free_text(item):
+                    return dict(dispatched=True,verified=False,requires_inspection=True,characters=len(expected),note="The text stands in this area, but the page was probably not told, because quiet mode does not type. Look whether the page reacts, for example whether its send button became usable. If not, tell the person that this area needs typing, which quiet mode leaves out.")
                 filled=dict(verified=True,characters=len(expected))
                 try:
                     area=item.rectangle();lines=role=="Document" or role=="Edit" and area.bottom-area.top>100
