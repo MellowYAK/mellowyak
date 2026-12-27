@@ -3975,4 +3975,9 @@ Physical verification on alpha.462: see the results under Alpha.463.
 
 A winner of the search now needs speed and quality. The two quickest settings also answer ten small tasks from daily work, and the one that understands clearly better wins.
 When the Studio adjusts how a model sees, settings that make a step much longer are left out, unless every quick one sees badly.
+Physical verification on alpha.463: see the results under Alpha.464.
+
+## Alpha.464 The search waits for freed memory
+
+Yak no longer throws settings out of the search while the memory of the model before is still being freed. It waits for that memory first.
 Physical verification pending.

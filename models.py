@@ -229,6 +229,9 @@ def fitted(about,layout):
     if cards and layout.get("experts_out"):share=max(share,layout["experts_out"]/max(1,about["layers"]))
     if share<=0:return layout
     rest=about["mb"]*share;free=psutil.virtual_memory().available/2**20
+    # A model that ended a moment ago can still hold memory. That says nothing about this way of dividing.
+    until=time.monotonic()+45
+    while rest*1.05+2500>free and time.monotonic()<until and not stopping.is_set():time.sleep(1);free=psutil.virtual_memory().available/2**20
     if rest*1.05+2500>free:return None
     return dict(layout,plain=True) if rest*1.9+3500>free else layout
 def understands(talk):
