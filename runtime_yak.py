@@ -4926,7 +4926,7 @@ def prepare_control_operation(args,req):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
-        if not point_hits_control(el,point) and not uncover_field(item,binding,args,frame,req):
+        if not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req):
             try:
                 above=item_at(point).element_info.element
                 there,mine=above.CurrentBoundingRectangle,el.CurrentBoundingRectangle
@@ -7691,7 +7691,9 @@ def window_text(a,req):
             if used+len(place)>3000:break
             places.append(place);used+=len(place)
         out.update(matches=len(hits),places=places)
-        if not hits:out["note"]="These words are not in the text of this window. The page can say it in other words or in another language: read it without query before saying that it is not there."
+        if not hits and 0<len(whole)<=3300:
+            out.update(text=whole,note="These words are not in this window at the moment. text is everything that it holds now, also what lies further up or down and is not in the picture. A table or a list can have more pages: then press the button for the next page that text names, and look for the words again. The page can also say it in other words or in another language.")
+        elif not hits:out["note"]="These words are not in the text of this window. The page can say it in other words or in another language, or on another page of a table or a list: read it without query before saying that it is not there."
         elif len(places)<len(hits):out["note"]="There are more places than shown. Use a more exact query."
         return out
     start=max(0,int(a.get("offset") or 0));part=whole[start:start+3300]
@@ -9254,8 +9256,12 @@ def aim_words(text):
 def names_agree(wanted_text,found_text):
     """Whether what was asked for and what is written on the thing at that place are the same thing.
     A word in common either way is enough, because a name on the screen often carries more than the request does."""
+    import re
     wanted=aim_words(wanted_text);here=aim_words(found_text)
     if not wanted or not found_text:return True
+    # "1 key" means the key with the name 1. A name that is only a sign, such as =, cannot contradict the words for it.
+    every=lambda text:{w for w in re.split(r"[^\w]+",str(text).casefold()) if w};short=every(found_text)
+    if not short or short<=every(wanted_text):return True
     low=str(found_text).casefold();said=str(wanted_text).casefold()
     return bool(wanted&here) or any(w in low for w in wanted) or any(w in said for w in here)
 
@@ -9355,6 +9361,15 @@ def point_hits_control(element,point):
     fills=inside and max(p[2] for p in places)-min(p[0] for p in places)>=.7*(right-left) and max(p[3] for p in places)-min(p[1] for p in places)>=.7*(bottom-top)
     diagnostic("menu_entry_in_popup",listed=False,accepted=bool(fills));return bool(fills)
 
+def reaches_control(element,point):
+    """Like point_hits_control, but a first answer that is out of date is no reason to refuse. A browser answers with what stood there a moment ago and only then looks properly."""
+    for turn in range(4):
+        if point_hits_control(element,point):
+            if turn:diagnostic("point_answer_settled",turn=turn)
+            return True
+        check_cancellation();time.sleep(.08)
+    return False
+
 def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     # Bind the UIA control to the existing physical pointer dispatcher.
     import __main__ as host,win32gui
@@ -9371,7 +9386,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     record=req["_desktop_targets"].get(observed["ref"])
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
         raise InterruptedError("Control is obscured")
-    if not point_hits_control(item.element_info.element,point):raise InterruptedError("Control is obscured")
+    if not reaches_control(item.element_info.element,point):raise InterruptedError("Control is obscured")
     return desktop_click(dict(ref=observed["ref"],count=count),req,dispatch_gate,item)
 
 FILE_WINDOWS=("CabinetWClass","ExploreWClass","Progman","WorkerW")
@@ -10074,6 +10089,17 @@ def select_several(req,binding,refs,keep):
     return dict(dispatched=True,verified=right,requires_inspection=not right,selected=not missing,chosen_together=[label for label,_ in plan if label not in missing],selected_count=total,
                 **(dict(not_set=missing) if missing else {}),**(dict(note="Entries that were marked before are not all marked any more.") if lost else {}))
 
+def row_not_chosen(req,refs):
+    """A row of a list can carry a box. That the box is on says nothing about whether the row itself is the chosen one."""
+    if len(refs)!=1:return {}
+    record=(req.get("_uia_control_refs") or {}).get(refs[0])
+    if not record or record[3].get("role")!="CheckBox" or "select" not in (record[3].get("actions") or []):return {}
+    try:chosen=bool(record[0].iface_selection_item.CurrentIsSelected)
+    except Exception:check_cancellation();return {}
+    if chosen:return dict(row_chosen=True)
+    diagnostic("row_not_chosen")
+    return dict(row_chosen=False,row_note="This is a row of a list with a box in it. Only the box was looked at or changed; the row itself is NOT the chosen one. If the person wants this row chosen, for example to move or change what it stands for, call control_action select with the same ref now.")
+
 def fields_left(req,binding,refs):
     """After a single field, name the others of the last look, so that they are filled in together and not one by one."""
     if len(refs)!=1:return ""
@@ -10180,6 +10206,7 @@ def set_fields(req,binding,refs,values):
     diagnostic("fields_set",count=len(done),missed=len(missed))
     if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True;req["_typed_text"]=dict(hwnd=binding[0],text=str(plan[0][3]),at=time.time())
     result=dict(dispatched=kept<len(plan),verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0],**(dict(already=True) if kept==len(plan) else {}))
+    result.update(row_not_chosen(req,refs))
     if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. If the request names more fields of this window, set all of them now in one call: refs takes their names as the picture shows them. Then go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
     if req.get("_typed_document") is True and not missed:result["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now, in this same window, with the program's own save command and look that it was saved, before anything else. A message or a form needs no saving."
     if typed:result.update(typed_text_in=typed,typed_note="This box takes free text. If it takes effect only with Enter, such as an address or a search, send Enter now: "+
@@ -10851,6 +10878,7 @@ def overlay_beside(a,info,frame,binding,known,now):
 def settled_input_surface(a,req):
     def differs(what,**more):
         error=NativeExecutionError("frame_changed","input_prepare");error.changed=what
+        diagnostic("input_surface_differs",reason=what)
         for k,v in more.items():setattr(error,k,v)
         return error
     a=normalize_visual_coordinates(a,req)
@@ -11930,7 +11958,8 @@ def extra_call(key,a,req):
                 # In front, because a long look is cut at its end.
                 if page.get("page_words"):
                     result=dict(page_words=page["page_words"],**result);read=req.setdefault("_read_here",[])
-                    if not read or read[-1]!=page["page_words"]:read.append(page["page_words"]);del read[:-8]
+                    if page["page_words"] in read:read.remove(page["page_words"])
+                    read.append(page["page_words"]);del read[:-8]
                 shown=req.pop("_shown_by_name",None)
                 if shown:result.update(shown_by_name=shown,shown_note="This thing has no action of its own and was not used yet. It is in the picture now: use surface_input at its place there.")
                 if page.get("elsewhere_in_page"):result.update(elsewhere_in_page=page["elsewhere_in_page"],elsewhere_note="These are also in this page but not in controls; some stand further up or down, outside the picture. To use one, call control_action with its name as ref; Yak brings it into view by itself. Do not scroll to look for it.")
@@ -14083,16 +14112,19 @@ def ui_action(key,a,req):
             # The rest of a page is not in the picture. Its names cost little here and spare the search by scrolling.
             try:
                 begun=time.monotonic();told={(r["role"],r["label"]) for r in rows[start:end]};seen={(r["role"],r["label"]) for r in snapshot}
-                asked=recall_keys(str(req.get("goal") or "").casefold())-recall_keys(win32gui.GetWindowText(binding[0]).casefold());names={}
+                asked=recall_keys(str(req.get("goal") or "").casefold())-recall_keys(win32gui.GetWindowText(binding[0]).casefold());names={};cells=[]
                 def in_page(row):
                     b=row.get("bounds_screen");return bool(b) and any(max(b[0],p[0])<min(b[2],p[2]) and max(b[1],p[1])<min(b[3],p[3]) for p in pages)
                 # A field that is cut off at the edge of the picture is not in the list either, and is not further down for Windows.
                 for r in [*(x for x in snapshot if in_page(x)),*(x for x in inspect(further=True)[1] if (x["role"],x["label"]) not in seen)]:
                     name=" ".join(str(r["label"] or "").split())[:50]
                     named=bool(asked&{k for k in recall_keys(name.casefold()) if len(k)>3})
+                    if name and not named and r["role"] in ("DataItem","HeaderItem","Header") and len(cells)<9 and name not in cells and (r["role"],r["label"]) not in told:cells.append(name)
                     if not name or name in names or r["role"] in ("Document","Window","Pane") or not named and (not r["actions"] or r["role"] in ("Text","DataItem","HeaderItem","Header")) or (r["role"],r["label"]) in told or (r.get("parent") or {}).get("automationId")=="TitleBar":continue
+                    if r["role"] in ("DataItem","HeaderItem","Header"):cells.append(name)
                     names[name]=(not named,r["role"] not in ("Edit","ComboBox","CheckBox","RadioButton","Slider","Spinner"),r["role"] not in ("Button","Hyperlink","TabItem","MenuItem","ListItem","TreeItem"))
                 elsewhere=sorted(names,key=names.get)[:24]
+                if len(cells)>3:elsewhere.insert(0,"a table, not in the picture: "+" | ".join(cells[:8])+" ...")
                 diagnostic("page_elsewhere",count=len(names),duration_ms=round((time.monotonic()-begun)*1000))
             except Exception as exc:check_cancellation();diagnostic("page_elsewhere_failed",type=type(exc).__name__)
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
@@ -19628,6 +19660,25 @@ def waiting_message(hwnd):
     except Exception:pass
     return None
 
+def desk_windows():
+    """The ordinary windows of all programs that are visible now."""
+    import win32gui
+    found=set()
+    def add(handle,_):
+        if win32gui.IsWindowVisible(handle):found.add(handle)
+        return True
+    win32gui.EnumWindows(add,None)
+    return found
+
+def opened_in_front(req):
+    """The window in front, when it was not there before the last action of this task. It has a title and a frame of its own; a menu, a help text or a notice does not count, and Yak itself neither."""
+    import win32gui,win32process
+    before=req.get("_desk_before")
+    if not before:return 0
+    front=win32gui.GetForegroundWindow()
+    if not front or front in before or not win32gui.IsWindowVisible(front) or not win32gui.GetWindowText(front).strip() or win32gui.GetWindowLong(front,-16)&0xC00000!=0xC00000:return 0
+    return 0 if win32process.GetWindowThreadProcessId(front)[1]==req.get("host") else front
+
 def program_windows(hwnd):
     """The visible windows of the program, menus included. A menu that opened shows here at once, whatever lies above it on the screen."""
     import win32gui,win32process
@@ -19959,7 +20010,7 @@ def effect_watch(name,args,req):
         diagnostic("no_effect_guard",operation=args.get("operation"))
         raise NativeActionRejected("no_visible_effect")
     try:
-        rect=list(win32gui.GetWindowRect(handle))
+        rect=list(win32gui.GetWindowRect(handle));req["_desk_before"]=desk_windows()
         # The labels were read a moment ago for the same window; reading them again took up to 0.4 s per action.
         known=req.get("_labels_before")
         texts=known[1] if known and known[0]==handle and args.get("operation") not in ("scroll","scroll_horizontal") else visible_labels(handle,3600,.8,True)
@@ -20406,7 +20457,7 @@ def pressed_choice(args,req):
     """Pressing a choice, a tab or a box means what a press does there: it is chosen, or switched."""
     record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if isinstance(args.get("ref"),str) else None
     if not record or args.get("operation") not in ("invoke","press","click") or args.get("refs") or args.get("text"):return args
-    row=record[3];known=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])];meant={"RadioButton":"select","TabItem":"select","CheckBox":"toggle"}.get(row.get("role"))
+    row=record[3];known=[*(row.get("actions") or []),*(row.get("unknown_actions") or [])];meant={"RadioButton":"select","TabItem":"select","CheckBox":"select" if "select" in known else "toggle"}.get(row.get("role")) # A press on the name of a row with a box chooses the row.
     if "invoke" in known or meant not in known:return args
     diagnostic("press_understood",role=row["role"],operation=meant)
     return dict(args,operation=meant)

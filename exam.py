@@ -299,6 +299,8 @@ def red_picture():
     from PIL import ImageGrab
     import win32gui
     for handle in paints():
+        import ctypes
+        if ctypes.windll.user32.IsHungAppWindow(handle):continue # A frozen Paint shows no drawing that Yak made.
         l,t,r,b=win32gui.GetWindowRect(handle);image=ImageGrab.grab((l,t+(b-t)*3//10,r,b-(b-t)//10),all_screens=True).convert("RGB")
         if sum(count for count,(x,y,z) in image.getcolors(1<<24) if x>150 and y<90 and z<90)>150:return True
     return False
