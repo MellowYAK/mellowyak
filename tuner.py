@@ -27,7 +27,11 @@ def neighbours(about,layout,cards,cpu):
         out.append(("dense",dict(dense="" if layout.get("dense") else 1)))
         for sure in (.3,.7):
             if sure!=layout.get("sure"):out.append(("sure",dict(sure=sure)))
-        if about["eyes"]:out.append(("eyes",dict(eyes=(layout.get("cards") or ["none"])[0] if layout.get("eyes","none")=="none" else "")))
+        if about["eyes"]:
+            out.append(("eyes",dict(eyes=(layout.get("cards") or ["none"])[0] if layout.get("eyes","none")=="none" else "")))
+            for pair in ((1024,2048),(1024,1400),(512,2048),(0,2048)):
+                if (layout.get("see_min",0),layout.get("see_max",0))!=pair:out.append(("picture",dict(see_min=pair[0] or "",see_max=pair[1])))
+
         return out
     def put(name,**change):
         if not (kind=="kobold" and set(change)&{"guess","way","keep"}):out.append((name,change))

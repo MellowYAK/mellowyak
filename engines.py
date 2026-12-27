@@ -332,6 +332,9 @@ class Strata(engine.Server):
         if config.get("vision"):
             # By itself it shrinks every picture so far that small buttons can no longer be told apart and places shift.
             config["vision"].update(gpu=layout.get("eyes","none")!="none",max_tokens=int(number("see_max",300,8192,2048)))
+            # A floor as well as a ceiling: a picture that the reader made too small loses small controls and shifts the places that the model names.
+            if layout.get("see_min"):config["vision"]["min_tokens"]=min(int(number("see_min",64,8192,1024)),config["vision"]["max_tokens"])
+            else:config["vision"].pop("min_tokens",None)
             seat=re.fullmatch(r"CUDA(\d+)",str(layout.get("eyes") or ""))
             if seat:config["vision"]["cuda_device"]=int(seat[1])
             else:config["vision"].pop("cuda_device",None)

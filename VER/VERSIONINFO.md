@@ -4049,3 +4049,16 @@ Next action: check first whether a wanted state has already been reached, before
 Measured on 72 controls on dense drawn screens, places from 0 to 1000: 1400 picture parts 72 of 72, 1700 only 56 of 72 (radio buttons 8 of 24), 2048 72 of 72. Accuracy does not follow the size in a straight line, so the setting stays at 2048.
 A second model beside it, GUI-Owl 1.5 8B on the other card, hit 57 of 72 alone. In every disagreement with Qwen 4, Qwen was right and GUI-Owl was wrong, and the middle point between the two answers was never better than Qwen alone. A confirming model is not worth its time as long as it fails in the same places.
 Physical verification pending.
+
+## Alpha.473 Windows itself says whether the action worked
+
+Files: `runtime_yak.py`, `worker.py`, `engines.py`, `tuner.py`.
+- Until now only a file window could prove its own result: the host read the folder from the disk right after the action and the model did not have to look again. Every other control had no such proof, so after a click that had worked the model still had to decide from the picture whether anything changed, and on a small control it clicked again and again.
+- `control_view` now reads what the control holds right before the action, and `control_change` reads it again right after: pressed, open, chosen, what it holds, its name and whether it is enabled, all through Windows accessibility and without changing anything. When the control itself changed, the receipt carries that change, counts as verified and says plainly that looking again is not needed. This works in every program, not in one.
+- A control that is gone after the action, or that answers nothing, is no proof and is not reported as one.
+- `safer_point` moves a click that was named within two pixels of a control's edge, or that does not reach the control, to a place well inside the same control, preferring the point Windows itself offers. A place that already sits inside the control is left exactly as it was, so clicks that worked before are unchanged.
+- Strata now also receives a floor for the picture, `min_tokens`, beside the ceiling it already had, and the automatic search may try floor and ceiling together.
+- The coordinate chain was measured on its own for the first time: a window of its own with marks at known places, captured the way Yak captures, every mark carried back through Yak's own conversion, and the pointer moved to the result.
+Results: 40 of 40 marks, deviation 0.00 pixels and the pointer 0.00 pixels off, on four placements: an ordinary window, a small window, the second screen whose places are negative, and a window partly outside the screen. So a click that lands in the wrong place is not the fault of the mapping. Along the way it showed that a window grab returns only the content area, 884 by 561 against a window of 900 by 600; Yak already throws such a grab away, and 2830 real captures of that day used Windows Graphics Capture.
+The picture floor changed nothing at our sizes: with a floor of 1024, 1700 parts still hit only 56 of 72 and 1400 still hit 72 of 72. The collapse at 1700 is therefore not a missing floor.
+Physical verification pending.

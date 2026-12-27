@@ -4708,7 +4708,8 @@ def run_tools(req,choice):
                     # A new or renamed file proves that step only. Whether the whole request is done is looked at as a whole.
                     step=next((x for x in observations if str(x["id"])==str(last_action)),None)
                     seen_after=next((x["id"] for x in reversed(observations) if not x["failed"] and x["tool"]=="yak.surface_observe" and x.get("binding",{}).get("current",True) and str(x["id"]).isdigit() and int(x["id"])>int(last_action)),None)
-                    if step and '"folder_change"' in step["result"] and seen_after:candidate=seen_after
+                    # The same holds when Windows itself showed that the control changed.
+                    if step and ('"folder_change"' in step["result"] or '"control_change"' in step["result"]) and seen_after:candidate=seen_after
                 if (complete and quote_ok and not candidate and not direct and last_action is not None and not req.get("provider") and not rt.brain_mode()
                     and isinstance(verification,dict) and verification.get("visual") and not closure_checks and not req.pop("_click_complete",None)):
                     # A model on this computer easily takes "nearly there" for done. When its only proof is a picture, that picture is looked at once more by itself.

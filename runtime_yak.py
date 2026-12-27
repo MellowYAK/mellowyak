@@ -1678,6 +1678,11 @@ def note_interface(req,hwnd,pid,rows):
 
 def clicked_label(req,args):
     """The name of the control under a click that was given as a point in a picture."""
+    row=clicked_control(req,args)
+    return row[1].get("label","") if row else ""
+
+def clicked_control(req,args):
+    """The control under a click that was given as a point in a picture, as (record, row). The smallest control that holds the point wins."""
     frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
     if not frame or type(args.get("x")) is not int or type(args.get("y")) is not int:return ""
     try:args=normalize_visual_coordinates(args,req)
@@ -1693,8 +1698,63 @@ def clicked_label(req,args):
         if ref not in shown and not (row.get("role")=="MenuItem" and time.monotonic()-record[5]<60):continue
         box=row.get("bounds_screen")
         if box and row.get("label") and row.get("role") in INTERFACE_ROLES and box[0]<=x<=box[2] and box[1]<=y<=box[3]:
-            hits.append(((box[2]-box[0])*(box[3]-box[1]),row["label"]))
-    return min(hits)[1] if hits else ""
+            hits.append(((box[2]-box[0])*(box[3]-box[1]),ref,record,row))
+    return min(hits,key=lambda h:h[0])[2:] if hits else None
+
+CONTROL_STATE_ROLES=("CheckBox","RadioButton","MenuItem","Button","SplitButton","ComboBox","ListItem","TreeItem","TabItem","Slider","Spinner","Hyperlink","Text","Edit","DataItem")
+
+def control_state(item):
+    """What Windows itself says about a control now: pressed, open, chosen, and what it holds. Only what can be read without changing anything."""
+    out={}
+    for key,read in (("toggle",lambda i:i.iface_toggle.CurrentToggleState),
+                     ("expanded",lambda i:i.iface_expand_collapse.CurrentExpandCollapseState),
+                     ("chosen",lambda i:int(bool(i.iface_selection_item.CurrentIsSelected))),
+                     ("holds",lambda i:i.iface_value.CurrentValue),
+                     ("name",lambda i:i.element_info.element.CurrentName),
+                     ("enabled",lambda i:int(bool(i.element_info.element.CurrentIsEnabled)))):
+        try:
+            value=read(item)
+            if value is not None:out[key]=str(value)[:400] if type(value) is str else int(value)
+        except Exception:pass
+    return out
+
+def control_view(name,args,req):
+    """What the control under an action holds right before it, so that its result can be read from Windows instead of guessed from the picture.
+    This is the same idea as folder_view, for every program rather than for file windows."""
+    if name not in ("yak.surface_input","yak.control_action"):return None
+    if args.get("operation") in ("move","move_relative","hover","scroll","scroll_horizontal","up","down","drag"):return None
+    try:
+        record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if args.get("ref") else None
+        row=record[3] if record else None
+        if record is None:
+            found=clicked_control(req,args)
+            if found is None:return None
+            record,row=found
+        if (row or {}).get("role") not in CONTROL_STATE_ROLES:return None
+        item=record[0];element=item.element_info.element
+        state=control_state(item)
+        if not state:return None
+        return (item,element_rid(element),state,(row or {}).get("role"),(row or {}).get("label",""))
+    except Exception:
+        check_cancellation();return None
+
+def control_change(view,operation):
+    """What the action did to that control, read again from Windows. None when nothing it can see changed.
+    A control that is gone is no proof, so it is not reported as one."""
+    item,rid,before,role,label=view;until=time.monotonic()+(.8 if operation in ("text","keys") else .45)
+    now=before
+    while True:
+        check_cancellation()
+        try:
+            if element_rid(item.element_info.element)!=rid:return None
+            now=control_state(item)
+        except Exception:return None
+        if not now or now!=before:break
+        if time.monotonic()>=until:return None
+        time.sleep(.05)
+    moved={k:[before.get(k),now[k]] for k in now if before.get(k)!=now[k]}
+    if not moved:return None
+    return dict(control=str(label)[:120],role=role,changed=moved)
 
 def note_opener(req,program,label):
     """What was used last; controls that appear next are reached through it."""
@@ -3403,7 +3463,7 @@ _HISTORICAL_CLOSE_EVIDENCE={
 _HISTORICAL_CLOSE_RECEIPT={
     "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
     "verification":"code"}
-_HISTORICAL_INPUT={"folder_change":"excluded","folder_note":"excluded",
+_HISTORICAL_INPUT={"folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
     "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
@@ -7869,6 +7929,7 @@ def desktop_observe(a,req):
     for old in list(targets):
         if time.monotonic()>targets[old]["expires"]:del targets[old]
     while len(targets)>=8:del targets[next(iter(targets))]
+    point,moved=safer_point(item,point,bounds)
     targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,expires=time.monotonic()+30)
     cursor_visible="target" not in a or win32gui.GetAncestor(win32gui.WindowFromPoint(cursor),2)==hwnd
     return dict(ref=token,cursor_screen=list(cursor) if cursor_visible else None,point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
@@ -8203,6 +8264,35 @@ def hide_own_ring(item):
     if not handle or win32process.GetWindowThreadProcessId(handle)[1]!=os.getppid():return False
     if win32gui.GetWindowLong(handle,-20)&0x80800A0&0xffffffff!=0x80800A0:return False
     win32gui.ShowWindow(handle,0);diagnostic("own_ring_hidden");return True
+
+CONTROL_EDGE_MARGIN=2
+
+def safer_point(item,point,bounds):
+    """A place named near the edge of a control answers for it in the picture but not always on the screen, because the picture is read smaller than the screen.
+    Such a click is moved to a place well inside the control itself; a place that already sits inside it is left exactly as it is."""
+    l,t,r,b=bounds;element=item.element_info.element
+    inside=min(point[0]-l,r-1-point[0])>=CONTROL_EDGE_MARGIN and min(point[1]-t,b-1-point[1])>=CONTROL_EDGE_MARGIN
+    try:
+        if inside and point_hits_control(element,point):return point,None
+    except Exception:
+        check_cancellation();return point,None
+    tries=[]
+    try:
+        clickable=ground_clickable_point(item)
+        if clickable and l<=clickable[0]<r and t<=clickable[1]<b:tries.append(clickable)
+    except Exception:check_cancellation()
+    tries.append(((l+r)//2,(t+b)//2))
+    for fx,fy in ((.3,.5),(.7,.5),(.5,.3),(.5,.7)):
+        tries.append((l+int(fx*(r-l)),t+int(fy*(b-t))))
+    for spot in tries:
+        if spot==point:continue
+        try:
+            if point_hits_control(element,spot):
+                diagnostic("aim_moved_inside",from_edge=[point[0]-l,point[1]-t],to=[spot[0]-l,spot[1]-t],size=[r-l,b-t])
+                return spot,[point[0]-spot[0],point[1]-spot[1]]
+        except Exception:
+            check_cancellation();break
+    return point,None
 
 def item_at(point):
     """The control at a place on the screen. A window that is just appearing or leaving there can make Windows refuse the question for a moment."""
@@ -19467,6 +19557,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         req["_post_action_context"]=dict(tool=name,operation=args.get("operation"),
             control_role=control_ref[3].get("role") if control_ref else None,started=invocation["started_at"])
         folder_before=folder_view(name,args,req)
+        control_before=control_view(name,args,req)
         invocation_token=_invocation_state.set(invocation)
         try:
             result=desktop_tool(req,name,args,exit_selector,exit_authorization) if name=="yak.application_graceful_exit" else desktop_tool(req,name,args)
@@ -19543,6 +19634,14 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                     candidate["discovery_ref"]=ref
                     candidate["launch_arguments"]={"discovery_ref":ref}
                 result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
+            if control_before and receipt.get("dispatched") and not receipt.get("folder_change"):
+                try:moved=control_change(control_before,args.get("operation"))
+                except Exception:moved=None
+                if moved:
+                    receipt.update(control_change=moved,verified=True,requires_inspection=False,
+                        control_note="Read from Windows by the host right after this action: the control itself changed. If this is what the person asked, it is done: finish now and cite this step, without looking again.")
+                    result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)
+                    diagnostic("control_change",role=moved.get("role"),kinds=list(moved.get("changed") or {}))
             if folder_before and receipt.get("dispatched"):
                 try:change=folder_change(folder_before,args.get("operation"))
                 except (OSError,ValueError):change=None
@@ -19571,7 +19670,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             # Observation receipts describe evidence. They do not themselves
             # create a new outstanding mutation to verify.
             req["_verify_next"]=bool(not (is_observation(name) or scoped_desktop_observation) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
-            if receipt.get("folder_change"):req["_verify_next"]=False # The disk already showed the result.
+            if receipt.get("folder_change") or receipt.get("control_change"):req["_verify_next"]=False # The disk, or Windows itself, already showed the result.
     rejection=mcp_result_rejection(result) if call is not None else None
     if rejection is not None:
         # External structured rejection preserves unknown dispatch state and
