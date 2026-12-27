@@ -3252,6 +3252,16 @@ def needless_question(req,observations):
     if not observations or observations[-1]["failed"] or req.get("_question_weighed")==(bool(req.get("_desktop_last_action")),) or (req.get("_planner") or {}).get("remaining",180)<30:return False
     req["_question_weighed"]=(bool(req.get("_desktop_last_action")),);return True
 
+LONG_FACTS=("display_topology","masked_regions","owned_overlays","started_us","window_rect","rect","dpi","input_owner_pid","foreground_hwnd","focus","controls_scope","control_window_target","cursor")
+def looked_again(row,packet):
+    """A refused action says that the window has to be looked at again. When Yak has done that already, the model is told so and does not lose a step with it."""
+    try:
+        said=json.loads(row["result"]);wanted=said["next_observation"]["name"].replace("yak_","yak.",1)
+        if any(int(o["id"])>int(row["observation"]) and o["tool"]==wanted and not o.get("failed") for o in packet.get("observations",[])):
+            said.pop("next_observation");said["instruction"]="Nothing was sent. Yak has looked at the window again since then: its fresh state, frame and controls are in observations. Carry out the action now with these; do not look again first."
+            return dict(row,result=json.dumps(said,ensure_ascii=False))
+    except (KeyError,TypeError,ValueError,AttributeError):pass
+    return row
 STEADY_FIELDS=("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures","known_interface","steps_instruction","progress_instruction")
 def steady_request(req,prompt,packet,functions=False):
     """For a model on this computer: the rules and the tool list stand first and stay the same from step to step, so that the engine keeps them and reads only what is new. What belongs to this one step comes last."""
@@ -3434,6 +3444,10 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         if rt.memory_enabled(req):
             native_tools[RECALL]=dict(name=RECALL,schema=dict(type="object",properties=dict(recall=dict(type="string"),open_conversation=dict(type="string"))),
                 description="Look in earlier conversations and saved memories: recall takes a few topic words, open_conversation takes the id of a found conversation.")
+        near=not plan_req.get("provider") and not rt.brain_mode() # A model on this computer reads slowly, so what no decision needs is left out.
+        def shorter(row):
+            if not near or not isinstance(row,dict) or "frame" not in row or "capture" not in row:return row
+            row={k:v for k,v in row.items() if k not in LONG_FACTS};row["capture"]={"image_size":(row["capture"] or {}).get("image_size")};return row
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
             if not isinstance(value,dict):return value
@@ -3442,7 +3456,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                 wire=out["name"].replace(".","_")
                 if wire in native_tools:out["name"]=wire
             if isinstance(out.get("result"),str):
-                try:out["result"]=json.dumps(native_projection(json.loads(out["result"])),ensure_ascii=False)
+                try:out["result"]=json.dumps(native_projection(shorter(json.loads(out["result"]))),ensure_ascii=False)
                 except (ValueError,TypeError):pass
             return out
         # Keep complete recent tool exchanges and the durable execution ledger.
@@ -3464,6 +3478,11 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         if "execution_ledger" in native_packet:
             entries=native_packet["execution_ledger"]
             native_packet["execution_ledger"]=[e for i,e in enumerate(entries) if i>=len(entries)-8 or not rt.is_observation(e["tool"])]
+        steady=None
+        if near and "goal" in native_packet:
+            # What stays the same stands first, then what was done, and the present state with its picture last. The engine then reads only the end again.
+            steady=dict(role="user",content=json.dumps(native_projection({k:native_packet.pop(k) for k in ("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures") if k in native_packet}),ensure_ascii=False))
+            history=req.get("_native_tool_history",[]);history=history[max(0,(len(history)-8)//8*8):]
         messages[1]=dict(role="user",content=json.dumps(native_projection(native_packet),ensure_ascii=False))
         if visual:
             messages[1]=dict(role="user",content=[dict(type="text",text=messages[1]["content"])]+
@@ -3473,7 +3492,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
                 dict(id=c["id"],type="function",function=dict(name=c["wire"],
                     arguments=json.dumps(c["arguments"],ensure_ascii=False))) for c in exchange]))
             messages.extend(dict(role="tool",tool_call_id=c["id"],
-                content=json.dumps(native_projection(json.loads(c["result"])),ensure_ascii=False)) for c in exchange)
+                content=json.dumps(native_projection(looked_again(json.loads(c["result"]),packet)),ensure_ascii=False)) for c in exchange)
+        if steady:messages[1:]=[steady,*messages[2:],messages[1]]
         system=messages[0]["content"]
         system=system.replace('Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. ',
             'For a tool action call the provided function with arguments matching its schema. Do not add planning metadata. ')
@@ -5088,6 +5108,9 @@ def run_tools(req,choice):
             # The next page and the next picture need the same button many times. It was asked for deliberately, and every press so far changed the window.
             req["_pressed_again"][repeat_fingerprint]+=1
             repeated=False
+        if repeated and name in ("yak.surface_observe","yak.target_window_observe") and time.monotonic()-req.get("_read_at",{}).get(fingerprint,0)>20 and req.get("_reads_renewed",0)<8:
+            # An older look runs out, and an action that names it is refused. A new one costs a moment, a refused action costs a whole step.
+            req["_reads_renewed"]=req.get("_reads_renewed",0)+1;repeated=False
         if repeated:
             cached=(next((o for o in reversed(observations) if o["id"]==
                 inventory_coverage["rows"].get(requested_offset,{}).get("observation",inventory_coverage["last_observation"])),None) if inventory_repeat else
@@ -6044,6 +6067,7 @@ def run_tools(req,choice):
             if observational:
                 read_history.add(fingerprint)
                 read_cache[fingerprint]=obs
+                req.setdefault("_read_at",{})[fingerprint]=time.monotonic()
             elif not repeatable:
                 read_history.clear()
                 read_cache.clear()

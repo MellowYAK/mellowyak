@@ -8130,7 +8130,7 @@ def click_through_above(first,element,point):
     from pywinauto.uia_defines import IUIA
     walker=IUIA().iuia.ControlViewWalker
     def root(e):
-        for _ in range(12):
+        for _ in range(64): # A field of a web page lies far below its window.
             if not e:return 0
             if e.CurrentNativeWindowHandle:return win32gui.GetAncestor(e.CurrentNativeWindowHandle,2)
             e=walker.GetParentElement(e)
@@ -8142,13 +8142,23 @@ def click_through_above(first,element,point):
         return bool(own) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==own
     except Exception:return False
 
+def hide_own_ring(item):
+    """The ring that Yak draws around its pointer lets clicks pass, but accessibility names it as the thing at this place. It is taken away before the question is asked again."""
+    import win32gui,win32process
+    handle=item.element_info.handle
+    if not handle or win32process.GetWindowThreadProcessId(handle)[1]!=os.getppid():return False
+    if win32gui.GetWindowLong(handle,-20)&0x80800A0&0xffffffff!=0x80800A0:return False
+    win32gui.ShowWindow(handle,0);diagnostic("own_ring_hidden");return True
+
 def item_at(point):
     """The control at a place on the screen. A window that is just appearing or leaving there can make Windows refuse the question for a moment."""
     from pywinauto import Desktop
     from comtypes import COMError
     until=time.monotonic()+.5
     while True:
-        try:return Desktop(backend="uia").from_point(*point)
+        try:
+            found=Desktop(backend="uia").from_point(*point)
+            return Desktop(backend="uia").from_point(*point) if hide_own_ring(found) else found
         except COMError:
             if time.monotonic()>=until:raise
             check_cancellation();time.sleep(.08)
@@ -8983,7 +8993,7 @@ def set_fields(req,binding,refs,values):
     diagnostic("fields_set",count=len(done),missed=len(missed))
     if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True;req["_typed_text"]=dict(hwnd=binding[0],text=str(plan[0][3]),at=time.time())
     result=dict(dispatched=True,verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0])
-    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. Go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
+    if not missed:result["note"]="Read back from the program: every field holds the value shown in set. Do not check or set these fields again. If the request names more fields of this window, set all of them now in one call: refs takes their names as the picture shows them. Then go on with what is left of the request, for example a button to press. In quiet mode, a field that needs Enter to take effect, such as an address or a search, gets it with operation invoke on the ref of that field."+fields_left(req,binding,refs)
     if req.get("_typed_document") is True and not missed:result["note"]="The text is proven in the window only. When the request is about a file or a document, it is not in the file before it is saved: save it now, in this same window, with the program's own save command and look that it was saved, before anything else. A message or a form needs no saving."
     if typed:result.update(typed_text_in=typed,typed_note="This box takes free text. If it takes effect only with Enter, such as an address or a search, send Enter now: "+
                            ("operation invoke on the same ref." if quiet_mode(req) else "surface_input keys enter while the box has the focus."))

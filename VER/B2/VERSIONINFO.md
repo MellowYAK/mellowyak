@@ -2865,4 +2865,12 @@ After an action that changed nothing on the screen, the model still gets the cur
 A menu that is open already is not pressed a second time, which closed it. The entry inside it is pressed at once.
 In the studio, models can be found and downloaded from Hugging Face into a folder that you choose. A stopped download goes on where it was, and each file is checked at the end.
 A small guessing model beside the main file is recognised for more kinds of models.
+Physical verification on alpha.452: see the results under Alpha.453.
+
+## Alpha.453 Yak's own ring no longer blocks clicks; shorter steps for local models
+
+The ring around Yak's pointer no longer stands in the way of a click. Before, Yak took it for a window that covered the button and gave up, most of all on web pages.
+When an action was refused and Yak has looked again already, the model is told so and acts at once. An older look is renewed when the model asks for it.
+A local model gets what stays the same first and the present picture last, without technical facts it does not need. It has less to read in each step.
+After one field was filled in, the model is told to set the remaining fields together.
 Physical verification pending.
