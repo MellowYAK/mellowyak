@@ -3951,4 +3951,9 @@ Physical verification on alpha.458: see the results under Alpha.459.
 ## Alpha.459 A separate look at what a click hit
 
 When a clicked item vanishes, Yak looks separately at the picture from before the click and tells the local model what it hit and whether the request is done.
+Physical verification on alpha.459: see the results under Alpha.460.
+
+## Alpha.460 Picture claims are looked at once more
+
+When a local model says that a picture shows the finished result, Yak looks at that picture once more by itself. Being nearly there no longer counts as done.
 Physical verification pending.
