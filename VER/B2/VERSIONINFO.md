@@ -2938,4 +2938,11 @@ Physical verification on alpha.463: see the results under Alpha.464.
 ## Alpha.464 The search waits for freed memory
 
 Yak no longer throws settings out of the search while the memory of the model before is still being freed. It waits for that memory first.
+Physical verification on alpha.464: see the results under Alpha.465.
+
+## Alpha.465 Every model starts with free memory
+
+Before every model the Studio waits until the one before has really left the memory of the computer and of the cards.
+A setting that fills a card only during the work is now recognised and remembered, so no search tries it again. A lack of memory and another failure are told apart.
+The search also moves single groups of experts between a card and the processor.
 Physical verification pending.

@@ -49,6 +49,7 @@ def neighbours(about,layout,cards,cpu):
             for room in (1000,2000,4000):
                 if room!=layout.get("cache"):put("cache",cache=room)
             if layout.get("cache"):put("cache",cache="")
+        for n in (1,-1) if layout.get("experts_out") else ():put("more_layers",experts_out=max(0,layout["experts_out"]+n))
         if layout.get("experts_out"):put("more_layers",experts_out=max(0,layout["experts_out"]-few));put("more_layers",experts_out=min(about["layers"],layout["experts_out"]+few))
     put("pack",pack="" if layout.get("pack") else "q8_0")
     put("flash",flash="off" if layout.get("flash")!="off" else "on")

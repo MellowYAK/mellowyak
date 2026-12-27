@@ -58,6 +58,24 @@ def program(kind=""):
 def cards_free(kind=""):
     found=program("llama" if kind=="llama" else "") # Only llama.cpp can list the cards.
     return listed(found[0],found[1]) if found and found[2] else []
+_most={}
+def settled(limit=45,stop=lambda:False):
+    """Waits until the memory of the computer and of the cards is really free again after a model has ended. Without this the next model finds the room of the one before still taken. True when everything came back."""
+    import psutil
+    until=time.monotonic()+limit;last=None
+    while True:
+        cards={c["id"]:c["free"] for c in cards_free("llama") or cards_free()};ram=psutil.virtual_memory().available/2**20
+        for k,v in cards.items():_most[k]=max(_most.get(k,0),v)
+        # Steady alone is not enough: a card also has to be about as empty as it was at its best.
+        still=last is not None and ram-last[0]<200 and all(v-last[1].get(k,0)<100 for k,v in cards.items());empty=all(v>=_most[k]-500 for k,v in cards.items())
+        if still and empty:return True
+        if stop() or time.monotonic()>until:return False
+        last=(ram,cards);time.sleep(.5)
+def ran_out(server):
+    """Whether the engine itself says that the memory was too small. Everything else is another kind of failure."""
+    try:text=server.log.read_text(encoding="utf-8",errors="replace")
+    except (OSError,AttributeError):return False
+    return bool(re.search(r"out of memory|OutOf\w*Memory|(failed|unable) to allocate|insufficient memory",text,re.I))
 def same_cards(kept):
     """Whether something was measured with the cards of now. The memory that a card reports can change a little, for example when its error checking is switched, so more of it is fine and a tenth less too."""
     read_as=lambda text:[x.rsplit(":",1) for x in str(text or "").split("|") if ":" in x];old,now=read_as(kept),read_as(fingerprint())
@@ -354,7 +372,10 @@ class Server:
         if self.process.poll() is None:
             self.process.terminate()
             try:self.process.wait(10)
-            except subprocess.TimeoutExpired:self.process.kill()
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                try:self.process.wait(20)
+                except subprocess.TimeoutExpired:pass
 
 # ---- what is stored ----
 def profiles(model):return read(PROFILES).get(model) or dict(chosen="",profiles={})
@@ -450,6 +471,7 @@ def release():
     import psutil
     until=time.monotonic()+15
     while now.get("holder") and psutil.pid_exists(now["holder"]) and time.monotonic()<until:time.sleep(.1)
+    if now.get("port"):settled(15) # The next model starts only when the one before has left the memory.
 def lives(owner):
     """owner is the running Yak as [process, start]. A number that Windows gave to another program later does not count."""
     import psutil

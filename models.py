@@ -257,13 +257,13 @@ def understands(talk):
 
 def lay(about,layout,best=None,short=False,note="",source="",deep=False):
     """Starts the model with this layout, measures, and frees the cards again."""
-    server=None;ready=fitted(about,layout)
+    server=None;engine.settled(45,stopping.is_set);ready=fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
     try:
         server=engine.start(about,ready,240,stopping.is_set,record=True)
         if not server.ready:
             if stopping.is_set():return None
-            bad=dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
+            bad=dict(ok=False,why="no_room" if engine.ran_out(server) else "failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
             if not short:engine.remember(about["model"],layout,bad,note,source)
             return bad
         out=workload(server,bool(about["eyes"]) and not short,best,short)
@@ -272,7 +272,11 @@ def lay(about,layout,best=None,short=False,note="",source="",deep=False):
             if deep:out["quality"]=understands(server)
             if not short:engine.remember(about["model"],layout,out,note,source)
         return out
-    except (OSError,ValueError,KeyError,RuntimeError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
+    except (OSError,ValueError,KeyError,RuntimeError):
+        # A card that fills up only during the work ends the engine. That way is remembered, so that no search tries it again.
+        full=bool(server) and engine.ran_out(server);bad=dict(ok=False,why="no_room" if full else "failed",right=0,step=9999,reading=0,writing=0,look=0,places=server.places() if server else {})
+        if full and not short:engine.remember(about["model"],layout,bad,note,source)
+        return bad
     finally:
         if server:server.close()
 def layouts(about,cards,context,kind=""):
