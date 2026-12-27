@@ -3,12 +3,14 @@
 
 exam.py [--areas a,b] [--only task,task] [--language 0|1] [--requests file.json] [--limit seconds] [--no-score]
 One JSON line for each task on stdout. "stop" on stdin ends the examination. The pointer is only moved by Yak itself."""
-import argparse,ctypes,datetime,glob,json,os,re,subprocess,sys,threading,time
+import argparse,ctypes,datetime,glob,json,os,random,re,subprocess,sys,threading,time
 from pathlib import Path
 SUITE="5"
 HERE=Path(__file__).resolve().parent
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak";LOGS=HOME/"Logs"
 TEXT={}
+# The helpers sit beside this file in the installed program, and this Python does not add a script's own folder by itself.
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 stopping=threading.Event()
 
 def load_texts():
@@ -544,6 +546,129 @@ def run(yak,task,limit,texts,earlier):
 def local_model():
     try:return (HOME/"preferences.txt").read_text(encoding="utf-8-sig").splitlines()[10].strip()=="0"
     except (OSError,IndexError):return False
+REAL_ROLES=("Button","CheckBox","RadioButton","MenuItem","ListItem","TabItem","Hyperlink","Edit","ComboBox","TreeItem")
+# Names no program here has. A model that gives a place for one of these is inventing, and that is worse than saying nothing.
+REAL_ABSENT=("Print preview","Sort by colour","Send to printer","Open the archive","Second margin","Night profile","Export as table","Shrink the picture")
+REAL_PROGRAMS=(("notepad",("notepad.exe",)),("calculator",("calc.exe",)),("files",("explorer.exe",)))
+
+def real_controls(hwnd,rect,limit=400):
+    """What Windows itself says is in this window, kept to what the picture really shows.
+    The flag for being off the screen says nothing about one window covering another, so Windows is asked who answers at the place."""
+    import win32gui
+    from pywinauto import Desktop
+    import runtime_yak as rt
+    out=[];seen=set()
+    for item in Desktop(backend="uia").window(handle=hwnd).wrapper_object().descendants()[:limit]:
+        try:
+            info=item.element_info;element=info.element
+            role=info.control_type;name=(element.CurrentName or "").strip()
+            if role not in REAL_ROLES or not 2<=len(name)<=40 or (role,name) in seen:continue
+            if element.CurrentIsOffscreen or not element.CurrentIsEnabled or element.CurrentIsPassword:continue
+            r=item.rectangle();box=(r.left,r.top,r.right,r.bottom)
+            if not (box[0]>=rect[0] and box[1]>=rect[1] and box[2]<=rect[2] and box[3]<=rect[3]):continue
+            if not (4<=box[2]-box[0]<=600 and 4<=box[3]-box[1]<=200):continue
+            spot=((box[0]+box[2])//2,(box[1]+box[3])//2)
+            if win32gui.GetAncestor(win32gui.WindowFromPoint(spot),2)!=hwnd:continue
+            if not rt.point_hits_control(element,spot):continue
+            seen.add((role,name));out.append(dict(role=role,name=name,box=list(box)))
+        except Exception:continue
+    return out
+
+def real_picture(hwnd):
+    """The very bounds and shrinking Yak uses, so the measurement is of what Yak really sends."""
+    import runtime_yak as rt
+    from PIL import ImageGrab
+    window_rect,visible=rt.window_capture_bounds(hwnd)
+    try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
+    except Exception:frame=None
+    rect=next((r for r in (window_rect,visible) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
+    if rect is None:
+        rect=visible;frame=ImageGrab.grab(bbox=tuple(rect),all_screens=True).convert("RGB")
+    return rect,rt.fit_picture(frame.copy(),{})
+
+def real_ask(server,picture,what):
+    """One question about one thing, with the picture. The answer is a place from 0 to 1000, or none."""
+    import base64,io,re
+    buf=io.BytesIO();picture.save(buf,"JPEG",quality=78)
+    data=base64.b64encode(buf.getvalue()).decode("ascii")
+    text=("Where is the middle of %s? Answer only with [x, y], both from 0 to 1000 of the picture. "
+          "If it is not in this picture at all, answer only: none."%what)
+    reply=server.chat([dict(role="user",content=[dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+data}),dict(type="text",text=text)])],
+                      60,90,chat_template_kwargs=dict(enable_thinking=False))
+    said=(reply["choices"][0]["message"]["content"] or "").strip()
+    if "none" in said.lower() and not any(c.isdigit() for c in said):return None,said
+    found=[int(v) for v in re.findall(r"\d{1,4}",said)][:2]
+    return (found if len(found)==2 else None),said
+
+def real_check(per_app=25):
+    """The question the practice screens cannot answer: how often is the model right about a real Windows program?
+    Windows gives the truth, so nobody has to mark it by hand, and nothing on the person's own screen is touched: only windows this check opened are closed again."""
+    import statistics,subprocess,engine,runtime_yak as rt,win32gui
+    model=chosen_model();about=engine.facts(model)
+    server=engine.start(about,(engine.chosen(model) or {}).get("layout"),200)
+    rows=[];opened=[];apps=[]
+    known=set();win32gui.EnumWindows(lambda h,_:known.add(h) or True,None)
+    try:
+        for label,command in REAL_PROGRAMS:
+            if stopping.is_set():break
+            try:subprocess.Popen(list(command)+([os.environ["TEMP"]] if label=="files" else []),creationflags=0x08000000)
+            except Exception:apps.append(dict(app=label,started=False));continue
+            time.sleep(4.5)
+            hwnd=win32gui.GetForegroundWindow()
+            if hwnd in known or not win32gui.GetWindowText(hwnd):
+                hwnd=0
+                def pick(h,_):
+                    nonlocal hwnd
+                    if h not in known and win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h):hwnd=h
+                    return True
+                win32gui.EnumWindows(pick,None)
+            if not hwnd:apps.append(dict(app=label,started=False));continue
+            opened.append(hwnd);known.add(hwnd)
+            try:
+                try:win32gui.SetForegroundWindow(hwnd)
+                except Exception:pass
+                time.sleep(.9)
+                rect,picture=real_picture(hwnd)
+                found=real_controls(hwnd,rect)
+            except Exception:apps.append(dict(app=label,started=False));continue
+            here=[]
+            for row in random.Random(7).sample(found,min(per_app,len(found))):
+                if stopping.is_set():break
+                began=time.monotonic()
+                got,said=real_ask(server,picture,'the %s named "%s"'%(row["role"].lower(),row["name"]))
+                seconds=round(time.monotonic()-began,2)
+                if got is None:
+                    here.append(dict(kind="present",name=row["name"],hit=False,seconds=seconds));continue
+                px=min(picture.size[0]-1,max(0,int(got[0]*picture.size[0]/1000)))
+                py=min(picture.size[1]-1,max(0,int(got[1]*picture.size[1]/1000)))
+                x,y=rt.image_point(rect,list(picture.size),px,py)
+                l,t,r,b=row["box"]
+                here.append(dict(kind="present",name=row["name"],role=row["role"],seconds=seconds,
+                                 hit=bool(l<=x<r and t<=y<b),area=(r-l)*(b-t),
+                                 off=round(((x-(l+r)/2)**2+(y-(t+b)/2)**2)**.5,1)))
+            for name in random.Random(11).sample(list(REAL_ABSENT),min(5,len(REAL_ABSENT))):
+                if stopping.is_set():break
+                began=time.monotonic();got,said=real_ask(server,picture,'the button named "%s"'%name)
+                here.append(dict(kind="absent",name=name,hit=got is None,seconds=round(time.monotonic()-began,2)))
+            rows+=[dict(r,app=label) for r in here]
+            apps.append(dict(app=label,started=True,title=win32gui.GetWindowText(hwnd)[:60],controls=len(found),
+                             present=sum(1 for r in here if r["kind"]=="present" and r["hit"]),
+                             of=sum(1 for r in here if r["kind"]=="present"),
+                             absent=sum(1 for r in here if r["kind"]=="absent" and r["hit"]),
+                             of_absent=sum(1 for r in here if r["kind"]=="absent")))
+            say(event="real_app",**apps[-1])
+    finally:
+        for hwnd in opened:
+            try:win32gui.PostMessage(hwnd,16,0,0)
+            except Exception:pass
+    present=[r for r in rows if r["kind"]=="present"];absent=[r for r in rows if r["kind"]=="absent"]
+    hit=[r["area"] for r in present if r["hit"] and "area" in r];lost=[r["area"] for r in present if not r["hit"] and "area" in r]
+    return dict(model=model,apps=apps,present=sum(1 for r in present if r["hit"]),of=len(present),
+                absent=sum(1 for r in absent if r["hit"]),of_absent=len(absent),
+                seconds=round(statistics.median([r["seconds"] for r in rows]),2) if rows else 0,
+                hit_area=int(statistics.median(hit)) if hit else 0,lost_area=int(statistics.median(lost)) if lost else 0,
+                stopped=stopping.is_set())
+
 def chosen_model():
     """The model that is set in Yak, whoever provides it."""
     lines=(HOME/"preferences.txt").read_text(encoding="utf-8-sig").splitlines()
@@ -556,9 +681,14 @@ def main():
     for name in ("areas","only","requests"):ap.add_argument("--"+name,default="")
     ap.add_argument("--language",type=int,choices=(0,1),default=0);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--no-score",action="store_true");ap.add_argument("--list",action="store_true");ap.add_argument("--once",action="store_true")
     ap.add_argument("--presses",choices=("test","find"));ap.add_argument("--set",default="")
+    ap.add_argument("--real",action="store_true");ap.add_argument("--per-app",type=int,default=25,dest="per_app")
     a=ap.parse_args();LANGUAGE=a.language;load_texts()
     if a.set:return say(settings=change_settings(a.set))
     if a.list:return say(areas=list(dict.fromkeys(t.area for t in TASKS)),tasks=[t.name for t in TASKS])
+    if a.real:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        threading.Thread(target=lambda:[stopping.set() for line in sys.stdin if line.strip()=="stop"],daemon=True).start()
+        return say(event="real",**real_check(a.per_app))
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     if a.presses:return calibrate(a.presses)
     def listen():

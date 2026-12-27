@@ -2981,3 +2981,11 @@ guide.backup.h6|What is not inside?|Чего внутри нет?
 guide.backup.t6|Keys and passwords of model services, because Windows locks them to your account. Permissions, so that a file can never give Yak a right. Models and engines, because they are very large: keep their folder on another drive or download them again.|Ключей и паролей служб, потому что Windows привязывает их к вашей учётной записи. Разрешений, чтобы файл никогда не давал Yak новых прав. Моделей и движков, потому что они очень большие: держите их папку на другом диске или скачайте снова.
 guide.backup.h7|Something went wrong|Что-то пошло не так
 guide.backup.t7|Before every restore Yak saves what was there in the folder named backups inside its own folder. Restore that file to go back.\nThe file holds your conversations. Do not give it to others.\nOn a computer with other graphics cards run the search for the best model settings again.|Перед каждым восстановлением Yak сохраняет прежние данные в папке backups внутри своей папки. Чтобы вернуться назад, восстановите этот файл.\nВ файле ваши разговоры. Не передавайте его другим.\nНа компьютере с другими видеокартами снова запустите поиск лучших настроек модели.
+btn.real_aim|Check aiming on real programs|Проверить прицел на настоящих программах
+page.aiming_run|Aiming on real programs|Прицел на настоящих программах
+run.real_aim|the aiming check|проверка прицела
+col.program|Program|Программа
+col.found|Found|Найдено
+col.not_there|Said "not there"|Сказал «нет такого»
+say.aiming_done|Found {0} of {1} controls. Of {2} names that are in no window, it rightly said so {3} times.|Найдено {0} из {1} элементов. Из {2} названий, которых нет ни в одном окне, правильно отказался {3} раза.
+say.aiming_help|Windows itself says what each window holds, so nothing has to be marked by hand. Only windows this check opened are closed again.|Windows сам сообщает, что содержит каждое окно, поэтому ничего не нужно отмечать вручную. Закрываются только окна, открытые этой проверкой.

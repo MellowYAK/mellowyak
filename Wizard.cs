@@ -64,7 +64,7 @@ sealed partial class Calibration {
     void SetupPages(){
         Add("model","model",ModelPage);Add("online","model",OnlinePage);Add("compare","model",ComparePage);Add("compare.run","model",CompareRun);Add("compared","model",ComparedPage);
         Add("speed","speed",SpeedPage);Add("speed.run","speed",SpeedRun);Add("speed.results","speed",SpeedResults);Add("engines","speed",EnginesPage);Add("manual.cpu","speed",ManualPage);Add("manual.cards","speed",ManualPage);Add("manual.failed","speed",ManualFailed);
-        Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);
+        Add("skills","skills",SkillsPage);Add("skills.choose","skills",ChooseSkills);Add("skills.run","skills",SkillsRun);Add("skills.results","skills",SkillsResults);Add("aiming.run","skills",AimingRun);
         Add("improve","improve",ImprovePage);Add("improve.run","improve",SkillsRun);Add("improve.results","improve",ChangePage);Add("profile","improve",ProfilePage);Add("profile.delete","improve",ProfileDelete);
         Add("summary","summary",SummaryPage);Add("diagnostics","diagnostics",DiagnosticsPage);Add("diagnostics.results","diagnostics",DiagnosticResults);Add("diagnostics.details","diagnostics",DiagnosticDetails);
     }
@@ -420,7 +420,7 @@ sealed partial class Calibration {
         Top(L("page.skills"),String.Format(L("page.skills_help"),Short(model)));Action<string> choose=delegate(string v){check=v;Draw();};
         Put(Group(new FrameworkElement[]{Choice("check",L("check.short"),L("check.short_help"),"",check=="short",delegate {choose("short");}),Choice("check",L("check.full"),L("check.full_help"),"",check=="full",delegate {choose("full");}),
             Choice("check",L("check.custom"),areas.Count==areaNames.Length?L("check.custom_help"):String.Format(L("check.custom_count"),areas.Count),"",check=="custom",delegate {choose("custom");})}));
-        Put(Buttons(B(L("btn.choose_skills"),delegate {check="custom";Go("skills.choose");}),B(L("btn.test_improve"),delegate {freshTest=true;Go("improve");})));
+        Put(Buttons(B(L("btn.choose_skills"),delegate {check="custom";Go("skills.choose");}),B(L("btn.test_improve"),delegate {freshTest=true;Go("improve");}),B(L("btn.real_aim"),StartAiming)));
         Put(Notice("warn",L("say.give_control"),L("say.give_control_help")+(local?" "+L("wizard.free"):" "+L("wizard.check_cost"))));
         Left(B(L("wizard.back"),delegate {Back(local?"speed":"model");}));if(Tested)Right(B(L("btn.last_results"),delegate {Go("skills.results");}));Right(B(L("btn.skip_test"),delegate {Go("improve");}),B(L("btn.start_test"),StartTest,"Primary"));
     }
@@ -434,6 +434,26 @@ sealed partial class Calibration {
         if(check=="custom" && areas.Count==0){Say(L("exam.choose"));return;}
         bool cut=false;Action<Data> seen=delegate(Data r){ReadMap(r);if(Value(r,"event")=="end")cut=Yes(r,"stopped");};Action ended=delegate {Turn(Tested?"skills.results":"skills");if(cut)note=L("say.partly");Ask("studio.py","--map",false,ReadMap,delegate {});Refresh();};var one=new Job {Kind="skills",Page="skills.run",Title=L("run.skills")};
         if(check=="custom")Run(one,"exam.py","--areas \""+String.Join(",",areaNames.Where(areas.Contains))+"\"",seen,ended);else Run(one,"studio.py","--examine"+(check=="short"?" --quick":""),seen,ended);
+    }
+    // How often the model is right about a real Windows program, which the practice screens cannot say. Windows gives the truth itself.
+    List<Data> aimingRows=new List<Data>();Data aimingEnd;
+    void StartAiming(){
+        var fresh=new List<Data>();Data[] ending={null};
+        if(Run(new Job {Kind="aiming",Page="aiming.run",Title=L("run.real_aim")},"exam.py","--real",
+            delegate(Data r){if(Value(r,"event")=="real_app")fresh.Add(r);if(Value(r,"event")=="real")ending[0]=r;},
+            delegate {aimingRows=fresh;aimingEnd=ending[0];Turn("aiming.run");})){aimingRows=fresh;aimingEnd=null;}
+    }
+    void AimingRun(){
+        Top(L("page.aiming_run"),L("say.hands_off"));
+        var rows=aimingRows.Where(r=>Value(r,"event")=="real_app").ToList();
+        if(job!=null)RunningCard(job.Detail==""?L("wizard.starting"):job.Detail,"");
+        if(rows.Count>0)Put(Boxed(Sheet(new[]{L("col.program"),L("col.found"),L("col.not_there")},new[]{1.4,1.0,1.2},
+            rows.Select(r=>new Line {Cells=new[]{Value(r,"title")==""?Value(r,"app"):Value(r,"title"),
+                Value(r,"of")=="0"?"-":Value(r,"present")+" / "+Value(r,"of"),
+                Value(r,"of_absent")=="0"?"-":Value(r,"absent")+" / "+Value(r,"of_absent")}}))));
+        if(aimingEnd!=null)Put(Notice(Number(aimingEnd,"of")>0 && Number(aimingEnd,"present")*2>=Number(aimingEnd,"of")?"good":"warn",
+            String.Format(L("say.aiming_done"),Value(aimingEnd,"present"),Value(aimingEnd,"of"),Value(aimingEnd,"of_absent"),Value(aimingEnd,"absent")),L("say.aiming_help")));
+        if(job==null){Left(B(L("wizard.back"),delegate {Turn("skills");}));Right(B(L("btn.run_test"),StartAiming,"Primary"));}
     }
     static string TaskResult(Data r){
         if(Yes(r,"passed"))return L("say.passed");var why=Value(r,"verdict")==""?Value(r,"cause").Split(' ')[0]:Value(r,"verdict");return L("say.failed")+(why==""?"":" · "+L("cause."+why))+(Value(r,"fact")==""?"":" · "+L("fact."+Value(r,"fact")));
