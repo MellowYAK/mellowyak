@@ -2298,6 +2298,7 @@ say.clear_none|This needs the llama.cpp engine and a stored speed profile. Searc
 clear.usual|Usual sharpness|Обычная чёткость
 clear.at_least|At least {0} picture parts|Не меньше {0} частей снимка
 clear.found|Read {0}, hit {1} on the grid and {2} in pixels, {3} s for one picture|Прочитано {0}, попаданий {1} по сетке и {2} в пикселях, {3} с на снимок
+clear.slow|Too slow for daily work.|Слишком медленно для повседневной работы.
 proof.key_see_min|Least sharpness of pictures|Наименьшая чёткость снимков
 proof.key_see_max|Most sharpness of pictures|Наибольшая чёткость снимков
 layout.see_min|sharper pictures|более чёткие снимки

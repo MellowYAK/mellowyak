@@ -231,7 +231,28 @@ def fitted(about,layout):
     rest=about["mb"]*share;free=psutil.virtual_memory().available/2**20
     if rest*1.05+2500>free:return None
     return dict(layout,plain=True) if rest*1.9+3500>free else layout
-def lay(about,layout,best=None,short=False,note="",source=""):
+def understands(talk):
+    """How many of ten small tasks from the daily work are answered right: finding a place in a long list, choosing a control, following an order. Speed alone would say nothing about this."""
+    import random
+    dice=random.Random(23);rows=[f"Row {n}: {dice.choice(('button','field','menu','link'))} {dice.choice(('Open','Save','Send','Find','Close','Print'))} {dice.randrange(100,999)}, ref c{dice.randrange(1000,9999)}" for n in range(1,161)];ref=lambda n:rows[n-1].rsplit(" ",1)[1]
+    asked=[(f"What is the ref of row {n}?",ref(n)) for n in (9,77,151)]+[
+        ("Controls: ref a1 button Cancel; ref a2 button Save; ref a3 button Save as; ref a4 field File name. The person says: save this under another name. Which ref is pressed?","a3"),
+        ("Controls: ref b1 checkbox Sound, checked; ref b2 checkbox Light, not checked; ref b3 button Apply, disabled. The person wants Sound off. Which ref is pressed first?","b1"),
+        ("A window shows: The file could not be saved, the disk is full. Was the file saved? Answer yes or no.","no"),
+        ("The person says: open the second file from the end. Files: plan.txt, notes.txt, photo.png, letter.docx, music.mp3. Which file is it?","letter.docx"),
+        ("Steps done: opened Notepad, typed the text. Asked for: open Notepad, type the text, save the file as a.txt. What is missing? Answer with one word: open, type, save or nothing.","save"),
+        ("Prices: tea 4.50, coffee 6.20, juice 5.80, water 3.90. Which one is the second cheapest?","tea"),
+        ("The person says: do not send the letter, only close it. Which one is pressed: Send, Close, Print?","close")]
+    right=0
+    for n,(question,answer) in enumerate(asked):
+        if stopping.is_set():break
+        head="\n".join(rows)+"\n" if n<3 else ""
+        try:got=say_json(talk.chat([dict(role="user",content=head+question+" Answer only with JSON that has one field named result.")],60,120,response_format=dict(type="json_object"))["choices"][0]["message"]["content"]).get("result","")
+        except (OSError,ValueError,KeyError):got=""
+        right+=str(got).strip().strip(".").lower()==answer
+    return right
+
+def lay(about,layout,best=None,short=False,note="",source="",deep=False):
     """Starts the model with this layout, measures, and frees the cards again."""
     server=None;ready=fitted(about,layout)
     if ready is None:return dict(ok=False,why="no_room",right=0,step=9999,reading=0,writing=0,look=0,places={})
@@ -245,6 +266,7 @@ def lay(about,layout,best=None,short=False,note="",source=""):
         out=workload(server,bool(about["eyes"]) and not short,best,short)
         if out is not None:
             out.update(places=server.places(),load=server.seconds,ignored=ignored(server))
+            if deep:out["quality"]=understands(server)
             if not short:engine.remember(about["model"],layout,out,note,source)
         return out
     except (OSError,ValueError,KeyError,RuntimeError):return dict(ok=False,why="failed",right=0,step=9999,reading=0,writing=0,look=0,places={})
@@ -419,10 +441,11 @@ def fastest(model,minutes,most=10,web=False):
     again=None;saved=False;kept={};way=""
     if best and not stopping.is_set():
         say(event="speed_confirm")
-        # Among many tries the luckiest looks best, so the two best ones have to show it a second time.
+        # Among many tries the luckiest looks best, so the two best ones have to show it a second time. Now they also have to show that they understand: speed without right answers is worth nothing.
         for row in [best]+sorted((r for r in tried if r["ok"] and r["right"]>=best["right"] and r is not best),key=lambda r:r["step"])[:1]:
-            second=lay(about,row["layout"])
-            if second and second["ok"] and (again is None or quicker(second,again,.97)):again=dict(second,source=row["source"]);kept=row["layout"]
+            second=lay(about,row["layout"],deep=True)
+            if second and second["ok"]:say(event="speed_quality",value=row["layout"],quality=second["quality"],tests=10,step=second["step"])
+            if second and second["ok"] and (again is None or second["quality"]>=again["quality"]+2 or second["quality"]>=again["quality"]-1 and quicker(second,again,.97)):again=dict(second,source=row["source"]);kept=row["layout"]
         saved=bool(again and again["right"]>=first["right"] and (not first["ok"] or again["step"]<(usual or first)["step"]*.95))
         if not saved and before and again and tuner.mark(kept)==tuner.mark(before["layout"]):
             # The way in use stays, but what is shown about it is what was measured now.
@@ -570,13 +593,21 @@ def clear(model):
         if stopping.is_set():break
         row["seconds"]=round(statistics.median(times or [0]),1);row["right"]=row["sight"]+max(row["grid"],row["pixels"]);rows.append(row);say(event="clear_result",**row)
         keep_=engine.read(SEEN);keep_[model]=dict(keep_.get(model) or {},sharp=rows+[r for r in known if r not in rows]);engine.write(SEEN,keep_)
-    good=[r for r in rows if r["ok"]];mine=next((r for r in good if r["way"]==now),None);best=max(good,key=lambda r:(r["right"],r is mine,-r["seconds"]),default=None);changed=False;scale=""
+    good=[r for r in rows if r["ok"]];mine=next((r for r in good if r["way"]==now),None);changed=False;scale=""
+    # Neither speed without quality nor quality without speed: a way that makes a whole step much longer is left out. Only when every quick one sees badly, a slower one may win.
+    usual=next((r for r in good if not r["way"]),None);step=(one.get("result") or {}).get("step") or 0
+    longer=lambda r:1 if not usual or not step else max(.1,step-usual["seconds"]+r["seconds"])/step
+    for limit in (1.3,2,99):
+        fit=[r for r in good if longer(r)<=limit]
+        if any(r["right"]>=.6*(r["tests"]-len(aims())//2) for r in fit) or limit==99:break
+    for r in rows:r["longer"]=round(longer(r),2);r["slow"]=bool(r["ok"] and r not in fit)
+    good=fit;best=max(good,key=lambda r:(r["right"],r is mine,-r["seconds"]),default=None)
     # Seeing right comes first. One answer more can be chance, so only then a way that is clearly quicker is taken instead.
     if best:best=min((r for r in good if r["right"]>=best["right"]-1 and r["seconds"]<best["seconds"]*.7),key=lambda r:(-r["right"],r["seconds"]),default=best)
     if best and not stopping.is_set():
         hits=max(best["grid"],best["pixels"]);asked=len(aims())//2;missed=[n for n,_ in best["wrong"]];whole=best["tests"]-asked
         small=[int(n[5:]) for n in ("read_28","read_18","read_13","read_10") if n not in missed];keep_=engine.read(SEEN)
-        keep_[model]=dict(keep_.get(model) or {},model=model,score=round(100*best["right"]/whole),passed=best["right"],tests=whole,smallest=min(small,default=0),points=2 if hits>=asked*.85 else 1 if hits>=asked*.3 else 0,seconds=best["seconds"],time=time.strftime("%Y-%m-%d %H:%M"));engine.write(SEEN,keep_)
+        keep_[model]=dict(keep_.get(model) or {},sharp=rows,model=model,score=round(100*best["right"]/whole),passed=best["right"],tests=whole,smallest=min(small,default=0),points=2 if hits>=asked*.85 else 1 if hits>=asked*.3 else 0,seconds=best["seconds"],time=time.strftime("%Y-%m-%d %H:%M"));engine.write(SEEN,keep_)
         if best["way"]!=now:engine.store(model,engine.profiles(model)["chosen"],dict(base,**best["way"]),one.get("result") or {});engine.release();changed=True
         if abs(best["grid"]-best["pixels"])>=2:
             # Which scale the model really means. A profile that the person switched off stays as it is.

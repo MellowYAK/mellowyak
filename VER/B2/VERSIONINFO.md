@@ -2927,4 +2927,10 @@ Physical verification on alpha.461: see the results under Alpha.462.
 The Studio now tunes how well a model sees, not only how fast it is. After the search for the best speed, and with its own button in the diagnostics, it shows the model pictures with known answers in several sharpness settings and keeps the one that sees best.
 The same check finds out whether the model names places in pixels or on a grid of 0 to 999, and sets this in its profile.
 The search for the best speed also tries the part of a model that sees pictures beside the large model or with the processor, and the small model that guesses ahead on every card.
+Physical verification on alpha.462: see the results under Alpha.463.
+
+## Alpha.463 Speed and quality together decide the winner
+
+A winner of the search now needs speed and quality. The two quickest settings also answer ten small tasks from daily work, and the one that understands clearly better wins.
+When the Studio adjusts how a model sees, settings that make a step much longer are left out, unless every quick one sees badly.
 Physical verification pending.
