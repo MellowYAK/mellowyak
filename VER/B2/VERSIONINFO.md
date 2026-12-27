@@ -3046,3 +3046,9 @@ A remembered way already corrected itself: after two failures it left use and it
 The six clicking tasks on alpha.476 gave 4 of 6: `form` and `maze` failed. The log shows no aim event at all, so the new guard never ran and cannot be their cause. `maze` has taken 9, 25, 30 and 43 steps across four runs of practically the same code, which is what its variation looks like.
 That silence is itself a finding: the model never gave `aim` of its own accord. A press that is given as a place and carries no aim is therefore refused now, and the model is told to send the same call again with the name of what it is pressing. Without it nothing can be checked against what really answers at that place.
 Physical verification pending.
+
+### Alpha.478 The aim is used, and a foreign object leaves the store of places
+Files: `runtime_yak.py`.
+The requirement works and the model takes it at once: on alpha.477 a press given as a place without an aim was refused and the very next call carried `"aim":"game area"`, and again `"aim":"the 3D model"`. The six clicking tasks stayed at 4 of 6, so the requirement broke nothing; `form` failed twice in a row and `maze` once more, neither of them through an aim.
+But one call of `yak.surface_input` ended in an AttributeError after 110 s and blocked its task. The private log keeps metadata only, so the attribute itself is not named there. The one thing alpha.473 had put into a store that holds plain values, the store of prepared places, was a live accessibility object. It is taken out again: the aim check already holds that control, and the proof layer now watches that very one, so nothing is read twice and nothing foreign is kept.
+Physical verification pending: the three tasks again.

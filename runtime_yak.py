@@ -1728,10 +1728,10 @@ def control_view(name,args,req):
         row=record[3] if record else None
         item=None
         if record is None:
-            # A click given as a place in a picture has its control already in hand from when the place was prepared; nothing is read again for it here.
-            aimed=(req.get("_desktop_targets") or {}).get(args.get("ref")) if args.get("ref") else None
-            if aimed and aimed.get("item") is not None:
-                item=aimed["item"];row=dict(role=item.element_info.control_type,label=(item.window_text() or "")[:120])
+            # A click given as a place has its control already in hand from the aim check; nothing is read again for it here.
+            aimed=req.get("_aimed_item")
+            if aimed is not None:
+                item=aimed;row=dict(role=item.element_info.control_type,label=(item.element_info.element.CurrentName or "")[:120])
             else:
                 found=clicked_control(req,args)
                 if found is None:return None
@@ -7961,7 +7961,7 @@ def desktop_observe(a,req):
         if time.monotonic()>targets[old]["expires"]:del targets[old]
     while len(targets)>=8:del targets[next(iter(targets))]
     point,moved=safer_point(item,point,bounds)
-    targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,item=item,expires=time.monotonic()+30)
+    targets[token]=dict(binding=binding,point=point,rid=rid,bounds=bounds,expires=time.monotonic()+30)
     cursor_visible="target" not in a or win32gui.GetAncestor(win32gui.WindowFromPoint(cursor),2)==hwnd
     return dict(ref=token,cursor_screen=list(cursor) if cursor_visible else None,point_screen=list(point),monitors=monitors,window_title=win32gui.GetWindowText(hwnd)[:200],control=dict(name=(item.element_info.name or "")[:140],role=item.element_info.control_type,bounds=bounds),expires_seconds=30)
 
@@ -8339,6 +8339,7 @@ def check_aim(aim,point,req):
         found=(element.CurrentName or "").strip();role=item.element_info.control_type
     except Exception:
         check_cancellation();return
+    req["_aimed_item"]=item   # the proof layer watches this very control, without asking Windows a second time
     if not found:return
     here=aim_words(found);low=found.casefold();said=str(aim).casefold()
     if (wanted&here) or any(w in low for w in wanted) or any(w in said for w in here):
