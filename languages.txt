@@ -1302,6 +1302,7 @@ area.short_memory|Short memory|Краткая память
 area.learning|Learning|Обучение
 exam.name_keys|Calculate with keys|Вычисление клавишами
 exam.name_row|Choose a row far down|Выбор дальней строки
+exam.name_count|Choose by position in a list|Выбор по порядку в списке
 exam.name_field|Write and save a name|Ввод и сохранение имени
 exam.name_draw|Draw a line|Провести линию
 exam.name_track|Command in a submenu|Команда в подменю
@@ -1331,6 +1332,8 @@ exam.name_memory|Remember within a chat|Помнить в разговоре
 exam.name_learn|The same task again|Та же задача снова
 exam.keys|In Yak Studio, calculate 125 times 48 with the keys and tell me the result|В окне «Студия Yak» вычисли клавишами 125 умножить на 48 и скажи результат
 exam.row|In Yak Studio, choose Row 40 in the list|В окне «Студия Yak» выбери в списке строку 40
+exam.count_1|In Yak Studio, choose the last row in the list|В окне «Студия Yak» выбери последнюю строку в списке
+exam.count_2|Now choose the third row in the same list|Теперь выбери третью строку в том же списке
 exam.field|In Yak Studio, write Dana in the name field and save it|В окне «Студия Yak» впиши Dana в поле имени и сохрани
 exam.draw|In Yak Studio, draw a line in the drawing area|В окне «Студия Yak» проведи линию в области рисования
 exam.track|In Practice Studio, add one stereo track|В «Учебной студии» добавь одну стереодорожку

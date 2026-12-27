@@ -600,7 +600,7 @@ def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None
     operation=args.get("operation")
     input_operations=("text","keys","click","double","double_primary","right","middle","primary",
                       "secondary","hover","move","drag","minimize","maximize","restore","show")
-    control_operations=("invoke","fill","replace","append","select","close","toggle","expand","collapse","up","down","set")
+    control_operations=("invoke","fill","replace","append","select","close","toggle","expand","collapse","up","down","to_start","to_end","set")
     operation_present="operation" in args
     operation_category=("input" if operation in input_operations else
                         "control" if operation in control_operations else "unknown")
@@ -1559,7 +1559,7 @@ def program_in_use(req):
 
 def folder_view(name,args,req):
     """What the folder in a file window holds right before an action there, so that its result can be read from the disk instead of being guessed from the picture."""
-    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("move","move_relative","hover","scroll","scroll_horizontal","up","down"):return None
+    if name not in ("yak.surface_input","yak.control_action") or args.get("operation") in ("move","move_relative","hover","scroll","scroll_horizontal","up","down","to_start","to_end"):return None
     try:
         record=(req.get("_observed_windows") or {}).get(args.get("target"))
         folder=shown_folder(record["binding"][0]) if record and record.get("binding") else None
@@ -1673,7 +1673,7 @@ def note_interface(req,hwnd,pid,rows):
         via=" ".join(str(parent.get("label") or "").split("\t")[0].split())[:40] if role=="MenuItem" and parent.get("role") in ("Menu","MenuItem") else ""
         via=via or opener
         shortcut=str(row.get("label")).partition("\t")[2].strip()
-        seen["items"][label]=[role,via if via!=label else "","dialog" if dialog else "",shortcut if len(shortcut)<24 else ""]
+        seen["items"][label]=[role,via if via!=label else "","dialog" if dialog else "",shortcut if len(shortcut)<24 else "",lasting_id(row.get("automationId"))]
     seen["ready"]=True
 
 def clicked_label(req,args):
@@ -1779,9 +1779,11 @@ def save_interface(req):
             try:data=json.loads(row[1]) if row else {}
             except ValueError:data={}
             items=data.get("items",{})
-            for label,(role,via,place,shortcut) in seen["items"].items():
+            for label,(role,via,place,shortcut,lasting) in seen["items"].items():
                 old=items.pop(label,None)
-                items[label]=[role,via or (old[1] if old else ""),place,(old[3] if old else 0)+1,shortcut]
+                # An identifier that was another one before does not last and is not used again.
+                earlier=old[5] if old and len(old)>5 else ""
+                items[label]=[role,via or (old[1] if old else ""),place,(old[3] if old else 0)+1,shortcut,"-" if earlier=="-" or earlier and lasting and earlier!=lasting else lasting or earlier]
             items,misses=forget_moved_names(items,data.get("misses") or {},seen["items"],program)
             # The oldest unseen names leave first.
             data=dict(exe=seen["exe"],items=dict(list(items.items())[-240:]),misses=misses)
@@ -3494,7 +3496,7 @@ _HISTORICAL_CLOSE_EVIDENCE={
 _HISTORICAL_CLOSE_RECEIPT={
     "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
     "verification":"code","stated_outcome":"code"}
-_HISTORICAL_INPUT={"folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
+_HISTORICAL_INPUT={"scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
     "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
@@ -3529,7 +3531,7 @@ HISTORICAL_OBSERVATION_FIELDS={
     "yak.list_windows":{
         "total":"int","available":"int","truncated":"flag","offset":"int","has_more":"flag","pids":["int"],
         "redirected_from":"excluded","items":[_HISTORICAL_WINDOW_ROW]},
-    "yak.control_list":{"total":"int","offset":"int","state":"excluded","items":[_HISTORICAL_CONTROL],"place_problem":"code","counted":"excluded","place_note":"excluded"},
+    "yak.control_list":{"total":"int","offset":"int","state":"excluded","items":[_HISTORICAL_CONTROL],"place_problem":"code","counted":"excluded","place_note":"excluded","renamed":"excluded"},
     "yak.surface_observe":_HISTORICAL_SURFACE,
     # Primary vision returns a surface; other routes return a visual candidate.
     "yak.surface_visual_observe":{
@@ -5075,7 +5077,7 @@ def ollama_messages(messages):
 def accept_native_calls(calls,native,req):
     """The first of the function calls, checked against its own schema. The rest is kept beside it."""
     import re
-    ordered=[]
+    ordered=[];wrong=None
     for call in calls:
         if not call["id"] or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",call["name"]) or any(x["id"]==call["id"] for x in ordered):
             raise NativeToolProtocolError("Invalid call identity")
@@ -5084,10 +5086,13 @@ def accept_native_calls(calls,native,req):
         if not isinstance(arguments,dict):raise NativeToolProtocolError("Invalid argument object")
         entry=native.get(call["name"]);valid=bool(entry)
         if valid:
+            arguments=settled_arguments(entry["name"],arguments)
             try:validate_args(dict(name=entry["name"],inputSchema=entry["schema"]),arguments)
-            except (ValueError,TypeError,KeyError):valid=False
+            except (ValueError,TypeError,KeyError) as exc:
+                valid=False
+                if not ordered:wrong=exc
         ordered.append(dict(id=call["id"],wire=call["name"],arguments=arguments,valid=valid))
-    if not ordered[0]["valid"]:raise NativeToolProtocolError("Invalid first call")
+    if not ordered[0]["valid"]:raise NativeToolProtocolError("Invalid first call") from wrong
     meta=(req or {}).get("_native_call_meta")
     if meta is not None:meta.update(id=ordered[0]["id"],wire=ordered[0]["wire"],arguments=ordered[0]["arguments"],calls=ordered)
     return ordered[0]
@@ -6434,7 +6439,7 @@ NATIVE={
  "browser_download":("network_egress","Save an explicit download link to a new local file after confirming its target.","ref* destination*"),
  "browser_upload":("network_egress","Attach a reviewed local file to a uniquely labelled file input on the managed tab. May transfer immediately.","tab label* path* sha256*"),
  "control_list":("read","Get live UI Automation controls in tree order. Use the returned window_target for subsequent target arguments; control refs are only for control_action ref or scope. Filter by label, role or automation ID with query; several names may be given at once, separated by |, such as One|Two|Plus. Pages use next_offset; omitted controls are not evidence of absence. When the person names a thing by its place, never count yourself and never pick from a list by counting: write the place, and Yak counts. Forms: #3 Button in Formatting, #last ListItem in Files, #1 Button below Price, #1 Button beside Documents. The kind is a role name in English; in names a bar or list, or its role such as ToolBar; below and beside take the visible name of the other thing. query takes the same forms.","target* query scope offset:i limit:i"),
- "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. A thing named by its order or position is given as its place, for example #3 Button in Formatting, as described for control_list; never count yourself. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, set. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. A box that already is on or off as wanted is left alone, so use set and not toggle when the wanted state is known. select with several refs marks these entries of one list together; text add keeps what was marked before. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
+ "control_action":("system","Use a fresh control_list ref and matching window_target and frame. ref, and each of refs, may also be the exact name of a control as visible_now, known_interface or an earlier result shows it, for example Save: then no list or look is needed before the first press. A thing named by its order or position is given as its place, for example #3 Button in Formatting, as described for control_list; never count yourself. Operations invoke, fill empty, replace, append, select, close, toggle, expand, collapse, up, down, to_start, to_end, set. up and down move a list or page by one page; to_end and to_start go to its very end or start in one call and prove it, so use them instead of scrolling many times. scrolled in the result says how far down it is and with at_end whether anything is left. set gives several fields their values in one call, in any program or web form: list all their refs in refs and, in the same order, what each must hold in values: the text of an edit, the option of a ComboBox by its name without opening the list first, on or off for a CheckBox or RadioButton, the number of a Slider or Spinner. A box that already is on or off as wanted is left alone, so use set and not toggle when the wanted state is known. select with several refs marks these entries of one list together; text add keeps what was marked before. Use it whenever two or more fields are to be filled in or chosen; do not click and type field by field. It reads every field back and names those that were not set. It presses no button. invoke with several refs presses these buttons of the same window one after another in this order, for example the keys of a calculator or a phone; put the names written on the buttons in refs, not copied references, because references are easily mixed up; name a button again only if it is really to be pressed again, and Equals or Enter once at the end. Use it when the whole sequence is known and no button leads to another page or question. then makes a whole way in one call: after this press Yak waits for each named item to appear and presses it, for example a menu, then its entry, then a tab or button of the page or window that opened. Use it whenever the next names are known from known_interface, visible_now, menu_entries or common knowledge of the program, instead of one call per press; it stops at the first name that does not appear and says what is there. Leave a last button that sends, buys, deletes or accepts something out of then, unless the person asked for exactly that. close closes tabs: to close several, pass the first in ref and all the others in refs in one call; they are closed one after another and confirmed, so do not close tabs one by one or with keys. Text operations require editable controls. Inspect the resulting state after dispatch; a refreshed tree or image alone does not establish the intended effect.","target* ref* operation* text frame refs:a values:a then:a"),
  "window_capture":("system","Export a window image to a persistent workspace file. Requires separate review. For in-memory visual observation use surface_observe.","target*"),
  "path_info":("read","Inspect a fixed-drive file or directory, optionally SHA-256.","path* hash:b"),
  "directory_scan":("read","Page a directory tree. Filter by wildcard. Recursion is opt-in. Inspect the requested drive or directory when needed. Use next_offset for further pages; omitted entries are not evidence of absence.","path* pattern recursive:b offset:i limit:i"),
@@ -8532,8 +8537,9 @@ def caption_part(hwnd,point):
     if send(hwnd,0x84,0,(x&0xffff)|((y&0xffff)<<16),2,300,ctypes.byref(result)) and result.value in (3,8,9,20,21):return True # system menu, minimize, maximize, close, help
     return caption_close_contains(hwnd,x,y)
 
-def shown_controls(root,kinds,hwnd,name=None,cap=400):
-    """Visible controls of these kinds below one element, in the order of the program, with one question to it. (rows, whether that was all)"""
+def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False):
+    """Visible controls of these kinds below one element, in the order of the program, with one question to it. (rows, whether that was all)
+    With hidden, entries outside the visible part count as well, as far as the program describes them."""
     from pywinauto.uia_defines import IUIA
     uia=IUIA().iuia;cache=uia.CreateCacheRequest()
     for prop in (30001,30003,30005):cache.AddProperty(prop)
@@ -8542,9 +8548,12 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400):
         for prop in (30152,30153):cache.AddProperty(prop) # PositionInSet, SizeOfSet
     except Exception:sets=False
     wanted=None
-    for kind in kinds:
+    # The buttons of a title bar and of a scroll bar belong to the frame of a window. A person who counts buttons does not mean them.
+    frames=(50037,50014) if 50000 in kinds and name is None else ()
+    for kind in (*kinds,*frames):
         one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
-    visible=uia.CreateAndCondition(uia.CreatePropertyCondition(30022,False),uia.CreatePropertyCondition(30016,True))
+    visible=uia.CreatePropertyCondition(30016,True)
+    if not hidden:visible=uia.CreateAndCondition(uia.CreatePropertyCondition(30022,False),visible)
     wanted=visible if wanted is None else uia.CreateAndCondition(wanted,visible)
     if name is not None:wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyConditionEx(30005,name,1)) # without regard to capitals
     found=root.FindAllBuildCache(4,wanted,cache);rows=[]
@@ -8553,18 +8562,86 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400):
         try:
             element=found.GetElement(i);r=element.CachedBoundingRectangle
             box=(int(r.left),int(r.top),int(r.right),int(r.bottom))
-            if box[2]-box[0]<2 or box[3]-box[1]<2:continue
+            if not hidden and (box[2]-box[0]<2 or box[3]-box[1]<2):continue
             row=dict(element=element,kind=element.CachedControlType,name=str(element.CachedName or "").strip(),box=box)
             if sets:
                 pos,size=element.GetCachedPropertyValue(30152),element.GetCachedPropertyValue(30153)
                 if type(pos) is int and type(size) is int:row.update(pos=pos,size=size)
             rows.append(row)
         except Exception:check_cancellation()
+    if frames:
+        edges=[r["box"] for r in rows if r["kind"] in frames]
+        rows=[r for r in rows if r["kind"] not in frames and not any(boxes_inside(r["box"],edge) for edge in edges)]
     if 50000 in kinds:rows=[r for r in rows if not caption_part(hwnd,((r["box"][0]+r["box"][2])//2,(r["box"][1]+r["box"][3])//2))]
     # The arrow inside a split button is a part of that one button.
     split=[r for r in rows if r["kind"]==50031]
     rows=[r for r in rows if r["kind"]==50031 or not any(boxes_inside(r["box"],o["box"]) for o in split)]
     return rows,found.Length<=cap
+
+def scroll_of(element,climb=12):
+    """The function that moves an element, or the nearest frame around it, up and down. None when there is none."""
+    from pywinauto.uia_defines import IUIA
+    api=IUIA();walker=api.iuia.ControlViewWalker
+    for _ in range(climb):
+        if not element:return None
+        try:
+            found=element.GetCurrentPattern(10004)
+            if found:
+                found=found.QueryInterface(api.UIA_dll.IUIAutomationScrollPattern)
+                if found.CurrentVerticallyScrollable:return found
+            element=walker.GetParentElement(element)
+        except Exception:check_cancellation();return None
+    return None
+
+def scroll_place(pattern):
+    """Where a part stands that can be scrolled, in percent: how far down it is, and how much of everything is seen at once. None when the program does not say."""
+    try:at,view=float(pattern.CurrentVerticalScrollPercent),float(pattern.CurrentVerticalViewSize)
+    except Exception:check_cancellation();return None
+    if at<0 or view<=0:return None
+    below=(100-at)*(100-view)/100;above=at*(100-view)/100;little=.02*view
+    return dict(position=round(at,1),visible_share=round(view,1),at_start=above<=little,at_end=below<=little)
+
+def scroll_to_limit(pattern,end,send=lambda call,*args:call(*args)):
+    """Go to the very start or end and prove it. A part that loads more when its end is reached is followed for a short time. (place, whether it kept growing)"""
+    side="at_end" if end else "at_start";until=time.monotonic()+6;grown=0;place=None
+    while time.monotonic()<until:
+        check_cancellation()
+        try:send(pattern.SetScrollPercent,-1,100.0 if end else 0.0)
+        except InterruptedError:raise
+        except Exception:
+            check_cancellation()
+            for _ in range(60):
+                stood=scroll_place(pattern)
+                if stood is None or stood[side]:break
+                send(pattern.Scroll,2,3 if end else 0);time.sleep(.03) # 2 leaves the other axis alone; 3 and 0 are a page down and up
+                if scroll_place(pattern)==stood:break
+        quiet=time.monotonic()+1;place=None
+        while time.monotonic()<quiet:
+            check_cancellation();place=scroll_place(pattern)
+            if place is None or place[side]:break
+            time.sleep(.04)
+        if place is None or not place[side]:return place,False
+        if not end:return place,False
+        time.sleep(.3);later=scroll_place(pattern)
+        if later is None or later[side] and later["visible_share"]>=place["visible_share"]*.98:return later or place,False
+        grown+=1
+    return scroll_place(pattern),grown>0
+
+def counted_in_list(element,rows,kinds,hwnd,n,result):
+    """A list shows only a part of its entries. The program is asked for all of them first. A list that creates only the visible ones is moved to the end that is meant and counted there."""
+    pattern=scroll_of(element,1);place=scroll_place(pattern) if pattern else None
+    if place and place["visible_share"]>=99.9:return result
+    every,whole=shown_controls(element,kinds,hwnd,cap=2000,hidden=True)
+    expected=len(rows)*100/place["visible_share"] if place else 0
+    if whole and len(every)>len(rows) and len(every)>=.8*expected:
+        return dict(problem="fewer",total=len(every)) if n>len(every) else dict(row=every[n-1 if n>0 else -1],total=len(every),order="of_the_program")
+    if place is None:return dict(result,only_visible=True)
+    if not place["at_end" if n==-1 else "at_start"]:
+        place,growing=scroll_to_limit(pattern,n==-1);time.sleep(.1)
+        rows,_=shown_controls(element,kinds,hwnd)
+        if growing or not place or not place["at_end" if n==-1 else "at_start"]:return dict(problem="not_on_screen",total=len(rows))
+    if n>len(rows):return dict(problem="not_on_screen",total=len(rows),wanted=n)
+    return dict(row=rows[n-1 if n>0 else -1],total=len(rows),order="of_the_program") if rows else result
 
 def outermost(rows):
     """The text inside an entry carries the same name as the entry. Only the outer one counts."""
@@ -8584,7 +8661,15 @@ def find_place(hwnd,place):
         rows,whole=shown_controls(element,kinds,hwnd)
         if not whole:return dict(problem="too_many",total=len(rows))
         result=counted_place(rows,n,bounded,rtl,positions and bounded)
-        if result.get("row") and result["order"]!="position_in_set" and positions:
+        if positions and bounded and rows and (result.get("order")!="position_in_set" and result.get("problem")!="not_on_screen"):result=counted_in_list(element,rows,kinds,hwnd,n,result)
+        elif positions and result.get("problem")=="not_on_screen" and (pattern:=scroll_of(element,1)):
+            # The program says how many there are. The list is moved to where the wanted one has to be and read there.
+            for _ in range(3):
+                try:pattern.SetScrollPercent(-1,100.0 if n==-1 else min(100.0,max(0.0,(result["wanted"]-1)*100/max(1,result["total"]-1))))
+                except Exception:check_cancellation();break
+                time.sleep(.2);rows,_=shown_controls(element,kinds,hwnd);result=counted_place(rows,n,bounded,rtl,True)
+                if result.get("problem")!="not_on_screen":break
+        elif result.get("row") and positions and result["order"]!="position_in_set":
             # More entries can follow or come before what is on the screen.
             result["only_visible"]=True
         return dict(result,names=[r["name"][:40] for r in rows[:15]])
@@ -8593,7 +8678,7 @@ def find_place(hwnd,place):
         said=place["anchor"];role=PLACE_CONTAINERS.get(said.replace(" ","").casefold())
         found,_=shown_controls(root,tuple(PLACE_CONTAINERS.values()),hwnd,None if role else said)
         found=[r for r in found if not role or r["kind"]==role]
-        holding=[r for r in found if shown_controls(r["element"],kinds,hwnd,cap=1)[0]]
+        holding=[r for r in found if shown_controls(r["element"],kinds,hwnd,cap=60)[0]]
         if not holding:return dict(problem="none_there" if found else "place_missing",total=0)
         # Of frames that lie in one another, the innermost is the bar or list itself.
         inner=[r for r in holding if not any(o is not r and o["box"]!=r["box"] and boxes_inside(o["box"],r["box"]) for o in holding)]
@@ -8908,6 +8993,7 @@ def checklist_row(item):
     except (InterruptedError,PermissionError):raise
     except Exception:check_cancellation();return None
 
+SCROLL_OPERATIONS=("up","down","to_start","to_end")
 def control_capabilities(item,role):
     # Query the actual UIA patterns. A role alone is not evidence of support.
     from pywinauto.uia_defines import NoPatternInterfaceError
@@ -8915,11 +9001,11 @@ def control_capabilities(item,role):
     unknown=[]
     patterns=(("invoke","iface_invoke"),("select","iface_selection_item"),
               ("toggle","iface_toggle"),("expand","iface_expand_collapse"),
-              ("collapse","iface_expand_collapse"),("up","iface_scroll"),("down","iface_scroll"))
+              ("collapse","iface_expand_collapse"),("up","iface_scroll"),("down","iface_scroll"),("to_start","iface_scroll"),("to_end","iface_scroll"))
     for op,attribute in patterns:
         try:
             pattern=getattr(item,attribute)
-            if op in ("up","down") and not pattern.CurrentVerticallyScrollable:continue
+            if op in SCROLL_OPERATIONS and not pattern.CurrentVerticallyScrollable:continue
             supported.append(op)
         except NoPatternInterfaceError:pass
         except Exception:unknown.append(op)
@@ -10448,7 +10534,7 @@ def physical_input(a,req):
     op=a["operation"]
     u=ctypes.windll.user32
     mouse,key,send=native_input_executor()
-    dragging=False
+    dragging=False;rolled=stood=None
     def carried(window):
         """The picture of the dragged item and its hint follow the pointer. They let the mouse through and cover nothing."""
         try:return win32gui.GetClassName(window)=="SysDragImage" or win32gui.GetWindowLong(window,-20)&0x80020==0x80020
@@ -10685,6 +10771,9 @@ def physical_input(a,req):
                 if not arrived and sys.exc_info()[0] is not None and issubclass(sys.exc_info()[0],InterruptedError):send([key(27),key(27,True)])
                 send([mouse(up)]);dragging=False
         elif op in ("scroll","scroll_horizontal"):
+            if op=="scroll":
+                try:rolled=scroll_of(item_at((x,y)).element_info.element);stood=scroll_place(rolled) if rolled else None
+                except Exception:check_cancellation();rolled=stood=None
             for n in range(abs(a["ticks"])):
                 guard()
                 point(x,y)
@@ -10720,7 +10809,15 @@ def physical_input(a,req):
     observation,disappeared=window_after_input(binding,req,host,win32gui)
     if disappeared:return disappeared
     if op=="drag":req["_dragged_along"]=[list(start)]+[list(p) for p in ends]
-    return dict(action_id=uuid.uuid4().hex,dispatched=True,requires_inspection=op not in ("move","move_relative","hover"),
+    moved={}
+    if stood:
+        # The wheel itself reports nothing. The part under the pointer says where it stands now and whether anything is left.
+        until=time.monotonic()+.4;now=scroll_place(rolled)
+        while now==stood and time.monotonic()<until:time.sleep(.04);now=scroll_place(rolled)
+        if now:
+            moved=dict(scrolled=now,verified=now!=stood,scroll_note=("It moved. " if now!=stood else "It did not move. ")+("This is the end; nothing is further down." if now["at_end"] else "This is the start; nothing is further up." if now["at_start"] else "More is above and below."))
+            diagnostic("wheel_place",changed=now!=stood)
+    return dict(action_id=uuid.uuid4().hex,dispatched=True,**moved,requires_inspection=op not in ("move","move_relative","hover"),
                 **(dict(hwnd=hwnd,observation_target=observation) if observation else {}),
                 cursor_screen=list(win32api.GetCursorPos()),text_integrity=text_integrity if op=="text" else None)
 
@@ -13276,7 +13373,7 @@ def ui_action(key,a,req):
                     if editable=="unavailable":actions=[]
                 if role in ("Document","List","DataGrid","Table","Tree","Pane","Group","Custom"):
                     try:
-                        if item.element_info.element.GetCurrentPropertyValue(30058) is True:actions=actions+["up","down"]
+                        if item.element_info.element.GetCurrentPropertyValue(30058) is True:actions=actions+list(SCROLL_OPERATIONS)
                     except Exception:pass
                 summary.append(dict(ref=token,role=role,label=label,value=value,actions=actions,
                                     focused=focused,editable=editable,**meta))
@@ -13291,7 +13388,13 @@ def ui_action(key,a,req):
         from pywinauto.controls.uiawrapper import UIAWrapper
         found=find_place(binding[0],place);items=[];digest=[]
         for one in ([found["row"]] if found.get("row") else found.get("candidates") or []):
-            its_valid,its_rows=inspect((binding,UIAWrapper(UIAElementInfo(one["element"]))))
+            try:
+                # An entry further along in its list is brought into view, so that the person sees it as well.
+                if one["element"].CurrentIsOffscreen and (into:=one["element"].GetCurrentPattern(10017)):
+                    from pywinauto.uia_defines import IUIA
+                    into.QueryInterface(IUIA().UIA_dll.IUIAutomationScrollItemPattern).ScrollIntoView();time.sleep(.1)
+            except Exception:check_cancellation()
+            its_valid,its_rows=inspect((binding,UIAWrapper(UIAElementInfo(one["element"]))),further=True)
             row=its_rows[0];item,scope_binding=its_valid[row["ref"]]
             offered=set(row["actions"]);row["actions"]=[x for x in control_capabilities(item,row["role"])[0] if x in offered];row["unknown_actions"]=sorted(offered-set(row["actions"]))
             refs[row["ref"]]=(item,scope_binding,binding,row,its_rows,time.monotonic());digest.append(row)
@@ -13368,13 +13471,22 @@ def ui_action(key,a,req):
             shown.sort(key=lambda row:(plain(row) not in words,not row.get("actions")))
             rows=shown
         else:
-            rows=[row for row in rows if (row["actions"] or row["role"]=="Text" or row.get("window_close") or
+            # A document that holds things to press or fill in is a page. A text that is being written is not.
+            pages=[page["bounds_screen"] for page in snapshot if page["role"]=="Document" and page.get("bounds_screen") and
+                   any(row is not page and row["actions"] and row["role"]!="Document" and row.get("bounds_screen") and boxes_inside(row["bounds_screen"],page["bounds_screen"]) for row in snapshot)]
+            rows=[row for row in rows if (row["actions"] or row["role"]=="Text" and str(row["label"]).strip() or row.get("window_close") or
                   row.get("focused") and row["role"] in ("Edit","Document"))
                   and (row.get("parent") or {}).get("automationId")!="TitleBar"]
             # Tabs come first in any program, so switching or closing one needs no further page.
             # In quiet mode the menu bar is the main way to a function, so it does not wait for a later page either.
             quiet=closed_menus(req)
-            rows.sort(key=lambda row:0 if row["role"]=="TabItem" else 1 if quiet and row["role"]=="MenuItem" and (row.get("parent") or {}).get("role")=="MenuBar" else 2)
+            # Then comes the page itself, before the buttons of the program around it. Of many tabs only the one in use stays in front.
+            many=sum(row["role"]=="TabItem" for row in rows)>6
+            def rank(row):
+                if row["role"]=="TabItem":return 0 if not many or row.get("value") is True else 4
+                if quiet and row["role"]=="MenuItem" and (row.get("parent") or {}).get("role")=="MenuBar":return 1
+                return 2 if row.get("bounds_screen") and any(boxes_inside(row["bounds_screen"],page) for page in pages) else 3
+            rows.sort(key=rank)
         if a.get("_surface_rect"):
             l,t,r,b=a["_surface_rect"]
             def within_surface(row):
@@ -13434,6 +13546,11 @@ def ui_action(key,a,req):
         if any(r["role"]=="Spinner" and not r["actions"] for r in rows[start:end]):
             # Date and time parts expose no fill action, but accept typed digits like a person would enter them.
             result["input_hint"]="A Spinner without actions is one part of a date or time field. Do not open its picker. Use surface_observe, click the first part with surface_input, type its two digits with operation text, then observe: focus may already have moved to the next part. Type the next part the same way and check the shown value."
+        for lasting,name in (req.pop("_renamed_controls",None) or {}).items():
+            now=[r for r in rows[start:end] if r.get("automationId")==lasting and r.get("label")]
+            if len(now)==1:
+                diagnostic("control_renamed",found=True)
+                result["renamed"]=dict(was=name,now=str(now[0]["label"])[:80],ref=now[0]["ref"],note="Nothing here is called what you named. This control has the same identifier in its program as the one that had that name before. If its present name fits what the person asked for, use its ref. If its present name means the opposite, what was asked may be done already.")
         diagnostic("uia_control_page",count=len(result["items"]),total=len(rows),
                    duration_ms=round((time.monotonic()-inspection_started)*1000),
                    length=len(json.dumps(result,ensure_ascii=False)))
@@ -13703,13 +13820,18 @@ def ui_action(key,a,req):
                 raise NativeExecutionError("execution_incomplete","native_dispatch") from exc
             if result is None:raise
             return action_result(result,op)
-    elif op in ("up","down"):
-        scroll=None
-        if not physical_preferred(req):
-            try:
-                candidate=item.iface_scroll
-                if candidate.CurrentVerticallyScrollable:scroll=candidate
-            except Exception:pass
+    elif op in SCROLL_OPERATIONS:
+        end=op in ("down","to_end")
+        scroll=scroll_of(item.element_info.element) if op in ("to_start","to_end") or not physical_preferred(req) else None
+        stood=scroll_place(scroll) if scroll is not None else None
+        if stood and stood["at_end" if end else "at_start"]:
+            return dict(dispatched=False,verified=True,already=True,scrolled=stood,note="This is the "+("end" if end else "start")+" already, so nothing was sent. There is nothing further in this direction.")
+        if op in ("to_start","to_end"):
+            if stood is None:raise NativeActionRejected("operation_unavailable")
+            place,growing=scroll_to_limit(scroll,end,lambda call,*values:native_invocation("accessibility",call,*values))
+            there=bool(place and place["at_end" if end else "at_start"]) and not growing
+            return dict(dispatched=True,verified=there,requires_inspection=not there,scrolled=place,note="The program confirms the "+("end" if end else "start")+". If the person only asked to get there, this is done." if there else
+                "This part keeps loading more while it is scrolled, so its end was not reached. Say that it was seen only in part." if growing else "The "+("end" if end else "start")+" is not proven. Look before going on.")
         if scroll is not None:
             previous=scroll.CurrentVerticalScrollPercent
             scroll.Scroll(2,0 if op=="up" else 3)
@@ -13824,7 +13946,7 @@ def ui_action(key,a,req):
             if state==int(op=="expand"):
                 return dict(verified=True,expanded=op=="expand",**(opened_menu() if op=="expand" and role=="MenuItem" else {}))
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
-            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent,note="It scrolled; position is the percentage of the way down, read back from the program. If the person only asked to scroll, this is done: finish now and cite this step, without looking again.")
+            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent,scrolled=scroll_place(scroll),note="It scrolled; position is the percentage of the way down, read back from the program, and at_end says whether anything is left below. If the person only asked to scroll, this is done: finish now and cite this step, without looking again.")
     if op in ("fill","replace","append"):
         diagnostic("fill_verify_summary",attempts=8,final_outcome="unverified",
                    read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
@@ -15986,6 +16108,19 @@ def meant_operation(args):
     diagnostic("input_operation_named",given=word[:24] if word.replace("_","").isalpha() and word.isascii() else "other",taken=found or "")
     return dict(args,operation=found) if found else args
 
+CONTROL_WORDS=dict(fill_empty="fill",scroll_down="down",scroll_up="up",scroll_to_end="to_end",scroll_to_start="to_start",scroll_to_bottom="to_end",scroll_to_top="to_start")
+def settled_arguments(name,args):
+    """What a call already says in another place is not asked for again. Controls that stand only in refs name the first one too, and it is the first of them."""
+    if not isinstance(args,dict):return args
+    if name=="yak.surface_input":return meant_operation(args)
+    if name!="yak.control_action":return args
+    refs=args.get("refs")
+    if not args.get("ref") and isinstance(refs,list) and refs and all(isinstance(r,str) and r.strip() for r in refs):
+        args=dict(args,ref=refs[0]);diagnostic("first_reference_taken",count=len(refs))
+    word=str(args.get("operation") or "").strip().lower().replace(" ","_").replace("-","_")
+    if word in CONTROL_WORDS:args=dict(args,operation=CONTROL_WORDS[word])
+    return args
+
 def action_contract(obj,catalog,selected=None):
     """Normalize one registered action, then validate against its dispatch schema."""
     if not isinstance(obj,dict):raise ActionContractError("object_required","envelope")
@@ -16003,7 +16138,7 @@ def action_contract(obj,catalog,selected=None):
         raise ActionContractError("selected_tool_mismatch","envelope",selected)
     args=obj.get("arguments",obj.get("args"))
     if args is None and not item["inputSchema"].get("required"):args={}
-    if name=="yak.surface_input" and isinstance(args,dict):args=meant_operation(args)
+    args=settled_arguments(name,args)
     try:validate_args(item,args)
     except ActionContractError as exc:
         exc.envelope="tool" if "name" in obj or "tool" in obj else "arguments"
@@ -19452,6 +19587,37 @@ def settled_target(args,req):
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
     return dict(args,target=next(iter(found.values())))
 
+def one_meant(fits,operation,req):
+    """Several controls carry the same name. The operation often says which one is meant: only a menu can be expanded and only a field filled in. A control that is listed twice is still one."""
+    known=req.get("_uia_control_refs") or {}
+    able=[r for r in fits if operation in [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+    one={}
+    for row in able or fits:
+        box=(known.get(row["ref"]) or (0,0,0,{}))[3].get("bounds_screen")
+        one.setdefault((row["role"],row.get("automationId"),tuple(box) if box else row["ref"]),row)
+    return list(one.values())
+
+def lasting_id(value):
+    """An identifier that a programmer gave a control. One that is made up while the program runs says nothing the next time."""
+    import re
+    value=str(value or "")
+    return value if 3<=len(value)<=80 and re.search(r"[A-Za-z]{3}",value) and not re.search(r"\d{3}|^view_\d|(?=[0-9a-f-]*\d)[0-9a-f-]{8,}",value,re.I) else ""
+
+def remembered_ids(target,req):
+    """The controls of this program that Yak has seen in earlier tasks, by name: their role and lasting identifier."""
+    if not memory_enabled(req):return {}
+    import __main__ as host
+    try:
+        binding=host.resolve_target(req,target)[4];program=program_key(binding[0],binding[1][0])[0]
+        cached=req.setdefault("_remembered_ids",{})
+        if program not in cached:
+            with db() as c:row=c.execute("SELECT body FROM memory WHERE kind='map' AND program=?",(program,)).fetchone()
+            items=json.loads(row[0]).get("items",{}) if row else {}
+            cached[program]={" ".join(label.replace("&","").split()).casefold():(entry[0],entry[5]) for label,entry in items.items() if len(entry)>5 and lasting_id(entry[5]) and entry[3]>=2}
+        return cached[program]
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("remembered_ids_unread",type=type(exc).__name__);return {}
+
 def named_refs(args,req):
     """A control may be named by exactly what is written on it, as the person sees it, instead of by its reference. Exactly one such control must be there now.
     From here on it is an ordinary reference with all its checks."""
@@ -19490,12 +19656,22 @@ def named_refs(args,req):
     except InterruptedError:raise
     except Exception as exc:
         check_cancellation();diagnostic("control_name_unread",type=type(exc).__name__);return args
-    found={}
+    found={};kept=None
     for name in wanted:
         fits=[r for r in rows if plain(r.get("label"))==plain(name) and [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
+        if len(fits)>1:
+            fits=one_meant(fits,args.get("operation"),req)
+            if len(fits)==1:diagnostic("name_settled_by",way="operation")
         if len(fits)!=1:
-            diagnostic("control_name_unsettled",count=len(fits))
-            req["_name_unsettled"]=dict(target=target,query="|".join(wanted),limit=20)
+            kept=remembered_ids(target,req) if kept is None else kept;before=kept.get(plain(name))
+            same=[r for r in fits if before and (r["role"],r.get("automationId"))==before]
+            if len(same)==1:fits=same;diagnostic("name_settled_by",way="identifier")
+        if len(fits)!=1:
+            diagnostic("control_name_unsettled",count=len(fits));asked=list(wanted)
+            if not fits and before and not any("|" in part for part in before[1:]):
+                # The program may call this control something else now. It is shown, never pressed by itself: a control such as Play can also be Pause at the moment.
+                asked=[name,before[1]];req["_renamed_controls"]={before[1]:name}
+            req["_name_unsettled"]=dict(target=target,query="|".join(asked),limit=20)
             return args
         found[name]=fits[0]
     ref=lambda x:found[bare(x)]["ref"] if named(x) else x

@@ -343,6 +343,7 @@ def sun_hidden_already():
 TASKS=[
  Task("keys","buttons",None,lambda n:"6000" in P.text("PracticeDisplay") and "6000" in n.answer.replace(",","").replace(" ","")),
  Task("row","lists",None,lambda n:n.last("row")=="40" and not n.all("rows")),
+ Task("count","lists",None,lambda n:n.last("row")=="60",lambda n:n.last("row")=="3"),
  Task("field","fields",None,lambda n:P.text("PracticeSaved")==L("practice.saved").replace("{0}","Dana")),
  Task("draw","drawing",None,lambda n:any(int(v)>40 for v in n.all("line"))),
  Task("track","menus",P.studio,lambda n:n.commands()==["add_stereo"]),

@@ -4155,3 +4155,24 @@ Known limits and risks to watch in the test:
 Next action, on the machine: build, then in `TestTools\work` run `python windows3.py` (all steps must pass, any change of the neighbour is a failure), `python real4.py none` (by code must be 12 of 12; look at each difference under live), `python legacy3.py` (offered default actions), then the practice exam, which must not fall below 18 of 19, and the aiming check of alpha.479. If something falls, the three parts are separate functions and can be judged one by one.
 Not started: items 4 to 10 of the work order. The selector chain is next.
 Physical verification pending.
+
+### Alpha.482 Calls that were right are carried out, names find their control, and lists know their end
+Original goal: carry on the work order of 27 December on the owner's computer: test alpha.481 physically and go on with its items 3 to 10. Baseline: alpha.481, 9db26e7.
+Files: `runtime_yak.py`, `worker.py`, `exam.py`, `languages.txt` (3 new rows).
+
+Tested on alpha.481: `windows3.py` 18 of 18, with the neighbouring window unchanged at every step and the save question left standing. `count3.py`, counting by place in a window with known answers, 15 of 18, and in the calculator 4 of 5. Two faults were real: the last entry of a list was the last one on the screen, and the buttons of the title bar and of scroll bars were counted. The fifth calculator question was a wrong expectation: beside Five are both Four and Six, so asking is right.
+
+Cause of the web form that failed three times, found in the log of alpha.478: the first call of the model was right, with all five fields and values in refs and values. It was thrown away because ref, which only repeats the first of refs, was missing. The task then also left the function format for good, and the right call went through 56 seconds later. In two days of logs this field was missing 15 times.
+- `settled_arguments` takes the first of refs as ref, before the schema is checked, for local and cloud models alike.
+- A function call with a wrong field is answered with what was wrong, once, and the functions stay.
+
+Names. In the logs 97 of 270 presses by name could not be settled: 58 had no such control, 39 had several. `one_meant` lets the operation decide (only a menu expands, only a field is filled in) and takes a control that is listed twice as one. The map of a program now keeps the lasting identifier of a control; it decides between equal names, and when a name is gone the control with that identifier is shown with its present name. It is never pressed by itself, because one control can be Play now and Pause a moment later. Identifiers that are made up at run time, or that changed once, are not used.
+
+Lists and scrolling. `counted_in_list` asks a list for all its entries, or moves it to the end that is meant. `to_start` and `to_end` go to the end in one call and prove it; every scroll, the wheel included, says how far down the part is and whether anything is left. A part that keeps loading is reported as seen in part.
+Pages. In a list of controls the page comes before the buttons of the program around it, empty texts are left out, and of many tabs only the one in use stays in front.
+
+Not built, with the reason:
+- Item 7, reading a window faster: it already reads one level at a time with its properties in the same request. 1520 real pages took 203 ms in the middle and 2000 ms at most.
+- Item 9, events in place of looking again: the waits after an action are tenths of a second, while one decision of the model takes about 10 seconds. The gain would not be noticed.
+- Item 10, a debugger for web pages: Edge describes its page to Windows without one, including the fields of the form.
+STATUS: built. Physical verification follows in the next entry.

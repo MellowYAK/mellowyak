@@ -3594,9 +3594,16 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             rt.diagnostic("stream_action_ready")
             if native_meta:req["_native_pending"]=dict(native_meta,name=ready.action.get("name"))
             return ready.action
-        except rt.NativeToolProtocolError:
+        except rt.NativeToolProtocolError as exc:
             record_host_delivery()
-            if not native_tools or attempt>(0 if plan_req.get("provider") else 1):raise
+            wrong=exc.__cause__ if isinstance(exc.__cause__,rt.ActionContractError) else None
+            if native_tools and wrong is not None and attempt==0 and not rt.brain_mode():
+                # The model did call a function, only one field was wrong. It is told which one and calls again; the functions stay, and so does what the engine has already read.
+                rt.diagnostic("native_call_corrected",category=wrong.category)
+                native_meta.clear()
+                messages.append(dict(role="user",content="Nothing was sent: that function call did not match its schema. Call the same function again, complete and with this put right. "+rt.contract_feedback(wrong,"Answer with a function call, not with text.")))
+                continue
+            if not native_tools or attempt>(0 if plan_req.get("provider") and wrong is None else 1):raise
             rt.diagnostic("native_format_unavailable",stage="planning")
             if rt.brain_mode():
                 native_meta.clear()
