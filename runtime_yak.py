@@ -1741,9 +1741,10 @@ def control_view(name,args,req):
         element=item.element_info.element
         state=control_state(item)
         if not state:return None
+        diagnostic("control_watch",watched=True,role=(row or {}).get("role"),tool=name,keys=sorted(state))
         return (item,element_rid(element),state,(row or {}).get("role"),(row or {}).get("label",""))
-    except Exception:
-        check_cancellation();return None
+    except Exception as exc:
+        check_cancellation();diagnostic("control_watch",watched=False,tool=name,type=type(exc).__name__);return None
 
 def control_change(view,operation):
     """What the action did to that control, read again from Windows. None when nothing it can see changed.
