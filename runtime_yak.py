@@ -311,6 +311,46 @@ def native_planning_supported(req):
         _native_support[model]=supported
     return _native_support[model]
 
+def grid_places(req=None):
+    """Some models were trained to name places on a grid of 0 to 999 instead of in pixels. It is a setting of the model's profile; without it pixels are used as before."""
+    return not brain_mode() and model_profile((req or {}).get("model") or _profile_model).get("places")=="grid"
+
+GRID_WORDS=(
+    ("vision_image coordinates are pixels in the displayed scoped image, not screen coordinates.","vision_image coordinates are a grid over the whole displayed scoped image: x from 0 (left edge) to 999 (right edge), y from 0 (top edge) to 999 (bottom edge), never pixels."),
+    ("coordinate_space: window (default), image, screen, normalized_10000 or vision_image for the displayed scoped image;","coordinate_space: vision_image, the displayed scoped image;"),
+    ("vision_image pixel coordinates","vision_image grid coordinates"),
+    ("vision_image and pixel coordinates in the displayed image, not screen coordinates,","vision_image and grid coordinates over the whole displayed image, 0 to 999 from left to right and 0 to 999 from top to bottom, never pixels,"),
+    ("vision_image, using pixels of the displayed image.","vision_image, using a grid over the whole displayed image, 0 to 999 on each axis, never pixels."),
+    ("in pixels of the last picture of this window","on a grid of 0 to 999 over the last picture of this window"))
+def place_words(text,req=None):
+    if grid_places(req):
+        for old,new in GRID_WORDS:text=text.replace(old,new)
+    return text
+
+def grid_contract(contract,req):
+    """The same action, described in the way of naming places that this model knows."""
+    if contract.get("name")!="yak.surface_input" or not grid_places(req):return contract
+    schema=json.loads(json.dumps(contract["arguments_schema"]));fields=schema.get("properties",{})
+    if "coordinate_space" in fields:fields["coordinate_space"]=dict(type="string",enum=["vision_image"])
+    for key in ("x","y","end_x","end_y"):
+        if key in fields:fields[key].update(minimum=0,maximum=999)
+    return dict(contract,description=place_words(contract["description"],req),arguments_schema=schema)
+
+def grid_arguments(name,args,req):
+    """A model that works with the grid means the grid, also when it leaves the name of the scale out."""
+    if (name!="yak.surface_input" or not isinstance(args,dict) or args.get("visual_ref") or not grid_places(req)
+            or not any(k in args for k in ("x","y","end_x","end_y","points"))):return args
+    return dict(args,coordinate_space="vision_image")
+
+def grid_capture(metadata,size,req):
+    """What is told about a picture, in the same scale as the places."""
+    if not grid_places(req):return metadata
+    w,h=size;out=dict(metadata,image_size=[1000,1000]);out.pop("original_size",None)
+    if out.get("cursor_image"):x,y=out["cursor_image"];out["cursor_image"]=[min(999,x*1000//w),min(999,y*1000//h)]
+    if out.get("masked_image_regions"):out["masked_image_regions"]=[[l*1000//w,t*1000//h,r*1000//w,b*1000//h] for l,t,r,b in out["masked_image_regions"]]
+    if isinstance(out.get("cursor"),dict):out["cursor"]={k:v for k,v in out["cursor"].items() if k not in ("image","screen","window")}
+    return out
+
 def qwen_computer_use_protocol(req):
     # The computer-control profile uses the shared typed action contract.
     return False
@@ -1640,6 +1680,8 @@ def clicked_label(req,args):
     """The name of the control under a click that was given as a point in a picture."""
     frame=(req.get("_surface_observations") or {}).get(args.get("frame"))
     if not frame or type(args.get("x")) is not int or type(args.get("y")) is not int:return ""
+    try:args=normalize_visual_coordinates(args,req)
+    except (ValueError,NativeExecutionError,NativeActionRejected):return ""
     l,t,r,b=frame["rect"];space=args.get("coordinate_space","window")
     if space=="screen":x,y=args["x"],args["y"]
     elif space=="normalized_10000":x,y=l+args["x"]*(r-l)/10000,t+args["y"]*(b-t)/10000
@@ -9354,18 +9396,23 @@ def normalize_visual_coordinates(a,req):
             diagnostic("visual_mapping",mapped=False)
             raise NativeExecutionError("frame_changed","input_prepare")
         l,t,r,b=observed["rect"];size=observed["image_size"]
-        a=dict(a)
+        a=dict(a);grid=grid_places(req)
+        def picture(x,y):
+            if not grid:return x,y
+            # 1000 is named for the very edge now and then.
+            if not (0<=x<=1000 and 0<=y<=1000):raise NativeActionRejected("operation_unavailable")
+            return min(x,999)*size[0]//1000,min(y,999)*size[1]//1000
         for xkey,ykey in (("x","y"),("end_x","end_y")):
             if xkey in a or ykey in a:
                 x,y=a.get(xkey),a.get(ykey)
                 if type(x) is not int or type(y) is not int:raise NativeExecutionError("frame_changed","input_prepare")
-                sx,sy=image_point((l,t,r,b),size,x,y)
+                sx,sy=image_point((l,t,r,b),size,*picture(x,y))
                 a[xkey],a[ykey]=sx-l,sy-t
         if "points" in a:
             points=drag_points(a["points"])
-            a["points"]=[[sx-l,sy-t] for x,y in points for sx,sy in [image_point((l,t,r,b),size,x,y)]]
+            a["points"]=[[sx-l,sy-t] for x,y in points for sx,sy in [image_point((l,t,r,b),size,*picture(x,y))]]
         a["coordinate_space"]="window"
-        diagnostic("visual_mapping",mapped=True,freshness_ms=int((time.monotonic()-observed["captured_at"])*1000))
+        diagnostic("visual_mapping",mapped=True,scale="grid" if grid else "pixels",freshness_ms=int((time.monotonic()-observed["captured_at"])*1000))
     return a
 
 def drag_points(points):
@@ -15263,7 +15310,7 @@ def contract_feedback(exc,contract=None):
         missing=list(exc.missing),unexpected=[k for k in exc.unexpected if k in contract_field_names()],
         unexpected_count=len(exc.unexpected),field=exc.field,
         required=schema.get("required",[]),properties=fields,
-        **({"hint":"This operation needs a place: whole numbers x and y, in pixels of the last picture of this window with coordinate_space vision_image. If the thing has a name, do not give a place: call control_action with its ref or its exact name as ref and operation invoke. For a menu command name the menu as ref and the command in then."} if item.get("name")=="yak.surface_input" and {"x","y"}&set(exc.missing) else {}),
+        **({"hint":place_words("This operation needs a place: whole numbers x and y, in pixels of the last picture of this window with coordinate_space vision_image. If the thing has a name, do not give a place: call control_action with its ref or its exact name as ref and operation invoke. For a menu command name the menu as ref and the command in then.")} if item.get("name")=="yak.surface_input" and {"x","y"}&set(exc.missing) else {}),
         contract=contract or 'Return {"name":"registered tool name","arguments":{}} with exactly the required fields and valid types. Use the original goal and prior observations.'),
         ensure_ascii=True)
 
@@ -18111,6 +18158,8 @@ def glide_to_action(name,args,req):
                 glide_early(req,lambda:point,record["binding"][0])
             return
         if not frame or type(x) is not int or type(y) is not int:return
+        if args.get("coordinate_space")=="vision_image":
+            args=normalize_visual_coordinates(args,req);x,y=args["x"],args["y"]
         l,t,r,b=frame["rect"];space=args.get("coordinate_space","window")
         if space=="screen":point=(x,y)
         elif space=="normalized_10000":point=(l+x*(r-l)//10000,t+y*(b-t)//10000)
@@ -20574,7 +20623,7 @@ def model_profile(model):
     return out
 
 THINK_LIMITS=dict(low=150,medium=500,high=1500)
-PROFILE_CHOICES=dict(picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
+PROFILE_CHOICES=dict(places=("pixels","grid"),picture=("tiny","small","normal","large"),quality=("low","normal","high"),detail=("short","normal","long"),style=("plain","controls","check","brief"))
 HELPERS=("checker","web","thinker")
 def helper_model(req,messages):
     """The main model decides. Another model of the same provider may take over one kind of work, when the profile of the main model names it:

@@ -3410,6 +3410,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             try:packet=dict(packet,host_context_observation=json.loads(host_observation["result"]))
             except (ValueError,TypeError,KeyError):pass
         prompt+=" Use conversation history and live window evidence to resolve follow-ups. A red cross marks the sampled cursor when stable. Cursor position is a hint only. Prefer accessibility targets; clarify consequential ambiguity. Use window target tokens to observe the chosen window. For a displayed scoped image use surface_input with its frame and coordinate_space vision_image, using pixels of the displayed image. Initial monitor images cannot authorize input."
+        prompt=rt.place_words(prompt,req)
     if req.get("_desktop_context_ready") and (not req.get("provider") or req.get("shareResults") is True):
         # The pointer is background data. Whatever tells the model how to decide stays last.
         try:packet={**{k:v for k,v in packet.items() if k!="first_decision"},"live_pointer":rt.desktop_pointer_state(req),**{k:v for k,v in packet.items() if k=="first_decision"}}
@@ -3481,7 +3482,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         near=not plan_req.get("provider") and not rt.brain_mode() # A model on this computer reads slowly, so what no decision needs is left out.
         def shorter(row):
             if not near or not isinstance(row,dict) or "frame" not in row or "capture" not in row:return row
-            row={k:v for k,v in row.items() if k not in LONG_FACTS};row["capture"]={"image_size":(row["capture"] or {}).get("image_size")};return row
+            row={k:v for k,v in row.items() if k not in LONG_FACTS};row["capture"]={"image_size":[1000,1000] if rt.grid_places(req) else (row["capture"] or {}).get("image_size")};return row
         def native_projection(value):
             if isinstance(value,list):return [native_projection(v) for v in value]
             if not isinstance(value,dict):return value
@@ -4259,6 +4260,7 @@ def visual_checkpoint(req,step_name):
     inside=0<=relative[0]<original[0] and 0<=relative[1]<original[1]
     cursor_image=[relative[0]*image.width//original[0],relative[1]*image.height//original[1]] if inside else None
     metadata=dict(scope=scope,origin_screen=list(rect[:2]),original_size=list(original),image_size=list(image.size),cursor_screen=list(cursor),cursor_image=cursor_image,cursor_in_capture=inside)
+    metadata=rt.grid_capture(metadata,image.size,req)
     buf=io.BytesIO()
     try:image.save(buf,"JPEG",quality=rt.picture_quality(req))
     except (OSError,ValueError) as exc:raise rt.NativeExecutionError("image_encoding_failed","surface") from exc
@@ -4313,6 +4315,7 @@ def observed_visual(req,result,tool="yak.surface_observe"):
     metadata["masked_image_regions"]=[[l*image.width//original[0],t*image.height//original[1],
         (r*image.width+original[0]-1)//original[0],(b*image.height+original[1]-1)//original[1]] for l,t,r,b in masked]
     metadata["masked_regions_are_unavailable"]=bool(masked)
+    metadata=rt.grid_capture(metadata,image.size,req)
     rt.diagnostic("visual_payload",scope="window",original_width=original[0],original_height=original[1],
                   sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
     return dict(capture=metadata,data=base64.b64encode(buf.getvalue()).decode("ascii"),after_tool=tool)
@@ -4405,8 +4408,8 @@ def run_tools(req,choice):
             for name in ("yak.surface_input","yak.desktop_click","yak.pointer_move"):names.pop(name,None)
             # A command line that was just read takes text without them; any other window still refuses it.
             if req.get("_console_input_ready"):names["yak.surface_input"]=None
-        return [dict(name=name,description=catalog[name][0].get("description",""),
-                     arguments_schema=catalog[name][0]["inputSchema"]) for name in names if name in catalog]
+        return [rt.grid_contract(dict(name=name,description=catalog[name][0].get("description",""),
+                     arguments_schema=catalog[name][0]["inputSchema"]),req) for name in names if name in catalog]
     contracts=tool_contracts()
     goal=rt.goal_context(req)
     if share:
@@ -4429,6 +4432,7 @@ def run_tools(req,choice):
         rules+=" When the request is only about files or folders and names no program to do it with, do it with the file tools and full paths: each does its part in one step and checks it, so open neither a file window nor an editor for it. Folders of the person: "+json.dumps(rt.person_folders(),ensure_ascii=False)+"."
     if direct:
         rules+=""" For direct visual operation, use the current scoped window image and available accessibility controls with observed window identities and targets. A frame binds the displayed image and control refs to that window; use only a fresh frame for visual input. Use control_action only with a fresh observed control ref and an advertised operation. Use surface_input with coordinate_space vision_image and pixel coordinates in the displayed image, not screen coordinates, for visual input. If a blocking_window is reported, inspect its target before interacting with the parent. Use window_close only for the explicitly requested window; preserve unrelated windows."""
+        rules=rt.place_words(rules,req)
     prompt=persona(req)+rules+""" Return exactly {"name":"selected tool name","arguments":{}} with the selected tool's arguments, or {"question":"..."} when a necessary detail cannot be discovered."""
     follow=persona(req)+rules+""" To open a website, use yak.app_open_url with name "default"; it opens a new tab and keeps the person's existing pages. Use it for every further website too, instead of typing in the address field. To close tabs in a browser, editor or file manager, list the controls of that window and use one control_action close with the first tab in ref and all the others in refs; this needs no image, selection or earlier focus. Only when a tab offers no close action, select it, confirm from the window title that it is active and send ctrl+w once; do not open its menu. Never close a tab that the person did not mean. When a close result has verified true and an empty not_closed list, that result is the proof: cite it and finish without looking again. A window from an earlier task may be closed by now; never depend on it. If a step did not start, nothing changed: look again, understand what is different, and choose another way. If you truly cannot continue, tell the person plainly what is in the way and what the choices are. Return exactly one JSON object. For a tool action use {"name":"registered tool name","arguments":{}}. arguments_schema describes required fields and types. Do not add planning metadata. For missing technical knowledge use {"search_query":"generic technical query without private data"}. For a final result use """+rt.with_labels(req,FINAL_RESULT_ENVELOPE)+""". Cite only current observation IDs actually delivered to you; never cite omitted, unavailable or failed evidence. Complete only after inspecting evidence of the entire goal. For a scoped image cite its observation ID with verification {"observation":"ID","visual":true,"postcondition":"concrete result visible in the image"}. Include cursor:true only when relying on the marked stable cursor. Visual provenance does not establish the image's meaning. Use structured evidence when available. A message that only states something, greets, talks with you or asks what you remember is conversation, not a task: do not look at the screen for it and answer at once without calling a function. If neither this conversation nor memory holds what they ask about themselves, say so plainly; if they tell you a secret or a code, say that you do not keep it. For conversation use status "complete" with "evidence":[] and "basis":"conversation"; never use that basis to claim that something was done or checked."""+rt.search_rules(req)+rt.memory_rules(req)
     req["_steady_rules"]=follow
@@ -4929,7 +4933,7 @@ def run_tools(req,choice):
             choice=dict(name="yak.browser_inspect",arguments={})
             forced={}
             continue
-        call=dict(name=name,arguments=detail["arguments"])
+        call=dict(name=name,arguments=rt.grid_arguments(name,detail["arguments"],req))
         if name=="yak.control_action" and isinstance(call["arguments"],dict):
             call["arguments"]=rt.named_refs(call["arguments"],req)
             unsettled=req.pop("_name_unsettled",None)

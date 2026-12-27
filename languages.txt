@@ -1577,6 +1577,9 @@ setting.effort_none|off|выключено
 setting.effort_low|short|краткое
 setting.effort_medium|medium|среднее
 setting.effort_high|deep|глубокое
+setting.places|How the model names a place|Как модель указывает место
+setting.places_pixels|pixels (previous way)|пиксели (прежний способ)
+setting.places_grid|grid 0-999|сетка 0-999
 setting.speed|Mouse speed, %|Скорость мыши, %
 setting.settle|Wait before a click, ms|Пауза перед нажатием, мс
 setting.hold|Hold a click, ms|Удержание нажатия, мс

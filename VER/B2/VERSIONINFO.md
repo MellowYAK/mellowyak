@@ -2914,4 +2914,10 @@ Physical verification on alpha.459: see the results under Alpha.460.
 ## Alpha.460 Picture claims are looked at once more
 
 When a local model says that a picture shows the finished result, Yak looks at that picture once more by itself. Being nearly there no longer counts as done.
+Physical verification on alpha.460: see the results under Alpha.461.
+
+## Alpha.461 Places on a grid for models that were trained that way
+
+A profile can now say how its model names a place in a picture: in pixels, as before, or on a grid of 0 to 999, as many models for computer use were trained to do. Yak translates the grid before it clicks.
+The choice stands in the model's settings in the Studio, and the automatic improvement tries it when tasks failed. Without the choice nothing changes.
 Physical verification pending.
