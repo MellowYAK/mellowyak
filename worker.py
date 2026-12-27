@@ -5144,7 +5144,7 @@ def run_tools(req,choice):
             if unsettled and req.get("_name_lists",0)<3:
                 # None or several controls have this name. Nothing is pressed; the ones that are there are shown with their references.
                 req["_name_lists"]=req.get("_name_lists",0)+1
-                choice={"name":"yak.control_list"};forced=unsettled
+                choice={"name":"yak.control_list" if unsettled.get("query") else "yak.surface_observe"};forced=unsettled
                 req.pop("_native_pending",None) # The list takes the place of the call that could not be settled.
                 continue
         if name=="yak.window_present":

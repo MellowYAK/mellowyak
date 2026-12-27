@@ -1962,8 +1962,9 @@ def named_open_window(req):
             pid=win32process.GetWindowThreadProcessId(hwnd)[1]
             if pid not in stems:stems[pid]=psutil.Process(pid).name().rsplit(".",1)[0].casefold()
             if stems[pid] in ("explorer","heyyak") or pid==req.get("host"):return True
-            shown=re.split(r" [-\u2013\u2014] ",title.casefold())[-1].strip("\u200e\u200f\u202a\u202b\u202c")
-            if stems[pid] in names or shown in names or said_whole(shown):fits.append(hwnd)
+            parts=[p.strip(" *\u200e\u200f\u202a\u202b\u202c") for p in re.split(r" [-\u2013\u2014] ",title.casefold())];shown=parts[-1]
+            # A page or a document gives its window a name of its own in front of the name of the program.
+            if stems[pid] in names or shown in names or any(said_whole(p) for p in parts):fits.append(hwnd)
         except Exception:pass
         return True
     win32gui.EnumWindows(each,None)
@@ -3604,7 +3605,7 @@ _HISTORICAL_CLOSE_EVIDENCE={
 _HISTORICAL_CLOSE_RECEIPT={
     "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
     "verification":"code","stated_outcome":"code"}
-_HISTORICAL_INPUT={"elsewhere_in_page":"excluded","elsewhere_note":"excluded","lists":"excluded","lists_note":"excluded","scrolled_part":"excluded","scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
+_HISTORICAL_INPUT={"shown_by_name":"excluded","shown_note":"excluded","elsewhere_in_page":"excluded","elsewhere_note":"excluded","lists":"excluded","lists_note":"excluded","scrolled_part":"excluded","scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
     "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
@@ -4526,7 +4527,7 @@ def operation_authorization_hash(name,args,req=None):
         record=(req.get("_uia_control_refs") or {}).get(args["ref"])
         if not record:return rejected("observed_record_missing")
         if not target:return rejected("target_identity_mismatch")
-        item,scope,binding,row,_,_=record
+        item,scope,binding,row,beside,_=record
         try:
             diagnostic_context=dict(scope_equals_binding=bool(scope==binding),
                 scope_hwnd=int(scope[0]) if scope and scope[0] else None,
@@ -4601,7 +4602,7 @@ def operation_authorization_hash(name,args,req=None):
         if ref!=args["ref"]:return rejected("runtime_id_mismatch")
         diagnostic_stage="final_name"
         stage="control_name_mismatch"
-        if el.CurrentName!=label:return rejected("control_name_mismatch")
+        if el.CurrentName!=label and not still_called(item,label,beside):return rejected("control_name_mismatch")
         diagnostic_stage="final_role"
         stage="control_role_mismatch"
         if item.element_info.control_type!=role:return rejected("control_role_mismatch")
@@ -10986,7 +10987,7 @@ def physical_input(a,req):
     op=a["operation"]
     u=ctypes.windll.user32
     mouse,key,send=native_input_executor()
-    dragging=False;rolled=stood=None
+    dragging=turned=False;rolled=stood=None
     def carried(window):
         """The picture of the dragged item and its hint follow the pointer. They let the mouse through and cover nothing."""
         try:return win32gui.GetClassName(window)=="SysDragImage" or win32gui.GetWindowLong(window,-20)&0x80020==0x80020
@@ -11062,7 +11063,9 @@ def physical_input(a,req):
                     until=time.monotonic()+.05
                     while win32api.GetCursorPos()!=pos and time.monotonic()<until:time.sleep(.001)
                 if win32api.GetCursorPos()!=pos:native_invocation("mouse",win32api.SetCursorPos,pos)
-                actual=win32api.GetCursorPos()
+                actual=win32api.GetCursorPos();until=time.monotonic()+.04
+                # Windows sometimes tells the new place a moment late. A person who moves the mouse is still noticed, because the place then stays different.
+                while actual!=pos and time.monotonic()<until:time.sleep(.002);actual=win32api.GetCursorPos()
                 if actual!=pos:raise InterruptedError("Cursor position changed or clipped")
                 cursor=actual
             if fraction>=1:break
@@ -11226,6 +11229,9 @@ def physical_input(a,req):
             if op=="scroll":
                 try:rolled=scroll_of(item_at(start).element_info.element);stood=scroll_place(rolled) if rolled else None
                 except Exception:check_cancellation();rolled=stood=None
+                # A scroll further up from the very top can do nothing. What lies outside the picture is below.
+                turned=bool(stood and stood["at_start"] and not stood["at_end"] and op=="scroll" and a["ticks"]>0)
+                if turned:a=dict(a,ticks=-a["ticks"]);diagnostic("scroll_turned",ticks=a["ticks"])
             for n in range(abs(a["ticks"])):
                 guard()
                 point(x,y)
@@ -11267,7 +11273,7 @@ def physical_input(a,req):
         until=time.monotonic()+.4;now=scroll_place(rolled)
         while now==stood and time.monotonic()<until:time.sleep(.04);now=scroll_place(rolled)
         if now:
-            moved=dict(scrolled=now,verified=now!=stood,scroll_note=("It moved. " if now!=stood else "It did not move. ")+("This is the end; nothing is further down." if now["at_end"] else "This is the start; nothing is further up." if now["at_start"] else "More is above and below."))
+            moved=dict(scrolled=now,verified=now!=stood,scroll_note=("It stood at the start, so Yak went down. Negative ticks go down. " if turned and now!=stood else "It moved. " if now!=stood else "It did not move. ")+("This is the end; nothing is further down." if now["at_end"] else "This is the start; nothing is further up. Negative ticks go down." if now["at_start"] else "More is above and below."))
             diagnostic("wheel_place",changed=now!=stood)
     return dict(action_id=uuid.uuid4().hex,dispatched=True,**moved,requires_inspection=op not in ("move","move_relative","hover"),
                 **(dict(hwnd=hwnd,observation_target=observation) if observation else {}),
@@ -11848,6 +11854,8 @@ def extra_call(key,a,req):
                 record["control_refs"]={item["ref"] for item in controls}
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
                 if page.get("lists"):result.update(lists=page["lists"],lists_note=page["lists_note"])
+                shown=req.pop("_shown_by_name",None)
+                if shown:result.update(shown_by_name=shown,shown_note="This thing has no action of its own and was not used yet. It is in the picture now: use surface_input at its place there.")
                 if page.get("elsewhere_in_page"):result.update(elsewhere_in_page=page["elsewhere_in_page"],elsewhere_note="These are also in this page but not in controls; some stand further up or down, outside the picture. To use one, call control_action with its name as ref; Yak brings it into view by itself. Do not scroll to look for it.")
                 if sum(c.get("role") in ("ListItem","TreeItem","DataItem") for c in controls)>1 and page.get("drag_hint"):result["drag_hint"]=page["drag_hint"]
                 if page.get("open_hint") and any(c.get("role")=="ListItem" for c in controls):result["open_hint"]=page["open_hint"]
@@ -13998,14 +14006,15 @@ def ui_action(key,a,req):
             # The rest of a page is not in the picture. Its names cost little here and spare the search by scrolling.
             try:
                 begun=time.monotonic();told={(r["role"],r["label"]) for r in rows[start:end]};seen={(r["role"],r["label"]) for r in snapshot}
-                asked=recall_keys(str(req.get("goal") or "").casefold());names={}
+                asked=recall_keys(str(req.get("goal") or "").casefold())-recall_keys(win32gui.GetWindowText(binding[0]).casefold());names={}
                 def in_page(row):
                     b=row.get("bounds_screen");return bool(b) and any(max(b[0],p[0])<min(b[2],p[2]) and max(b[1],p[1])<min(b[3],p[3]) for p in pages)
                 # A field that is cut off at the edge of the picture is not in the list either, and is not further down for Windows.
                 for r in [*(x for x in snapshot if in_page(x)),*(x for x in inspect(further=True)[1] if (x["role"],x["label"]) not in seen)]:
                     name=" ".join(str(r["label"] or "").split())[:50]
-                    if not name or name in names or not r["actions"] or r["role"] in ("Document","Text","DataItem","HeaderItem","Header") or (r["role"],r["label"]) in told or (r.get("parent") or {}).get("automationId")=="TitleBar":continue
-                    names[name]=(not (asked&recall_keys(name.casefold())),r["role"] not in ("Edit","ComboBox","CheckBox","RadioButton","Slider","Spinner"),r["role"] not in ("Button","Hyperlink","TabItem","MenuItem","ListItem","TreeItem"))
+                    named=bool(asked&{k for k in recall_keys(name.casefold()) if len(k)>3})
+                    if not name or name in names or r["role"] in ("Document","Window","Pane") or not named and (not r["actions"] or r["role"] in ("Text","DataItem","HeaderItem","Header")) or (r["role"],r["label"]) in told or (r.get("parent") or {}).get("automationId")=="TitleBar":continue
+                    names[name]=(not named,r["role"] not in ("Edit","ComboBox","CheckBox","RadioButton","Slider","Spinner"),r["role"] not in ("Button","Hyperlink","TabItem","MenuItem","ListItem","TreeItem"))
                 elsewhere=sorted(names,key=names.get)[:24]
                 diagnostic("page_elsewhere",count=len(names),duration_ms=round((time.monotonic()-begun)*1000))
             except Exception as exc:check_cancellation();diagnostic("page_elsewhere_failed",type=type(exc).__name__)
@@ -19989,6 +19998,11 @@ def clicked_spot(req,result,binding):
     except Exception as exc:
         check_cancellation();diagnostic("click_trace_failed",type=type(exc).__name__);return {}
 
+def still_called(item,label,beside):
+    """The same thing of the window, whose name now also holds the names of what opened inside it, or no longer does."""
+    name=str(item.element_info.element.CurrentName or "")
+    if len(name)<len(label):return name_with_contents(label,name,[r["label"] for r in beside or []])
+    return name_with_contents(label,name,[str(d.element_info.name or "") for d in item.descendants()[:80]])
 def name_with_contents(old,new,labels):
     """Whether one of two names is the other one followed only by the names of things that stand inside. "Track 1" and "Track 10" are two different entries."""
     squash=lambda text:"".join(str(text or "").split());short,long=sorted((squash(old),squash(new)),key=len)
@@ -20259,6 +20273,12 @@ def named_refs(args,req):
             same=[r for r in fits if before and (r["role"],r.get("automationId"))==before]
             if len(same)==1:fits=same;diagnostic("name_settled_by",way="identifier")
         if len(fits)!=1:
+            # A card, a picture or a text has no action of its own. Called by its name, it is brought into the picture, where it can be pointed at.
+            plainly=[r for r in rows if not fits and plain(r.get("label"))==plain(name) and r["ref"] in (req.get("_uia_control_refs") or {})]
+            if len(plainly)==1 and len(wanted)==1:
+                record=req["_uia_control_refs"][plainly[0]["ref"]];bring_into_view(record,record[2])
+                diagnostic("named_thing_shown",role=plainly[0]["role"])
+                req["_shown_by_name"]=name;req["_name_unsettled"]=dict(target=target);return args
             diagnostic("control_name_unsettled",count=len(fits));asked=list(wanted)
             if not fits and before and not any("|" in part for part in before[1:]):
                 # The program may call this control something else now. It is shown, never pressed by itself: a control such as Play can also be Pause at the moment.

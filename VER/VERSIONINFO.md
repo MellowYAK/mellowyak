@@ -4282,3 +4282,15 @@ Files: `runtime_yak.py` (`control_list`, `surface_observe`, `name_with_contents`
 - The lines of the history are saved beside the work. Each one had stopped a step for about a tenth of a second, several times in every step.
 - On alpha.491 these examination tasks passed: game_move (70 s with the start of the model; it had wandered for 4 minutes on alpha.490), see_point (21 s, before 45 s and 105 s), cookies (69 s), hover (62 s). suggest was stopped after two minutes; its cause is the first point above.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.493 Things that are called by their name
+Baseline: alpha.492, 2026ea4.
+Files: `runtime_yak.py` (`named_open_window`, `still_called`, `named_refs`, `control_list`, `surface_observe`, `physical_input`), `worker.py`.
+- A window is also known by the name of its page or document, when the request says that name as a whole. The task then starts with a look at that window, which saves one decision.
+- The check just before an action knows an entry whose own menu has just opened. Alpha.492 knew it in the list, but not in this check.
+- A card, a picture or a text without an action of its own is brought into the picture when the model calls it by its name, and a new look follows. Before, the model was only told that there was nothing to press.
+- Texts outside the picture are named too, when the request uses their words. Words that only repeat the title of the window do not count.
+- A scroll up at the very top of a page goes down, and the result says so. The model had scrolled up at the top again and again. Every scroll result at the top also says which sign goes down.
+- Windows sometimes tells the new place of the pointer a moment late. Yak waits up to 40 ms before it takes that for a movement of the person.
+- On alpha.492: suggest passed (91 s with the start of the model), cookies 36 s (before 69 s), hover 72 s, context_menu 79 s. drag was stopped after two minutes; its causes are the points above.
+STATUS: built. The result in the real Yak follows.
