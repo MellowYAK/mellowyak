@@ -2950,4 +2950,10 @@ Physical verification on alpha.465: see the results under Alpha.466.
 ## Alpha.466 Several guessers beside one model
 
 Several small guessers that lie beside a model are recognised and compared, also together with guessing from the text itself.
+Physical verification on alpha.466: see the results under Alpha.467.
+
+## Alpha.467 A second card division gets its own tries
+
+- The search for settings keeps improving a second division between the cards when it is nearly as quick as the best one, so a quicker pair of division and step size is found without a person.
+- Measured on the computer with two cards: a model of 35B reads 1110 and writes 56 tokens a second, a step takes 7.9 seconds instead of 8.4.
 Physical verification pending.

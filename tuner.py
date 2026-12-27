@@ -90,6 +90,13 @@ def round_of(number,about,best,rows,cards,cpu,most=6):
     for r in lead+good:
         change={k:v for k,v in r["layout"].items() if best["layout"].get(k)!=v and k not in ("cards","split","layers","experts_out")}
         if change:add("together",dict(best["layout"],**change))
+    # Another division between the cards that is nearly as quick gets changes of its own. Joined with the right step size it can pass the best one.
+    where=lambda r:(tuple(r["layout"].get("cards") or ()),bool(r["layout"].get("experts_out")))
+    rival=min((r for r in fine if where(r)!=where(best) and r["step"]<best["step"]*1.06),key=lambda r:r["step"],default=None)
+    if rival:
+        near=neighbours(about,rival["layout"],cards,cpu);dice.shuffle(near);near.sort(key=lambda x:x[0] not in ("batch","several_cards","eyes"));room=len(fresh)+max(1,most//2)
+        for name,change in near:
+            if len(fresh)<room:add(name,dict(rival["layout"],**change))
     dice.shuffle(single)
     for name,change in single:add(name,dict(best["layout"],**change))
     pairs=[(a,b) for a in single for b in single if a[0]<b[0]];dice.shuffle(pairs)
