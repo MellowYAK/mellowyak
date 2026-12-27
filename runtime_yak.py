@@ -19891,7 +19891,12 @@ def clicked_spot(req,result,binding):
         if not (0<=x<w and 0<=y<h):return {}
         box=(max(0,x-12),max(0,y-12),min(w,x+13),min(h,y+13));delta=ImageChops.difference(*(v.crop(box) for v in views)).convert("L")
         share=sum(delta.histogram()[25:])/((box[2]-box[0])*(box[3]-box[1]));diagnostic("click_trace",share=round(100*share))
-        if share<.4:return {}
+        if share<.4:
+            places=req.setdefault("_quiet_spots",[]);again=any(abs(p[0]-spot["point"][0])<7 and abs(p[1]-spot["point"][1])<7 for p in places);places.append(spot["point"])
+            if again:
+                diagnostic("click_repeated")
+                return dict(clicked_place_note="You clicked this very place before, and each of these clicks was delivered. One more click on it brings nothing new. If this is the right place and the request was only this click, it is done: finish, and say so if the program shows no reaction. If something else was meant, click another place.")
+            return dict(clicked_place_note="The click was delivered. Your pointer lies on this place in the picture now and can cover a small item, so an item that you no longer see there was not missed because of that.") if share>=.05 else {}
         if not req.get("provider") and not brain_mode():
             around=views[0].crop((max(0,x-80),max(0,y-80),min(w,x+81),min(h,y+81)));around=around.resize((around.width*3,around.height*3),Image.LANCZOS)
             views[1].thumbnail((900,900));pictures=[]

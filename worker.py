@@ -603,6 +603,8 @@ def observe(window, revision, include_offscreen=False):
         req.AddProperty(prop)
     walker=automation.ControlViewWalker
     root=window.element_info.element.BuildUpdatedCache(req)
+    # The parts of a panel together in one question. Lists, tables and trees may have thousands of them, so those are still read one by one.
+    together=req.Clone();together.TreeScope=3
     refs,nodes={},[]
     queue=deque([(root,0,None)])
     # Cache all descriptor properties in each child retrieval; prune protected
@@ -667,6 +669,11 @@ def observe(window, revision, include_offscreen=False):
             if depth<9 and handle and rt.long_list(handle):
                 # Only the rows on the screen. The first rows of a scrolled list are not what the person sees.
                 below.extend((row,level,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}) for row in rt.shown_rows(automation,handle,req)[:max(0,180-len(queue))])
+            elif depth<9 and role not in ("List","Tree","DataGrid","Table","Document","TreeItem"):
+                parts=el.BuildUpdatedCache(together).GetCachedChildren()
+                for i in range(min(parts.Length,60) if parts else 0):
+                    if len(below)>=240:break
+                    below.append((parts.GetElement(i),level,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}))
             elif depth<9:
                 child=walker.GetFirstChildElementBuildCache(el,req)
                 count=0

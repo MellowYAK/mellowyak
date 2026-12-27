@@ -3189,3 +3189,11 @@ Files: `runtime_yak.py`, `CheckLanguages.ps1`, `build.en.json`.
 - The control test uses the same preparation steps as Yak itself now, so an error of this kind shows there first.
 - In quiet mode, text in a free text area of a web page is no longer reported as done, because its page is not told.
 STATUS: built. The full practice examination follows.
+
+### Alpha.488 After 19 of 19
+Baseline: alpha.487, bab6073.
+Result of alpha.487 in Yak with the local model qwen4-35b-a3b on the P40, thinking low, places in pixels: 19 of 19 of the practice examination in 1131 seconds. It is the first time that all 19 passed; the best before was 18. This is one run.
+Files: `runtime_yak.py`, `worker.py`.
+- Clicking the small red square passed, but took 105 seconds: the pointer covered the square after the click, so the model moved the pointer away and clicked again, three times. It is told now that the pointer can cover a small item, and that a repeated click was delivered already.
+- The parts of a panel are read with one question instead of one after another. Nine open windows were read with the old and the new way: the same controls in each, and 1625 instead of 1782 milliseconds for all together.
+STATUS: built. The 49 tasks of the examination that are not among these 19 follow.
