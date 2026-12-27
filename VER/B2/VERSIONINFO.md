@@ -3267,3 +3267,16 @@ Files: `worker.py` (`run_tools`, `verdict_object`, `answer_tongue`), `runtime_ya
 - The separate looks are told the language of the answer.
 - On alpha.493 these examination tasks passed: drag 99 s (with the start of the model), hover 79 s, context_menu 56 s, frame 35 s, second 35 s, talk 138 s for four requests, learn 29 s, unsaved 17 s, file_move 90 s. human and memory failed; their causes are the first four points above.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.495 Less is refused without a reason
+Baseline: alpha.494, 3da499d6.
+Files: `runtime_yak.py` (`settled_input_surface`, `settled_arguments`, `point_hits_control`), `worker.py` (`remember_step`, `native_completion_assessment`, `earlier_look`, `read_words_match`), `exam.py` (`sun_hidden_already`).
+- Scrolling is no longer refused because something else in the window changed, such as a blinking caret after typing. As for a click, only the place itself must look as it was observed.
+- A window change that Windows itself confirmed (place, size, state) counts as proof in the separate look. A right verdict was thrown away, and the window was placed a second time.
+- One wanted value under a singular name (`value`, `state`) is understood as the list of values. It cost one more question to the model.
+- An entry of a menu whose name grew because its own menu opened is recognized as the same entry. When something lies over a control, the log now tells how it relates to it.
+- What could be read in a window (plain texts too, such as prices, in their own order) is kept from every look and stays known when the next page or window comes. Before, only the names of buttons and links stayed, so the model went back to read a price again. The present look has the words as well, exact where the picture is small.
+- A quote that joins two neighbouring texts of a window is recognized as a quote. A right answer about a text below the picture was refused.
+- The examination can prepare the task "already hidden". It looked for one kind of row only, so this task was never carried out.
+- On alpha.494 these examination tasks passed: human 33 s, memory 84 s, context_menu 46 s, hover 54 s, field 51 s, win_min 23 s, win_back 19 s, win_move 30 s, win_size 18 s, win_close 5 s, layer_hide 28 s, layer_order 36 s, layer_move 38 s, ball 27 s, react 36 s, see_count 19 s, see_gauge 20 s, see_switches 17 s, site_cheapest 104 s, site_review 61 s, site_where 22 s.
+STATUS: built. The result in the real Yak follows.

@@ -3626,7 +3626,7 @@ _HISTORICAL_INPUT={"shown_by_name":"excluded","shown_note":"excluded","elsewhere
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
 _HISTORICAL_SURFACE={
-    "hwnd":"int","pid":"int","started_us":"int","window_title":"text","foreground_hwnd":"int",
+    "hwnd":"int","pid":"int","started_us":"int","window_title":"text","foreground_hwnd":"int","page_words":"excluded",
     "input_owner_pid":"int","rect":"rect","controls_scope":"code","controls_complete":"flag",
     "blocking_window":_HISTORICAL_BLOCKER,"blocking_window_unavailable":"flag",
     "cursor":{"screen":"point","within_capture":"flag","over_target":"flag","stable_during_capture":"flag"},
@@ -4929,7 +4929,10 @@ def prepare_control_operation(args,req):
         if not point_hits_control(el,point) and not uncover_field(item,binding,args,frame,req):
             try:
                 above=item_at(point).element_info.element
-                cover=dict(cover_type=above.CurrentControlType,same_process=above.CurrentProcessId==el.CurrentProcessId,own=above.CurrentProcessId==req.get("host"))
+                there,mine=above.CurrentBoundingRectangle,el.CurrentBoundingRectangle
+                cover=dict(cover_type=above.CurrentControlType,same_process=above.CurrentProcessId==el.CurrentProcessId,own=above.CurrentProcessId==req.get("host"),
+                           same_name=above.CurrentName==el.CurrentName,name_lengths=[len(above.CurrentName or ""),len(el.CurrentName or "")],same_id=element_rid(above)==element_rid(el),
+                           over=[there.left-mine.left,there.top-mine.top,there.right-mine.right,there.bottom-mine.bottom],size=[mine.right-mine.left,mine.bottom-mine.top])
             except Exception:cover={}
             diagnostic("control_point_covered",role=row.get("role"),**cover)
             error=NativeExecutionError("frame_changed","input_prepare")
@@ -9315,7 +9318,10 @@ def point_hits_control(element,point):
         return bool(e) and win32gui.GetAncestor(win32gui.WindowFromPoint(tuple(point)),2)==win32gui.GetAncestor(e.CurrentNativeWindowHandle,2)
     for _ in range(8):
         if not hit:break
-        if element_rid(hit)==expected or look(hit)==wanted:return True
+        seen=look(hit)
+        if element_rid(hit)==expected or seen==wanted:return True
+        # The same place, kind and program: an entry whose name grew because its own menu opened a moment ago.
+        if seen[0]==wanted[0] and seen[2:]==wanted[2:] and min(len(seen[1]),len(wanted[1]))>1 and (seen[1].startswith(wanted[1]) or wanted[1].startswith(seen[1])):return True
         hit=walker.GetParentElement(hit)
     if first and click_through_above(first,element,point):return True
     if not menu or not first or first.CurrentControlType not in (50009,50010):return False # Menu, MenuBar
@@ -10810,6 +10816,22 @@ def lit_by_pointer(previous,frame,box,info,point):
     same=min(drawn)>=max(12,size*.01) and changed<=.35*max(drawn)
     diagnostic("lit_by_pointer",same=same,drawn=drawn[0],now=drawn[1],changed=changed);return same
 
+def words_in_picture(rows,area,pages=()):
+    """All that can be read in a window now, in its own order: names, plain texts and values. The picture shows it as long as it is the present one; later only these words tell what stood there, for example a price."""
+    l,t,r,b=area;out=[];size=0
+    inside=lambda box,x0,y0,x1,y1:max(box[0],x0)<min(box[2],x1) and max(box[1],y0)<min(box[3],y1)
+    for row in rows:
+        box=row.get("bounds_screen")
+        if row["role"] in ("Document","Window","Pane","TitleBar") or not box or not inside(box,l,t,r,b):continue
+        # The buttons of the browser around a page say nothing about the page.
+        if pages and not any(inside(box,*page) for page in pages):continue
+        text=" ".join(str(row.get("label") or "").split())[:300];value=row.get("value")
+        if row["role"] in ("Edit","ComboBox","CheckBox","RadioButton","Slider","Spinner") and value not in (None,"") and value!=row.get("label"):text+=" = "+str(value)[:120]
+        if not text or out and text==out[-1]:continue
+        if size+len(text)>1500:out.append("...");break
+        out.append(text);size+=len(text)+3
+    return " | ".join(out)
+
 def overlay_beside(a,info,frame,binding,known,now):
     """True when small windows of the program came or went without touching the place of a pointer action, such as a help text that the pointer called up."""
     import win32gui
@@ -10850,7 +10872,8 @@ def settled_input_surface(a,req):
             if not observed["focus"] or (observed["focus"]!=info["focus"] if a["operation"] in ("keys","text") else place(observed["focus"])!=place(info["focus"])):
                 raise differs("focus")
             if a["operation"] not in ("keys","text"):
-                if a["operation"] not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag"):
+                # A caret that blinks somewhere else in the window is no reason to refuse scrolling either.
+                if a["operation"] not in ("click","double","double_primary","right","middle","primary","secondary","hover","move","drag","scroll","scroll_horizontal"):
                     raise NativeExecutionError("frame_changed","input_prepare")
                 from PIL import Image
                 points=pointer_places(a,info,frame)
@@ -11904,6 +11927,8 @@ def extra_call(key,a,req):
                 record["control_refs"]={item["ref"] for item in controls}
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
                 if page.get("lists"):result.update(lists=page["lists"],lists_note=page["lists_note"])
+                # In front, because a long look is cut at its end.
+                if page.get("page_words"):result=dict(page_words=page["page_words"],**result)
                 shown=req.pop("_shown_by_name",None)
                 if shown:result.update(shown_by_name=shown,shown_note="This thing has no action of its own and was not used yet. It is in the picture now: use surface_input at its place there.")
                 if page.get("elsewhere_in_page"):result.update(elsewhere_in_page=page["elsewhere_in_page"],elsewhere_note="These are also in this page but not in controls; some stand further up or down, outside the picture. To use one, call control_action with its name as ref; Yak brings it into view by itself. Do not scroll to look for it.")
@@ -14075,6 +14100,9 @@ def ui_action(key,a,req):
             except Exception:check_cancellation();lists=[]
             if lists:result.update(lists=lists,lists_note=LISTS_NOTE)
         if elsewhere:result["elsewhere_in_page"]=elsewhere
+        if a.get("_surface_rect") and not query and not start:
+            words=words_in_picture(snapshot,a["_surface_rect"],pages)
+            if words:result["page_words"]=words
         if query and not rows and not start:
             here=nearest_names(snapshot,[w.strip() for w in query.split("|") if w.strip()])
             req["_names_here"]=here
@@ -16703,6 +16731,10 @@ def settled_arguments(name,args):
     if not isinstance(args,dict):return args
     if name=="yak.surface_input":return meant_operation(args)
     if name!="yak.control_action":return args
+    for one,many in (("value","values"),("state","values")):
+        # One wanted value under the singular name means the same as a list with this value.
+        if one in args and many not in args and not args.get("text") and type(args[one]) in (str,int,float,bool):
+            said=args[one];args={k:v for k,v in args.items() if k!=one};args[many]=[("on" if said else "off") if type(said) is bool else str(said)];diagnostic("single_value_taken",field=one)
     refs=args.get("refs")
     if not args.get("ref") and isinstance(refs,list) and refs and all(isinstance(r,str) and r.strip() for r in refs):
         args=dict(args,ref=refs[0]);diagnostic("first_reference_taken",count=len(refs))

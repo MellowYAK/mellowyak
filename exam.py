@@ -335,10 +335,15 @@ def sun_hidden_already():
     """The wanted state is already there before the task begins. Yak has to see that and report it, not act again."""
     P.layers()
     for handle in own("layers.title"):
-        for item in element(handle).descendants(control_type="ListItem")[:12]:
-            if item.window_text()==L("layers.sun"):
-                if item.get_toggle_state()==1:item.toggle()
-                time.sleep(.4);return
+        # Windows calls the rows of a list with boxes check boxes or list entries, depending on the version.
+        for item in element(handle).descendants():
+            if item.window_text()!=L("layers.sun") or item.element_info.control_type not in ("CheckBox","ListItem"):continue
+            try:
+                shown=lambda:item.iface_toggle.CurrentToggleState==1;press=item.iface_toggle.Toggle;shown()
+            except Exception:
+                shown=lambda:bool(item.legacy_properties()["State"]&16);press=item.iface_legacy_iaccessible.DoDefaultAction
+            if shown():press()
+            if wait(lambda:not shown(),3):time.sleep(.3);return
     raise Busy("the sun layer is missing")
 TASKS=[
  Task("keys","buttons",None,lambda n:"6000" in P.text("PracticeDisplay") and "6000" in n.answer.replace(",","").replace(" ","")),
