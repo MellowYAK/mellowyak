@@ -2879,4 +2879,9 @@ Physical verification on alpha.453: see the results under Alpha.454.
 
 A long task no longer outgrows the memory of a local model: older steps are left out in blocks, before the request gets too long.
 When one answer of a local model cannot be read, the task goes on instead of ending with an error.
+Physical verification on alpha.454: see the results under Alpha.455.
+
+## Alpha.455 A local model sees plainly what its click did
+
+After a click, a local model is told plainly at the end of the message what its click did. Before, it overlooked that a thing had vanished because it was hit, and went on clicking.
 Physical verification pending.

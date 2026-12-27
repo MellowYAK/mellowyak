@@ -3253,6 +3253,10 @@ def needless_question(req,observations):
     req["_question_weighed"]=(bool(req.get("_desktop_last_action")),);return True
 
 LONG_FACTS=("display_topology","masked_regions","owned_overlays","started_us","window_rect","rect","dpi","input_owner_pid","foreground_hwnd","focus","controls_scope","control_window_target","cursor")
+def last_effect(packet):
+    """What the last click did, taken out of the long result. A small model overlooks it there, takes a thing that vanished for one that never existed, and goes on clicking."""
+    try:return json.loads(packet["observations"][-1]["result"]).get("clicked_place_note")
+    except (KeyError,IndexError,TypeError,ValueError,AttributeError):return None
 def recent_exchanges(history,size,most=14000,left=6000):
     """The latest steps that fit into the memory of a local model. They are dropped in blocks and not one by one, so that the beginning stays the same for several steps and need not be read again."""
     first=0;used=[]
@@ -3491,6 +3495,8 @@ JSON object with text, status incomplete, and evidence. Do not invent references
         if near and "goal" in native_packet:
             # What stays the same stands first, then what was done, and the present state with its picture last. The engine then reads only the end again.
             steady=dict(role="user",content=json.dumps(native_projection({k:native_packet.pop(k) for k in ("goal","methods_that_worked_before","ways_that_failed_here","learned_from_failures") if k in native_packet}),ensure_ascii=False))
+            effect=last_effect(packet)
+            if effect:native_packet["effect_of_your_last_click"]=effect
             history=recent_exchanges(req.get("_native_tool_history",[]),lambda c:len(json.dumps(shorter(json.loads(json.loads(c["result"]).get("result") or "{}")) if '"capture' in c["result"] else c["result"],ensure_ascii=False)))
         messages[1]=dict(role="user",content=json.dumps(native_projection(native_packet),ensure_ascii=False))
         if visual:
