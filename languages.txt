@@ -2943,3 +2943,36 @@ layout.guesser_beside|A small model made for it|Маленькая модель,
 layout.guesser_beside2|A second small model made for it|Вторая маленькая модель, сделанная для неё
 manual.last|Card for the last layers|Карта для последних слоёв
 manual.eyes|Card for pictures|Карта для снимков
+backup.title|Backup|Резервная копия
+backup.help|One file keeps your memory, settings, test results and drawn items, for example before Windows is installed again.|Один файл сохраняет память, настройки, результаты проверок и нарисованные вещи, например перед переустановкой Windows.
+backup.save|Save a backup|Сохранить копию
+backup.restore|Restore from a backup|Восстановить из копии
+backup.filter|Yak backup (*.zip)¦*.zip|Копия Yak (*.zip)¦*.zip
+backup.saving|Saving. This takes a few seconds.|Сохраняю. Это займёт несколько секунд.
+backup.saved|Saved: {0} ({1} MB). The file is private: it holds your conversations.|Сохранено: {0} ({1} МБ). Это личный файл: в нём ваши разговоры.
+backup.same_drive|It is on the same drive as Windows. Copy it to another drive before you erase Windows.|Он на том же диске, что и Windows. Скопируйте его на другой диск, прежде чем стирать Windows.
+backup.failed|The backup did not work. Nothing was changed. Try another folder.|Не получилось. Ничего не изменено. Попробуйте другую папку.
+backup.checking|Checking the file.|Проверяю файл.
+backup.not_one|This file is not a Yak backup, or it is damaged. Nothing was changed.|Это не копия Yak, или файл повреждён. Ничего не изменено.
+backup.busy|Yak is busy. Stop the task first, then try again.|Yak занят. Сначала остановите задачу, затем повторите.
+backup.sure|Restore the backup of {0} with {1} files? It replaces the present memory and settings. Yak first saves what is here now, then closes and opens again.|Восстановить копию от {0}, файлов: {1}? Она заменит нынешние память и настройки. Сначала Yak сохранит то, что есть сейчас, затем закроется и откроется снова.
+backup.restored|Your backup is restored. If you use a cloud model, enter its key again.|Копия восстановлена. Если вы пользуетесь облачной моделью, введите её ключ снова.
+backup.restore_failed|The backup could not be restored completely. What was here before is kept in the folder named backups inside the Yak folder.|Копию не удалось восстановить полностью. Прежние данные хранятся в папке backups внутри папки Yak.
+backup.models_missing|These models are not where they were: {0}. Download them again or add their files in the model studio.|Этих моделей нет на прежнем месте: {0}. Скачайте их снова или добавьте их файлы в студии моделей.
+guide.open|How does this work?|Как это работает?
+guide.all|Yak guides|Руководства Yak
+guide.backup.title|Backup and restore|Копия и восстановление
+guide.backup.h1|What is it?|Что это?
+guide.backup.t1|A backup is one file with what Yak learnt and what you chose. With it Yak continues where it was, also after Windows was installed again or on another computer.|Копия — это один файл со всем, что Yak узнал и что вы выбрали. С ней Yak продолжит с того же места, даже после переустановки Windows или на другом компьютере.
+guide.backup.h2|When do I need it?|Когда это нужно?
+guide.backup.t2|Before you install Windows again, before you move to another computer, and now and then to be safe.|Перед переустановкой Windows, перед переходом на другой компьютер и время от времени для надёжности.
+guide.backup.h3|How do I save one?|Как сохранить?
+guide.backup.t3|1. Open Settings, then the page about memory.\n2. Press Save a backup.\n3. Choose a place on another drive or a USB stick. A file on the Windows drive is lost when Windows is erased.\n4. Wait for the word Saved.|1. Откройте настройки, затем страницу о памяти.\n2. Нажмите «Сохранить копию».\n3. Выберите место на другом диске или флешке. Файл на диске Windows пропадёт, если стереть Windows.\n4. Дождитесь слова «Сохранено».
+guide.backup.h4|How do I bring it back?|Как вернуть?
+guide.backup.t4|1. Open Yak on the new Windows.\n2. On the same page press Restore from a backup and choose the file.\n3. Yak checks the file, shows its date and asks once more.\n4. Yak closes, puts everything back and opens again.\n5. Enter the key of your cloud model again, if you use one.|1. Откройте Yak в новой Windows.\n2. На той же странице нажмите «Восстановить из копии» и выберите файл.\n3. Yak проверит файл, покажет его дату и спросит ещё раз.\n4. Yak закроется, вернёт всё на место и откроется снова.\n5. Если вы пользуетесь облачной моделью, введите её ключ снова.
+guide.backup.h5|What is inside?|Что внутри?
+guide.backup.t5|Memory and conversations, settings, the best settings found for each model, test results, and items and pictures that Yak drew.|Память и разговоры, настройки, лучшие найденные настройки для каждой модели, результаты проверок, а также вещи и картинки, которые нарисовал Yak.
+guide.backup.h6|What is not inside?|Чего внутри нет?
+guide.backup.t6|Keys and passwords of model services, because Windows locks them to your account. Permissions, so that a file can never give Yak a right. Models and engines, because they are very large: keep their folder on another drive or download them again.|Ключей и паролей служб, потому что Windows привязывает их к вашей учётной записи. Разрешений, чтобы файл никогда не давал Yak новых прав. Моделей и движков, потому что они очень большие: держите их папку на другом диске или скачайте снова.
+guide.backup.h7|Something went wrong|Что-то пошло не так
+guide.backup.t7|Before every restore Yak saves what was there in the folder named backups inside its own folder. Restore that file to go back.\nThe file holds your conversations. Do not give it to others.\nOn a computer with other graphics cards run the search for the best model settings again.|Перед каждым восстановлением Yak сохраняет прежние данные в папке backups внутри своей папки. Чтобы вернуться назад, восстановите этот файл.\nВ файле ваши разговоры. Не передавайте его другим.\nНа компьютере с другими видеокартами снова запустите поиск лучших настроек модели.

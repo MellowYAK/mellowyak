@@ -462,6 +462,7 @@ sealed partial class Yak : Window {
         neverLocked.Add(Bundle(accessGroup,"group.tools",agentToolsPanel,visualContext,directTools));
         Bundle(memoryGroup,"group.know",useNotes,Find(memoryGroup,"notes.title"));
         Bundle(memoryGroup,"group.talks",Find(memoryGroup,"chat.archive"),Find(memoryGroup,"diag.export"),Find(memoryGroup,"memory.recent"));
+        Bundle(memoryGroup,"backup.title",BackupSettings());
         // Deleting stands alone. A hand that slips must not hit it.
         var deleting=Bundle(memoryGroup,"group.delete",Note("group.delete_help"),Find(extraGroup,"memory.delete"));
         var deleteRow=deleting.Children[deleting.Children.Count-1] as StackPanel;if(deleteRow!=null)foreach(var one in deleteRow.Children)if(one is Button){((Button)one).Background=Ink("Danger");((Button)one).Padding=new Thickness(14,8,14,8);}
@@ -1265,7 +1266,7 @@ sealed partial class Yak : Window {
                 // The program comes first, because the windows take their colours from it.
                 Palette.DrawSafely();var program=new Application();ResourceDictionary look;using(var stream=typeof(Yak).Assembly.GetManifestResourceStream("StudioTheme.xaml"))look=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
                 program.Resources=look;look["OnWord"]=L("switch.on");look["OffWord"]=L("switch.off");EasyToHit(look);Palette.Shape=button=>{Dress(button,Role.Second);};Palette.Begin(L);
-                var yak=new Yak();
+                var yak=new Yak();yak.ContentRendered+=delegate {yak.TellRestored();};
                 if(Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--animation-lab"))yak.ContentRendered+=delegate {yak.OpenAnimationLab();};
                 var waiting=System.Threading.ThreadPool.RegisterWaitForSingleObject(show,delegate {
                     yak.Dispatcher.BeginInvoke(new Action(delegate {yak.Open();}));

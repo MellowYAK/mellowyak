@@ -2956,4 +2956,14 @@ Physical verification on alpha.466: see the results under Alpha.467.
 
 - The search for settings keeps improving a second division between the cards when it is nearly as quick as the best one, so a quicker pair of division and step size is found without a person.
 - Measured on the computer with two cards: a model of 35B reads 1110 and writes 56 tokens a second, a step takes 7.9 seconds instead of 8.4.
+Physical verification on alpha.467: see the results under Alpha.468.
+
+## Alpha.468 Backup, restore and guides
+
+Files: `backup.py`, `Backup.cs`, `Companion.cs`, `build.cmd`, `Compile.ps1`, `languages.txt`, `tools/make_guides.py`, `docs`, `README.md`.
+- Settings, memory page: one button saves memory, settings, model profiles, test results and drawn items to one file, another restores it. Keys, permissions and models never enter the file, and files that look like they hold a key are left out.
+- A restore checks every file first, saves the present state, waits until Yak has closed, and opens Yak again with a message.
+- Guides: the text lives in `languages.txt`, opens inside Yak, and is written to `docs/guides` by a tool. The README is now a short start for people; the earlier notes moved to `docs/VERSION_HISTORY.md` unchanged.
+Results: the helper saved the real data (76 files, 47 MB, 7 s) and read it back. The restore was not yet run.
+Next action: test the buttons and a restore on the built program, then try the next inference engine.
 Physical verification pending.
