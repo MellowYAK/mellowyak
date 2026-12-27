@@ -150,6 +150,7 @@ he.instant.renamed|השם של {0} הוא עכשיו {1}.|השם של {0} הוא
 he.instant.moved|{0} נמצא עכשיו בתיקייה {1}.|{0} נמצא עכשיו בתיקייה {1}.
 he.instant.unchanged|שלחתי "{0}", אבל לא נראה שינוי על המסך.|שלחתי "{0}", אבל לא נראה שינוי על המסך.
 he.instant.unknown|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.
+he.agent.presence_question|הדף מבקש סימן שיש כאן אדם: "{0}". זו החלטה שלך, ולכן עוד לא לחצתי. ללחוץ עליו בשבילך עכשיו?|הדף מבקש סימן שיש כאן אדם: "{0}". זו החלטה שלך, ולכן עוד לא לחצתי. ללחוץ עליו בשבילך עכשיו?
 he.agent.closure_process_exited|החלון נסגר, והתוכנה כבר לא פועלת.|החלון נסגר, והתוכנה כבר לא פועלת.
 he.agent.closure_process_alive|החלון נסגר. התוכנה עדיין פועלת ברקע.|החלון נסגר. התוכנה עדיין פועלת ברקע.
 he.agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.
@@ -355,6 +356,7 @@ outside_brain.token|The outside agent was not used: its access token is missing 
 outside_brain.unreachable|The outside agent does not answer. Start it and try again.|Внешний агент не отвечает. Запустите его и повторите попытку.
 outside_brain.name|Outside agent|Внешний агент
 outside_brain.wait|The outside agent is choosing the next step · {0}|Внешний агент выбирает следующий шаг · {0}
+agent.presence_question|This page wants a sign that a person is there: "{0}". That sign is yours to give, so I have not pressed it. Shall I press it for you now?|Эта страница просит подтвердить, что здесь человек: «{0}». Это решаете вы, поэтому я ещё ничего не нажал. Нажать за вас сейчас?
 agent.launch_ended|Not opened: {0}. It ended right after it was started, without a window.|Не открыто: {0}. Программа завершилась сразу после запуска, без окна.
 doing.find|Looking for the program|Ищу программу
 doing.open|Opening the program|Открываю программу
@@ -2651,6 +2653,7 @@ glyph.check||
 glyph.next||
 glyph.menu||
 glyph.failed|!|!
+load.ready|Get the model on this computer ready when Yak opens (the first request is then quicker; the model uses the graphics card while Yak is open)|Готовить локальную модель при запуске Yak (первый запрос будет быстрее; пока Yak открыт, модель занимает видеокарту)
 load.note|{0} is being loaded into memory. This happens once, and it stays ready while Yak is open.|{0} загружается в память. Это нужно один раз, пока Yak открыт, модель остаётся готовой.
 settings.costs|Costs|Расходы
 settings.costs_help|What the models cost, and how much they were used.|Сколько стоили модели и сколько они использовались.

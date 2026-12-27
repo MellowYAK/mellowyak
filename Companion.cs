@@ -798,7 +798,7 @@ sealed partial class Yak : Window {
         accept=Add(controls,L("ui.approve"),Approve); stop=Add(controls,L("ui.stop"),Stop);
         pet.HorizontalAlignment=HorizontalAlignment.Right; pet.RenderTransformOrigin=new Point(.5,1); 
         pet.ToolTip=L("desktop.tip");
-        LayoutControls();ReadCharacter();LocationChanged+=delegate {FollowBubble();};SizeChanged+=delegate {FollowBubble();};Loaded+=delegate {WearCharacter(false);Dispatcher.BeginInvoke(new Action(Greet),System.Windows.Threading.DispatcherPriority.ApplicationIdle);};pet.MouseEnter+=delegate {Greet();};
+        LayoutControls();ReadCharacter();LocationChanged+=delegate {FollowBubble();};SizeChanged+=delegate {FollowBubble();};Loaded+=delegate {WearCharacter(false);Dispatcher.BeginInvoke(new Action(Greet),System.Windows.Threading.DispatcherPriority.ApplicationIdle);Dispatcher.BeginInvoke(new Action(ReadyModel),System.Windows.Threading.DispatcherPriority.ApplicationIdle);};pet.MouseEnter+=delegate {Greet();};
         
         Desktop(root); Interaction(); Extras(); PersonalitySettings(); SetupEntry(); ComposeCard();
         SizeChanged+=delegate { Anchor(); };
@@ -874,6 +874,18 @@ sealed partial class Yak : Window {
             byte[] line=Encoding.UTF8.GetBytes("{\"mode\":\"look\",\"window\":"+externalWindow+",\"pid\":"+externalPid+"}\n");
             var stream=warmCore.StandardInput.BaseStream;stream.Write(line,0,line.Length);stream.Flush();
             HostLog("early_look");
+        }catch(Exception ex){HostLog(ex.GetType().Name);}
+    }
+    // The model on this computer comes into memory while the person still thinks about the first request. A request that comes earlier waits for the same start.
+    void ReadyModel(){
+        if(readyModel.IsChecked!=true || OutsideBrain || provider.SelectedIndex!=0 || llama.IsChecked==true || String.IsNullOrWhiteSpace(model.Text))return;
+        try{
+            var python=PythonPath();
+            if(!Path.IsPathRooted(python) || !File.Exists(python))return;
+            var start=new ProcessStartInfo(python,"-I -B engine.py --ready \""+model.Text.Trim().Replace("\"","")+"\"");
+            start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;start.UseShellExecute=false;start.CreateNoWindow=true;
+            using(Process.Start(start)){}
+            HostLog("model_ready");
         }catch(Exception ex){HostLog(ex.GetType().Name);}
     }
     void RetireWarmCore(){

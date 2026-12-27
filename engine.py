@@ -3,12 +3,13 @@
 
 The usual engine is the llama.cpp that came with Ollama, and it opens the files that Ollama downloaded. Other engines that a person added are in engines.py; a layout names the one it belongs to.
 A layout that proved good is stored in engine-profiles.json. Yak then starts the model with it, and goes back to Ollama when that fails.
-engine.py --serve MODEL        holds the model for Yak and ends by itself when it is not used"""
+engine.py --serve MODEL        holds the model for Yak and ends by itself when it is not used
+engine.py --ready MODEL        brings the model into memory for the Yak that started this, before the first request"""
 import hashlib,json,os,re,socket,subprocess,sys,time,urllib.error,urllib.request
 from pathlib import Path
 HOME=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
 OLLAMA="http://127.0.0.1:11434"
-TRIES=HOME/"engine-tries.json";PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used"
+TRIES=HOME/"engine-tries.json";PROOFS=HOME/"engine-proofs.json";PROFILES=HOME/"engine-profiles.json";ENGINES=HOME/"engines.json";NOW=HOME/"engine-now.json";USED=HOME/"engine-used";FIRST=HOME/"engine-beginning.json"
 IDLE_SECONDS=900;QUIET=0x08000000
 _program={}
 
@@ -543,6 +544,26 @@ def serve(model,owner=None):
         server.close()
         if read(NOW).get("holder")==me:NOW.unlink(missing_ok=True)
         if one["layout"].get("engine")=="lmstudio":import engines;engines.rest()
+_kept=""
+def keep_beginning(model,body):
+    """The rules and the functions are the same in every task. They are kept beside the settings, so that the model can read them before the first request."""
+    global _kept
+    if not body.get("tools") or (body["messages"][0] or {}).get("role")!="system":return
+    same=dict(model=model,messages=[body["messages"][0],dict(role="user",content=".")],tools=body["tools"],**{k:body[k] for k in ("tool_choice","parallel_tool_calls","chat_template_kwargs") if k in body})
+    mark=hashlib.sha1(json.dumps(same,sort_keys=True).encode()).hexdigest()
+    if mark==_kept:return
+    _kept=mark
+    if read(FIRST).get("sum")!=mark:write(FIRST,dict(model=model,sum=mark,body=same))
+def ready(model):
+    """Called when Yak opens. A request that comes meanwhile waits for the same start, so nothing is loaded twice."""
+    import psutil
+    try:host=psutil.Process(os.getppid());owner=[host.pid,host.create_time()] if host.name().lower()=="heyyak.exe" else None
+    except psutil.Error:owner=None
+    if not owner or not chosen(model):return
+    port=ensure(model,owner=owner);first=read(FIRST)
+    if port and first.get("model")==model and lives(owner):
+        try:web(f"http://127.0.0.1:{port}/v1/chat/completions",shape(model,dict(first["body"],max_tokens=1,temperature=0)),timeout=120)
+        except (OSError,ValueError,KeyError):pass
 def shape(model,body):
     """The same request in the form that the engine of this model understands."""
     kind=((chosen(model) or {}).get("layout") or {}).get("engine","")
@@ -555,4 +576,5 @@ def messages_for(rows):
 
 if __name__=="__main__":
     sys.path.insert(0,str(Path(__file__).resolve().parent)) # The added engines are in a file beside this one.
+    if len(sys.argv)==3 and sys.argv[1]=="--ready":ready(sys.argv[2])
     if len(sys.argv) in (3,4) and sys.argv[1]=="--serve":serve(sys.argv[2],json.loads(sys.argv[3]) if len(sys.argv)==4 else None)

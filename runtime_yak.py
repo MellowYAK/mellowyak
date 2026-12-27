@@ -1758,6 +1758,22 @@ def note_interface(req,hwnd,pid,rows):
         seen["items"][label]=[role,via if via!=label else "","dialog" if dialog else "",shortcut if len(shortcut)<24 else "",lasting_id(row.get("automationId"))]
     seen["ready"]=True
 
+def presence_question(name,args,req):
+    """A page can ask for a sign that a person is there. Whether Yak gives that sign is the person's own decision, so Yak explains it and asks once. None when nothing is to be asked."""
+    import re
+    if name not in ("yak.control_action","yak.surface_input") or args.get("operation") not in ("invoke","toggle","select","set","click","press","primary","double","double_primary"):return None
+    record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if args.get("ref") else None;row=record[3] if record else None
+    if not row and name=="yak.surface_input":
+        try:found=clicked_control(req,args);row=found[1] if found else None
+        except InterruptedError:raise
+        except Exception:check_cancellation()
+    # A link or an entry of a list only names the subject.
+    if row and row.get("role") in ("Hyperlink","ListItem","TreeItem","TabItem","MenuItem","Edit","Document"):return None
+    said=next((" ".join(str(x).split())[:80] for x in ((row or {}).get("label"),None if row else args.get("aim")) if x and re.search(spoken("presence_question"),str(x),re.I)),None)
+    if not said:return None
+    told=[str((x.get("data") or {}).get("text") or "") for x in session_context(req) if x.get("kind")=="terminal"]
+    if any(said in text and "?" in text for text in told[:3]+told[-3:]):return None
+    diagnostic("presence_question");return tr("agent.presence_question",said)
 def clicked_label(req,args):
     """The name of the control under a click that was given as a point in a picture."""
     row=clicked_control(req,args)
@@ -4713,13 +4729,41 @@ def operation_authorization_hashes(name,args,req=None):
     return (digest,) if digest==legacy else (digest,legacy)
 
 
+def cut_off(item,move=False):
+    """Whether the middle of a control lies outside the part that scrolls it, for example behind the bar at the foot of a window. Windows then still calls it visible.
+    With move, that part is scrolled in small steps until the middle can be seen. The new place is returned, or None."""
+    from pywinauto.uia_defines import IUIA
+    walker=IUIA().iuia.ControlViewWalker;around=walker.GetParentElement(item.element_info.element);pattern=None
+    for _ in range(12):
+        if not around:return None
+        pattern=scroll_of(around,1)
+        if pattern:break
+        around=walker.GetParentElement(around)
+    if not pattern:return None
+    def beyond():
+        box=item.rectangle();part=around.CurrentBoundingRectangle;middle=(box.top+box.bottom)//2
+        return 0 if part.top<middle<part.bottom or box.bottom<=box.top else 1 if middle>=part.bottom else -1
+    side=beyond()
+    if not side or not move:return bool(side)
+    for _ in range(60):
+        check_cancellation();stood=item.rectangle()
+        native_invocation("accessibility",pattern.Scroll,2,4 if side>0 else 1) # No sideways movement, a small step down or up.
+        until=time.monotonic()+.25
+        while item.rectangle()==stood and time.monotonic()<until:time.sleep(.01)
+        if item.rectangle()==stood or beyond()!=side:break
+    # A little further, so that the whole control can be seen and not only its middle.
+    box=item.rectangle();part=around.CurrentBoundingRectangle
+    if box.bottom>part.bottom or box.top<part.top:native_invocation("accessibility",pattern.Scroll,2,4 if side>0 else 1);time.sleep(.06)
+    if beyond():return None
+    box=item.rectangle();diagnostic("cut_off_shown",side=side);return [box.left,box.top,box.right,box.bottom]
+
 def bring_into_view(record,binding):
     """A control that is further down in its window is scrolled into the visible part by its own accessibility function."""
     import win32gui
     item,row=record[0],record[3];box=row.get("bounds_screen");l,t,r,b=win32gui.GetWindowRect(binding[0])
     try:
-        if not item.element_info.element.CurrentIsOffscreen and box and l<=box[0] and t<=box[1] and box[2]<=r and box[3]<=b:return
-        place=scroll_into_sight(item,row) # Changes nothing but the visible part.
+        if not item.element_info.element.CurrentIsOffscreen and box and l<=box[0] and t<=box[1] and box[2]<=r and box[3]<=b and not cut_off(item):return
+        place=scroll_into_sight(item,row) or row.get("role") not in ("MenuItem","Menu") and cut_off(item,True) # Changes nothing but the visible part.
         if place:row["bounds_screen"]=[int(x) for x in place]
     except Exception:check_cancellation()
 
@@ -4747,7 +4791,11 @@ def refresh_control_execution_frame(args,req):
             except Exception:check_cancellation();away=False
             if away:bring_into_view(record,binding)
         return args
-    if fresh:return args
+    if fresh:
+        record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+        try:hidden_part=bool(record and record[2]==binding and record[3].get("role") not in ("MenuItem","Menu") and cut_off(record[0]))
+        except Exception:check_cancellation();hidden_part=False
+        if not hidden_part:return args
     original=operation_authorization_hash("yak.control_action",args,req)
     if original is None:raise NativeActionRejected("identity_mismatch")
     record=(req.get("_uia_control_refs") or {}).get(args["ref"])
@@ -5292,6 +5340,8 @@ def chat(req,messages,threads=None):
             # Models know different names for the levels. Only the short one changes the way of thinking, the others differ by their limit.
             if profile["effort"]=="low":data["chat_template_kwargs"]["reasoning_effort"]="low"
             data["thinking_budget_tokens"]=limit;data["max_tokens"]+=limit
+        try:__import__("engine").keep_beginning(model,data)
+        except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:diagnostic("beginning_not_kept",type=type(exc).__name__)
         # Thinking needs its own time. Even a slow card writes about 25 tokens in a second.
         ask=lambda:local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))["choices"][0]
         try:
@@ -19711,6 +19761,11 @@ def other_program(req,hwnd):
     if not began or not hwnd or not win32gui.IsWindow(hwnd):return 0
     pid=win32process.GetWindowThreadProcessId(hwnd)[1];named=named_open_window(req)
     if named is None or win32process.GetWindowThreadProcessId(named)[1]==pid:return 0
+    # "Go into the settings" can mean the Settings button of this program as well as the program Settings. A thing with that very name was seen here.
+    import re
+    plain=lambda text:" ".join(re.findall(r"[^\W_]+",str(text or "").casefold()))
+    called={plain(p) for p in re.split(r" [-\u2013\u2014] ",win32gui.GetWindowText(named))}-{""}
+    if any(r[2][1][0]==pid and plain(r[3].get("label")) in called for r in list((req.get("_uia_control_refs") or {}).values())):return 0
     try:return 0 if psutil.Process(pid).create_time()>=began else pid
     except psutil.Error:return 0
 
@@ -19899,15 +19954,28 @@ def with_drag_trace(watch,req,result):
         "or the start was outside the area. Choose the tool by its name from the control list, not by a place in the picture, and start well inside the area.")
     return json.dumps(data,ensure_ascii=False)
 
+def words_left(said,req):
+    """How many words of the request come after the last mention of this thing. None when the request does not name it. In "choose File, Save" the first press cannot be the end of it."""
+    import re
+    words=lambda text:[w for w in re.findall(r"[^\W_]+",str(text or "").casefold()) if len(w)>2]
+    goal,name=words(req.get("goal")),set(words(said));at=[i for i,w in enumerate(goal) if w in name]
+    return sum(len(w)>3 for w in goal[at[-1]+1:]) if at else None
+
 def with_click_trace(watch,req,result):
     """Remember where a click went and what the model saw there. The next picture shows what became of it."""
     name,args=watch.get("call") or (None,{});req.pop("_pressed_from",None)
     if name=="yak.surface_input" and args.get("operation") in ("keys","key","drag") and args.get("frame") and not req.get("provider") and not brain_mode():
         req["_pressed_from"]=dict(frame=args["frame"],did={k:args[k] for k in ("operation","keys","key","aim") if args.get(k)})
+    if name=="yak.control_action" and args.get("operation") in ("invoke","select") and not req.get("provider") and not brain_mode():
+        # Pressed by its name. When it is the last thing that the request names, the same separate look can finish the task at once.
+        record=(req.get("_uia_control_refs") or {}).get(args.get("ref"));box=record and record[3].get("bounds_screen");left=words_left(record[3].get("label"),req) if record else None
+        frames=[(f.get("captured_at",0),key) for key,f in (req.get("_surface_observations") or {}).items() if record and f.get("binding")==record[2]]
+        if box and frames and left is not None and left<=1:req["_clicked_spot"]=dict(frame=max(frames)[1],point=[(box[0]+box[2])//2,(box[1]+box[3])//2],named=True)
+        return result
     if name!="yak.surface_input" or args.get("operation") not in ("click","press","primary","double","double_primary"):return result
     try:point=json.loads(result).get("cursor_screen")
     except (ValueError,AttributeError):point=None
-    if args.get("frame") and point:req["_clicked_spot"]=dict(frame=args["frame"],point=point)
+    if args.get("frame") and point:req["_clicked_spot"]=dict(frame=args["frame"],point=point,more=(words_left(args.get("aim"),req) or 0)>1)
     return result
 
 def with_pressed_button(watch,req,result):
@@ -19980,19 +20048,20 @@ def clicked_spot(req,result,binding):
         if not (0<=x<w and 0<=y<h):return {}
         box=(max(0,x-12),max(0,y-12),min(w,x+13),min(h,y+13));delta=ImageChops.difference(*(v.crop(box) for v in views)).convert("L")
         share=sum(delta.histogram()[25:])/((box[2]-box[0])*(box[3]-box[1]));diagnostic("click_trace",share=round(100*share))
-        if share<.4:
+        if share<.4 and not spot.get("named"):
             places=req.setdefault("_quiet_spots",[]);again=any(abs(p[0]-spot["point"][0])<7 and abs(p[1]-spot["point"][1])<7 for p in places);places.append(spot["point"])
             if again:
                 diagnostic("click_repeated")
                 return dict(clicked_place_note="You clicked this very place before, and each of these clicks was delivered. One more click on it brings nothing new. If this is the right place and the request was only this click, it is done: finish, and say so if the program shows no reaction. If something else was meant, click another place.")
             if share<.05:return {}
-        if not req.get("provider") and not brain_mode():
+        if not req.get("provider") and not brain_mode() and not spot.get("more"):
             req["_click_little"]=share<.4
             around=views[0].crop((max(0,x-80),max(0,y-80),min(w,x+81),min(h,y+81)));around=around.resize((around.width*3,around.height*3),Image.LANCZOS)
             views[1].thumbnail((900,900));pictures=[]
             for view in (around,views[1]):
                 out=io.BytesIO();view.save(out,"JPEG",quality=88);pictures.append(__import__("base64").b64encode(out.getvalue()).decode())
             req["_click_views"]=pictures
+        if spot.get("named"):return {}
         if share<.4:return dict(clicked_place_note="The click was delivered. Your pointer lies on this place in the picture now and can cover a small item, so an item that you no longer see there was not missed because of that.")
         return dict(clicked_place_changed=True,clicked_place_note="Compared with the picture before, this window changed exactly where you clicked: what was there reacted or is gone. This is the effect of your own click. If this click was the whole request, it is done: finish. Do not look for the same item again and do not click a similar one instead.")
     except Exception as exc:
@@ -20039,7 +20108,7 @@ def with_visible_effect(watch,req,result):
     # The control itself confirmed its new state. A menu opens as another window, which this picture does not show.
     try:proven=json.loads(result).get("verified") is True
     except (ValueError,AttributeError):proven=False
-    if proven:req.setdefault("_no_effect",{}).clear();return result
+    if proven:req.setdefault("_no_effect",{}).clear();return with_click_trace(watch,req,result) if (watch.get("call") or [None])[0]=="yak.control_action" else result
     try:
         until=time.monotonic()+click_settings()["effect"]/1000
         while True:

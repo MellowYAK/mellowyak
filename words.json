@@ -89,6 +89,7 @@
 "search_eligible": "\\d{3,}|_|(?:\\d\\W*){7,}|\\b(?:password|passwd|token|secret|credential|api|key|private|address|phone|email|login|пароль|ключ|секрет|адрес|телефон)\\b|סיסמ|אסימון|מפתח|כתובת|טלפון|תעודת|אשראי|חשבון",
 "advisor_search": "(?i)\\b(search|google|look up|найди|поищи|гугл)\\b|חפש|תחפש|גוגל",
 "interpret_request.manual_requested": "(?i)\\b(search|google|look up|найди|поищи|гугл)\\b|חפש|תחפש|גוגל",
+"presence_question": "(?i)\\b(?:re|h)?captcha\\b|\\bturnstile\\b|\\bnot a robot\\b|\\bi(?: am|['’]m) (?:a )?(?:human|person)\\b|\\b(?:verify|confirm|prove)\\b.{0,20}\\bhuman\\b|\\bhuman (?:check|verification)\\b|לא רובוט|אני (?:בן )?אדם|не робот|я человек|(?:провер|подтверд).{0,25}человек",
 "desktop_snapshot": "captcha|recaptcha|hcaptcha|turnstile|verification|verify|אימות|проверк",
 "save_window_as.file": ["file","файл","קובץ"],
 "save_window_as.save_as": ["save as","сохранить как","שמור בשם","שמירה בשם"],

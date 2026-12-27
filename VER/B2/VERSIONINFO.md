@@ -3252,3 +3252,18 @@ Files: `runtime_yak.py` (`named_open_window`, `still_called`, `named_refs`, `con
 - Windows sometimes tells the new place of the pointer a moment late. Yak waits up to 40 ms before it takes that for a movement of the person.
 - On alpha.492: suggest passed (91 s with the start of the model), cookies 36 s (before 69 s), hover 72 s, context_menu 79 s. drag was stopped after two minutes; its causes are the points above.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.494 Nothing true is refused, and nothing is asked twice
+Baseline: alpha.493, 4249cfc.
+Files: `worker.py` (`run_tools`, `verdict_object`, `answer_tongue`), `runtime_yak.py` (`presence_question`, `words_left`, `with_click_trace`, `other_program`, `cut_off`, `bring_into_view`), `engine.py` (`ready`, `keep_beginning`), `Companion.cs`, `Interaction.cs`, `languages.txt`, `words.json`.
+- Yak itself asks before it presses a control that gives a sign that a person is there. It explains the control and presses it only after the person answered. Before, this depended on the model, and the model on this computer pressed it unasked.
+- A control that the part around it hides, for example behind the bar at the foot of a window, is scrolled into view. Windows calls such a control visible, and every press on it was refused.
+- A crash is gone: after the check of a picture claim, the list of sent steps was replaced by an observation, and the next step ended the task with AttributeError.
+- A step that was refused before anything was sent may be tried again after a new look. It was taken for a repetition.
+- A verdict that the model puts inside another object is read. It was taken for "not finished" and cost two more rounds.
+- The separate look after a press is spent on the last thing that the request names, and now also follows a press by name. It finishes the task in one look instead of two.
+- A word of the request that names a button in the window in use does not mean another open program with the same name, such as Settings.
+- The model on this computer is brought into memory when Yak opens, with the rules that every task shares. It can be switched off in the settings ("Get the model on this computer ready when Yak opens").
+- The separate looks are told the language of the answer.
+- On alpha.493 these examination tasks passed: drag 99 s (with the start of the model), hover 79 s, context_menu 56 s, frame 35 s, second 35 s, talk 138 s for four requests, learn 29 s, unsaved 17 s, file_move 90 s. human and memory failed; their causes are the first four points above.
+STATUS: built. The result in the real Yak follows.

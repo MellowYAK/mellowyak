@@ -177,6 +177,7 @@ sealed partial class Yak {
     readonly CheckBox askCloud=Option("cloud.ask"),autoApproveActions=Option("agent.auto_approve");
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
+    readonly CheckBox readyModel=Option("load.ready");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
@@ -352,11 +353,14 @@ sealed partial class Yak {
         browserMode.SelectionChanged+=delegate {try{System.IO.Directory.CreateDirectory(home);System.IO.File.WriteAllText(browserModeFile,DirectVisualProfile?"3":DesktopMode.ToString());if(child!=null)Stop();}catch(Exception){status.Text=L("ui.cannot_save_preferences");}};
         visualAssist.IsChecked=!System.IO.File.Exists(visualOff);
         visualAssist.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(visualAssist.IsChecked==true)System.IO.File.Delete(visualOff);else System.IO.File.WriteAllText(visualOff,"1");}catch(Exception){visualAssist.IsChecked=!System.IO.File.Exists(visualOff);status.Text=L("ui.cannot_save_preferences");}};
+        var readyOff=System.IO.Path.Combine(home,"model-ready-off.flag");
+        readyModel.IsChecked=!System.IO.File.Exists(readyOff);
+        readyModel.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(readyModel.IsChecked==true)System.IO.File.Delete(readyOff);else System.IO.File.WriteAllText(readyOff,"1");}catch(Exception){readyModel.IsChecked=!System.IO.File.Exists(readyOff);status.Text=L("ui.cannot_save_preferences");}};
         shareResults.IsChecked=!System.IO.File.Exists(sharingOff);
         askResultSharing.IsChecked=System.IO.File.Exists(askSharing);
         shareResults.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(shareResults.IsChecked==true)System.IO.File.Delete(sharingOff);else System.IO.File.WriteAllText(sharingOff,"1");}catch(Exception){shareResults.IsChecked=!System.IO.File.Exists(sharingOff);status.Text=L("ui.cannot_save_preferences");}};
         askResultSharing.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(askResultSharing.IsChecked==true)System.IO.File.WriteAllText(askSharing,"1");else System.IO.File.Delete(askSharing);}catch(Exception){askResultSharing.IsChecked=System.IO.File.Exists(askSharing);status.Text=L("ui.cannot_save_preferences");}};
-        controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);controls.Children.Add(visualAssist);
+        controls.Children.Add(shareResults);controls.Children.Add(askResultSharing);controls.Children.Add(visualAssist);controls.Children.Add(readyModel);
         controls.Children.Add(new TextBlock {Text=L("bridge.route"),TextWrapping=TextWrapping.Wrap});
         controls.Children.Add(mediaServer);
         var sendRow=Row();
