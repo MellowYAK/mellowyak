@@ -4187,3 +4187,12 @@ Tested on alpha.482: the web form, which had failed three times, was filled in w
 - The first instruction to the model says that a thing named by its order is given as its place at once.
 Checked from source before the build: `count3.py` 18 of 18 and 5 of 5, `count3t.py` 5 of 5, `scroll3.py` in a list, a folder with 300 files, a web page and a long text 12 of 12, each end reached and proven within 0.4 seconds.
 STATUS: built. Results in Yak follow in the next entry.
+
+### Alpha.484 No endless repeating, and lists say how to choose from them
+Original goal: find what still goes wrong in the logs and in alpha.483, and correct the cause. Baseline: alpha.483, 7545593.
+Files: `runtime_yak.py`, `worker.py`.
+- Found in the log of 27 December: a task sent the same press on a name that the window does not have 48 times in five minutes. The guard against repeating counted by the reference of the window, and every look gives a new one. It counts by the window itself and by what was to be done.
+- A name that is not there is answered with the names that are there, the most similar first. The model was told that the window had changed, which was not so. After three times the task ends and says so.
+- A window with a list that is only partly visible says which list it is and how an entry is chosen by its order or its name in one call. In alpha.483 the model moved the page around the list, then used the wheel and the scroll bar.
+- A scroll says which part it moved, and that the lists inside it did not move.
+STATUS: built. Results in Yak follow in the next entry.

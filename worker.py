@@ -3954,6 +3954,12 @@ def menu_effect_fulfils(req,receipt,goal):
 def observation_recovery(name,args,req,error):
     if not isinstance(error,ValueError):return None
     category=getattr(error,"category",None)
+    if name=="yak.control_action" and category=="ref_expired" and rt.names_a_control(args.get("ref")):
+        # The window did not change; there is no such name in it. Sending the same name again would only fail the same way.
+        here=req.get("_names_here") or []
+        return dict(status="control_not_found",dispatch_attempted=False,asked=str(args["ref"])[:80],**(dict(names_here=here) if here else {}),
+            instruction="Nothing was pressed: no single control of this window is called that. Do not send this name again. "+("Use one of names_here exactly if it is what the person means, or open the menu or tab it can lie behind. If none fits, look" if here else "Look")+
+                " at the window with surface_observe and give the place in the picture together with aim. If it is not there either, tell the person that this window does not have it.")
     if (name=="yak.control_action" and isinstance(error,rt.NativeActionRejected) and
         category in ("stale_control","stale_control_target") and getattr(error,"input_not_started",False) is True):
         target=args.get("target")
@@ -5552,11 +5558,22 @@ def run_tools(req,choice):
                 # identity binding is rejected before any effect. The same invalid
                 # reference is not retried indefinitely; recovery already names how to
                 # obtain a valid target, and no other window is substituted.
-                key=(recovery["status"],str(call["arguments"].get("target")))
+                # A look gives the same window a new reference, so the window itself is counted, together with what was to be done there.
+                token=call["arguments"].get("target")
+                binding=(req.get("_observed_windows") or {}).get(token,{}).get("binding") if isinstance(token,str) else None
+                key=(recovery["status"],name,binding[0] if binding else str(token),*(str(call["arguments"].get(k)) for k in ("operation","ref","x","y")),req.get("_desktop_last_action"))
                 count=reference_failures.get(key,0)+1
                 reference_failures[key]=count
                 rt.diagnostic("reference_recovery",tool=name,category=recovery["status"],
                               recovery_attempt=count)
+                if count>=3:
+                    stopped(req,closure_checks,observations)
+                    return
+            if recovery and recovery.get("status")=="control_not_found":
+                key=(recovery["status"],recovery["asked"].casefold(),req.get("_desktop_last_action"))
+                count=reference_failures.get(key,0)+1
+                reference_failures[key]=count
+                rt.diagnostic("reference_recovery",tool=name,category=recovery["status"],recovery_attempt=count)
                 if count>=3:
                     stopped(req,closure_checks,observations)
                     return

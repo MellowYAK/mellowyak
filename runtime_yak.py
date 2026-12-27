@@ -3496,7 +3496,7 @@ _HISTORICAL_CLOSE_EVIDENCE={
 _HISTORICAL_CLOSE_RECEIPT={
     "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
     "verification":"code","stated_outcome":"code"}
-_HISTORICAL_INPUT={"scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
+_HISTORICAL_INPUT={"lists":"excluded","lists_note":"excluded","scrolled_part":"excluded","scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
     "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
@@ -3531,7 +3531,7 @@ HISTORICAL_OBSERVATION_FIELDS={
     "yak.list_windows":{
         "total":"int","available":"int","truncated":"flag","offset":"int","has_more":"flag","pids":["int"],
         "redirected_from":"excluded","items":[_HISTORICAL_WINDOW_ROW]},
-    "yak.control_list":{"total":"int","offset":"int","state":"excluded","items":[_HISTORICAL_CONTROL],"place_problem":"code","counted":"excluded","place_note":"excluded","renamed":"excluded"},
+    "yak.control_list":{"total":"int","offset":"int","state":"excluded","items":[_HISTORICAL_CONTROL],"place_problem":"code","counted":"excluded","place_note":"excluded","renamed":"excluded","names_here":"excluded","name_note":"excluded"},
     "yak.surface_observe":_HISTORICAL_SURFACE,
     # Primary vision returns a surface; other routes return a visual candidate.
     "yak.surface_visual_observe":{
@@ -8634,6 +8634,22 @@ def scroll_to_limit(pattern,end,send=lambda call,*args:call(*args)):
         grown+=1
     return scroll_place(pattern),grown>0
 
+def partial_lists(rows,elements):
+    """The lists of a window that show only a part of their entries, and how an entry of each is chosen without scrolling or counting."""
+    lists=[r for r in rows if r["role"] in ("List","DataGrid","Table") and r["ref"] in elements][:6];out=[]
+    for row in lists:
+        pattern=scroll_of(elements[row["ref"]][0].element_info.element,1);place=scroll_place(pattern) if pattern else None
+        if not place or place["visible_share"]>=99:continue
+        name=" ".join(str(row.get("label") or "").split())
+        if name and (len(name)>70 or "|" in name or sum(str(r.get("label") or "").split()==name.split() for r in lists)>1):continue
+        if not name and len(lists)>1:continue
+        where=" in "+(name or "list")
+        out.append(dict(list=name,**place,third="#3 ListItem"+where,last="#last ListItem"+where))
+    return out
+
+LISTS_NOTE=("Each of these lists has entries outside the window. Choose an entry by its order with one control_action: ref is its place as shown in third and last, with any number, and operation is select. "
+            "Choose an entry by its name with that exact name as ref, also when it is not visible. Both find it without scrolling, dragging a scroll bar or counting.")
+
 def counted_in_list(element,rows,kinds,hwnd,n,result):
     """A list shows only a part of its entries. The program is asked for all of them first. A list that creates only the visible ones is moved to the end that is meant and counted there."""
     pattern=scroll_of(element,1);place=scroll_place(pattern) if pattern else None
@@ -11410,6 +11426,7 @@ def extra_call(key,a,req):
                     record=req["_surface_observations"][result["frame"]]
                 record["control_refs"]={item["ref"] for item in controls}
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
+                if page.get("lists"):result.update(lists=page["lists"],lists_note=page["lists_note"])
                 if sum(c.get("role") in ("ListItem","TreeItem","DataItem") for c in controls)>1 and page.get("drag_hint"):result["drag_hint"]=page["drag_hint"]
                 if page.get("open_hint") and any(c.get("role")=="ListItem" for c in controls):result["open_hint"]=page["open_hint"]
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
@@ -13547,6 +13564,16 @@ def ui_action(key,a,req):
         while len(refs)>600:refs.pop(next(iter(refs)))
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
+        if not query and not start and not a.get("scope"):
+            try:lists=partial_lists(snapshot,valid)
+            except Exception:check_cancellation();lists=[]
+            if lists:result.update(lists=lists,lists_note=LISTS_NOTE)
+        if query and not rows and not start:
+            here=nearest_names(snapshot,[w.strip() for w in query.split("|") if w.strip()])
+            req["_names_here"]=here
+            result.update(names_here=here,name_note="Nothing here has that name. names_here are the controls of this window that can be used, the most similar first. Use one of them exactly if it is what the person means. A tool or function can also lie behind a menu or a tab that is named here." if here else
+                "This window does not name its controls to Windows. Look at it with surface_observe and give the place in the picture together with aim.")
+            diagnostic("name_not_here",offered=len(here))
         if query and further:result["further_hint"]="Some of these are in this window but outside its visible part now. Their names and values can be read and their actions used as they are."
         if sum(r["role"]=="TabItem" for r in rows)>1:
             result["tabs_hint"]="To close several tabs, make one control_action close call with the first tab in ref and all the other tabs to close in refs."
@@ -13839,13 +13866,16 @@ def ui_action(key,a,req):
         end=op in ("down","to_end")
         scroll=scroll_of(item.element_info.element) if op in ("to_start","to_end") or not physical_preferred(req) else None
         stood=scroll_place(scroll) if scroll is not None else None
+        # A page around a list and the list in it are moved separately, and a picture alone does not tell which one it was.
+        within=[] if role in ("List","DataGrid","Table","Tree") else [str(r.get("label") or r["role"])[:60] for r in rows if r["role"] in ("List","DataGrid","Table","Tree") and r["ref"]!=row["ref"]][:4]
+        part=dict(scrolled_part=(role+" "+str(row.get("label") or "")[:60]).strip()+("; this is the part around these lists, which did not move themselves: "+", ".join(within) if within else ""))
         if stood and stood["at_end" if end else "at_start"]:
-            return dict(dispatched=False,verified=True,already=True,scrolled=stood,note="This is the "+("end" if end else "start")+" already, so nothing was sent. There is nothing further in this direction.")
+            return dict(dispatched=False,verified=True,already=True,**part,scrolled=stood,note="This is the "+("end" if end else "start")+" already, so nothing was sent. There is nothing further in this direction.")
         if op in ("to_start","to_end"):
             if stood is None:raise NativeActionRejected("operation_unavailable")
             place,growing=scroll_to_limit(scroll,end,lambda call,*values:native_invocation("accessibility",call,*values))
             there=bool(place and place["at_end" if end else "at_start"]) and not growing
-            return dict(dispatched=True,verified=there,requires_inspection=not there,scrolled=place,note="The program confirms the "+("end" if end else "start")+". If the person only asked to get there, this is done." if there else
+            return dict(dispatched=True,verified=there,requires_inspection=not there,**part,scrolled=place,note="The program confirms the "+("end" if end else "start")+". If the person only asked to get there, this is done." if there else
                 "This part keeps loading more while it is scrolled, so its end was not reached. Say that it was seen only in part." if growing else "The "+("end" if end else "start")+" is not proven. Look before going on.")
         if scroll is not None:
             previous=scroll.CurrentVerticalScrollPercent
@@ -13961,7 +13991,7 @@ def ui_action(key,a,req):
             if state==int(op=="expand"):
                 return dict(verified=True,expanded=op=="expand",**(opened_menu() if op=="expand" and role=="MenuItem" else {}))
         elif (scroll.CurrentVerticalScrollPercent-previous)*(1 if op=="down" else -1)>0:
-            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent,scrolled=scroll_place(scroll),note="It scrolled; position is the percentage of the way down, read back from the program, and at_end says whether anything is left below. If the person only asked to scroll, this is done: finish now and cite this step, without looking again.")
+            return dict(verified=True,position=scroll.CurrentVerticalScrollPercent,**part,scrolled=scroll_place(scroll),note="It scrolled; position is the percentage of the way down, read back from the program, and at_end says whether anything is left below. If the person only asked to scroll, this is done: finish now and cite this step, without looking again.")
     if op in ("fill","replace","append"):
         diagnostic("fill_verify_summary",attempts=8,final_outcome="unverified",
                    read_unavailable_count=read_unavailable_count,empty_read_count=empty_read_count,
@@ -19601,6 +19631,23 @@ def settled_target(args,req):
     if len(found)!=1:return args
     diagnostic("target_settled",by="number" if said.isdigit() else "program")
     return dict(args,target=next(iter(found.values())))
+
+def nearest_names(rows,words,limit=24):
+    """The names of controls that can be used here, the most similar to what was asked for first. A wrong name is put right from what is there, not guessed again."""
+    import difflib
+    names={}
+    for row in rows:
+        name=" ".join(str(row.get("label") or "").split("\t")[0].split())[:60]
+        if name and row.get("actions") and not row.get("window_close"):names.setdefault(name.casefold(),name)
+    def far(name):
+        parts=set(name.split())
+        return min(((-len(parts&set(w.split())),-difflib.SequenceMatcher(None,w,name).ratio()) for w in words),default=(0,0))
+    return [names[k] for k in sorted(names,key=far)[:limit]]
+
+def names_a_control(value):
+    """Whether a reference is a name or a place that a person would say, and not one of the host's own references."""
+    import re
+    return isinstance(value,str) and bool(value.strip()) and not re.fullmatch(r"\W*[0-9a-f]{24}\W*",value)
 
 def one_meant(fits,operation,req):
     """Several controls carry the same name. The operation often says which one is meant: only a menu can be expanded and only a field filled in. A control that is listed twice is still one."""
