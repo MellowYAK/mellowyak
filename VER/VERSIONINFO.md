@@ -4045,5 +4045,7 @@ Physical verification on alpha.471: see the results under Alpha.472.
 Files: `worker.py`, `runtime_yak.py`.
 - Yak drew a red cross over the place of the pointer in the picture for the model. The cross hid small controls completely, so after a click that had worked the model no longer found the control and clicked again and again. Four short lines now point at the place and leave its middle free.
 Results: with sharp pictures on Strata, Qwen 4 35B passed 19 of 19 tasks on one card in 1433 s (6 that had failed before, then the other 13, one run each). llama.cpp on two cards: 18 of 19 in 1725 s. The task with the small red square took 205 s and 15 steps because of the cross.
-Next action: the task with the small square again, then a second model that confirms places on the free card.
+Next action: check first whether a wanted state has already been reached, before another click.Physical verification on alpha.472: the task with the small red square passed in 106 s and 6 steps, against 205 s and 15 steps with the cross. game_find passed in 39 s.
+Measured on 72 controls on dense drawn screens, places from 0 to 1000: 1400 picture parts 72 of 72, 1700 only 56 of 72 (radio buttons 8 of 24), 2048 72 of 72. Accuracy does not follow the size in a straight line, so the setting stays at 2048.
+A second model beside it, GUI-Owl 1.5 8B on the other card, hit 57 of 72 alone. In every disagreement with Qwen 4, Qwen was right and GUI-Owl was wrong, and the middle point between the two answers was never better than Qwen alone. A confirming model is not worth its time as long as it fails in the same places.
 Physical verification pending.
