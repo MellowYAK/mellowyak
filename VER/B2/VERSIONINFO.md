@@ -3229,3 +3229,14 @@ Files: `worker.py` (`finished_ahead`, `click_check`, `NEAR_RULES`), `runtime_yak
 - An older look no longer passes for the present state when the newest one stands in the conversation.
 - On alpha.490, 10 examination tasks passed: shortcut, game_find, layer_opacity, see_point, draw, two, zoom, surprise, paint_color, paint_size. game_move wandered for 4 minutes and was stopped.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.492 What stands outside the picture
+Baseline: alpha.491, 1b164eb.
+Files: `runtime_yak.py` (`control_list`, `surface_observe`, `name_with_contents`, `save_event`), `worker.py` (check after an action, `native_completion_assessment`).
+- A look at a page now also names what stands in it outside the picture, or is cut off at its edge, with the words of the request first. The model on this computer had clicked through the menus of a page for two minutes, looking for a field that was half visible at the lower edge.
+- After every action the window is looked at without asking. A model on this computer asked for that look in any case, and it cost a whole decision.
+- A result that the independent look confirmed from the recorded steps is accepted when the last action was seen to change the window. Before, a right answer was refused three times in one task.
+- An entry of a page whose own menu opens under the pointer is called by its name and the names inside it. It stays the same entry now; "Track 1" and "Track 10" stay two entries.
+- The lines of the history are saved beside the work. Each one had stopped a step for about a tenth of a second, several times in every step.
+- On alpha.491 these examination tasks passed: game_move (70 s with the start of the model; it had wandered for 4 minutes on alpha.490), see_point (21 s, before 45 s and 105 s), cookies (69 s), hover (62 s). suggest was stopped after two minutes; its cause is the first point above.
+STATUS: built. The result in the real Yak follows.

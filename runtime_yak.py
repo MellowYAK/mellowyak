@@ -2273,6 +2273,7 @@ def db():
     if not root.is_absolute() or root.resolve()!=root:
         raise ValueError("AppData")
     root.mkdir(parents=True,exist_ok=True)
+    settle_events()
     c=sqlite3.connect(root/"memory.sqlite3",timeout=3)
     c.executescript("""PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS saved_memories(id INTEGER PRIMARY KEY,origin TEXT UNIQUE,goal TEXT,answer TEXT,stamp REAL);
@@ -2662,6 +2663,39 @@ def step_summary():
     if len(groups)>20:lines.append(tr("timing.more",len(groups)-20,f(sum(total(g) for g in groups[20:]))))
     return "\n".join(lines)
 
+_events=[];_events_turn=threading.Condition();_events_state={"thread":None,"busy":False}
+def _save_events():
+    """Writes the waiting lines of the history together. Each one alone cost about a tenth of a second in the middle of a step."""
+    while True:
+        with _events_turn:
+            while not _events:_events_turn.wait()
+            rows=list(_events);_events.clear();_events_state["busy"]=True
+        try:
+            with db() as c:
+                c.executemany("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",rows);kinds={r[3] for r in rows}
+                # Bound local storage by age and total event count; retain interruption evidence.
+                if "user" in kinds:
+                    c.execute("DELETE FROM agent_events WHERE stamp<?",(time.time()-30*86400,))
+                    # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
+                    c.execute("DELETE FROM agent_events WHERE kind!='user' AND id NOT IN (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)")
+                if kinds&{"user","terminal"} and c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
+                    c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events ORDER BY id LIMIT 1000)")
+        except Exception as exc:diagnostic("trace_write_failed",type=type(exc).__name__)
+        finally:
+            with _events_turn:_events_state["busy"]=False;_events_turn.notify_all()
+def settle_events(limit=5):
+    """Waits until every line of the history is saved. Whoever reads the database sees all that happened before."""
+    if threading.current_thread() is _events_state["thread"]:return
+    with _events_turn:
+        if _events or _events_state["busy"]:_events_turn.wait_for(lambda:not _events and not _events_state["busy"],limit)
+def save_event(row,now):
+    with _events_turn:
+        if not _events_state["thread"] or not _events_state["thread"].is_alive():
+            if not _events_state["thread"]:__import__("atexit").register(settle_events)
+            _events_state["thread"]=threading.Thread(target=_save_events,daemon=True);_events_state["thread"].start()
+        _events.append(row);_events_turn.notify_all()
+    if now:settle_events()
+
 def trace(kind,payload,essential=False):
     if kind in ("model_request","model_response","tool_call","tool_result"):
         try:
@@ -2718,15 +2752,7 @@ def trace(kind,payload,essential=False):
             data=json.dumps({"truncated":True,"excerpt":data[:500000]},ensure_ascii=False)
         if enabled:
             diagnostic(kind,_detail=data,**meta)
-        with db() as c:
-            c.execute("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",(conv,turn,time.time(),kind,data))
-            # Bound local storage by age and total event count; retain interruption evidence.
-            if kind=="user":
-                c.execute("DELETE FROM agent_events WHERE stamp<?",(time.time()-30*86400,))
-                # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
-                c.execute("DELETE FROM agent_events WHERE kind!='user' AND id NOT IN (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)")
-            if kind in ("user","terminal") and c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
-                c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events ORDER BY id LIMIT 1000)")
+        save_event((conv,turn,time.time(),kind,data),essential)
     except Exception as exc:
         diagnostic("trace_write_failed",type=type(exc).__name__)
 
@@ -3578,7 +3604,7 @@ _HISTORICAL_CLOSE_EVIDENCE={
 _HISTORICAL_CLOSE_RECEIPT={
     "closed":"flag","pending":"flag","verified":"flag","requires_inspection":"flag","outcome":"code",
     "verification":"code","stated_outcome":"code"}
-_HISTORICAL_INPUT={"lists":"excluded","lists_note":"excluded","scrolled_part":"excluded","scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
+_HISTORICAL_INPUT={"elsewhere_in_page":"excluded","elsewhere_note":"excluded","lists":"excluded","lists_note":"excluded","scrolled_part":"excluded","scrolled":"excluded","scroll_note":"excluded","folder_change":"excluded","folder_note":"excluded","control_change":"excluded","control_note":"excluded",
     "verified":"flag","changed":"flag","operation":"code","hwnd":"int","target_destroyed":"flag",
     "text_integrity":"code","physical_grounding":"flag","fallback_physical":"flag","physical_operation":"code",
     "physical_fallback_verified":"flag","cursor_screen":"point","window_state":_HISTORICAL_WINDOW_STATE}
@@ -11822,6 +11848,7 @@ def extra_call(key,a,req):
                 record["control_refs"]={item["ref"] for item in controls}
                 if sum("set" in c.get("actions",[]) for c in controls)>1 and page.get("fields_hint"):result["fields_hint"]=page["fields_hint"]
                 if page.get("lists"):result.update(lists=page["lists"],lists_note=page["lists_note"])
+                if page.get("elsewhere_in_page"):result.update(elsewhere_in_page=page["elsewhere_in_page"],elsewhere_note="These are also in this page but not in controls; some stand further up or down, outside the picture. To use one, call control_action with its name as ref; Yak brings it into view by itself. Do not scroll to look for it.")
                 if sum(c.get("role") in ("ListItem","TreeItem","DataItem") for c in controls)>1 and page.get("drag_hint"):result["drag_hint"]=page["drag_hint"]
                 if page.get("open_hint") and any(c.get("role")=="ListItem" for c in controls):result["open_hint"]=page["open_hint"]
                 result.update(controls=controls,controls_scope="window_uia" if controls else "unavailable",
@@ -13966,12 +13993,29 @@ def ui_action(key,a,req):
             if prior:row["_physical_fallback"]=dict(prior)
             refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
         while len(refs)>600:refs.pop(next(iter(refs)))
+        elsewhere=[]
+        if a.get("_surface_rect") and not query and not start and pages and time.monotonic()-inspection_started<1.5:
+            # The rest of a page is not in the picture. Its names cost little here and spare the search by scrolling.
+            try:
+                begun=time.monotonic();told={(r["role"],r["label"]) for r in rows[start:end]};seen={(r["role"],r["label"]) for r in snapshot}
+                asked=recall_keys(str(req.get("goal") or "").casefold());names={}
+                def in_page(row):
+                    b=row.get("bounds_screen");return bool(b) and any(max(b[0],p[0])<min(b[2],p[2]) and max(b[1],p[1])<min(b[3],p[3]) for p in pages)
+                # A field that is cut off at the edge of the picture is not in the list either, and is not further down for Windows.
+                for r in [*(x for x in snapshot if in_page(x)),*(x for x in inspect(further=True)[1] if (x["role"],x["label"]) not in seen)]:
+                    name=" ".join(str(r["label"] or "").split())[:50]
+                    if not name or name in names or not r["actions"] or r["role"] in ("Document","Text","DataItem","HeaderItem","Header") or (r["role"],r["label"]) in told or (r.get("parent") or {}).get("automationId")=="TitleBar":continue
+                    names[name]=(not (asked&recall_keys(name.casefold())),r["role"] not in ("Edit","ComboBox","CheckBox","RadioButton","Slider","Spinner"),r["role"] not in ("Button","Hyperlink","TabItem","MenuItem","ListItem","TreeItem"))
+                elsewhere=sorted(names,key=names.get)[:24]
+                diagnostic("page_elsewhere",count=len(names),duration_ms=round((time.monotonic()-begun)*1000))
+            except Exception as exc:check_cancellation();diagnostic("page_elsewhere_failed",type=type(exc).__name__)
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
         if not query and not start and not a.get("scope"):
             try:lists=partial_lists(snapshot,valid)
             except Exception:check_cancellation();lists=[]
             if lists:result.update(lists=lists,lists_note=LISTS_NOTE)
+        if elsewhere:result["elsewhere_in_page"]=elsewhere
         if query and not rows and not start:
             here=nearest_names(snapshot,[w.strip() for w in query.split("|") if w.strip()])
             req["_names_here"]=here
@@ -14008,6 +14052,15 @@ def ui_action(key,a,req):
         return result
     ref=a["ref"]
     row=next((r for r in rows if r["ref"]==ref),None)
+    if ref not in valid and (kept:=refs.get(ref)) and kept[2]==binding:
+        # The pointer goes to an entry of a page and its menu opens. Windows then calls the entry by its own name and the names of all that is in it.
+        try:
+            item,scope_binding,_,old,snapshot,_=kept;host.check_identity(scope_binding,allow_hidden=allow_hidden)
+            el=item.element_info.element;name=str(el.CurrentName or "")
+            same=hashlib.sha256(repr((scope_binding,element_rid(el),old["role"],old["label"])).encode()).hexdigest()[:24]==ref
+            if same and name_with_contents(str(old["label"]),name,[r["label"] for r in (rows if len(name)>len(str(old["label"])) else snapshot)]):
+                row=dict(old,label=name);valid[ref]=(item,scope_binding);diagnostic("name_with_contents",role=old["role"])
+        except Exception:check_cancellation()
     if ref not in valid:
         if key=="control_action":
             # An action must never substitute a similarly named recreated control.
@@ -19936,6 +19989,16 @@ def clicked_spot(req,result,binding):
     except Exception as exc:
         check_cancellation();diagnostic("click_trace_failed",type=type(exc).__name__);return {}
 
+def name_with_contents(old,new,labels):
+    """Whether one of two names is the other one followed only by the names of things that stand inside. "Track 1" and "Track 10" are two different entries."""
+    squash=lambda text:"".join(str(text or "").split());short,long=sorted((squash(old),squash(new)),key=len)
+    if len(short)<2 or short==long or not long.startswith(short):return False
+    rest=long[len(short):];parts=sorted({squash(x) for x in labels if len(squash(x))>1 and squash(x)!=long},key=len,reverse=True)
+    while rest:
+        part=next((p for p in parts if rest.startswith(p)),None)
+        if not part:return False
+        rest=rest[len(part):]
+    return True
 _TELLING_ROLES={"Edit","Document","Text","ListItem","DataItem","TreeItem","TabItem","CheckBox","RadioButton","ComboBox","Slider","Spinner","Hyperlink"}
 def pressed_views(req,result,binding):
     """The window before and after keys or a drag, when the window is only a picture. What moves can then cover the place it was led to, and the newest picture alone looks as if that place had never been there."""

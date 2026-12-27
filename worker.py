@@ -2525,7 +2525,8 @@ def native_completion_assessment(req,row,goal,proposed=None,readings=()):
                 if not kept:return reject("assessment_invalid")
                 source="steps"
         elif source=="steps":
-            if not kept:return reject("assessment_invalid")
+            # The picture was looked at together with the recorded steps. When the last action was seen to change the window, what is gone since then was removed by it.
+            if not kept and not req.get("_last_action_seen") and not any((req.get("_label_change") or {}).values()):return reject("assessment_invalid")
         elif source!="visual":return reject("assessment_invalid")
         return dict(observed=observed.strip(),source=source,confirmed=bool(proposed) and verdict.get("answer_correct") is True)
     except (ValueError,TypeError,KeyError):return reject("assessment_invalid")
@@ -5997,6 +5998,9 @@ def run_tools(req,choice):
             for surface in req.get("_surface_observations",{}).values():
                 surface.pop("delivered_frame",None)
             req["_desktop_last_action"]=index+1
+            try:told=json.loads(result)
+            except (ValueError,TypeError):told=None
+            req["_last_action_seen"]=not failed and isinstance(told,dict) and (told.get("changed") is True or told.get("verified") is True)
             # A text that was typed and not saved stays open while other windows are used. Only an action in its own window can have saved it.
             acted=(req.get("_native_receipt") or {}).get("hwnd")
             if acted:req.setdefault("_acted_windows",[]).append(acted)
@@ -6580,8 +6584,8 @@ def run_tools(req,choice):
                 check=("yak.surface_observe",dict(target=a["target"]))
             elif name=="yak.control_action" and (req.get("_native_receipt") or {}).get("state_after") and (
                     (req.get("_native_receipt") or {}).get("state_before")!=(req.get("_native_receipt") or {}).get("state_after")):
-                # The dispatcher already returned a fresh, scoped state delta.
-                check=None
+                # The dispatcher already returned a fresh, scoped state delta. A model on this computer asks for the look in any case, and that costs it a whole decision.
+                check=("yak.surface_observe",dict(target=a["target"])) if not req.get("provider") and not rt.brain_mode() and rt.visual_context_enabled(req) else None
             elif name=="yak.control_action" and rt.visual_context_enabled(req) and req.get("_visual_route") in ("primary","alternate"):
                 check=("yak.surface_observe",dict(target=a["target"]))
             elif name in ("yak.control_action","yak.window_new_document"):
