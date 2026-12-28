@@ -6061,3 +6061,13 @@ Date: 2026-12-28. Source before: alpha.663 (931f2db). Files: runtime_yak.py, wor
 - Now every reason why the expert is not asked is logged (`expert_beside_skipped` with reason) and written on the War Room panel and in the chat in the person's words (switches off, experts resting, not a website, private content). While the expert is asked the panel says so, with how many numbered elements were sent. A failure of the call logs its last 4 frames; the call now always gets the request text itself.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.665 Windows with a year range in the title are no longer hidden from Yak
+
+Date: 2026-12-28. Source before: alpha.664 (71672c8). Files: runtime_yak.py.
+
+- Owner's 664 run: while the Yad2 results page was in front the owner asked to search Ford; Yak did not understand the context, asked the planning expert from scratch and went to the ChatGPT window. Log: page_first never ran; `google_first` planned without the page.
+- Root cause (global): `private_text` took the year range 2018-2010 in the window title for an 8-digit identity or card number, so every window whose title holds a year range (search results with years, reports 2010-2018) was hidden from Yak's list of open windows and from page_in_front. A range of two years (19xx/20xx) is now no private number; card, identity and long numbers stay private (checked: 12345678, 4580-1234-5678-9012, 123456789, 2010-20181 stay private).
+- page_in_front prefers the browser window the person was in when they spoke to Yak; page_first logs why it steps aside (`page_first_skipped`: mode, words, no_page, no_names). Checked live: page_in_front gives the Yad2 window and yad2.co.il.
+
+STATUS: built. The result in the real Yak follows.

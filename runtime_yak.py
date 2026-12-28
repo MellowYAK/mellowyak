@@ -4372,6 +4372,8 @@ def private_text(text):
     text=str(text)
     if safe_record(text)!=text or re.search(spoken("private_text"),plain_addresses(text)) or re.search(r"://[^/\s]*:[^/\s]*@",text):return True
     dates=re.sub(r"\b\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\b"," ",text)
+    # A range of two years, such as 2010-2018 in the title of a search, is no number of a card or a person.
+    dates=re.sub(r"\b(?:19|20)\d\d\s*[-\u2013]\s*(?:19|20)\d\d\b"," ",dates)
     for run in re.findall(r"\+?\d(?:[ -]?\d)+",dates):
         digits=re.sub(r"\D","",run)
         phone=run.startswith("+") and len(digits)<=13 or digits.startswith("0") and len(digits)==10
@@ -8662,7 +8664,11 @@ def names_a_button_in_front(req,goal):
 
 def page_in_front(req):
     """The website that the person looks at: (window, host). None when no browser is in front."""
-    front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+    rows=[r for r in everything_open(req) if not r.get("minimized")]
+    front=next(iter(rows),None)
+    # The window the person was in when they spoke to Yak counts first: another window that came in front since then is not what they meant.
+    spoke=next((r for r in rows if r["handle"]==int(req.get("hwnd") or 0)),None)
+    if spoke and is_browser(Path(psutil_name(spoke["handle"])).name):front=spoke
     try:
         if not front or not is_browser(Path(psutil_name(front["handle"])).name):return None
         import __main__ as host
@@ -8674,11 +8680,12 @@ def page_in_front(req):
 def page_first(req,emit,read,choose):
     """A person who says "go to food" while a website is open means that website, in whatever language it is said. The model that works for the person sees the names on the page and what was said before, and picks. One press then, without an expert and without a question."""
     import re
-    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or experts_only(req) or req.get("provider") and req.get("shareResults") is not True:return False
+    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or experts_only(req) or req.get("provider") and req.get("shareResults") is not True:
+        diagnostic("page_first_skipped",reason="mode");return False
     goal=" ".join(str(req.get("goal") or "").split())
-    if not 2<=len(goal)<=300 or private_text(goal) or "://" in goal or named_program(goal) or window_words(goal):return False
+    if not 2<=len(goal)<=300 or private_text(goal) or "://" in goal or named_program(goal) or window_words(goal):diagnostic("page_first_skipped",reason="words");return False
     page=page_in_front(req)
-    if not page:return False
+    if not page:diagnostic("page_first_skipped",reason="no_page");return False
     from pywinauto.uia_defines import IUIA
     handle,site=page;began=time.monotonic();uia=IUIA().iuia;names=[]
     try:
@@ -8687,7 +8694,7 @@ def page_first(req,emit,read,choose):
         names=[n for n in dict.fromkeys(" ".join(str(r["name"] or "").split()) for r in rows) if 1<len(n)<=80 and not private_text(n)][:160]
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("page_names_failed",type=type(exc).__name__)
-    if not names:return False
+    if not names:diagnostic("page_first_skipped",reason="no_names",site=site[:40]);return False
     before=[str(g)[:200] for g in (req.get("recentGoals") or [])[-3:] if not private_text(str(g))]
     def valid(v):
         if not isinstance(v,dict) or type(v.get("number")) is not int or not 0<=v["number"]<=len(names) or type(v.get("here")) is not bool:raise ValueError("Page choice")
