@@ -4578,3 +4578,11 @@ Date: 2026-12-28. Source before: alpha.518 (2f43acf). Files: `runtime_yak.py`.
 - The list of programs without a window no longer names Yak itself and its own tools.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.520 Known programs are found at once
+
+Date: 2026-12-28. Source before: alpha.519 (04d7363). Files: `runtime_yak.py`.
+
+- A program that was opened before is found at once by its real name. The search for "charmap.exe" had gone through all disks for 16 seconds and found nothing.
+
+STATUS: built. The result in the real Yak follows.

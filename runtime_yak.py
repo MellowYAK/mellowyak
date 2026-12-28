@@ -15527,6 +15527,20 @@ def bound_app_path(a,req):
         return dict(kind="win32",path=str(path),sha256=discovery["sha256"],shortcut=str(link))
     return dict(kind="win32",path=str(path),sha256=discovery["sha256"])
 
+def program_opened_before(name):
+    """The place of a program that was opened before in a confirmed task. Searching everything took a quarter of a minute."""
+    wanted=str(name).strip().casefold();start=None
+    with db() as c:rows=c.execute("SELECT program,body FROM memory WHERE kind='called' AND status='active' ORDER BY updated DESC").fetchall()
+    for program,body in rows:
+        place=str(json.loads(body).get("start") or "")
+        if wanted in (program,program.removesuffix(".exe"),place.casefold()):start=place;break
+    if start and start.startswith("app:"):return dict(kind="packaged",aumid=start[4:],display_name=str(name),match_evidence="opened_before")
+    if not start:return None
+    try:
+        path=native_path(Path(start))
+        return dict(kind="win32",path=str(path),sha256=file_digest(path),display_name=path.stem,match_evidence="opened_before") if path.is_file() else None
+    except (ValueError,OSError):return None
+
 def packaged_apps(name):
     # AppsFolder supplies registered application IDs independently of process names.
     import win32com.client
@@ -17110,6 +17124,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
     if key in EXTRA:return extra_call(key,a,req)
     if key=="app_find":
         import __main__ as host
+        known=program_opened_before(a["name"])
+        if known:return dict(status="found",requested_name=a["name"],candidates=[known])
         try:candidates=packaged_apps(a["name"])
         except Exception as exc:
             diagnostic("native_failure",tool="yak.app_find",stage="packaged_discovery",category="native_error",type=type(exc).__name__)
