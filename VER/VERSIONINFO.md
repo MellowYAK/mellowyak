@@ -4990,3 +4990,19 @@ Date: 2026-12-28. Source before: alpha.555 (7ae975f). Files: runtime_yak.py.
 - When a window was still moving at the moment of a press, Yak stopped before sending anything, but then told himself "sent, result unknown" and left the rest to the model. Now he looks once more and presses. A press that may have been sent is still never repeated.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.556, 2026-12-28
+
+- PASS on 556, "in the Clock window, go to Stopwatch and tell me what is written there": Yak went to Stopwatch himself, one call of the model, the right answer (00:00:28.76, button Start) in English. 30.8 seconds as the first request after an update.
+- Correction to the note about 555: the log of 554 shows that Yak's press on Alarm had arrived there, so on 554 the model did press again for nothing. Only on 555 the first press had not been sent.
+- PASS on 556: Stop while the model was thinking, 0.3 to 1.7 seconds. The text was only "Stopped" in English after a Hebrew request; repaired in 557.
+- PASS on 556, "close Clock" in Hebrew: closed in 1.5 seconds without a model.
+- Found: the voice usually begins 3.5 to 8 seconds after the answer, but three times today 24 to 34 seconds. The voice stayed loaded each time. The small card was almost full (7.7 to 7.9 of 8.2 GB, the eyes of the model and the voice share it); that this is the reason is likely, not proven.
+
+### Alpha.557 A full sentence after Stop
+
+Date: 2026-12-28. Source before: alpha.556 (5b385d0). Files: Companion.cs, Look.cs, Small.cs, languages.txt.
+
+- After Stop the person reads one full sentence in the language of the request: that it stopped, and that what was already done stays as it is. Before, the window showed only "Stopped" in English, also for a request in Hebrew.
+
+STATUS: built. The result in the real Yak follows.

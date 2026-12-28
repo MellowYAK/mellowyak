@@ -56,6 +56,7 @@ sealed partial class Yak {
     }
     void EndBubble(){
         string said=smallAnswer.Length>0?smallAnswer:status.Text;if(said.Length==0)return;
+        string heading=T("end.stopped")+". ";if(mood==Mood.Halt && said.StartsWith(heading,StringComparison.Ordinal))said=said.Substring(heading.Length); // The heading says it already.
         string brief=Brief(said),more=brief.Length<said.Trim().Length?T("small.more"):"";
         // The green sign needs a step that was confirmed. Words alone are no proof.
         bool bad=mood==Mood.Sigh,sure=mood==Mood.Happy && steps.Count>0 && steps[steps.Count-1].state==1;

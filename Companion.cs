@@ -907,7 +907,7 @@ sealed partial class Yak : Window {
         bool scrolling=Gliding;if(scrolling){glideHalt.Set();HostLog("stop_scrolling");}
         // Only the scrolling was left: the waiting worker stays ready for the next request.
         if(scrolling && child==null && microphoneCancel==null && speech==null && !speakingNow){smallSaid="";State(Mood.Rest,L("instant.glide_stopped"));return;}
-        StopWithReason(Mood.Halt,L("ui.stopped"));
+        StopWithReason(Mood.Halt,child!=null?T("stop.done"):L("ui.stopped"));
     }
     void CancelPendingCommand() {
         cancelPending=true;

@@ -305,9 +305,9 @@ sealed partial class Yak {
         if(steps.Count>0){var end=steps[steps.Count-1];if(end.seconds<0)end.seconds=(DateTime.UtcNow-end.at).TotalSeconds;if(end.state==0 && mood==Mood.Sigh)end.state=2;}
         line.Visibility=Visibility.Visible;line.Text=DisplayMessage(text);
         if(stack!=null && (mood==Mood.Halt || mood==Mood.Sigh)){
-            bool bad=mood==Mood.Sigh;stack.Children.Remove(line);string title=L(bad?"end.failed":text==L("ask.declined")?"end.declined":"end.stopped");
+            bool bad=mood==Mood.Sigh;stack.Children.Remove(line);string title=T(bad?"end.failed":text==L("ask.declined")?"end.declined":"end.stopped");
             // The heading says it already, so the same word does not stand under it again.
-            var parts=text.Split('\n');if(parts[0].Trim().TrimEnd('.')==title){text=String.Join("\n",parts.Skip(1)).Trim();line.Text=DisplayMessage(text);if(text.Length==0)line.Visibility=Visibility.Collapsed;}
+            if(text.StartsWith(title+". ",StringComparison.Ordinal)){text=text.Substring(title.Length+2);line.Text=DisplayMessage(text);}var parts=text.Split('\n');if(parts[0].Trim().TrimEnd('.')==title){text=String.Join("\n",parts.Skip(1)).Trim();line.Text=DisplayMessage(text);if(text.Length==0)line.Visibility=Visibility.Collapsed;}
             var inside=new StackPanel();inside.Children.Add(Words(title,20,bad?Red:InkMain,true));line.Margin=new Thickness(0,4,0,0);inside.Children.Add(line);
             stack.Children.Insert(0,new Border {Background=Ink(bad?RedPale:"Page"),CornerRadius=new CornerRadius(18),Padding=new Thickness(20,16,20,16),Child=inside});
         }else{
