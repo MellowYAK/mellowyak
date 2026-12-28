@@ -19,7 +19,7 @@ sealed partial class Yak {
     readonly EventWaitHandle glideHalt=new EventWaitHandle(false,EventResetMode.AutoReset,GlideName+"-halt");
     readonly DispatcherTimer glideWatch=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(250)};
     Button compactTalk,compactSlower,compactFaster;Action<bool> rateNow;
-    bool small,fullAsked,wasGliding,chatRunning,cardWas,acted,byVoice;string smallAnswer="",smallSaid="";
+    bool small,fullAsked,wasGliding,chatRunning,cardWas,acted,byVoice,endSure,endAsks;string smallAnswer="",smallSaid="";
     bool Gliding {get{return glideOn.WaitOne(0);}}
     // A new message can come while Yak works: it steers the scrolling or replaces the task.
     bool Steerable {get{return child!=null && chatRunning && !cooperativeStopping && !openingMic && speech==null && mood!=Mood.Ask && reviewToken==null;}}
@@ -54,15 +54,16 @@ sealed partial class Yak {
         }
         Anchor();if(card.IsVisible)feed.ScrollToEnd();
     }
+    string DoneKey(){return acted && !endSure?"end.unsure":"desktop.done";}
     void EndBubble(){
         string said=smallAnswer.Length>0?smallAnswer:status.Text;if(said.Length==0)return;
         string heading=T("end.stopped")+". ";if(mood==Mood.Halt && said.StartsWith(heading,StringComparison.Ordinal))said=said.Substring(heading.Length); // The heading says it already.
         string brief=Brief(said),more=brief.Length<said.Trim().Length?T("small.more"):"";
-        // The green sign needs a step that was confirmed. Words alone are no proof.
-        bool bad=mood==Mood.Sigh,sure=mood==Mood.Happy && steps.Count>0 && steps[steps.Count-1].state==1;
-        SayCard(bad?"bad":mood==Mood.Halt?"stop":sure?"good":"",bad?T("end.failed"):mood==Mood.Halt?T("end.stopped"):"",brief,more,bad);
+        // "Done" needs a result that the worker confirmed. Words alone are no proof, and what was done without proof says so.
+        bool bad=mood==Mood.Sigh,sure=mood==Mood.Happy && endSure,open=mood==Mood.Happy && acted && !endSure;
+        SayCard(bad?"bad":mood==Mood.Halt?"stop":sure?"good":open?"open":"",bad?T("end.failed"):mood==Mood.Halt?T("end.stopped"):sure?T("end.done"):open && !endAsks?T("end.unsure"):"",brief,more,bad);
         if(rateNow==null)return;
-        var rate=rateNow;dismiss.Interval=TimeSpan.FromSeconds(30);bubbleSmall.Text=(more.Length>0?more+"\n":"")+T("rate.question");bubbleSmall.Visibility=Visibility.Visible;bubbleAnswers.Visibility=Visibility.Visible;
+        var rate=rateNow;dismiss.Interval=TimeSpan.FromSeconds(sure?brief.Length>120?20:12:30);bubbleSmall.Text=(more.Length>0?more+"\n":"")+T("rate.question");bubbleSmall.Visibility=Visibility.Visible;bubbleAnswers.Visibility=Visibility.Visible;
         foreach(bool good in new[]{true,false}){
             bool worked=good;string word=T(good?"rate.yes":"rate.no");
             var b=CardButton("",word,T("rate.question")+" "+word,CardInk(),CardLine(),delegate {

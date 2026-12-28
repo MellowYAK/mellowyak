@@ -66,6 +66,9 @@ def emit(kind, text, token="",reason=None, outcome=None):
         if outcome:state.update(outcome)
         rt.trace("terminal",{"kind":kind,"text":text,"reason":reason,"outcome":state},True)
         frame["reason"]=reason
+        if kind=="answer":
+            facts=rt.turn_facts();frame["acted"]=facts["acted"]
+            frame["confirmed"]=bool(facts["used"] if reason=="completed" else reason is None and facts["instant"])
         if outcome:frame["outcome"]=outcome
         run=getattr(rt,"_request_tag","")
         if run:frame["run"]=run

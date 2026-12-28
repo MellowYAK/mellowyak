@@ -3188,7 +3188,15 @@ def keep_usage(root,row,now):
 _steps=None
 _STALL_EVENTS=set()
 
+_turn_facts={}
+def turn_facts():
+    """What the window has to know at the end of a request: whether something was done on the computer, and whether a known command was seen to work."""
+    if _turn_facts.get("task")!=task_id:_turn_facts.clear();_turn_facts.update(task=task_id,used=False,acted=False,instant=None)
+    return _turn_facts
+
 def diagnostic(event,_detail=None,**fields):
+    if event in ("instant_command","instant_chain","instant_row") and "verified" in fields:turn_facts()["instant"]=bool(fields["verified"])
+    elif event=="model_latency":turn_facts()["instant"]=None # From here on the model answers, and its own proof counts.
     # Public worker records contain metadata only. Private traces are isolated below.
     if _steps is not None:
         try:
@@ -22152,6 +22160,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
     if req["readOnly"]:
         raise ValueError("Read only")
     validate_args(item,args)
+    facts=turn_facts();facts["used"]=True;facts["acted"]=facts["acted"] or not is_observation(name)
     trace("tool_call",{"name":name,"arguments":args,"schema":item,"remote":call is not None})
     risk=tool_risk(name,call is not None)
     physical_lane={"yak.app_open","yak.app_open_url","yak.window_focus","yak.window_present",

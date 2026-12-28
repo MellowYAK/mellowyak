@@ -616,7 +616,7 @@ sealed partial class Yak : Window {
     bool desktopPresentation,inChat;
     void State(Mood next,string message) {
         if(detailsButton!=null && (next==Mood.Sigh || (next==Mood.Halt && message!=L("ui.stopped") && message!=L("ask.declined"))))RememberFailure(message);
-        unread=card.IsVisible?null:next==Mood.Happy?"desktop.done":next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
+        unread=card.IsVisible?null:next==Mood.Happy?DoneKey():next==Mood.Sigh?"desktop.error":next==Mood.Halt?"desktop.stop":null;
         mood=next; elapsed.Restart(); status.Text=message==L("desktop.prompt")||message==L("desktop.done")||message==L("ui.listening")||message==L("ui.stopped")?"":message;
         // What the conversation shows already is not written a second time below it.
         if(inChat)status.Text="";
@@ -681,9 +681,9 @@ sealed partial class Yak : Window {
         string key=speakingNow?"desktop.speaking":sleeping?"desktop.sleep":
             mood==Mood.Listen?"desktop.listen":mood==Mood.Think?"desktop.think":
             mood==Mood.Work?"desktop.work":mood==Mood.Ask?"desktop.ask":
-            mood==Mood.Happy?"desktop.done":mood==Mood.Sigh?"desktop.error":
+            mood==Mood.Happy?DoneKey():mood==Mood.Sigh?"desktop.error":
             mood==Mood.Halt?"desktop.stop":"desktop.rest";
-        string badgeLabel=L(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
+        string badgeLabel=T(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
         badgeText.Text=badgeLabel;badgeText.ToolTip=developerMode.IsChecked==true?developerIndicator.Text:null;
         badge.Background=CardPaper();badge.BorderBrush=mood==Mood.Ask || mood==Mood.Sigh?CardStop():CardLine();badge.BorderThickness=new Thickness(1);badgeText.Foreground=mood==Mood.Ask || mood==Mood.Sigh?CardStop():CardInk();
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
@@ -1013,7 +1013,7 @@ sealed partial class Yak : Window {
         var key=pending; pending=null; TimeoutAfter(30); approved=true; State(Mood.Work,L("ui.applying"));
         try { await Write(p,new { approve=key }); } catch { if(child==p) Finish(Mood.Sigh,L("ui.worker_disconnected")); }
     }
-    public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public string reason {get;set;} public string run {get;set;} public Outcome outcome {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
+    public sealed class Event { public bool? acted {get;set;} public bool? confirmed {get;set;} public string kind {get;set;} public string token {get;set;} public string text {get;set;} public string reason {get;set;} public string run {get;set;} public Outcome outcome {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
     public sealed class Outcome { public string status {get;set;} public bool requires_review {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
     Process NewCore(string python){
@@ -1068,7 +1068,7 @@ sealed partial class Yak : Window {
         if(!BeginStep())return;
         StopWake();
         string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);if(answerLanguage.SelectedIndex>0)tongue=speechLanguages[answerLanguage.SelectedIndex-1];}
-        sceneChat=chatRunning=mode=="chat";fullAsked=acted=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
+        sceneChat=chatRunning=mode=="chat";fullAsked=acted=endSure=endAsks=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;
         if(mode=="chat" || mode=="media"){ForgetFailure();BeginChat();input.Clear();}
@@ -1263,6 +1263,7 @@ sealed partial class Yak : Window {
                         EndChat(L("yak.target"));Finish(Mood.Rest,L("yak.target"));
                         input.Text=ev.text;ShowTools(true);targetSection.IsExpanded=true;RefreshTargets();windows.BringIntoView();return;
                     case "answer":
+                        acted|=ev.acted==true;endSure=ev.confirmed==true;endAsks=ev.reason=="clarification";
                         smallAnswer=DisplayMessage(ev.text);if(mode=="chat" || mode=="media")EndChat(ev.text);
                         Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
                     case "providerError":

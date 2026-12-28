@@ -173,15 +173,15 @@ sealed partial class Yak {
     // ---- 3: what Yak says, and how it ended ----
     void ShowBubble(string title,string text){BuildBubble(title,text,"",false);}
     void BuildBubble(string title,string text,string small,bool stays){SayCard("",title,text,small,stays);}
-    /// <summary>sign: good only when the worker confirmed the last step, bad for a failure, stop, or nothing.</summary>
+    /// <summary>sign: good only when the worker confirmed the result, open when something was done without proof, bad for a failure, stop, or nothing.</summary>
     void SayCard(string sign,string title,string text,string small,bool stays){
         var all=new StackPanel();cardDrawn="";
         if(title==L("app.name") || title==T("app.name"))title="";if(text.Length==0){text=title;title="";}
-        var words=new StackPanel();if(title.Length>0)words.Children.Add(CardText(title,18,sign=="bad"?CardStop():CardInk(),true));
+        var words=new StackPanel();if(title.Length>0)words.Children.Add(CardText(title,sign=="good"?22:18,sign=="bad"?CardStop():sign=="good"?CardNow():CardInk(),true));
         var main=CardText(text,text.Length<=60 && title.Length==0?18:16,CardInk(),text.Length<=60 && title.Length==0);main.MaxHeight=Sized(200);Say(main);words.Children.Add(main);
         if(sign.Length>0){
-            var mark=new Border {Width=30,Height=30,CornerRadius=new CornerRadius(15),Background=sign=="good"?CardNow():sign=="bad"?CardStop():CardSoft(),VerticalAlignment=VerticalAlignment.Top};
-            if(sign=="bad")mark.Child=new TextBlock {Text=L("glyph.failed"),FontWeight=FontWeights.Bold,FontSize=18,Foreground=CardPaper(),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};else mark.Child=CardGlyph(sign=="good"?"glyph.check":"glyph.stop",15,CardPaper());
+            var mark=new Border {Width=sign=="good"?36:30,Height=sign=="good"?36:30,CornerRadius=new CornerRadius(18),Background=sign=="good"?CardNow():sign=="bad"?CardStop():CardSoft(),VerticalAlignment=VerticalAlignment.Top};
+            if(sign=="bad" || sign=="open")mark.Child=new TextBlock {Text=L(sign=="bad"?"glyph.failed":"glyph.unsure"),FontWeight=FontWeights.Bold,FontSize=18,Foreground=CardPaper(),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};else mark.Child=CardGlyph(sign=="good"?"glyph.check":"glyph.stop",15,CardPaper());
             var row=new DockPanel();DockPanel.SetDock(mark,Dock.Left);row.Children.Add(mark);words.Margin=new Thickness(12,2,0,0);row.Children.Add(words);all.Children.Add(row);
         }else all.Children.Add(words);
         bubbleSmall=CardText(small,14,CardSoft(),false);bubbleSmall.Margin=new Thickness(0,6,0,0);bubbleSmall.Visibility=small.Length>0?Visibility.Visible:Visibility.Collapsed;all.Children.Add(bubbleSmall);

@@ -180,6 +180,18 @@ he.step.times|{0} × {1}|{0} × {1}
 he.step.missed|{0} · לא הצליח|{0} · לא הצליח
 he.speed.run|מכין את {0}|מכין את {0}
 he.speed.wait|ממתין למודל · פנייה {0}|ממתין למודל · פנייה {0}
+he.desktop.rest|מוכן לשיחה|מוכן לשיחה
+he.desktop.sleep|נח|נח
+he.desktop.listen|מקשיב…|מקשיב…
+he.desktop.speaking|מדבר…|מדבר…
+he.desktop.think|חושב…|חושב…
+he.desktop.work|עובד על זה…|עובד על זה…
+he.desktop.ask|צריך החלטה|צריך החלטה
+he.desktop.done|סיימתי|סיימתי
+he.desktop.error|משהו דורש בדיקה|משהו דורש בדיקה
+he.desktop.stop|נעצר|נעצר
+he.end.done|סיימתי|סיימתי
+he.end.unsure|לא הצלחתי לוודא|לא הצלחתי לוודא
 he.end.failed|זה לא הצליח|זה לא הצליח
 he.end.declined|בסדר, לא ביצעתי|בסדר, לא ביצעתי
 he.end.stopped|נעצר|נעצר
@@ -2904,6 +2916,8 @@ load.time|{0} so far|Прошло: {0}
 ask.yes|Yes, do it|Да, выполнить
 ask.no|No|Нет
 ask.declined|You said no. This action was not done.|Вы ответили «нет». Действие не выполнено.
+end.done|Done|Готово
+end.unsure|I could not confirm this|Не удалось проверить
 end.failed|This did not work|Не получилось
 end.declined|All right, not done|Хорошо, не выполняю
 end.stopped|Stopped|Остановлено
@@ -3015,6 +3029,7 @@ color.Pointer|Ring that shows a place on the screen|Кольцо, показыв
 glyph.check||
 glyph.next||
 glyph.menu||
+glyph.unsure|?|?
 glyph.failed|!|!
 load.ready|Get the model on this computer ready when Yak opens (the first request is then quicker; the model uses the graphics card while Yak is open)|Готовить локальную модель при запуске Yak (первый запрос будет быстрее; пока Yak открыт, модель занимает видеокарту)
 load.note|{0} is being loaded into memory. This happens once, and it stays ready while Yak is open.|{0} загружается в память. Это нужно один раз, пока Yak открыт, модель остаётся готовой.

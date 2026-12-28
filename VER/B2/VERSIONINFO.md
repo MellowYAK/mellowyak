@@ -4081,3 +4081,13 @@ STATUS: built. The result in the real Yak follows.
 - PASS on 565, "go to the login page of Walla" in Hebrew: https://friends.walla.co.il/#/login, the address that the owner had written in the reviews, was opened after 16 seconds; the look at it took 14 seconds and confirmed it; the answer says that the page is open. 35 seconds, two calls of the model, nothing was pressed.
 - Slow: both calls together take 30 of the 35 seconds. A page that the person has taught could be opened without a model; not built.
 - Open: nothing in Yak itself keeps a model from closing a tab that nobody asked to close (seen on 562).
+
+### Alpha.566 The end of a request is unmistakable
+
+Date: 2026-12-28. Source before: alpha.565 (516fb63). Files: Companion.cs, Small.cs, Overlay.cs, worker.py, runtime_yak.py, languages.txt.
+
+- The end of a request cannot be mistaken any more. When something was done on the computer the big chat stays down, also when the request was typed in it, and the card tells the end: a large check with "Done" and the result, only when the result was confirmed. "I could not confirm this", failed and stopped each have their own sign and words. The card of a confirmed end goes away after 12 seconds, or 20 for a long text.
+- The worker tells the window whether something was done and whether it was confirmed. Before, the window guessed it from the steps shown, and the quick ways without a model show none.
+- The words beside Yak follow the language of the request.
+
+STATUS: built. The result in the real Yak follows.
