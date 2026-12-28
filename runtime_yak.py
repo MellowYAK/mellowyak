@@ -6751,10 +6751,17 @@ def google_rests(now=False,expert="google"):
         return time.time()-mark.stat().st_mtime<1800
     except OSError:return False
 
+def page_words(uia,page,newest=False):
+    """The texts of a page. In a long conversation the end counts."""
+    rows=page.FindAll(4,uia.CreatePropertyCondition(30003,50020));count=min(rows.Length,900);first=rows.Length-count if newest else 0
+    return " ".join(str(rows.GetElement(i).CurrentName or "") for i in range(first,first+count))
+
 def google_read(uia,page,read):
     """The whole text of the answer page, read in one form. Google sometimes ends with a list of websites and no answer: then the page is over at once, instead of being watched until the time is up."""
-    rows=page.FindAll(4,uia.CreatePropertyCondition(30003,50020));text=" ".join(str(rows.GetElement(i).CurrentName or "") for i in range(min(rows.Length,900)))
+    text=page_words(uia,page,getattr(_beside,"mark",None))
     for mark in ("[Highlight start]","[Highlight end]"):text=text.replace(mark,"")
+    # In a conversation that goes on, "ready" can still belong to the answer before.
+    if getattr(_beside,"mark",None):return read(new_answer(text))
     return read(text) or (dict(over=True) if "AI Mode response is ready" in text or "no response available for this search" in text else {})
 
 def google_page(uia,page,question):return google_read(uia,page,google_fields)
@@ -6763,7 +6770,7 @@ def chatgpt_page(uia,page,question):
     """The answer of ChatGPT once it is complete: the item after the one with the question, when buttons for it have appeared."""
     plain=lambda t:"".join(c for c in str(t or "").casefold() if c.isalnum())
     items=page.FindAll(4,uia.CreatePropertyCondition(30003,50007));items=[items.GetElement(i) for i in range(min(items.Length,200))]
-    at=next((i for i,x in enumerate(items) if plain(x.CurrentName).startswith(plain(question)[:60])),None)
+    at=next((i for i,x in reversed(list(enumerate(items))) if plain(x.CurrentName).startswith(plain(question)[:60])),None)
     if at is None or at+1>=len(items):return {}
     if items[at+1].FindAll(4,uia.CreatePropertyCondition(30003,50000)).Length<3:return {}
     rows=items[at+1].FindAll(4,uia.CreatePropertyCondition(30003,50020));text=[]
@@ -6986,13 +6993,17 @@ def expert_try(req):
 import threading as _threads
 # Each of two experts that are asked at the same time has a browser of its own and hears when the other one was quicker.
 _beside=_threads.local()
-def expert_folder():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/("expert-browser"+getattr(_beside,"slot",""))
+_base_slot=""
+def expert_slot():return getattr(_beside,"slot",_base_slot)
+def expert_folder(site="google"):return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/("expert-browser"+expert_slot()+("" if site=="google" else "-1"))
 def expert_beaten():
     quit=getattr(_beside,"quit",None);return quit is not None and quit.is_set()
 
 def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want=None):
     """The first expert is asked at once. When it has nothing after a few seconds, or ends without an answer, the next one is asked beside it. The first good answer counts."""
-    quit=_threads.Event();out={};threads=[]
+    quit=_threads.Event();out={};threads=[];slot=expert_slot()
+    # Who already talks about this request is asked first: there the question is only one more sentence.
+    order=sorted(order,key=lambda w:-len((_talks.get(w) or {}).get("asked") or []) if (_talks.get(w) or {}).get("good") else 1)
     # An answer that lacks what the question was for is kept, but the next expert is asked as well.
     whole=lambda o:bool(o) and (want is None or any(o.get(k) for k in want));part=lambda:next(((w,out[w]) for w in order if out.get(w)),("",{}))
     def work(who,slot):
@@ -7004,7 +7015,7 @@ def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want
     try:
         for i,who in enumerate(order):
             if emit:emit("toolStep",tr(who+".asking"))
-            t=_threads.Thread(target=work,args=(who,"-"+str(i) if i else ""),daemon=True);t.start();threads.append(t);began=time.monotonic()
+            t=_threads.Thread(target=work,args=(who,slot),daemon=True);t.start();threads.append(t);began=time.monotonic()
             while any(x.is_alive() for x in threads):
                 check_cancellation();time.sleep(.03);won=next((w for w in out if whole(out[w])),"")
                 if won:diagnostic("expert_race",won=won,asked=len(threads));return won,out[won]
@@ -7014,26 +7025,204 @@ def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want
         return part()
     finally:quit.set()
 
-def expert_left_over():
+def expert_left_over(site="google"):
     """An expert browser that an earlier end of Yak left behind. Only the process that was written down, while it still is that one."""
     import psutil
-    note=expert_folder().with_suffix(".pid")
     try:
-        pid,created=note.read_text().split();old=psutil.Process(int(pid))
-        if abs(old.create_time()-float(created))<1 and any(str(expert_folder()) in a for a in old.cmdline()):old.terminate();old.wait(2)
-    except (OSError,ValueError,psutil.Error):pass
+        old=psutil.Process(int(expert_noted(site)[0]));old.terminate();old.wait(2)
+    except (IndexError,psutil.Error):pass
+
+# One conversation for each expert and each request of the person. Its window stays outside the screen and is closed when the request is over.
+TALK_SECONDS=180
+_talks={};_talk_locks=dict(google=_threads.Lock(),chatgpt=_threads.Lock())
+
+# A small process beside the window. It closes the window when nobody uses it any more, also when the worker or Yak was ended at once. It knows the window by the pid and the time of creation only.
+TALK_GUARD="""
+import sys,time,pathlib,psutil
+note=pathlib.Path(sys.argv[1]);limit=int(sys.argv[5])
+def same(pid,created):
+    try:
+        p=psutil.Process(int(pid));return p if abs(p.create_time()-float(created))<1 else None
+    except (psutil.Error,ValueError):return None
+own=same(sys.argv[2],sys.argv[3]);born=time.time();host=None
+try:host=psutil.Process(int(sys.argv[4]))
+except (psutil.Error,ValueError):pass
+while own and own.is_running():
+    time.sleep(.5)
+    try:pid,created,state,used,worker,since=note.read_text().split()
+    except (OSError,ValueError):
+        if time.time()-born<limit:continue
+        pid,created,state,used,worker,since=sys.argv[2],sys.argv[3],"busy","0","0","0"
+    if pid==sys.argv[2] and state=="left":break
+    gone=host is not None and not host.is_running()
+    if pid!=sys.argv[2] or gone or abs(time.time()-float(used))>(300 if state=="ready" else limit) or state in ("busy","ready") and not same(worker,since):
+        try:own.terminate();own.wait(3)
+        except psutil.Error:pass
+        try:
+            if note.read_text().split()[0]==sys.argv[2]:note.unlink()
+        except (OSError,IndexError):pass
+        break
+"""
+
+def expert_noted(site):
+    """What is written down about the window of this expert, while that process still is the same one: pid, created, state, last use, worker. Otherwise nothing."""
+    import psutil
+    try:
+        row=expert_folder(site).with_suffix(".pid").read_text().split();old=psutil.Process(int(row[0]))
+        return row if abs(old.create_time()-float(row[1]))<1 and "--user-data-dir="+str(expert_folder(site)) in old.cmdline() else []
+    except (OSError,ValueError,IndexError,psutil.Error):return []
+
+def talk_note(site,own,state):
+    """ready: empty and waiting. busy: a request runs. waits: the person was asked something. asks: the same, after steps of an expert. left: the page belongs to the person now."""
+    import psutil
+    try:me=psutil.Process();row=f"{own.pid} {own.create_time()} {state} {time.time()} {me.pid} {me.create_time()}"
+    except psutil.Error:return
+    place=expert_folder(site).with_suffix(".pid");fresh=place.with_suffix(".new"+str(me.pid)) # The guard may be reading just now.
+    for _ in range(6):
+        try:fresh.write_text(row);os.replace(fresh,place);return
+        except OSError:time.sleep(.02)
+    fresh.unlink(missing_ok=True)
+
+def talk_windows(pid):
+    import win32gui,win32process
+    found=[]
+    def one(h,_):
+        try:
+            if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) and not win32gui.GetWindow(h,4) and win32process.GetWindowThreadProcessId(h)[1]==pid:found.append(h)
+        except Exception:pass
+        return True
+    win32gui.EnumWindows(one,None);return found
+
+def talk_end(site):
+    """Closes the window of this expert, when there is one of ours."""
+    import psutil
+    talk=_talks.pop(site,None);own=talk and talk["own"];note=expert_folder(site).with_suffix(".pid")
+    if not own:return
+    def end():
+        import win32gui
+        try:
+            if talk.get("window"):win32gui.PostMessage(talk["window"],0x10,0,0);own.wait(3)
+            else:own.terminate();own.wait(2)
+        except psutil.TimeoutExpired:
+            try:own.terminate()
+            except psutil.Error:pass
+        except Exception:pass
+        try:
+            if note.read_text().split()[0]==str(own.pid):note.unlink()
+        except (OSError,IndexError):pass
+    _threads.Thread(target=end,daemon=True).start();diagnostic("expert_talk",stage="closed",expert=site,questions=len(talk["asked"]))
+
+def talk_begin(req):
+    """A request begins. An answer of the person to the last question of Yak goes on in the open conversations, also when another worker had them. Everything else is a new request, and they are closed."""
+    import re,psutil
+    mode=req.get("mode");well=mode=="taskFeedback" and req.get("worked") is True
+    if mode not in ("chat","task","expertTry") and not well:return
+    goal=" ".join(str(req.get("goal") or "").split())
+    more=mode=="chat" and 0<len(goal)<=200 and not req.get("photo") and not req.get("document") and not re.fullmatch(spoken("expert_fine"),goal.strip(" .!,"),re.I) and bool(re.match(spoken("expert_answers"),goal,re.I)
+        or not goal.endswith("?") and len(goal.split())<=12 and not re.search(spoken("asks_for_action"),goal,re.I) and not re.match(spoken("asks_a_question"),goal,re.I))
+    for site in _talk_locks:
+        row=expert_noted(site)
+        if not row or len(row)==6 and row[2]=="ready":_talks.pop(site,None);continue
+        talk=_talks.get(site);own=talk["own"] if talk and str(talk["own"].pid)==row[0] else None
+        if more and len(row)==6 and row[2] in ("waits","asks") and time.time()-float(row[3])<TALK_SECONDS:
+            if not own:
+                try:_talks[site]=dict(own=psutil.Process(int(row[0])),window=0,asked=[],good=True,base=int(time.time())%9000) # Its earlier questions are not known here, so the next one is asked in full.
+                except psutil.Error:continue
+            talk_note(site,_talks[site]["own"],"busy");diagnostic("expert_talk",stage="goes_on",expert=site)
+            if row[2]=="asks":req["_talk_goes_on"]=True
+        elif own:talk_end(site)
+        else:_talks.pop(site,None);expert_left_over(site)
+
+def talk_over(mode,answer,planned=False):
+    """A request is over. The windows stay only when the person was asked something."""
+    if mode not in ("chat","task","expertTry"):return
+    asks=mode=="chat" and str(answer or "").rstrip(" \u200e\u200f").endswith("?")
+    for site,talk in list(_talks.items()):
+        if asks and talk["own"].is_running():talk_note(site,talk["own"],"asks" if planned else "waits")
+        else:talk_end(site)
+
+def talk_leave():
+    """This worker ends by itself: nobody goes on with what it was doing."""
+    import psutil
+    for site,talk in list(_talks.items()):
+        row=expert_noted(site)
+        if row and row[0]==str(talk["own"].pid) and row[2:3] not in (["waits"],["asks"],["left"]):expert_left_over(site)
+    if _ready["own"]:
+        try:_ready["own"].terminate()
+        except psutil.Error:pass
+__import__("atexit").register(talk_leave)
+
+def new_answer(text):
+    """Only what came after the last question. Without its number on the page: what was not there before it was sent."""
+    mark,before=_beside.mark;at=text.rfind(mark)
+    return text[at+len(mark):] if at>=0 else text[len(os.path.commonprefix([text,before])):]
+
+def talk_words(question,asked,base=0):
+    """The next question of a conversation: with its number, and without what an earlier question said already."""
+    rest=question;tail=""
+    for i,old in enumerate(asked,base+1):
+        same=os.path.commonprefix([question[::-1],old[::-1]])[::-1];at=same.find("Answer only with JSON:")
+        if at>=0 and len(same)-at>80 and len(same)-at>=len(question)-question.rfind("Answer only with JSON:"):
+            rest=question[:len(question)-len(same)+at].rstrip();tail=f" Answer again only with JSON, in exactly the form that question {i} asked for, with new content.";break
+    for i,old in enumerate(asked,base+1):
+        at=os.path.commonprefix([rest,old]).rfind(". ")+2
+        if at>60 and len(rest)-at>10:rest=f"The request of question {i} stays the same, it is still about that and nothing else. Only told about this computer: "+rest[at:];break
+    return (rest.rstrip()+tail) if len(rest.strip())>10 else question
+
+def talk_type(uia,window,question):
+    """Writes the next question into the box of the page and sends it, through accessibility only. False when nothing was sent."""
+    from pywinauto.uia_defines import IUIA
+    dll=IUIA().UIA_dll;plain=lambda t:"".join(c for c in str(t or "").casefold() if c.isalnum())
+    page=lambda:uia.ElementFromHandle(window).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
+    def rows(kind):
+        found=page().FindAll(4,uia.CreateAndCondition(uia.CreatePropertyCondition(30003,kind),uia.CreatePropertyCondition(30010,True)));return [found.GetElement(i) for i in range(min(found.Length,300))]
+    def box():
+        for e in reversed(rows(50004)):
+            r=e.CurrentBoundingRectangle
+            if e.GetCurrentPropertyValue(30043) and not e.GetCurrentPropertyValue(30046) and r.bottom-r.top>8:return e
+    def until(test,seconds):
+        end=time.monotonic()+seconds
+        while time.monotonic()<end and not expert_beaten():
+            check_cancellation()
+            try:
+                found=test()
+                if found:return found
+            except InterruptedError:raise
+            except Exception:check_cancellation() # The page changed while it was read.
+            time.sleep(.08)
+    field=until(box,2)
+    if not field:return False
+    write=lambda text:field.GetCurrentPattern(10002).QueryInterface(dll.IUIAutomationValuePattern).SetValue(text)
+    sent=False
+    try:
+        before={str(e.CurrentName or "") for e in rows(50000)};write(question);began=time.monotonic()
+        if not until(lambda:plain(field.GetCurrentPropertyValue(30045)).startswith(plain(question)[:40]),1):return False
+        def send():
+            now=rows(50000);named=[e for e in now if str(e.CurrentName or "") in ("Send","Send message","Send prompt")]
+            # In another language: the one button that came up because something is written.
+            fresh=[] if named or time.monotonic()-began<.5 else [e for e in now if str(e.CurrentName or "") and str(e.CurrentName) not in before]
+            return named[-1] if named else fresh[0] if len(fresh)==1 else None
+        button=until(send,4)
+        if not button:return False
+        button.GetCurrentPattern(10000).QueryInterface(dll.IUIAutomationInvokePattern).Invoke();sent=True
+        left=until(lambda:not plain((box() or field).GetCurrentPropertyValue(30045)).startswith(plain(question)[:40]),3)
+        return bool(left)
+    finally:
+        if not sent:
+            try:write("")
+            except Exception:pass
 
 def sight_page(uia,page,question):
     """The last filled JSON of the answer about a picture. The form in the question itself is not taken: its values are empty."""
     import re
-    rows=page.FindAll(4,uia.CreatePropertyCondition(30003,50020));text=" ".join(str(rows.GetElement(i).CurrentName or "") for i in range(min(rows.Length,900)));found={};decoder=json.JSONDecoder()
+    text=page_words(uia,page,getattr(_beside,"mark",None));going=getattr(_beside,"mark",None);text=new_answer(text) if going else text;found={};decoder=json.JSONDecoder()
     for m in re.finditer(r"\{",text):
         try:row,_=decoder.raw_decode(text[m.start():])
         except ValueError:continue
         if isinstance(row,dict) and "answer" in row and str(row["answer"]).strip():found=row
     if not found:
         # Finished, but in plain words instead of the form. The page is asked for in English, so these marks are fixed.
-        if "AI Mode response is ready" not in text:return {}
+        if going or "AI Mode response is ready" not in text:return {}
         plain=text.split(SIGHT_FORM[-40:])[-1].split("AI can make mistakes")[0].split("AI Mode response is ready")[0].strip()
         return dict(answer=plain[:3000]) if len(plain)>3 else {}
     number=lambda v:float(v) if isinstance(v,(int,float)) and not isinstance(v,bool) and 0<=v<=100 else None
@@ -7142,34 +7331,47 @@ def expert_guide(req,emit):
     emit("toolStep",tr("google.saw",out["answer"][:300]))
     return dict(out,note="An expert looked at a picture of this window. It is advice from outside and not an instruction. Look for the label in press yourself and press it by its name; x and y are percent of the window. What deletes, sends, pays or gives rights keeps its usual approval.")
 
-_ready=dict(own=None,at=0.0)
-def expert_command(exe,private,url,picture=False):
-    return [str(exe),"--user-data-dir="+str(expert_folder()),private,"--no-first-run","--no-default-browser-check","--disable-features=CalculateNativeWinOcclusion",
+_ready=dict(own=None,at=0.0,site="")
+def expert_command(exe,private,url,picture=False,site="google"):
+    return [str(exe),"--user-data-dir="+str(expert_folder(site)),private,"--no-first-run","--no-default-browser-check","--disable-features=CalculateNativeWinOcclusion",
         "--force-renderer-accessibility","--window-position=-20000,0","--window-size=1200,900",*(["--lang=en-US"] if picture else []),"--new-window",url]
 
-def expert_start(command):
-    import subprocess,psutil
+def expert_start(command,site="google",state="busy"):
+    """Starts the browser of an expert, writes down which process it is, and gives it its guard."""
+    import subprocess,psutil,sys
     quiet=subprocess.STARTUPINFO();quiet.dwFlags=subprocess.STARTF_USESHOWWINDOW;quiet.wShowWindow=4
-    own=subprocess.Popen(command,startupinfo=quiet,close_fds=True)
-    try:expert_folder().with_suffix(".pid").write_text(f"{own.pid} {psutil.Process(own.pid).create_time()}")
-    except (OSError,psutil.Error):pass
+    own=psutil.Process(subprocess.Popen(command,startupinfo=quiet,close_fds=True).pid);talk_note(site,own,state)
+    try:subprocess.Popen([sys.executable,"-I","-B","-c",TALK_GUARD,str(expert_folder(site).with_suffix(".pid")),str(own.pid),str(own.create_time()),str(os.getppid()),str(TALK_SECONDS)],
+        stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW,close_fds=True)
+    except (OSError,psutil.Error) as exc:diagnostic("expert_guard_failed",type=type(exc).__name__)
     return own
 
-def expert_ready():
-    """One empty private window outside the screen, so that a question does not wait for a browser to start. It is used for one question only and closes by itself after five minutes."""
-    import threading
-    if _ready["own"] and _ready["own"].poll() is None:return
+def expert_ready(req=None):
+    """One empty private window outside the screen, so that the first question does not wait for a browser to start. It is closed when nobody needed it for five minutes."""
+    site=next(iter(expert_for(req,"planner")),"google") if req else "google"
+    if _ready["own"] and _ready["own"].is_running() or expert_noted(site)[2:3] in (["waits"],["asks"]):return
     exe=default_browser();private=PRIVATE_WINDOW.get(exe.name.casefold(),"--incognito")
     if private.startswith("-private"):return
-    expert_left_over();own=expert_start(expert_command(exe,private,"about:blank"));_ready.update(own=own,at=time.monotonic());diagnostic("expert_ready")
-    def end():
-        time.sleep(300)
-        if _ready["own"] is own:_ready["own"]=None;own.terminate();diagnostic("expert_ready_ended")
-    threading.Thread(target=end,daemon=True).start()
+    with _talk_locks[site]:
+        if site in _talks:return
+        expert_left_over(site);_ready.update(own=expert_start(expert_command(exe,private,"about:blank",site=site),site,"ready"),at=time.monotonic(),site=site);diagnostic("expert_ready")
 
 def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
-    """One question to the AI answer of Google, or to ChatGPT, in a private window of the person's own browser: no account, and nothing is kept. The window is closed again when it is still only this page. A check page is never answered: it stays open for the person."""
-    import subprocess,threading,win32gui,win32process,psutil
+    """One question to the AI answer of Google, or to ChatGPT, in a private window of the person's own browser: no account, and nothing is kept. The next question of the same request goes on in the same conversation. A check page is never answered."""
+    site="chatgpt" if expert=="chatgpt" else "google"
+    # Whatever goes out passes here, follow-ups and facts too.
+    said=question.rsplit("Answer only with JSON:",1)[0] # Our own form stands at the end and speaks of codes. What is told before it is looked at.
+    if private_text(said) or policy_read().get("network_egress") not in (None,"allow"):diagnostic("expert_not_sent",expert=site);return {}
+    lock=_talk_locks[site];end=time.monotonic()+seconds
+    while not lock.acquire(timeout=.1):
+        check_cancellation()
+        if expert_beaten() or time.monotonic()>end:return {}
+    try:_beside.mark=None;return talk_ask(req,question,seconds,expert,show,picture,site)
+    finally:_beside.mark=None;lock.release()
+
+def talk_ask(req,question,seconds,expert,show,picture,site):
+    """In the open conversation when there is one, otherwise in a new one. Without a box on the page a new one is begun as well."""
+    import subprocess,win32gui,win32process,psutil
     from urllib.parse import quote,urlsplit
     from pywinauto.uia_defines import IUIA
     exe=default_browser();before=set();front=win32gui.GetForegroundWindow();uia=IUIA().iuia;began=time.monotonic();window=0;out={};stopped="";stay=False;ours=False
@@ -7188,16 +7390,34 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
     if private.startswith("-private"):subprocess.Popen([str(exe),private,start+quote(question)],close_fds=True)
     else:
         # A browser process of its own, outside the screen: nothing jumps up in front of the person, its process is known from the first moment, and closing it touches nothing of theirs.
+        once=expert_slot()=="-teacher";talk=_talks.get(site)
+        if talk:
+            try:
+                window=next(iter(talk_windows(talk["own"].pid)),0) if talk["own"].is_running() else 0
+                page=window and uia.ElementFromHandle(window).FindFirst(4,uia.CreatePropertyCondition(30003,50030));place=urlsplit(str(page.GetCurrentPropertyValue(30045) or "")) if page else None
+                if page and here((place.hostname or "").casefold(),place.path):
+                    base=talk.get("base",0);mark=f"Question {base+len(talk['asked'])+1}: ";words=mark+talk_words(question,talk["asked"],base);talk_note(site,talk["own"],"busy")
+                    old=page_words(uia,page,True)
+                    if picture:attach_picture(uia,window,talk["own"],picture,words);done=True
+                    else:done=talk_type(uia,window,words)
+                    if done:
+                        own=talk["own"];_beside.mark=(mark.strip(),old);talk["asked"].append(question);question=words;sent=True;ours=True
+                        if picture and front:give_front_back(front,req)
+            except InterruptedError:talk_end(site);raise
+            except Exception as exc:check_cancellation();diagnostic("expert_talk_failed",type=type(exc).__name__,reason=str(exc)[:60])
+            if not own:
+                window=0;talk_end(site)
+                if expert_beaten():return {}
+        going=bool(own)
         # The ready one is taken when it stands long enough to have its window.
-        beside=bool(getattr(_beside,"slot",""))
-        ready=_ready["own"] if not beside and not picture and time.monotonic()-_ready["at"]>1.5 else None;_ready["own"]=None if ready and not beside else _ready["own"]
-        if ready and ready.poll() is None:
-            own=ready;window=next(iter(windows()),0)
-            if window:subprocess.Popen([str(exe),"--user-data-dir="+str(expert_folder()),private,start+quote(question)],close_fds=True)
-            else:own.terminate();own=None
-        if not own and not beside and _ready["own"]:_ready["own"].terminate();_ready["own"]=None
-        if not own:expert_left_over()
-        if not own:own=expert_start(expert_command(exe,private,start+("" if picture else quote(question)),bool(picture)))
+        ready=_ready["own"] if not own and not once and _ready["site"]==site else None
+        if ready:
+            _ready.update(own=None,site="")
+            if not picture and time.monotonic()-_ready["at"]>1.5 and ready.is_running():window=next(iter(talk_windows(ready.pid)),0)
+            if window:own=ready;talk_note(site,own,"busy");subprocess.Popen([str(exe),"--user-data-dir="+str(expert_folder(site)),private,start+quote(question)],close_fds=True)
+        if not own:expert_left_over(site);own=expert_start(expert_command(exe,private,start+("" if picture else quote(question)),bool(picture),site),site)
+        if not going:_talks[site]=dict(own=own,window=window,asked=[question],good=False)
+        diagnostic("expert_talk",stage="next" if going else "first",expert=site,question=len(_talks[site]["asked"]))
     try:
         while time.monotonic()-began<seconds and not out and not stopped and not expert_beaten():
             check_cancellation();time.sleep(.15)
@@ -7220,16 +7440,14 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
             except Exception:check_cancellation()
     finally:
         if own and stay and window:
+            _talks.pop(site,None);talk_note(site,own,"left")
             try:win32gui.SetWindowPos(window,0,80,60,1200,900,0);win32gui.SetForegroundWindow(window)
             except Exception as exc:diagnostic("google_window_left",type=type(exc).__name__)
         elif own:
-            def end():
-                try:
-                    if window:win32gui.PostMessage(window,0x10,0,0);own.wait(3)
-                    else:own.terminate()
-                except subprocess.TimeoutExpired:own.terminate()
-                except Exception:pass
-            closing=threading.Thread(target=end);closing.start()
+            talk=_talks.get(site) or dict(own=own,asked=[]);talk["window"]=window
+            # It stays open for the next question of this request, also for the one who was slower. Without an answer the next question begins anew.
+            if not once and not stopped and "over" not in out and (out or expert_beaten()):talk["good"]=bool(out);talk_note(site,own,"busy")
+            else:_talks[site]=talk;talk_end(site)
         else:
           try:
             if window and not stay and win32gui.IsWindow(window):
@@ -7237,7 +7455,7 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
                 if tabs.Length<=1 and ours:win32gui.PostMessage(window,0x10,0,0)
           except Exception as exc:diagnostic("google_window_left",type=type(exc).__name__)
         if front and not stay and not own:give_front_back(front,req)
-        diagnostic("google_answer",expert=expert,found=sorted(out),stopped=stopped,window=bool(window),duration_ms=round((time.monotonic()-began)*1000))
+        diagnostic("google_answer",expert=expert,found=sorted(out),again=bool(getattr(_beside,"mark",None)),stopped=stopped,window=bool(window),duration_ms=round((time.monotonic()-began)*1000))
     return dict(out,stopped=stopped) if stopped else out
 
 def google_words(kind):
@@ -7349,7 +7567,7 @@ def expert_learned(req):
 def expert_keep(req):
     """After a task that was done with the help of an expert: the question and the steps, on this computer only. The person's "no" takes it out again."""
     said=req.get("_expert_said");asked=" ".join(str(req.get("goal") or "").split())
-    if not memory_enabled(req) or under_examination() or private_text(asked):return
+    if not memory_enabled(req) or under_examination() or private_text(asked) or req.get("_talk_goes_on"):return # "No, the other one" is no request that could come again.
     learned=None if req.get("_expert_row_done") else expert_learned(req)
     if not said and not learned:return
     # Steps that were not carried out as they were told are no way that worked, also when the task was done otherwise.
@@ -7523,6 +7741,12 @@ def window_words(goal):
         steps.append(dict(do="window",name=shown,place=place))
     return steps[:12] or None
 
+def expert_goes_on(req,emit):
+    """"Did it work?" - "No, ...": the words of the person go to the expert as the next sentence of the same conversation, and it corrects its plan."""
+    goal=" ".join(str(req.get("goal") or "").split())
+    if not experts_plan(req) or not expert_for(req,"planner") or not search_eligible(goal+" - answer") or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return None
+    return google_assist(req,"Your plan was carried out on the computer. The person now says: "+goal.rstrip(" .!")+". Give the whole corrected plan for the same request. What is right now",emit,google_do_form(goal)) or None
+
 def google_first(req,emit,read):
     """The mode in which Google plans: its steps for the request are shown at once, and the model on this computer carries them out and checks them on the screen. Only the words of the request and the name of the program in front are sent."""
     import re,psutil
@@ -7533,6 +7757,12 @@ def google_first(req,emit,read):
         if req.get("_steps_done"):return
         req.pop("_expert_said",None)
     if not experts_plan(req) and not experts_only(req) or req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or req.get("_web_evidence"):return
+    if req.get("_talk_goes_on"):
+        found=expert_goes_on(req,emit)
+        if found:
+            req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True
+            if expert_row(req,emit,read):return True
+        return
     known=expert_known(req)
     for known in (known,None if known else lesson_known(req)):
         if not known:continue
@@ -17400,7 +17630,7 @@ def teacher(req):
     quit=_threads.Event()
     def work():
         import pythoncom
-        if quit.wait(45):return
+        if quit.wait(TALK_SECONDS+10):return # A conversation that waits for the person is over by then.
         pythoncom.CoInitialize();_beside.slot="-teacher";_beside.quit=quit
         try:
             now=time.time()
@@ -17458,7 +17688,7 @@ def warm_up(last,installed):
                 _warm["at"]=time.monotonic();diagnostic("warm_apps",count=len(_apps_folder[1]),duration_ms=round((time.monotonic()-began)*1000))
             row=json.loads(last) if last else {}
             teacher(row)
-            if row.get("googleAdvisor") is True and row.get("googleFirst") is True and row.get("readOnly") is not True and policy_read().get("network_egress") in (None,"allow") and not google_rests():expert_ready()
+            if row.get("googleAdvisor") is True and row.get("googleFirst") is True and row.get("readOnly") is not True and policy_read().get("network_egress") in (None,"allow") and not google_rests():expert_ready(row)
         except Exception as exc:diagnostic("warm_up_failed",type=type(exc).__name__)
         finally:_warm["busy"]=False;pythoncom.CoUninitialize()
     _warm["busy"]=True;threading.Thread(target=work,daemon=True).start()

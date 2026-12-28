@@ -7620,6 +7620,7 @@ def core_loop():
             rt._request_tag=req.get("hostRun","")
             rt.scope="legacy"
             if req.get("mode")=="chat":_last_request=line
+            rt.talk_begin(req)
             dispatch_request(req)
             rt.check_cancellation()
             clean=True
@@ -7638,6 +7639,9 @@ def core_loop():
                 clean=False
                 rt.diagnostic("input_release_incomplete")
             if isinstance(req,dict):
+                last=terminal_buffer[-1] if terminal_buffer else {}
+                try:rt.talk_over(req.get("mode"),last.get("text") if last.get("kind")=="answer" else "",bool(req.get("_expert_row_done")))
+                except Exception as exc:rt.diagnostic("expert_talk_failed",type=type(exc).__name__)
                 mutex=req.get("_mutex")
                 if mutex:
                     kernel=ctypes.WinDLL("kernel32",use_last_error=True)
