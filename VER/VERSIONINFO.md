@@ -4442,3 +4442,16 @@ Date: 2026-12-28. Source before: alpha.505 (75a2185). Files: `Small.cs`, `Charac
 - Scrolling: in the test of 505 "scroll" in a new chat went to the front window, which stood at its end, so nothing moved and the model scrolled in short pieces. Now the nearest window that can still move that way is taken, a minimized browser last. It goes on as long as the page can be seen, also when another program is in front, and ends at the end of the page.
 
 STATUS: built. The result in the real Yak follows.
+
+Result of 506 in the real Yak: "close all windows of Character Map" closed both windows in one step (44.6 s, most of it loading the model). The chat did not fold, because folding depended on the switch for reply previews. "Scroll" did not move: the check whether a window can scroll read the wrong property.
+
+### Alpha.507 The laptop is one whole layer, he sits down with it, and scrolling finds its window
+
+Date: 2026-12-28. Source before: alpha.506. Files: `Characters.cs`, `actions.json`, `scenes.json`, `characters/yak/props`, `Small.cs`, `runtime_yak.py`.
+
+- Owner's report with two pictures: the hand looked cut off inside the lid, and everything went too fast. The laptop no longer hangs in one hand. It stands on its own before the body, both arms lie wholly behind it, he sits down on the ground, and the lid rises evenly. Fields in `actions.json`: `desk`, `desk_open`, `desk_layer`, `sit`, `ease`, `left_over`.
+- The first scene of a task is always one in which the computer comes out (`opens` in `scenes.json`). The pointer sets out towards the named target when it is open, slowly and with a slight bend. An action that is ready sooner does not wait for it.
+- The chat folds into the bubble also when reply previews are off.
+- Scrolling: vertical view size is UI Automation property 30056. A browser that lies wholly behind another window tells nothing about its page, so the nearest one of these counts too and is brought forward. The log now says why a scrolling ended (`glide_ended`, `why`).
+
+STATUS: built. The result in the real Yak follows.

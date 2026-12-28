@@ -59,6 +59,8 @@ sealed partial class Yak {
     // What the body does, told in places and not in angles, so that every character can do it whatever its size. The list stands in actions.json.
     public sealed class Act {
         public double seconds {get;set;} public string left {get;set;} public string right {get;set;} public string left_shape {get;set;} public string right_shape {get;set;} public string prop {get;set;} public double prop_size {get;set;} public double[] prop_shift {get;set;} public bool prop_level {get;set;}
+        // A laptop is no thing in one hand: it stands on its own before the body. desk is its place, desk_open how far the lid is up, desk_layer whether it is behind the body, under the hands or before them. sit bends the legs, ease below 1 makes the arms slower.
+        public double[] desk {get;set;} public double desk_open {get;set;} public string desk_layer {get;set;} public double[] sit {get;set;} public double ease {get;set;} public bool left_over {get;set;}
         public double[] left_swing {get;set;} public double[] right_swing {get;set;} public double prop_turn {get;set;} public double nod {get;set;} public double nod_swing {get;set;} public double nod_speed {get;set;} public double drop {get;set;} public double turn {get;set;} public double turn_swing {get;set;}
         public double brow {get;set;} public double[] look {get;set;} public string mouth {get;set;} public double hop {get;set;} public double step {get;set;} public double sway {get;set;} public string view {get;set;} public bool hidden {get;set;} public Dictionary<string,string> name {get;set;}
     }
@@ -81,6 +83,9 @@ sealed partial class Yak {
         readonly TranslateTransform hopping=new TranslateTransform(),headShift=new TranslateTransform(),faceShift=new TranslateTransform(),muzzleShift=new TranslateTransform(),mouthShift=new TranslateTransform(),hairShift=new TranslateTransform(),look=new TranslateTransform(),browShift=new TranslateTransform();
         readonly Soft nod=new Soft(),turn=new Soft(),drop=new Soft(),browUp=new Soft(),lean=new Soft(),stride=new Soft();
         ImageSource held;double heldSize;
+        Canvas desk;readonly ScaleTransform lid=new ScaleTransform();readonly TranslateTransform deskShift=new TranslateTransform();readonly Soft deskX=new Soft(),deskY=new Soft(),deskOpen=new Soft(),deskSeen=new Soft();
+        readonly ScaleTransform[] thighs={new ScaleTransform(),new ScaleTransform()},shins={new ScaleTransform(),new ScaleTransform()};readonly TranslateTransform[] shinShift={new TranslateTransform(),new TranslateTransform()};readonly Soft[] sitting={new Soft(),new Soft(),new Soft(),new Soft()};
+        static readonly double[] Standing={0,1,0,1};
         readonly double k,travelX,travelY,handScale;double lidTop,lidBottom;long last=-1;
         static double Number(object value){return Convert.ToDouble(value,System.Globalization.CultureInfo.InvariantCulture);}
         static double[] Two(object value){return ((System.Collections.IEnumerable)value).Cast<object>().Take(2).Select(Number).ToArray();}
@@ -140,7 +145,8 @@ sealed partial class Yak {
         }
         void Leg(int i){
             string name=i==0?"left":"right";Point hip=spots["hip_"+name],knee=spots["knee_"+name];hips[i].CenterX=hip.X;hips[i].CenterY=hip.Y;knees[i].CenterX=knee.X;knees[i].CenterY=knee.Y;
-            parts["leg_"+name+"_upper"].RenderTransform=hips[i];Join(parts["leg_"+name+"_lower"],knees[i],hips[i]);
+            thighs[i].CenterY=hip.Y;shins[i].CenterY=knee.Y;
+            Join(parts["leg_"+name+"_upper"],thighs[i],hips[i]);Join(parts["leg_"+name+"_lower"],shins[i],knees[i],shinShift[i],hips[i]);
         }
         // Things to wear are drawn on the same canvas as the body, in the place where they sit, so they need no numbers.
         void Wear(string place,string file){
@@ -177,6 +183,7 @@ sealed partial class Yak {
                 case "ear":return new Point(neck.X+s*all*.78,spots["eyes"].Y+all*.12);
                 case "eyes":return new Point(spots["eyes"].X+s*all*.3,spots["eyes"].Y);
                 case "head":return new Point(neck.X+s*all*.42,spots["hat"].Y);
+                case "knock":return new Point(neck.X+s*all*.34,o.Y+all*.3);
                 case "chest":return new Point(neck.X+s*all*.08,o.Y+all*.34);
                 case "front":return new Point(neck.X+s*all*.24,o.Y+all*.56);
                 case "up":return new Point(o.X+s*all*.56,o.Y-all*.72);
@@ -189,7 +196,7 @@ sealed partial class Yak {
             bool carries=held!=null && a.side<0 && String.IsNullOrEmpty(prop) && Array.IndexOf(Resting,where??"down")>=0;if(carries){where="carry";shape="hold";prop="*";}
             where=where??"down";if(outfit.Length>0 && shape=="none"){shape="fist";where=where=="pocket"?"hip":where;}double all=a.upper+a.lower,touch=Array.IndexOf(Touching,where)>=0?a.palm:0;if(jump)a.more.Jump(touch);else a.more.To(touch,seconds,11);double low=a.lower+a.more.At;Point goal=Place(a,where);
             if(swing!=null && swing.Length>2 && !jump){goal.X+=a.side*swing[0]*all*Math.Sin(t*swing[2]*Math.PI);goal.Y+=swing[1]*all*Math.Sin(t*swing[2]*Math.PI);}
-            if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,13);a.y.To(goal.Y,seconds,13);}
+            double quick=13*(act.ease>0?act.ease:1);if(jump){a.x.Jump(goal.X);a.y.Jump(goal.Y);}else{a.x.To(goal.X,seconds,quick);a.y.To(goal.Y,seconds,quick);}
             var hand=new Point(a.x.At,a.y.At);var way=hand-a.shoulder;double far=Math.Max(Math.Abs(a.upper-low)+.5,Math.Min((a.upper+low)*.998,way.Length)),basis=Math.Atan2(way.Y,way.X),inner=Math.Acos(Math.Max(-1,Math.Min(1,(a.upper*a.upper+far*far-low*low)/(2*a.upper*far))));
             // Of the two ways an elbow can bend, the one that points away from the body and down.
             Point elbow=new Point();double best=double.MinValue,first=0;foreach(var bend in new[]{basis+inner,basis-inner}){var p=new Point(a.shoulder.X+a.upper*Math.Cos(bend),a.shoulder.Y+a.upper*Math.Sin(bend));double worth=(sideways?1:a.side)*p.X+.8*p.Y;if(worth>best){best=worth;elbow=p;first=bend;}}
@@ -201,7 +208,19 @@ sealed partial class Yak {
             double large=prop=="*"?heldSize:act.prop_size>0?act.prop_size:1.5;var shift=new TranslateTransform();
             if(prop!="*" && act.prop_shift!=null){double w=a.wristTurn.Angle*Math.PI/180,sx=-a.side*act.prop_shift[0]*all,sy=act.prop_shift[1]*all;shift.X=(sx*Math.Cos(w)+sy*Math.Sin(w))*(a.side>0?-1:1);shift.Y=-sx*Math.Sin(w)+sy*Math.Cos(w);}
             Join(a.thing,new ScaleTransform(large,large),new RotateTransform(prop=="*" || act.prop_level?a.side*a.wristTurn.Angle+propTurn:propTurn),shift);
-            SetZIndex(a.all,where=="behind" || a.far?5:hand.Y<spots["neck"].Y+all*.12?40:28);
+            SetZIndex(a.all,where=="behind" || a.far?5:act.left_over && a.side<0?46:act.desk!=null?28:hand.Y<spots["neck"].Y+all*.12?40:28);
+        }
+        void Desk(Act act,double seconds,bool jump){
+            bool shown=act.desk!=null;if(desk==null){if(!shown)return;double w=arms[1].upper+arms[1].lower;w*=1.72;desk=new Canvas();
+                var top=Picture(Small("props","laptop_lid"),w,w);lid.CenterY=w*.735;top.RenderTransform=lid;desk.Children.Add(top);desk.Children.Add(Picture(Small("props","laptop_base"),w,w));SetLeft(desk,spots["neck"].X-w/2);SetTop(desk,arms[0].shoulder.Y-w*.3);desk.RenderTransform=deskShift;upper.Children.Add(desk);jump=true;}
+            double all=arms[1].upper+arms[1].lower,ease=act.ease>0?act.ease:1;
+            if(shown){
+                bool fresh=jump || deskSeen.At<.05;
+                foreach(var one in new[]{Tuple.Create(deskX,act.desk[0]*all),Tuple.Create(deskY,act.desk[1]*all),Tuple.Create(deskOpen,Math.Max(.07,act.desk_open))}){if(fresh)one.Item1.Jump(one.Item2);else one.Item1.To(one.Item2,seconds,9*ease);}
+                SetZIndex(desk,act.desk_layer=="back"?4:act.desk_layer=="hand"?26:45);
+            }
+            if(jump)deskSeen.Jump(shown?1:0);else deskSeen.To(shown?1:0,seconds,14);
+            deskShift.X=deskX.At;deskShift.Y=deskY.At;lid.ScaleY=deskOpen.At;desk.Opacity=Math.Max(0,Math.Min(1,deskSeen.At));
         }
         static readonly string[] Resting={"down","pocket","hip","behind"};
         static readonly string[] Touching={"mouth","chin","ear","eyes","head","chest"};
@@ -218,7 +237,12 @@ sealed partial class Yak {
             faceShift.X=2.6*turn.At;faceShift.Y=.5*drop.At;muzzleShift.X=4*turn.At;muzzleShift.Y=1.1*drop.At;mouthShift.X=muzzleShift.X-faceShift.X;mouthShift.Y=muzzleShift.Y-faceShift.Y;hairShift.X=1.5*turn.At;hairShift.Y=.2*drop.At;
             if(act.turn_swing!=0 && !p.still)x+=act.turn_swing*Math.Sin(s*2.6+.35);double far=Math.Max(1,Math.Sqrt(x*x+y*y));look.X=travelX*x/far;look.Y=travelY*y/far;browShift.Y=browUp.At;
             Reach(arms[0],act,act.left,act.left_shape,null,0,act.left_swing,t,seconds,jump);Reach(arms[1],act,act.right,act.right_shape,act.prop,act.prop_turn,act.right_swing,t,seconds,jump);
-            for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=sideways?-stride.At*1.5*Math.Max(0,Math.Cos(t*6.5+(i==0?0:Math.PI))):stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);}
+            Desk(act,seconds,jump);
+            var sit=act.sit!=null && act.sit.Length>3 && !sideways?act.sit:Standing;for(int i=0;i<4;i++)if(jump)sitting[i].Jump(sit[i]);else sitting[i].To(sit[i],seconds,5);
+            for(int i=0;i<2;i++){double phase=Math.Sin(t*6.5+(i==0?0:Math.PI));hips[i].Angle=stride.At*phase;knees[i].Angle=sideways?-stride.At*1.5*Math.Max(0,Math.Cos(t*6.5+(i==0?0:Math.PI))):stride.At*.9*Math.Max(0,-phase)*(i==0?-1:1);
+                double thigh=(spots[i==0?"knee_left":"knee_right"].Y-hips[i].CenterY),shin=spots["feet"].Y-knees[i].CenterY,out_=i==0?1:-1;hips[i].Angle+=out_*sitting[0].At;knees[i].Angle-=out_*sitting[2].At;thighs[i].ScaleY=sitting[1].At;shins[i].ScaleY=sitting[3].At;shinShift[i].Y=thigh*(sitting[1].At-1);
+                // The body comes down by as much as the bent legs are shorter, so the shoes stay on the ground.
+                if(i==0)hopping.Y+=thigh+shin-thigh*sitting[1].At*Math.Cos(sitting[0].At*Math.PI/180)-shin*sitting[3].At*Math.Cos((sitting[0].At-sitting[2].At)*Math.PI/180);}
             foreach(var one in new[]{"smile","talk","wow","sad"})if(Has(one))parts[one].Opacity=one==mouth?1:0;
             var lids=parts["closed"];lids.Opacity=closed>.04?1:0;lids.Clip=new RectangleGeometry(new Rect(0,0,Width,lidTop+(lidBottom-lidTop)*Math.Min(1,closed)));
         }
@@ -239,7 +263,7 @@ sealed partial class Yak {
     /// <summary>Starts a movement by its name, such as brush_teeth. An unknown name changes nothing and the answer is false.</summary>
     bool Perform(string name){if(puppet==null || !Acts.ContainsKey(name))return false;doing=name;doingSince=motionTime.ElapsedMilliseconds;if(mood==Mood.Rest)elapsed.Restart();Draw();return true;}
     // While he works he has something to do. The scenes stand in scenes.json: each is a row of movements, every one with the words he says to it. "reads" is for looking closely, "after" keeps a scene for tasks that take longer. A new scene needs no code.
-    public sealed class Scene {public string name {get;set;} public string[][] steps {get;set;} public bool reads {get;set;} public double after {get;set;}}
+    public sealed class Scene {public string name {get;set;} public string[][] steps {get;set;} public bool reads {get;set;} public double after {get;set;} public bool opens {get;set;}}
     static List<Scene> scenes;Scene scene;int sceneStep;readonly Queue<string> sceneLast=new Queue<string>();string busyAct="",busySays="";long busyUntil;
     static List<Scene> Scenes {get{
         if(scenes==null)using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("scenes.json")))scenes=new JavaScriptSerializer().Deserialize<List<Scene>>(reader.ReadToEnd());
@@ -253,6 +277,8 @@ sealed partial class Yak {
         if(scene==null || turns || ++sceneStep>=scene.steps.Length){
             double spent=(DateTime.UtcNow-taskStart).TotalSeconds;
             var fits=Scenes.Where(x=>spent>=x.after && (!reads || x.reads) && x.steps.All(y=>Acts.ContainsKey(y[0]))).ToList();
+            // A task begins with the computer coming out: the pointer sets out when it is open.
+            if(scene==null && !reads && fits.Any(x=>x.opens))fits=fits.Where(x=>x.opens).ToList();
             var fresh=fits.Where(x=>!sceneLast.Contains(x.name)).ToList();if(fresh.Count>0)fits=fresh;
             if(fits.Count==0)return busyAct=ActOf(shown);
             scene=fits[chance.Next(fits.Count)];sceneStep=0;sceneLast.Enqueue(scene.name);while(sceneLast.Count>4)sceneLast.Dequeue();

@@ -35,7 +35,7 @@ sealed partial class Yak {
     // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
         if(compactTalk==null)return;
-        bool on=(child!=null && chatRunning || Gliding) && mood!=Mood.Ask && reviewToken==null && !fullAsked && preview.IsChecked==true && IsVisible && sheetName.Length==0 && toolPage.Visibility!=Visibility.Visible;
+        bool on=(child!=null && chatRunning || Gliding) && mood!=Mood.Ask && reviewToken==null && !fullAsked && IsVisible && sheetName.Length==0 && toolPage.Visibility!=Visibility.Visible;
         if(on){
             if(!small){cardWas=card.IsVisible;card.Visibility=Visibility.Collapsed;}
             acted|=desktopPresentation || Gliding || steps.Count>0;

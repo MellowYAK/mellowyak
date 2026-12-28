@@ -10766,8 +10766,8 @@ def window_to_scroll(handle,direction,host_pid=None):
     def able(hwnd,wait):
         try:
             best=glide_place(hwnd,wait)
-            if not best:return False
-            now,view=best[1].GetCurrentPropertyValue(30055),best[1].GetCurrentPropertyValue(30057)
+            if not best:return None
+            now,view=best[1].GetCurrentPropertyValue(30055),best[1].GetCurrentPropertyValue(30056)
             return 0<=now and 0<view<100 and (now<99.5 if direction>0 else now>.5)
         except Exception:check_cancellation();return False
     if handle and win32gui.IsWindow(handle) and win32gui.IsWindowVisible(handle) and not win32gui.IsIconic(handle) and able(handle,.8):return handle
@@ -10786,7 +10786,11 @@ def window_to_scroll(handle,direction,host_pid=None):
     for hwnd in shown[:8]:
         check_cancellation()
         if time.monotonic()>until:break
-        if able(hwnd,.3):diagnostic("other_window_scrolls");return hwnd
+        can=able(hwnd,.3)
+        if can is None:
+            # A browser that lies wholly behind another window tells nothing about its page until it is in front.
+            box=win32gui.GetWindowRect(hwnd);can=box[2]-box[0]>=500 and box[3]-box[1]>=400 and is_browser(program_key(hwnd,win32process.GetWindowThreadProcessId(hwnd)[1])[0])
+        if can:diagnostic("other_window_scrolls");return hwnd
     return folded[0] if folded else None
 
 def glide_state():
@@ -10804,7 +10808,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
     glide_stop();state=dict(handle=handle,direction=direction,speed=speed,stop=threading.Event(),moved=threading.Event(),failed=threading.Event(),end=False);_glide=state
     def run():
         import comtypes,ctypes,win32gui,win32process
-        comtypes.CoInitialize();sign={};away=0
+        comtypes.CoInitialize();sign={};away=0;why="no_place"
         try:
             from pywinauto.uia_element_info import UIAElementInfo
             from pywinauto.controls.uiawrapper import UIAWrapper
@@ -10813,7 +10817,9 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
             pattern=UIAWrapper(UIAElementInfo(best[1])).iface_scroll;began=last=checked=time.monotonic()
             first=now=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize;pid=win32process.GetWindowThreadProcessId(handle)[1];away=resting=seen=0;covered=False
             key=ctypes.windll.user32.GetAsyncKeyState
+            why="cannot_scroll"
             if now<0 or not 0<view<100:return
+            why="stopped"
             kernel=ctypes.windll.kernel32;kernel.OpenEventW.restype=ctypes.c_void_p;kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32];kernel.SetEvent.argtypes=kernel.ResetEvent.argtypes=kernel.CloseHandle.argtypes=[ctypes.c_void_p]
             named=os.environ.get("HEYYAK_GLIDE","")
             if named:sign={n:kernel.OpenEventW(0x100002,False,named+"-"+n) for n in ("on","faster","slower","halt")}
@@ -10822,11 +10828,12 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
             if sign.get("on"):kernel.SetEvent(sign["on"])
             while not state["stop"].wait(.03):
                 # The buttons and the words of the chat work at once, also while a model thinks.
-                if said("halt") or _cancel_handle and kernel.WaitForSingleObject(_cancel_handle,0)==0:break
+                if said("halt"):why="halt";break
+                if _cancel_handle and kernel.WaitForSingleObject(_cancel_handle,0)==0:why="cancelled";break
                 if said("faster"):state["speed"]=min(len(GLIDE_SPEEDS)-1,state["speed"]+1)
                 if said("slower"):state["speed"]=max(0,state["speed"]-1)
                 moment=time.monotonic();gone=min(.2,moment-last);last=moment
-                if moment-began>1200 or not win32gui.IsWindow(handle) or win32gui.IsIconic(handle):break
+                if moment-began>1200 or not win32gui.IsWindow(handle) or win32gui.IsIconic(handle):why="window_gone";break
                 front=win32gui.GetForegroundWindow()
                 if moment-seen>.25:
                     # As long as the page can be seen it goes on, also while the person works in a window beside it.
@@ -10836,12 +10843,13 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
                         if above==handle or above and win32process.GetWindowThreadProcessId(above)[1] in (pid,host_pid):covered=False;break
                 away=away+gone if covered else 0
                 # Escape, a click in the window, or a window that covers the page ends it.
-                if away>2 or key(27)&0x8000 or front==handle and key(1)&0x8000 and win32gui.GetAncestor(win32gui.WindowFromPoint(win32gui.GetCursorPos()),2)==handle:break
+                if away>2:why="covered";break
+                if key(27)&0x8000 or front==handle and key(1)&0x8000 and win32gui.GetAncestor(win32gui.WindowFromPoint(win32gui.GetCursorPos()),2)==handle:why="person";break
                 # A page that loads more while it is read gets longer, and the same percentage is then another place.
                 size=pattern.CurrentVerticalViewSize
                 if abs(size-view)>view*.002:
                     view=size;now=pattern.CurrentVerticalScrollPercent
-                    if not 0<view<100:break
+                    if not 0<view<100:why="fits";break
                 now+=state["direction"]*GLIDE_SPEEDS[state["speed"]]*gone/(best[2]*(100-view)/view)*100
                 pattern.SetScrollPercent(-1,max(0.0,min(100.0,now)))
                 if moment-checked>.4:
@@ -10851,7 +10859,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
                     if abs(real-now)*(best[2]*(100-view)/view)/100>60:now=real
                     if real>=99.8 and state["direction"]>0 or real<=.2 and state["direction"]<0:
                         resting+=1
-                        if resting>4:state["end"]=True;break
+                        if resting>4:state["end"]=True;why="end";break
                     else:resting=0
         except Exception as exc:diagnostic("glide_failed",type=type(exc).__name__)
         finally:
@@ -10860,7 +10868,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
             for one in sign.values():
                 if one:kernel.CloseHandle(one)
             if not state["moved"].is_set():state["failed"].set()
-            diagnostic("glide_ended",moved=state["moved"].is_set(),end=state["end"],away=round(away,1),speed=state["speed"])
+            diagnostic("glide_ended",why=why,moved=state["moved"].is_set(),end=state["end"],away=round(away,1),speed=state["speed"])
             comtypes.CoUninitialize()
     state["thread"]=threading.Thread(target=run,daemon=True);state["thread"].start();until=time.monotonic()+3.5
     while time.monotonic()<until and not state["moved"].is_set() and not state["failed"].is_set():
@@ -20218,7 +20226,7 @@ def ensure_front(name,args,req):
     except host.DesktopUnavailable:return
     diagnostic("window_returned",attempt=req["_front_returns"],confirmed=returned)
 
-def glide_early(req,find,handle,short=0):
+def glide_early(req,find,handle,short=0,after=0):
     """Move the pointer towards the next target while Yak still checks it, so that the person sees at once that the request was understood.
     It never presses anything. It stops as soon as the person moves the mouse, and every check before the action stays as it is."""
     import threading
@@ -20229,6 +20237,8 @@ def glide_early(req,find,handle,short=0):
         moved=False
         try:
             start=win32api.GetCursorPos();end=find()
+            # The first way of a task begins when the character has opened its computer, slowly. An action that is ready sooner does not wait for it.
+            if after and stop.wait(max(0,after-(time.monotonic()-began))):return
             if not end or stop.is_set() or win32api.GetCursorPos()!=start:return
             distance=((end[0]-start[0])**2+(end[1]-start[1])**2)**.5
             if distance<=max(40,short):return
@@ -20240,11 +20250,13 @@ def glide_early(req,find,handle,short=0):
             if win32gui.GetClassName(root)!="Shell_TrayWnd" and root!=handle and (not handle or win32gui.GetAncestor(root,3)!=win32gui.GetAncestor(handle,3)):return
             if not _physical_input_lock.acquire(blocking=False):return
             try:
-                last=start;first=time.monotonic();duration=min(.45,max(.16,distance*.0006))*100/click_settings()["speed"]
+                last=start;first=time.monotonic();duration=(min(1.9,max(.9,distance*.0016)) if after else min(.45,max(.16,distance*.0006)))*100/click_settings()["speed"]
+                # A hand never draws a straight line: a long slow way bends a little.
+                bend=min(60,distance*.07) if after else 0;side=(-(end[1]-start[1])/distance,(end[0]-start[0])/distance)
                 while not stop.is_set():
                     if win32api.GetCursorPos()!=last or any(win32api.GetAsyncKeyState(b)&0x8000 for b in (1,2,4)):return
                     fraction=min(1.0,(time.monotonic()-first)/duration);eased=fraction*fraction*(3-2*fraction)
-                    pos=tuple(round(p+(q-p)*eased) for p,q in zip(start,end))
+                    pos=tuple(round(p+(q-p)*eased+bend*s*4*eased*(1-eased)) for p,q,s in zip(start,end,side))
                     if pos!=last:
                         win32api.SetCursorPos(pos);moved=True;last=win32api.GetCursorPos()
                         if last!=pos:return
@@ -20254,13 +20266,13 @@ def glide_early(req,find,handle,short=0):
         except Exception as exc:diagnostic("early_pointer_failed",type=type(exc).__name__)
         finally:
             if moved:diagnostic("early_pointer",after_ms=round((time.monotonic()-began)*1000))
-    thread=threading.Thread(target=run,daemon=True);req["_early_pointer"]=(thread,stop);thread.start()
+    thread=threading.Thread(target=run,daemon=True);req["_early_pointer"]=(thread,stop,after);thread.start()
 
 def finish_glide(req):
     """The pointer rests before any tool runs, because the tools compare its place."""
     glide=req.pop("_early_pointer",None)
     if not glide:return
-    glide[0].join(.5)
+    if not glide[2]:glide[0].join(.5) # The slow first way gives place to the action at once.
     if glide[0].is_alive():glide[1].set();glide[0].join(1)
 
 def glide_to_action(name,args,req):
@@ -20336,7 +20348,7 @@ def glide_to_named_control(req,handle):
                 if box.right>box.left and box.bottom>box.top:best=(label,((box.left+box.right)//2,(box.top+box.bottom)//2))
             return best[1] if best else taskbar_place(uia,goal)
         finally:comtypes.CoUninitialize()
-    glide_early(req,find,handle)
+    glide_early(req,find,handle,after=3.6)
 
 def yield_to_person(name,req):
     """When the person uses the mouse or keyboard during a task, wait until they pause. Yak's own input is marked as injected and does not count."""
