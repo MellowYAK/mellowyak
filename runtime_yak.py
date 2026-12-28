@@ -2187,7 +2187,9 @@ def instant_command(source,emit,read):
                 # A switch is only pressed when it is known to stand the other way.
                 now={"on":1,"off":0}.get(same[0].get("now"))
                 if plan.get("state") or now is not None or same[0].get("role")=="CheckBox":
-                    if now is None or not plan.get("state"):return False
+                    if now is None or not plan.get("state"):
+                        if now is None and isinstance(plan.get("told"),list):plan["told"].append("no_switch")
+                        return False
                     if now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
             if len(same)==1 and page.get("next_offset") is None:
                 rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
@@ -2344,7 +2346,7 @@ def row_plans(goal):
         plans.append((step,dict(plan,clicked=True) if plan["kind"]=="named" else plan))
     return (app,plans,"") if len(plans)>1 or app and plans else None
 
-def instant_row(source,emit,read,found=None):
+def instant_row(source,emit,read,found=None,pick=None,ran=None):
     """Several plain commands in one go. Everything is worked out before the first one is done. A name must belong to exactly one thing in the window; where it does not, the model goes on from there and is told what was done."""
     import win32gui,win32process,__main__ as host
     found=found or row_plans(source.get("goal"))
@@ -2384,17 +2386,31 @@ def instant_row(source,emit,read,found=None):
     if not quiet_mode(source) and (win32gui.IsIconic(handle) or win32gui.GetForegroundWindow()!=handle):
         try:present_user_window(handle,host.window_identity(handle))
         except Exception:check_cancellation();return leave("window")
-    for step,plan in rest:
-        until=time.monotonic()+(8 if plans[0][1]["kind"]=="address" else 3);pid=win32process.GetWindowThreadProcessId(handle)[1];fine=False
+    rest=list(rest);number=0
+    while number<len(rest):
+        step,plan=rest[number];told=plan["told"]=[]
+        until=time.monotonic()+(8 if plans[0][1]["kind"]=="address" else 1.5 if pick else 3);pid=win32process.GetWindowThreadProcessId(handle)[1];fine=False;instead=None
         while True:
             check_cancellation();said.clear()
+            if plan["kind"]=="pick":instead=pick(handle,plan,ran);break
             # What an earlier press brings may need a moment to appear. As long as the answer is no, nothing was sent.
             if instant_command(dict(source,goal=step,externalWindow=handle,externalPid=pid,_instant_plan=dict(plan)),quiet,read):
                 fine=said[-1:]==[("answer",tr("instant.done",step))] or plan.get("goto") and said[-1:]==[("answer",tr("instant.unchanged",step))] or plan["kind"] in ("place","entry") and said[-1:]!=[("answer",tr("instant.unchanged",step))] and said[-1:] and said[-1][0]=="answer"
                 done.append(dict(action="control_action",window_title_after=win32gui.GetWindowText(handle)[:120] if win32gui.IsWindow(handle) else "",note=("Yak did this step: " if fine else "Yak sent this step, but saw no change in the window: ")+step));break
-            if time.monotonic()>=until or plan["kind"] not in ("named","place","entry"):return leave("name")
+            if pick and "no_switch" in told:
+                # A menu cannot stand on or off: it is opened, and the switch is looked for in it.
+                bare={k:v for k,v in plan.items() if k not in ("state","also","told")};more=plan.get("also") or []
+                instead=[(step,bare),(tr("expert.press",more[0]),dict(plan,name=more[0],also=more[1:])) if more else (step,dict(kind="pick",name="",state=plan["state"]))];break
+            if time.monotonic()>=until or plan["kind"] not in ("named","place","entry"):
+                if not pick or plan["kind"]!="named":return leave("name")
+                instead=pick(handle,plan,ran);break
             time.sleep(.15)
+        if instead is not None:
+            if not instead:return leave("name")
+            rest[number:]=[*instead,*(rest[number+1:] if "no_switch" in told else [])];continue
         if not fine:return leave("effect")
+        number+=1
+        if ran is not None:ran.append(plan)
         plan_state["at"]=min(plan_state.get("at",1)+1,len(plan_state.get("steps") or [1]));plan_show()
         front=win32gui.GetForegroundWindow()
         try:
@@ -6600,7 +6616,7 @@ def google_do_form():
     """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
+    return ('Answer only with JSON: {"intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. intent: always in English: app is the program or website, thing is the one thing that is opened or changed in one to three words, state is on or off only for a switch. say: one short friendly sentence in the language of the question, in the first person, as a helper who has understood and now begins: what you do and how, without technical words. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
         'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. Leave empty what does not apply.')
 
 def person_languages():
@@ -6629,6 +6645,10 @@ def google_fields(text):
     line=lambda v,n:" ".join(str(v).split())[:n] if isinstance(v,(str,int,float)) and not isinstance(v,bool) else ""
     out=dict(name=line(found.get("name"),80),value=line(found.get("value"),200),code=str(found.get("code") or "").strip()[:1500] if isinstance(found.get("code"),str) else "",
         steps=[line(s,200) for s in found["steps"][:12] if line(s,200)] if isinstance(found.get("steps"),list) else [],address=google_address(found.get("address")))
+    aim=found.get("intent") if isinstance(found.get("intent"),dict) else {}
+    if line(aim.get("app"),60) and line(aim.get("thing"),60):out["intent"]=dict(app=line(aim["app"],60),thing=line(aim["thing"],60),state=aim["state"] if aim.get("state") in ("on","off") else "")
+    said=line(found.get("say"),200)
+    if said and "http" not in said.casefold() and not private_text(said):out["say"]=said
     do=[];direct=""
     for one in found["do"][:8] if isinstance(found.get("do"),list) else []:
         if isinstance(one,dict) and line(one.get("go"),200):
@@ -6697,7 +6717,74 @@ def chatgpt_page(uia,page,question):
     # The first line only says who speaks.
     return dict(text=" ".join(text[1:])[:6000]) if len(text)>1 else {}
 
-EXPERTS=dict(google=("https://www.google.com/search?udm=50&q=",lambda host,path:host.startswith("www.google.") and path=="/search",google_page),
+PICK_FORM='Answer only with JSON: {"press":0,"then":[],"state":""}. press: the number of the thing in the list that is to be pressed next, or -1 when none fits. then: the exact names of what appears after that and is to be pressed as well, in order. state: on or off only when the last one is a switch.'
+def pick_fields(text):
+    import re
+    found={};decoder=json.JSONDecoder()
+    for m in re.finditer(r"\{",text):
+        try:row,_=decoder.raw_decode(text[m.start():])
+        except ValueError:continue
+        if isinstance(row,dict) and type(row.get("press")) is int and row["press"] and isinstance(row.get("then"),list):found=row
+    return dict(press=found["press"],then=[" ".join(n.split())[:60] for n in found["then"][:5] if isinstance(n,str) and n.strip()],state=found["state"] if found.get("state") in ("on","off") else "") if found else {}
+
+def pick_page(uia,page,question):
+    rows=page.FindAll(4,uia.CreatePropertyCondition(30003,50020))
+    return pick_fields(" ".join(str(rows.GetElement(i).CurrentName or "") for i in range(min(rows.Length,900))))
+
+def press_names(handle):
+    """Names of menus, buttons and switches in a window and in the menus over it. Never texts, entries of lists, links of pages or tabs that stand for a document: those can be private."""
+    import win32gui,win32process
+    from pywinauto.uia_defines import IUIA
+    uia=IUIA().iuia;pid=win32process.GetWindowThreadProcessId(handle)[1];windows=[handle];found=[]
+    def over(h,_):
+        if h!=handle and win32gui.IsWindowVisible(h) and win32process.GetWindowThreadProcessId(h)[1]==pid and win32gui.GetWindow(h,4)==handle:windows.insert(0,h)
+        return True
+    win32gui.EnumWindows(over,None)
+    cache=uia.CreateCacheRequest()
+    for prop in (30003,30005):cache.AddProperty(prop)
+    wanted=None
+    for kind in (50011,50019,50000,50002,50013,50003,50031):
+        one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
+    wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
+    browser=is_browser(process_name(pid))
+    for h in windows[:4]:
+        for row in list(find_shown(uia,h,wanted,cache))[:300]:
+            name=" ".join(str(row.CachedName or "").split("\t")[0].split());kind=row.CachedControlType
+            if not 1<len(name)<=40 or private_text(name) or any(c.isdigit() or c in "@/\\" for c in name):continue
+            if kind==50019 and (browser or row.FindFirst(4,uia.CreatePropertyCondition(30003,50000))):continue
+            found.append((kind not in (50011,50019),name))
+    found.sort(key=lambda r:r[0]);return list(dict.fromkeys(n for _,n in found))[:90]
+
+def process_name(pid):
+    import psutil
+    try:return psutil.Process(pid).name()
+    except psutil.Error:return ""
+
+def expert_pick(req,emit,handle,plan,ran):
+    """The expected thing is not there. The expert sees the names of the buttons and menus that are really in the window and chooses one of them by its number. At most three times in one request."""
+    import re
+    if req.get("_expert_picks",0)>=3:return []
+    names=press_names(handle)
+    if not names:return []
+    req["_expert_picks"]=req.get("_expert_picks",0)+1;goal=" ".join(str(req.get("goal")).split())[:200]
+    past=", ".join([str((((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [{}])[0].get("open") or "")+" opened",*["pressed "+p["name"] for p in ran]])
+    question=f'A person wants on a Windows computer: "{goal}". Done: {past}. '+(f'Nothing here is called "{plan["name"]}". ' if plan.get("name") else "")+"In the window now: "+", ".join(f"{i} {n}" for i,n in enumerate(names,1))+". "+PICK_FORM
+    emit("toolStep",tr("expert.picking"));found={};began=time.monotonic()
+    if not google_rests():
+        found=google_ask(req,question,9,"pick")
+        if found.pop("stopped",""):google_rests(True);found={}
+    if not found:found=pick_fields(google_ask(req,question,14,"chatgpt").get("text",""))
+    good=bool(found) and 0<found["press"]<=len(names)
+    diagnostic("expert_pick",names=len(names),found=good,then=len(found.get("then") or []),duration_ms=round((time.monotonic()-began)*1000))
+    if not good:return []
+    row=[names[found["press"]-1],*found["then"]];state=found["state"] or plan.get("state")
+    if any(re.search(spoken("expert_not_alone"),n,re.I) for n in row):return []
+    out=[(tr("expert.press",n),dict(kind="named",name=n,clicked=True,advised=True,also=[],state=None)) for n in row]
+    if state:out[-1][1]["state"]=state
+    return out
+
+EXPERTS=dict(pick=("https://www.google.com/search?udm=50&q=",lambda host,path:host.startswith("www.google.") and path=="/search",pick_page),
+    google=("https://www.google.com/search?udm=50&q=",lambda host,path:host.startswith("www.google.") and path=="/search",google_page),
     sight=("https://www.google.com/search?udm=50&hl=en",lambda host,path:host.startswith("www.google.") and path=="/search",lambda *a:sight_page(*a)),
     chatgpt=("https://chatgpt.com/?q=",lambda host,path:host=="chatgpt.com" and not path.startswith("/auth"),chatgpt_page))
 
@@ -6929,9 +7016,27 @@ def expert_examples(req):
     diagnostic("expert_examples",count=len(req["_expert_examples"]))
     return req["_expert_examples"]
 
+def intent_words(aim):
+    import re
+    return tuple(frozenset(re.sub("s$","",w) for w in re.findall(r"[a-z0-9]+",str(aim.get(k) or "").casefold()) if w not in ("the","a","microsoft","google","option","setting","mode")) for k in ("app","thing"))
+
+def expert_same_intent(req,found):
+    """The expert named the intention in English. When the same one worked here before, in whatever language it was asked, the way that worked is taken instead of the new advice."""
+    aim=(found.get("fields") or {}).get("intent") or {};want=intent_words(aim)
+    if not memory_enabled(req) or not all(want):return found
+    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
+    for (body,) in rows:
+        row=json.loads(body);fields=row["fields"];do=[dict(s) for s in fields.get("do") or []]
+        if len(do)<2 or intent_words(fields.get("intent") or {})!=want:continue
+        if bool(do[-1].get("state"))!=bool(aim.get("state")):continue
+        if aim.get("state"):do[-1]["state"]=aim["state"]
+        diagnostic("expert_same_intent",steps=len(do))
+        return dict(found,source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=dict(found["fields"],do=do,**{k:fields[k] for k in ("address","website") if fields.get(k)}))
+    return found
+
 def expert_alike(req,emit,read,ask):
     """An action that was done here before, asked in other words or another language. The model on this computer only says which one it is; the steps are the known ones."""
-    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or not near_model(req) or not memory_enabled(req) or expert_known(req):return False
+    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or not near_model(req) or not memory_enabled(req) or req.get("_expert_said"):return False
     goal=" ".join(str(req.get("goal") or "").split());keys=recall_keys(goal);rows=[]
     if not goal or len(goal)>200 or goal.endswith("?"):return False
     with db() as c:found=c.execute("SELECT program,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
@@ -6969,7 +7074,8 @@ def expert_learned(req):
                 name=name or parts.hostname
             if not name:return None
             do.append(dict(open=name[:80]));continue
-        if s.get("action")!="control_action" or s.get("operation") not in ("invoke","toggle","select","expand") or not do:return None
+        clicked=s.get("action")=="surface_input" and s.get("operation")=="click" and s.get("control")
+        if not clicked and (s.get("action")!="control_action" or s.get("operation") not in ("invoke","toggle","select","expand")) or not do:return None
         for name in s.get("pressed_in_order") or [s.get("control")]:
             name=" ".join(str(name or "").split("\t")[0].replace("&","").split())
             # Only names of the program itself, never what the person has in it.
@@ -7029,8 +7135,10 @@ def expert_row(req,emit,read):
     def hold(kind,*values,**details):
         if kind=="answer":said.append(values)
         else:emit(kind,*values,**details)
-    if not instant_row(req,hold,read,("",plans,"")):return False
-    req["_expert_row_done"]=True;expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
+    ran=[];pick=(lambda handle,plan,past:expert_pick(req,emit,handle,plan,past)) if req.get("googleAdvisor") is True and policy_read().get("network_egress") in (None,"allow") and not private_text(str(req.get("goal"))) else None
+    if not instant_row(req,hold,read,("",plans,""),pick,ran):return False
+    fields=dict(req["_expert_said"]["fields"]);do=[do[0],*[dict(press=p["name"],**({"state":p["state"]} if p.get("state") else {}),**({"also":p["also"]} if p.get("also") else {})) for p in ran]]
+    req["_expert_said"]=dict(req["_expert_said"],fields=dict(fields,do=do));req["_expert_row_done"]=True;expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
     emit("answer",tr("expert.done"," → ".join(s.get("open") or s["press"] for s in do)));return True
 
 def google_assist(req,query,emit,form=None):
@@ -7076,6 +7184,9 @@ def google_first(req,emit,read):
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
     found=google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit,google_do_form())
     if not found:return
+    # The person hears at once that they were understood, long before the work is done.
+    if found["fields"].get("say"):emit("saying",found["fields"]["say"])
+    found=expert_same_intent(req,found)
     req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
     diagnostic("google_first",steps=len(steps),do=len(found["fields"].get("do") or []))

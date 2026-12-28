@@ -155,8 +155,8 @@ sealed partial class Yak {
                 using(var stream=new MemoryStream(sound)){var player=new SoundPlayer(stream);localSpeechPlayer=player;if(!spoken){spoken=true;HostLog("voice_first_sound");}await Task.Run(()=>player.PlaySync());if(localSpeechPlayer==player){localSpeechPlayer=null;player.Dispose();}}
                 if(over())return;
             }
-            HostLog("voice_done");speakingNow=false;if(child==null && speech==null && !openingMic){mood=Mood.Rest;stop.IsEnabled=false;}Draw();
-        }catch(Exception ex){HostLog("voice_failed_"+ex.GetType().Name);if(over())return;speakingNow=false;stop.IsEnabled=child!=null;status.Text=L("speech.voice_failed");Draw();}
+            HostLog("voice_done");speakingNow=false;if(sayingPlan){PlanSaid();if(speakingNow)return;}if(child==null && speech==null && !openingMic){mood=Mood.Rest;stop.IsEnabled=false;}Draw();
+        }catch(Exception ex){HostLog("voice_failed_"+ex.GetType().Name);if(over())return;speakingNow=false;if(sayingPlan){PlanSaid();return;}stop.IsEnabled=child!=null;status.Text=L("speech.voice_failed");Draw();}
     }
 
     // ---- finding the best voice settings of this computer ----

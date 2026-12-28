@@ -4391,3 +4391,14 @@ Date: 2026-12-28. Source before: alpha.596 (f685e1a). Files: runtime_yak.py, wor
 - A known action asked in other words or another language, or with on instead of off, is recognised by its meaning with one short question to the local model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.598 The expert speaks, picks and is remembered
+
+Date: 2026-12-28. Source before: alpha.597 (7d94876). Files: runtime_yak.py, worker.py, Companion.cs, Studio.cs, Mouth.cs, languages.txt.
+
+- The expert also tells in one short sentence what Yak is about to do. It is shown at once and spoken when answers are spoken; the work goes on meanwhile.
+- When a step of the expert does not fit the window, the expert sees the names of the buttons and menus that are really there and picks one by its number. Texts, entries of lists, links and tabs of documents are never sent.
+- A menu is no longer taken for a switch. What was really pressed is kept, also when it was a click.
+- The intention has one name in every language: who learned to switch something on in one language can switch it off in another.
+
+STATUS: built. The result in the real Yak follows.

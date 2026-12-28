@@ -3413,7 +3413,9 @@ google.check|Google wants to know whether a person is there. I leave that page a
 he.google.check|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.
 expert.open|Open {0}|Открыть {0}
 he.expert.open|לפתוח את {0}|לפתוח את {0}
+expert.picking|Asking the expert which of the buttons here it is|Спрашиваю эксперта, какая из этих кнопок нужна
 expert.press|Press {0}|Нажать «{0}»
+he.expert.picking|שואל את המומחה איזה מהכפתורים כאן נכון|שואל את המומחה איזה מהכפתורים כאן נכון
 he.expert.press|ללחוץ על {0}|ללחוץ על {0}
 expert.done|Done, on the advice of the expert: {0}. Did it work?|Сделано по совету эксперта: {0}. Получилось?
 he.expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?|בוצע לפי עצת המומחה: {0}. זה הצליח?

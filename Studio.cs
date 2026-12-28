@@ -22,14 +22,18 @@ sealed partial class Yak {
         return IntPtr.Zero;
     }
     Prompt currentPrompt;
+    bool sayingPlan;string afterPlan;
+    // What came while the sentence about the plan was still being spoken is said after it, not over it.
+    void PlanSaid(){sayingPlan=false;var next=afterPlan;afterPlan=null;if(next!=null)Reply(next);}
     void Silence(){
         if(speakingNow){mood=Mood.Rest;elapsed.Restart();stop.IsEnabled=false;}
-        speakingNow=false; mouthRun++; currentPrompt=null; syllableAt=-1000; Draw();
+        sayingPlan=false;afterPlan=null;speakingNow=false; mouthRun++; currentPrompt=null; syllableAt=-1000; Draw();
         if(speaker!=null) try { speaker.SpeakAsyncCancelAll(); } catch(Exception) {}
         if(localSpeechPlayer!=null)try{localSpeechPlayer.Stop();localSpeechPlayer.Dispose();localSpeechPlayer=null;}catch(Exception){}
     }
     void Reply(string text,bool force=false){
         if(!force && speak.IsChecked!=true) return;
+        if(sayingPlan && speakingNow){afterPlan=text;return;}
         if(dubbingEngine.SelectedIndex>0){ReplyLocal(text);return;}
         try {
             if(speaker==null){
@@ -45,6 +49,7 @@ sealed partial class Yak {
                         if(!speakingNow || currentPrompt!=e.Prompt)return;
                         HostLog(e.Error!=null?"tts_failure":e.Cancelled?"tts_cancel":"tts_ok");
                         speakingNow=false; currentPrompt=null;
+                        if(sayingPlan){PlanSaid();if(speakingNow)return;}
                         if(child==null && speech==null && !openingMic){
                             mood=Mood.Happy; elapsed.Restart(); stop.IsEnabled=false; Draw();
                         }

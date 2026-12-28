@@ -1161,6 +1161,11 @@ sealed partial class Yak : Window {
                         StepTimeout(110);State(Mood.Work,ev.text);
                         if(mode=="chat" && !String.IsNullOrEmpty(ev.token))ShowProgress(ev.text,ev.token);
                         break;
+                    case "saying":
+                        // One sentence about what comes now: shown in the bubble, and spoken when answers are spoken. The work goes on meanwhile.
+                        StepTimeout(110);State(Mood.Work,ev.text);if(mode=="chat")ShowProgress(ev.text,"named");
+                        if(speak.IsChecked==true){Reply(ev.text);sayingPlan=speakingNow;mood=Mood.Work;Draw();}
+                        break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
