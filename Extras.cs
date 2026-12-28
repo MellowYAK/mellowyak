@@ -172,7 +172,8 @@ sealed partial class Yak {
             line(L("war.done"),pink,true);
             foreach(object one in done??new object[0]){
                 var d=one as Dictionary<string,object>;if(d==null)continue;bool blind=Convert.ToString(d["how"])=="blind";
-                line((blind?L("war.blind")+" ":(d.ContainsKey("id")?"#"+Convert.ToString(d["id"])+" ":""))+Convert.ToString(d["op"])+" "+Convert.ToString(d["kind"])+" "+Convert.ToString(d["name"]),blind?red:green,false);
+                int by=d.ContainsKey("by")?Convert.ToInt32(d["by"]):0;
+                line((by>0?L("war.by_step").Replace("{0}",by.ToString())+" ":blind?L("war.blind")+" ":L("war.by_itself")+" ")+(d.ContainsKey("id")?"#"+Convert.ToString(d["id"])+" ":"")+Convert.ToString(d["op"])+" "+Convert.ToString(d["kind"])+" "+Convert.ToString(d["name"]),blind?red:by>0?green:System.Windows.Media.Brushes.Orange,false);
             }
             var top=units.Transform(new Point(0,0));
             System.Windows.Controls.Canvas.SetLeft(list,20+0*top.X);System.Windows.Controls.Canvas.SetTop(list,SystemParameters.WorkArea.Bottom-oy-20);planCanvas.Children.Add(list);

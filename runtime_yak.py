@@ -8524,7 +8524,8 @@ def expert_beside(req,goal,site,names):
     """A request about the open page that needs more than one press: the model that sees the page starts at once, and an expert that plans is asked at the same time, with the names that can be pressed there. Nobody waits for it; its plan reaches the model when it comes."""
     import re,threading
     if "_expert_beside" in req or not experts_plan(req) or not expert_for(req,"planner"):return
-    if no_request(goal) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
+    if no_request(goal) or not plan_eligible(goal) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):
+        war_room(req,steps=[dict(n=0,name="",said=tr("war.not_sent"),does="",box=None,state="fail")]);return
     if "." not in site or site.replace(".","").isdigit() or site.endswith((".local",".lan",".internal",".home")):return
     asked=goal.rstrip(" .!")+" (the website "+site_name(site)+" is open in the browser in front, and the request means it)"
     page=page_map(req)
@@ -8545,6 +8546,14 @@ def expert_beside(req,goal,site,names):
         except BaseException as exc:box["failed"]=type(exc).__name__
         finally:pythoncom.CoUninitialize()
     threading.Thread(target=work,daemon=True).start();diagnostic("expert_beside",names=min(45,len(names)))
+
+def plan_eligible(goal):
+    """A request that an expert may plan with the page: years and prices such as 2010 or 10,000 belong to a search and may go;
+    a long number such as a phone or card number, an address, a password or a key never goes."""
+    import re
+    if not 4<=len(goal)<=400 or re.search(r"\d[\d,.\- ]{5,}\d",goal) and re.search(r"\d{7,}|\d[\d\- ]{8,}\d",goal):return False
+    words=spoken("search_eligible").split("|",3)
+    return not (len(words)==4 and re.search(words[3],goal,re.I)) and "@" not in goal
 
 def page_map(req,limit=220,chars=5000):
     """Everything on the page in front that can be pressed or filled, also what lies below the screen, from top to bottom, without scrolling.
@@ -8581,7 +8590,29 @@ def page_steps_ask(req,asked,page):
     import re
     order=expert_for(req,"planner")
     if not order:return {}
-    out=google_ask(req,asked,20,"pagesteps" if order[0]=="google" else order[0])
+    place=None
+    if order[0]=="google":
+        # The expert sees the page as well: the window, with the number of the map on every element that is on the screen. What lies below it is in the numbered list.
+        try:
+            import win32gui
+            from PIL import ImageDraw,ImageFont
+            hwnd=page_in_front(req)[0];rect=win32gui.GetWindowRect(hwnd);im=window_picture(hwnd);draw=ImageDraw.Draw(im)
+            try:font=ImageFont.truetype("arialbd.ttf",13)
+            except Exception:font=ImageFont.load_default()
+            sx=im.width/max(1,rect[2]-rect[0]);sy=im.height/max(1,rect[3]-rect[1]);drawn=0
+            for i,(_,_,box) in enumerate(page,1):
+                if box[2]<=rect[0] or box[0]>=rect[2] or box[3]<=rect[1] or box[1]>=rect[3] or box[2]-box[0]<4:continue
+                l,t,r,b=(box[0]-rect[0])*sx,(box[1]-rect[1])*sy,(box[2]-rect[0])*sx,(box[3]-rect[1])*sy
+                draw.rectangle([l,t,r,b],outline="#FF0080",width=2);w=draw.textlength(str(i),font=font)+6
+                draw.rectangle([l,max(0,t-15),l+w,max(15,t)],fill="#FF0080");draw.text((l+3,max(0,t-15)),str(i),fill="white",font=font);drawn+=1
+            im.thumbnail((1600,1200));place=expert_folder().with_name("expert-picture-"+uuid.uuid4().hex[:8]+".jpg");im.convert("RGB").save(place,"JPEG",quality=85)
+            diagnostic("page_picture",numbers=drawn)
+        except Exception as exc:check_cancellation();diagnostic("page_picture_failed",type=type(exc).__name__);place=None
+    try:
+        out=google_ask(req,asked+(". The picture shows the part of the page that is on the screen now, with the same numbers in pink frames" if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
+        if place and not (out or {}).get("text"):out=google_ask(req,asked,20,"pagesteps") # Without the picture, when it could not be sent.
+    finally:
+        if place:place.unlink(missing_ok=True)
     text=out.get("text","") if isinstance(out,dict) else ""
     steps=[];decoder=json.JSONDecoder(strict=False)
     for m in re.finditer(r"\{",text):
@@ -12837,9 +12868,10 @@ def war_room(req,steps=None,row=None):
     if steps is not None:req["_war_room_told"]=False # The steps are told in the chat once, from the main thread.
     if row:
         view["done"]=(view["done"]+[row])[-12:]
-        name=str(row.get("name") or "").casefold()
-        for s in view["expert"]:
-            if s["state"]=="wait" and name and s.get("name") and name.startswith(str(s["name"]).casefold()):s["state"]="done";break
+        name=str(row.get("name") or "").casefold();row["by"]=0
+        for i,s in enumerate(view["expert"],1):
+            if s["state"]=="wait" and name and s.get("name") and name.startswith(str(s["name"]).casefold()):s["state"]="done";row["by"]=i;break
+        req.setdefault("_war_room_lines",[]).append(tr("war.press_step",row["by"],row["op"],row["name"]) if row["by"] else tr("war.press_own" if row["how"]=="id" else "war.press_blind",row["op"],(row["kind"]+" "+row["name"]).strip()))
     if steps is not None:view["expert"]=steps[:30]
     if threading.current_thread() is not threading.main_thread():return # The expert answers in a thread of its own: the main thread shows it.
     war_room_show(req)
@@ -12852,6 +12884,7 @@ def war_room_show(req):
         if req.get("_war_room_told") is False:
             req["_war_room_told"]=True
             for i,s in enumerate(view["expert"],1):emit("toolStep",tr("war.step",i,s.get("said",""),s.get("does","")))
+        for line in req.pop("_war_room_lines",[]):emit("toolStep",line)
     except Exception as exc:diagnostic("war_room_failed",type=type(exc).__name__)
 
 def war_room_wanted():
@@ -12865,12 +12898,14 @@ def war_room_tool(req,name,args):
         record=(req.get("_uia_control_refs") or {}).get(args["ref"])
         row=record[3] if record else {}
         then=" > ".join(str(x) for x in (args.get("then") or [])[:6])
-        war_room(req,row=dict(how="id",id=str(args["ref"])[:4],op=str(args.get("operation") or ""),kind=str(row.get("role") or ""),name=" ".join(str(row.get("label") or "").split())[:50]+(" > "+then if then else ""),box=row.get("bounds_screen")))
+        typed=" ".join(str(args.get("value") or args.get("text") or "").split())[:40]
+        war_room(req,row=dict(how="id",id=str(args["ref"])[:4],op=str(args.get("operation") or ""),kind=str(row.get("role") or ""),name=" ".join(str(row.get("label") or "").split())[:50]+(" > "+then if then else "")+(" \u2190 "+typed if typed else ""),box=row.get("bounds_screen")))
     elif name=="yak.set_fields":
         war_room(req,row=dict(how="id",op="set",kind="",name=", ".join(str(v)[:20] for v in (args.get("values") or [])[:6]) if isinstance(args.get("values"),list) else "",box=None))
     elif name in ("yak.surface_input","yak.desktop_click"):
         point=[args.get(k) for k in ("x","y") if isinstance(args.get(k),(int,float))]
-        war_room(req,row=dict(how="blind",op=str(args.get("operation") or ""),kind="",name=",".join(str(int(p)) for p in point),box=None))
+        typed=" ".join(str(args.get("keys") or args.get("text") or "").split())[:40]
+        war_room(req,row=dict(how="blind",op=str(args.get("operation") or ""),kind="",name=typed or ",".join(str(int(p)) for p in point),box=None))
 
 _marks=dict(at=0.0,rows=[])
 def mark_picture(image,rect,req=None,fresh=8):

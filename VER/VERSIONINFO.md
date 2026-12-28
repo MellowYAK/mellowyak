@@ -6041,3 +6041,14 @@ Date: 2026-12-28. Source before: alpha.661 (9a5b82a). Files: runtime_yak.py, wor
 - Labels of the live frames no longer stand over each other: a label is drawn only where no other label is; the live label is the name (or id), up to the width of its element.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.663 Expert gets the Yad2 request, a numbered picture, War Room says who decided
+
+Date: 2026-12-28. Source before: alpha.662 (d412b01). Files: runtime_yak.py, Extras.cs, languages.txt.
+
+- Owner's 662 run (photo): the War Room panel said no steps from the expert; Yak pressed Manufacturer, typed into it and pressed Enter by himself. Log: `expert_beside_failed` TypeError three times (worker passed the call before the site check) and, behind it, the request was never sent because `search_eligible` refuses every number with 3 or more digits (2010, 5,000).
+- New `plan_eligible` for the page expert: years and prices may go; a phone or card number (7+ digits), an address, a password, a key or an e-mail never goes. Checked: the Yad2 request passes; "050-1234567" and a password sentence do not. When it is not sent, the War Room view says so.
+- Owner: the expert also gets a picture. `page_steps_ask` draws the map numbers in pink frames on the window picture (on Yad2: 37 numbers on screen, 140 in the map) and sends it with the numbered list of the whole page; without an answer it asks again without the picture.
+- War Room view: every press says whose decision it was (expert step N in green, Yak by himself in orange, blind by place in red) and what was typed or which keys, on the panel and as a line in the chat.
+
+STATUS: built. The result in the real Yak follows.
