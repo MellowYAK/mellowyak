@@ -2193,6 +2193,7 @@ def instant_command(source,emit,read):
                     if now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
             if len(same)==1 and page.get("next_offset") is None:
                 rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
+                if plan.get("advised"):req["_brisk"]=True
                 sent=True;call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
                 good=False;until=time.monotonic()+1.5
                 while not good and time.monotonic()<until:
@@ -7189,6 +7190,8 @@ def google_assist(req,query,emit,form=None):
         if found.pop("stopped",""):emit("toolStep",tr("chatgpt.none"));return {}
         found=google_fields(found.get("text",""))
     if not found:emit("toolStep",tr("google.none"));return {}
+    # The person hears what comes now as soon as it is known, also while the program is still coming up.
+    if found.get("say"):emit("saying",found["say"])
     told=[found.get("name",""),found.get("address",""),*[f"{i}. {s}" for i,s in enumerate(found.get("steps") or [],1)],found.get("value","")]
     emit("toolStep",tr("google.says"," · ".join(t for t in told if t)[:600]))
     return dict(source=who+" answer",fields=found,snippets=[json.dumps(found,ensure_ascii=False)[:2500]],
@@ -7235,6 +7238,8 @@ def while_opening(req,emit,read,goal,ask):
         except BaseException as exc:out["failed"]=exc
         finally:pythoncom.CoUninitialize()
     name=named_program(goal)
+    # Said before anything is worked out: a person who is heard does not wait.
+    emit("saying",tr("expert.on_it_opening",name) if name else tr("expert.on_it"))
     if not name:return ask()
     asking=threading.Thread(target=work,daemon=True);asking.start();said=[]
     try:
@@ -7262,8 +7267,6 @@ def google_first(req,emit,read):
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
     found=while_opening(req,emit,read,goal,lambda:google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit,google_do_form()))
     if not found:return
-    # The person hears at once that they were understood, long before the work is done.
-    if found["fields"].get("say"):emit("saying",found["fields"]["say"])
     found=expert_same_intent(req,found)
     req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
@@ -16673,7 +16676,7 @@ def ui_action(key,a,req):
     read_unavailable_count=empty_read_count=content_mismatch_count=0;looking=time.monotonic()
     for attempt in range(8):
         if attempt>2 and time.monotonic()-looking>3:break
-        time.sleep(.15)
+        time.sleep(.05 if req.get("_brisk") else .15)
         if pressed_open and attempt==1 and not quiet_mode(req) and (still:=row.get("bounds_screen")):
             # Some entries open their own menu only while the pointer rests on them. The entry is still there, so no command was carried out.
             try:
@@ -16686,6 +16689,9 @@ def ui_action(key,a,req):
         # Record the original identity for an independent absence observation.
         disappeared=post_action_window(binding,req,host,win32gui)
         if disappeared:return disappeared
+        if op=="invoke" and req.get("_brisk") and not pressed_open:
+            # The caller watches the picture of the window and the state of the switch itself, and reads the window again for the next press anyway.
+            return dict(dispatched=True,verified=False,requires_inspection=True)
         if op=="invoke":
             try:shown_now,after=inspect()
             except host.DesktopUnavailable:

@@ -4411,3 +4411,12 @@ Date: 2026-12-28. Source before: alpha.598 (f13ef0f). Files: runtime_yak.py, wor
 - While Yak waits, the names of the installed programs are read and one empty private window for the experts stands ready outside the screen. A question no longer waits for that. The window is used once and closes by itself after five minutes.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.600 Heard at once, quicker presses
+
+Date: 2026-12-28. Source before: alpha.599 (735344f). Files: runtime_yak.py, languages.txt.
+
+- Yak says at once that he understood and what he opens, before anything is worked out. The expert's own sentence follows as soon as it is known.
+- Presses of an expert's row do not read the whole window again after each press; the picture of the window and the state of the switch are the proof.
+
+STATUS: built. The result in the real Yak follows.
