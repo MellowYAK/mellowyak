@@ -5955,8 +5955,8 @@ def website_named(goal,title):
     import re
     found=[m[1] for m in re.finditer(spoken("website_named"),str(goal).casefold())]
     if not found:return ""
-    name=found[-1].strip(".-");known=str(title).casefold()
-    return "" if len(name)<2 or name in spoken("website_named_not") or name.split(".")[0] in known else name
+    name=found[-1].strip(" .-");known=str(title).casefold();first=name.split()[0]
+    return "" if len(first)<2 or first in spoken("website_named_not") or first.split(".")[0] in known else name
 
 def goal_context(req):
     """Separate dialogue, operational evidence and saved information for planning."""
@@ -6020,7 +6020,7 @@ def goal_context(req):
         # so that it comes back to the front when the task looks at it.
         if not current:req["_in_use_window"]=seen["window_handle"]
     named=website_named(req["goal"],(current or {}).get("title",""))
-    if named:packet["names_a_website"]=dict(name=named,note="The person names this website and the open page does not carry that name. Spoken names are often written wrongly, so take the well-known site that sounds like it, such as Yahoo for yaho. Open that site first; do not carry out the request on the page that is open now. If the person changes their mind within the message, the last site they name counts.")
+    if named:packet["names_a_website"]=dict(name=named,note="These words begin with the name of the website that the person means, as they said it. Spoken names are often written wrongly or in other letters, so take the well-known site that sounds like it, such as Yahoo for yaho. If the open page is not that site, open the site first and do not carry out the request on the page that is open now. If it is that site, use it as it is. If the person changes their mind within the message, the last site they name counts.")
     if not req.get("useNotes"):
         packet["memory"]=("Switched off by the person. Nothing said here is kept after this conversation. If they ask to remember something, say that "
                           "memory is off, that you know it only during this conversation, and that memory can be switched on in the settings. Never claim that it was saved.")
@@ -8135,7 +8135,7 @@ def window_text(a,req):
     lines=[" ".join(line.replace("\ufffc"," ").split()) for line in text.replace("\r\n","\n").replace("\r","\n").split("\n")];lines=[line for line in lines if line]
     whole="\n".join(lines)
     out=dict(window_target=bind_observation_window(binding,req),window_title=win32gui.GetWindowText(hwnd)[:200],source=source,length=len(whole),lines=len(lines))
-    if req.get("_glided")==hwnd:out["scrolling"]="The window scrolls down before the person's eyes now and goes on after your answer. They can say faster, slower or stop. Mention this shortly."
+    if req.get("_glided")==hwnd:out["scrolling"]="Scrolling is done: the window moves by itself to its end before the person's eyes, also after your answer. Never call scroll again, it would break this off. Answer now if nothing else was asked, and mention shortly that they can say faster, slower or stop."
     elif req.pop("_glide_refused",None):out["scrolling"]="This window could not be scrolled this way. Use surface_input scroll, or say that it did not scroll."
     diagnostic("window_text_read",source=source,length=len(whole),duration_ms=int((time.monotonic()-began)*1000))
     words=[w.strip().casefold() for w in str(a.get("query") or "").split("|") if w.strip()]

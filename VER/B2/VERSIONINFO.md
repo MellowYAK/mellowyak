@@ -3430,3 +3430,14 @@ Date: 2026-12-28. Source before: alpha.507 (c803886). Files: `Feelings.cs` (new)
 - Scrolling that is asked together with other steps ("open the article and scroll") now uses the same even scrolling as "scroll" alone.
 
 STATUS: built. The result in the real Yak follows.
+
+## 0.1.0-alpha.509 — scrolling that is not broken off
+
+Date: 2026-12-28. Source before: alpha.508 (db3fc2f). Files: `worker.py`, `runtime_yak.py`, `words.json`.
+
+- Result of 508 in the real Yak: an insult made him hurt and an apology was accepted, each in under a second, and it is remembered. "Go to the site CNN, open the main story and scroll in it" began the even scrolling 43 seconds after the request, but the model then asked for one more push of the page and broke it off.
+- While the page moves by itself, a further push from the model no longer reaches it.
+- A website named with several words is recognised as well.
+- The reason is recorded when the model does not read ahead, for example because it is still being loaded.
+
+STATUS: built. The result in the real Yak follows.

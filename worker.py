@@ -5279,6 +5279,10 @@ def run_tools(req,choice):
             choice={"name":"yak.window_text"};forced=dict(target=call["arguments"]["target"],scroll_along="normal")
             req.pop("_native_pending",None)
             continue
+        if name=="yak.surface_input" and isinstance(call["arguments"],dict) and call["arguments"].get("operation")=="scroll" and req.get("_glided") and (rt.glide_state() or {}).get("handle")==req["_glided"]:
+            # The page already moves to its end by itself. One more push would only break that off, and nothing else was left to do.
+            rt.diagnostic("scroll_goes_on");emit("answer",rt.tr("instant.glide"))
+            return
         if name=="yak.control_action" and isinstance(call["arguments"],dict):
             call["arguments"]=rt.pressed_choice(rt.named_refs(call["arguments"],req),req)
             unsettled=req.pop("_name_unsettled",None)
@@ -7303,10 +7307,11 @@ def read_ahead(look):
     global _ahead
     if not _last_request or look.get("ahead") is not True or input_waiting():return
     req=json.loads(_last_request)
-    if req.get("provider") or req.get("llama") or not req.get("directVisualProfile") or req.get("readOnly") or req.get("photo") or req.get("document") or rt.brain_mode():return
+    if req.get("provider") or req.get("llama") or not req.get("directVisualProfile") or req.get("readOnly") or rt.brain_mode():return
+    req.update(photo="",document="")
     try:
         import engine
-        if not engine.chosen(req["model"]) or not engine.running(req["model"]):return # A model that is not in memory is not loaded for a guess.
+        if not engine.chosen(req["model"]) or not engine.running(req["model"]):rt.diagnostic("read_ahead_ended",ready=False,reason="not_loaded");return # A model that is not in memory is not loaded for a guess.
     except (ImportError,AttributeError,OSError,ValueError):return
     began=time.monotonic();before=(rt.strings,rt.scope,rt.task_id,rt.trace_context);view=json.dumps([look.get("window"),look.get("conversation"),rt.early_mark()])
     if _ahead==view:return
