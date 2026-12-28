@@ -2180,8 +2180,8 @@ def instant_command(source,emit,read):
                   and presses.get(x.get("role")) in (x.get("actions") or [])]
             if plan.get("advised") and len(same)==1:
                 # A switch is only pressed when it is known to stand the other way.
-                now=same[0].get("value") if same[0].get("value") in (0,1) else None
-                if plan.get("state") or same[0].get("role")=="CheckBox":
+                now={"on":1,"off":0}.get(same[0].get("now"))
+                if plan.get("state") or now is not None or same[0].get("role")=="CheckBox":
                     if now is None or not plan.get("state"):return False
                     if now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
             if len(same)==1 and page.get("next_offset") is None:
@@ -15815,6 +15815,10 @@ def ui_action(key,a,req):
             row["actions"]=[op for op in supported if op in candidates]
             row["unknown_actions"]=sorted(candidates-set(row["actions"])-({"invoke"} if row["role"]=="ListItem" and "select" in row["actions"] else set()))
             if row["role"]=="ComboBox":row["_choices"]=list_choices(item)
+            if "toggle" in row["actions"]:
+                # Without this a press on "Word wrap" turned it off, and the person was told that it is on now.
+                live=toggle_state(item)
+                if live in (0,1):row["_choices"]=dict(row.get("_choices") or {},now="on" if live else "off")
             prior=(req.get("_physical_fallback_marks") or {}).get(row["ref"])
             if prior:row["_physical_fallback"]=dict(prior)
             refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
@@ -23175,6 +23179,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                 try:moved=control_change(control_before,args.get("operation"))
                 except Exception:moved=None
                 if moved:
+                    if (moved.get("changed") or {}).get("toggle") in ([1,0],[0,1]):moved=dict(moved,it_is_now="on" if moved["changed"]["toggle"][1] else "off",it_was="off" if moved["changed"]["toggle"][1] else "on")
                     receipt.update(control_change=moved,verified=True,requires_inspection=False,
                         control_note="Read from Windows by the host right after this action: the control itself changed. If this is what the person asked, it is done: finish now and cite this step, without looking again.")
                     result["content"][0]["text"]=json.dumps(receipt,ensure_ascii=False)

@@ -4274,3 +4274,11 @@ Date: 2026-12-28. Source before: alpha.582 (109befe). Files: runtime_yak.py, wor
 - What worked is remembered with the words of the request, so that nobody is asked the next time. The person's "no" takes it out. A site that was found once is also known by the sound of its name in another language.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.584 On or off is seen before pressing
+
+Date: 2026-12-28. Source before: alpha.583 (d8e37ca). Files: runtime_yak.py.
+
+- Yak now sees whether an entry of a menu or a button is on or off, in every program. Before, it pressed "Word wrap", which was on already, turned it off and said that it was on. After a press the result says "it was on, it is now off".
+
+STATUS: built. The result in the real Yak follows.
