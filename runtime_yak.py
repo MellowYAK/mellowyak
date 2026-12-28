@@ -9389,6 +9389,7 @@ def page_read(req,emit,read):
                   "Lay it out to be read at a glance: a short heading line starting with #, then points starting with - , prices and names in **bold**, and where a share helps, such as how many of the results fit, a bar written as [60%]. No tables. "
                   "Add pictures of it, each on its own line: the main items as cards, one line each as CARD: title | price | details; "
                   "and where numbers compare, such as prices or counts, a chart: one line CHART: short title, then one line per bar as BAR: label | number. "
+                  "End with two or three BUTTON: short label | the next request in the person's words, for what they will likely want next, such as BUTTON: Only up to 40,000 | show only those up to 40,000. "
                   "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
                   "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")
         req["_looked_parts"]=None
@@ -18541,8 +18542,9 @@ def close_tabs(req,binding,refs,others=False):
         plan.append((record[0],str(record[3]["label"])[:100]))
     if others:
         # The listed tabs stay. All others of the same row of tabs close; tabs inside a page belong to another row.
-        stay={element_rid(item.element_info.element) for item,_ in plan};row=element_rid(plan[0][0].parent().element_info.element)
-        plan=[(t,t.window_text()[:100]) for t in window.descendants(control_type="TabItem") if element_rid(t.element_info.element) not in stay and element_rid(t.parent().element_info.element)==row][:60]
+        # Two tabs of the same page carry the same title, and a list of the window may show such a title once: a tab whose title is that of a tab that stays, stays too.
+        stay={element_rid(item.element_info.element) for item,_ in plan};row=element_rid(plan[0][0].parent().element_info.element);titles={label for _,label in plan}
+        plan=[(t,t.window_text()[:100]) for t in window.descendants(control_type="TabItem") if element_rid(t.element_info.element) not in stay and t.window_text()[:100] not in titles and element_rid(t.parent().element_info.element)==row][:60]
         if not plan:return dict(verified=True,already=True,closed=[],note="There are no other tabs. Nothing was sent.")
     # The tab that the person wants to keep stays, whatever the model has chosen.
     keep=tabs_to_keep(req.get("goal"))

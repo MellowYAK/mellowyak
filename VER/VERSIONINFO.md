@@ -6575,3 +6575,21 @@ Date: 2026-12-28. Source before: alpha.719 (8934a12). Files: runtime_yak.py
 - alpha.720: a close-tab step is done by the tab title (tabs move as others close), through the close button of that tab. Presses of buttons and close-tab steps that the expert lists in order now run in one round, one after another, without a question between them; the step form tells the expert to give such steps all at once.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.721 Keep every tab of the named site, also two with the same title
+
+Date: 2026-12-28. Source before: alpha.720 (bac5dba). Files: runtime_yak.py
+
+- Owner's 720 run: closing went fast, but with two Yad2 tabs open and "close all but Yad2", only one Yad2 tab stayed. Log: keep_tabs closed 5 and called it verified; the request was read right (name יד 2).
+- alpha.721: when the tabs that stay are kept and the others closed, a tab whose title is the same as that of a tab that stays stays too, since two tabs of the same page carry the same title and the list of the window may name such a title once.
+
+STATUS: built. The result in the real Yak follows.
+
+### Alpha.722 Visual answers: steps, checklists, pictures and next-request buttons
+
+Date: 2026-12-28. Source before: alpha.721 (HEAD). Files: runtime_yak.py worker.py Look.cs
+
+- Owner (screenshot of an article on Intelligent UI): this is how Yak should answer besides plain text: images, diagrams, charts, buttons, mini-tools inside the chat.
+- alpha.722: Yak's answers may carry, besides cards and charts, STEP: lines (numbered steps with pink circles), CHECK: [ ] lines (a checklist the person can tick), IMAGE: https lines (a picture, rounded) and BUTTON: label | request lines (pink pill buttons; a press sends that request to Yak as if it were said). The model is told to lay out informative answers so; the page reading ends with two or three such buttons for the likely next request.
+
+STATUS: built. The result in the real Yak follows.

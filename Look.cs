@@ -333,11 +333,63 @@ sealed partial class Yak {
         // Lines "CHART: title", "BAR: label | number" and "CARD: title | price | details" become a chart and cards under the words.
         var made=new List<UIElement>();if(String.IsNullOrEmpty(text))return Tuple.Create(text??"",made);
         var pink=Color.FromRgb(0xFF,0x00,0x80);var words=new List<string>();var bars=new List<string[]>();var cards=new List<string[]>();string chartTitle="";
+        var steps=new List<string>();var checks=new List<string>();var buttons=new List<string[]>();var images=new List<string>();
         foreach(var raw in text.Replace("\r","").Split('\n')){
-            var r=raw.Trim();var m=System.Text.RegularExpressions.Regex.Match(r,@"^(CHART|BAR|CARD)\s*:\s*(.*)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var r=raw.Trim();var m=System.Text.RegularExpressions.Regex.Match(r,@"^(CHART|BAR|CARD|STEP|CHECK|BUTTON|IMAGE)\s*:\s*(.*)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if(!m.Success){words.Add(raw);continue;}
             var kind=m.Groups[1].Value.ToUpperInvariant();var parts=m.Groups[2].Value.Split('|').Select(p=>p.Trim()).ToArray();
-            if(kind=="CHART")chartTitle=m.Groups[2].Value.Trim();else if(kind=="BAR")bars.Add(parts);else cards.Add(parts);
+            if(kind=="CHART")chartTitle=m.Groups[2].Value.Trim();else if(kind=="BAR")bars.Add(parts);else if(kind=="CARD")cards.Add(parts);
+            else if(kind=="STEP")steps.Add(m.Groups[2].Value.Trim());else if(kind=="CHECK")checks.Add(m.Groups[2].Value.Trim());
+            else if(kind=="BUTTON")buttons.Add(parts);else images.Add(m.Groups[2].Value.Trim());
+        }
+        // Numbered steps: a pink circle with the number beside each step.
+        if(steps.Count>0){
+            var box=new StackPanel {Margin=new Thickness(0,10,0,4)};
+            for(int i=0;i<steps.Count&&i<15;i++){
+                var row=new DockPanel {Margin=new Thickness(0,3,0,3)};
+                var dot=new Border {Width=26,Height=26,CornerRadius=new CornerRadius(13),Background=new SolidColorBrush(pink),Margin=new Thickness(0,0,10,0),VerticalAlignment=VerticalAlignment.Top,
+                    Child=new TextBlock {Text=(i+1).ToString(),Foreground=Brushes.White,FontWeight=FontWeights.Bold,FontSize=13,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+                DockPanel.SetDock(dot,Dock.Left);row.Children.Add(dot);
+                var t=new TextBlock {FontSize=14,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};Rich(t,steps[i]);row.Children.Add(t);
+                box.Children.Add(row);
+            }
+            made.Add(box);
+        }
+        // A checklist the person can tick.
+        if(checks.Count>0){
+            var box=new StackPanel {Margin=new Thickness(0,10,0,4)};
+            foreach(var c in checks.Take(20)){
+                bool on=c.StartsWith("[x]",StringComparison.OrdinalIgnoreCase);string item=System.Text.RegularExpressions.Regex.Replace(c,@"^\[[ xX]?\]\s*","");
+                var tick=new CheckBox {IsChecked=on,Margin=new Thickness(0,3,0,3),FontSize=14,Content=new TextBlock {Text=item,TextWrapping=TextWrapping.Wrap}};
+                box.Children.Add(tick);
+            }
+            made.Add(box);
+        }
+        // Pictures from the web, such as the photo of an item; one that cannot be loaded is left out.
+        foreach(var address in images.Take(4)){
+            Uri where;if(!Uri.TryCreate(address,UriKind.Absolute,out where) || where.Scheme!="https")continue;
+            try{
+                var picture=new System.Windows.Media.Imaging.BitmapImage();picture.BeginInit();picture.UriSource=where;picture.DecodePixelWidth=640;picture.EndInit();
+                made.Add(new Border {CornerRadius=new CornerRadius(14),ClipToBounds=true,Margin=new Thickness(0,10,0,4),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Left,Child=new Image {Source=picture,Stretch=Stretch.Uniform}});
+            }catch(Exception){}
+        }
+        // Buttons for what the person may want next: a press sends that request to Yak, as if it were said.
+        if(buttons.Count>0){
+            var wrap=new WrapPanel {Margin=new Thickness(0,10,0,4)};
+            foreach(var p in buttons.Take(6)){
+                string label=p[0],ask=p.Length>1&&p[1].Length>0?p[1]:p[0];
+                var press=new Button {Content=label,Padding=new Thickness(16,8,16,8),Margin=new Thickness(0,0,8,8),FontSize=14,FontWeight=FontWeights.SemiBold,Cursor=System.Windows.Input.Cursors.Hand,
+                    Foreground=new SolidColorBrush(pink),Background=new SolidColorBrush(Color.FromArgb(0x14,0xFF,0x00,0x80)),BorderBrush=new SolidColorBrush(pink),BorderThickness=new Thickness(1.5)};
+                var template=new ControlTemplate(typeof(Button));var face=new FrameworkElementFactory(typeof(Border));
+                face.SetValue(Border.CornerRadiusProperty,new CornerRadius(18));face.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background") {RelativeSource=System.Windows.Data.RelativeSource.TemplatedParent});
+                face.SetBinding(Border.BorderBrushProperty,new System.Windows.Data.Binding("BorderBrush") {RelativeSource=System.Windows.Data.RelativeSource.TemplatedParent});
+                face.SetBinding(Border.BorderThicknessProperty,new System.Windows.Data.Binding("BorderThickness") {RelativeSource=System.Windows.Data.RelativeSource.TemplatedParent});
+                face.SetBinding(Border.PaddingProperty,new System.Windows.Data.Binding("Padding") {RelativeSource=System.Windows.Data.RelativeSource.TemplatedParent});
+                var inner=new FrameworkElementFactory(typeof(ContentPresenter));inner.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);face.AppendChild(inner);template.VisualTree=face;press.Template=template;
+                string said=ask;press.Click+=delegate {if(child!=null)return;input.Text=said;Execute("chat");};
+                wrap.Children.Add(press);
+            }
+            made.Add(wrap);
         }
         if(cards.Count>0){
             var wrap=new WrapPanel {Margin=new Thickness(0,10,0,4)};
