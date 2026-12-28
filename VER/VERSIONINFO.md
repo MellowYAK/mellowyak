@@ -4682,3 +4682,11 @@ Date: 2026-12-28. Source before: alpha.529 (1dcaa8e). Files: runtime_yak.py, wor
 - The free models and the switch "Use only free models" stand at the top of the Model page.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.531 The kept list of free models
+
+Date: 2026-12-28. Source before: alpha.530 (e2a1e90). Files: runtime_yak.py.
+
+- The list of free models that an earlier version kept is read again when a detail is missing in it.
+
+STATUS: built. The result in the real Yak follows.

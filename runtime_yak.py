@@ -23432,7 +23432,7 @@ def free_models():
     cache=yak_home()/"free-models.json";kept=None
     try:
         kept=json.loads(cache.read_text(encoding="utf-8"))
-        if 0<=time.time()-kept["time"]<21600 and kept["models"]:
+        if 0<=time.time()-kept["time"]<21600 and kept["models"] and "short" in kept["models"][0]:
             _free_rows=(kept["time"],kept["models"]);return kept["models"]
     except (OSError,ValueError,KeyError,TypeError):kept=None
     try:
@@ -23521,7 +23521,7 @@ def cloud(req,messages,emit=None):
         waited=False
         while True:
             trial=dict(req,model=name,_free_chain=number<len(names)-1);started=time.monotonic()
-            if next((r["short"] for r in free_models() if r["id"]==name),False):trial["_think_room"]=500
+            if next((r.get("short") for r in free_models() if r["id"]==name),False):trial["_think_room"]=500
             def answered():
                 note_free(name,seconds=time.monotonic()-started)
                 for key,value in trial.items():
