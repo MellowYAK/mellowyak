@@ -6638,6 +6638,7 @@ def google_fields(text):
         if not kind:do=[];break # A step that cannot be read makes the whole row unsure.
         do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
+    direct=service_address(out["name"],direct);out["address"]=service_address(out["name"],out["address"])
     if direct:out["address"]=direct;out["website"]="yes"
     elif out["address"]:
         from urllib.parse import urlsplit
@@ -6646,6 +6647,16 @@ def google_fields(text):
             # Only the same site: another one in the text of the steps is never opened.
             if (urlsplit("https://"+told).hostname or "").casefold().endswith("."+base) and not told.casefold().startswith("www.") and google_address(told.rstrip("./")):out["address"]=google_address(told.rstrip("./"));break
     return {k:v for k,v in out.items() if v}
+
+def service_address(name,address):
+    """The own address of a service that is named after its site: the word that is not the name of the site stands before it. Only when that name exists there, and not every invented one does."""
+    import re
+    from urllib.parse import urlsplit
+    if not address:return address
+    p=urlsplit(address);base=(p.hostname or "").removeprefix("www.");words=re.findall(r"[a-z0-9]+",str(name).casefold())
+    if p.path.strip("/") or p.query or base.count(".")!=1 or len(words)!=2 or words[0]!=base.split(".")[0]:return address
+    own=words[1]+"."+base
+    return "https://"+own if host_exists(own) and host_exists("yak-"+uuid.uuid4().hex[:10]+"."+base) is False else address
 
 def google_address(url):
     """A plain public address of a website that really exists, or nothing."""

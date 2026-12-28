@@ -4330,3 +4330,11 @@ Date: 2026-12-28. Source before: alpha.589 (4960376). Files: runtime_yak.py.
 - For a website the expert gives the exact address as its first machine step, not "open Chrome". YouTube Studio is opened as studio.youtube.com.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.591 A service at its own address
+
+Date: 2026-12-28. Source before: alpha.590 (fbef590). Files: runtime_yak.py.
+
+- A service that is named after its site is opened at its own address, when that address exists: YouTube Studio at studio.youtube.com, Google Drive at drive.google.com.
+
+STATUS: built. The result in the real Yak follows.
