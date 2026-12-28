@@ -32,7 +32,7 @@ sealed partial class Yak {
             if(now)glidedAt=DateTime.UtcNow;FeelTick();HeardTick();EarTick();MouthTick();TrailTick();
             if(now || small || child!=null)RefreshSmall();
         };
-        BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();heard.IsOpen=false;trail.IsOpen=false;};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};
+        heard.Closed+=delegate {if(bubble.IsOpen)aim();};BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();heard.IsOpen=false;trail.IsOpen=false;};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};
     }
     // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
@@ -105,17 +105,18 @@ sealed partial class Yak {
         heardText=new TextBlock {FontSize=17,Foreground=Ink("Night"),TextWrapping=TextWrapping.Wrap,MaxWidth=270,Margin=new Thickness(0,3,0,0),Visibility=Visibility.Collapsed};
         var box=new Border {Background=Ink("OnNight"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(1.6),CornerRadius=new CornerRadius(22),Padding=new Thickness(16,8,16,10),Child=new StackPanel {Children={top,heardText}}};
         heardTail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L4,14 20,0"),Fill=Ink("OnNight"),Stroke=Ink("Flag"),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(26,-1.8,0,0)};
-        heardBody=new StackPanel {Children={box,heardTail},Margin=new Thickness(12,8,12,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=12,ShadowDepth=2,Opacity=.35}};
+        heardTail.Visibility=Visibility.Collapsed;heardHigh=0;heardBody=new StackPanel {Children={box,heardTail},Margin=new Thickness(12,8,12,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=12,ShadowDepth=2,Opacity=.35}};
         heardBody.MouseLeftButtonUp+=delegate {Open();};System.Windows.Automation.AutomationProperties.SetName(heardBody,L("chat.you"));
-        heard.Child=heardBody;HeardAim();heard.IsOpen=true;
+        heard.Child=heardBody;HeardAim();heard.IsOpen=true;if(bubble.IsOpen)aim();
     }
-    // Beside Yak, under his bubble, and never over the buttons that stop him.
+    // Over Yak and under what he says, so that all bubbles stand in one column and nothing beside him is covered.
+    double heardHigh;
     void HeardAim(){
         if(heardBody==null || PresentationSource.FromVisual(animationStage)==null)return;
-        heardBody.Measure(new Size(360,400));var units=Units();var corner=stagePoint(0,0);var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)corner.X,(int)corner.Y)));
-        double wide=heardBody.DesiredSize.Width,high=heardBody.DesiredSize.Height,left=units.Transform(badge.IsVisible?badge.PointToScreen(new Point(0,0)):corner).X-wide;
-        if(left<screen.Left)left=Math.Min(screen.Right-wide,units.Transform(stagePoint(animationStage.ActualWidth,0)).X);
-        heard.HorizontalOffset=left;heard.VerticalOffset=Math.Max(screen.Top,Math.Min(screen.Bottom-high,units.Transform(corner).Y+4));
+        heardBody.Measure(new Size(360,400));var units=Units();var corner=stagePoint(80,0);var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)corner.X,(int)corner.Y)));
+        double wide=heardBody.DesiredSize.Width,high=heardBody.DesiredSize.Height,at=units.Transform(stagePoint(80,0)).X;
+        heard.HorizontalOffset=Math.Max(screen.Left,Math.Min(screen.Right-wide,at-wide/2));heard.VerticalOffset=Math.Max(screen.Top,units.Transform(corner).Y-high+6);
+        if(Math.Abs(heardHigh-high)>.5){heardHigh=high;if(bubble.IsOpen)aim();}
     }
     void HeardSays(string words,bool last){
         if(!heard.IsOpen)return;

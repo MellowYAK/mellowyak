@@ -7462,7 +7462,7 @@ def run(req):
             try:ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
             except (AttributeError,OSError):pass
             rt.answer_language(req.get("goal"),req.get("tongue"))
-            if rt.more_than_one_step(req):rt.plan_state["asked"]=True
+            if req.get("mode")=="chat":rt.plan_begin(req)
             # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
             if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
             if rt.instant_command(req,emit,read):return

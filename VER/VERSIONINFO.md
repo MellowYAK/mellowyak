@@ -4701,3 +4701,12 @@ Date: 2026-12-28. Source before: alpha.531 (c5ce083). Files: Mouth.cs, VoiceOpti
 - A longer request always tells its plan, so that the bubbles for the steps appear with every model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.533 The steps appear at once
+
+Date: 2026-12-28. Source before: alpha.532 (fdd2359). Files: runtime_yak.py, worker.py, words.json, Trail.cs, Small.cs, Characters.cs.
+
+- The steps of a longer request appear at once, in the person's own words, before any model is asked. The model then only tells which step it is at.
+- All bubbles stand in one column over Yak: the steps, what he does, and under it what the person said. Nothing opens beside him any more.
+
+STATUS: built. The result in the real Yak follows.

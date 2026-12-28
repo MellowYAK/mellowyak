@@ -615,7 +615,7 @@ sealed partial class Yak {
         // The place is counted from Yak himself and kept inside the screen he stands on. The tail always points at him.
         aim=delegate {
             if(!pet.IsVisible || PresentationSource.FromVisual(pet)==null)return;var real=stagePoint(80,0);var units=Units();var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)real.X,(int)real.Y)));var at=units.Transform(real);
-            double wide=both.DesiredSize.Width,left=Math.Max(screen.Left,Math.Min(screen.Right-wide,at.X-wide/2));bubble.HorizontalOffset=left;bubble.VerticalOffset=Math.Max(screen.Top,at.Y-both.DesiredSize.Height+2);tail.Margin=new Thickness(Math.Max(28,Math.Min(wide-94,at.X-left-33)),-2.6,0,0);
+            double wide=both.DesiredSize.Width,left=Math.Max(screen.Left,Math.Min(screen.Right-wide,at.X-wide/2));bubble.HorizontalOffset=left;bubble.VerticalOffset=Math.Max(screen.Top,at.Y-both.DesiredSize.Height+2-(heard.IsOpen?Math.Max(0,heardHigh-8):0));tail.Margin=new Thickness(Math.Max(28,Math.Min(wide-94,at.X-left-33)),-2.6,0,0);
         };aim();
         bubble.IsOpen=true;dismiss.Stop();dismiss.Interval=TimeSpan.FromSeconds(text.Length>120?20:9);if(!stays)dismiss.Start();
     }

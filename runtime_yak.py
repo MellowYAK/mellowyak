@@ -224,6 +224,32 @@ def plan_told(arguments):
     if isinstance(at,int) and not isinstance(at,bool) and plan_state.get("steps"):plan_state["at"]=max(plan_state["at"],min(at,len(plan_state["steps"])))
     plan_show()
 
+def spoken_steps(goal):
+    """The steps that the person named, in the person's own words. Empty when the request is not a row of steps."""
+    import re
+    kept=[];text=re.sub(r"[\"\u201c\u201e\u00ab][^\"\u201d\u00bb]*[\"\u201d\u00bb]",lambda m:kept.append(m[0]) or "\x00%d\x00"%(len(kept)-1)," ".join(str(goal or "").split(" "))) # What is quoted is no step.
+    parts=[]
+    for part in re.split(spoken("step_break"),text,flags=re.I):
+        part=re.sub(r"\x00(\d+)\x00",lambda m:kept[int(m[1])],part or "").strip(" ,.;:\n\t")
+        if not part:continue
+        # One word alone is the rest of a list, not a step.
+        if parts and len(part.split())<2:parts[-1]+=", "+part
+        else:parts.append(part)
+    if len(parts)>1 and len(parts[0].split())<3 and re.fullmatch(spoken("greeting"),parts[0],re.I):parts.pop(0)
+    if not 2<=len(parts)<=7:return []
+    lead=spoken("step_lead");parts=[re.sub(lead,"",p,flags=re.I) for p in parts]
+    return [p if len(p)<=70 else p[:p.rfind(" ",0,68)]+"\u2026" for p in parts]
+
+def plan_begin(req):
+    """Shown before any model is asked, so that the person sees at once how the request is understood."""
+    steps=spoken_steps(req.get("goal"))
+    if steps:plan_state.update(asked=True,own=True,steps=steps,at=1);plan_show()
+    elif more_than_one_step(req):plan_state["asked"]=True
+
+def plan_fields():
+    if not plan_state.get("own"):return PLAN_FIELDS
+    return dict(plan_step=dict(type="integer",description="Which of these steps this action belongs to: "+"; ".join("%d. %s"%(i,s) for i,s in enumerate(plan_state["steps"],1))))
+
 def plan_show(done=False):
     if not plan_state.get("steps"):return
     if done:plan_state["at"]=len(plan_state["steps"])+1
@@ -519,7 +545,7 @@ def native_planning_tools(contracts,req=None):
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
         # A longer request is told to the person as a plan. The fields are the same in every step, so that the model reads them only once.
         if plan_state.get("asked") and name in PLAN_TOOLS:
-            told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(PLAN_FIELDS);told["required"]=[*told.get("required",[]),*PLAN_FIELDS];mapping[wire]["advertised"]=told
+            told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(plan_fields());told["required"]=[*told.get("required",[]),*plan_fields()];mapping[wire]["advertised"]=told
     return mapping
 
 class ActionContractError(ValueError):

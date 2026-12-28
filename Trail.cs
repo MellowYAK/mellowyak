@@ -43,28 +43,32 @@ sealed partial class Yak {
     }
     void TrailDraw(bool first){
         bool moves=first && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation;
-        trailBody=new StackPanel {Orientation=trailFolded?Orientation.Horizontal:Orientation.Vertical,Margin=new Thickness(12,8,12,2)};
-        for(int i=0;i<trailSteps.Length;i++){
-            var pill=TrailPill(i);trailBody.Children.Add(pill);if(!moves)continue;
-            // One after the other they rise out of his laptop.
+        trailBody=new StackPanel {Margin=new Thickness(12,8,12,2)};
+        if(trailFolded){
+            // One line of numbers and the present step under it: no wider than what Yak says.
+            var row=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,5)};for(int i=0;i<trailSteps.Length;i++)row.Children.Add(TrailPill(i,false));
+            trailBody.Children.Add(row);if(trailAt<=trailSteps.Length)trailBody.Children.Add(TrailPill(trailAt-1,true));
+        }else for(int i=0;i<trailSteps.Length;i++){
+            var pill=TrailPill(i,true);trailBody.Children.Add(pill);if(!moves)continue;
+            // One after the other they rise out of his laptop, the first step first.
             var grow=new ScaleTransform(.2,.2);var rise=new TranslateTransform(0,40);pill.RenderTransformOrigin=new Point(.5,1);pill.RenderTransform=new TransformGroup {Children={grow,rise}};pill.Opacity=0;
-            var wait=TimeSpan.FromMilliseconds(170*(trailSteps.Length-1-i));var time=TimeSpan.FromMilliseconds(420);var soft=new BackEase {Amplitude=.35,EasingMode=EasingMode.EaseOut};
+            var wait=TimeSpan.FromMilliseconds(260*i);var time=TimeSpan.FromMilliseconds(420);var soft=new BackEase {Amplitude=.35,EasingMode=EasingMode.EaseOut};
             grow.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(.2,1,time){BeginTime=wait,EasingFunction=soft});grow.BeginAnimation(ScaleTransform.ScaleYProperty,new DoubleAnimation(.2,1,time){BeginTime=wait,EasingFunction=soft});
             rise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(40,0,time){BeginTime=wait,EasingFunction=soft});pill.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(220)){BeginTime=wait});
         }
         System.Windows.Automation.AutomationProperties.SetName(trailBody,String.Format(T("plan.at"),Math.Min(trailAt,trailSteps.Length),trailSteps.Length)+": "+trailSteps[Math.Min(trailAt,trailSteps.Length)-1]);
         trail.Child=trailBody;TrailAim();
     }
-    FrameworkElement TrailPill(int i){
+    FrameworkElement TrailPill(int i,bool words){
         bool done=i<trailAt-1,here=i==trailAt-1,missed=here && trailMissed;
         var sign=new Border {Width=22,Height=22,CornerRadius=new CornerRadius(11),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(1.6),Background=done?Ink("Flag"):Brushes.Transparent,VerticalAlignment=VerticalAlignment.Center};
         sign.Child=new TextBlock {Text=done?L("glyph.check"):missed?L("glyph.failed"):(i+1).ToString(),FontFamily=new FontFamily(done?"Segoe MDL2 Assets":"Segoe UI"),FontSize=done?12:13,FontWeight=done?FontWeights.Bold:FontWeights.SemiBold,Foreground=Ink(done?"OnFlag":"OnNight"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        var row=new StackPanel {Orientation=Orientation.Horizontal,Children={sign}};bool words=!trailFolded || here;
+        var row=new StackPanel {Orientation=Orientation.Horizontal,Children={sign}};
         if(words){
             var text=new TextBlock {Text=DisplayMessage(trailSteps[i]),FontSize=15,FontWeight=here?FontWeights.SemiBold:FontWeights.Normal,Foreground=Ink("OnNight"),MaxWidth=250,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(9,0,4,1),VerticalAlignment=VerticalAlignment.Center};
             AutoDirection(text);row.Children.Add(text);
         }
-        var pill=new Border {Child=row,Background=Ink("Night"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(17),Padding=new Thickness(5,4,words?10:5,4),Margin=trailFolded?new Thickness(0,0,5,0):new Thickness(0,0,0,5),HorizontalAlignment=HorizontalAlignment.Left,Opacity=done || here || !trailFolded?1:.82,Cursor=System.Windows.Input.Cursors.Hand};
+        var pill=new Border {Child=row,Background=Ink("Night"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(17),Padding=new Thickness(5,4,words?10:5,4),Margin=words?new Thickness(0,0,0,5):new Thickness(0,0,5,0),HorizontalAlignment=HorizontalAlignment.Left,Opacity=done || here || words?1:.82,Cursor=System.Windows.Input.Cursors.Hand};
         pill.MouseLeftButtonUp+=delegate {Open();};return pill;
     }
     // Above his bubble; where the screen ends there, beside it.
@@ -72,6 +76,7 @@ sealed partial class Yak {
         if(trailBody==null || bubbleBody==null || !bubble.IsOpen || PresentationSource.FromVisual(animationStage)==null)return;
         trailBody.Measure(new Size(420,600));var corner=stagePoint(0,0);var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)corner.X,(int)corner.Y)));
         double wide=trailBody.DesiredSize.Width,high=trailBody.DesiredSize.Height,left=bubble.HorizontalOffset+8,top=bubble.VerticalOffset-high+14;
+        if(top<screen.Top && !trailFolded){trailFolded=true;TrailDraw(false);return;}
         if(top<screen.Top){left=bubble.HorizontalOffset-wide+14;top=bubble.VerticalOffset+16;if(left<screen.Left)left=bubble.HorizontalOffset+bubbleBody.DesiredSize.Width-14;}
         trail.HorizontalOffset=Math.Max(screen.Left,Math.Min(screen.Right-wide,left));trail.VerticalOffset=Math.Max(screen.Top,Math.Min(screen.Bottom-high,top));
     }
