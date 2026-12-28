@@ -3717,3 +3717,11 @@ Date: 2026-12-28. Source before: alpha.537 (e13625f). Files: Overlay.cs, Small.c
 - Text follows the size chosen in Windows; the colours follow high contrast.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.539 Requests run again
+
+Date: 2026-12-28. Source before: alpha.538 (de4e838). Files: Companion.cs.
+
+- Repaired: a request ended at once in alpha.538, because the host no longer knew the message with the parts of the request.
+
+STATUS: built. The result in the real Yak follows.
