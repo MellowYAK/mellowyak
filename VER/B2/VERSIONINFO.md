@@ -3518,3 +3518,13 @@ Date: 2026-12-28. Source before: alpha.516 (52114fb). Files: `runtime_yak.py`, `
 - "Learn from your mistakes" named four rules and kept none: the words of a review were not accepted as the person's own words, and the reviews stayed open. They are accepted now, each review is marked as worked through, and the answer lists only rules that were really kept.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.518 Programs known by the person's own words
+
+Date: 2026-12-28. Source before: alpha.517 (731bacc). Files: `runtime_yak.py`.
+
+- Programs are remembered by the words of the person, as websites were already. After a confirmed task that opened a program, the request, the real name and the place where it starts are kept, and they are offered when similar words come again. "It worked" makes such a memory surer, "it did not work" takes it out.
+- Yak also knows which of the person's programs run without any window. Parts of Windows and helpers of other programs are left out.
+- Tested on alpha.517: "close the mail" closed the open mail pages of a website, because no mail program was running. "Go to the site Yahoo" with the name written as heard, and the correction "instead of that go to CNN", each took 22 seconds.
+
+STATUS: built. The result in the real Yak follows.

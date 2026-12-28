@@ -955,6 +955,8 @@ def early_look(handle,pid):
     global _early_look
     if glide_state():return # Everything moves; it is read when the request comes.
     began=time.monotonic()
+    try:running_without_window(()) # The first reading takes most of a second, the next ones almost nothing.
+    except Exception as exc:diagnostic("early_look_failed",type=type(exc).__name__)
     try:
         import win32gui,win32process
         if type(handle) is not int or not win32gui.IsWindowVisible(handle) or win32gui.IsIconic(handle) or win32process.GetWindowThreadProcessId(handle)[1]!=pid:return
@@ -2435,9 +2437,10 @@ def known_lessons(c,program):
 
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
-    try:save_site(req)
-    except InterruptedError:raise
-    except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
+    for save in (save_site,save_program_name):
+        try:save(req)
+        except InterruptedError:raise
+        except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
     title=method_title(req)
     steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
     if not memory_enabled(req) or not title or not steps:return
@@ -2520,6 +2523,49 @@ def save_site(req,evidence=None):
         c.execute("DELETE FROM memory WHERE kind='site' AND id NOT IN (SELECT id FROM memory WHERE kind='site' ORDER BY updated DESC LIMIT 200)")
     diagnostic("site_saved",repeated=bool(same),way=len(way[-4:]))
 
+def save_program_name(req):
+    """After a confirmed task that opened a program or brought it forward: how the person called it, what it is really called and where it starts. Next time "the mail" needs no guess."""
+    if not memory_enabled(req) or under_examination():return
+    if not any(s.get("action") in ("app_open","window_focus","window_present") for s in req.get("_steps_done") or []):return
+    asked=" ".join(str(req.get("goal") or "").split());used=_windows_in_use.get(conversation_id(req))
+    if not used or not 3<=len(asked)<=80 or private_text(asked):return
+    import win32gui,win32process
+    handle,pid=used[0],used[1]
+    if not win32gui.IsWindow(handle) or win32process.GetWindowThreadProcessId(handle)[1]!=pid:return
+    program,start=program_key(handle,pid)
+    if is_browser(program) or program=="heyyak.exe":return # A website is remembered by its own name.
+    now=time.time();body=json.dumps(dict(start=start,turn=task_id),ensure_ascii=False)
+    with db() as c:
+        same=c.execute("SELECT id FROM memory WHERE kind='called' AND program=? AND title=?",(program,asked)).fetchone()
+        if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same[0]))
+        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('called',?,?,?,'observed',1,?,?)",(program,asked,body,now,now))
+        c.execute("DELETE FROM memory WHERE kind='called' AND id NOT IN (SELECT id FROM memory WHERE kind='called' ORDER BY updated DESC LIMIT 200)")
+    diagnostic("program_name_saved",repeated=bool(same))
+
+def programs_by_their_words(req):
+    """Programs that the person opened before with words like those of now."""
+    goal=recall_keys(req.get("goal",""));found={}
+    with db() as c:rows=c.execute("SELECT program,title,body,ok,fail FROM memory WHERE kind='called' AND status='active' ORDER BY ok-fail DESC,updated DESC LIMIT 200").fetchall()
+    for program,asked,body,ok,fail in rows:
+        alike=goal&recall_keys(asked)
+        if alike and program not in found:found[program]=(len(alike),dict(program=program,start=json.loads(body).get("start"),they_said=asked,confidence=confidence(ok,fail)))
+    return [r[1] for r in sorted(found.values(),key=lambda r:-r[0])[:4]]
+
+_background_names={}
+def running_without_window(shown):
+    """Programs of this person that run without any window, such as one that sits beside the clock. Parts of Windows are left out."""
+    import psutil,re
+    windows=os.environ.get("WINDIR","C:\\Windows").casefold();me=psutil.Process().username();out=set();alive=set()
+    for p in psutil.process_iter():
+        try:
+            key=(p.pid,p.create_time());alive.add(key)
+            if key not in _background_names:
+                exe=p.exe();_background_names[key]=Path(exe).name if exe and not exe.casefold().startswith(windows) and p.username()==me else ""
+            if _background_names[key]:out.add(_background_names[key])
+        except (psutil.Error,OSError):continue
+    for key in set(_background_names)-alive:_background_names.pop(key,None)
+    return sorted(n for n in out if n.casefold() not in shown and not re.search(r"^(?:heyyak|python|pythonw|conhost|bash|node)\\.|service|helper|agent|host|webview|update|crash|container|provider|proxy|notification|runtime",n,re.I))[:40]
+
 def psutil_name(hwnd):
     import psutil,win32process
     return psutil.Process(win32process.GetWindowThreadProcessId(hwnd)[1]).exe()
@@ -2548,7 +2594,7 @@ def site_failed(address):
 def rate_site(turn,worked):
     """The person's word about the task that last reached this page: right counts double, wrong takes the page out."""
     with db() as c:
-        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind='site'").fetchall():
+        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind IN ('site','called')").fetchall():
             if json.loads(body).get("turn")!=turn:continue
             if worked:c.execute("UPDATE memory SET ok=ok+2,status='active' WHERE id=?",(ident,))
             else:c.execute("UPDATE memory SET fail=fail+2,status='failed' WHERE id=?",(ident,))
@@ -6026,6 +6072,14 @@ def goal_context(req):
     opened=everything_open(req)
     for w in opened:with_window_target(req,dict(window_handle=w["handle"])) # The tools accept these windows without another list.
     if opened:packet["everything_open_now"]=dict(windows=opened,note="From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
+    try:
+        behind=running_without_window({w["program"].casefold() for w in opened})
+        if behind:packet["running_without_a_window"]=behind
+        if memory_enabled(req):
+            called=programs_by_their_words(req)
+            if called:packet["programs_they_called_like_this"]=dict(programs=called,note="Programs that this person opened before with similar words. When the words of now mean the same thing, take that program at once: app_open with its name or start.")
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("memory_read_failed",type=type(exc).__name__)
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
