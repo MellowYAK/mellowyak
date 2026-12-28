@@ -9389,6 +9389,7 @@ def page_read(req,emit,read):
                   "Lay it out to be read at a glance: a short heading line starting with #, then points starting with - , prices and names in **bold**, and where a share helps, such as how many of the results fit, a bar written as [60%]. No tables. "
                   "Add pictures of it, each on its own line: the main items as cards, one line each as CARD: title | price | details; "
                   "and where numbers compare, such as prices or counts, a chart: one line CHART: short title, then one line per bar as BAR: label | number. "
+                  "In Hebrew or Arabic write it all in that language, with no English words inside a sentence where a word of the language exists; a Latin name such as a model number stands at the end of the point. "
                   "End with two or three BUTTON: short label | the next request in the person's words, for what they will likely want next, such as BUTTON: Only up to 40,000 | show only those up to 40,000. "
                   "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
                   "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")

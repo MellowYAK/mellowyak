@@ -301,9 +301,18 @@ sealed partial class Yak {
     /// <summary>Puts the last text of a task in its place and folds the steps and the numbers behind two buttons.</summary>
     // An answer is shown as a person lays it out: headings, points, bold words and bars of a share, not one long block.
     // Lines that begin with "#" are headings, "-", "*" or "1." are points, **words** are bold, and "[60%]" draws a bar.
+    // An answer written mostly in Hebrew or Arabic reads from right to left as a whole, with its points and numbers on the right.
+    // The direction is set from the words themselves, since the lines are built piece by piece and the text alone does not tell it.
+    static bool RightToLeft(string text){
+        int right=0,left=0;
+        foreach(char c in text??""){if(c>='\u0590'&&c<='\u08FF'||c>='\uFB1D'&&c<='\uFEFC')right++;else if(c<'\u0250'&&Char.IsLetter(c))left++;}
+        return right>0&&right>=left;
+    }
     static void Rich(TextBlock line,string text){
         line.Inlines.Clear();
         if(String.IsNullOrEmpty(text)){line.Text="";return;}
+        BindingOperations.ClearBinding(line,FrameworkElement.FlowDirectionProperty);
+        line.FlowDirection=RightToLeft(text)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;line.TextAlignment=TextAlignment.Left;
         var rows=text.Replace("\r","").Split('\n');bool first=true;
         foreach(var raw in rows){
             var row=raw.TrimEnd();
@@ -419,6 +428,8 @@ sealed partial class Yak {
             }
             made.Add(box);
         }
+        // The pictures follow the direction of the answer, so that cards, steps and buttons start on the right in Hebrew.
+        var way=RightToLeft(text)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;foreach(var piece in made){var e=piece as FrameworkElement;if(e!=null)e.FlowDirection=way;}
         return Tuple.Create(String.Join("\n",words).Trim(),made);
     }
     static void Spans(TextBlock line,string t,bool head){

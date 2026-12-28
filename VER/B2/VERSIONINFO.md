@@ -5554,3 +5554,12 @@ Date: 2026-12-28. Source before: alpha.721 (HEAD). Files: runtime_yak.py worker.
 - alpha.722: Yak's answers may carry, besides cards and charts, STEP: lines (numbered steps with pink circles), CHECK: [ ] lines (a checklist the person can tick), IMAGE: https lines (a picture, rounded) and BUTTON: label | request lines (pink pill buttons; a press sends that request to Yak as if it were said). The model is told to lay out informative answers so; the page reading ends with two or three such buttons for the likely next request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.723 Hebrew and Arabic answers read right to left
+
+Date: 2026-12-28. Source before: alpha.722 (8ad3af4). Files: Look.cs worker.py runtime_yak.py
+
+- Owner (photo of a Hebrew answer in the chat): with Hebrew or Arabic, the whole answer must read from right to left, fitted to Hebrew, without English words in the middle that make the letters jump.
+- alpha.723: a laid-out answer takes its direction from its words (more Hebrew or Arabic letters than Latin ones: right to left), set on the answer itself, since it is built piece by piece and the bound direction did not follow it; the cards, steps, checklist and buttons under it follow the same direction. The model and the page reading are told to write a Hebrew or Arabic answer wholly in that language, with a Latin-only name at the end of its point.
+
+STATUS: built. The result in the real Yak follows.

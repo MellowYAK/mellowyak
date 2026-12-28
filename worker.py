@@ -26,7 +26,8 @@ terminal_buffer=None
 VISUAL_ANSWER=("When the final answer gives information, lay it out to be seen, not as a wall of text: a heading line starting with #, points starting with - , **bold** for what matters; "
     "and where it helps, these lines, each on its own line: CARD: title | price | details for the main items; CHART: title, then BAR: label | number lines, where numbers compare; "
     "STEP: text for steps in order; CHECK: [ ] text for a list to tick; IMAGE: https address of a picture the page shows; and at the end one to three BUTTON: short label | the next request in the person's words, for what they will likely want next. "
-    "A short confirmation of a done action stays one plain sentence. ")
+    "A short confirmation of a done action stays one plain sentence. "
+    "In Hebrew or Arabic write the whole answer in that language: no English words inside a sentence where a word of the language exists, since mixed directions make the line jump; a name that has only a Latin spelling, such as a model number, stands at the end of the sentence or on its own point. ")
 TERMINAL_KINDS={"answer","utility","providerError","error","dependency","blocked","launch","chooseWindow","unknown","changed","repeat","readonly","limit","catalogError"}
 
 def emit_not_dispatched(status,reason):
