@@ -502,6 +502,7 @@ sealed partial class Yak : Window {
             if(i==1){
                 var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
                 panel.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
+                BuildDepth(panel);
                 var freeCard=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=freeBody};
                 freeCard.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=freeBody});panel.Children.Add(freeCard);
                 BuildConfigs(panel);var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);

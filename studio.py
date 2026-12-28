@@ -6,7 +6,7 @@ studio.py --examine [--quick]                                             only t
 studio.py --map [--model MODEL]                                          what the model can do, area by area
 studio.py --tune [--budget 2] [--minutes 120] [--tasks a,b] [--quick]   measure, try, confirm, store
 studio.py --compare model,model [--budget 2]                             the same tasks with several models; the chosen one comes back afterwards
-studio.py --profiles | --set MODEL key=value,... | --enable MODEL | --disable MODEL | --remove MODEL | --copy MODEL OTHER
+studio.py --profiles | --set MODEL key=value,... | --unset MODEL key | --enable MODEL | --disable MODEL | --remove MODEL | --copy MODEL OTHER
 studio.py --waste [--model MODEL]                                        where tokens brought nothing
 One JSON line for each event on stdout. "stop" on stdin ends it. Only how Yak works is changed here, never a parameter of the model itself."""
 import argparse,ctypes,json,os,re,subprocess,sys,threading,time
@@ -289,12 +289,18 @@ def everything(model,a,texts):
 def main():
     ap=argparse.ArgumentParser()
     for name in ("all","examine","map","tune","quick","profiles","waste"):ap.add_argument("--"+name,action="store_true")
-    ap.add_argument("--set",nargs=2);ap.add_argument("--copy",nargs=2)
+    ap.add_argument("--set",nargs=2);ap.add_argument("--unset",nargs=2);ap.add_argument("--copy",nargs=2)
     for name in ("enable","disable","remove","compare","tasks","model","requests"):ap.add_argument("--"+name,default="")
     ap.add_argument("--budget",type=float,default=1);ap.add_argument("--minutes",type=float,default=120);ap.add_argument("--limit",type=float,default=100);ap.add_argument("--language",type=int,choices=(0,1),default=0)
     a=ap.parse_args();rows=profiles()
     if a.set:
         model,text=a.set;rows[model]=dict(rows.get(model) or {},**parsed(text),enabled=True,source="manual",time=time.strftime("%Y-%m-%d %H:%M"));store(rows)
+    elif a.unset:
+        # One setting goes back to automatic, the others stay.
+        model,key=a.unset;row=rows.get(model) or {}
+        if row.pop(key,None) is not None:
+            if not settings(row):rows.pop(model,None)
+            store(rows)
     elif a.copy:
         if a.copy[0] not in rows:raise SystemExit("no such profile")
         rows[a.copy[1]]=dict(settings(rows[a.copy[0]]),enabled=True,source="manual",time=time.strftime("%Y-%m-%d %H:%M"));store(rows)
@@ -304,7 +310,7 @@ def main():
         rows[name]["enabled"]=bool(a.enable);store(rows)
     elif a.remove:
         rows.pop(a.remove,None);store(rows)
-    if a.set or a.copy or a.enable or a.disable or a.remove or a.profiles:return say(event="profiles",profiles=rows,chosen=exam.chosen_model())
+    if a.set or a.unset or a.copy or a.enable or a.disable or a.remove or a.profiles:return say(event="profiles",profiles=rows,chosen=exam.chosen_model())
     if a.waste:
         model=a.model or exam.chosen_model();share,tasks=waste(list(history(model).values()));return say(event="waste",model=model,share=share,tasks=tasks)
     if a.map:return say(event="map",**map_of(a.model or exam.chosen_model()))

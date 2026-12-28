@@ -5685,3 +5685,11 @@ Date: 2026-12-28. Source before: alpha.624 (d1d76ac). Files: Interaction.cs, Loo
 - When the provider changes, what the person has just used stays at its place on the screen while the rest of the page is filled.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.626 Thinking level on the Model page
+
+Date: 2026-12-28. Source before: alpha.625 (7e85012). Files: Look.cs, Companion.cs, studio.py, runtime_yak.py, languages.txt.
+
+- How long the model thinks before each step (automatic, off, short, medium, deep) is chosen directly on the Model page, for models of this computer and of the internet, and kept for each model by itself. `studio.py --unset MODEL key` puts one setting back to automatic. A model at OpenRouter that cannot work without thinking gets the shortest one instead of off.
+
+STATUS: built. The result in the real Yak follows.

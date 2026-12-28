@@ -367,6 +367,8 @@ class McpRejection(RuntimeError):
 _native_support={}
 _reasoning_support={}
 
+_reasoning_always=set() # These models cannot work without thinking.
+
 def openrouter_low_effort_supported(model):
     if brain_mode():return False
     if model not in _reasoning_support:
@@ -383,6 +385,7 @@ def openrouter_low_effort_supported(model):
         except InterruptedError:raise
         except (OSError,ValueError,TypeError,AttributeError):pass
         _reasoning_support[model]=bool(supported)
+        if supported and reasoning.get("mandatory") is True:_reasoning_always.add(model)
     return _reasoning_support[model]
 
 _local_tools={}
@@ -26260,7 +26263,9 @@ def cloud_answer(req,messages,emit=None):
             # Each provider has its own name for the same thing. Without a chosen depth nothing is sent.
             if "effort" in profile and provider in (1,4):body["reasoning_effort"]=profile["effort"]
             elif "effort" in profile and provider==5:body["thinking"]={"type":"disabled" if profile["effort"]=="none" else "enabled"}
-        elif profile.get("effort")=="none":body["reasoning"]={"enabled":False}
+        elif profile.get("effort")=="none":
+            # A model that always thinks refuses "off". It gets the least instead.
+            body["reasoning"]={"effort":"low","exclude":True} if model in _reasoning_always else {"enabled":False}
         elif "effort" in profile and "reasoning" in body:
             body["reasoning"]={"effort":profile["effort"],"exclude":True}
             # Longer thinking needs room, otherwise the action itself is cut off.

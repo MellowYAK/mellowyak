@@ -1980,6 +1980,12 @@ setting.style_controls|controls first|сначала элементы
 setting.style_check|check before answering|проверка перед ответом
 setting.style_brief|shortest way|кратчайший путь
 setting.effort|Thinking before each step|Обдумывание перед шагом
+depth.auto|automatic|автоматически
+depth.for|For {0}. Every model keeps its own choice.|Для {0}. У каждой модели свой выбор.
+depth.no_model|Choose a model first.|Сначала выберите модель.
+depth.help|More thinking can help with difficult work, but every step takes longer. Models on the internet may also cost more. It counts for work on the computer.|Более долгое обдумывание помогает в сложной работе, но каждый шаг занимает больше времени. Модели в интернете могут стоить дороже. Действует для работы на компьютере.
+depth.saved|Saved. It counts from the next request.|Сохранено. Действует со следующего запроса.
+depth.chosen|chosen|выбрано
 setting.effort_none|off|выключено
 setting.effort_low|short|краткое
 setting.effort_medium|medium|среднее

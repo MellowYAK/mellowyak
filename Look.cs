@@ -389,9 +389,9 @@ sealed partial class Yak {
 
     // ---- which configuration of a local model is loaded with it ----
     readonly StackPanel configsBody=new StackPanel();readonly ComboBox configsModel=new ComboBox {MinHeight=44};string configsFor="",configsShown="";bool configsBusy,configsFilling,configsAll;List<string> configsTried=new List<string>();
-    async Task<Dictionary<string,object>> ModelTool(string arguments,string wanted){
+    async Task<Dictionary<string,object>> ModelTool(string arguments,string wanted,string tool="models.py"){
         string text=await Task.Run(()=>{
-            var info=new System.Diagnostics.ProcessStartInfo(PythonPath(),"-I -X utf8 \""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"models.py")+"\" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=System.Text.Encoding.UTF8};
+            var info=new System.Diagnostics.ProcessStartInfo(PythonPath(),"-I -X utf8 \""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,tool)+"\" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=System.Text.Encoding.UTF8};
             using(var p=System.Diagnostics.Process.Start(info)){var all=p.StandardOutput.ReadToEnd();p.WaitForExit(5000);return all;}
         });
         var reader=new System.Web.Script.Serialization.JavaScriptSerializer {MaxJsonLength=Int32.MaxValue};
@@ -415,6 +415,36 @@ sealed partial class Yak {
             double off=HeldNow()-heldAt;
             if(Math.Abs(off)>1){heldMoving=true;page.ScrollToVerticalOffset(page.VerticalOffset+off);}
         };
+    }
+    // ---- how long the model thinks before each step, kept for each model by itself ----
+    readonly StackPanel depthBody=new StackPanel();readonly WrapPanel depthRow=new WrapPanel();readonly TextBlock depthFor=Words("",14,InkSoft),depthNote=Words("",14,InkSoft);bool depthBusy;
+    static readonly string[] Depths={"auto","none","low","medium","high"};
+    static bool PlainModel(string name){return System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/~-]{1,180}$");}
+    string DepthNow(string name){
+        try{
+            var all=json.Deserialize<Dictionary<string,Dictionary<string,object>>>(File.ReadAllText(Path.Combine(home,"model-profiles.json")));Dictionary<string,object> row;object v;
+            if(all!=null && all.TryGetValue(name,out row) && !(row.TryGetValue("enabled",out v) && Object.Equals(v,false)) && row.TryGetValue("effort",out v) && Array.IndexOf(Depths,Convert.ToString(v))>0)return Convert.ToString(v);
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
+        return "auto";
+    }
+    void ShowDepth(){
+        string name=model.Text.Trim();bool known=PlainModel(name);string now=known?DepthNow(name):"";
+        depthFor.Text=known?String.Format(L("depth.for"),name):L("depth.no_model");
+        foreach(var b in depthRow.Children.OfType<Button>()){bool on=(string)b.Tag==now;b.IsEnabled=known && !depthBusy;b.BorderBrush=Ink(on?"Accent":"Line");b.BorderThickness=new Thickness(on?2:1);System.Windows.Automation.AutomationProperties.SetItemStatus(b,on?L("depth.chosen"):"");}
+    }
+    async void SetDepth(string value){
+        string name=model.Text.Trim();if(depthBusy || child!=null || !PlainModel(name))return;
+        depthBusy=true;depthNote.Text=L("task.wait");ShowDepth();
+        try{await ModelTool(value=="auto"?"--unset \""+name+"\" effort":"--set \""+name+"\" effort="+value,"profiles","studio.py");depthNote.Text=L("depth.saved");}
+        catch(Exception ex){HostLog(ex.GetType().Name);depthNote.Text=L("ui.cannot_save_preferences");}
+        finally{depthBusy=false;ShowDepth();}
+    }
+    void BuildDepth(StackPanel host){
+        depthBody.Children.Add(Words(L("setting.effort"),16,InkMain,true));depthBody.Children.Add(depthFor);depthRow.Margin=new Thickness(0,8,0,0);depthBody.Children.Add(depthRow);
+        foreach(var one in Depths){string value=one;var b=Press(depthRow,value=="auto"?"depth.auto":"setting.effort_"+value,Role.Second,delegate {SetDepth(value);});b.Tag=value;}
+        depthBody.Children.Add(Words(L("depth.help"),14,InkSoft));Say(depthNote);depthBody.Children.Add(depthNote);
+        host.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=depthBody});
+        model.TextChanged+=delegate {if(depthBody.IsVisible){depthNote.Text="";ShowDepth();}};depthBody.IsVisibleChanged+=delegate {if(depthBody.IsVisible){depthNote.Text="";ShowDepth();}};ShowDepth();
     }
     void BuildConfigs(StackPanel host){
         installedList.Margin=new Thickness(0);installedList.IsVisibleChanged+=delegate {if(installedList.IsVisible)ListInstalled();};provider.SelectionChanged+=delegate {if(installedList.IsVisible)ListInstalled();};
