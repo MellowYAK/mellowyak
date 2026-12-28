@@ -29,7 +29,7 @@ sealed partial class Yak {
             // A worker that ended cannot say that its scrolling ended too.
             if(child==null && (warmCore==null || warmCore.HasExited))glideOn.Reset();
             bool now=Gliding;if(now!=wasGliding && stop!=null){wasGliding=now;if(!now)smallSaid="";stop.IsEnabled=now || child!=null || speech!=null || openingMic || managedStarting || terminalActive;}
-            if(now)glidedAt=DateTime.UtcNow;FeelTick();HeardTick();EarTick();TrailTick();
+            if(now)glidedAt=DateTime.UtcNow;FeelTick();HeardTick();EarTick();MouthTick();TrailTick();
             if(now || small || child!=null)RefreshSmall();
         };
         BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();heard.IsOpen=false;trail.IsOpen=false;};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};

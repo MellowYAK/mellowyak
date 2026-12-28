@@ -78,7 +78,7 @@ sealed partial class Yak {
     string OutputLanguage(){return speechLanguages[Math.Max(0,Math.Min(2,outputLanguage.SelectedIndex))];}
     string SpeechLanguage(){return speechLanguages[Math.Max(0,Math.Min(2,speechLanguage.SelectedIndex))];}
     string SpeechVoiceId(){
-        if(dubbingEngine.SelectedIndex==0)return speechVoice.SelectedItem as string ?? "";
+        if(dubbingEngine.SelectedIndex==0 || dubbingEngine.SelectedIndex==RouterVoice)return speechVoice.SelectedItem as string ?? "";
         if(dubbingEngine.SelectedIndex==5)return new[]{"alloy","nova","echo"}[Math.Max(0,Math.Min(2,speechVoice.SelectedIndex))];
         var selected=speechVoice.SelectedItem as SpeechVoiceItem;if(selected!=null)return selected.id;
         return new[]{"general","adult_male","adult_female"}[Math.Max(0,Math.Min(2,speechVoice.SelectedIndex))];
@@ -90,7 +90,8 @@ sealed partial class Yak {
                 var names=new System.Collections.Generic.List<string>();foreach(var installed in synth.GetInstalledVoices())if(installed.Enabled)names.Add(installed.VoiceInfo.Name);
                 speechVoice.ItemsSource=names.Count>0?names.ToArray():new[]{L("speech.system_voice")};
             }}catch(Exception){speechVoice.ItemsSource=new[]{L("speech.system_voice")};}
-        }else if(dubbingEngine.SelectedIndex==5)speechVoice.ItemsSource=new[]{"alloy","nova","echo"};
+        }else if(dubbingEngine.SelectedIndex==RouterVoice){RouterVoices();return;}
+        else if(dubbingEngine.SelectedIndex==5)speechVoice.ItemsSource=new[]{"alloy","nova","echo"};
         else speechVoice.ItemsSource=new[]{L("speech.voice_general"),L("speech.voice_male"),L("speech.voice_female")};
         speechVoice.SelectedIndex=Math.Min(current,speechVoice.Items.Count-1);
         if(dubbingEngine.SelectedIndex>0 && dubbingEngine.SelectedIndex<5 && (SpeechInstalled() || File.Exists(Path.Combine(localModelsFolder.Text.Trim(),"runtime","Scripts","python.exe"))))try{
@@ -107,7 +108,7 @@ sealed partial class Yak {
     void SaveVoiceOptions(){
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
         savedSpeechVoiceId=SpeechVoiceId();
-        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim(),outputLanguage.SelectedIndex.ToString(),SpeechVoiceId(),whisperCuda.IsChecked.ToString(),autoSendSpeech.IsChecked.ToString(),listenShortcut.SelectedIndex.ToString(),listenSound.IsChecked.ToString()});
+        File.WriteAllLines(VoiceOptionsPath,new[]{device==null?"":device.Name,microphoneGain.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),speechLanguage.SelectedIndex.ToString(),recognitionEngine.SelectedIndex.ToString(),dubbingEngine.SelectedIndex.ToString(),speechVoice.SelectedIndex.ToString(),asrEndpoint.Text.Trim(),ttsEndpoint.Text.Trim(),asrModel.Text.Trim(),ttsModel.Text.Trim(),localModelsFolder.Text.Trim(),outputLanguage.SelectedIndex.ToString(),SpeechVoiceId(),whisperCuda.IsChecked.ToString(),autoSendSpeech.IsChecked.ToString(),listenShortcut.SelectedIndex.ToString(),listenSound.IsChecked.ToString(),savedVoiceModel});
         if(speechApiKey.Password.Length>0)File.WriteAllBytes(VoiceKeyPath,ProtectedData.Protect(Encoding.UTF8.GetBytes(speechApiKey.Password),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));
         else if(File.Exists(VoiceKeyPath))File.Delete(VoiceKeyPath);
     }
@@ -138,11 +139,11 @@ sealed partial class Yak {
         listenShortcut.ItemsSource=new[]{L("speech.shortcut_off"),L("speech.shortcut_modifiers"),L("speech.shortcut_space")};listenShortcut.SelectedIndex=1;voiceOptionsPanel.Children.Add(listenShortcut);
         listenSound.IsChecked=true;voiceOptionsPanel.Children.Add(listenSound);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(4,14,0,8)});
-        voiceOptionsPanel.Children.Add(speak);
+        voiceOptionsPanel.Children.Add(speak);BuildMouth();
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.output_language"),Margin=new Thickness(4)});
         outputLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew")};outputLanguage.SelectedIndex=0;outputLanguage.SelectionChanged+=delegate {RefreshSpeechVoices();};voiceOptionsPanel.Children.Add(outputLanguage);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.dubbing_engine"),Margin=new Thickness(4)});
-        dubbingEngine.ItemsSource=new[]{L("speech.windows"),"Chatterbox", "ESpeech", "Qwen3-TTS", "CosyVoice",L("speech.api")};dubbingEngine.SelectedIndex=0;voiceOptionsPanel.Children.Add(dubbingEngine);
+        dubbingEngine.ItemsSource=new[]{L("speech.windows"),"Chatterbox", "ESpeech", "Qwen3-TTS", "CosyVoice",L("speech.api"),"OpenRouter"};dubbingEngine.SelectedIndex=0;voiceOptionsPanel.Children.Add(dubbingEngine);voiceOptionsPanel.Children.Add(voiceRouter);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.voice"),Margin=new Thickness(4)});
         dubbingEngine.SelectionChanged+=delegate {RefreshSpeechVoices();};RefreshSpeechVoices();voiceOptionsPanel.Children.Add(speechVoice);
         var play=Add(voiceOptionsPanel,L("speech.test_voice"),delegate {Reply(L(new[]{"speech.test_sentence_en","speech.test_sentence_ru","speech.test_sentence_he"}[Math.Max(0,Math.Min(2,outputLanguage.SelectedIndex))]),true);});play.HorizontalAlignment=HorizontalAlignment.Left;
@@ -161,7 +162,7 @@ sealed partial class Yak {
             if(data.Length>1 && Double.TryParse(data[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out gain))microphoneGain.Value=Math.Max(.25,Math.Min(3,gain));
             if(data.Length>2 && Int32.TryParse(data[2],out n))speechLanguage.SelectedIndex=Math.Max(0,Math.Min(2,n));
             if(data.Length>3 && Int32.TryParse(data[3],out n))recognitionEngine.SelectedIndex=Math.Max(0,Math.Min(2,n));
-            if(data.Length>4 && Int32.TryParse(data[4],out n))dubbingEngine.SelectedIndex=Math.Max(0,Math.Min(5,n));
+            if(data.Length>4 && Int32.TryParse(data[4],out n)){if(data.Length>17)savedVoiceModel=data[17];if(data.Length>12)savedSpeechVoiceId=data[12];dubbingEngine.SelectedIndex=Math.Max(0,Math.Min(RouterVoice,n));}
             if(data.Length>5 && Int32.TryParse(data[5],out n))speechVoice.SelectedIndex=Math.Max(0,Math.Min(speechVoice.Items.Count-1,n));
             if(data.Length>16)listenSound.IsChecked=data[16]=="True";
             if(data.Length>15 && Int32.TryParse(data[15],out n))listenShortcut.SelectedIndex=Math.Max(0,Math.Min(2,n));
@@ -259,23 +260,6 @@ sealed partial class Yak {
                 return json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(lines[lines.Length-1].Trim());
             }
         });}finally{if(File.Exists(path))File.Delete(path);}
-    }
-    async void ReplyLocal(string text){
-        string path=null;
-        try{
-            var engine=new[]{"chatterbox","chatterbox","espeech","qwen","cosyvoice","api"}[Math.Max(0,Math.Min(5,dubbingEngine.SelectedIndex))];
-            if(dubbingEngine.SelectedIndex!=5 && !SpeechModelInstalled(engine) && !(dubbingEngine.SelectedIndex==1 && File.Exists(Path.Combine(localModelsFolder.Text.Trim(),"venv","Scripts","python.exe")))){status.Text=L("speech.install_first");return;}
-            speakingNow=true;mood=Mood.Listen;elapsed.Restart();stop.IsEnabled=true;Draw();
-            if(dubbingEngine.SelectedIndex==5){var endpoint=ttsEndpoint.Text.Trim();var key=speechApiKey.Password;var model=ttsModel.Text.Trim();var selectedVoice=SpeechVoiceId();path=Path.Combine(home,"speech-output-"+Guid.NewGuid().ToString("N")+".wav");File.WriteAllBytes(path,await Task.Run(()=>ApiSpeech(text,endpoint,key,model,selectedVoice)));}
-            else {var runtimeModel=new[]{"chatterbox","chatterbox","espeech_ru","qwen3_1_7b","cosyvoice3"}[Math.Max(0,Math.Min(4,dubbingEngine.SelectedIndex))];
-                var result=await RunLocalSpeech(new {mode="tts",model=runtimeModel,voice=SpeechVoiceId(),language=OutputLanguage(),text=text});
-                object value;path=result.TryGetValue("audio",out value)?Convert.ToString(value):"";}
-            if(!File.Exists(path))throw new IOException();
-            var player=new SoundPlayer(path);localSpeechPlayer=player;
-            await Task.Run(()=>player.PlaySync());
-            if(localSpeechPlayer==player){localSpeechPlayer=null;player.Dispose();speakingNow=false;mood=Mood.Rest;stop.IsEnabled=false;Draw();}
-        }catch(Exception){speakingNow=false;stop.IsEnabled=false;status.Text=L("speech.voice_failed");Draw();}
-        finally{if(path!=null)try{if(File.Exists(path))File.Delete(path);}catch(IOException){}}
     }
     static string FullPython(string selected){
         if(File.Exists(selected) && !File.Exists(Path.Combine(Path.GetDirectoryName(selected),"python312._pth")))return selected;

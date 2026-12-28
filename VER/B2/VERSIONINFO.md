@@ -3648,3 +3648,14 @@ Date: 2026-12-28. Source before: alpha.530 (e2a1e90). Files: runtime_yak.py.
 - The list of free models that an earlier version kept is read again when a detail is missing in it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.532 Yak's voice, tuned on this computer
+
+Date: 2026-12-28. Source before: alpha.531 (c5ce083). Files: Mouth.cs, VoiceOptions.cs, speech_runtime.py, runtime_yak.py, words.json, languages.txt.
+
+- Yak's voice: the engine on this computer stays loaded, and a long answer is spoken sentence by sentence, so the first words are heard much sooner. The voice follows the language of the request.
+- A button "Find the best voice settings": Yak speaks in every way that the engine knows, listens to himself with the speech recognition, and keeps the finest way that is ready in time.
+- OpenRouter as a speaking engine, with the list of its speech models and voices. Free ones stand first and take over from each other. With "Use only free models" no paid voice is used. When none answers, the voice on this computer speaks.
+- A longer request always tells its plan, so that the bubbles for the steps appear with every model.
+
+STATUS: built. The result in the real Yak follows.

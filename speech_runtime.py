@@ -244,7 +244,46 @@ def serve():
                 away=time.monotonic()+60;way=dict(device="cpu",compute="int8");loaded=ear.load(root,language,external,way)
             if request["mode"]=="ready":say(dict(ready=True,load=round(loaded,2),device=way["device"],index=way.get("index",0)));continue
             began=time.monotonic();text=ear.hear(request["audio"],language,way.get("beam",1),request.get("words","") if way.get("words") else "")
+            if request.get("wanted"):say(dict(text=text,errors=round(word_errors(request["wanted"],text),3)));continue
             say(dict(text=text,seconds=round(time.monotonic()-began,3),load=round(loaded,2),device=way["device"]))
         except Exception as exc:say(dict(error=str(exc)[:200] if isinstance(exc,RuntimeError) else type(exc).__name__))
 
-if __name__=="__main__":serve() if "--serve" in sys.argv else main()
+class Mouth:
+    """The engine that speaks. It stays loaded, so that only the first sentence waits for it."""
+    def __init__(self):self.engine=None;self.root=None
+    def open(self,root,external,card):
+        """Once for a process: the card is chosen before anything of CUDA is loaded."""
+        if self.engine is not None:return
+        if card is None:
+            # Asked in a process of its own: the library that counts the cards brings a cuDNN along that the engine cannot live with.
+            import subprocess
+            try:card=int(subprocess.run([sys.executable,"-X","utf8",__file__,"--card"],capture_output=True,text=True,timeout=40,creationflags=0x08000000).stdout.split()[-1])
+            except (OSError,ValueError,IndexError,subprocess.SubprocessError):card=0
+        os.environ["CUDA_VISIBLE_DEVICES"]=str(card);self.card=card
+        folder=root/"integration-reference" if external else root/"engine";home=root if external else folder/".tools"/"voice"
+        os.environ.update(EMBER_VOICE_HOME=str(home),HF_HOME=str(home/"models"),HF_HUB_OFFLINE="1",PYTHONNOUSERSITE="1")
+        sys.path[:0]=[str(folder),str(folder/"scripts")]
+        from ember_video.voice_engine import Engine
+        self.engine=Engine();self.root=root
+        # Moving the model off the card after every sentence costs more than the sentence itself.
+        self.engine.unload_gpu=lambda:None
+    def say(self,request):
+        import soundfile
+        folder=self.root/"jobs"/uuid.uuid4().hex;folder.mkdir(parents=True)
+        spec={"mode":"tts","model":request["model"],"voice":request["voice"],"language":request["language"],"text":request["text"],"quality":request.get("quality","fast")}
+        (folder/"spec.json").write_text(json.dumps(spec,ensure_ascii=False),encoding="utf-8")
+        began=time.monotonic();self.engine.run(spec,folder);output=folder/"output.wav"
+        if not output.is_file():raise RuntimeError("speech_output_missing")
+        return dict(audio=str(output),seconds=round(time.monotonic()-began,2),length=round(soundfile.info(str(output)).duration,2),card=self.card)
+
+def speak():
+    """Like serve, for speaking. Everything that the engine prints goes to the error stream, so that each answer stays one line."""
+    out=sys.stdout;sys.stdout=sys.stderr;mouth=Mouth()
+    for line in sys.stdin:
+        try:
+            request=json.loads(line);root=Path(request["root"]).resolve()
+            mouth.open(root,bool(request.get("external_models")),request.get("card"));answer=mouth.say(request)
+        except Exception as exc:answer=dict(error=str(exc)[:200] if isinstance(exc,RuntimeError) else type(exc).__name__)
+        print(json.dumps(answer,ensure_ascii=False),file=out,flush=True)
+
+if __name__=="__main__":print(quiet_card()) if "--card" in sys.argv else speak() if "--speak" in sys.argv else serve() if "--serve" in sys.argv else main()

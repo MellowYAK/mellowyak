@@ -235,7 +235,7 @@ def plan_show(done=False):
     except Exception:check_cancellation()
 
 PLAN_FIELDS=dict(
-    plan=dict(type="array",items=dict(type="string"),description="Only with your first action: the 2 to 6 steps of the whole request, in order, each in 2 to 6 plain words in the language of the request. The person sees them."),
+    plan=dict(type="array",items=dict(type="string"),description="With your first action the 2 to 6 steps of the whole request, in order, each in 2 to 6 plain words in the language of the request. The person sees them. Later an empty list."),
     plan_step=dict(type="integer",description="The number of the planned step that this action belongs to, from 1."))
 PLAN_TOOLS={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_close","yak.control_action","yak.surface_input","yak.surface_observe","yak.app_find","yak.list_windows"}
 
@@ -519,7 +519,7 @@ def native_planning_tools(contracts,req=None):
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
         # A longer request is told to the person as a plan. The fields are the same in every step, so that the model reads them only once.
         if plan_state.get("asked") and name in PLAN_TOOLS:
-            told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(PLAN_FIELDS);mapping[wire]["advertised"]=told
+            told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(PLAN_FIELDS);told["required"]=[*told.get("required",[]),*PLAN_FIELDS];mapping[wire]["advertised"]=told
     return mapping
 
 class ActionContractError(ValueError):

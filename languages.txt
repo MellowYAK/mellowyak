@@ -298,6 +298,18 @@ he.may.self_wear|להחליף בגדים?|להחליף בגדים?
 he.doing.self_look|בודק מה יש לי|בודק מה יש לי
 he.did.self_look|בדקתי מה יש לי|בדקתי מה יש לי
 he.may.self_look|לבדוק מה יש לי?|לבדוק מה יש לי?
+he.voice.tune|מצא את הקול הטוב ביותר|מצא את הקול הטוב ביותר
+he.voice.tune_help|יאק מדבר בכל הדרכים שהמנוע במחשב הזה יודע, מקשיב לעצמו, ובוחר את האיכות הכי גבוהה שעדיין מוכנה בזמן. שום דבר לא נשלח ושום דבר לא עולה כסף.|יאק מדבר בכל הדרכים שהמנוע במחשב הזה יודע, מקשיב לעצמו, ובוחר את האיכות הכי גבוהה שעדיין מוכנה בזמן. שום דבר לא נשלח ושום דבר לא עולה כסף.
+he.voice.loading|טוען את הקול…|טוען את הקול…
+he.voice.testing|בודק דרך {0} מתוך {1}…|בודק דרך {0} מתוך {1}…
+he.voice.tuned|נבחר: {0}, {1}. {2}% מהמילים ברורות. שנייה של דיבור מוכנה תוך {3} שנ׳.|נבחר: {0}, {1}. {2}% מהמילים ברורות. שנייה של דיבור מוכנה תוך {3} שנ׳.
+he.voice.way_quality|איכות מלאה|איכות מלאה
+he.voice.way_fast|מהיר|מהיר
+he.voice.way_super_fast|מהיר מאוד|מהיר מאוד
+he.voice.way_ultra_fast|הכי מהיר|הכי מהיר
+he.voice.paid|בתשלום|בתשלום
+he.voice.router_count|{0} מודלי דיבור, מהם {1} בחינם.|{0} מודלי דיבור, מהם {1} בחינם.
+he.voice.router_help|הטקסט של התשובה נשלח ל-OpenRouter עם המפתח שלך. אם מודל חינמי לא עונה, הבא בתור מחליף אותו, ואם אף אחד לא עונה מדבר הקול שבמחשב הזה.|הטקסט של התשובה נשלח ל-OpenRouter עם המפתח שלך. אם מודל חינמי לא עונה, הבא בתור מחליף אותו, ואם אף אחד לא עונה מדבר הקול שבמחשב הזה.
 he.hearing.keep|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 ג׳יגה בכרטיס המסך כל עוד יאק פתוח)|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 ג׳יגה בכרטיס המסך כל עוד יאק פתוח)
 he.hearing.button|לכוון את השמיעה בשבילי|לכוון את השמיעה בשבילי
 he.hearing.help|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.
@@ -960,6 +972,18 @@ speech.install.runtime_missing|Speech runtime or Hebrew model missing.|Отсу�
 speech.install.done|Speech installation provisioned. Models are local; inference has not been tested.|Установка речи завершена. Модели локальные; обработка речи не проверена.
 speech.install.full_python|Choose a trusted full Python 3.12 interpreter for speech installation.|Выберите доверенный интерпретатор полной версии Python 3.12 для установки речи.
 speech.input_title|How Yak hears you|Как Yak вас слышит
+voice.tune|Find the best voice settings|Найти лучшие настройки голоса
+voice.tune_help|Yak speaks in every way that the engine on this computer knows, listens to himself, and keeps the finest one that is still ready in time. Nothing is sent and nothing costs money.|Yak говорит всеми способами, которые умеет движок на этом компьютере, слушает себя и выбирает лучшее качество, которое успевает вовремя. Ничего не отправляется и ничего не стоит.
+voice.loading|Loading the voice…|Загрузка голоса…
+voice.testing|Testing way {0} of {1}…|Проверка способа {0} из {1}…
+voice.tuned|Chosen: {0}, {1}. {2}% of the words are clear. One second of speech is ready in {3} s.|Выбрано: {0}, {1}. Понятно {2}% слов. Секунда речи готова за {3} с.
+voice.way_quality|full quality|полное качество
+voice.way_fast|quick|быстро
+voice.way_super_fast|very quick|очень быстро
+voice.way_ultra_fast|quickest|быстрее всего
+voice.paid|paid|платно
+voice.router_count|{0} speech models, {1} of them free.|Моделей речи: {0}, бесплатных: {1}.
+voice.router_help|The text of the answer is sent to OpenRouter with your key. When a free model does not answer, the next free one takes over; when none does, the voice on this computer speaks.|Текст ответа отправляется в OpenRouter с вашим ключом. Если бесплатная модель не отвечает, её заменяет следующая; если ни одна не отвечает, говорит голос этого компьютера.
 speech.output_title|How Yak speaks|Как Yak говорит
 speech.microphone|Microphone|Микрофон
 speech.gain|How loud the microphone hears you|Чувствительность микрофона

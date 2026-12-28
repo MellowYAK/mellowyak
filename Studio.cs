@@ -24,7 +24,7 @@ sealed partial class Yak {
     Prompt currentPrompt;
     void Silence(){
         if(speakingNow){mood=Mood.Rest;elapsed.Restart();stop.IsEnabled=false;}
-        speakingNow=false; currentPrompt=null; syllableAt=-1000; Draw();
+        speakingNow=false; mouthRun++; currentPrompt=null; syllableAt=-1000; Draw();
         if(speaker!=null) try { speaker.SpeakAsyncCancelAll(); } catch(Exception) {}
         if(localSpeechPlayer!=null)try{localSpeechPlayer.Stop();localSpeechPlayer.Dispose();localSpeechPlayer=null;}catch(Exception){}
     }
