@@ -763,6 +763,7 @@ def silent_too_long(req):
     until=(req or {}).get("_silence_until")
     return until is not None and time.monotonic()>until
 
+read_ahead_over=None # Only during a reading ahead: tells whether something else has arrived meanwhile.
 @measured("request")
 def cancellable_model_open(request,timeout,before_open=None,req=None):
     # Keep the response owned by the caller. A watcher interrupts blocked reads.
@@ -793,6 +794,7 @@ def cancellable_model_open(request,timeout,before_open=None,req=None):
                     ok,value=result.get(timeout=.05)
                     break
                 except queue.Empty:
+                    if read_ahead_over is not None and read_ahead_over():raise ReadAheadLeft()
                     if silent_too_long(req):raise ModelSilent("No answer from the provider")
         except BaseException:
             with lock:
@@ -6262,6 +6264,9 @@ def request_last(packet):
 
 class ReadAhead(BaseException):
     """The model has read what stands before the request. Nothing was decided, and nothing is answered."""
+
+class ReadAheadLeft(ReadAhead):
+    """The request itself has arrived. It starts now; the engine ends its reading on its own, and keeps what it read."""
 
 def website_named(goal,title):
     """The last website that the request names with the word for a site, when the title of the open page does not carry the name."""

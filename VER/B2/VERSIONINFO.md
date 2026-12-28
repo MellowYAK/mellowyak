@@ -3840,3 +3840,17 @@ Date: 2026-12-28. Source before: alpha.547 (ebf960d). Files: runtime_yak.py, wor
 - "Open the calculator and calculate 12+30" is one action of Yak himself, in any program that is opened by name: he opens it, types the whole calculation at once and answers with the result that he read in the window. No model is asked. If the window does not show the right result, he does not claim one.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.548, 2026-12-28
+
+- PASS on 548, "Open the calculator and calculate how much 12+30 is", without a model: "12+30 = 42", read in the window. 27.0 seconds by the test script; on 547 the same request took 148.8 seconds.
+- PASS on 548, the same with 15*4: "60". The answer stood there 11 seconds after sending: 5.4 seconds of waiting for the reading ahead of the model, 5.7 seconds of work. The test script counts until the answer has been spoken, so its number is higher.
+- Not tested: the new plain sentence after Stop.
+
+### Alpha.549 A request does not wait for the reading ahead
+
+Date: 2026-12-28. Source before: alpha.548 (55dd5c4). Files: runtime_yak.py, worker.py.
+
+- While somebody turns to Yak, the model on this computer already reads the screen. A request that arrived during that reading had to wait until it ended, 5.4 seconds in one test. Now the request starts at once. Actions that need no model gain the whole time; the engine still keeps what it has read for a request that needs the model.
+
+STATUS: built. The result in the real Yak follows.

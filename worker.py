@@ -7386,14 +7386,15 @@ def read_ahead(look):
     req.update(goal="",feelingAnswer="",externalWindow=look.get("window"),externalPid=look.get("pid"),externalStamp=look.get("stamp") or 0,conversation=look.get("conversation") or "",_core=True,_read_ahead=True)
     global _muted
     try:
-        _muted=True;rt.strings=req["strings"];rt.trace_context=None;rt.task_id=__import__("uuid").uuid4().hex
+        _muted=True;rt.read_ahead_over=input_waiting;rt.strings=req["strings"];rt.trace_context=None;rt.task_id=__import__("uuid").uuid4().hex
         rt.scope=json.dumps([0,False,req["model"],"chat",""])+(":"+req["conversation"] if req["conversation"] else "")
         tool_turn(req,None)
+    except rt.ReadAheadLeft:rt.diagnostic("read_ahead_left")
     except rt.ReadAhead:_ahead=view
     except InterruptedError:raise
     except Exception as exc:rt.diagnostic("read_ahead_failed",type=type(exc).__name__)
     finally:
-        _muted=False;rt.strings,rt.scope,rt.task_id,rt.trace_context=before
+        _muted=False;rt.read_ahead_over=None;rt.strings,rt.scope,rt.task_id,rt.trace_context=before
         rt.diagnostic("read_ahead_ended",ready=_ahead==view,duration_ms=round((time.monotonic()-began)*1000))
 
 def input_waiting():
