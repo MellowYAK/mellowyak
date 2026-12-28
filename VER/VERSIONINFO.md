@@ -5034,3 +5034,16 @@ Date: 2026-12-28. Source before: alpha.558 (9ebe54d). Files: worker.py.
 - With nothing left to learn no model is asked.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.559, 2026-12-28
+
+- PARTLY on 559, "learn from your mistakes" in Hebrew: three rules in 28.5 seconds, three of eight reviews marked. The log shows that this was still the old way, so the new one was not tested. The rule about the login page left out the address itself. Repaired in 560.
+
+### Alpha.560 Reviews are reached before the desktop way
+
+Date: 2026-12-28. Source before: alpha.559 (55dfaa4). Files: worker.py.
+
+- The own question for the reviews of 559 was never reached: the usual way of the desktop branched off before it. It now stands before that branch.
+- A review that the model passes over is asked for again, up to three rounds. A web address that the person wrote in the review always stands in the rule.
+
+STATUS: built. The result in the real Yak follows.
