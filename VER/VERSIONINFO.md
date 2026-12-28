@@ -4835,3 +4835,22 @@ Date: 2026-12-28. Source before: alpha.544 (8e3765f). Files: runtime_yak.py, wor
 - The independent look at a result is no longer thrown away because the model named its source in other words. That cost 40 seconds and could end a fulfilled request as a failure.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results, alpha.543 to alpha.545
+
+All with the local model agw-35b.i1-q5_k_m, in the built Yak. The request was "Open the calculator and write 7+8" in Hebrew unless another one is named.
+
+- FAIL on 543: "fill empty" was not sent any more, but the model did not see the digits among the controls that were listed and pressed Clear and Reciprocal. The display stayed at 0. Yak said that it did not succeed. 207 seconds.
+- FAIL on 544: the calculator showed "7 + 8 = 15", read back from the program, but Yak answered that he could not make sure. 201 seconds. Cause: the independent look was right and was thrown away three times, because the model named its source "steps_done" and not "steps".
+- PASS on 545, without a model: "Expression is 7 +", "Display is 8" read back from a new calculator window, 6 seconds from the look for the program to the answer, 19 seconds with the start of the request. "=" is not pressed, because it was not asked for.
+- PASS on 545, through the model: "Open the calculator and calculate how much 12+30 is": answer 42, the independent look was accepted. It took about 170 seconds: every button was pressed in a decision of its own. 546 is to shorten that.
+- Not tested: the last look before a failure is told (543), the second correction with another way (543), no wrong call came up again.
+- Repaired in the test tool: talk.py said "free" while Yak worked with a hidden chat.
+
+### Alpha.546 The rest of the buttons together
+
+Date: 2026-12-28. Source before: alpha.545 (d49f36a). Files: runtime_yak.py.
+
+- A model that presses the buttons of a window one by one by name is told after the first press to press all the others in one call. Before, only presses by their place in the picture were told so.
+
+STATUS: built. The result in the real Yak follows.

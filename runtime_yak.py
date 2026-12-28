@@ -21257,6 +21257,11 @@ def with_click_trace(watch,req,result):
         # Pressed by its name. When it is the last thing that the request names, the same separate look can finish the task at once.
         record=(req.get("_uia_control_refs") or {}).get(args.get("ref"));box=record and record[3].get("bounds_screen");left=words_left(record[3].get("label"),req) if record else None
         frames=[(f.get("captured_at",0),key) for key,f in (req.get("_surface_observations") or {}).items() if record and f.get("binding")==record[2]]
+        if args["operation"]=="invoke" and record and record[3].get("role")=="Button":
+            # Already the first single press says that the others can go together: on a slow computer each decision takes a quarter of a minute.
+            if args.get("refs"):req.pop("_button_row",None)
+            elif sum(r.get("role")=="Button" and not r.get("window_close") for r in record[4])>9:
+                row=req.setdefault("_button_row",[]);row.append(str(record[3].get("label") or "")[:60]);press_the_rest(req,row);diagnostic("button_row",count=len(row))
         if box and frames and left is not None and left<=1:req["_clicked_spot"]=dict(frame=max(frames)[1],point=[(box[0]+box[2])//2,(box[1]+box[3])//2],named=True)
         return result
     if name!="yak.surface_input" or args.get("operation") not in ("click","press","primary","double","double_primary"):return result
@@ -21299,9 +21304,12 @@ def note_button_row(handle,point,req):
         row=req.setdefault("_button_row",[]);row.append(name)
         diagnostic("button_row",count=len(row))
         if len(row)>1:
-            req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke and refs holding the names written on them, in order. What was pressed already must not be pressed again. If a wrong button is among them, correct that first.")
+            press_the_rest(req,row)
         return name
     except Exception as exc:check_cancellation();diagnostic("button_row_failed",type=type(exc).__name__);return ""
+
+def press_the_rest(req,row):
+    req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke and refs holding the names written on them, in order. What was pressed already must not be pressed again. If a wrong button is among them, correct that first.")
 
 def with_new_window(watch,req,result):
     """A window that opened because of this action is named in its result, with a reference to it. Otherwise the next steps look for it."""
