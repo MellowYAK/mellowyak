@@ -3560,9 +3560,12 @@ def page_reached(req,observations):
     """An address that was the last step of the plan is open now. Whether that was all the person wanted is looked at before anything on the page is pressed: a small model had opened the right page and then left it again with a needless click."""
     try:
         steps=req.get("_steps_done") or [];made=[o for o in observations if o["tool"]=="yak.app_open_url"]
-        if not steps or steps[-1].get("action")!="app_open_url" or not made or made[-1]["failed"] or made[-1]["id"]==req.get("_page_looked_at"):return None
+        if not made or made[-1]["failed"] or made[-1]["id"]==req.get("_page_looked_at"):return None
         opened=json.loads(made[-1]["result"])
-        if opened.get("address_shows_site") is not True or rt.plan_state.get("at",1)<len(rt.plan_state.get("steps") or [1]):return None
+        why=("other_step" if not steps or steps[-1].get("action")!="app_open_url" else "other_address" if opened.get("address_shows_site") is not True else
+             "more_to_do" if rt.plan_state.get("at",1)<len(rt.plan_state.get("steps") or [1]) else "")
+        rt.diagnostic("page_reached",reason=why or "look",pending=bool(req.get("_verify_next")),last=bool(req.get("_desktop_last_action")))
+        if why:return None
         req["_page_looked_at"]=made[-1]["id"];binding=(req.get("_observed_windows") or {}).get(str(opened.get("observation_target") or "").removeprefix("window:"),{}).get("binding")
         end=time.monotonic()+4
         import re,win32gui
@@ -3580,8 +3583,9 @@ def page_reached(req,observations):
 def finished_ahead(req,observations,goal,failed,closure_checks):
     """The model gave the final sentence together with its last action. An independent look decides whether it is true. If it is not, the task simply goes on."""
     words=(req.get("_ahead") or {}).pop("words",None);last=req.get("_desktop_last_action");clicked=req.pop("_click_answer",None)
+    page=page_reached(req,observations) if not failed and not closure_checks and not words and not clicked else None
+    if page:words=page;req.pop("_verify_next",None) # The look below is the check that was still open.
     if failed or closure_checks or not last or req.get("_verify_next") or req.get("_typed_document"):return None
-    if not words and not clicked:words=page_reached(req,observations)
     if clicked:
         # The separate look at the click saw the whole window afterwards and found nothing missing.
         row=next((x for x in reversed(observations) if x["tool"]=="yak.surface_observe" and not x["failed"] and x.get("binding",{}).get("current",True) and str(x["id"]).isdigit() and int(x["id"])>int(last)),None)
@@ -7356,6 +7360,10 @@ def press_observed(req,plan,refs,check_window,revision):
 
 
 @rt.measured("dispatch_request")
+def ended_words(exc):
+    """What the conversation keeps of a request that did not come to an end. The person's own Stop is no error."""
+    return rt.tr("stop.done") if isinstance(exc,InterruptedError) and str(exc)=="Cancellation requested" else type(exc).__name__
+
 def dispatch_request(req):
     if isinstance(req,dict):req["_surface_review"]=(emit,read)
     task_started=time.monotonic()
@@ -7401,7 +7409,7 @@ def dispatch_request(req):
         if rt.brain_mode() and isinstance(exc,(rt.urllib.error.URLError,ConnectionError)):
             emit("providerError",rt.tr("outside_brain.unreachable"))
             return
-        rt.trace("terminal",{"kind":"error","text":type(exc).__name__},True)
+        rt.trace("terminal",{"kind":"error","text":ended_words(exc)},True)
         raise
     finally:
         req.pop("_historical_surface_observations",None)
@@ -7509,7 +7517,7 @@ def core_loop():
             rt.diagnostic("error",where="core",type=type(exc).__name__)
             # Preserve an already-emitted terminal outcome; a late cancellation
             # still retires the core but must not replace the known result.
-            if not terminal_buffer:emit("error",rt.tr("stop.done") if isinstance(exc,InterruptedError) and str(exc)=="Cancellation requested" else type(exc).__name__)
+            if not terminal_buffer:emit("error",ended_words(exc))
         finally:
             try:rt.finish_input_lifetime()
             except OSError:

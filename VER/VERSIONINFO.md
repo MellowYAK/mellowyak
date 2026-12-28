@@ -5089,3 +5089,17 @@ Date: 2026-12-28. Source before: alpha.562 (5a0162a). Files: worker.py, language
 - After Stop the history of the conversation keeps the plain sentence as well, not the name of an error.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.563, 2026-12-28
+
+- FAIL on 563, "go to the login page of Walla" in Hebrew: the right page was open 21 seconds after the request, but the new look did not run and Yak went on. Stopped by hand after 46 seconds; nothing was pressed on the page. Repaired in 564.
+- FAIL on 563: the conversation still kept "InterruptedError" after Stop. Repaired in 564.
+
+### Alpha.564 The look at an opened page really runs
+
+Date: 2026-12-28. Source before: alpha.563 (2662e22). Files: worker.py.
+
+- The look at an opened page of 563 never ran, because the opening still counted as not verified. The look is that verification, so it now runs in that state too. The log says why it does not run when it does not.
+- After Stop the conversation keeps the plain sentence also when the request ended on its other way out.
+
+STATUS: built. The result in the real Yak follows.
