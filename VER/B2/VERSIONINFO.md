@@ -4127,3 +4127,12 @@ Date: 2026-12-28. Source before: alpha.568 (7b7853d). Files: runtime_yak.py, wor
 - An answer that a model wrapped in an object while translating it is shown as a plain sentence.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.570 Understands a name said in another language
+
+Date: 2026-12-28. Source before: alpha.569 (b428c6c). Files: runtime_yak.py, worker.py, words.json.
+
+- The name of a button said in another language than the sentence is understood. Speech recognition writes a Hebrew name inside a Russian sentence in Russian letters; Yak compares the sound with the names of what can be pressed in the front window, in any program and between Hebrew, Russian and English.
+- "Close this window" cannot reach a window behind the others that the request does not name. Yak looks at the window in front first, or asks.
+
+STATUS: built. The result in the real Yak follows.

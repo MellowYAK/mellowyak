@@ -1276,6 +1276,49 @@ def message_gone(message,seconds=1.0):
         if time.monotonic()>=end:return False
         time.sleep(.1)
 
+def script_of(text):
+    """The writing system of the letters, such as LATIN or HEBREW; empty when there are several or none."""
+    import unicodedata
+    found={unicodedata.name(c,"").split(" ")[0] for c in str(text) if c.isalpha()}
+    return found.pop() if len(found)==1 else ""
+
+def names_heard(goal,names):
+    """Names on the screen that the request seems to say in the letters of another language. Speech recognition writes everything in the language of the sentence, so a Hebrew button inside a Russian sentence arrives in Russian letters."""
+    import re,difflib
+    words=re.findall(r"[^\W\d_]+",str(goal or "")[:600]);said={}
+    joined=lambda parts:re.sub(r"(.)\1+",r"\1","".join(sound_of(p) for p in parts))
+    for size in range(1,5):
+        for i in range(len(words)-size+1):
+            part=words[i:i+size];sound=joined(part)
+            if len(sound)>2 and script_of("".join(part)):said.setdefault(sound,part)
+    out=[]
+    for name in dict.fromkeys(names):
+        parts=re.findall(r"[^\W\d_]+",name);script=script_of("".join(parts))
+        if not script or len(parts)>4:continue
+        want=joined(parts)
+        if len(want)<3:continue
+        best=max(((difflib.SequenceMatcher(None,want,s,False).ratio(),-abs(len(p)-len(parts)),p) for s,p in said.items() if script_of("".join(p))!=script),default=None)
+        if best and (best[0]==1 or len(want)>4 and best[0]>=.86):out.append((best[0],dict(heard=" ".join(best[2]),name=name)))
+    return [r for _,r in sorted(out,key=lambda r:-r[0])[:3]]
+
+def heard_on_screen(req,handle,seconds=.8):
+    """What can be pressed in this window and was said in another language. One question to the program, given up after a moment."""
+    import threading
+    found=[];began=time.monotonic()
+    def read():
+        import comtypes
+        comtypes.CoInitialize()
+        try:
+            from pywinauto.uia_defines import IUIA
+            rows,_=shown_controls(IUIA().iuia.ElementFromHandle(handle),USABLE_KINDS,handle,cap=1500)
+            found.extend(n for n in (" ".join(r["name"].split()) for r in rows) if n and len(n)<=60 and not private_text(n))
+        except Exception as exc:diagnostic("heard_on_screen_failed",type=type(exc).__name__)
+        finally:comtypes.CoUninitialize()
+    reader=threading.Thread(target=read,daemon=True);reader.start();reader.join(seconds)
+    out=names_heard(req.get("goal"),list(found))
+    diagnostic("heard_on_screen",count=len(out),names=len(found),duration_ms=int((time.monotonic()-began)*1000))
+    return out
+
 def tab_named(goal,title):
     """Whether words of the request name this tab, by their letters or by their sound: the name of a site is often said in another script."""
     import re,difflib
@@ -1294,6 +1337,22 @@ def unnamed_tab_guard(req,row,item,rows):
     if tab_named(req.get("goal"),row["label"]):return
     req["_unnamed_tab_told"]=True;req["_tab_in_front"]=next((str(r["label"])[:100] for r in rows if r["role"]=="TabItem" and r.get("value") is True),"")
     diagnostic("unnamed_tab_guard");raise NativeActionRejected("tab_not_asked")
+
+def unnamed_window_guard(req,binding,title):
+    """"Close this" means what the person sees in front. A window behind it, open before the request and not named in it, is not closed at the first call."""
+    import re,psutil
+    if req.get("_unnamed_window_told") or not req.get("_task_began"):return
+    try:
+        rows=everything_open(req);pid=binding[1][0];process=psutil.Process(pid)
+        if process.create_time()>=req["_task_began"]:return
+        row=next((r for r in rows if r["handle"]==binding[0]),None);front=next((r for r in rows if not r.get("minimized")),None)
+        if not row or not front or front["handle"]==binding[0]:return
+        goal=req.get("goal")
+        if tab_named(goal,title+" "+Path(process.name()).stem) or named_open_window(req)==binding[0] or row.get("person_may_mean_this_by"):return
+        if re.search(spoken("many_windows"),str(goal or ""),re.I):return
+    except psutil.Error:return
+    req["_unnamed_window_told"]=True;req["_window_in_front"]=front["title"][:100]
+    diagnostic("unnamed_window_guard");raise NativeActionRejected("window_not_asked")
 
 def largest_on_page(handle,seconds=1.2):
     """What takes the most room in the visible part of an open website: how a person sees at once what the main thing on it is."""
@@ -6588,6 +6647,8 @@ def goal_context(req):
         if not current["minimized"] and is_browser(current["program"]):
             largest=largest_on_page(current["window_handle"])
             if largest:current["largest_on_this_page"]=dict(links=largest,note="By the room they take on the screen. The main story, headline or offer of a page is the largest one, not the first in the list and not a line of short news at the top. An advertisement can be large too: judge by its words.")
+        heard=[] if current["minimized"] else heard_on_screen(req,current["window_handle"])
+        if heard:current["said_in_another_language"]=dict(names=heard,note="The person speaks more than one language. These words of the request sound like the name of something that can be pressed in this window. When that fits the request, it is what they mean: use control_action with this exact name.")
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
         glide_to_named_control(req,None if current["minimized"] else current["window_handle"])
@@ -14160,6 +14221,7 @@ def system_action(key,a,req=None):
             # A second request can take back the question that the first one brought up. Look first.
             raise NativeActionRejected("close_already_sent")
         unasked_window_guard(req,binding[1][0],a["title"],h)
+        unnamed_window_guard(req,binding,a["title"])
         (req or {}).setdefault("_closed_window_bindings",{})[h]=binding
         (req or {}).setdefault("_closed_titles",{})[h]=(binding[1][0],a["title"])
         record=((req or {}).get("_exit_windows") or {}).get(h)
