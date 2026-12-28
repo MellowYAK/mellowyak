@@ -4953,3 +4953,16 @@ Date: 2026-12-28. Source before: alpha.552 (3e060f6). Files: runtime_yak.py, wor
 - What is typed after opening a program goes only into a new window.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.553, 2026-12-28
+
+- PASS on 553, "In the open Clock window go to Stopwatch, press Start and then press Pause": 7.1 seconds, no model, 4.7 of them for the three steps (61 seconds on 551, 47 on 552). Read afterwards in the window: 28 seconds 76 centiseconds, standing still, button Start.
+- FAIL on 553, "in the Clock window, go to Timer and tell me what is written there": Timer was opened without a model in 1.3 seconds and the model read it rightly, but Yak ended with "Tool failed", TypeError. Repaired in 554.
+
+### Alpha.554 The look without a number
+
+Date: 2026-12-28. Source before: alpha.553 (77ac770). Files: worker.py.
+
+- Repaired: after exactly one step, a right answer about what the window shows could end with "Tool failed" (TypeError). The look that Yak takes himself has no number, and one check read that number. The mistake was in the program before 553, the new short way made it frequent.
+
+STATUS: built. The result in the real Yak follows.

@@ -2536,7 +2536,7 @@ def arrived_by_one_press(req,row,choice,observations):
     """One press on a link, a new address read back from the browser, and an answer about a fresh look at that page: Windows and the picture agree already."""
     import re
     steps=[s for s in req.get("_steps_done") or [] if s.get("action") in ("control_action","surface_input","app_open_url","desktop_click","window_close","file_create")]
-    if len(steps)!=1 or steps[0].get("action")!="control_action" or steps[0].get("operation") not in (None,"invoke") or row.get("failed") or int(row["id"])<=(req.get("_desktop_last_action") or 0):return None
+    if len(steps)!=1 or steps[0].get("action")!="control_action" or steps[0].get("operation") not in (None,"invoke") or row.get("failed") or row.get("id") is not None and int(row["id"])<=(req.get("_desktop_last_action") or 0):return None
     address=rt.one_press_led_to(req);seen=str(row.get("result") or "").casefold()
     if not address or address.split("://")[-1].split("?")[0].casefold().rstrip("/") not in seen:return None
     seen+=" ".join(str(o["result"]).casefold() for o in observations if not o["failed"] and o["tool"] in READING_TOOLS and str(o["id"]) in {str(e) for e in choice["evidence"]} and str(o["id"]).isdigit() and int(o["id"])>(req.get("_desktop_last_action") or 0))
