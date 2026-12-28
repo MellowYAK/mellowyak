@@ -33,11 +33,13 @@ sealed partial class Yak : Window {
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         if(language<0 || language>1) language=0;
         using(var reader=new StreamReader(typeof(Yak).Assembly.GetManifestResourceStream("languages.txt"))) {
-            string line;
+            string line;var all=new System.Collections.Generic.Dictionary<string,string[]>();
             while((line=reader.ReadLine())!=null) {
                 if(line.StartsWith("#") || line.Length==0) continue;
-                var parts=line.Split('|'); labels.Add(parts[0],parts[language+1]);
+                var parts=line.Split('|'); labels.Add(parts[0],parts[language+1]);all[parts[0]]=parts;
             }
+            // What Yak says while he works follows the language of the request, so these texts are kept in every language.
+            foreach(var own in all.Keys.Where(k=>k.StartsWith("he.")).ToArray()){string[] both;if(!all.TryGetValue(own.Substring(3),out both))continue;labels["en."+both[0]]=both[1];labels["ru."+both[0]]=both[2];}
         }
     }
     readonly ComboBox locale=new ComboBox { ItemsSource=new[]{L("locale.en"),L("locale.ru")},SelectedIndex=language };
@@ -499,6 +501,8 @@ sealed partial class Yak : Window {
             if(i==1){
                 var guide=new StackPanel();guide.Children.Add(Note("group.guide_help"));var open=Add(guide,L("brain.guide"),ShowClickLab);open.HorizontalAlignment=HorizontalAlignment.Left;open.Padding=new Thickness(14,8,14,8);
                 panel.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=guide});
+                var freeCard=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,0,0,9),Child=freeBody};
+                freeCard.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=freeBody});panel.Children.Add(freeCard);
                 BuildConfigs(panel);var byHand=new StackPanel();BuildBrainPages(byHand,providerGroup,localGroup);
                 byHandPart=new Expander {Header=new TextBlock {Text=L("brain.by_hand"),FontSize=15,Margin=new Thickness(6)},Content=byHand,Margin=new Thickness(0,4,0,0)};panel.Children.Add(byHandPart);content.Children.Add(panel);}
             else {
@@ -1063,7 +1067,7 @@ sealed partial class Yak : Window {
         if(!ConfirmCloud(mode)) return;
         if(!BeginStep())return;
         StopWake();
-        string submittedGoal=input.Text;
+        string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);TrailEnd();}
         sceneChat=chatRunning=mode=="chat";fullAsked=acted=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;
@@ -1150,6 +1154,7 @@ sealed partial class Yak : Window {
                         riskReview.Visibility=ev.riskEligible?Visibility.Visible:Visibility.Collapsed;
                         revokeReview.Visibility=ev.riskAccepted?Visibility.Visible:Visibility.Collapsed;
                         TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
+                    case "taskPlan":TrailTold(ev.text,ev.token);break;
                     case "toolStep":
                         StepTimeout(110);State(Mood.Work,ev.text);
                         if(mode=="chat" && !String.IsNullOrEmpty(ev.token))ShowProgress(ev.text,ev.token);

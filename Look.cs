@@ -206,7 +206,7 @@ sealed partial class Yak {
         steps.Clear();waitingNow=true;loadingNow=allSteps=false;taskStart=lastChange=DateTime.UtcNow;
         var stack=HolderOf(pendingText);if(stack==null)return;
         pendingText.Visibility=Visibility.Collapsed;
-        live=new StackPanel();liveTitle=Words(L("live.preparing"),22,InkMain,true);Say(liveTitle);liveWhere=Words("",16,InkSoft);liveWhere.Visibility=Visibility.Collapsed;
+        live=new StackPanel();liveTitle=Words(T("live.preparing"),22,InkMain,true);Say(liveTitle);liveWhere=Words("",16,InkSoft);liveWhere.Visibility=Visibility.Collapsed;
         var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};words.Children.Add(liveTitle);words.Children.Add(liveWhere);
         var head=new DockPanel {Margin=new Thickness(0,0,0,12)};var yak=Portrait(settingsYaks[5],112,Mood.Ask,false);yak.Margin=new Thickness(-10,0,12,0);DockPanel.SetDock(yak,Dock.Left);head.Children.Add(yak);head.Children.Add(words);
         liveBar=new ProgressBar {IsIndeterminate=quiet.IsChecked!=true,Height=4,BorderThickness=new Thickness(0),Background=Ink(TealPale),Foreground=Ink(Teal),Margin=new Thickness(0,0,0,12)};
@@ -215,7 +215,7 @@ sealed partial class Yak {
         live.Children.Add(head);live.Children.Add(liveBar);live.Children.Add(liveCard);live.Children.Add(liveSub);stack.Children.Insert(0,live);
         liveClock.Tick-=LiveTick;liveClock.Tick+=LiveTick;liveClock.Start();LiveTick(null,null);feed.ScrollToEnd();
     }
-    static string Seconds(double s){return s<60?String.Format(L("live.seconds"),Math.Max(0,(int)Math.Round(s))):String.Format(L("live.minutes"),(int)s/60,(int)s%60);}
+    static string Seconds(double s){return s<60?String.Format(T("live.seconds"),Math.Max(0,(int)Math.Round(s))):String.Format(T("live.minutes"),(int)s/60,(int)s%60);}
     void LiveTick(object sender,EventArgs e){
         if(live==null){liveClock.Stop();return;}
         double quietFor=(DateTime.UtcNow-lastChange).TotalSeconds;
@@ -229,7 +229,7 @@ sealed partial class Yak {
     void ShowLoading(string note,bool begins){
         loadingNow=begins;lastChange=DateTime.UtcNow;
         if(live==null){status.Text=begins?note:"";return;}
-        LiveWords(L(begins?"load.title":steps.Count>0?"live.waiting":"live.preparing"),"");liveBar.Visibility=begins || steps.Count==0?Visibility.Visible:Visibility.Collapsed;
+        LiveWords(T(begins?"load.title":steps.Count>0?"live.waiting":"live.preparing"),"");liveBar.Visibility=begins || steps.Count==0?Visibility.Visible:Visibility.Collapsed;
         var old=live.Children.OfType<Border>().FirstOrDefault(x=>x!=liveCard);if(old!=null)live.Children.Remove(old);
         if(begins)live.Children.Add(Notice("",note,InkMain,"Page"));
         LiveTick(null,null);feed.ScrollToEnd();
@@ -238,7 +238,7 @@ sealed partial class Yak {
     void ShowProgress(string now,string kind){
         if(pendingText==null || live==null)return;
         var last=steps.Count==0?null:steps[steps.Count-1];waitingNow=kind=="wait" || kind=="done" || kind=="failed";
-        if(kind=="wait"){LiveWords(L(steps.Count==0?"live.preparing":"live.waiting"),"");DrawSteps();LiveTick(null,null);return;}
+        if(kind=="wait"){LiveWords(T(steps.Count==0?"live.preparing":"live.waiting"),"");DrawSteps();LiveTick(null,null);return;}
         var lines=now.Split(new[]{'\n'},2);string what=lines[0],where=lines.Length>1?lines[1]:"";lastChange=DateTime.UtcNow;
         if(kind=="done" || kind=="failed"){
             if(last==null || last.state!=0)return;
@@ -270,7 +270,7 @@ sealed partial class Yak {
         UIElement mark=step.state==0?(UIElement)new Border {Width=10,Height=10,CornerRadius=new CornerRadius(5),Background=Ink(now?Teal:Edge),Margin=new Thickness(3,0,0,0),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center}:
             new TextBlock {Text=L(step.state==2?"glyph.failed":"glyph.check"),FontFamily=new FontFamily(step.state==2?"Segoe UI":"Segoe MDL2 Assets"),FontSize=step.state==2?18:16,FontWeight=step.state==2?FontWeights.Bold:FontWeights.Normal,Foreground=Ink(step.state==2?Red:Teal),Margin=new Thickness(step.state==2?5:0,0,0,0),VerticalAlignment=VerticalAlignment.Center};
         row.Children.Add(mark);
-        string said=step.times>1?String.Format(L("step.times"),step.text,step.times):step.text;if(step.state==2)said=String.Format(L("step.missed"),said);
+        string said=step.times>1?String.Format(T("step.times"),step.text,step.times):step.text;if(step.state==2)said=String.Format(T("step.missed"),said);
         var text=Words(DisplayMessage(said),16,InkMain,now);text.VerticalAlignment=VerticalAlignment.Center;text.Margin=new Thickness(0,5,8,5);Grid.SetColumn(text,1);row.Children.Add(text);
         if(timed && step.seconds>=0){var time=new TextBlock {Text=Seconds(step.seconds),FontSize=14,Foreground=Ink(InkSoft),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(time,2);row.Children.Add(time);}
         return row;

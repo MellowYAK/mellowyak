@@ -198,11 +198,53 @@ def languages_of(text):
 
 _answer_language=""
 
-def answer_language(goal):
+def main_language(text):
+    """The language that most words of a request are in: he, ru or en, and empty for another one. Addresses do not count, and a few foreign names do not change it."""
+    import re,unicodedata
+    text=re.sub(r"\S+[./\\@]\S+"," ",str(text or ""));count=dict(HEBREW=0,CYRILLIC=0,LATIN=0)
+    for word in re.findall(r"[^\W\d_]+",text):
+        kind=unicodedata.name(word[0],"").split(" ")[0]
+        if kind in count:count[kind]+=1
+    own="HEBREW" if count["HEBREW"]>=count["CYRILLIC"] else "CYRILLIC"
+    if count[own] and not (count["LATIN"]>count[own] and count["LATIN"]>=4):return "he" if own=="HEBREW" else "ru"
+    if not count["LATIN"]:return ""
+    found=languages_of(text)
+    return "en" if not found or "en" in found[:2] else ""
+
+# What the model planned for this request: the steps in the words of the person, and the one it is at.
+plan_state={}
+
+def plan_told(arguments):
+    """Takes the plan out of the arguments of an action and shows it."""
+    steps,at=arguments.pop("plan",None),arguments.pop("plan_step",None)
+    if not plan_state.get("asked"):return
+    if not plan_state.get("steps") and isinstance(steps,list):
+        steps=[" ".join(s.split())[:70] for s in steps if isinstance(s,str) and s.strip()][:7]
+        if len(steps)>1:plan_state.update(steps=steps,at=1)
+    if isinstance(at,int) and not isinstance(at,bool) and plan_state.get("steps"):plan_state["at"]=max(plan_state["at"],min(at,len(plan_state["steps"])))
+    plan_show()
+
+def plan_show(done=False):
+    if not plan_state.get("steps"):return
+    if done:plan_state["at"]=len(plan_state["steps"])+1
+    if plan_state.get("shown")==plan_state["at"]:return
+    plan_state["shown"]=plan_state["at"]
+    try:
+        import __main__ as host
+        if hasattr(host,"emit"):host.emit("taskPlan",json.dumps(plan_state["steps"],ensure_ascii=False),str(plan_state["at"]))
+    except Exception:check_cancellation()
+
+PLAN_FIELDS=dict(
+    plan=dict(type="array",items=dict(type="string"),description="Only with your first action: the 2 to 6 steps of the whole request, in order, each in 2 to 6 plain words in the language of the request. The person sees them."),
+    plan_step=dict(type="integer",description="The number of the planned step that this action belongs to, from 1."))
+PLAN_TOOLS={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_close","yak.control_action","yak.surface_input","yak.surface_observe","yak.app_find","yak.list_windows"}
+
+def answer_language(goal,before=""):
     """Yak's own fixed answers follow the writing of the request where a text for it exists. The interface keeps its chosen language."""
     global _answer_language
-    text=str(goal or "")
-    _answer_language="he" if any("\u05d0"<=c<="\u05ea" for c in text) else ""
+    plan_state.clear()
+    _answer_language=main_language(goal)
+    if not _answer_language and any(c.isalpha() for c in str(goal or "")) is False and before in ("he","ru","en"):_answer_language=before
 
 def tr(key,*args):
     value=strings.get(_answer_language+"."+key) if _answer_language else None
@@ -475,6 +517,9 @@ def native_planning_tools(contracts,req=None):
                 mapping_description="Use qwen_1000 coordinates relative to the entire delivered scoped image, 0 to 999 on each axis."
                 contract=dict(contract,description=contract["description"]+" "+mapping_description)
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
+        # A longer request is told to the person as a plan. The fields are the same in every step, so that the model reads them only once.
+        if plan_state.get("asked") and name in PLAN_TOOLS:
+            told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(PLAN_FIELDS);mapping[wire]["advertised"]=told
     return mapping
 
 class ActionContractError(ValueError):
@@ -5757,6 +5802,7 @@ def accept_native_calls(calls,native,req):
         try:arguments=json.loads(call["arguments"])
         except (ValueError,TypeError) as exc:raise NativeToolProtocolError("Invalid call arguments") from exc
         if not isinstance(arguments,dict):raise NativeToolProtocolError("Invalid argument object")
+        plan_told(arguments)
         entry=native.get(call["name"]);valid=bool(entry)
         if valid:
             arguments=settled_arguments(entry["name"],arguments)
@@ -22762,6 +22808,9 @@ def stream_reply(response,provider,emit,req=None,action_record=None):
     for data in stream_events(response):
         check_cancellation()
         count+=1
+        # Another free model is asked when this one only thinks and thinks.
+        if req is not None and req.get("_free_chain") and not parts and not calls and time.monotonic()-req.get("_call_started",time.monotonic())>18:
+            diagnostic("model_thinks_long");raise ModelSilent("thinking")
         if data.strip()=="[DONE]":
             done=True
             break
@@ -23397,7 +23446,7 @@ def free_models():
             except (TypeError,ValueError):continue
             if kinds.get("output_modalities")!=["text"] or (row.get("context_length") or 0)<65536:continue
             efforts=(row.get("reasoning") or {}).get("supported_efforts")
-            found.append(dict(id=name,sees="image" in (kinds.get("input_modalities") or []),low="low" in efforts if isinstance(efforts,list) else "reasoning_effort" in can))
+            found.append(dict(id=name,sees="image" in (kinds.get("input_modalities") or []),low="low" in efforts if isinstance(efforts,list) else False,short=(row.get("reasoning") or {}).get("supports_max_tokens") is True))
         if found:
             _free_rows=(time.time(),found);write_quietly(cache,dict(time=time.time(),models=found));return found
     except InterruptedError:raise
@@ -23416,12 +23465,13 @@ def free_health():
         return value if isinstance(value,dict) else {}
     except (OSError,ValueError):return {}
 
-def note_free(name,rest=0):
+def note_free(name,rest=0,seconds=None):
     """A model that could not answer rests for a while; one that did comes first after the choice of the person."""
     rows=free_health();row=rows.get(name) if isinstance(rows.get(name),dict) else {}
     if rest:row=dict(row,rest=time.time()+rest)
-    elif row.get("rest") or time.time()-row.get("ok",0)>600:row=dict(ok=time.time())
-    else:return
+    else:
+        # How long it took counts more than when it was: the newest measurement weighs one third.
+        usual=row.get("seconds",seconds);row=dict(ok=time.time(),seconds=round(usual*2/3+seconds/3,1))
     rows[name]=row;write_quietly(yak_home()/"free-health.json",rows)
 
 def free_way(req):
@@ -23429,12 +23479,12 @@ def free_way(req):
     return req.get("provider")==3 and not brain_mode() and not experiment_text_only() and (free_only() or str(req.get("model","")).strip().endswith(":free") or str(req.get("model","")).strip()==FREE_ANY)
 
 def free_order(req,pictures=False):
-    """The chosen model first, then those that answered lately, then those that see pictures. What just failed waits at the end."""
+    """The chosen model first, then the quickest of those that answered lately, then the untried ones. What just failed waits at the end."""
     import re
     rows={r["id"]:r for r in free_models()};health=free_health();now=time.time();chosen=str(req.get("model","")).strip()
     def rank(name):
         row=health.get(name) if isinstance(health.get(name),dict) else {};small=re.search(r"-(\d+(?:\.\d+)?)b\b",name)
-        return (row.get("rest",0)>now,name!=chosen,bool(small and float(small[1])<8),-(row.get("ok",0) if now-row.get("ok",0)<604800 else 0),not rows[name]["sees"])
+        return (row.get("rest",0)>now,name!=chosen,bool(small and float(small[1])<8),round((row.get("seconds",10) if now-row.get("ok",0)<604800 else 10)/3),not rows[name]["sees"])
     names=sorted((n for n in rows if rows[n]["sees"] or not pictures),key=rank)
     ready=[n for n in names if not (health.get(n) or {}).get("rest",0)>now]
     for name in rows:
@@ -23470,12 +23520,18 @@ def cloud(req,messages,emit=None):
             except Exception:check_cancellation()
         waited=False
         while True:
+            trial=dict(req,model=name,_free_chain=number<len(names)-1);started=time.monotonic()
+            if next((r["short"] for r in free_models() if r["id"]==name),False):trial["_think_room"]=500
+            def answered():
+                note_free(name,seconds=time.monotonic()-started)
+                for key,value in trial.items():
+                    if key not in ("model","_free_chain","_think_room"):req[key]=value
             try:
-                answer=cloud_answer(dict(req,model=name,_free_chain=number<len(names)-1),messages,tell if emit else None)
+                answer=cloud_answer(trial,messages,tell if emit else None)
                 if isinstance(answer,str) and not answer.strip():raise ModelSilent("empty")
-                note_free(name);return answer
+                answered();return answer
             except StreamActionReady:
-                note_free(name);raise
+                answered();raise
             except (InterruptedError,PlanningExpired,ModelOutputTruncated):raise
             except HTTPError as exc:
                 last=exc
@@ -23490,7 +23546,7 @@ def cloud(req,messages,emit=None):
                     waited=True;diagnostic("free_minute_limit")
                     for _ in range(150):check_cancellation();time.sleep(.1)
                     continue
-                note_free(name,120 if exc.code==429 else 600)
+                note_free(name,60 if exc.code==429 else 600)
             except (ModelSilent,StreamProtocolError,URLError,TimeoutError,ConnectionError) as exc:
                 last=exc;note_free(name,300)
             break
@@ -23587,6 +23643,7 @@ def cloud_answer(req,messages,emit=None):
         body["max_completion_tokens" if provider==1 else "max_tokens"]=128
         if provider==5:
             body["thinking"]={"type":"disabled"}
+    if req.get("_think_room"):body["reasoning"]=dict(max_tokens=req["_think_room"])
     if emit or action_record is not None:
         body.pop("response_format",None)
         body["stream"]=True

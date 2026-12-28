@@ -48,10 +48,12 @@ sealed partial class Yak {
         try{
             int count=SearchModels(routerList,routerIds,routerSearch.Text,routerOpenAI,model.Text.Trim(),provider.SelectedIndex==3 && (routerFree || freeOnly.IsChecked==true));
             routerNote.Text=provider.SelectedIndex==3 && (routerFree || freeOnly.IsChecked==true)?String.Format(L("free.list"),count):String.Format(L("catalog.matches"),count,routerIds.Length);
+            var free=Array.FindAll(routerIds,FreeModel);freePick.ItemsSource=free;freePick.SelectedItem=model.Text.Trim();freeNote.Text=String.Format(L("free.list"),free.Length);
         }finally{routerFiltering=false;}
     }
     const string RouterAuto="openrouter/auto",RouterFree="openrouter/free";
-    readonly CheckBox freeOnly=Option("free.only");
+    readonly CheckBox freeOnly=Option("free.only");readonly ComboBox freePick=new ComboBox {MaxDropDownHeight=320,MinHeight=44,Margin=new Thickness(0,6,0,4)};
+    readonly StackPanel freeBody=new StackPanel();readonly TextBlock freeNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,0,4,4)};
     string FreeOnlyPath {get{return System.IO.Path.Combine(home,"free-only.flag");}}
     readonly StackPanel routerBox=new StackPanel {Visibility=Visibility.Collapsed};
     readonly ComboBox routerList=new ComboBox {MaxDropDownHeight=235,IsTextSearchEnabled=true,MinHeight=28};
@@ -66,7 +68,7 @@ sealed partial class Yak {
     }
     async void LoadRouterList(){
         int selected=provider.SelectedIndex;
-        if(selected<=0 || routerJob!=null || !routerBox.IsVisible)return;
+        if(selected<=0 || routerJob!=null || !routerBox.IsVisible && !freeBody.IsVisible)return;
         if(WrongRouterKey(selected,secret.Password)){routerNote.Text=L("router.wrong");return;}
         if(selected!=3 && String.IsNullOrWhiteSpace(secret.Password)){routerNote.Text=L("chat.manual");return;}
         routerNote.Text=L(selected==3?"router.loading":"task.wait");
@@ -116,9 +118,13 @@ sealed partial class Yak {
             autoButton.IsEnabled=freeOnly.IsChecked!=true;ApplyRouterModelSearch();
         };
         autoButton.IsEnabled=freeOnly.IsChecked!=true;
-        routerBox.Children.Add(freeOnly);routerBox.Children.Add(freeHelp);
+        System.Windows.Automation.AutomationProperties.SetName(freePick,L("router.free"));freeNote.Text=L("router.loading");
+        foreach(UIElement one in new UIElement[]{freeOnly,freeHelp,freePick,freeNote})freeBody.Children.Add(one);
+        freePick.SelectionChanged+=delegate {var value=freePick.SelectedItem as string;if(!routerFiltering && value!=null && provider.SelectedIndex==3 && child==null && model.Text!=value)model.Text=value;};
+        freeBody.IsVisibleChanged+=delegate {if(freeBody.IsVisible && routerIds==null)LoadRouterList();};
+        freeBody.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
         provider.SelectionChanged+=delegate {
-            hint.Visibility=links.Visibility=autoButton.Visibility=freeOnly.Visibility=freeHelp.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
+            hint.Visibility=links.Visibility=autoButton.Visibility=freeBody.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
         };
         secret.PasswordChanged+=delegate {
             if(provider.SelectedIndex!=3){StopRouterList();routerIds=null;routerList.ItemsSource=null;routerNote.Text=L("router.first");}
@@ -150,6 +156,7 @@ sealed partial class Yak {
             if(!routerFiltering && value!=null && provider.SelectedIndex>0 && child==null && model.Text!=value)model.Text=value;
         };
         model.TextChanged+=delegate {
+            freePick.SelectedItem=model.Text;
             if(provider.SelectedIndex>0 && (routerList.SelectedItem as string)!=model.Text)
                 routerList.SelectedIndex=routerList.Items.IndexOf(model.Text);
         };

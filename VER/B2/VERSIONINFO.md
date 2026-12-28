@@ -3628,3 +3628,15 @@ Date: 2026-12-28. Source before: alpha.528 (2c2d92d). Files: runtime_yak.py, wor
 - The limits of the day and of the minute, and a negative balance, are explained in plain words.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.530 The language of the request, and a plan in bubbles
+
+Date: 2026-12-28. Source before: alpha.529 (1dcaa8e). Files: runtime_yak.py, worker.py, Trail.cs, Small.cs, Look.cs, Companion.cs, Interaction.cs, languages.txt.
+
+- Yak answers, and tells what he does, in the language that most words of the last request are in. A few foreign names, or an address, do not change it. His own language stays the one of the settings, English by default.
+- What he says while he works and how a request ended is now also there in Hebrew.
+- A longer request is planned in the open: one small bubble for each step rises over Yak. After a moment only the present step keeps its words and the others become small numbers, so the page stays free. A finished step gets a check mark.
+- Free models: the quickest one that answered lately is asked first after the chosen one. One that only thinks for 18 seconds gives way to the next.
+- The free models and the switch "Use only free models" stand at the top of the Model page.
+
+STATUS: built. The result in the real Yak follows.

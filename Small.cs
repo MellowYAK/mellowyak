@@ -29,10 +29,10 @@ sealed partial class Yak {
             // A worker that ended cannot say that its scrolling ended too.
             if(child==null && (warmCore==null || warmCore.HasExited))glideOn.Reset();
             bool now=Gliding;if(now!=wasGliding && stop!=null){wasGliding=now;if(!now)smallSaid="";stop.IsEnabled=now || child!=null || speech!=null || openingMic || managedStarting || terminalActive;}
-            if(now)glidedAt=DateTime.UtcNow;FeelTick();HeardTick();EarTick();
+            if(now)glidedAt=DateTime.UtcNow;FeelTick();HeardTick();EarTick();TrailTick();
             if(now || small || child!=null)RefreshSmall();
         };
-        BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();heard.IsOpen=false;};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};
+        BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();heard.IsOpen=false;trail.IsOpen=false;};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};
     }
     // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
@@ -41,9 +41,9 @@ sealed partial class Yak {
         if(on){
             if(!small){cardWas=card.IsVisible && !byVoice;card.Visibility=Visibility.Collapsed;}
             acted|=desktopPresentation || Gliding || steps.Count>0;
-            string now=microphoneCancel!=null?L(mood==Mood.Think?"speech.transcribing":"ui.listening"):child!=null && live!=null?liveTitle.Text:L("small.scrolling");
-            string more=smallSaid.Length>0?smallSaid:child!=null && live!=null?liveWhere.Text:Gliding?L("small.steer"):"";
-            string fun=child!=null && busySays.Length>0 && (mood==Mood.Think || mood==Mood.Work)?L(busySays):"";
+            string now=microphoneCancel!=null?T(mood==Mood.Think?"speech.transcribing":"ui.listening"):child!=null && live!=null?liveTitle.Text:T("small.scrolling");
+            string more=smallSaid.Length>0?smallSaid:child!=null && live!=null?liveWhere.Text:Gliding?T("small.steer"):"";
+            string fun=child!=null && busySays.Length>0 && (mood==Mood.Think || mood==Mood.Work)?T(busySays):"";
             double spent=(DateTime.UtcNow-taskStart).TotalSeconds;if(child!=null && spent>=5)fun+=(fun.Length>0?" · ":"")+Seconds(spent);
             if(!small || !bubble.IsOpen)BuildBubble(now,more,fun,true);else if(BubbleWords(now,more,fun)){bubbleBody.UpdateLayout();aim();}
         }
@@ -61,15 +61,15 @@ sealed partial class Yak {
     }
     void EndBubble(){
         string said=smallAnswer.Length>0?smallAnswer:status.Text;if(said.Length==0)return;
-        string brief=Brief(said),more=brief.Length<said.Trim().Length?L("small.more"):"";
-        BuildBubble(L(mood==Mood.Sigh?"end.failed":mood==Mood.Halt?"end.stopped":"app.name"),brief,more,false);
+        string brief=Brief(said),more=brief.Length<said.Trim().Length?T("small.more"):"";
+        BuildBubble(T(mood==Mood.Sigh?"end.failed":mood==Mood.Halt?"end.stopped":"app.name"),brief,more,false);
         if(rateNow==null)return;
-        var rate=rateNow;dismiss.Interval=TimeSpan.FromSeconds(30);bubbleSmall.Text=(more.Length>0?more+"\n":"")+L("rate.question");bubbleSmall.Visibility=Visibility.Visible;AutoDirection(bubbleSmall);bubbleAnswers.Visibility=Visibility.Visible;
+        var rate=rateNow;dismiss.Interval=TimeSpan.FromSeconds(30);bubbleSmall.Text=(more.Length>0?more+"\n":"")+T("rate.question");bubbleSmall.Visibility=Visibility.Visible;AutoDirection(bubbleSmall);bubbleAnswers.Visibility=Visibility.Visible;
         foreach(bool good in new[]{true,false}){
             bool worked=good;var b=Press(bubbleAnswers,good?"rate.worked":"rate.failed",Role.Soft,delegate {
-                rate(worked);bubbleAnswers.Visibility=Visibility.Collapsed;bubbleSmall.Text=L(worked?"rate.saving":"small.tell_why");dismiss.Stop();dismiss.Interval=TimeSpan.FromSeconds(worked?3:12);dismiss.Start();
+                rate(worked);bubbleAnswers.Visibility=Visibility.Collapsed;bubbleSmall.Text=T(worked?"rate.saving":"small.tell_why");dismiss.Stop();dismiss.Interval=TimeSpan.FromSeconds(worked?3:12);dismiss.Start();
             });
-            ((TextBlock)b.Content).Text=L(good?"rate.yes":"rate.no");b.MinWidth=72;b.MinHeight=38;b.Margin=new Thickness(0,0,10,0);b.PreviewMouseLeftButtonUp+=delegate {bubblePressed=DateTime.UtcNow;};
+            ((TextBlock)b.Content).Text=T(good?"rate.yes":"rate.no");b.MinWidth=72;b.MinHeight=38;b.Margin=new Thickness(0,0,10,0);b.PreviewMouseLeftButtonUp+=delegate {bubblePressed=DateTime.UtcNow;};
         }
         bubbleBody.UpdateLayout();aim();dismiss.Stop();dismiss.Start();
     }
@@ -162,7 +162,7 @@ sealed partial class Yak {
     void SteerBy(string word){
         if(!Gliding)return;
         (word=="glide_faster"?glideFaster:word=="glide_slower"?glideSlower:glideHalt).Set();
-        HostLog("steer_"+word);smallSaid=L(word=="glide_stop"?"instant.glide_stopped":"instant."+word);RefreshSmall();
+        HostLog("steer_"+word);smallSaid=T(word=="glide_stop"?"instant.glide_stopped":"instant."+word);RefreshSmall();
     }
     async void Replace(string text){
         input.Clear();StopWithReason(Mood.Halt,L("small.replaced"));
