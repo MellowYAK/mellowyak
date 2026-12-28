@@ -4794,3 +4794,12 @@ Date: 2026-12-28. Source before: alpha.541 (50681fc). Files: Look.cs, Chat.cs, w
 - A failed request no longer mentions an old action of another request as if it blocked the work.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results, alpha.538 to alpha.542
+
+- PASS: one card above Yak in place of circles, dark bubbles and strip; seen in pictures while listening, working and answering, in Hebrew, with Stop and Talk in Hebrew.
+- PASS: the list of models on this computer on the Model page. Its "Use this model" button was not pressed.
+- PASS: "Open the browser Chrome" in Hebrew: verified without a model, 5.1 seconds in all, answer spoken.
+- PASS: the engine of agw-35b.i1-q5_k_m no longer ends at the first request (541); four answers were received.
+- FAIL: "Open the calculator and write 7+8" with that model on 541. The calculator opened after 48 seconds. Then the model twice sent the operation "fill empty" without text, the third way timed out after 30 seconds, and Yak reported that it did not work.
+- Not tested: folding, keeping away from caret and menus, stop while the model thinks, two DPI values, high contrast.
