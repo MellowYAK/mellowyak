@@ -4306,3 +4306,11 @@ Date: 2026-12-28. Source before: alpha.586 (341a5ca). Files: runtime_yak.py.
 - "Open Chrome, open YouTube Studio" from the expert counts as one opening.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.588 Labels in the languages of the person
+
+Date: 2026-12-28. Source before: alpha.587 (2acaf6b). Files: runtime_yak.py.
+
+- The expert is asked for the most direct address, and for the labels of a website in the languages of this person (keyboards of the computer and the request), so that a Russian request works on a page in Hebrew.
+
+STATUS: built. The result in the real Yak follows.

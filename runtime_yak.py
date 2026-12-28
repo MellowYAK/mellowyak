@@ -2167,6 +2167,11 @@ def instant_command(source,emit,read):
                 if len(holders)!=1:return False
                 handle=holders[0];binding=host.window_identity(handle);target=bind_observation_window(binding,req);req["_in_use_window"]=handle
             page=call("control_list",target=target,query=plan["name"],limit=20);mark("look")
+            for other in plan.get("also") or []:
+                if page.get("items"):break
+                if other.casefold()==wanted:continue
+                page=call("control_list",target=target,query=other,limit=20)
+                if page.get("items"):wanted=other.casefold();mark("other_language")
             if not page.get("items") and not plan.get("message"):
                 # Speech recognition may have written a name of another language by its sound. Only one thing may sound like all of these words.
                 alike=heard_on_screen(req,handle,said=plan["name"])
@@ -6595,8 +6600,17 @@ def google_do_form():
     """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","state":""}]}. name: the program or website. address: its official web address, if it is a website. '
-        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version, but on a website as in the language of the question; state is on or off only for a switch. Leave empty what does not apply.')
+    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done. '
+        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+'; state is on or off only for a switch. Leave empty what does not apply.')
+
+def person_languages():
+    """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
+    found=[_answer_language] if _answer_language else []
+    try:
+        import win32api,locale
+        found+=[(locale.windows_locale.get(x&0xffff) or "")[:2] for x in win32api.GetKeyboardLayoutList()]
+    except Exception:pass
+    return [x for x in dict.fromkeys(found+["en"]) if x][:4]
 
 def google_allowed(req):
     """The switch is on, or the person says Google in this very request."""
@@ -6619,7 +6633,7 @@ def google_fields(text):
     for one in found["do"][:8] if isinstance(found.get("do"),list) else []:
         kind=next((k for k in ("open","press") if isinstance(one,dict) and line(one.get(k),60)),None)
         if not kind:do=[];break # A step that cannot be read makes the whole row unsure.
-        do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {})})
+        do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
     return {k:v for k,v in out.items() if v}
 
@@ -6783,7 +6797,7 @@ def expert_row(req,emit,read):
     do=((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [];plans=[]
     while len(do)>1 and "open" in do[0] and "open" in do[1]:do=do[1:]
     if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):diagnostic("expert_row",stage="unclear",steps=len(do));return False
-    if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for v in s.values()):diagnostic("expert_row",stage="careful");return False
+    if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for w in s.values() for v in (w if isinstance(w,list) else [w])):diagnostic("expert_row",stage="careful");return False
     for s in do:
         if "open" in s:
             site=(req["_expert_said"].get("fields") or {}).get("address") or ""
@@ -6791,7 +6805,7 @@ def expert_row(req,emit,read):
             plans.append((tr("expert.open",s["open"]),dict(kind="address",url=site,app="default",new=False,same=False) if site else dict(kind="open",name=s["open"])))
             if site:req["_address_words"]=json.dumps([site])
             elif program_browser(s["open"],dict(req,_agent_execution=True),emit,read):diagnostic("expert_row",stage="no_address");return False
-        else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,state=s.get("state"))))
+        else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,also=s.get("also") or [],state=s.get("state"))))
     plan_state.update(asked=True,own=True,steps=[t for t,_ in plans],at=1);plan_state.pop("shown",None);plan_show()
     said=[]
     def hold(kind,*values,**details):
