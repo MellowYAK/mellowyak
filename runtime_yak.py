@@ -6729,7 +6729,7 @@ def chatgpt_page(uia,page,question):
         line=" ".join(str(rows.GetElement(i).CurrentName or "").split())
         if line:text.append(line)
     # The first line only says who speaks.
-    return dict(text=" ".join(text[1:])[:6000]) if len(text)>1 else {}
+    return dict(text=" ".join(text[1:])[:12000]) if len(text)>1 else {}
 
 PICK_FORM='Answer only with JSON: {"press":0,"then":[],"state":""}. press: the number of the thing in the list that is to be pressed next, or -1 when none fits. then: the exact names of what appears after that and is to be pressed as well, in order. state: on or off only when the last one is a switch.'
 def pick_fields(text):
@@ -6807,7 +6807,7 @@ def expert_for(req,role,rested=True):
     """The experts to ask for this work, in order: the one the person chose, then the others that can do it. Empty when the person wants none for it. Who showed a check page a short while ago is left out."""
     able=ROLE_EXPERTS[role];chosen=(req.get("expertRoles") if isinstance(req.get("expertRoles"),dict) else {}).get(role)
     if chosen in ("local","off"):return []
-    if chosen=="auto":
+    if chosen in (None,"auto"):
         # By the time that one answer really cost here: slow or missing answers count against an expert. Without numbers the usual order stays.
         seen=expert_numbers();cost={}
         for e in able:
@@ -6948,7 +6948,7 @@ def expert_folder():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/("expert-br
 def expert_beaten():
     quit=getattr(_beside,"quit",None);return quit is not None and quit.is_set()
 
-def expert_race(req,role,order,question,form,seconds,emit=None,patience=3.5):
+def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8):
     """The first expert is asked at once. When it has nothing after a few seconds, or ends without an answer, the next one is asked beside it. The first good answer counts."""
     quit=_threads.Event();out={};threads=[]
     def work(who,slot):
@@ -7466,8 +7466,13 @@ def google_first(req,emit,read):
     goal=" ".join(str(req.get("goal") or "").split())
     if not experts_plan(req) and not experts_only(req) or req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or req.get("_web_evidence"):return
     known=expert_known(req)
-    if known:
-        req["_expert_said"]=req["_web_evidence"]=known;return expert_row(req,emit,read)
+    for known in (known,None if known else lesson_known(req)):
+        if not known:continue
+        emit("saying",tr("expert.on_it"));req["_expert_said"]=req["_web_evidence"]=known
+        if expert_row(req,emit,read):return True
+        # Nothing was done yet: the way does not fit any more, and the expert is asked anew. After a step the model goes on from there.
+        if req.get("_steps_done"):return
+        req.pop("_expert_said",None);req.pop("_web_evidence",None)
     if not experts_plan(req) or not expert_for(req,"planner"):return
     goal=" ".join(re.sub(spoken("second_opinion")," ",goal,flags=re.I).split()).strip(" ,;:-")
     if goal.endswith("?") or not re.search(spoken("asks_for_action"),goal,re.I) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
@@ -17288,6 +17293,82 @@ def apps_folder(age=900):
     return _apps_folder[1]
 
 _warm=dict(at=0.0,busy=False)
+LESSON_FORM=('Which ten harmless things do people most often show, hide, switch or open in this program on Windows 11? Never deleting, sending, buying or signing in. Answer from what you know, without searching the web. Answer only with JSON: a list of ten entries, one for each thing, such as {"lessons":[{"path":["Notepad","View","Status bar"],"switch":true,"ask":["Show the status bar in Notepad"],"off":["Hide the status bar in Notepad"]}, ...]}. '
+    'path: first the name of the program in the Start menu, then every exact label that is pressed on the way to this one thing, as in the English version. switch: true when the last one is turned on and off. ask: how a person asks for this one thing in a few words with the name of the program: one plain text for each of these languages: %s. off: the opposite in the same languages, empty when it is no switch.')
+def lesson_fields(text):
+    import re
+    out=[];decoder=json.JSONDecoder(strict=False)
+    for m in re.finditer(r"\{\s*\"lessons\"",text):
+        try:row,_=decoder.raw_decode(text[m.start():])
+        except ValueError:continue
+        good=[]
+        for one in row["lessons"][:12] if isinstance(row.get("lessons"),list) else []:
+            do=one.get("path") if isinstance(one,dict) else None
+            if not isinstance(do,list) or not 2<=len(do)<=5 or not all(isinstance(s,str) and s.strip() for s in do):continue
+            texts=lambda rows:[" ".join(t.split())[:120] for r in (rows.values() if isinstance(rows,dict) else rows if isinstance(rows,list) else []) for t in (r.values() if isinstance(r,dict) else r if isinstance(r,list) else [r]) if isinstance(t,str) and len(t)>6]
+            said=[texts(one.get(k) or []) for k in ("ask","off")]
+            steps=[dict(open=do[0].strip()[:60]),*[dict(press=s.strip()[:60]) for s in do[1:]]]
+            if one.get("switch") is True:steps[-1]["state"]="on"
+            if len(said)!=2 or not said[0] or not steps[0]["open"] or not all(s["press"] for s in steps[1:]) or any(re.search(spoken("expert_not_alone"),v,re.I) for s in steps for v in s.values()):continue
+            good.append(dict(do=steps,ask=said[0],off=said[1] if steps[-1].get("state") else []))
+        if good:out=good
+    return dict(lessons=out) if out else {}
+EXPERT_FORMS["lesson"]=("lesson",lesson_fields)
+EXPERTS["lesson"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lesson_fields))
+_teacher=dict(quit=None,thread=None)
+def teacher_rest():
+    """A request has come: the lesson ends at once."""
+    if _teacher["quit"]:_teacher["quit"].set()
+
+def teacher(req):
+    """While nobody needs Yak: an expert is asked once about one program that the person uses through Yak. Only the name of the program is told. At most five a day, each program once in thirty days."""
+    if req.get("expertTeacher") is not True or not experts_plan(req) or not near_model(req) or not memory_enabled(req) or _teacher["thread"] and _teacher["thread"].is_alive():return
+    quit=_threads.Event()
+    def work():
+        import pythoncom
+        if quit.wait(45):return
+        pythoncom.CoInitialize();_beside.slot="-teacher";_beside.quit=quit
+        try:
+            now=time.time()
+            with db() as c:
+                used=[json.loads(b)["fields"].get("do") or [] for b, in c.execute("SELECT body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 100")]
+                had=c.execute("SELECT program,created FROM memory WHERE kind='lesson'").fetchall()
+            recent={p.casefold() for p,t in had if now-t<30*86400}
+            if len({p for p,t in had if now-t<86400})>=5 or policy_read().get("network_egress") not in (None,"allow"):return
+            name=next((str(d[0]["open"]) for d in used if d and d[0].get("open") and str(d[0]["open"]).casefold() not in recent and program_known(str(d[0]["open"]))),"")
+            if not name:return
+            for who in expert_for(req,"planner"):
+                found=expert_ask(req,"teacher",who,"The program "+name+". "+LESSON_FORM%", ".join(person_languages()),"lesson",60)
+                if quit.is_set():return
+                if found:break
+            else:
+                diagnostic("teacher",program=name,lessons=0);return
+            with db() as c:
+                c.execute("DELETE FROM memory WHERE kind='lesson' AND lower(program)=lower(?)",(name,))
+                for row in found["lessons"]:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('lesson',?,?,?,'web',0,?,?)",(name,row["ask"][0][:80],json.dumps(row,ensure_ascii=False),now,now))
+            diagnostic("teacher",program=name,lessons=len(found["lessons"]))
+        except Exception as exc:diagnostic("teacher_failed",type=type(exc).__name__)
+        finally:pythoncom.CoUninitialize()
+    _teacher.update(quit=quit,thread=_threads.Thread(target=work,daemon=True));_teacher["thread"].start()
+
+def program_known(name):return any(same_program(name,n) for n,_ in apps_folder())
+
+def lesson_known(req):
+    """A thing that the teacher prepared, when the request says the same in nearly the same words and nothing else is as near. Its steps are looked for on the screen like every advice."""
+    import re
+    if not memory_enabled(req):return None
+    words=lambda t:{w[:6] for w in re.findall(r"\w+",str(t).casefold())};said=words(req.get("goal"));best=[]
+    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='lesson' AND status='active'").fetchall()
+    for body, in rows:
+        row=json.loads(body)
+        for way in ("ask","off"):
+            near=max([len(said&words(t))/len(said|words(t)) for t in row[way]] or [0]);best.append((near,way,row))
+    best.sort(key=lambda b:-b[0])
+    if not best or best[0][0]<.74 or len(best)>1 and best[0][0]-best[1][0]<.1:return None
+    near,way,row=best[0];do=[dict(s) for s in row["do"]]
+    if way=="off":do[-1]["state"]="off"
+    diagnostic("lesson_known",near=round(near,2));return dict(source="prepared lesson",fields=dict(name=do[0]["open"],steps=[],do=do),snippets=[],note="Prepared by an expert, not yet tried here.")
+
 def warm_up(last,installed):
     """While Yak waits for a request: the names of the programs are read, and with the experts switched on one empty window for them stands ready outside the screen. Nothing is asked or sent."""
     import threading
@@ -17302,6 +17383,7 @@ def warm_up(last,installed):
                 except ValueError:pass
                 _warm["at"]=time.monotonic();diagnostic("warm_apps",count=len(_apps_folder[1]),duration_ms=round((time.monotonic()-began)*1000))
             row=json.loads(last) if last else {}
+            teacher(row)
             if row.get("googleAdvisor") is True and row.get("googleFirst") is True and row.get("readOnly") is not True and policy_read().get("network_egress") in (None,"allow") and not google_rests():expert_ready()
         except Exception as exc:diagnostic("warm_up_failed",type=type(exc).__name__)
         finally:_warm["busy"]=False;pythoncom.CoUninitialize()

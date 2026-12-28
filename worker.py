@@ -7606,6 +7606,7 @@ def core_loop():
                 look=json.loads(line);rt.early_look(look.get("window"),look.get("pid"));read_ahead(look)
             except (ValueError,TypeError,AttributeError):pass
             continue
+        rt.teacher_rest()
         terminal_buffer=[]
         req={}
         clean=False

@@ -14,13 +14,13 @@ using System.Windows.Controls;
 sealed partial class Yak {
     // Each role, what can do it here, and the choice as long as the person made none. The worker has the same table in ROLE_EXPERTS.
     static readonly string[][] TeamRoles={
-        new[]{"planner","google","auto","google","chatgpt","local"},
-        new[]{"navigator","google","auto","google","chatgpt","local"},
+        new[]{"planner","auto","auto","google","chatgpt","local"},
+        new[]{"navigator","auto","auto","google","chatgpt","local"},
         new[]{"eye","google","google","local"},
-        new[]{"researcher","google","auto","google","chatgpt","local"},
-        new[]{"writer","chatgpt","auto","chatgpt","google","local"},
-        new[]{"checker","chatgpt","auto","chatgpt","google","off"}};
-    readonly CheckBox expertsOnly=Option("team.only");
+        new[]{"researcher","auto","auto","google","chatgpt","local"},
+        new[]{"writer","auto","auto","chatgpt","google","local"},
+        new[]{"checker","auto","auto","chatgpt","google","off"}};
+    readonly CheckBox expertsOnly=Option("team.only"),expertTeacher=Option("team.teacher");
     readonly Dictionary<string,string> expertRoles=TeamRoles.ToDictionary(r=>r[0],r=>r[1]);
     bool teamTrying,teamFilling;
     string TeamFile {get {return Path.Combine(home,"expert-team.json");}}
@@ -30,19 +30,22 @@ sealed partial class Yak {
             var kept=json.Deserialize<Dictionary<string,object>>(File.ReadAllText(TeamFile));if(kept==null)return;
             foreach(var role in TeamRoles){var chosen=Part(kept,role[0]);if(role.Skip(2).Contains(chosen))expertRoles[role[0]]=chosen;}
             object only;expertsOnly.IsChecked=kept.TryGetValue("only",out only) && only is bool && (bool)only;
+            object taught;expertTeacher.IsChecked=!(kept.TryGetValue("teacher",out taught) && taught is bool && !(bool)taught);
         }catch(Exception ex){HostLog(ex.GetType().Name);}
     }
     bool SaveTeam(){
         try{
-            var kept=expertRoles.ToDictionary(r=>r.Key,r=>(object)r.Value);kept["only"]=expertsOnly.IsChecked==true;
+            var kept=expertRoles.ToDictionary(r=>r.Key,r=>(object)r.Value);kept["only"]=expertsOnly.IsChecked==true;kept["teacher"]=expertTeacher.IsChecked==true;
             Directory.CreateDirectory(home);File.WriteAllText(TeamFile,json.Serialize(kept));return true;
         }catch(Exception){status.Text=L("ui.cannot_save_preferences");return false;}
     }
     /// <summary>The model on this computer takes no part, so it is not loaded either.</summary>
     bool WithoutModel {get {return expertsOnly.IsChecked==true && provider.SelectedIndex==0 && !OutsideBrain;}}
     UIElement[] TeamSettings(){
-        LoadTeam();
-        var parts=new List<UIElement> {Note("team.help"),expertsOnly,Note("team.only_help")};
+        expertTeacher.IsChecked=true;LoadTeam();
+        var parts=new List<UIElement> {Note("team.help"),expertsOnly,Note("team.only_help"),expertTeacher,Note("team.teacher_help")};
+        AutomationProperties.SetHelpText(expertTeacher,L("team.teacher_help"));
+        expertTeacher.Click+=delegate {if(!SaveTeam())expertTeacher.IsChecked=expertTeacher.IsChecked!=true;};
         AutomationProperties.SetHelpText(expertsOnly,L("team.only_help"));
         expertsOnly.Click+=delegate {if(!SaveTeam())expertsOnly.IsChecked=expertsOnly.IsChecked!=true;};
         foreach(var one in TeamRoles){

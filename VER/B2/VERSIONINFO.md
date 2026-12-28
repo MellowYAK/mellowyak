@@ -4470,3 +4470,13 @@ Date: 2026-12-28. Source before: alpha.604 (3fc0b51). Files: runtime_yak.py.
 - Only steps that were really carried out are remembered as a way that worked, and "A left, B right" is never taken for its opposite.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.606 Learning ahead
+
+Date: 2026-12-28. Source before: alpha.605 (120f297). Files: runtime_yak.py, worker.py, Team.cs, Companion.cs, languages.txt.
+
+- "Learn ahead while Yak rests" (Settings, Permissions, Expert team): when nobody needs Yak, an expert names the ten usual actions of a program that is used here, in the languages of the person. Later they work at once, without asking anybody. Only the name of the program is sent, for at most five programs a day.
+- When a remembered way no longer fits, the expert is asked anew.
+- Without a choice of the person, the expert that really answered best here is asked first.
+
+STATUS: built. The result in the real Yak follows.
