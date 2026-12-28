@@ -6148,7 +6148,7 @@ def drawn_box(element):
 def switched_without_place(record,args):
     """A check box or a choice that has a function of its own for being switched, and that tells its state afterwards."""
     if args.get("operation")=="new_tabs":return record[3].get("role")=="Hyperlink"
-    if record[3].get("role") not in ("CheckBox","RadioButton") or args.get("operation") not in ("toggle","select","set") or args.get("refs"):return False
+    if record[3].get("role") not in ("CheckBox","RadioButton") or args.get("operation") not in ("toggle","select","set") or args.get("refs") and args["operation"]!="set":return False
     try:
         element=record[0].element_info.element
         return bool(element.CurrentIsEnabled and (element.GetCurrentPattern(10015) or element.GetCurrentPattern(10010)))

@@ -5747,3 +5747,11 @@ Date: 2026-12-28. Source before: alpha.630 (c4c8f62). Files: runtime_yak.py.
 - A click by picture that misses what was meant goes to the only usable control on the screen with exactly that name. With none or several nothing is pressed, as before.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.632 Several hidden check boxes in one call
+
+Date: 2026-12-28. Source before: alpha.631 (03b0a1e). Files: runtime_yak.py.
+
+- Several hidden check boxes can be set in one call, for example one on and two off. In 631 only one at a time went through.
+
+STATUS: built. The result in the real Yak follows.
