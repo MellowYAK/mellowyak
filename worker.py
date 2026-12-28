@@ -7696,13 +7696,13 @@ def run(req):
             if req.get("mode")=="chat":rt.plan_begin(req)
             # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
             if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
-            began=time.monotonic()
+            began=time.monotonic();rt._in_way.clear()
             if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):
                 if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
                 return
             try:
                 same=lambda packet,check:agent_json(req,"Return JSON {number:integer,state:string}. A person asks for something. The list holds actions that were done here before, in any language. number: the number of the action that asks for exactly the same thing in the same place, also when only on and off differ; 0 when none does. state: on or off when the person wants a switch to stand that way, otherwise empty.",packet,check)
-                if rt.google_sees(req,emit) or rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read) or rt.google_first(req,emit,read) or rt.expert_alike(req,emit,read,same):return
+                if rt.google_sees(req,emit) or rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read) or rt.google_first(req,emit,read) or rt.expert_alike(req,emit,read,same) or rt.small_window_asks(req,emit):return
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)
             rt.set_agent_guard(None)

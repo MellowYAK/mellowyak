@@ -2249,7 +2249,7 @@ def instant_command(source,emit,read):
         if isinstance(exc,NativeExecutionError) and (exc.category,exc.stage)==("frame_changed","input_prepare") and not req.get("_physical_input_started") and kind in ("named","place","entry"):
             # The window was still moving when the press was prepared, so nothing was sent. A new look finds the same thing again.
             diagnostic("instant_command_again",kind=kind,again=bool(source.get("_instant_again")))
-            if source.get("_instant_again"):return False
+            if source.get("_instant_again") or _in_way:return False
             time.sleep(.25);return instant_command(dict(source,_instant_plan=plan,_instant_again=True),emit,read)
         sent=sent or bool(req.get("_physical_input_started"))
         diagnostic("instant_command_failed",kind=kind,type=type(exc).__name__,category=getattr(exc,"category",None),sent=sent,duration_ms=round((time.monotonic()-began)*1000))
@@ -2405,6 +2405,7 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
                 # A menu cannot stand on or off: it is opened, and the switch is looked for in it.
                 bare={k:v for k,v in plan.items() if k not in ("state","also","told")};more=plan.get("also") or []
                 instead=[(step,bare),(tr("expert.press",more[0]),dict(plan,name=more[0],also=more[1:])) if more else (step,dict(kind="pick",name="",state=plan["state"]))];break
+            if _in_way:return leave("small_window")
             if time.monotonic()>=until or plan["kind"] not in ("named","place","entry"):
                 if not pick or plan["kind"]!="named":return leave("name")
                 instead=pick(handle,plan,ran);break
@@ -6001,6 +6002,44 @@ def refresh_control_execution_frame(args,req):
     return updated
 
 
+_in_way={}
+
+def clear_cover(el,point,scope):
+    """What lies over a control inside its own program. An open menu puts an empty layer over the window, and pressing that layer only closes the menu. A small window that waits for an answer is not touched: its name is kept, so that the person can be asked."""
+    from comtypes import COMError
+    from pywinauto.uia_defines import IUIA
+    try:
+        above=item_at(point).element_info.element
+        if above.CurrentProcessId!=el.CurrentProcessId:return False
+        uia=IUIA().iuia;wanted=uia.CreatePropertyCondition(30003,50032)
+        try:wanted=uia.CreateOrCondition(wanted,uia.CreatePropertyCondition(30174,True)) # IsDialog
+        except COMError:pass
+        root=uia.ElementFromHandle(scope[0]);there=[]
+        for row in list(find_shown(uia,scope[0],wanted,uia.CreateCacheRequest()))[:20]:
+            if uia.CompareElements(row,root) or row.CurrentIsOffscreen:continue
+            # The window that holds the control itself is not in the way.
+            box=row.CurrentBoundingRectangle;mine=el.CurrentBoundingRectangle
+            if box.right<=box.left or box.left<=mine.left and box.top<=mine.top and box.right>=mine.right and box.bottom>=mine.bottom:continue
+            name=" ".join(str(row.CurrentName or "").split())
+            if not name:
+                text=row.FindFirst(4,uia.CreatePropertyCondition(30003,50020));name=" ".join(str(text.CurrentName or "").split()) if text else ""
+            there.append(name[:80])
+        if there:_in_way.update(name=there[0]);diagnostic("small_window_in_way",named=bool(there[0]));return False
+        if str(above.CurrentName or "").strip() or not above.GetCurrentPropertyValue(30031):return False # IsInvokePatternAvailable
+        from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern
+        above.GetCurrentPattern(10000).QueryInterface(IUIAutomationInvokePattern).Invoke();until=time.monotonic()+1;clear=False
+        while not clear and time.monotonic()<until:
+            check_cancellation();time.sleep(.08);clear=point_hits_control(el,point)
+        diagnostic("menu_layer_closed",verified=clear);return clear
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("cover_not_cleared",type=type(exc).__name__);return False
+
+def small_window_asks(req,emit):
+    """A small window that waits for an answer stops everything behind it. The person hears which one, instead of a long search."""
+    if not _in_way:return False
+    name=_in_way.get("name");_in_way.clear();diagnostic("small_window_told",named=bool(name))
+    emit("answer",tr("way.named",name) if name else tr("way.unnamed"),reason="clarification");return True
+
 def uncover_field(item,binding,args,frame,req):
     """A text field can show parts of its own on top until it has the focus, like the path in the address bar of a file window. Give it the focus and look again."""
     if args.get("operation") not in ("fill","replace","append","set"):return False
@@ -6107,7 +6146,7 @@ def prepare_control_operation(args,req):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
-        if not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req):
+        if not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req) and not clear_cover(el,point,scope):
             try:
                 above=item_at(point).element_info.element
                 there,mine=above.CurrentBoundingRectangle,el.CurrentBoundingRectangle

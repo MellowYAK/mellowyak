@@ -5557,3 +5557,11 @@ Date: 2026-12-28. Source before: alpha.609 (194fc59). Files: runtime_yak.py, exp
 - An answer of an expert that lacks what was asked for, such as a website without its address, no longer ends the question: the next expert is asked as well.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.611 A small window in the way
+
+Date: 2026-12-28. Source before: alpha.610 (9fd9cc2). Files: runtime_yak.py, worker.py, languages.txt.
+
+- A menu that hangs open is closed before a press under it. A small window that waits for an answer and covers the control is named, and the person is asked which button to press in it, in every program.
+
+STATUS: built. The result in the real Yak follows.
