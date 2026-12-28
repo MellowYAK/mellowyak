@@ -5886,4 +5886,12 @@ Date: 2026-12-28. Source before: alpha.645 (a046bf0). Files: runtime_yak.py.
 
 - A kept way inside an open program is really carried out. In 645 it was found, but a mark that is no text stopped it and the model did the work again.
 
+STATUS: built and tested in the real Yak: the kept way ran twice in 1.3 s without a model, the window noted one press each time (PASS).
+
+### Alpha.647 Open windows with their reference
+
+Date: 2026-12-28. Source before: alpha.646 (3549028). Files: runtime_yak.py.
+
+- Every open window now goes to the model with its tool reference. Before, the reference was made and dropped, so the first model call of a new task only listed the windows again.
+
 STATUS: built. The result in the real Yak follows.

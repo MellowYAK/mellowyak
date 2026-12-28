@@ -8807,7 +8807,10 @@ def goal_context(req):
         glide_to_named_control(req,None if current["minimized"] else current["window_handle"])
     else:glide_to_named_control(req,None)
     opened=everything_open(req)
-    for w in opened:with_window_target(req,dict(window_handle=w["handle"])) # The tools accept these windows without another list.
+    for w in opened:
+        # The tools accept these windows without another list. The reference was made before and not given to the model.
+        bound=with_window_target(req,dict(window_handle=w["handle"])).get("target")
+        if bound:w["target"]=bound
     if opened:packet["everything_open_now"]=dict(windows=opened,note=OPEN_NOTE)
     try:
         behind=running_without_window({w["program"].casefold() for w in opened})
