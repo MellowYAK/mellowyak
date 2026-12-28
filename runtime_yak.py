@@ -8542,7 +8542,7 @@ def expert_beside(req,goal,site,names):
     page=page_map(req)
     if page:
         asked=page_question(req,asked,page)
-        box=req["_expert_beside"]=dict(map=page)
+        box=req["_expert_beside"]=dict(map=page,address=page_address(req))
     else:
         shown=" On the page now: "+", ".join(names[:45])
         if names and not private_text(shown):asked+=shown
@@ -8556,6 +8556,16 @@ def expert_beside(req,goal,site,names):
     threading.Thread(target=work,daemon=True).start();diagnostic("expert_beside",names=min(45,len(names)),map=len(box.get("map") or []))
     war_room(req,steps=[dict(n=0,name="",said=tr("war.asking",len(box.get("map") or [])),does="",box=None,state="ask")]) # The person sees that the expert is being asked, and with how much of the page.
 
+def page_address(req):
+    """The full address of the page in front, to tell whether it is still the page the expert was asked about."""
+    try:
+        front=page_in_front(req)
+        if not front:return ""
+        import __main__ as host
+        return next(iter(address_fields(host.window_identity(front[0]))),"")
+    except InterruptedError:raise
+    except Exception:check_cancellation();return ""
+
 def page_question(req,head,page):
     """The question to the expert about the page: the request, the whole numbered page, and how to answer."""
     parts=[f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1)]
@@ -8566,6 +8576,7 @@ def page_question(req,head,page):
             'Set only what the person asked: "from 2020" is the from alone, and the to stays as it is; only "between 2010 and 2018" sets both. '
             'Do not press search or apply between the filters: every filter first, and the button that applies them once at the end. '
             'The page may still hold choices from before that the person did not ask for now (an entry marked chosen now, a filter that shows a count, a chosen entry with an x, a field that is filled): the first steps clear them, so that only what was asked stays. '
+            'We talk step by step: when a press opens something whose entries you cannot see yet, such as the list of years, stop your steps right after that press; you are asked again with the page as it is then, and say what now. '
             'Only the map and the picture show what is chosen; a heading or the address may still tell the search before and is no choice. Never press an entry that is not on the map or in the list that a press opens. A step for a thing that is not on the map has n 0')
     return asked
 
@@ -8674,6 +8685,10 @@ def page_steps_run(req,emit,read,beside):
     steps=(beside.get("fields") or {}).get("page_steps") or []
     page=page_in_front(req)
     if not steps or not page or req.get("_page_steps_ran"):return False
+    asked_on=(req.get("_expert_beside") or {}).get("address")
+    if asked_on and not req.get("_page_steps_rounds") and page_address(req) not in ("",asked_on):
+        # The page changed since the expert was asked, for example Yak opened the site meanwhile: its steps belong to the page before. It is asked again with the page now.
+        diagnostic("page_steps_stale");steps=[]
     import re
     req["_page_steps_ran"]=True;plans=[]
     def named(n):
@@ -8687,12 +8702,13 @@ def page_steps_run(req,emit,read,beside):
         elif s["do"]=="type" and s.get("text"):
             if s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
             plans.append((s["text"],dict(kind="type",text=s["text"])))
-    if not plans:return False
+    if not plans and steps:return False
     said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
     def hold(kind,*values,**details):
         if kind in ("answer","providerError"):said.append(values)
         else:emit(kind,*values,**details)
-    try:instant_row(source,hold,read,("",plans,""),None,[])
+    try:
+        if plans:instant_row(source,hold,read,("",plans,""),None,[])
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("page_steps_failed",type=type(exc).__name__)
     done=source.get("_steps_done") or []
@@ -8704,14 +8720,14 @@ def page_steps_run(req,emit,read,beside):
     war_room_show(req)
     diagnostic("page_steps_run",steps=len(plans),done=len(done),whole=len(done)>=len(plans),duration_ms=round((time.monotonic()-began)*1000))
     whole=len(done)>=len(plans)
-    # Yak stays with the expert: after every round it sees the page as it is now and what was done, and says what is still to do, or nothing when the request is done. At most three rounds.
+    # Yak stays with the expert: after every round it sees the page as it is now and what was done, and says what is still to do, or nothing when the request is done. At most six rounds, in the same conversation with the expert.
     rounds=req.get("_page_steps_rounds",0)
-    if rounds>=3:return whole
+    if rounds>=6:return whole
     req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
     if not page:return whole
     did="; ".join(p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+". "
-    head+=("Every step worked. Look at the page now: if it already shows what the person asked, answer {\"steps\":[]}; otherwise give only the steps still missing" if whole else "This step did not work: "+plans[len(done)][0]+". The page as it is now follows; give the steps from here on")
+    head+=("Every step worked. What now? Look at the page now: if it already shows what the person asked, answer {\"steps\":[]}; otherwise give the next steps" if whole else "This step did not work: "+plans[len(done)][0]+". What now? The page as it is now follows")
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
     fields=page_steps_ask(req,page_question(req,head,page),page) or {}
     if not (fields.get("fields") or {}).get("page_steps"):

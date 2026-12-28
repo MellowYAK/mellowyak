@@ -5113,3 +5113,12 @@ Date: 2026-12-28. Source before: alpha.672 (b33ab75). Files: runtime_yak.py.
 - Fixes: re imported in page_steps_run; the plan pause comes only before the first action of a request, or once more when the expert's steps arrive later; never again in the middle for Yak's own plan.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.674 Step by step conversation with the expert
+
+Date: 2026-12-28. Source before: alpha.673 (b14a849). Files: runtime_yak.py.
+
+- Owner: a conversation with the expert in the same session, step by step: press the year, "what now?", the expert says type or choose 2016, "what now?", press search.
+- The rounds already go on in the same expert conversation (the expert's browser window stays for the request). Now the expert is told to stop its steps right after a press that opens something whose entries it cannot see yet (such as the list of years); Yak runs the steps, sends the page as it is then with what was done and asks "What now?"; up to six rounds; {"steps":[]} ends it.
+
+STATUS: built. The result in the real Yak follows.
