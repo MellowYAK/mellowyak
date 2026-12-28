@@ -299,12 +299,50 @@ sealed partial class Yak {
         row.Children.Add(Words(name,14,InkSoft));return row;
     }
     /// <summary>Puts the last text of a task in its place and folds the steps and the numbers behind two buttons.</summary>
+    // An answer is shown as a person lays it out: headings, points, bold words and bars of a share, not one long block.
+    // Lines that begin with "#" are headings, "-", "*" or "1." are points, **words** are bold, and "[60%]" draws a bar.
+    static void Rich(TextBlock line,string text){
+        line.Inlines.Clear();
+        if(String.IsNullOrEmpty(text)){line.Text="";return;}
+        var rows=text.Replace("\r","").Split('\n');bool first=true;
+        foreach(var raw in rows){
+            var row=raw.TrimEnd();
+            if(!first)line.Inlines.Add(new System.Windows.Documents.LineBreak());first=false;
+            if(row.Trim().Length==0)continue;
+            var t=row.TrimStart();bool head=false;string mark=null;
+            if(t.StartsWith("#")){head=true;t=t.TrimStart('#').Trim();}
+            else if(t.StartsWith("- ")||t.StartsWith("* ")||t.StartsWith("\u2022 ")){mark="\u2022  ";t=t.Substring(2).Trim();}
+            else{var m=System.Text.RegularExpressions.Regex.Match(t,@"^(\d{1,2})[.)]\s+");if(m.Success){mark=m.Groups[1].Value+".  ";t=t.Substring(m.Length);}}
+            if(mark!=null)line.Inlines.Add(new System.Windows.Documents.Run("   "+mark){Foreground=new SolidColorBrush(Color.FromRgb(0xFF,0x00,0x80)),FontWeight=FontWeights.Bold});
+            var bar=System.Text.RegularExpressions.Regex.Match(t,@"\[(\d{1,3})%\]");
+            string before=bar.Success?t.Substring(0,bar.Index):t,after=bar.Success?t.Substring(bar.Index+bar.Length):"";
+            Spans(line,before,head);
+            if(bar.Success){
+                int p=Math.Max(0,Math.Min(100,int.Parse(bar.Groups[1].Value)));int full=(int)Math.Round(p/10.0);
+                line.Inlines.Add(new System.Windows.Documents.Run(" "+new string('\u2588',full)){Foreground=new SolidColorBrush(Color.FromRgb(0xFF,0x00,0x80))});
+                line.Inlines.Add(new System.Windows.Documents.Run(new string('\u2588',10-full)){Foreground=new SolidColorBrush(Color.FromArgb(0x40,0x80,0x80,0x80))});
+                line.Inlines.Add(new System.Windows.Documents.Run(" "+p+"%"){FontWeight=FontWeights.Bold});
+                Spans(line,after,head);
+            }
+        }
+    }
+    static void Spans(TextBlock line,string t,bool head){
+        var parts=t.Split(new[]{"**"},StringSplitOptions.None);
+        for(int i=0;i<parts.Length;i++){
+            if(parts[i].Length==0)continue;
+            var run=new System.Windows.Documents.Run(parts[i]);
+            if(head){run.FontWeight=FontWeights.Bold;run.FontSize=line.FontSize+3;}
+            else if(i%2==1)run.FontWeight=FontWeights.Bold;
+            line.Inlines.Add(run);
+        }
+    }
+
     void Conclude(string text,Mood mood){
         var line=pendingText;pendingText=null;if(line==null)return;
         var stack=HolderOf(line);liveClock.Stop();
         if(live!=null && stack!=null)stack.Children.Remove(live);live=null;
         if(steps.Count>0){var end=steps[steps.Count-1];if(end.seconds<0)end.seconds=(DateTime.UtcNow-end.at).TotalSeconds;if(end.state==0 && mood==Mood.Sigh)end.state=2;}
-        line.Visibility=Visibility.Visible;line.Text=DisplayMessage(text);
+        line.Visibility=Visibility.Visible;Rich(line,DisplayMessage(text));
         if(stack!=null && (mood==Mood.Halt || mood==Mood.Sigh)){
             bool bad=mood==Mood.Sigh;stack.Children.Remove(line);string title=T(bad?"end.failed":text==L("ask.declined")?"end.declined":"end.stopped");
             // The heading says it already, so the same word does not stand under it again.

@@ -6493,3 +6493,12 @@ Date: 2026-12-28. Source before: alpha.710 (1b17b91). Files: runtime_yak.py
 - alpha.711: page reading only for a question about the page (summarize, what is there, worth it), not for an action, and it reads the answer as plain text (30 s at most). The choice of screen is kept while the screens and their windows stay the same. Steps that leave the page as it is (focus, typing, keys, ticking) run together, up to the first step that changes the page (a press, a link, an address, Enter); the expert is told to give several steps in a row when sure.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.712 Answers laid out: headings, points, bold, share bars
+
+Date: 2026-12-28. Source before: alpha.711 (7c41d5b). Files: runtime_yak.py Look.cs
+
+- Owner: a summary from Yak (for example of Yad2 results) is one long block of text, tiring to read; it should be laid out and illustrated, with lists, bold and shares, as other assistants do.
+- alpha.712: the chat shows an answer laid out: lines starting with # are headings, - or 1. are points with a pink mark, **words** are bold, and [60%] draws a pink bar with its share. The page reading asks the expert to answer in that layout (heading, points, bold prices, a bar where a share helps, no tables).
+
+STATUS: built. The result in the real Yak follows.

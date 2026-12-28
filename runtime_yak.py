@@ -9296,6 +9296,7 @@ def page_read(req,emit,read):
                   +(f"The links on the page: {listed}. If the items only show their details when opened, and the answer needs those details, answer only: OPEN followed by the numbers of up to eight of these links, such as OPEN 1, 4, 6. " if links else "")+
                   "Answer the person directly and practically, in the language of the request, as a knowledgeable friend: what is there, the main options with their prices where the page shows them, "
                   "and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short. Do not describe the website itself. "
+                  "Lay it out to be read at a glance: a short heading line starting with #, then points starting with - , prices and names in **bold**, and where a share helps, such as how many of the results fit, a bar written as [60%]. No tables. "
                   "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
                   "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")
         req["_looked_parts"]=None
@@ -9325,7 +9326,8 @@ def page_read(req,emit,read):
             for p in parts:tall.paste(p,(0,y));y+=p.height
             tall.save(place,"JPEG",quality=85)
             again=(f"Here are the items you named, opened one after another, the screen after each. Now answer the person: {goal}. "
-                   "Directly and practically, in the language of the request, as a knowledgeable friend: the main options with their prices and details, and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short.")
+                   "Directly and practically, in the language of the request, as a knowledgeable friend: the main options with their prices and details, and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short. "
+                   "Lay it out to be read at a glance: a heading line starting with #, points starting with - , prices and names in **bold**, a bar written as [60%] where a share helps. No tables.")
             try:out=google_ask(req,again,30,"google",picture=place) or {}
             except InterruptedError:raise
             except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
