@@ -143,6 +143,16 @@ window.presented|The application window is visible and in the foreground.|Окн
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
 he.word.slower|לאט יותר|לאט יותר
 he.word.faster|מהר יותר|מהר יותר
+he.free.only|להשתמש רק במודלים חינמיים|להשתמש רק במודלים חינמיים
+he.free.help|המודל שבחרת מנוסה ראשון. אם הוא עמוס או לא עונה, יאק עובר לבד לחינמי הבא עד שאחד עונה. כל עוד זה מופעל, יאק לא משתמש ב-OpenRouter בשום דבר שעולה כסף, גם לא בציור ובחיפוש. מודלים חינמיים עשויים לשמור את מה שנשלח אליהם.|המודל שבחרת מנוסה ראשון. אם הוא עמוס או לא עונה, יאק עובר לבד לחינמי הבא עד שאחד עונה. כל עוד זה מופעל, יאק לא משתמש ב-OpenRouter בשום דבר שעולה כסף, גם לא בציור ובחיפוש. מודלים חינמיים עשויים לשמור את מה שנשלח אליהם.
+he.free.list|{0} מודלים חינמיים. הנבחר מנוסה ראשון, והשאר מחליפים אותו כשהוא לא עונה.|{0} מודלים חינמיים. הנבחר מנוסה ראשון, והשאר מחליפים אותו כשהוא לא עונה.
+he.router.free|מודלים חינמיים|מודלים חינמיים
+he.free.next|המודל לא ענה. מנסה מודל חינמי אחר: {0}|המודל לא ענה. מנסה מודל חינמי אחר: {0}
+he.free.none|אף מודל חינמי לא עונה כרגע. אפשר לנסות שוב בעוד כמה דקות, או לבחור מודל אחר בהגדרות.|אף מודל חינמי לא עונה כרגע. אפשר לנסות שוב בעוד כמה דקות, או לבחור מודל אחר בהגדרות.
+he.free.day|הבקשות החינמיות של היום ב-OpenRouter נגמרו. מחר יהיו חדשות. עד אז אפשר לבחור בהגדרות את המודל שבמחשב הזה או מודל בתשלום.|הבקשות החינמיות של היום ב-OpenRouter נגמרו. מחר יהיו חדשות. עד אז אפשר לבחור בהגדרות את המודל שבמחשב הזה או מודל בתשלום.
+he.free.minute|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.
+he.free.balance|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.
+he.free.costs|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.
 he.hearing.keep|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 ג׳יגה בכרטיס המסך כל עוד יאק פתוח)|להשאיר את זיהוי הדיבור טעון כל הזמן (המשפט הראשון מובן מיד; תופס כ-2 ג׳יגה בכרטיס המסך כל עוד יאק פתוח)
 he.hearing.button|לכוון את השמיעה בשבילי|לכוון את השמיעה בשבילי
 he.hearing.help|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.
@@ -656,6 +666,16 @@ account.browser|Cannot open the local page. Check the Windows default browser.|�
 account.stop|Close the DeepSeek connection|Закрыть соединение DeepSeek
 api.balance|DeepSeek reports insufficient API balance for this key (HTTP {0}). Check the account linked to the key.|DeepSeek сообщает о нехватке средств на счёте API для этого ключа (HTTP {0}). Проверьте аккаунт ключа.
 api.http|Provider request failed (HTTP {0}).|Ошибка запроса к провайдеру (HTTP {0}).
+free.only|Use only free models|Использовать только бесплатные модели
+free.help|The model you chose is tried first. When it is busy or does not answer, Yak goes on to the next free one by itself until one answers. While this is on, Yak uses nothing at OpenRouter that costs money, not for drawing or searching either. Free models may keep what is sent to them.|Сначала пробуется выбранная модель. Если она занята или не отвечает, Yak сам переходит к следующей бесплатной, пока одна не ответит. Пока это включено, Yak не использует в OpenRouter ничего платного, в том числе для рисования и поиска. Бесплатные модели могут сохранять то, что им отправлено.
+free.list|{0} free models. The chosen one is tried first, the others take over when it does not answer.|Бесплатных моделей: {0}. Выбранная пробуется первой, остальные заменяют её, если она не отвечает.
+router.free|Free models|Бесплатные модели
+free.next|The model did not answer. Trying another free one: {0}|Модель не ответила. Пробую другую бесплатную: {0}
+free.none|No free model answers at the moment. Try again in a few minutes, or choose another model in the settings.|Сейчас ни одна бесплатная модель не отвечает. Повторите через несколько минут или выберите другую модель в настройках.
+free.day|The free requests of today at OpenRouter are used up. There are new ones tomorrow. Until then choose the model on this computer or a paid one in the settings.|Бесплатные запросы OpenRouter на сегодня закончились. Завтра появятся новые. До этого выберите в настройках локальную или платную модель.
+free.minute|Too many free requests in one minute. Try again in a minute.|Слишком много бесплатных запросов за минуту. Повторите через минуту.
+free.balance|OpenRouter refuses free models too, because the balance of the account is negative.|OpenRouter отклоняет и бесплатные модели, потому что баланс счёта отрицательный.
+free.costs|This costs money at OpenRouter, and the settings allow only free models.|Это платно в OpenRouter, а в настройках разрешены только бесплатные модели.
 router.auto|Let OpenRouter choose|Пусть выберет OpenRouter
 router.reload|Load the list again|Обновить список
 router.loading|Loading models. Auto is available now.|Загрузка моделей. Автовыбор уже доступен.

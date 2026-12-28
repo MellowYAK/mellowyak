@@ -4659,3 +4659,14 @@ Date: 2026-12-28. Source before: alpha.527 (c7bf86d). Files: runtime_yak.py.
 - With the automatic choice of OpenRouter as the model, every request was sent to be drawn and failed (HTTP 400). It now thinks and acts like any other model.
 
 STATUS: built, pushed. The choice of the way was checked by calling the function; no request with the automatic choice was sent, because it costs money of the owner. The free Nemotron 3 Ultra answers HTTP 404: OpenRouter lists its only server as down, this is no fault of Yak.
+
+### Alpha.529 Free models, one after the other
+
+Date: 2026-12-28. Source before: alpha.528 (2c2d92d). Files: runtime_yak.py, worker.py, Interaction.cs, languages.txt.
+
+- Free models of OpenRouter: the chosen one is asked first. When it is away, full, silent or refuses the request, Yak asks the next free one by itself, until one answers. One that failed rests for some minutes, one that answered comes first next time. Requests with pictures go only to models that see.
+- A switch "Use only free models": nothing at OpenRouter that costs money is used then, no paid model, no drawing, no paid search.
+- The settings show the list of all free models that can work with Yak, and "openrouter/free", where OpenRouter picks one.
+- The limits of the day and of the minute, and a negative balance, are explained in plain words.
+
+STATUS: built. The result in the real Yak follows.

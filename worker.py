@@ -970,6 +970,9 @@ def apply(plan, refs, window, check_window, seen, host_hwnd, active, agent=False
 
 from urllib.error import HTTPError
 
+def told_http(exc,provider):
+    return getattr(exc,"told",None) or http_message(exc.code,provider)
+
 def http_message(code,provider):
     if provider==3 and code==401:
         return rt.tr("router.rejected")
@@ -7160,7 +7163,7 @@ You are the conversation model. A separate renderer can create media. Only for a
                 emit("providerError",rt.tr("scene.choose"))
                 return
             try:rt.router_generate(render,kind,emit)
-            except HTTPError as exc:emit("providerError",http_message(exc.code,3))
+            except HTTPError as exc:emit("providerError",told_http(exc,3))
             except Exception as exc:
                 rt.diagnostic("media_error",type=type(exc).__name__)
                 emit("providerError",rt.tr("gen.failed")+" ["+type(exc).__name__+"]")
@@ -7278,7 +7281,7 @@ def dispatch_request(req):
         if not req.get("provider"):
             raise
         rt.trace("error",{"where":"dispatch","status":exc.code})
-        emit("providerError",rt.tr("outside_brain.unreachable") if rt.brain_mode() else http_message(exc.code,req["provider"]))
+        emit("providerError",rt.tr("outside_brain.unreachable") if rt.brain_mode() else told_http(exc,req["provider"]))
     except Exception as exc:
         rt.trace("error",{"where":"dispatch","type":type(exc).__name__})
         if rt.brain_mode() and isinstance(exc,(rt.urllib.error.URLError,ConnectionError)):
@@ -7504,7 +7507,7 @@ def run(req):
             try:rt.router_generate(req,kind,emit)
             except HTTPError as exc:
                 rt.diagnostic("media_http",status=exc.code)
-                emit("providerError",http_message(exc.code,3))
+                emit("providerError",told_http(exc,3))
             except Exception as exc:
                 rt.diagnostic("media_error",type=type(exc).__name__)
                 emit("providerError",rt.tr("gen.failed")+" ["+type(exc).__name__+"]")
@@ -7521,7 +7524,7 @@ def run(req):
                 raise ValueError()
             emit("utility",rt.tr("setup.connected"))
         except HTTPError as exc:
-            emit("catalogError",http_message(exc.code,req["provider"]))
+            emit("catalogError",told_http(exc,req["provider"]))
         except TimeoutError:
             emit("catalogError",rt.tr("probe.timeout"))
         except URLError:
@@ -7534,7 +7537,7 @@ def run(req):
         try:
             emit("utility",rt.catalog(req))
         except HTTPError as exc:
-            emit("catalogError",http_message(exc.code,req["provider"]))
+            emit("catalogError",told_http(exc,req["provider"]))
         except (URLError,TimeoutError):
             emit("catalogError",rt.tr("catalog.network"))
         except Exception:

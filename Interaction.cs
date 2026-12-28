@@ -18,10 +18,11 @@ sealed partial class Yak {
         catch(Exception){report.Text=L("router.hint");}
     }
     // Filter the full cached catalog without changing a manually selected model ID.
-    static int SearchModels(ComboBox list,string[] ids,string search,bool openAI,string selected){
+    static bool FreeModel(string id){return id!=null && (id.EndsWith(":free",StringComparison.Ordinal) && !id.StartsWith("~") || id==RouterFree);}
+    static int SearchModels(ComboBox list,string[] ids,string search,bool openAI,string selected,bool free=false){
         string query=(search??"").Trim();
         string[] matches=Array.FindAll(ids??new string[0],delegate(string id){
-            return (!openAI || id.StartsWith("openai/",StringComparison.OrdinalIgnoreCase)) &&
+            return (!free || FreeModel(id)) && (!openAI || id.StartsWith("openai/",StringComparison.OrdinalIgnoreCase)) &&
                 (query.Length==0 || id.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0);
         });
         string previous=selected??list.Text;
@@ -39,23 +40,25 @@ sealed partial class Yak {
         parent.Children.Add(box);
     }
     string[] routerIds;
-    bool routerOpenAI,routerFiltering;
+    bool routerOpenAI,routerFree,routerFiltering;
     readonly TextBox routerSearch=ModelSearchBox();
     void ApplyRouterModelSearch(){
         if(routerIds==null)return;
         routerFiltering=true;
         try{
-            int count=SearchModels(routerList,routerIds,routerSearch.Text,routerOpenAI,model.Text.Trim());
-            routerNote.Text=String.Format(L("catalog.matches"),count,routerIds.Length);
+            int count=SearchModels(routerList,routerIds,routerSearch.Text,routerOpenAI,model.Text.Trim(),provider.SelectedIndex==3 && (routerFree || freeOnly.IsChecked==true));
+            routerNote.Text=provider.SelectedIndex==3 && (routerFree || freeOnly.IsChecked==true)?String.Format(L("free.list"),count):String.Format(L("catalog.matches"),count,routerIds.Length);
         }finally{routerFiltering=false;}
     }
-    const string RouterAuto="openrouter/auto";
+    const string RouterAuto="openrouter/auto",RouterFree="openrouter/free";
+    readonly CheckBox freeOnly=Option("free.only");
+    string FreeOnlyPath {get{return System.IO.Path.Combine(home,"free-only.flag");}}
     readonly StackPanel routerBox=new StackPanel {Visibility=Visibility.Collapsed};
     readonly ComboBox routerList=new ComboBox {MaxDropDownHeight=235,IsTextSearchEnabled=true,MinHeight=28};
     readonly TextBlock routerNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(2)};
     System.Diagnostics.Process routerJob;
     void DefaultRouter(){
-        if(provider.SelectedIndex==3 && String.IsNullOrWhiteSpace(model.Text))model.Text=RouterAuto;
+        if(provider.SelectedIndex==3 && String.IsNullOrWhiteSpace(model.Text))model.Text=freeOnly.IsChecked==true?RouterFree:RouterAuto;
     }
     void StopRouterList(){
         var old=routerJob;routerJob=null;
@@ -99,12 +102,23 @@ sealed partial class Yak {
         Add(buttons,L("router.reload"),LoadRouterList);
         var links=Row();
         Add(links,L("router.keys"),delegate {KeyPage(routerNote);});
-        Add(links,L("router.openai"),delegate {routerOpenAI=true;ApplyRouterModelSearch();});
-        Add(links,L("router.all"),delegate {routerOpenAI=false;ApplyRouterModelSearch();});
+        Add(links,L("router.free"),delegate {routerFree=true;routerOpenAI=false;ApplyRouterModelSearch();routerList.IsDropDownOpen=routerIds!=null;});
+        Add(links,L("router.openai"),delegate {routerOpenAI=true;routerFree=false;ApplyRouterModelSearch();});
+        Add(links,L("router.all"),delegate {routerOpenAI=routerFree=false;ApplyRouterModelSearch();});
         var hint=new TextBlock {Text=L("router.hint"),TextWrapping=TextWrapping.Wrap};
         routerBox.Children.Add(hint);
+        var freeHelp=new TextBlock {Text=L("free.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,0,4,8)};
+        freeOnly.IsChecked=System.IO.File.Exists(FreeOnlyPath);
+        freeOnly.Click+=delegate {
+            try{System.IO.Directory.CreateDirectory(home);if(freeOnly.IsChecked==true)System.IO.File.WriteAllText(FreeOnlyPath,"1");else System.IO.File.Delete(FreeOnlyPath);}catch(Exception){freeOnly.IsChecked=System.IO.File.Exists(FreeOnlyPath);status.Text=L("ui.cannot_save_preferences");return;}
+            // A model that costs money is not used any more, so it does not stay in the field either.
+            if(freeOnly.IsChecked==true && provider.SelectedIndex==3 && !FreeModel(model.Text.Trim()))model.Text=RouterFree;
+            autoButton.IsEnabled=freeOnly.IsChecked!=true;ApplyRouterModelSearch();
+        };
+        autoButton.IsEnabled=freeOnly.IsChecked!=true;
+        routerBox.Children.Add(freeOnly);routerBox.Children.Add(freeHelp);
         provider.SelectionChanged+=delegate {
-            hint.Visibility=links.Visibility=autoButton.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
+            hint.Visibility=links.Visibility=autoButton.Visibility=freeOnly.Visibility=freeHelp.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
         };
         secret.PasswordChanged+=delegate {
             if(provider.SelectedIndex!=3){StopRouterList();routerIds=null;routerList.ItemsSource=null;routerNote.Text=L("router.first");}
@@ -451,7 +465,7 @@ sealed partial class Yak {
         settings.Children.Insert(1,credentials);
         RouterSettings();
         provider.SelectionChanged+=delegate {
-            StopRouterList();routerIds=null;routerOpenAI=false;routerSearch.Clear();routerBox.Visibility=Visibility.Collapsed;routerList.ItemsSource=null;
+            StopRouterList();routerIds=null;routerOpenAI=routerFree=false;routerSearch.Clear();routerBox.Visibility=Visibility.Collapsed;routerList.ItemsSource=null;
             secret.Password=ReadKey(provider.SelectedIndex);
             if(provider.SelectedIndex==0){
                 credentials.Visibility=Visibility.Collapsed; model.Text=savedLocal??"";
@@ -460,7 +474,7 @@ sealed partial class Yak {
                 credentials.Visibility=Visibility.Visible; model.Clear();
             }
             if(provider.SelectedIndex==3){
-                DefaultRouter();routerList.ItemsSource=new[]{RouterAuto};routerList.SelectedIndex=0;
+                DefaultRouter();routerList.ItemsSource=new[]{RouterAuto,RouterFree};routerList.SelectedItem=model.Text;
             }
             if(provider.SelectedIndex>0)routerBox.Visibility=Visibility.Visible;
             llama.IsEnabled=provider.SelectedIndex==0;

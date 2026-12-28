@@ -304,6 +304,7 @@ def native_planning_supported(req):
     if not req.get("provider") and not req.get("llama"):return local_tools_supported(req)
     if req.get("provider")!=3:return False
     if tars_computer_use_protocol(req):return False
+    if free_way(req) and free_models():return True
     model=req.get("model","")
     if model not in _native_support:
         supported=False
@@ -7861,6 +7862,7 @@ def visual_model_route(req):
     if not req.get("visualAssist"):return "structured"
     def supports(model):
         if not model:return False
+        if free_way(req):return free_sees(req)
         if "_image_models" not in req:
             try:
                 with urllib.request.urlopen("https://openrouter.ai/api/v1/models",timeout=5) as response:
@@ -22391,6 +22393,7 @@ def media_request(req,url,payload=None):
     parsed=urlsplit(url)
     if not url.startswith(ROUTER_BASE) or parsed.netloc!="openrouter.ai" or ".." in parsed.path or "\\" in url:raise ValueError("Media origin")
     if payload is None and not parsed.path.startswith("/api/v1/videos/"):raise ValueError("Video link")
+    if payload is not None and free_only():raise FreeModelsAway(tr("free.costs"),402)
     headers={"Authorization":"Bearer "+req["apiKey"].strip(),"Content-Type":"application/json"}
     return http.open(urllib.request.Request(url,data=None if payload is None else json.dumps(payload).encode(),headers=headers),timeout=240 if payload else 60)
 
@@ -22607,10 +22610,10 @@ def catalog(req):
         names.difference_update(media_models())
     if provider==3 and not req.get("role"):
         names.update(media_models(True))
-        names.discard("openrouter/auto")
+        names.discard("openrouter/auto");names.discard(FREE_ANY)
     ordered=sorted(names,key=lambda n:(not n.startswith(preferred),n.casefold()))
     if provider==3 and not req.get("role"):
-        ordered.insert(0,"openrouter/auto")
+        ordered[:0]=["openrouter/auto",FREE_ANY]
     return json.dumps(ordered)
 
 
@@ -23359,12 +23362,148 @@ def brain_reply(response):
         return {"choices":[dict(message=dict(message,content=message.get("content") or ""),finish_reason=choice.get("finish_reason"))]}
     raise StreamProtocolError("Brain ended without a reply")
 
+FREE_ANY="openrouter/free"
+
+def yak_home():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"
+
+def free_only():
+    """The person wants nothing at OpenRouter that costs money."""
+    return (yak_home()/"free-only.flag").exists()
+
+class FreeModelsAway(urllib.error.HTTPError):
+    """No free model can be used now. It carries the sentence for the person."""
+    def __init__(self,told,code=503):
+        super().__init__("",code,"free models",{},io.BytesIO(b""));self.told=told
+
+_free_rows=None
+def free_models():
+    """The models that cost nothing, can carry out actions and have room for a request of Yak. Kept for six hours."""
+    global _free_rows
+    if _free_rows and time.time()-_free_rows[0]<21600:return _free_rows[1]
+    cache=yak_home()/"free-models.json";kept=None
+    try:
+        kept=json.loads(cache.read_text(encoding="utf-8"))
+        if 0<=time.time()-kept["time"]<21600 and kept["models"]:
+            _free_rows=(kept["time"],kept["models"]);return kept["models"]
+    except (OSError,ValueError,KeyError,TypeError):kept=None
+    try:
+        with cancellable_model_open(urllib.request.Request("https://openrouter.ai/api/v1/models"),10) as response:rows=json.load(response)["data"]
+        found=[]
+        for row in rows:
+            name=row.get("id");can=set(row.get("supported_parameters") or []);kinds=row.get("architecture") or {}
+            if not isinstance(name,str) or not name.isprintable() or len(name)>200 or name.startswith("~") or not name.endswith(":free") or not {"tools","tool_choice"}<=can:continue
+            try:
+                if any(float(v or 0) for v in (row.get("pricing") or {}).values() if not isinstance(v,(dict,list))):continue
+            except (TypeError,ValueError):continue
+            if kinds.get("output_modalities")!=["text"] or (row.get("context_length") or 0)<65536:continue
+            efforts=(row.get("reasoning") or {}).get("supported_efforts")
+            found.append(dict(id=name,sees="image" in (kinds.get("input_modalities") or []),low="low" in efforts if isinstance(efforts,list) else "reasoning_effort" in can))
+        if found:
+            _free_rows=(time.time(),found);write_quietly(cache,dict(time=time.time(),models=found));return found
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("free_models_failed",type=type(exc).__name__)
+    return (kept or {}).get("models") or []
+
+def write_quietly(path,value):
+    try:
+        path.parent.mkdir(parents=True,exist_ok=True);new=path.with_name(path.name+"."+uuid.uuid4().hex+".tmp")
+        new.write_text(json.dumps(value),encoding="utf-8");os.replace(new,path)
+    except OSError:pass
+
+def free_health():
+    try:
+        value=json.loads((yak_home()/"free-health.json").read_text(encoding="utf-8"))
+        return value if isinstance(value,dict) else {}
+    except (OSError,ValueError):return {}
+
+def note_free(name,rest=0):
+    """A model that could not answer rests for a while; one that did comes first after the choice of the person."""
+    rows=free_health();row=rows.get(name) if isinstance(rows.get(name),dict) else {}
+    if rest:row=dict(row,rest=time.time()+rest)
+    elif row.get("rest") or time.time()-row.get("ok",0)>600:row=dict(ok=time.time())
+    else:return
+    rows[name]=row;write_quietly(yak_home()/"free-health.json",rows)
+
+def free_way(req):
+    """Whether this request goes through the free models one after the other: the person allows only free ones, or chose a free one."""
+    return req.get("provider")==3 and not brain_mode() and not experiment_text_only() and (free_only() or str(req.get("model","")).strip().endswith(":free") or str(req.get("model","")).strip()==FREE_ANY)
+
+def free_order(req,pictures=False):
+    """The chosen model first, then those that answered lately, then those that see pictures. What just failed waits at the end."""
+    import re
+    rows={r["id"]:r for r in free_models()};health=free_health();now=time.time();chosen=str(req.get("model","")).strip()
+    def rank(name):
+        row=health.get(name) if isinstance(health.get(name),dict) else {};small=re.search(r"-(\d+(?:\.\d+)?)b\b",name)
+        return (row.get("rest",0)>now,name!=chosen,bool(small and float(small[1])<8),-(row.get("ok",0) if now-row.get("ok",0)<604800 else 0),not rows[name]["sees"])
+    names=sorted((n for n in rows if rows[n]["sees"] or not pictures),key=rank)
+    ready=[n for n in names if not (health.get(n) or {}).get("rest",0)>now]
+    for name in rows:
+        _native_support[name]=True;_reasoning_support[name]=bool(rows[name]["low"])
+    _native_support[FREE_ANY]=True;_reasoning_support[FREE_ANY]=False
+    # The free choice of OpenRouter itself takes any model that is there, so it is the last resort before those that just failed.
+    return ready+[FREE_ANY]+[n for n in names if n not in ready]
+
+def free_sees(req):
+    """Whether the free model that is next to answer understands pictures."""
+    first=free_order(req)[0]
+    return first==FREE_ANY or any(r["id"]==first and r["sees"] for r in free_models())
+
 def cloud(req,messages,emit=None):
+    """One answer of the chosen model. Free models are often full or away: then the next free one is asked, until one answers."""
+    if not free_way(req):return cloud_answer(req,messages,emit)
+    from urllib.error import HTTPError,URLError
+    if req.get("_web_search") or free_only() and req.get("_usage_phase")=="web" and not str(req.get("model","")).endswith(":free"):
+        if free_only():raise FreeModelsAway(tr("free.costs"),402)
+        return cloud_answer(req,messages,emit)
+    pictures=any(isinstance(m.get("content"),list) and any(isinstance(p,dict) and p.get("type")=="image_url" for p in m["content"]) for m in messages)
+    names=free_order(req,pictures)[:7];shown=[];began=time.monotonic();last=None
+    def tell(kind,*values,**details):
+        shown.append(kind);return emit(kind,*values,**details)
+    for number,name in enumerate(names):
+        check_cancellation()
+        if number and time.monotonic()-began>100:break
+        if last is not None:
+            diagnostic("free_model_next",model=name,after=type(last).__name__,status=getattr(last,"code",None))
+            try:
+                import __main__ as host
+                if hasattr(host,"emit"):host.emit("planning",tr("free.next",name.split("/")[-1].removesuffix(":free")))
+            except Exception:check_cancellation()
+        waited=False
+        while True:
+            try:
+                answer=cloud_answer(dict(req,model=name,_free_chain=number<len(names)-1),messages,tell if emit else None)
+                if isinstance(answer,str) and not answer.strip():raise ModelSilent("empty")
+                note_free(name);return answer
+            except StreamActionReady:
+                note_free(name);raise
+            except (InterruptedError,PlanningExpired,ModelOutputTruncated):raise
+            except HTTPError as exc:
+                last=exc
+                try:detail=exc.read(4096).decode("utf-8","replace").casefold()
+                except Exception:detail=""
+                if exc.code==401:raise
+                if exc.code==402:raise FreeModelsAway(tr("free.balance"),402) from exc
+                if "per-day" in detail:raise FreeModelsAway(tr("free.day"),429) from exc
+                if "per-min" in detail:
+                    # This limit counts all free models together, so another one would not help. It ends by itself.
+                    if waited:raise FreeModelsAway(tr("free.minute"),429) from exc
+                    waited=True;diagnostic("free_minute_limit")
+                    for _ in range(150):check_cancellation();time.sleep(.1)
+                    continue
+                note_free(name,120 if exc.code==429 else 600)
+            except (ModelSilent,StreamProtocolError,URLError,TimeoutError,ConnectionError) as exc:
+                last=exc;note_free(name,300)
+            break
+        # What the person already reads is not begun again by another model.
+        if "partial" in shown:raise last
+    raise FreeModelsAway(tr("free.none")) from last
+
+def cloud_answer(req,messages,emit=None):
     import re
     req=dict(req)
     if brain_mode():req["provider"]=3
     provider=req["provider"];main_model=req.get("model","")
-    helper=helper_model(req,messages)
+    helper=None if "_free_chain" in req else helper_model(req,messages)
     if helper:req["model"]=helper
     action_record=req.get("_action_record")
     model=req.get("model","")
@@ -23509,10 +23648,11 @@ def cloud(req,messages,emit=None):
     try:
         try:
             thinking=body.get("reasoning") if isinstance(body.get("reasoning"),dict) else {}
-            first=(45 if thinking.get("effort") in ("medium","high","xhigh") else 12) if provider and body.get("stream") and not brain_mode() else None
+            first=(45 if thinking.get("effort") in ("medium","high","xhigh") else 20 if "_free_chain" in req else 12) if provider and body.get("stream") and not brain_mode() else None
             try:obj,streamed=fetch(first)
             except ModelSilent:
                 check_cancellation();diagnostic("model_silent",waited_s=first)
+                if req.get("_free_chain"):raise # Another free model is quicker than a second try.
                 note_poor_upstream(req.get("_served_by"),"silent")
                 obj,streamed=fetch()
         except ModelOutputTruncated:
