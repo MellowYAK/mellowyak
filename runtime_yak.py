@@ -1000,6 +1000,26 @@ def early_labels(handle):
             return look[4]
     return visible_labels(handle)
 
+def others_of_program(req,program,close):
+    """The other windows of the same program. When all shall close, each gets the same request as its X button, and what stays open is named."""
+    import win32gui
+    if not program:return {}
+    def left():return [w for w in everything_open(req) if w["program"].casefold()==program.casefold()]
+    rest=left();out={}
+    if close and rest:
+        # A window that waits for the answer to a question of its own is left alone.
+        asked=[w for w in rest if win32gui.IsWindowEnabled(w["handle"])]
+        for w in asked:
+            check_cancellation()
+            try:win32gui.PostMessage(w["handle"],16,0,0)
+            except win32gui.error:pass
+        until=time.monotonic()+4
+        while time.monotonic()<until and any(win32gui.IsWindow(w["handle"]) for w in asked):check_cancellation();time.sleep(.05)
+        out["also_closed"]=[w["title"] for w in asked if not win32gui.IsWindow(w["handle"])];rest=left()
+        diagnostic("program_windows_closed",asked=len(asked),closed=len(out["also_closed"]),left=len(rest))
+    out["still_open_of_this_program"]=[dict(title=w["title"],handle=w["handle"],pid=w["pid"]) for w in rest]
+    return out
+
 def everything_open(req):
     """All windows with a place on the taskbar, also those that are minimized, from the front one backwards. Only names, read in a few milliseconds."""
     import win32gui,win32process,psutil
@@ -1014,7 +1034,7 @@ def everything_open(req):
             if pid==req.get("host"):return True
             if pid not in names:names[pid]=psutil.Process(pid).name()
             if names[pid].casefold() in ("textinputhost.exe","shellexperiencehost.exe") or title=="Program Manager" or private_text(title):return True
-            out.append(dict(program=names[pid],title=title[:90],**({"minimized":True} if win32gui.IsIconic(h) else {})))
+            out.append(dict(program=names[pid],title=title[:160],handle=h,pid=pid,**({"minimized":True} if win32gui.IsIconic(h) else {})))
         except Exception:pass
         return len(out)<20
     try:win32gui.EnumWindows(one,None)
@@ -3635,7 +3655,7 @@ def update_person_memory(req,acted=False):
             old=item.get("replaces") if isinstance(item,dict) else None
             review=c.execute("SELECT body FROM memory WHERE id=? AND kind='taught' AND source='review'",(old,)).fetchone() if type(old) is int and old in req.get("_rules_known",()) else None
             if not quote and review:quote=spoken_quote(item.get("quote"),review[0])
-            if not quote:continue
+            if not quote or len(quote.split())<3:continue # "Faster" steers one task and is no rule.
             program,site=place_now(req);where=item.get("where")
             told=(req.get("_reviews_open") or {}).get(str(item.get("review") or ""))
             if told:
@@ -5945,7 +5965,7 @@ def goal_context(req):
         req["_in_use_window"]=current["window_handle"]
         if not current["minimized"]:glide_to_named_control(req,current["window_handle"])
     opened=everything_open(req)
-    if opened:packet["everything_open_now"]=dict(windows=opened,note="From the front one backwards. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again.")
+    if opened:packet["everything_open_now"]=dict(windows=opened,note="From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
@@ -7032,7 +7052,7 @@ NATIVE={
  "window_bind":("read","Bind an exact process window by native handle or by process id and creation time in microseconds, including a hidden top-level window, for read-only accessibility discovery. Returns a target for control_list and control_action; the target does not authorize input.","pid*:i started_us*:i handle:i"),
  "window_focus":("system","Focus an observed window using its handle and PID; the schema fields are handle and pid, and no target token is accepted. The runtime resolves its title. A dispatched focus change requires the requested foreground state to be observed.","handle*:i pid*:i title"),
  "window_present":("system","Show, maximize, minimize, restore, move or resize a uniquely identified window, including a bound hidden main window, then verify visibility and accessibility. operation is show, maximize, minimize, restore or place. place moves and resizes at once, without dragging: give corner (such as top_left, right_half or center) or x and y of the upper left corner in screen pixels, and width or height in pixels only when the size has to change. A dispatched presentation change still requires the requested state to be observed.","target* maximize:b operation corner x:i y:i width:i height:i"),
- "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This is the same request as the X button, including for a program that then keeps running in the background, so do not look for or click the X. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. A window held by a modal dialog is not closed; its dialog is returned to handle first. Verify the original window is absent.","handle*:i pid*:i title"),
+ "window_close":("destructive","Request graceful close of one observed window using its handle and PID; the runtime resolves its title. This is the same request as the X button, including for a program that then keeps running in the background, so do not look for or click the X. This closes one window, not the application process: hidden and minimized windows remain present. Do not dismiss save dialogs. A window held by a modal dialog is not closed; its dialog is returned to handle first. Verify the original window is absent. When the person wants all windows of this program closed, set all_of_program true: one call closes them all. still_open_of_this_program in the result names what is left.","handle*:i pid*:i title all_of_program:b"),
  "window_status":("read","Inspect the original identity bound by a preceding close request. Reports absent, present, or unknown, and process_state exited, alive or unknown for the program behind it. Hidden and minimized windows remain present.","handle*:i"),
  "cloud_sync":("remote","Use configured rclone remotes, list, copy or sync. Preview by default. Live sync requires allow_delete.","operation* source destination dry_run:b allow_delete:b"),
  "xlsx_edit":("write_reversible","Edit cell addresses in a new workbook copy and verify values.","path* destination* sheet cells*:o"),
@@ -10737,7 +10757,7 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
     glide_stop();state=dict(handle=handle,direction=direction,speed=speed,stop=threading.Event(),moved=threading.Event(),failed=threading.Event(),end=False);_glide=state
     def run():
         import comtypes,ctypes,win32gui,win32process
-        comtypes.CoInitialize()
+        comtypes.CoInitialize();sign={}
         try:
             from pywinauto.uia_element_info import UIAElementInfo
             from pywinauto.controls.uiawrapper import UIAWrapper
@@ -10747,18 +10767,32 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
             first=now=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize;pid=win32process.GetWindowThreadProcessId(handle)[1];away=resting=0
             key=ctypes.windll.user32.GetAsyncKeyState
             if now<0 or not 0<view<100:return
+            kernel=ctypes.windll.kernel32;kernel.OpenEventW.restype=ctypes.c_void_p;kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32];kernel.SetEvent.argtypes=kernel.ResetEvent.argtypes=kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+            named=os.environ.get("HEYYAK_GLIDE","")
+            if named:sign={n:kernel.OpenEventW(0x100002,False,named+"-"+n) for n in ("on","faster","slower","halt")}
+            said=lambda n:bool(sign.get(n)) and kernel.WaitForSingleObject(sign[n],0)==0
+            for n in ("faster","slower","halt"):said(n) # What was pressed before does not count.
+            if sign.get("on"):kernel.SetEvent(sign["on"])
             while not state["stop"].wait(.03):
+                # The buttons and the words of the chat work at once, also while a model thinks.
+                if said("halt") or _cancel_handle and kernel.WaitForSingleObject(_cancel_handle,0)==0:break
+                if said("faster"):state["speed"]=min(len(GLIDE_SPEEDS)-1,state["speed"]+1)
+                if said("slower"):state["speed"]=max(0,state["speed"]-1)
                 moment=time.monotonic();gone=min(.2,moment-last);last=moment
                 if moment-began>1200 or not win32gui.IsWindow(handle) or win32gui.IsIconic(handle):break
                 front=win32gui.GetForegroundWindow();owner=win32process.GetWindowThreadProcessId(front)[1] if front else 0
                 away=away+gone if owner not in (pid,host_pid,0) else 0
                 # Escape, a click in the window, or work in another program ends it, as it does for a person who scrolls.
                 if away>2 or key(27)&0x8000 or front==handle and key(1)&0x8000 and win32gui.GetAncestor(win32gui.WindowFromPoint(win32gui.GetCursorPos()),2)==handle:break
+                # A page that loads more while it is read gets longer, and the same percentage is then another place.
+                size=pattern.CurrentVerticalViewSize
+                if abs(size-view)>view*.002:
+                    view=size;now=pattern.CurrentVerticalScrollPercent
+                    if not 0<view<100:break
                 now+=state["direction"]*GLIDE_SPEEDS[state["speed"]]*gone/(best[2]*(100-view)/view)*100
                 pattern.SetScrollPercent(-1,max(0.0,min(100.0,now)))
                 if moment-checked>.4:
-                    checked=moment;real=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize
-                    if not 0<view<100:break
+                    checked=moment;real=pattern.CurrentVerticalScrollPercent
                     if abs(real-first)*(best[2]*(100-view)/view)/100>4:state["moved"].set()
                     # The person may turn the wheel meanwhile, and a page can grow while it is read.
                     if abs(real-now)*(best[2]*(100-view)/view)/100>60:now=real
@@ -10769,6 +10803,9 @@ def glide_start(handle,direction=1,speed=2,host_pid=None):
         except Exception as exc:diagnostic("glide_failed",type=type(exc).__name__)
         finally:
             state["stop"].set()
+            if sign.get("on"):kernel.ResetEvent(sign["on"])
+            for one in sign.values():
+                if one:kernel.CloseHandle(one)
             if not state["moved"].is_set():state["failed"].set()
             comtypes.CoUninitialize()
     state["thread"]=threading.Thread(target=run,daemon=True);state["thread"].start();until=time.monotonic()+3.5
@@ -13428,6 +13465,8 @@ def system_action(key,a,req=None):
         (req or {}).setdefault("_closed_titles",{})[h]=(binding[1][0],a["title"])
         record=((req or {}).get("_exit_windows") or {}).get(h)
         retained="ineffective" in (record or {})
+        try:program=__import__("psutil").Process(binding[1][0]).name()
+        except Exception:program=""
         try:win32gui.PostMessage(h,16,0,0)
         except win32gui.error as exc:
             if exc.winerror!=5:raise
@@ -13461,7 +13500,7 @@ def system_action(key,a,req=None):
                                       other_windows=[],other_visible=None,other_hidden=None,
                                       reason="closure_evidence_unavailable")
                     (req or {}).setdefault("_post_close_evidence",{})[h]=evidence
-                    return dict(closed=True,verified=True,recovery_evidence=evidence)
+                    return dict(closed=True,verified=True,recovery_evidence=evidence,**others_of_program(req,program,a.get("all_of_program") is True))
                 import win32api,win32event
                 if record.get("pid")!=binding[1][0] or record.get("started_us") is None:
                     evidence=post_close_evidence(binding,record,req)
@@ -21176,7 +21215,8 @@ def mcp(req,method,params,emit,read,exit_selector=None):
         own_window_passthrough(req,False)
         try:return read()
         finally:own_window_passthrough(req,True)
-    own_window_passthrough(req,True)
+    # Reading words needs nothing from the place under the chat, and the person must be able to press Stop meanwhile.
+    if name!="yak.window_text":own_window_passthrough(req,True)
     try:
         yield_to_person(name,req)
         ensure_front(name,params.get("arguments") or {},req)

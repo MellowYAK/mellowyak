@@ -4397,3 +4397,18 @@ Date: 2026-12-28. Source before: alpha.501 (8415e5e). Files: `runtime_yak.py`, `
 - "Learn from your mistakes", or from the feedback, can be said to Yak itself in English, Hebrew or Russian. `reviews_to_learn` gives the model the judged tasks that were not worked through yet; it answers with general rules, and each review is marked as handled, so it is not exported or worked on again.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.503 The chat gets out of the way, and Yak can be steered while he works
+
+Date: 2026-12-28. Source before: alpha.502 (bfd762e). Files: `Small.cs` (new), `Companion.cs`, `Look.cs`, `runtime_yak.py`, `languages.txt`, `build.cmd`.
+
+- Result of 502 in the real Yak: the main story was entered, scrolled and read (98.7 s, 7 model calls). The page jumped back and forth, because it loaded more while it was read and the same percentage was then another place. The owner pressed Stop and it did not reach Yak. "Faster" came after the end of the page, went to the model, and was even kept as a rule.
+- While Yak works or scrolls, the conversation folds into a small window: the present step, the answer, the place to write, the microphone and Stop. Pressing it opens the whole conversation. A question always opens it.
+- Writing and talking are possible while Yak works. Faster, slower and stop act on the scrolling at once by named events, without the model. Any other message stops the task and starts the new one.
+- Stop acts on the press itself and also ends the scrolling. Reading a text no longer lets clicks fall through the chat.
+- The look at the screen every 2.5 seconds is gone. Yak reads the screen when the person turns to him: focus, first letter, microphone. The worker starts at that moment as well.
+- A word that fits a program and a page is decided by the context, or by one short question.
+- A message shorter than three words cannot become a rule.
+- The owner asked 502 to close all folder windows. It closed them one by one and wrongly said that it was done; the final check refused this. `window_close` now closes all windows of a program in one call (`all_of_program`) and always names the windows of that program that are still open. The list of open windows carries handle and pid, so it is not asked for again.
+
+STATUS: built. The result in the real Yak follows.

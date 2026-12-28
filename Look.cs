@@ -155,7 +155,7 @@ sealed partial class Yak {
     void RefreshWriting(){
         if(plus==null)return;
         bool written=input.Text.Trim().Length>0,asks=mood==Mood.Ask && reviewToken==null && child!=null;
-        plus.IsEnabled=send.IsEnabled;foreach(var one in new[]{mic,send}){Dress(one,Role.Primary);one.Background=Ink("Flag");one.Style=Lettering("OnFlag");}
+        plus.IsEnabled=send.IsEnabled && child==null;foreach(var one in new[]{mic,send}){Dress(one,Role.Primary);one.Background=Ink("Flag");one.Style=Lettering("OnFlag");}
         foreach(var one in new[]{mic,send}){one.MinHeight=48;one.Padding=new Thickness(16,8,18,8);one.Margin=new Thickness(0);one.VerticalAlignment=VerticalAlignment.Bottom;}
         plus.Height=48;plus.VerticalAlignment=VerticalAlignment.Bottom;
         mic.Visibility=written?Visibility.Collapsed:Visibility.Visible;send.Visibility=written?Visibility.Visible:Visibility.Collapsed;
@@ -565,7 +565,7 @@ sealed partial class Yak {
         pages.Children.Add(listening);
     }
     void RefreshListening(){
-        bool on=mood==Mood.Listen && microphoneCancel!=null;
+        bool on=microphoneCancel!=null && (mood==Mood.Listen || child!=null && shortcutRecording);
         if(on==(listening.Visibility==Visibility.Visible))return;
         listening.Visibility=on?Visibility.Visible:Visibility.Collapsed;
         if(on){listenStart=DateTime.UtcNow;heardTime.Text=String.Format(L("listen.time"),"00","00");listenClock.Start();if(sheetName.Length>0)CloseSheet();}else listenClock.Stop();

@@ -141,6 +141,9 @@ provider.local_only|This control requires a local engine.|Эта функция 
 mode.silent|Silent · no pointer input|Тихий режим · без мыши
 window.presented|The application window is visible and in the foreground.|Окно приложения видно и находится на переднем плане.
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
+he.small.open|לפתוח את השיחה המלאה|לפתוח את השיחה המלאה
+he.small.scrolling|אני גולל|אני גולל
+he.small.replaced|עצרתי ועובר לבקשה החדשה.|עצרתי ועובר לבקשה החדשה.
 he.instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.
 he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
 he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
@@ -161,6 +164,9 @@ he.agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד ח�
 he.agent.closure_confirmed|החלון נסגר.|החלון נסגר.
 he.agent.no_progress|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.
 he.agent.observed_assessment|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}
+small.open|Open the whole conversation|Открыть весь разговор
+small.scrolling|I am scrolling|Листаю
+small.replaced|I stopped and turn to the new request.|Остановился и перехожу к новой просьбе.
 instant.glide|I am scrolling. You can say faster, slower or stop.|Листаю. Можно сказать: быстрее, медленнее или стоп.
 instant.glide_faster|Scrolling faster.|Листаю быстрее.
 instant.glide_slower|Scrolling slower.|Листаю медленнее.

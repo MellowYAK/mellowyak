@@ -249,7 +249,7 @@ sealed partial class Yak : Window {
         }
         thread.LayoutUpdated+=delegate {var wanted=thread.Children.Count==0?Visibility.Visible:Visibility.Collapsed;if(welcome.Visibility!=wanted)welcome.Visibility=wanted;};
     }
-    void ShowInputHint(){inputHint.Visibility=input.Text.Length==0 && child==null?Visibility.Visible:Visibility.Collapsed;RefreshWriting();}
+    void ShowInputHint(){inputHint.Visibility=input.Text.Length==0 && !input.IsReadOnly?Visibility.Visible:Visibility.Collapsed;RefreshWriting();}
     static bool RightToLeftText(string value){
         foreach(char c in value??""){
             if(!Char.IsLetter(c))continue;
@@ -298,7 +298,7 @@ sealed partial class Yak : Window {
         RoundButton(button);button.Background=Brushes.Transparent;button.Foreground=Ink("Accent");button.Padding=below?new Thickness(8,5,8,5):new Thickness(9,6,9,6);button.MinWidth=below?58:0;button.MinHeight=below?46:34;
     }
     void FitCard(double available){
-        shellView.Height=Math.Min(680,Math.Max(300,available));
+        shellView.Height=small?Double.NaN:Math.Min(680,Math.Max(300,available));
         input.MinLines=1;input.MaxLines=available<420?2:3;
     }
     void ShowTools(bool show){
@@ -590,11 +590,11 @@ sealed partial class Yak : Window {
         input.ToolTip=L("compose.hint");System.Windows.Automation.AutomationProperties.SetName(input,L("compose.name"));
         input.TextChanged+=delegate {
             ShowInputHint();
-            if(!readiness.IsEnabled){readiness.Tick+=StayReady;readiness.Start();}
-            if(input.Text.Length==0){manualDirection=false;lookedEarly=false;}
+            if(input.Text.Length==0)manualDirection=false;
             else EarlyLook();
             if(!manualDirection)Direction(input,input.Text);
         };
+        input.GotKeyboardFocus+=delegate {EarlyLook();};Activated+=delegate {EarlyLook();};
         input.PreviewKeyDown+=delegate(object sender,System.Windows.Input.KeyEventArgs e){
             if(e.Key==System.Windows.Input.Key.Space && System.Windows.Input.Keyboard.Modifiers==(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift)){
                 e.Handled=true;if(!e.IsRepeat)SwitchDirection();return;
@@ -633,20 +633,20 @@ sealed partial class Yak : Window {
         bool settingsAvailable=!busy || reviewToken!=null;
         if(pauseStep!=null)pauseStep.Visibility=executingStep!=null?Visibility.Visible:Visibility.Collapsed;
         planPanel.IsEnabled=plan!=null && !busy;
-        send.IsEnabled=!busy; mic.IsEnabled=!busy; intentSearch.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=settingsAvailable;
+        bool steer=Steerable;send.IsEnabled=!busy || steer; mic.IsEnabled=!busy || steer; intentSearch.IsEnabled=!busy; windows.IsEnabled=!busy; model.IsEnabled=settingsAvailable;
         targetSection.IsEnabled=!busy;
         inputMode.IsEnabled=!busy; provider.IsEnabled=settingsAvailable; settings.IsEnabled=true;
         foreach(var control in busyLockedSettings)control.IsEnabled=settingsAvailable;
-        vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; bool reopened=input.IsReadOnly && child==null; input.IsReadOnly=child!=null; if(reopened)RestoreTyping(); stop.IsEnabled=busy || terminalActive; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
+        vision.IsEnabled=!busy; browser.IsEnabled=!busy; readOnlyMode.IsEnabled=true; criterion.IsReadOnly=child!=null; bool reopened=input.IsReadOnly && (child==null || steer); input.IsReadOnly=child!=null && !steer; if(reopened)RestoreTyping(); stop.IsEnabled=busy || terminalActive || Gliding; reviewRow.Visibility=reviewToken!=null?Visibility.Visible:Visibility.Collapsed;
         bool asks=next==Mood.Ask && reviewToken==null;
         if(asks)ShowAsk(message);if(live!=null)live.Visibility=asks?Visibility.Collapsed:Visibility.Visible;
         askPanel.Visibility=asks?Visibility.Visible:Visibility.Collapsed;if(asks)status.Text="";
-        RefreshWriting();RefreshListening();RefreshStrip();
+        RefreshWriting();RefreshListening();RefreshStrip();RefreshSmall();
     }
     // A text box that was read-only during a task still looks focused afterwards but ignores typing until it is focused again.
     void RestoreTyping(){
         Dispatcher.BeginInvoke(new Action(delegate {
-            if(!IsActive || child!=null || card.Visibility!=Visibility.Visible)return;
+            if(!IsActive || input.IsReadOnly || card.Visibility!=Visibility.Visible)return;
             var focused=System.Windows.Input.Keyboard.FocusedElement;
             if(focused!=null && focused!=input && focused!=send && focused!=stop && focused!=this)return;
             System.Windows.Input.Keyboard.ClearFocus();input.Focus();
@@ -664,7 +664,7 @@ sealed partial class Yak : Window {
         var strip=Row(); badge.Child=strip; strip.Children.Add(badgeText);
         badgeText.Cursor=System.Windows.Input.Cursors.Hand;
         badgeText.MouseLeftButtonUp+=delegate {Open();if(failureText.Length>0 && child==null)ShowFailure();};
-        compactStop=Add(strip,L("ui.stop"),Stop);
+        compactStop=Add(strip,L("ui.stop"),Stop);compactStop.ClickMode=ClickMode.Press;
         Dress(compactStop,Role.Danger);compactStop.MinHeight=36;
         stop.IsEnabledChanged+=delegate {UpdateBadge(false);};
         dock.Children.Add(badge); dock.Children.Add(Stage()); root.Children.Add(dock);
@@ -742,7 +742,7 @@ sealed partial class Yak : Window {
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);shellView.Children.Add(top);
         var head=new DockPanel {Height=72,Margin=new Thickness(14,2,8,0)};top.Children.Add(head);
         var signs=Row();signs.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(signs,Dock.Right);head.Children.Add(signs);
-        BuildHead(top,head);
+        BuildHead(top,head);BuildSmall(top);
         toolsButton=Add(signs,String.Empty,delegate {ShowTools(toolPage.Visibility!=Visibility.Visible);});NamedSign(toolsButton,"glyph.back","sign.back","desktop.chat");
         historyButton=Add(signs,String.Empty,Archive);NamedSign(historyButton,"glyph.history","sign.history","ui.history");
         gear=Add(signs,String.Empty,delegate {if(settingsWindow!=null)settingsWindow.Close();else ShowSettings();});Sign(gear,"glyph.settings","ui.settings");gear.Visibility=Visibility.Collapsed;
@@ -839,7 +839,7 @@ sealed partial class Yak : Window {
         Silence();
         if(!mic.IsEnabled || microphoneCancel!=null) return;
         audioTag=Guid.NewGuid().ToString("N");HostLog("audio_open");
-        lookedEarly=false;EarlyLook();
+        EarlyLook();
         int id=++voiceId; openingMic=true; State(Mood.Think,L("ui.starting_microphone"));
         var device=microphone.SelectedItem as MicrophoneCapture.Device;
         if(device==null){openingMic=false;State(Mood.Sigh,L("speech.no_microphone"));return;}
@@ -864,21 +864,6 @@ sealed partial class Yak : Window {
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
         else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
-    }
-    bool lookedEarly;
-    readonly DispatcherTimer readiness=new DispatcherTimer {Interval=TimeSpan.FromSeconds(2.5)};
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct LastInput {public uint size,time;}
-    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
-    // While the person works and Yak waits, what their window shows is kept ready. An unchanged window costs one tiny comparison.
-    void StayReady(object sender,EventArgs e){
-        var last=new LastInput {size=8};
-        if(showingSetup || !GetLastInputInfo(ref last) || unchecked((uint)Environment.TickCount-last.time)>60000)return;
-        SendLook();
-    }
-    // Once per request, when the person begins to write or speak, the waiting worker reads the window they were using.
-    void EarlyLook(){
-        if(lookedEarly || !SendLook())return;
-        lookedEarly=true;HostLog("early_look");
     }
     bool SendLook(){
         if(child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return false;
@@ -907,7 +892,12 @@ sealed partial class Yak : Window {
         try{if(!idle.HasExited)idle.Kill();}catch(Exception){}
         idle.Dispose();
     }
-    void Stop() { StopWithReason(Mood.Halt,L("ui.stopped")); }
+    void Stop() {
+        bool scrolling=Gliding;if(scrolling){glideHalt.Set();HostLog("stop_scrolling");}
+        // Only the scrolling was left: the waiting worker stays ready for the next request.
+        if(scrolling && child==null && microphoneCancel==null && speech==null && !speakingNow){smallSaid="";State(Mood.Rest,L("instant.glide_stopped"));return;}
+        StopWithReason(Mood.Halt,L("ui.stopped"));
+    }
     void CancelPendingCommand() {
         cancelPending=true;
         if(workerCancelEvent==null) { StopWithReason(Mood.Halt,L("ui.cancelled_before_execution_no_changes")); return; }
@@ -1014,8 +1004,25 @@ sealed partial class Yak : Window {
     public sealed class Event { public string kind {get;set;} public string token {get;set;} public string text {get;set;} public string reason {get;set;} public string run {get;set;} public Outcome outcome {get;set;} public bool reviewEligible {get;set;} public bool riskEligible {get;set;} public bool riskAccepted {get;set;} public bool? mutationUncertain {get;set;} }
     public sealed class Outcome { public string status {get;set;} public bool requires_review {get;set;} }
     void Run() { Execute(windows.SelectedItem==null?"chat":"task"); }
+    Process NewCore(string python){
+        var p=new Process();
+        var start=p.StartInfo;
+        if(workerCancelEvent!=null)workerCancelEvent.Dispose();
+        string cancelName="Local\\HeyYakCancel-"+Guid.NewGuid().ToString("N");
+        workerCancelEvent=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,cancelName);
+        start.EnvironmentVariables["HEYYAK_CANCEL_EVENT"]=cancelName;start.EnvironmentVariables["HEYYAK_GLIDE"]=GlideName;
+        if(developerMode.IsChecked==true)start.EnvironmentVariables[DeveloperModeEnv]="1";
+        else start.EnvironmentVariables.Remove(DeveloperModeEnv);
+        start.FileName=python;
+        start.Arguments="-I -B -u worker.py --core"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
+        start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
+        start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
+        return p;
+    }
     async void Execute(string mode) {
         Silence();
+        if(mode=="chat" && !showingSetup && Steer())return;
+        if(child!=null)return;
         if(showingSetup || !send.IsEnabled || loading || managedStarting) return;
         SyncDesktopSettings();
         DefaultRouter();
@@ -1048,31 +1055,18 @@ sealed partial class Yak : Window {
         if(!BeginStep())return;
         StopWake();
         string submittedGoal=input.Text;
-        sceneChat=mode=="chat";pendingScene="";newScenePending=false;
+        sceneChat=chatRunning=mode=="chat";fullAsked=false;smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;
         if(mode=="chat" || mode=="media"){ForgetFailure();BeginChat();input.Clear();}
         activeTarget=active?t.Item1:0;
         if(warmCore!=null && (!String.Equals(warmPython,python,StringComparison.OrdinalIgnoreCase) || warmCore.HasExited))RetireWarmCore();
         bool reuseCore=warmCore!=null;
-        var p=reuseCore?warmCore:new Process();
+        var p=reuseCore?warmCore:NewCore(python);
         warmCore=null;warmPython="";coreReady=false;child=p;
         if(active){
             inputMode.ToolTip=L("mode.warn");
             trackPointer=true;
-        }
-        if(!reuseCore){
-            var start=p.StartInfo;
-            if(workerCancelEvent!=null)workerCancelEvent.Dispose();
-            string cancelName="Local\\HeyYakCancel-"+Guid.NewGuid().ToString("N");
-            workerCancelEvent=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,cancelName);
-            start.EnvironmentVariables["HEYYAK_CANCEL_EVENT"]=cancelName;
-            if(developerMode.IsChecked==true)start.EnvironmentVariables[DeveloperModeEnv]="1";
-            else start.EnvironmentVariables.Remove(DeveloperModeEnv);
-            start.FileName=python;
-            start.Arguments="-I -B -u worker.py --core"; start.WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory;
-            start.UseShellExecute=false; start.RedirectStandardInput=true; start.RedirectStandardOutput=true;
-            start.CreateNoWindow=true; start.StandardOutputEncoding=Encoding.UTF8;
         }
         State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
@@ -1257,7 +1251,7 @@ sealed partial class Yak : Window {
                         EndChat(L("yak.target"));Finish(Mood.Rest,L("yak.target"));
                         input.Text=ev.text;ShowTools(true);targetSection.IsExpanded=true;RefreshTargets();windows.BringIntoView();return;
                     case "answer":
-                        if(mode=="chat" || mode=="media")EndChat(ev.text);
+                        smallAnswer=DisplayMessage(ev.text);if(mode=="chat" || mode=="media")EndChat(ev.text);
                         Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
                     case "providerError":
                         Finish(Mood.Sigh,ev.text); return;
