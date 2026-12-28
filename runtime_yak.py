@@ -1771,6 +1771,20 @@ def plain_sum(said):
     exact=Fraction(f"{float(out):.10f}");shown=f"{float(out):.10f}".rstrip("0")
     return f"{text} = {shown}" if exact==out else f"{text} \u2248 {shown}"
 
+def explicit_checks(text):
+    """Accept only complete state commands. Each clause must supply its own verb and exact label."""
+    import re
+    rules=spoken("instant_checks");fields={}
+    for part in re.split(r"[,;]",text):
+        found=next(((state,m) for state,patterns in rules.items() for pattern in patterns
+                    if (m:=re.fullmatch(pattern,part.strip(),flags=re.I))),None)
+        if not found:return None
+        state,match=found
+        label=match["label"].strip().strip(chr(34)+"'").strip().casefold()
+        if not label or "|" in label or len(label)>60 or label in fields:return None
+        fields[label]=state
+    if 1<=len(fields)<=8:return dict(kind="checks",fields=fields)
+
 def instant_parse(goal):
     """The action of a request that is a known command as a whole, or None. Anything longer goes to the model unchanged."""
     import re
@@ -1792,6 +1806,7 @@ def instant_parse(goal):
     for word in sorted((w for words in INSTANT_WORDS.values() for w in words["polite"]),key=len,reverse=True):
         if bare.casefold().startswith(word+" "):bare=bare[len(word):].strip()
         if bare.casefold().endswith(" "+word):bare=bare[:-len(word)].strip()
+    if checks:=explicit_checks(bare):return checks
     place=instant_place(bare)
     if place:return place
     for pattern in spoken("instant_close_all"):
@@ -1808,7 +1823,7 @@ def instant_parse(goal):
         # "In program X, ..." is the same command for the window of that program.
         inner=instant_parse(found["rest"]) if found else None
         if inner and inner.get("step"):inner=dict(kind="scroll",ticks=inner["step"])
-        if inner and not inner.get("app") and inner["kind"] in ("place","entry","named","keys","type","scroll"):return dict(inner,app=found["app"].strip(" \"'"))
+        if inner and not inner.get("app") and inner["kind"] in ("place","entry","named","checks","keys","type","scroll"):return dict(inner,app=found["app"].strip(" \"'"))
     for work,pattern in INSTANT_FILE_WORK:
         found=re.fullmatch(pattern,bare,flags=re.I)
         if found:return dict(kind="file_work",work=work,a=found["a"],b=found.groupdict().get("b"))
@@ -2245,6 +2260,31 @@ def instant_command(source,emit,read):
             diagnostic("instant_command",kind=kind,verified=good,program=exe,outcome=result.get("stated_outcome"),**times)
             if not good and wish=="select":return False # Choosing an entry once more does no harm, so the model may look and finish it.
             emit("answer",tr("instant.chosen" if good else "instant.unchanged",str(rows[0].get("label") or "")[:120] if good else source["goal"]));return True
+        if kind=="checks":
+            if req.get("readOnly") or req.get("mode")!="chat":return False
+            fields=plan["fields"]
+            page=call("control_list",target=target,query="|".join(fields),limit=20);mark("look")
+            if page.get("next_offset") is not None:return False
+            refs=[]
+            for label in fields:
+                matches=[x for x in page.get("items",[]) if x.get("role")=="CheckBox"
+                         and " ".join(str(x.get("label","")).split()).casefold() in (label,label+" "+label)]
+                if len(matches)!=1:return False
+                row=matches[0]
+                if row.get("enabled") is False or "set" not in row.get("actions",[]) or row.get("now") not in ("on","off"):return False
+                record=req.get("_uia_control_refs",{}).get(row["ref"])
+                if not record or record[1]!=binding or record[2]!=binding:return False
+                el=record[0].element_info.element
+                if out_of_view(el) and not drawn_box(el,"set"):return False
+                refs.append(row["ref"])
+            if len(set(refs))!=len(refs):return False
+            sent=True
+            result=call("control_action",target=page.get("window_target") or target,ref=refs[0],
+                        operation="set",refs=refs,values=list(fields.values()))
+            good=result.get("verified") is True and not incomplete_controls(result) and len(result.get("set",[]))==len(refs)
+            mark("response");diagnostic("instant_command",kind=kind,verified=good,count=len(refs),**times)
+            emit("answer" if good else "providerError",tr("instant.done" if good else "instant.unknown",source["goal"]))
+            return True
         if kind=="named":
             wanted=plan["name"].casefold()
             if plan.get("message"):
@@ -2282,8 +2322,16 @@ def instant_command(source,emit,read):
                     if now is None or not plan.get("state"):
                         if now is None and isinstance(plan.get("told"),list):plan["told"].append("no_switch")
                         return False
-                    if now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
+                    if same[0]["role"]!="CheckBox" and now==int(plan["state"]=="on"):emit("answer",tr("instant.done",source["goal"]));return True
             if len(same)==1 and page.get("next_offset") is None:
+                if same[0]["role"]=="CheckBox" and plan.get("state") in ("on","off"):
+                    # A requested state is not a blind toggle. It must survive live readback.
+                    sent=True
+                    result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation="set",text=plan["state"])
+                    good=result.get("verified") is True and not incomplete_controls(result)
+                    mark("response");diagnostic("instant_command",kind=kind,verified=good,by_state=True,**times)
+                    emit("answer" if good else "providerError",tr("instant.done" if good else "instant.unknown",source["goal"]))
+                    return True
                 rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
                 if plan.get("advised"):req["_brisk"]=True
                 sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
@@ -6258,7 +6306,7 @@ def refuse_offer(req,uia,box,handle):
     return None
 
 def clear_cover(el,point,scope,req=None):
-    """What lies over a control inside its own program. An open menu puts an empty layer over the window, and pressing that layer only closes the menu. A small window that waits for an answer is not touched: its name is kept, so that the person can be asked."""
+    """Only handle identified offers under the existing popup policy. A nameless overlay may itself be a live command."""
     from comtypes import COMError
     from pywinauto.uia_defines import IUIA
     try:
@@ -6300,12 +6348,8 @@ def clear_cover(el,point,scope,req=None):
             diagnostic("offer_gone",verified=clear)
             if clear:return True
         if there:_in_way.update(name=there[0]);diagnostic("small_window_in_way",named=bool(there[0]));return False
-        if str(above.CurrentName or "").strip() or not above.GetCurrentPropertyValue(30031):return False # IsInvokePatternAvailable
-        from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern
-        above.GetCurrentPattern(10000).QueryInterface(IUIAutomationInvokePattern).Invoke();until=time.monotonic()+1;clear=False
-        while not clear and time.monotonic()<until:
-            check_cancellation();time.sleep(.08);clear=point_hits_control(el,point)
-        diagnostic("menu_layer_closed",verified=clear);return clear
+        diagnostic("unknown_cover_left")
+        return False
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("cover_not_cleared",type=type(exc).__name__);return False
 
@@ -6417,9 +6461,10 @@ def prepare_control_operation(args,req):
                 raise NativeActionRejected("control_scope_changed") from exc
             if not any(w[0]==foreground for w in owners):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
-        point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+        exposed=control_press_point(item,rect,scope)
+        point=exposed or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
-        if not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req) and not clear_cover(el,point,scope,req):
+        if not exposed and not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req) and not clear_cover(el,point,scope,req):
             try:
                 above=item_at(point).element_info.element
                 there,mine=above.CurrentBoundingRectangle,el.CurrentBoundingRectangle
@@ -12564,6 +12609,37 @@ def point_hits_control(element,point):
     fills=inside and max(p[2] for p in places)-min(p[0] for p in places)>=.7*(right-left) and max(p[3] for p in places)-min(p[1] for p in places)>=.7*(bottom-top)
     diagnostic("menu_entry_in_popup",listed=False,accepted=bool(fills));return bool(fills)
 
+def control_press_point(item,rect,binding):
+    """Prefer the center. If covered, require Windows to identify the exact same element at an exposed point."""
+    import win32gui
+    from pywinauto.uia_defines import IUIA
+    el=item.element_info.element
+    l,t,r,b=rect.left,rect.top,rect.right,rect.bottom
+    center=((l+r)//2,(t+b)//2)
+    if point_hits_control(el,center):return center
+    # An exposed portion can be used only for a single action, never a slider, split button or canvas.
+    if el.CurrentControlType not in (50000,50002,50005,50013,50019):return None
+    if not el.CurrentIsEnabled or el.CurrentIsPassword or el.CurrentIsOffscreen:return None
+    try:native=ground_clickable_point(item)
+    except Exception:check_cancellation();native=None
+    candidates=[native,(l+(r-l)//4,center[1]),(r-1-(r-l)//4,center[1]),
+                (center[0],t+(b-t)//4),(center[0],b-1-(b-t)//4)]
+    seen={center};uia=IUIA().iuia
+    for point in candidates:
+        if not point or point in seen:continue
+        seen.add(point);check_cancellation()
+        if not (l+2<=point[0]<r-2 and t+2<=point[1]<b-2):continue
+        try:
+            if win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)!=binding[0]:continue
+            hit=item_at(point).element_info.element
+            if not uia.CompareElements(hit,el):continue
+            if item.rectangle()!=rect:return None
+            diagnostic("control_exposed_point",native=point==native,kind=el.CurrentControlType)
+            return point
+        except InterruptedError:raise
+        except Exception:check_cancellation()
+    return None
+
 def reaches_control(element,point):
     """Like point_hits_control, but a first answer that is out of date is no reason to refuse. A browser answers with what stood there a moment ago and only then looks properly."""
     for turn in range(4):
@@ -12583,7 +12659,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     if foreground!=binding[0] and not any(owner[0]==foreground for owner in host.window_owner_chain(binding)):
         raise InterruptedError("Foreground changed")
     rect=item.rectangle()
-    point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
+    point=control_press_point(item,rect,binding) or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
     guard_implicit_close(binding,req,point=point)
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])

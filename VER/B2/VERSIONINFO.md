@@ -4763,3 +4763,13 @@ Date: 2026-12-28. Source before: alpha.636 (62ccad0). Files: runtime_yak.py, wor
 - On alpha.636 a rejected field stayed unverified, with no second press. Two correct listing tabs opened together in a separate continuation, but a later scroll failed before the first wheel event. Next verify the installed build. End-to-end speed and acceptance remain open.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.638 Verify exposed click targets and direct checkbox states
+
+Date: 2026-12-28. Source before: alpha.637 (bee4110). Files: runtime_yak.py, words.json.
+
+- A nameless element covering a control may have its own command. Never invoke it merely to clear the way. When the center is covered, check a Windows clickable point and exposed interior points against the same UI Automation element and window before clicking.
+- Explicit checkbox commands can set up to eight unique named choices together without a model. Every clause needs its own verb. Read back the states, including checkbox changes requested through an expert plan.
+- A physical test on the previous version recorded two unintended overlay activations and no activation of the intended button. Next check exact hit and miss counts, checkbox states and model calls on the installed program. No general accuracy or owner acceptance claim.
+
+STATUS: built. The result in the real Yak follows.
