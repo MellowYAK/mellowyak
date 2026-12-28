@@ -393,6 +393,10 @@ he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
 he.instant.glide_stopped|עצרתי כאן.|עצרתי כאן.
 he.message.closed|לחצתי על "{0}" וההודעה נסגרה.|לחצתי על "{0}" וההודעה נסגרה.
 he.page.open_now|הדף פתוח: {0}|הדף פתוח: {0}
+page.reading|Going over the whole page and asking the expert...|Просматриваю всю страницу и спрашиваю эксперта...
+he.page.reading|עובר על כל הדף ושואל את המומחה...|עובר על כל הדף ושואל את המומחה...
+page.closing|Closing what covers the page: {0}|Закрываю то, что закрывает страницу: {0}
+he.page.closing|סוגר את מה שמסתיר את הדף: {0}|סוגר את מה שמסתיר את הדף: {0}
 he.stop.done|נעצר. מה שכבר נעשה נשאר כמו שהוא.|נעצר. מה שכבר נעשה נשאר כמו שהוא.
 he.instant.result|{0} = {1}. קראתי את זה בחלון {2}.|{0} = {1}. קראתי את זה בחלון {2}.
 he.instant.done|בוצע: {0}|בוצע: {0}

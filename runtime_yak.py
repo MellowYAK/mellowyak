@@ -7777,7 +7777,9 @@ def attach_picture(uia,window,own,picture,question):
     import psutil,win32gui,win32process
     from pywinauto.uia_defines import IUIA
     dll=IUIA().UIA_dll
-    try:pasted=(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"picture-paste.flag").exists() and paste_picture(uia,window,picture) # Waits for the owner's word before it is used.
+    try:
+        # By paste, as a person does it: tried a second time before the Add image window, which jumps up on the screen.
+        pasted=(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"picture-paste.flag").exists() and (paste_picture(uia,window,picture) or paste_picture(uia,window,picture))
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("picture_paste_failed",type=type(exc).__name__);pasted=False
     def go(e):
@@ -9192,6 +9194,90 @@ def page_in_front(req):
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("page_in_front_failed",type=type(exc).__name__);return None
 
+def page_read(req,emit,read):
+    """A question about the page in front, such as summarize, what is there or what is worth it: Yak goes over the whole page, screen after screen, and the expert answers the person from one tall picture of it.
+    Something that covers the page, such as an advertisement, is closed first, as the expert says. True when the person got the answer."""
+    import re
+    from PIL import Image
+    goal=" ".join(str(req.get("goal") or "").split());page=page_in_front(req)
+    if not page or req.get("mode")!="chat" or not experts_plan(req) or not expert_for(req,"planner") or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return False
+    hwnd,site=page
+    emit("toolStep",tr("page.reading"))
+    for attempt in range(2):
+        shots=[];last=None;moved=0
+        for i in range(8):
+            # The whole page, also what lies below the screen; a page that keeps loading more stops after eight screens.
+            check_cancellation();im=window_picture(hwnd)
+            if im is None:break
+            mark=im.convert("L").resize((48,48));same=last is not None and sum(abs(a-b) for a,b in zip(mark.getdata(),last.getdata()))<48*48*2
+            if same:break
+            shots.append(im.convert("RGB"));last=mark
+            if scroll_quietly(hwnd,-7) is not True:break # Down: a minus is down.
+            moved+=1;time.sleep(.45)
+        for i in range(moved):scroll_quietly(hwnd,7) # Back up to where the person was.
+        if not shots:return False
+        width=1100;parts=[s.resize((width,int(s.height*width/s.width))) for s in shots]
+        tall=Image.new("RGB",(width,sum(p.height for p in parts)),(255,255,255));y=0
+        for p in parts:tall.paste(p,(0,y));y+=p.height
+        place=expert_folder().with_name("expert-page-"+uuid.uuid4().hex[:8]+".jpg");tall.save(place,"JPEG",quality=85)
+        links=[]
+        if attempt==0:
+            for k,n,b in page_map(req) or []:
+                if k.startswith("link") and n not in links and not private_text(n):links.append(n)
+            links=links[:40]
+        listed=("; ".join(f"{i}. {n}" for i,n in enumerate(links,1)))
+        question=(f"The person asks about the website {site_name(site)} open on the screen: {goal}. The picture is the whole page from top to bottom, screen after screen. "
+                  +(f"The links on the page: {listed}. If the items only show their details when opened, and the answer needs those details, answer only: OPEN followed by the numbers of up to eight of these links, such as OPEN 1, 4, 6. " if links else "")+
+                  "Answer the person directly and practically, in the language of the request, as a knowledgeable friend: what is there, the main options with their prices where the page shows them, "
+                  "and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short. Do not describe the website itself. "
+                  "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
+                  "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")
+        req["_looked_parts"]=None
+        try:out=google_ask(req,question,45,"pagesteps",picture=place) or {}
+        except InterruptedError:raise
+        except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
+        finally:place.unlink(missing_ok=True)
+        text=said_answer(out.get("text") or "",question).replace("AI Mode response is ready"," ")
+        text=re.sub(r"\s*All items removed from input context\.?","",text).strip()
+        diagnostic("page_read",screens=len(shots),attempt=attempt,chars=len(text))
+        if not text or re.fullmatch(r"\W*ACT\W*",text):return False
+        opened=re.match(r"\W*OPEN\W+((?:\d{1,2}\W*){1,8})",text)
+        if opened and links:
+            # The items open on the same page, one after another: what each one shows is seen, and then the expert answers from all of them.
+            seen=[]
+            for n in [int(x) for x in re.findall(r"\d+",opened.group(1))][:8]:
+                if not 1<=n<=len(links):continue
+                check_cancellation();emit("toolStep",tr("expert.press",links[n-1][:60]))
+                try:instant_command(dict(req,_instant_plan=dict(kind="named",name=links[n-1],clicked=True,of_page=True)),lambda *a,**k:None,read)
+                except InterruptedError:raise
+                except Exception:check_cancellation();continue
+                time.sleep(.8);im=window_picture(hwnd)
+                if im is not None:seen.append(im.convert("RGB"))
+            if not seen:return False
+            parts=[s.resize((width,int(s.height*width/s.width))) for s in seen]
+            tall=Image.new("RGB",(width,sum(p.height for p in parts)),(255,255,255));y=0
+            for p in parts:tall.paste(p,(0,y));y+=p.height
+            tall.save(place,"JPEG",quality=85)
+            again=(f"Here are the items you named, opened one after another, the screen after each. Now answer the person: {goal}. "
+                   "Directly and practically, in the language of the request, as a knowledgeable friend: the main options with their prices and details, and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short.")
+            try:out=google_ask(req,again,45,"pagesteps",picture=place) or {}
+            except InterruptedError:raise
+            except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
+            finally:place.unlink(missing_ok=True)
+            text=re.sub(r"\s*All items removed from input context\.?","",said_answer(out.get("text") or "",again).replace("AI Mode response is ready"," ")).strip()
+            diagnostic("page_read_opened",items=len(seen),chars=len(text))
+            if not text:return False
+        covered=re.match(r'\W*COVERED\W*["\u201c\u201d]([^"\u201c\u201d]{1,40})',text)
+        if covered and attempt==0:
+            emit("toolStep",tr("page.closing",covered.group(1)))
+            try:instant_command(dict(req,_instant_plan=dict(kind="named",name=covered.group(1),clicked=True)),lambda *a,**k:None,read)
+            except InterruptedError:raise
+            except Exception:check_cancellation()
+            time.sleep(.8);continue
+        if covered:return False
+        req["_reported_status"]="complete";emit("answer",text,reason="completed");return True
+    return False
+
 def page_first(req,emit,read,choose):
     """A person who says "go to food" while a website is open means that website, in whatever language it is said. The model that works for the person sees the names on the page and what was said before, and picks. One press then, without an expert and without a question."""
     import re
@@ -9216,11 +9302,15 @@ def page_first(req,emit,read,choose):
     chosen=choose(dict(request=goal,open_website=site,requests_before=before,on_the_page=[f"{i}. {n}" for i,n in enumerate(names,1)]),valid)
     if not isinstance(chosen,dict):
         # No clear answer from the model: the request is still about this page, and the model that sees it goes on, with the expert beside it.
-        diagnostic("page_first_skipped",reason="no_choice");req["_about_page"]=True;expert_beside(req,goal,site,names);return False
+        diagnostic("page_first_skipped",reason="no_choice");req["_about_page"]=True
+        if page_read(req,emit,read):return True # A question about the page: answered from the whole page.
+        expert_beside(req,goal,site,names);return False
     req["_about_page"]=chosen["here"] or chosen["number"]>0
     diagnostic("page_first",names=len(names),found=chosen["number"]>0,here=chosen["here"],before=len(before),duration_ms=round((time.monotonic()-began)*1000))
     if not chosen["number"]:
-        if chosen["here"]:expert_beside(req,goal,site,names)
+        if chosen["here"]:
+            if page_read(req,emit,read):return True # About this page and nothing on it to press: a question about it.
+            expert_beside(req,goal,site,names)
         return False
     name=names[chosen["number"]-1]
     if re.search(spoken("expert_not_alone"),name,re.I):return False
