@@ -8912,7 +8912,7 @@ def page_steps_ask(req,asked,page):
         # "Press the field X, then type T" is one step: type T into X.
         joined=[]
         for s in steps:
-            if s["do"]=="type" and joined and joined[-1]["do"]=="press" and joined[-1].get("kind")=="field" and not joined[-1].get("text"):joined[-1].update(do="type",text=s["text"]);continue
+            if s["do"]=="type" and joined and joined[-1]["do"]=="press" and joined[-1].get("kind") in ("field","list") and not joined[-1].get("text"):joined[-1].update(do="type",text=s["text"]);continue
             joined.append(s)
         steps=joined
         diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())),said=[[s["do"],s.get("n",0),s.get("kind","")] for s in steps][:12])
@@ -9015,7 +9015,7 @@ def page_steps_run(req,emit,read,beside):
         except Exception:check_cancellation()
         return False
     for s in steps:
-        if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
+        if s["do"]=="type" and s.get("text") and s.get("box"): # Typing goes into the element named, a field or a search box that is a list.
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
         elif s["do"]=="scroll":plans.append((tr("expert.press","scroll"),dict(kind="scroll",ticks=s["ticks"])))
         elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))

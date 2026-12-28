@@ -6439,3 +6439,12 @@ Date: 2026-12-28. Source before: alpha.704 (d0c2367). Files: runtime_yak.py
 - alpha.705: the step talk now tells the expert to type the common name and use a category or filter, and that it may say scroll down or open a menu to see more; a scroll step is understood. Before done is taken, the expert sees the whole page once (page_tall: quiet scroll, one tall picture, back up) and says whether the results and the search words really fit; if not, the step that puts it right follows.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.706 Typing into a search box that is a list
+
+Date: 2026-12-28. Source before: alpha.705 (b986e6e). Files: runtime_yak.py
+
+- Owner's run on 705 (Facebook Marketplace, "search for a 3090 card"): the expert said type "3090" into [13] seven times; element 13 is the search box, which the page describes as a list (ComboBox). A type step went to focus-and-type only for a field, so Yak expanded the box and the typing was cut off by the one-step rule.
+- alpha.706: typing goes into the element the expert numbered whatever its kind (a field or a search box that is a list): focus it, then type, as one step.
+
+STATUS: built. The result in the real Yak follows.
