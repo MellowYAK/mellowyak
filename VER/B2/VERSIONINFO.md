@@ -5491,3 +5491,12 @@ Date: 2026-12-28. Source before: alpha.714 (6c2d58d). Files: runtime_yak.py work
 - alpha.715 also: "go to the website X" (any language, with the word website) skips the page choice on the open page, so the site is opened by its address at once (from memory or from Google) instead of being looked for on the page in front (owner: asked for Walla while Yad2 was open, Yak looked at Skoda cars).
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.716 Worked / Did not work after expert-led requests
+
+Date: 2026-12-28. Source before: alpha.715 (e77424f). Files: worker.py
+
+- Owner's 715 run ("go to the website Walla"): it worked (16 s, opened walla.co.il at once), but the answer "Done on the advice of the expert ... Did it work?" had no Worked / Did not work buttons: the requests the expert leads before the model (open a site, the page choice) were never noted for rating.
+- alpha.716: those requests are noted from their start and judged at their end like any task, so the Worked / Did not work buttons come after them; when the model goes on, its own task note is kept instead.
+
+STATUS: built. The result in the real Yak follows.
