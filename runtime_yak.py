@@ -3023,14 +3023,17 @@ def method_failed(req):
                 c.execute("UPDATE memory SET status='failed' WHERE id=?",(ident,))
                 if row[2]:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(row[2],))
 
+_tables_ready=set() # Files whose tables this process has looked at already. A file put in its place counts as a new one.
 def db():
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
     if not root.is_absolute() or root.resolve()!=root:
         raise ValueError("AppData")
     root.mkdir(parents=True,exist_ok=True)
     settle_events()
-    c=sqlite3.connect(root/"memory.sqlite3",timeout=3)
-    c.executescript("""PRAGMA secure_delete=ON;
+    c=sqlite3.connect(root/"memory.sqlite3",timeout=20);c.execute("PRAGMA secure_delete=ON")
+    about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns)
+    if known in _tables_ready:return c
+    c.executescript("""
     CREATE TABLE IF NOT EXISTS saved_memories(id INTEGER PRIMARY KEY,origin TEXT UNIQUE,goal TEXT,answer TEXT,stamp REAL);
     CREATE TABLE IF NOT EXISTS launch_profiles(origin TEXT PRIMARY KEY,recipe TEXT);
     CREATE TRIGGER IF NOT EXISTS forget_launch AFTER DELETE ON saved_memories BEGIN DELETE FROM launch_profiles WHERE origin=OLD.origin; END;
@@ -3077,6 +3080,7 @@ def db():
         for field,kind in (("task","TEXT"),("step","INTEGER"),("scope","TEXT")):
             if field not in columns:
                 c.execute(f"ALTER TABLE effects ADD COLUMN {field} {kind}")
+    _tables_ready.add(known)
     return c
 
 task_id=uuid.uuid4().hex
@@ -3421,25 +3425,43 @@ def step_summary():
     return "\n".join(lines)
 
 _events=[];_events_turn=threading.Condition();_events_state={"thread":None,"busy":False}
+def tidy_events():
+    """Bounds the history by age, number and size. Interruption evidence stays. It takes small portions and gives way as soon as something is to be written."""
+    while not _events:
+        with db() as c:
+            gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events WHERE stamp<? ORDER BY id LIMIT 60)",(time.time()-30*86400,)).rowcount
+            # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
+            if not gone:gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events WHERE kind!='user' AND id<(SELECT MIN(id) FROM (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)) ORDER BY id LIMIT 60)").rowcount
+            if not gone and c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
+                gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events ORDER BY id LIMIT 60)").rowcount
+        if gone<=0:return True
+        time.sleep(.05)
+    return False
+
 def _save_events():
     """Writes the waiting lines of the history together. Each one alone cost about a tenth of a second in the middle of a step."""
+    tidy=False
     while True:
         with _events_turn:
-            while not _events:_events_turn.wait()
+            if not _events:_events_turn.wait(4 if tidy else None)
+            quiet=not _events
+        if quiet:
+            if tidy:
+                try:tidy=not tidy_events()
+                except Exception as exc:tidy=False;diagnostic("trace_tidy_failed",type=type(exc).__name__)
+            continue
+        with _events_turn:
             rows=list(_events);_events.clear();_events_state["busy"]=True
+        started=time.monotonic();opened=started
         try:
             with db() as c:
-                c.executemany("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",rows);kinds={r[3] for r in rows}
-                # Bound local storage by age and total event count; retain interruption evidence.
-                if "user" in kinds:
-                    c.execute("DELETE FROM agent_events WHERE stamp<?",(time.time()-30*86400,))
-                    # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
-                    c.execute("DELETE FROM agent_events WHERE kind!='user' AND id NOT IN (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)")
-                if kinds&{"user","terminal"} and c.execute("SELECT COALESCE(SUM(length(payload)),0) FROM agent_events").fetchone()[0]>64*1024*1024:
-                    c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events ORDER BY id LIMIT 1000)")
+                opened=time.monotonic()
+                c.executemany("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",rows)
+            tidy=tidy or any(r[3]=="terminal" for r in rows)
         except Exception as exc:diagnostic("trace_write_failed",type=type(exc).__name__)
         finally:
             with _events_turn:_events_state["busy"]=False;_events_turn.notify_all()
+            if time.monotonic()-started>1:diagnostic("trace_write_slow",rows=len(rows),open_ms=int((opened-started)*1000),total_ms=int((time.monotonic()-started)*1000))
 def settle_events(limit=5):
     """Waits until every line of the history is saved. Whoever reads the database sees all that happened before."""
     if threading.current_thread() is _events_state["thread"]:return

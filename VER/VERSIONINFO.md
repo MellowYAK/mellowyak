@@ -5047,3 +5047,17 @@ Date: 2026-12-28. Source before: alpha.559 (55dfaa4). Files: worker.py.
 - A review that the model passes over is asked for again, up to three rounds. A web address that the person wrote in the review always stands in the rule.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.560, 2026-12-28
+
+- FAIL on 560, "learn from your mistakes" in Hebrew: ended after 16 seconds with "OperationalError", before the model was asked. Yak's memory was busy. Repaired in 561.
+- Drive C has only about 0.8 GB free.
+
+### Alpha.561 The memory is not held while somebody waits
+
+Date: 2026-12-28. Source before: alpha.560 (ac07954). Files: runtime_yak.py.
+
+- "Learn from your mistakes" failed once because Yak's own memory was busy for more than 13 seconds. The thread that writes the history held it. Why it was so slow is not known; on a copy the same tidying took 0.02 seconds. Now the history is tidied only while nobody waits and in small portions, a busy memory is waited for up to 20 seconds, and a slow saving is written to the log.
+- The tables of the memory are looked at once for each process and not at every opening: 4 instead of 78 milliseconds in a new empty memory. Requests had spent 0.17 seconds with it on average, sometimes 1.6 to 3 seconds.
+
+STATUS: built. The result in the real Yak follows.
