@@ -4161,3 +4161,11 @@ Date: 2026-12-28. Source before: alpha.572 (2379029). Files: runtime_yak.py, wor
 - "Close this window" while a message is open inside the window in front means the message. The whole window or its tab is closed only when the request names it, or on a second, deliberate call.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.574 Knows a message when it sees one
+
+Date: 2026-12-28. Source before: alpha.573 (78dbeca). Files: runtime_yak.py.
+
+- A message of any program that stands on the screen is told to the model as a message, with its words and buttons, also when it is not the window in front.
+
+STATUS: built. The result in the real Yak follows.

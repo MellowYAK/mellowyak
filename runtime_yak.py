@@ -1144,6 +1144,20 @@ def others_of_program(req,program,close):
     if close and rest:out["another_way"]="A window that stays open may ask something: read its question first. If it asks nothing, the button of this program on the taskbar has Close all windows in its menu of the right mouse button."
     return out
 
+def message_box(hwnd):
+    """The words and buttons of a standard message or small question of Windows. None for every other window. Only captions, read without asking the program."""
+    import win32gui
+    if win32gui.GetClassName(hwnd)!="#32770":return None
+    words=[];buttons=[]
+    def one(h,_):
+        if win32gui.IsWindowVisible(h):
+            text=" ".join(win32gui.GetWindowText(h).replace("&","").split());kind=win32gui.GetClassName(h)
+            if text and not private_text(text):(buttons if kind=="Button" else words if kind=="Static" else []).append(text[:200])
+        return len(buttons)<8
+    try:win32gui.EnumChildWindows(hwnd,one,None)
+    except Exception:pass # The list was full.
+    return dict(text=" ".join(words)[:400],buttons=buttons) if buttons and len(buttons)<8 else None
+
 def everything_open(req):
     """All windows with a place on the taskbar, also those that are minimized, from the front one backwards. Only names, read in a few milliseconds."""
     import win32gui,win32process,psutil
@@ -1158,7 +1172,8 @@ def everything_open(req):
             if pid==req.get("host"):return True
             if pid not in names:names[pid]=psutil.Process(pid).name()
             if names[pid].casefold() in ("textinputhost.exe","shellexperiencehost.exe") or title=="Program Manager" or private_text(title):return True
-            out.append(dict(program=names[pid],title=title[:160],handle=h,pid=pid,**({"minimized":True} if win32gui.IsIconic(h) else {})))
+            box=message_box(h)
+            out.append(dict(program=names[pid],title=title[:160],handle=h,pid=pid,**({"minimized":True} if win32gui.IsIconic(h) else {}),**({"is_a_message":box} if box else {})))
         except Exception:pass
         return len(out)<20
     try:win32gui.EnumWindows(one,None)
@@ -6703,7 +6718,7 @@ def goal_context(req):
     else:glide_to_named_control(req,None)
     opened=everything_open(req)
     for w in opened:with_window_target(req,dict(window_handle=w["handle"])) # The tools accept these windows without another list.
-    if opened:packet["everything_open_now"]=dict(windows=opened,note="From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
+    if opened:packet["everything_open_now"]=dict(windows=opened,note="Where is_a_message stands, this window is a message on the screen: 'this message' or 'this window' means it. To close it without agreeing, press its button for no or cancel with control_action, or use window_close on it. From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
     try:
         behind=running_without_window({w["program"].casefold() for w in opened})
         if behind:packet["running_without_a_window"]=behind
