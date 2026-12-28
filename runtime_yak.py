@@ -17333,7 +17333,7 @@ def teacher(req):
             now=time.time()
             with db() as c:
                 used=[json.loads(b)["fields"].get("do") or [] for b, in c.execute("SELECT body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 100")]
-                had=c.execute("SELECT program,created FROM memory WHERE kind='taught'").fetchall()
+                had=c.execute("SELECT program,created FROM memory WHERE kind='prepared_action'").fetchall()
             recent={p.casefold() for p,t in had if now-t<30*86400}
             if len({p for p,t in had if now-t<86400})>=5 or policy_read().get("network_egress") not in (None,"allow"):return
             name=next((str(d[0]["open"]) for d in used if d and d[0].get("open") and str(d[0]["open"]).casefold() not in recent and program_known(str(d[0]["open"]))),"")
@@ -17345,8 +17345,8 @@ def teacher(req):
             else:
                 diagnostic("teacher",program=name,lessons=0);return
             with db() as c:
-                c.execute("DELETE FROM memory WHERE kind='taught' AND lower(program)=lower(?)",(name,))
-                for row in found["lessons"]:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('taught',?,?,?,'web',0,?,?)",(name,row["ask"][0][:80],json.dumps(row,ensure_ascii=False),now,now))
+                c.execute("DELETE FROM memory WHERE kind='prepared_action' AND lower(program)=lower(?)",(name,))
+                for row in found["lessons"]:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('prepared_action',?,?,?,'web',0,?,?)",(name,row["ask"][0][:80],json.dumps(row,ensure_ascii=False),now,now))
             diagnostic("teacher",program=name,lessons=len(found["lessons"]))
         except Exception as exc:diagnostic("teacher_failed",type=type(exc).__name__)
         finally:pythoncom.CoUninitialize()
@@ -17359,7 +17359,7 @@ def lesson_known(req):
     import re
     if not memory_enabled(req):return None
     words=lambda t:{w[:6] for w in re.findall(r"\w+",str(t).casefold())};said=words(req.get("goal"));best=[]
-    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='taught' AND status='active'").fetchall()
+    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='prepared_action' AND status='active'").fetchall()
     for body, in rows:
         row=json.loads(body)
         for way in ("ask","off"):

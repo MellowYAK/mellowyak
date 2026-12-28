@@ -4497,3 +4497,11 @@ Date: 2026-12-28. Source before: alpha.607 (097dfbc). Files: runtime_yak.py, wor
 - What the teacher prepared has a place of its own in the memory; before, older notes there stopped the experts from being asked.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.609 Prepared actions apart from older notes
+
+Date: 2026-12-28. Source before: alpha.608 (a869724). Files: runtime_yak.py.
+
+- The teacher keeps its prepared actions under a name of their own, apart from every older note in the memory.
+
+STATUS: built. The result in the real Yak follows.
