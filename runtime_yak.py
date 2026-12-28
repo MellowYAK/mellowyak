@@ -1301,7 +1301,7 @@ def names_heard(goal,names):
         if best and (best[0]==1 or len(want)>4 and best[0]>=.86):out.append((best[0],dict(heard=" ".join(best[2]),name=name)))
     return [r for _,r in sorted(out,key=lambda r:-r[0])[:3]]
 
-def heard_on_screen(req,handle,seconds=.8):
+def heard_on_screen(req,handle,seconds=.8,said=None):
     """What can be pressed in this window and was said in another language. One question to the program, given up after a moment."""
     import threading
     found=[];began=time.monotonic()
@@ -1315,7 +1315,7 @@ def heard_on_screen(req,handle,seconds=.8):
         except Exception as exc:diagnostic("heard_on_screen_failed",type=type(exc).__name__)
         finally:comtypes.CoUninitialize()
     reader=threading.Thread(target=read,daemon=True);reader.start();reader.join(seconds)
-    out=names_heard(req.get("goal"),list(found))
+    out=names_heard(said or req.get("goal"),list(found))
     diagnostic("heard_on_screen",count=len(out),names=len(found),duration_ms=int((time.monotonic()-began)*1000))
     return out
 
@@ -2071,6 +2071,12 @@ def instant_command(source,emit,read):
                 if len(holders)!=1:return False
                 handle=holders[0];binding=host.window_identity(handle);target=bind_observation_window(binding,req);req["_in_use_window"]=handle
             page=call("control_list",target=target,query=plan["name"],limit=20);mark("look")
+            if not page.get("items") and not plan.get("message"):
+                # Speech recognition may have written a name of another language by its sound. Only one thing may sound like all of these words.
+                alike=heard_on_screen(req,handle,said=plan["name"])
+                if len(alike)==1 and len(alike[0]["heard"].split())==len(re.findall(r"[^\W\d_]+",plan["name"])):
+                    plan=dict(plan,name=alike[0]["name"]);wanted=plan["name"].casefold()
+                    page=call("control_list",target=target,query=plan["name"],limit=20);mark("heard")
             presses=dict(Button="invoke",MenuItem="invoke",TabItem="invoke",SplitButton="invoke",Hyperlink="invoke")
             if plan.get("clicked"):presses.update(TabItem="select",ListItem="select",RadioButton="select",CheckBox="toggle")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
@@ -6602,6 +6608,7 @@ def website_named(goal,title):
     name=found[-1].strip(" .-");known=str(title).casefold();first=name.split()[0]
     return "" if len(first)<2 or first in spoken("website_named_not") or first.split(".")[0] in known else name
 
+HEARD_NOTE="The person speaks more than one language. These words of the request sound like the name of something that can be pressed in this window. When that fits the request, it is what they mean: use control_action with this exact name."
 def goal_context(req):
     """Separate dialogue, operational evidence and saved information for planning."""
     hint=intent_hint(req)
@@ -6648,7 +6655,7 @@ def goal_context(req):
             largest=largest_on_page(current["window_handle"])
             if largest:current["largest_on_this_page"]=dict(links=largest,note="By the room they take on the screen. The main story, headline or offer of a page is the largest one, not the first in the list and not a line of short news at the top. An advertisement can be large too: judge by its words.")
         heard=[] if current["minimized"] else heard_on_screen(req,current["window_handle"])
-        if heard:current["said_in_another_language"]=dict(names=heard,note="The person speaks more than one language. These words of the request sound like the name of something that can be pressed in this window. When that fits the request, it is what they mean: use control_action with this exact name.")
+        if heard:current["said_in_another_language"]=dict(names=heard,note=HEARD_NOTE)
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
         glide_to_named_control(req,None if current["minimized"] else current["window_handle"])
@@ -6669,6 +6676,8 @@ def goal_context(req):
         if not current and len(req["goal"].split())<=8:
             labels=labels_for_request(seen["window_handle"])
             if labels:seen["visible_now"]=labels
+        heard=heard_on_screen(req,seen["window_handle"]) if not current else []
+        if heard:seen["said_in_another_language"]=dict(names=heard,note=HEARD_NOTE)
         packet["looking_at"]=with_window_target(req,seen)
         # After a dialog was closed no window is in use any more. The one the person was just looking at takes its place,
         # so that it comes back to the front when the task looks at it.

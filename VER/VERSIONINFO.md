@@ -5177,3 +5177,12 @@ Date: 2026-12-28. Source before: alpha.569 (b428c6c). Files: runtime_yak.py, wor
 - "Close this window" cannot reach a window behind the others that the request does not name. Yak looks at the window in front first, or asks.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.571 Presses at once a name said in another language
+
+Date: 2026-12-28. Source before: alpha.570 (0cd65b4). Files: runtime_yak.py.
+
+- "Press X" where X was said in another language than the sentence is done at once, without the language model, when exactly one thing in the window sounds like it.
+- The hint about such names also reaches the window that the person was looking at before they turned to Yak.
+
+STATUS: built. The result in the real Yak follows.
