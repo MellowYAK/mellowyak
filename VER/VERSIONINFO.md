@@ -6017,3 +6017,15 @@ Date: 2026-12-28. Source before: alpha.659 (3d95714). Files: seen.py (new), Extr
 - Checked on this computer before the build: one reading of all windows gave 399 elements, two readings in 6 s.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.661 How Yak sees without lag, marked pictures for models, whole page map for the expert
+
+Date: 2026-12-28. Source before: alpha.660 (3c1892c). Files: seen.py, Extras.cs, Companion.cs, runtime_yak.py, worker.py.
+
+- Owner's feedback 2026-12-28 on 660 (photos): the frames lag after scrolling or opening something and meanwhile show the old picture. Now `seen.py` compares a small grey picture of the front window every 0.2 s: while it moves it sends `stale` and the host hides the live frames at once; as soon as it settles the front window is read first and the frames come back; the other windows every 4 s. A page that never settles (video, moving advertisement) is read after 1.2 s anyway.
+- The How Yak sees switch now really stands in the settings window, in the group of "close windows that get in the way" (the settings window regroups switches; 660 had it only in the old panel).
+- Owner: every model that gets a picture (Yak's own model, Google, another model) sees the frames with ids, so it knows what to press. `mark_picture` draws the frames with the first 4 letters of each ref of the last whole reading of the window into the picture of every observation (worker `observed_visual`) and into the picture sent to Google (`screenshot`); only when the reading is younger than 8 s and newer than the last press, so scrolling never leaves wrong marks. The capture metadata tells the model that the id is the start of the ref.
+- Owner: the expert gets the whole page, not only what is on the screen, and answers with steps by id, in order, so that they run one after another. `page_map` reads the whole loaded page of the browser in front by UI Automation without scrolling (no infinite loading can trap it), only what can be pressed or filled, the same kind and name once (advertisements repeat), top to bottom, at most 220 entries and 5000 characters; on Yad2 98 entries in 1.2 s. `expert_beside` sends this numbered map and asks for JSON steps {n, do: press/type/choose, text}; the numbers turn back into the exact names, and the model gets them as page_steps with the instruction to do them in as few calls as possible (a press and the entries after it in one call with then) and to look only when a name is not found.
+- Not yet: Yak carrying out page_steps by himself without the model; that is the next step after the owner's practical test.
+
+STATUS: built. The result in the real Yak follows.

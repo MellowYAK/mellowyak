@@ -4925,6 +4925,12 @@ def observed_visual(req,result,tool="yak.surface_observe"):
     with Image.open(io.BytesIO(record["png"])) as source:
         image=source.convert("RGB")
     original=list(image.size)
+    marked=0
+    try:
+        # The frames with the short ids of the last reading of this window, so that the model sees what it can press and names it by its id.
+        marked=rt.mark_picture(image,record["rect"],req)
+        if marked:rt.diagnostic("picture_marked",count=marked)
+    except Exception as exc:rt.diagnostic("picture_mark_failed",type=type(exc).__name__)
     image=rt.fit_picture(image,req)
     cursor=row.get("cursor") or {}
     cursor_image=None
@@ -4955,6 +4961,7 @@ def observed_visual(req,result,tool="yak.surface_observe"):
         (r*image.width+original[0]-1)//original[0],(b*image.height+original[1]-1)//original[1]] for l,t,r,b in masked]
     metadata["masked_regions_are_unavailable"]=bool(masked)
     metadata=rt.grid_capture(metadata,image.size,req)
+    if marked:metadata["marks"]="Pink frames with a short id of 4 letters are the controls of your last control_list in this window. The id is the start of the ref of that control: press it by its ref, not by a guess of the place."
     rt.diagnostic("visual_payload",scope="window",original_width=original[0],original_height=original[1],
                   sent_width=image.width,sent_height=image.height,encoded_bytes=len(buf.getvalue()),images=1)
     return dict(capture=metadata,data=base64.b64encode(buf.getvalue()).decode("ascii"),after_tool=tool)

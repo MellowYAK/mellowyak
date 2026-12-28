@@ -458,7 +458,7 @@ sealed partial class Yak : Window {
         Bundle(displayGroup,"group.calm",quiet,autoRest);
         var working=Bundle(accessGroup,"interaction.mode",browserMode,desktopInput);
         var asking=Bundle(accessGroup,"group.ask",askEach,askRisky,askNever,developerPersist,developerWarning);neverLocked.Add(working);neverLocked.Add(asking);
-        Bundle(accessGroup,"popups.title",closePopups,Note("popups.help"));
+        Bundle(accessGroup,"popups.title",closePopups,Note("popups.help"),showSeen,Note("seen.help")); // How Yak sees stands beside it, so that the person finds it.
         Bundle(accessGroup,"group.net",askCloud,Find(accessGroup,"cloud.notice"),visualExternal,askGoogle,Note("google.help"),googleFirst,Note("google.first_help"),googleSees,Note("google.sees_help"),Find(extraGroup,"intent.search_mode"));
         Bundle(accessGroup,"team.title",TeamSettings());
         accessGroup.Children.Remove(Find(accessGroup,"interaction.mode"));

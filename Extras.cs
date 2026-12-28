@@ -99,7 +99,7 @@ sealed partial class Yak {
                 Closed+=delegate {StopSeenWatch();seenWindow.Close();};
             }
             seenWindow.Left=SystemParameters.VirtualScreenLeft;seenWindow.Top=SystemParameters.VirtualScreenTop;seenWindow.Width=SystemParameters.VirtualScreenWidth;seenWindow.Height=SystemParameters.VirtualScreenHeight;
-            var canvas=live?liveCanvas:seenCanvas;
+            var canvas=live?liveCanvas:seenCanvas;canvas.Visibility=Visibility.Visible;
             canvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
             var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:255),0xFF,0x00,0x80));
             var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:215),0xFF,0x00,0x80));
@@ -125,7 +125,9 @@ sealed partial class Yak {
             if(!System.IO.File.Exists(script) || !System.IO.File.Exists(PythonPath()))return;
             var p=new System.Diagnostics.Process {StartInfo=new System.Diagnostics.ProcessStartInfo(PythonPath(),"-I -B -X utf8 \""+script+"\" "+System.Diagnostics.Process.GetCurrentProcess().Id)
                 {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory}};
-            p.OutputDataReceived+=(s,e)=>{if(e.Data!=null && e.Data.StartsWith("["))Dispatcher.BeginInvoke(new Action(()=>{if(seenWatch==p)ShowSeen(e.Data,true);}));};
+            p.OutputDataReceived+=(s,e)=>{
+                if(e.Data=="stale")Dispatcher.BeginInvoke(new Action(()=>{if(seenWatch==p && liveCanvas!=null)liveCanvas.Visibility=Visibility.Hidden;})); // It moves right now: no old frames over a new picture.
+                else if(e.Data!=null && e.Data.StartsWith("["))Dispatcher.BeginInvoke(new Action(()=>{if(seenWatch==p)ShowSeen(e.Data,true);}));};
             p.EnableRaisingEvents=true;p.Exited+=(s,e)=>Dispatcher.BeginInvoke(new Action(()=>{if(seenWatch==p){seenWatch=null;if(liveCanvas!=null)liveCanvas.Children.Clear();}}));
             p.Start();p.BeginOutputReadLine();seenWatch=p;HostLog("seen_watch");
         }catch(Exception ex){HostLog(ex.GetType().Name);seenWatch=null;}

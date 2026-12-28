@@ -58,34 +58,65 @@ def read(uia,cache,condition,hwnd,above,budget):
         except Exception:continue
     return out
 
+def look(rect):
+    """A small grey picture of a window: enough to notice that it scrolled or shows something else, cheap enough to ask often."""
+    try:
+        from PIL import ImageGrab
+        return ImageGrab.grab(bbox=rect,all_screens=True).convert("L").resize((64,36))
+    except Exception:return None
+
+def differs(one,two):
+    if one is None or two is None or one.size!=two.size:return one is not two
+    from PIL import ImageChops,ImageStat
+    return ImageStat.Stat(ImageChops.difference(one,two)).mean[0]>1.5
+
 def main():
     import comtypes
     comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
     uia=IUIA().iuia;cache=uia.CreateCacheRequest()
     for prop in (30001,30003,30005,30011,30019):cache.AddProperty(prop) # Place, kind, name, id, password.
     condition=uia.CreateAndCondition(uia.CreatePropertyCondition(30022,False),uia.CreatePropertyCondition(30017,True)) # Seen, and a control.
-    last=None;quiet_until=0
+    me=ctypes.windll.kernel32.GetCurrentProcessId();read_of={};last=None;picture=None;changing=False;full_at=0;checked=0;since=0
+    def send(tops):
+        # Whatever lies under a window above is not seen, so it is not framed.
+        above=[];rows=[]
+        for hwnd,pid,box,cls in tops:
+            if pid in (HOST,me) or cls in ("Progman","WorkerW"):continue
+            for row in read_of.get(hwnd,()):
+                if len(rows)>=ALL:break
+                if not covered(((row[0]+row[2])//2,(row[1]+row[3])//2),above):rows.append(row)
+            above.append(box)
+        sys.stdout.write(json.dumps(rows,ensure_ascii=False)+"\n");sys.stdout.flush()
     while True:
-        if HOST:
+        now=time.monotonic()
+        if HOST and now-checked>5:
+            checked=now
             try:
                 import psutil
                 if not psutil.pid_exists(HOST):return
             except Exception:pass
         tops=windows();front=win32gui.GetForegroundWindow()
         key=(front,tuple((h,box) for h,_,box,_ in tops[:40]))
-        now=time.monotonic()
-        # A new reading when a window opens, moves, closes or comes to the front, and otherwise every few seconds for changes inside.
-        if key!=last or now>=quiet_until:
-            last=key;quiet_until=now+4;above=[];rows=[];shown=0
-            for hwnd,pid,box,cls in tops:
-                if len(rows)>=ALL:break
-                if pid==HOST or pid==ctypes.windll.kernel32.GetCurrentProcessId():continue # Yak himself is not framed and hides nothing: he steps aside.
-                if cls in ("Progman","WorkerW","Shell_TrayWnd","Shell_SecondaryTrayWnd"):
-                    if cls.startswith("Shell_"):rows+=read(uia,cache,condition,hwnd,above,ALL-len(rows));above.append(box)
-                    continue
-                rows+=read(uia,cache,condition,hwnd,above,ALL-len(rows));above.append(box);shown+=1
-            sys.stdout.write(json.dumps(rows,ensure_ascii=False)+"\n");sys.stdout.flush()
-        time.sleep(.6)
+        rect=next((box for h,_,box,_ in tops if h==front),None)
+        now_picture=look(rect) if rect else None
+        moved=key!=last or differs(now_picture,picture)
+        last,picture=key,now_picture
+        if moved and not (changing and now-since>1.2): # A video or a moving advertisement never settles: then it is read anyway.
+            # It scrolls, opens or moves right now: the old frames would be wrong, so they go away until it has settled.
+            if not changing:sys.stdout.write("stale\n");sys.stdout.flush();changing=True;since=now
+        elif moved or changing or now>=full_at:
+            # Settled: the window in front first, at once; all the others every few seconds.
+            wanted=[t for t in tops if t[0]==front] if changing and now<full_at else tops
+            for hwnd,pid,box,cls in wanted:
+                if pid in (HOST,me) or cls in ("Progman","WorkerW"):continue
+                read_of[hwnd]=read(uia,cache,condition,hwnd,[],PER_WINDOW)
+            if wanted is tops:full_at=now+4
+            alive={t[0] for t in tops}
+            for hwnd in list(read_of):
+                if hwnd not in alive:read_of.pop(hwnd)
+            send(tops);changing=False;since=now
+            picture=look(rect) if rect else None # What was read is what is shown now.
+        time.sleep(.2)
 
 if __name__=="__main__":
     try:main()
