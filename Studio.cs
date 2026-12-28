@@ -57,7 +57,7 @@ sealed partial class Yak {
                 };
             }
             var selected=SpeechVoiceId();if(selected.Length>0 && selected!=L("speech.system_voice"))speaker.SelectVoice(selected);
-            HostLog("tts_start");currentPrompt=speaker.SpeakAsync(text);
+            WakeHush();HostLog("tts_start");currentPrompt=speaker.SpeakAsync(text);
             speakingNow=true; mood=Mood.Listen; elapsed.Restart(); stop.IsEnabled=true; Draw();
         } catch(Exception) { HostLog("tts_failure");status.Text+="\n"+L("ui.voice_unavailable"); }
     }

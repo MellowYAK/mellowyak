@@ -929,7 +929,7 @@ sealed partial class Yak : Window {
         bool wasListening=microphoneCancel!=null && child==null;
         coreReady=false;
         RetireWarmCore();
-        wakeWord.IsChecked=false;StopWake();
+        StopWake(); // The switch itself stays on: the call works again after a stop.
         CancelSetupJob();
         if(managedStarting)StopManaged();
         Silence();
