@@ -4511,3 +4511,13 @@ Date: 2026-12-28. Source before: alpha.511 (106dbdf). Files: `runtime_yak.py`, `
 - A window that has almost nothing hidden no longer counts as one that scrolls. When every window that could move already stands at that end, this is said at once instead of asking the model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.513 A website that is already open is shown again
+
+Date: 2026-12-28. Source before: alpha.512 (c1dcf55). Files: `runtime_yak.py`.
+
+- Result of 512 in the real Yak: Slower, Faster and Stop beside Yak changed the moving page within half a second each. "Go back to the main page of Walla", said on another website, opened a fourteenth tab although Walla was open in tabs behind it, and the answer said it was the same tab.
+- Yak now remembers what the tab of a website is called (only front pages it opened itself, on this computer, and only with memory on) and shows that tab again. The address is checked after the switch; if it is another website, the tab of the person comes back.
+- The result now says where the page was opened: in the tab that already showed it, in a new tab or in a new window.
+
+STATUS: built. The result in the real Yak follows.

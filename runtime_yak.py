@@ -15854,6 +15854,69 @@ def tab_of_site(windows,url):
         except Exception as exc:diagnostic("address_evidence",failed=True,type=type(exc).__name__)
     return None
 
+def site_of_address(url):
+    from urllib.parse import urlsplit
+    return (urlsplit(url if "://" in url else "https://"+url).hostname or "").casefold().removeprefix("www.")
+
+def browser_tabs(binding):
+    """The open tabs of a browser window with their names. Tabs inside the page itself are left out."""
+    from pywinauto.uia_defines import IUIA
+    api=IUIA().iuia;walker=api.ControlViewWalker;pending=[(api.ElementFromHandle(binding[0]),0)];tabs=[]
+    for _ in range(500):
+        if not pending:break
+        element,depth=pending.pop(0);kind=element.CurrentControlType
+        if kind==50030:continue
+        if kind==50019:tabs.append((element,str(element.CurrentName or "").strip()));continue
+        if depth<14:
+            child=walker.GetFirstChildElement(element)
+            while child and len(pending)<400:pending.append((child,depth+1));child=walker.GetNextSiblingElement(child)
+    return tabs
+
+def site_titles():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"site-titles.json"
+
+def note_site_title(binding,url,req):
+    """Remember what the tab of this website is called, because a tab behind shows its name and not its address."""
+    if not memory_enabled(req):return
+    try:
+        # The name of the page comes a moment after the page.
+        until=time.monotonic()+1.5;title=""
+        while time.monotonic()<until:
+            check_cancellation()
+            title=next((name for element,name in browser_tabs(binding) if element.GetCurrentPropertyValue(30079) is True),"")
+            if len(title)>=6 and site_of_address(url) not in title.casefold():break
+            time.sleep(.2)
+        if len(title)<6 or private_text(title):return
+        try:kept=json.loads(site_titles().read_text(encoding="utf-8"))
+        except (OSError,ValueError):kept={}
+        names=[title[:60],*(n for n in kept.pop(site_of_address(url),[]) if n!=title[:60])][:4];kept[site_of_address(url)]=names
+        site_titles().write_text(json.dumps(dict(list(kept.items())[-200:]),ensure_ascii=False),encoding="utf-8")
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("site_title_unread",type=type(exc).__name__)
+
+@serialized_input
+def show_tab_behind(windows,url,req):
+    """Bring the tab of this website to the front of its window when it lies behind another tab. Returns what tab_of_site returns, or None when none is certain."""
+    import win32gui
+    if quiet_mode(req):return None
+    try:known=json.loads(site_titles().read_text(encoding="utf-8")).get(site_of_address(url),[])
+    except (OSError,ValueError):known=[]
+    for binding in windows[:4]:
+        try:
+            tabs=browser_tabs(binding);front=next((e for e,n in tabs if e.GetCurrentPropertyValue(30079) is True),None)
+            fits=[e for e,n in tabs if any(n.startswith(k) for k in known) or url_title_evidence(url,n)]
+            if not fits or not front:continue
+            present_user_window(binding[0],binding)
+            from comtypes.gen.UIAutomationClient import IUIAutomationSelectionItemPattern as Choice
+            choose=lambda e:native_invocation("accessibility",e.GetCurrentPattern(10010).QueryInterface(Choice).Select)
+            choose(fits[-1]);until=time.monotonic()+1.5
+            while time.monotonic()<until:
+                check_cancellation();time.sleep(.1);found=tab_of_site([binding],url)
+                if found:diagnostic("tab_shown_again",tabs=len(tabs),fits=len(fits));return found
+            choose(front) # The name was the same, the website was not.
+        except InterruptedError:raise
+        except Exception as exc:check_cancellation();diagnostic("tab_not_shown",type=type(exc).__name__)
+    return None
+
 @serialized_input
 def go_in_tab(found,url,req):
     """Show another page of the same website in the tab that is open on it. False when nothing was sent, so that the usual way is still free."""
@@ -15920,7 +15983,8 @@ def open_app_url(a,req):
     stayed=None
     if not a.get("new_window") and not a.get("additional_window"):
         # The person is already on this website. One more tab of it would only be litter.
-        stayed=tab_of_site([b for b,_ in before.values()],a["url"])
+        here=[b for b,_ in before.values()];stayed=tab_of_site(here,a["url"])
+        if not stayed and is_browser(executable.name):stayed=show_tab_behind(here,a["url"],req)
         if stayed and not go_in_tab(stayed,a["url"],req):stayed=None
     child=None if stayed else native_invocation("window",subprocess.Popen,[str(executable),*([option] if option else []),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     launch=dict(application=info,binding=None,requested_new=bool(a.get("new_window")),
@@ -15984,7 +16048,8 @@ def open_app_url(a,req):
         result.update(hwnd=hwnd,address_shows_site=launch["address_match"],observation_target=bind_observation_window(binding,req),
                       window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,
                       new_window_observed=created,launch_effect=effect,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
-        if stayed:result["same_tab"]=True
+        result["opened_in"]="the tab that already showed this website" if stayed else "a new window" if created else "a new tab"
+        if launch["address_match"] and len(a["url"].split("://",1)[-1].strip("/").split("/"))==1:note_site_title(binding,a["url"],req)
         remember_desktop(req,executable)
     return result
 
