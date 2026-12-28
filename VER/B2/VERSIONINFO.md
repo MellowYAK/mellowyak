@@ -4256,3 +4256,11 @@ Date: 2026-12-28. Source before: alpha.580 (3521c79). Files: runtime_yak.py, lan
 - ChatGPT is also the second expert advisor, when Google has no answer. A check page or a sign-in page is left to the person, and nothing is done to get around a limit.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.582 The person's own word ticks the box
+
+Date: 2026-12-28. Source before: alpha.581 (9b31ea6). Files: runtime_yak.py, words.json.
+
+- When the person says it themselves ("tick I am not a robot"), Yak presses it as their hand and does not ask a second time. Without these words it still stops, explains and waits for their answer.
+
+STATUS: built. The result in the real Yak follows.

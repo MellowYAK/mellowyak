@@ -2537,6 +2537,9 @@ def presence_question(name,args,req):
     if row and row.get("role") in ("Hyperlink","ListItem","TreeItem","TabItem","MenuItem","Edit","Document"):return None
     said=next((" ".join(str(x).split())[:80] for x in ((row or {}).get("label"),None if row else args.get("aim")) if x and re.search(spoken("presence_question"),str(x),re.I)),None)
     if not said:return None
+    # The person said it in this very request: that is their decision, given with the voice instead of the hand.
+    goal=str(req.get("goal") or "")
+    if len(goal)<200 and re.search(spoken("presence_question"),goal,re.I) and re.search(spoken("presence_told"),goal,re.I) and not re.search(spoken("presence_not_told"),goal,re.I):diagnostic("presence_told");return None
     told=[str((x.get("data") or {}).get("text") or "") for x in session_context(req) if x.get("kind")=="terminal"]
     if any(said in text and "?" in text for text in told[:3]+told[-3:]):return None
     diagnostic("presence_question");return tr("agent.presence_question",said)
