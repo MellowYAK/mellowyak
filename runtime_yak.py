@@ -3273,8 +3273,11 @@ def site_failed(address):
 def rate_site(turn,worked):
     """The person's word about the task that last reached this page: right counts double, wrong takes the page out."""
     with db() as c:
-        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind IN ('site','called','expert')").fetchall():
-            if json.loads(body).get("turn")!=turn:continue
+        rows=[(i,k,json.loads(b)) for i,k,b in c.execute("SELECT id,kind,body FROM memory WHERE kind IN ('site','called','expert','prepared_action')").fetchall()]
+        refused=[r["fields"]["do"] for _,k,r in rows if not worked and k=="expert" and r.get("turn")==turn and r["fields"].get("do")]
+        for ident,kind,row in rows:
+            # The way may have come from another question or from the teacher. The same steps must not come back from there.
+            if row.get("turn")!=turn and (row.get("do") or (row.get("fields") or {}).get("do")) not in refused:continue
             if worked:c.execute("UPDATE memory SET ok=ok+2,status='active' WHERE id=?",(ident,))
             else:c.execute("UPDATE memory SET fail=fail+2,status='failed' WHERE id=?",(ident,))
             diagnostic("site_rated",worked=worked)
@@ -7243,21 +7246,194 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
 def google_words(kind):
     words=spoken("google_"+kind);return words.get(_answer_language,words["en"])
 
+_way_words=[];_way_lock=_threads.Lock();way_script=functools.lru_cache(8000)(lambda word:script_of(word));way_sound=functools.lru_cache(8000)(lambda word:sound_of(word))
+@functools.lru_cache(8000)
+def way_stem(word):
+    import re
+    if re.match("[a-z]",word):return word[:-1] if len(word)>3 and word.endswith("s") and not word.endswith(("ss","us","is")) else word
+    less=re.sub(_way_words[0]["endings"],"",word) if way_script(word)=="CYRILLIC" else word
+    return less if len(less)>2 else word
+
+@functools.lru_cache(8000)
+def way_forms(word):
+    """The word as it is and, in Hebrew, without the letters that are written together with it."""
+    forms=[way_stem(word)]
+    if way_script(word)=="HEBREW":
+        for n in (1,2):
+            if len(word)-n>2 and all(c in _way_words[0]["prefixes"] for c in word[:n]):forms.append(word[n:])
+    return tuple(forms)
+
+@functools.lru_cache(8000)
+def way_tokens(text):
+    import re
+    text=str(text or "").casefold()
+    for a,b in _way_words[0]["alike"].items():text=text.replace(a,b)
+    text=re.sub("(?<=\\w)['\u2019\u05f3\u05f4\"](?=\\w)","",text)
+    text=re.sub(r"\b(turn|switch|put) ((?:[\w-]+ ){1,6}?)(on|off)\b",r"\1 \3 \2",text)
+    return tuple(re.findall(r"(?<![\w.])[-+]\d+(?:[.,:]\d+)*|\d+(?:[.,:]\d+)*|[^\W\d_]+[#+]+|\w+",text))
+
+def way_core(name):return tuple(w for w in way_tokens(name) if w not in ("microsoft","app","desktop"))
+
+def way_ready():
+    """The words of words.json by what they mean. Built once."""
+    with _way_lock:
+        if len(_way_words)>1:return
+        data=spoken("way_words");_way_words[:]=[data];index={}
+        for kind,rows in (("kind",data["kinds"]),("thing",data["things"])):
+            for name,said in rows.items():
+                for text in said:index.setdefault(tuple(way_stem(w) for w in way_tokens(text)),(kind,name))
+        _way_words[1:]=[index,[{way_core(a) for a in (known,*also)} for known,also in data["programs"].items()]]
+
+@functools.lru_cache(4000)
+def way_names(names):
+    """The names by which a person may call this program: its own, without the maker, and those in words.json."""
+    way_ready();out=set()
+    makers=("google","adobe","mozilla","libreoffice")
+    for name in names:
+        own=way_core(name)
+        if not own:continue
+        out.add(own)
+        if len(own)>1 and own[0] in makers:out.add(own[1:])
+        for same in _way_words[2]:
+            if own in same:out|=same
+    return sorted(out-{()},key=lambda n:-len(n))
+
+@functools.lru_cache(8000)
+def way_meaning(text,names=()):
+    """What a request says, in any language of words.json: whether the program is named, on or off, and the things that are left, in order. Nothing is left out silently: a word that is not known stays a thing of its own."""
+    way_ready();words=way_tokens(text);index=_way_words[1];used=[None]*len(words);forms=[way_forms(w) for w in words];toward=False
+    def phrases(sizes):
+        for size in sizes:
+            for i in range(len(words)-size+1):
+                if any(used[i:i+size]):continue
+                hit=next((index[c] for c in itertools.product(*forms[i:i+size]) if c in index),None)
+                if hit:
+                    used[i]=hit
+                    for k in range(i+1,i+size):used[k]=("part","")
+    phrases((4,3,2));named=unsure=False
+    # The name is taken once, the last time it is said: before it the same word can be the thing that is meant.
+    for name in way_names(names):
+        sound=way_sound("".join(name));size=len(name)
+        for i in range(len(words)-size,-1,-1):
+            if any(u and u[0]!="kind" for u in used[i:i+size]):continue
+            same=all(way_stem(n) in f or n==w for n,f,w in zip(name,forms[i:i+size],words[i:i+size]))
+            if not same and len(sound)>2 and way_script(name[0])=="LATIN"!=way_script(words[i]):same=any(way_sound("".join((f,*words[i+1:i+size])))==sound for f in [words[i],*forms[i]])
+            if same:
+                for k in range(i,i+size):used[k]=("part","")
+                # "Zoom in Paint": the little word belongs to the thing or to the place.
+                unsure=i>0 and used[i-1]==("part","") and index.get((words[i-1],))==("kind","fill")
+                named=True;break
+        if named:break
+    phrases((1,));kinds=[];things=[]
+    for word,what,form in zip(words,used,forms):
+        if what is None:things.append(word)
+        elif what[0]=="kind":kinds.append(what[1])
+        elif what[0]=="thing":things.append("#"+what[1])
+        if len(form)>1 and what!=("part","") and word[0] in _way_words[0]["toward"] and (what is None or index.get((word,))!=what):toward=True
+    on,off,no="on" in kinds,"off" in kinds,"no" in kinds
+    # "Do not show" is "hide". Any other "not", or both at once, is no switch that can be repeated.
+    turn="?" if unsure or on and off or no and not on else "off" if off or no else "on" if on else ""
+    return dict(named=named,turn=turn,things=tuple(things),opens="open" in kinds,toward=toward or "to" in kinds)
+
+def way_word_same(a,b):
+    if a==b:return True
+    if "#" in (a[0],b[0]) or a[0] in "-+" or b[0] in "-+" or any(c.isdigit() for c in a+b):return False
+    if set(way_forms(a))&set(way_forms(b)):return True
+    # The same foreign name in another script.
+    return way_script(a)!=way_script(b) and len(way_sound(a))>3 and way_sound(a)==way_sound(b)
+
+def way_things_same(a,b):
+    """The same things, nothing more and nothing less. Numbers and sides must come in the same order; everything must, when something goes from one to the other."""
+    one,two=a["things"],b["things"]
+    if not one or len(one)!=len(two):return False
+    if all(way_word_same(x,y) for x,y in zip(one,two)):return True
+    if (a["toward"] or b["toward"]) and len(one)>1:return False
+    order=lambda t:[x for x in t if x[0]=="#" and x[1:] in _way_words[0]["ordered"] or any(c.isdigit() for c in x)]
+    if order(one)!=order(two):return False
+    left=list(two)
+    for x in one:
+        y=next((y for y in left if way_word_same(x,y)),None)
+        if y is None:return False
+        left.remove(y)
+    return True
+
+def way_path(do):
+    """The steps without their state, to compare two ways."""
+    return [" ".join(str(s.get("open") or s.get("press") or "").casefold().split()) for s in do or []]
+
+def way_matches(goal,row):
+    """The steps of this row for the request, or None: the same program and the same things, in any language. The opposite of a switch gets the opposite state."""
+    fields=row.get("fields") or {};do=[dict(s) for s in fields.get("do") or []];asked=str(row.get("asked") or "");aim=fields.get("intent") or {}
+    if fields.get("plan"):return None
+    names=tuple(dict.fromkeys(str(n) for n in ((do[0].get("open") if do else ""),fields.get("name"),aim.get("app")) if n))
+    want=way_meaning(goal,names);before=way_meaning(asked,names)
+    if want["turn"]=="?" or before["turn"]=="?" or before["named"] and not want["named"]:return None
+    state=do[-1].get("state") if do else None
+    # A part of a window that can be switched is opened as well as shown.
+    if state:want,before=(dict(m,turn=m["turn"] or ("on" if m["opens"] else "")) for m in (want,before))
+    if way_things_same(want,before):
+        if want["turn"]==before["turn"]:return do
+        if state in ("on","off") and want["turn"] and before["turn"]:do[-1]["state"]="off" if state=="on" else "on";return do
+        return None
+    # The expert's own English name of the thing, when the person had asked in another script and it says as much as the question did.
+    thing=way_meaning(str(aim.get("thing") or ""),names)
+    if way_script(asked) not in ("HEBREW","CYRILLIC") or not do or len(before["things"])>len(thing["things"]) or thing["turn"] or not way_things_same(want,thing):return None
+    if state in ("on","off"):
+        if not want["turn"] or not before["turn"]:return None
+        do[-1]["state"]=want["turn"] if state==before["turn"] else before["turn"] if want["turn"]!=before["turn"] else state
+        return do
+    return do if not want["turn"] and not before["turn"] and want["opens"] and before["opens"] else None
+
+def way_refused(goal,do,failed):
+    """The person said that these steps did not do this: they are not offered again for the same, however it is said."""
+    for row in failed:
+        old=(row.get("fields") or {}).get("do") or []
+        if way_path(old)==way_path(do) and (old[-1].get("state") if old else None)==(do[-1].get("state") if do else None) and (not do or way_matches(goal,row) is not None):return True
+    return False
+
+def way_front(req):
+    """The program in front when the request came."""
+    if "_way_front" not in req:
+        try:req["_way_front"]=Path(next((r["program"] for r in everything_open(req) if not r.get("minimized")),"")).stem
+        except InterruptedError:raise
+        except Exception:check_cancellation();req["_way_front"]=""
+    return req["_way_front"]
+
+def expert_rows():
+    """Ways that worked, the newest first, and those that the person refused."""
+    with db() as c:rows=c.execute("SELECT id,body,status,ok>fail FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300").fetchall()
+    return [(i,json.loads(b)) for i,b,s,good in rows if s=="active" and good],[json.loads(b) for _,b,s,_ in rows if s=="failed"]
+
 def expert_known(req):
-    """What an expert said about these very words before, when it worked. Then nobody is asked again."""
+    """What an expert said about this before, when it worked: in the same words, in other words, in another language, or as the opposite of a switch. Then nobody is asked again."""
     import re
     if not memory_enabled(req):return None
-    # "A on the left, B on the right" has the same words as its opposite. The order counts where a whole plan is asked for.
-    ordered=re.search(spoken("expert_plan_wanted"),str(req.get("goal")),re.I)
-    words=lambda t:(list if ordered else sorted)(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
+    began=time.monotonic();goal=str(req.get("goal") or "");words=lambda t:re.findall(r"\w+",str(t).casefold());said=words(goal)
     # What Yak worked out alone is repeated without thinking only after it worked again or the person said yes.
-    with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
-    for ident,body in rows:
-        row=json.loads(body)
-        if words(row.get("asked"))==said:
-            with db() as c:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),ident))
-            diagnostic("expert_known");return dict(source="remembered from "+str(row.get("source"))[:40],fields=row["fields"],snippets=[json.dumps(row["fields"],ensure_ascii=False)[:2500]],note="This way worked here before.")
-    return None
+    rows,failed=expert_rows();found=None
+    here=lambda row:not row.get("front") or same_program(row["front"],way_front(req))
+    # Sides, numbers and names in another order are another request, so the same words count only in the same order.
+    exact=next(((i,r,(r.get("fields") or {}).get("do") or []) for i,r in rows if said and words(r.get("asked"))==said and here(r)),None)
+    if exact and str(exact[1].get("asked"))[:200].casefold()==" ".join(goal.split())[:200].casefold():found=exact
+    elif exact and way_tokens_ready(goal)==way_tokens_ready(exact[1].get("asked")):found=exact
+    elif len(goal)<=200:
+        for i,row in rows:
+            do=way_matches(goal,row)
+            if do is not None and here(row) and not way_refused(goal,do,failed):found=(i,row,do);break
+    req["_ways_looked"]=True;diagnostic("expert_known",found=bool(found),exact=bool(found and found is exact),duration_ms=round((time.monotonic()-began)*1000))
+    if not found:
+        # Whether the request was about the program in front is known only now, before anything is opened.
+        way_front(req);return None
+    ident,row,do=found;fields=dict(row["fields"],**(dict(do=do) if do else {}))
+    # The texts of the expert tell of the state that was asked for then.
+    if do and do!=row["fields"].get("do"):fields=dict({k:v for k,v in fields.items() if k not in ("steps","say","value","code")},intent=dict(fields.get("intent") or {},state=do[-1].get("state") or ""))
+    with db() as c:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),ident))
+    return dict(source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=fields,front=row.get("front") or "",snippets=[json.dumps(fields,ensure_ascii=False)[:2500]],note="This way worked here before.")
+
+def way_tokens_ready(text):
+    way_ready();return way_tokens(text)
+
+def way_numbers(text):return [w for w in way_tokens_ready(text) if any(c.isdigit() for c in w)]
 
 def expert_examples(req):
     """Ways that experts gave and that worked here, for requests that are alike, in any language: the same program or website, or words in common. The model on this computer learns from them and chooses by meaning."""
@@ -7281,12 +7457,15 @@ def expert_same_intent(req,found):
     """The expert named the intention in English. When the same one worked here before, in whatever language it was asked, the way that worked is taken instead of the new advice."""
     aim=(found.get("fields") or {}).get("intent") or {};want=intent_words(aim)
     if not memory_enabled(req) or not all(want) or (found.get("fields") or {}).get("plan"):return found
-    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
-    for (body,) in rows:
-        row=json.loads(body);fields=row["fields"];do=[dict(s) for s in fields.get("do") or []]
+    goal=str(req.get("goal") or "");rows,failed=expert_rows();told=(found.get("fields") or {}).get("do") or []
+    for _,row in rows:
+        fields=row["fields"];do=[dict(s) for s in fields.get("do") or []]
         if len(do)<2 or intent_words(fields.get("intent") or {})!=want:continue
         if bool(do[-1].get("state"))!=bool(aim.get("state")):continue
+        # "Zoom" is the name of the thing for closer and for farther away, and for every number. Without a state the last step has to be the same one.
+        if way_numbers(goal)!=way_numbers(row.get("asked")) or not aim.get("state") and way_path(told)[-1:]!=way_path(do)[-1:]:continue
         if aim.get("state"):do[-1]["state"]=aim["state"]
+        if way_refused(goal,do,failed):continue
         diagnostic("expert_same_intent",steps=len(do))
         return dict(found,source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=dict({k:v for k,v in found["fields"].items() if k!="plan"},do=do,**{k:fields[k] for k in ("address","website") if fields.get(k)}))
     return found
@@ -7298,10 +7477,18 @@ def expert_alike(req,emit,read,ask):
     goal=" ".join(str(req.get("goal") or "").split());keys=recall_keys(goal);rows=[]
     # Several windows or files are a plan of their own, never one known switch: asking the model about that only costs time.
     if not goal or len(goal)>200 or goal.endswith("?") or re.search(spoken("expert_plan_wanted"),goal,re.I):return False
-    with db() as c:found=c.execute("SELECT program,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
-    for name,body in found:
-        row=json.loads(body);do=row["fields"].get("do") or []
-        if len(do)>1 and (tab_named(goal,name) or tab_named(goal,str(do[0].get("open") or "")) or len(keys&recall_keys(str(row.get("asked"))))>=3):rows.append(row)
+    # What is surely the same needs no model.
+    if not req.get("_ways_looked"):
+        known=expert_known(req) or lesson_known(req)
+        if known:
+            req["_expert_said"]=req["_web_evidence"]=known
+            if expert_row(req,emit,read):return True
+            if req.get("_steps_done"):return False
+            req.pop("_expert_said",None);req.pop("_web_evidence",None)
+    found,failed=expert_rows()
+    for _,row in found:
+        do=row["fields"].get("do") or [];name=row["fields"].get("name","")
+        if len(do)>1 and way_numbers(goal)==way_numbers(row.get("asked")) and (tab_named(goal,name) or tab_named(goal,str(do[0].get("open") or "")) or len(keys&recall_keys(str(row.get("asked"))))>=3):rows.append(row)
     rows=rows[:8]
     if not rows:return False
     def check(o):
@@ -7314,6 +7501,7 @@ def expert_alike(req,emit,read,ask):
     if do[-1].get("state"):
         if o.get("state") not in ("on","off"):return False
         do[-1]["state"]=o["state"]
+    if way_refused(goal,do,failed):return False
     req["_expert_said"]=req["_web_evidence"]=dict(source="remembered from "+str(row.get("source"))[:40],fields=dict(row["fields"],do=do),snippets=[],note="A similar way worked here before.")
     return expert_row(req,emit,read)
 
@@ -7354,10 +7542,18 @@ def expert_keep(req):
     if not said and not learned:return
     # Steps that were not carried out as they were told are no way that worked, also when the task was done otherwise.
     if not learned and not req.get("_expert_row_done") and any(said["fields"].get(k) for k in ("do","plan")):return
-    now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak");body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id),ensure_ascii=False)
+    now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak")
+    # "Show the ruler" was about the program in front. The next time it counts only there.
+    do=fields.get("do") or [];front=said.get("front") or req.get("_way_front") or ""
+    if not do or fields.get("address") or not same_program(front,do[0].get("open") or "") or way_meaning(asked,(str(do[0].get("open") or ""),str(fields.get("name") or "")))["named"]:front=""
+    body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id,**(dict(front=front) if front else {})),ensure_ascii=False)
     with db() as c:
-        same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
-        if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
+        same=next(((i,s,json.loads(b)) for i,s,b in c.execute("SELECT id,status,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
+        again=same and same[1]=="failed" and same[2]["fields"].get("do")==fields.get("do") and same[2]["fields"].get("plan")==fields.get("plan");refused=same and same[1]=="failed";same=same and same[0]
+        # After the person's "no" the same steps stay out until the person says that they worked. Other steps begin anew.
+        if again:c.execute("UPDATE memory SET updated=?,body=? WHERE id=?",(now,body,same))
+        elif refused:c.execute("UPDATE memory SET ok=?,fail=0,status='active',updated=?,body=? WHERE id=?",(0 if own else 1,now,body,same))
+        elif same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
         else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',?,?,?)",(fields.get("name",""),asked[:80],body,0 if own else 1,now,now))
         c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
     diagnostic("expert_kept",repeated=bool(same),learned=bool(learned),own=own)
@@ -17428,20 +17624,23 @@ def teacher(req):
 def program_known(name):return any(same_program(name,n) for n,_ in apps_folder())
 
 def lesson_known(req):
-    """A thing that the teacher prepared, when the request says the same in nearly the same words and nothing else is as near. Its steps are looked for on the screen like every advice."""
-    import re
+    """A thing that the teacher prepared, when the request says the same, in any of the languages. Its steps are looked for on the screen like every advice."""
     if not memory_enabled(req):return None
-    words=lambda t:{w[:6] for w in re.findall(r"\w+",str(t).casefold())};said=words(req.get("goal"));best=[]
-    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='prepared_action' AND status='active'").fetchall()
-    for body, in rows:
-        row=json.loads(body)
+    goal=str(req.get("goal") or "");found=[]
+    if len(goal)>200:return None
+    with db() as c:rows=[json.loads(b) for b, in c.execute("SELECT body FROM memory WHERE kind='prepared_action' AND status='active'")]
+    if not rows:return None
+    for row in rows:
+        name=row["do"][0]["open"]
         for way in ("ask","off"):
-            near=max([len(said&words(t))/len(said|words(t)) for t in row[way]] or [0]);best.append((near,way,row))
-    best.sort(key=lambda b:-b[0])
-    if not best or best[0][0]<.74 or len(best)>1 and best[0][0]-best[1][0]<.1:return None
-    near,way,row=best[0];do=[dict(s) for s in row["do"]]
-    if way=="off":do[-1]["state"]="off"
-    diagnostic("lesson_known",near=round(near,2));return dict(source="prepared lesson",fields=dict(name=do[0]["open"],steps=[],do=do),snippets=[],note="Prepared by an expert, not yet tried here.")
+            for text in row[way]:
+                do=[dict(s) for s in row["do"]]
+                if way=="off":do[-1]["state"]="off"
+                do=way_matches(goal,dict(asked=text,fields=dict(name=name,do=do)))
+                if do and do not in found:found.append(do)
+    # Two prepared ways for the same words: nobody knows which one is right.
+    if len(found)!=1 or way_refused(goal,found[0],expert_rows()[1]):return None
+    do=found[0];diagnostic("lesson_known",steps=len(do));return dict(source="prepared lesson",fields=dict(name=do[0]["open"],steps=[],do=do),snippets=[],note="Prepared by an expert, not yet tried here.")
 
 def warm_up(last,installed):
     """While Yak waits for a request: the names of the programs are read, and with the experts switched on one empty window for them stands ready outside the screen. Nothing is asked or sent."""
