@@ -5288,3 +5288,12 @@ Date: 2026-12-28. Source before: alpha.579 (21980bb). Files: runtime_yak.py, wor
 - "Ask ChatGPT ..." opens the question there in a private window, without an account, and the window stays for the person. Yak does not collect the answer by itself: the terms of that service do not allow a program to do so.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.581 Yak brings the answer of ChatGPT
+
+Date: 2026-12-28. Source before: alpha.580 (3521c79). Files: runtime_yak.py, languages.txt, words.json.
+
+- "Ask ChatGPT ...": Yak asks in a private window without an account, reads the answer, brings it to the person and closes the window. This is the decision of the owner.
+- ChatGPT is also the second expert advisor, when Google has no answer. A check page or a sign-in page is left to the person, and nothing is done to get around a limit.
+
+STATUS: built. The result in the real Yak follows.
