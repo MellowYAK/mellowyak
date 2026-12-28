@@ -5158,3 +5158,13 @@ Date: 2026-12-28. Source before: alpha.567 (cc19483). Files: runtime_yak.py, wor
 - The star in that list marks only the person's own choice; what is loaded without such a choice is called "In use now".
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.569 Done at once, also after a click by picture
+
+Date: 2026-12-28. Source before: alpha.568 (7b7853d). Files: runtime_yak.py, worker.py.
+
+- The quick end of a request that only closes a message works also when the button was clicked by its place in the picture. What was clicked is asked from Windows, not taken from the model.
+- That proof comes before the separate look of the model at the click, which cost another 15 seconds.
+- An answer that a model wrapped in an object while translating it is shown as a plain sentence.
+
+STATUS: built. The result in the real Yak follows.
