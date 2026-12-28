@@ -5194,3 +5194,11 @@ Date: 2026-12-28. Source before: alpha.571 (530d7c5). Files: words.json.
 - "Press the button X" is understood as the name X, in Hebrew, Russian and English, and is done at once.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.573 The message in front comes first
+
+Date: 2026-12-28. Source before: alpha.572 (2379029). Files: runtime_yak.py, worker.py.
+
+- "Close this window" while a message is open inside the window in front means the message. The whole window or its tab is closed only when the request names it, or on a second, deliberate call.
+
+STATUS: built. The result in the real Yak follows.

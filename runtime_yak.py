@@ -1325,22 +1325,63 @@ def tab_named(goal,title):
     words=lambda text:{w for w in re.findall(r"[^\W\d_]{3,}",str(text or "").casefold())}
     said,there=words(str(goal or "")[:600]),words(title)
     if said&there:return True
-    said={s for s in map(sound_of,said) if len(s)>1};there={s for s in map(sound_of,there) if len(s)>1}
+    said={s for s in map(sound_of,said) if len(s)>2};there={s for s in map(sound_of,there) if len(s)>2} # Two sounds alike are chance.
     return bool(said&there) or any(len(s)>3 and len(t)>3 and difflib.SequenceMatcher(None,s,t,False).ratio()>=.86 for s in said for t in there)
 
 def unnamed_tab_guard(req,row,item,rows):
     """What was open in a closed tab may be lost. A tab in the background that the request does not name is not closed at the first call."""
     if req.get("_unnamed_tab_told"):return
     try:
-        if item.iface_selection_item.CurrentIsSelected:return
+        if item.iface_selection_item.CurrentIsSelected:
+            hwnd=int(req.get("_guard_window") or 0)
+            if hwnd:message_first_guard(req,hwnd,row["label"])
+            return
+    except NativeActionRejected:raise
     except Exception:check_cancellation();return
     if tab_named(req.get("goal"),row["label"]):return
     req["_unnamed_tab_told"]=True;req["_tab_in_front"]=next((str(r["label"])[:100] for r in rows if r["role"]=="TabItem" and r.get("value") is True),"")
     diagnostic("unnamed_tab_guard");raise NativeActionRejected("tab_not_asked")
 
+def message_inside(hwnd,seconds=.8):
+    """The names of the buttons of a message that a page or program shows inside this window. Empty when there is none."""
+    import threading
+    found=[]
+    def read():
+        import comtypes
+        comtypes.CoInitialize()
+        try:
+            from pywinauto.uia_defines import IUIA
+            uia=IUIA().iuia;wanted=uia.CreatePropertyCondition(30003,50032)
+            try:wanted=uia.CreateOrCondition(wanted,uia.CreatePropertyCondition(30174,True)) # IsDialog
+            except Exception:pass
+            shown=uia.CreatePropertyCondition(30022,False);rows=uia.ElementFromHandle(hwnd).FindAll(4,uia.CreateAndCondition(wanted,shown))
+            for i in range(min(rows.Length,4)):
+                box=rows.GetElement(i)
+                if box.CurrentNativeWindowHandle==hwnd:continue
+                buttons=box.FindAll(4,uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50000),shown))
+                names=[" ".join(str(buttons.GetElement(k).CurrentName or "").split())[:60] for k in range(min(buttons.Length,12))]
+                names=[n for n in names if n and not private_text(n)]
+                if names:found.extend(names);return
+        except Exception as exc:diagnostic("message_inside_failed",type=type(exc).__name__)
+        finally:comtypes.CoUninitialize()
+    reader=threading.Thread(target=read,daemon=True);reader.start();reader.join(seconds)
+    return list(found)
+
+def message_first_guard(req,hwnd,names):
+    """A person who asks to close what they see means the message in front of them, not everything behind it. Refused once, unless the request names the window or tab itself."""
+    import re
+    goal=str(req.get("goal") or "")
+    if req.get("_message_first_told") or tab_named(goal,names) or re.search(spoken("many_windows"),goal,re.I):return
+    buttons=message_inside(hwnd)
+    if not buttons:return
+    req["_message_first_told"]=True;req["_message_buttons"]=buttons
+    diagnostic("message_first_guard",count=len(buttons));raise NativeActionRejected("message_in_window")
+
 def unnamed_window_guard(req,binding,title):
     """"Close this" means what the person sees in front. A window behind it, open before the request and not named in it, is not closed at the first call."""
     import re,psutil
+    try:message_first_guard(req,binding[0],title+" "+Path(psutil.Process(binding[1][0]).name()).stem)
+    except psutil.Error:pass
     if req.get("_unnamed_window_told") or not req.get("_task_began"):return
     try:
         rows=everything_open(req);pid=binding[1][0];process=psutil.Process(pid)
@@ -15535,7 +15576,7 @@ def ui_action(key,a,req):
             valid[ref]=(item,scope_binding)
     if row is None:raise validation_error("ref_expired","Control reference is stale; refresh the control list")
     if key=="control_preview":
-        if a.get("operation")=="close" and row["role"]=="TabItem" and not [r for r in a.get("refs") or [] if r!=ref]:unnamed_tab_guard(req,row,valid[ref][0],rows)
+        if a.get("operation")=="close" and row["role"]=="TabItem" and not [r for r in a.get("refs") or [] if r!=ref]:req["_guard_window"]=binding[0];unnamed_tab_guard(req,row,valid[ref][0],rows)
         req.pop("_pressed_in_message",None)
         if row["role"]=="Button" and a.get("operation")=="invoke" and not a.get("refs"):
             message=message_around(valid[ref][0].element_info.element,binding[0])

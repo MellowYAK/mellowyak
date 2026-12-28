@@ -5987,6 +5987,8 @@ def run_tools(req,choice):
                         if exc.category=="other_program_not_asked" else
                         "Nothing was closed. This tab is in the background and the person did not name it; what is in it may be lost. In front the person sees the tab '"+str(req.get("_tab_in_front") or "")+"'. When they ask to close something that they see there, such as a window, message or notice inside the page, that is no tab: look at the page with surface_observe and press the button in it that fits their words, with control_action, its name as ref and operation invoke. Only if the person's own words mean this very tab, make the same call again."
                         if exc.category=="tab_not_asked" else
+                        "Nothing was closed. A message is open inside this window, with these buttons: "+json.dumps(req.get("_message_buttons") or [],ensure_ascii=False)+". Words such as 'this window' mean this message, not the whole window with everything else in it. Press the one button that does what the person's words say, with control_action, its exact name as ref and operation invoke. If they want to accept nothing, that is the button that rejects. Only if the person's own words mean the whole window, make the same call again."
+                        if exc.category=="message_in_window" else
                         "Nothing was closed. This window is behind the others and the person did not name it; it is their own work. In front they see '"+str(req.get("_window_in_front") or "")+"'. Words such as 'this window' mean what stands there, often a message or notice inside it: look at the front window with surface_observe and press the button in it that fits their words. If nothing there fits, finish and ask which window they mean. Only if the person's own words mean this very window, make the same call again."
                         if exc.category=="window_not_asked" else
                         "Nothing was sent. No button, link, field or entry with exactly this name can be used in this window now; words that only stand on the page as text cannot be pressed. Do not repeat this name. Call control_list on this window without a query, or with a part of the name, and use the ref of a control from its result. If the thing has no control, look with surface_observe and use surface_input at its place in the picture."
@@ -6033,7 +6035,7 @@ def run_tools(req,choice):
                     except Exception as failure:rt.check_cancellation();rt.diagnostic("way_on_failed",type=type(failure).__name__)
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked","tab_not_asked","window_not_asked"):
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked","tab_not_asked","window_not_asked","message_in_window"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)
