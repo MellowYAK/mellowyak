@@ -7476,7 +7476,7 @@ def expert_left_over(site="google"):
 
 # One conversation for each expert and each request of the person. Its window stays outside the screen and is closed when the request is over.
 TALK_SECONDS=180
-KEEP_TALK_SECONDS=1800 # One conversation with an expert stays for the session: a new request goes on in it, so the expert knows what came before.
+KEEP_TALK_SECONDS=7*24*3600 # One conversation with an expert stays for the whole run of Yak, until Yak is closed or the expert asks for a new chat: a new request goes on in it, so the expert knows what came before.
 _talks={};_talk_locks=dict(google=_threads.Lock(),chatgpt=_threads.Lock())
 
 # A small process beside the window. It closes the window when nobody uses it any more, also when the worker or Yak was ended at once. It knows the window by the pid and the time of creation only.
@@ -7498,7 +7498,7 @@ while own and own.is_running():
         pid,created,state,used,worker,since=sys.argv[2],sys.argv[3],"busy","0","0","0"
     if pid==sys.argv[2] and state=="left":break
     gone=host is not None and not host.is_running()
-    if pid!=sys.argv[2] or gone or abs(time.time()-float(used))>(300 if state=="ready" else limit) or state in ("busy","ready") and not same(worker,since):
+    if pid!=sys.argv[2] or gone or state!="kept" and abs(time.time()-float(used))>(300 if state=="ready" else limit) or state in ("busy","ready") and not same(worker,since):
         try:own.terminate();own.wait(3)
         except psutil.Error:pass
         try:
@@ -7845,7 +7845,12 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
         check_cancellation()
         if expert_beaten() or time.monotonic()>end:return {}
     try:_beside.mark=None;return talk_ask(req,question,seconds,expert,show,picture,site)
-    finally:_beside.mark=None;lock.release()
+    finally:
+        _beside.mark=None;goal=" ".join(str(req.get("goal") or "").split())
+        if goal and not private_text(goal):
+            try:expert_folder(site).with_suffix(".goal").write_text(goal[:200],encoding="utf-8") # So that the next task can tell the expert what came before it.
+            except OSError:pass
+        lock.release()
 
 def talk_ask(req,question,seconds,expert,show,picture,site):
     """In the open conversation when there is one, otherwise in a new one. Without a box on the page a new one is begun as well."""
@@ -7881,7 +7886,9 @@ def talk_ask(req,question,seconds,expert,show,picture,site):
                     base=talk.get("base",0);mark=(f"Request {talk['request']}, question " if talk.get("request",1)>1 else "Question ")+f"{base+len(talk['asked'])+1}: "
                     if fresh:
                         # The person asked something new: the expert hears that the earlier request is over and what this one is about, in full.
-                        words=mark+"A new request of the person begins now; the earlier one is over. "+question
+                        try:before=" ".join(expert_folder(site).with_suffix(".goal").read_text(encoding="utf-8").split())[:160]
+                        except OSError:before=""
+                        words=mark+"A new request of the person begins now; the earlier one is over. "+(f"Until now we worked on: {before}. That is finished, thank you; leave it now. " if before else "")+"This is the new task I was asked to do: "+question
                     else:words=mark+talk_words(question,talk["asked"],base)
                     talk_note(site,talk["own"],"busy")
                     old=page_words(uia,page,True) # What stands there before this question.
@@ -8630,6 +8637,7 @@ def page_question(req,head,page):
     asked=("I was asked to help with this, and I find it hard to see. Every element on the screen has its label written on it. Help me step by step: tell me what to do now, "
            "and write the text of each element to press, choose or type in quotation marks, exactly as it is written on it. After I do it I send you a new picture and ask what now; when it is done, tell me it is done. "
            "Set only what the person asked; first remove choices from before that were not asked for now; press the search or apply button once, at the end. ")+head
+    req["_looked_parts"][0]=asked # The parts are looked at one by one; this first part is the whole beginning of the question.
     asked+=". The whole page, also what is below the screen, each as kind: name: "+"; ".join(parts)
     return asked
     asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '

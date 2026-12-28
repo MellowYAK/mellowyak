@@ -6228,3 +6228,13 @@ Date: 2026-12-28. Source before: alpha.680 (a62d66e). Files: runtime_yak.py
 - alpha.681: the expert talk works the same way. The question asks for step-by-step help with quoted element texts and a "done" at the end; the answer is taken once it stands still and holds a quoted text or a done word (JSON answers are still read). Each press/choose/type word takes the first quoted text after it (brackets only explain where; a repeated summary step is taken once) and Yak presses it by name; after each round he sends the page and "I did it. What now?". Up to 15 rounds.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.682 One expert conversation for the whole run
+
+Date: 2026-12-28. Source before: alpha.681 (c40f7a4). Files: runtime_yak.py
+
+- Owner's rule 2026-12-29: one conversation with Google for the whole run of Yak; it changes only when Google itself says to open a new chat, or when Yak is closed and started again. On a new task Yak tells Google what was handled until now and that it is over, and what the new task is.
+- Cause found: the window guard closed the expert browser after 3 minutes without use (TALK_SECONDS), also in the "kept" state, so the conversation was lost between requests.
+- alpha.682: the guard no longer closes a "kept" conversation by time, only when Yak (its host) ends; the kept limit is 7 days. After every question the goal is written beside the expert's pid note (`expert-browser.goal`, never a private text), and the first question of a new task says "Until now we worked on: <goal before>. That is finished, thank you; leave it now. This is the new task I was asked to do: ...". The privacy check of the page question looks at its parts one by one again (the new beginning is the first part).
+
+STATUS: built. The result in the real Yak follows.
