@@ -5601,3 +5601,11 @@ Date: 2026-12-28. Source before: alpha.614 (604788f). Files: runtime_yak.py, wor
 - Words of caution count from the beginning of a word, so that "Information" no longer stops a plan because of "format".
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.616 Waits and trees in plans
+
+Date: 2026-12-28. Source before: alpha.615 (8ba09d9). Files: expert_plan.py.
+
+- A wait in a plan is advice about time and no longer ends a good plan. A branch of a tree is opened when the plan goes on inside it.
+
+STATUS: built. The result in the real Yak follows.

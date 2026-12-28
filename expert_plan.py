@@ -545,14 +545,14 @@ class Runner:
     def do_press(self,step,after):
         pid=self.work_window()
         if not self.instant(label(step),dict(kind="named",name=step["name"],clicked=True,advised=True,also=step.get("also") or [],state=step.get("state")),8 if self.page else 3):raise Stop("name")
-        self.page=False;self.follow(pid)
+        self.page=False;self.follow(pid);self.unfold(step["name"],after)
 
     def do_choose(self,step,after):
         pid=self.work_window();text=label(step);until=time.monotonic()+(8 if self.page else 3)
         while not self.instant(text,dict(kind="entry",name=step["entry"],open=False)) and not self.instant(text,dict(kind="named",name=step["entry"],clicked=True,advised=True,also=[],state=None)):
             if time.monotonic()>=until:raise Stop("name")
             time.sleep(.15)
-        self.page=False;self.follow(pid)
+        self.page=False;self.follow(pid);self.unfold(step["entry"],after)
 
     def do_fill(self,step,after):
         import __main__ as host
@@ -578,11 +578,26 @@ class Runner:
         if not self.instant(label(step),dict(kind="scroll",ticks=step["amount"]*(1 if step["direction"]=="up" else -1))):raise Stop("scroll")
 
     def do_wait(self,step,after):
-        until=time.monotonic()+10
-        while not self.seen(step["for"]):
+        # A wait is only advice about time. What the next step needs is looked for by that step itself, so only a wait at the end can fail.
+        import win32gui
+        until=time.monotonic()+(3 if after else 10);words=lambda t:set(re.findall(r"\w+",t.casefold()));want=words(step["for"])
+        def there():
+            title=words(win32gui.GetWindowText(self.handle)) if self.handle and win32gui.IsWindow(self.handle) else set()
+            return bool(title) and (title<=want or want<=title) or self.seen(step["for"])
+        while not there():
             rt.check_cancellation()
-            if time.monotonic()>=until:raise Stop("wait")
-            time.sleep(.3)
+            if time.monotonic()>=until:
+                if after:rt.diagnostic("expert_wait_over");return
+                raise Stop("wait")
+            time.sleep(.2)
+
+    def unfold(self,name,after):
+        """The plan goes on inside a branch of a tree, such as a folder in a list of folders: pressing its name chooses it, and then it is opened too."""
+        import win32gui,__main__ as host
+        if not after or after[0]["do"] not in ("press","choose") or not self.handle or not win32gui.IsWindow(self.handle):return
+        target=rt.bind_observation_window(host.window_identity(self.handle),self.req);page=self.call("control_list",target=target,query=name,limit=20)
+        rows=[r for r in page.get("items") or [] if r.get("role")=="TreeItem" and "expand" in (r.get("actions") or []) and " ".join(str(r.get("label") or "").split()).casefold()==" ".join(name.split()).casefold()]
+        if len(rows)==1 and rows[0].get("expanded") is not True:self.call("control_action",target=page.get("window_target") or target,ref=rows[0]["ref"],operation="expand")
 
     def do_if(self,step,after):
         self.steps(step["then"] if self.seen(step["see"]) else step["else"],after)
