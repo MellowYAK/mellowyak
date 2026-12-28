@@ -3462,6 +3462,18 @@ def short_id(req,kind,value):
     if value not in names:
         names[value]=(found[1] or "")+kind+"_"+str(1+sum(n.rsplit("_",1)[0].endswith(kind) for n in names.values()));back[names[value]]=value
     return names[value]
+def buttons_in_a_row(out):
+    """Plain buttons are told by their names alone, all in one row. A model that saw half of them with references and half as names pressed only what had a reference, and each reference costs as much reading as ten names."""
+    field=next((k for k in ("controls","items") if isinstance(out.get(k),list)),None)
+    if not field:return out
+    import collections
+    rows=out[field];count=collections.Counter(str(r.get("label")) for r in rows if isinstance(r,dict))
+    plain=lambda r:isinstance(r,dict) and r.get("role")=="Button" and r.get("actions")==["invoke"] and str(r.get("label") or "").strip() and count[str(r["label"])]==1 and len(str(r["label"]))<=60 and r.get("value") in (None,"") and r.get("enabled",True) and not r.get("window_close")
+    names=[r["label"] for r in rows if plain(r)]
+    if len(names)<6:return out
+    more=[n for n in out.get("more_by_name") or [] if n not in names]
+    out=dict({k:v for k,v in out.items() if k not in ("more_by_name","more_note","buttons_hint",field)},**{field:[r for r in rows if not plain(r)]})
+    return dict(out,press_by_name=[*names,*more],press_note="All of these can be pressed now, by name and without a reference: control_action, operation invoke, the first name in ref. When several are to be pressed, such as the digits and signs of a calculation, give all that follow in refs of the same call, in order.")
 def for_near_model(req,value,key=None):
     """What one decision needs, without what is only kept for the proof. A result is given as it is and not as text inside text."""
     if isinstance(value,dict):
@@ -3474,7 +3486,7 @@ def for_near_model(req,value,key=None):
             out[k]=for_near_model(req,v,k)
         if "frame" in out and "controls" in out:
             for k in ("hwnd","pid","width","height"):out.pop(k,None)
-        return out
+        return buttons_in_a_row(out)
     if isinstance(value,list):return [for_near_model(req,v,key) for v in value]
     return short_id(req,SHORT_IDS[key],value) if key in SHORT_IDS and isinstance(value,str) else value
 def earlier_look(row):

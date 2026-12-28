@@ -23680,7 +23680,34 @@ def free_sees(req):
     first=free_order(req)[0]
     return first==FREE_ANY or any(r["id"]==first and r["sees"] for r in free_models())
 
+def nearby_model():
+    """The model on this computer that Yak used last, or nothing when none is set up."""
+    try:
+        import engine
+        name=engine.read(engine.FIRST).get("model")
+        return name if name and engine.chosen(name) else None
+    except (ImportError,OSError,ValueError,AttributeError,TypeError):return None
+
 def cloud(req,messages,emit=None):
+    """The free models, and when none of them can be used, the model on this computer. It then keeps the whole request, so that the list is not asked again at every step."""
+    away=req.get("_free_away") or (req.get("_planner") or {}).get("free_away")
+    if away is None:
+        try:return free_answer(req,messages,emit)
+        except FreeModelsAway as exc:
+            near=None if req.get("_web_search") or req.get("_usage_phase")=="web" or req.get("mode")=="probe" else nearby_model()
+            if not near:raise
+            away=dict(model=near);diagnostic("free_models_away",status=exc.code,local=True)
+            # The planning copies the request for each question; what all copies share is the time that is left.
+            req["_free_away"]=away
+            budget=req.get("_planner")
+            if isinstance(budget,dict):budget["free_away"]=away;budget["remaining"]=max(budget.get("remaining",0),420.0)
+            try:
+                import __main__ as host
+                if hasattr(host,"emit"):host.emit("planning",tr("free.next",near))
+            except Exception:check_cancellation()
+    return chat(dict(req,provider=0,model=away["model"]),messages)
+
+def free_answer(req,messages,emit=None):
     """One answer of the chosen model. Free models are often full or away: then the next free one is asked, until one answers."""
     if not free_way(req):return cloud_answer(req,messages,emit)
     from urllib.error import HTTPError,URLError

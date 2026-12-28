@@ -4854,3 +4854,12 @@ Date: 2026-12-28. Source before: alpha.545 (d49f36a). Files: runtime_yak.py.
 - A model that presses the buttons of a window one by one by name is told after the first press to press all the others in one call. Before, only presses by their place in the picture were told so.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.547 All buttons by name
+
+Date: 2026-12-28. Source before: alpha.546 (4c9240b). Files: runtime_yak.py, worker.py.
+
+- A model on this computer gets the plain buttons of a window by name, all in one row, in place of a part with references and a part without. It sees every digit of a calculator, reads less, and is told to press several in one call.
+- When no free model can be used, the model on this computer goes on with the request, if one is set up, and keeps it until its end.
+
+STATUS: built. The result in the real Yak follows.
