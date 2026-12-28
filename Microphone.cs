@@ -44,7 +44,7 @@ static class MicrophoneCapture {
             wave.Position=0;using(var player=new System.Media.SoundPlayer(wave))player.PlaySync();
         }
     }
-    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false,Action started=null,Func<bool> finished=null){
+    public static byte[] Record(uint deviceId,int milliseconds,double gain,Action<double> level,CancellationToken cancel,bool stopAfterSilence=false,Action started=null,Func<bool> finished=null,Action<byte[],bool> along=null,int hush=1200,int patience=0){
         var format=new Format {tag=1,channels=1,rate=16000,bytesPerSecond=32000,blockAlign=2,bits=16,extra=0};
         var size=(uint)Marshal.SizeOf(typeof(Header));
         var buffers=new IntPtr[4];var data=new IntPtr[4];
@@ -60,7 +60,7 @@ static class MicrophoneCapture {
                 if(waveInStart(input)!=0)throw new IOException("microphone_start");
                 if(started!=null)started();
                 var end=DateTime.UtcNow.AddMilliseconds(milliseconds);
-                bool heard=false;double loudest=0;DateTime lastVoice=DateTime.UtcNow;
+                bool heard=false,rested=false;double loudest=0;DateTime lastVoice=DateTime.UtcNow,opened=lastVoice,told=lastVoice,toldVoice=DateTime.MinValue;
                 while(DateTime.UtcNow<end && !cancel.IsCancellationRequested){
                     signal.WaitOne(80);
                     for(int i=0;i<buffers.Length;i++){
@@ -82,15 +82,24 @@ static class MicrophoneCapture {
                         if(waveInPrepareHeader(input,buffers[i],size)!=0 || waveInAddBuffer(input,buffers[i],size)!=0)throw new IOException("microphone_buffer");
                     }
                     if(finished!=null && finished())break;
-                    if(stopAfterSilence && heard && (DateTime.UtcNow-lastVoice).TotalMilliseconds>=1200)break;
+                    var now=DateTime.UtcNow;double still=(now-lastVoice).TotalMilliseconds;
+                    if(along!=null && heard && (lastVoice>toldVoice && ((now-told).TotalMilliseconds>=900 || still>=300) || still>=300 && !rested)){
+                        told=now;toldVoice=lastVoice;rested=still>=300;along(Wave(samples.ToArray()),rested);
+                    }
+                    if(stopAfterSilence && heard && still>=hush)break;
+                    if(patience>0 && !heard && (now-opened).TotalMilliseconds>patience)break;
                 }
-                var pcm=samples.ToArray();using(var wave=new MemoryStream())using(var writer=new BinaryWriter(wave)){
-                    writer.Write(new[]{'R','I','F','F'});writer.Write(36+pcm.Length);writer.Write(new[]{'W','A','V','E'});writer.Write(new[]{'f','m','t',' '});writer.Write(16);writer.Write((short)1);writer.Write((short)1);writer.Write(16000);writer.Write(32000);writer.Write((short)2);writer.Write((short)16);writer.Write(new[]{'d','a','t','a'});writer.Write(pcm.Length);writer.Write(pcm);writer.Flush();return wave.ToArray();
-                }
+                if(along!=null && rested && lastVoice<=toldVoice)along(null,true); // The last piece already held everything that was said.
+                return Wave(samples.ToArray());
             }finally{
                 if(input!=IntPtr.Zero){waveInReset(input);for(int i=0;i<buffers.Length;i++)if(buffers[i]!=IntPtr.Zero)waveInUnprepareHeader(input,buffers[i],size);waveInClose(input);}
                 for(int i=0;i<buffers.Length;i++){if(buffers[i]!=IntPtr.Zero)Marshal.FreeHGlobal(buffers[i]);if(data[i]!=IntPtr.Zero)Marshal.FreeHGlobal(data[i]);}
             }
         }
+    }
+    static byte[] Wave(byte[] pcm){
+        using(var wave=new MemoryStream())using(var writer=new BinaryWriter(wave)){
+                    writer.Write(new[]{'R','I','F','F'});writer.Write(36+pcm.Length);writer.Write(new[]{'W','A','V','E'});writer.Write(new[]{'f','m','t',' '});writer.Write(16);writer.Write((short)1);writer.Write((short)1);writer.Write(16000);writer.Write(32000);writer.Write((short)2);writer.Write((short)16);writer.Write(new[]{'d','a','t','a'});writer.Write(pcm.Length);writer.Write(pcm);writer.Flush();return wave.ToArray();
+                }
     }
 }

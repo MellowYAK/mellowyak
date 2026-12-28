@@ -3488,3 +3488,15 @@ Date: 2026-12-28. Source before: alpha.513 (44d08b6). Files: `engine.py`.
 - A start that ended by itself is now tried once more before the model counts as failed, and a failure holds for two minutes.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.515 Recognition that stays loaded and tunes itself
+
+Date: 2026-12-28. Source before: alpha.514 (1a18ba6). Files: `Ear.cs`, `Microphone.cs`, `VoiceOptions.cs`, `Companion.cs`, `speech_runtime.py`, `words.json`, `languages.txt`, `build.cmd`.
+
+- Local recognition started a new process and loaded the model again for every sentence. It now stays in memory from the moment Yak opens. Measured outside Yak on Hebrew recordings: 0.5 to 0.75 seconds for 6 to 10 seconds of speech, after one load of about 2 seconds.
+- What was said so far is recognised while the person still speaks, and the words appear at once. When the last piece already holds everything, no further recognition is needed.
+- New button "Tune the listening for me": the person reads one sentence, or Yak speaks it. Every device, number format and search width is measured, and the fastest among the most accurate is kept for each language. It also sets the microphone level and the waiting time after a pause.
+- Names of common programs are given to the recogniser. In one Hebrew recording this removed the word errors.
+- Limits: the test recordings were made by a synthetic voice. Recognition of the owner's own voice is not measured yet.
+
+STATUS: built. The result in the real Yak follows.

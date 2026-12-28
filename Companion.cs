@@ -850,13 +850,15 @@ sealed partial class Yak : Window {
         string words=null;bool failed=false;
         try {
             State(Mood.Listen,L("ui.listening"));
+            WarmEar();var along=new AlongTheWay();int hush=HushAfter();
             var gain=microphoneGain.Value;bool playStartSound=listenSound.IsChecked==true;
             shortcutRecording=true;finishSpeaking=false;
-            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}},()=>finishSpeaking));
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}},()=>finishSpeaking,recognitionEngine.SelectedIndex==1?(Action<byte[],bool>)((part,rest)=>Dispatcher.BeginInvoke(new Action(()=>HearAlong(along,part,rest,id)))):null,hush));
             shortcutRecording=false;
             if(id!=voiceId)return;
             State(Mood.Think,L("speech.transcribing"));
-            words=await RecognizeWave(wav);
+            words=null;if(along.Covers)try{words=await along.Last;}catch(Exception){}
+            if(words==null)words=await RecognizeWave(wav);
             if(id!=voiceId)return;
             HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
         } catch(Exception) {

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 import uuid
 
 def main():
@@ -94,4 +95,121 @@ def main():
         print(json.dumps({"audio":str(output)},ensure_ascii=False))
     else:raise ValueError("speech_mode")
 
-if __name__=="__main__":main()
+def libraries(root):
+    """The files that Whisper needs to use a graphics card, wherever this installation keeps them."""
+    kept=[]
+    for folder in (root/"venv",root/"runtime",root/"engine"/".tools"/"voice"/"venv"):
+        place=folder/"Lib"/"site-packages"/"torch"/"lib"
+        if place.is_dir():
+            os.environ["PATH"]=str(place)+os.pathsep+os.environ.get("PATH","")
+            if hasattr(os,"add_dll_directory"):kept.append(os.add_dll_directory(str(place)))
+    return kept
+
+def whisper_source(root,language,external):
+    models=root/"models" if external else root/"engine"/".tools"/"voice"/"models"
+    if language=="he":source=models/"ivrit-large-v3-turbo"
+    else:
+        snapshots=models/"whisper"/"models--Systran--faster-whisper-small"/"snapshots"
+        source=next((p for p in sorted(snapshots.iterdir()) if (p/"model.bin").is_file()),None) if snapshots.is_dir() else None
+    if source is None or not (source/"model.bin").is_file():raise RuntimeError("whisper_model_missing")
+    return str(source)
+
+PLAIN=dict(beam_size=1,without_timestamps=True,condition_on_previous_text=False,temperature=0.0)
+
+class Ear:
+    """Whisper that stays in memory. Only the first sentence after Yak opens has to wait for it."""
+    def __init__(self):self.model=None;self.key=None;self.kept=None
+    def load(self,root,language,external,way):
+        key=(str(root),language,external,way["device"],way.get("index",0),way["compute"],way.get("threads",0))
+        if key==self.key:return 0.0
+        if self.kept is None:self.kept=libraries(root)
+        from faster_whisper import WhisperModel
+        self.model=None;self.key=None;began=time.monotonic()
+        self.model=WhisperModel(whisper_source(root,language,external),device=way["device"],device_index=way.get("index",0),compute_type=way["compute"],cpu_threads=way.get("threads",0),local_files_only=True)
+        self.key=key;return time.monotonic()-began
+    def hear(self,audio,language,beam=1,words=""):
+        options=dict(PLAIN,beam_size=beam)
+        if words:options["hotwords"]=words
+        segments,_=self.model.transcribe(audio,language=language,**options)
+        # Whisper makes up words for silence. It says itself when it doubts that anybody spoke.
+        return " ".join(s.text.strip() for s in segments if not (s.no_speech_prob>.6 and s.avg_logprob<-1)).strip()
+
+def spoken_words(text):
+    import re,unicodedata
+    return re.findall(r"\w+","".join(c for c in unicodedata.normalize("NFKD",text.casefold()) if not unicodedata.combining(c)))
+
+def word_errors(wanted,heard):
+    a,b=spoken_words(wanted),spoken_words(heard);row=list(range(len(b)+1))
+    for i,x in enumerate(a,1):
+        last,row[0]=row[0],i
+        for j,y in enumerate(b,1):last,row[j]=row[j],min(row[j]+1,row[j-1]+1,last+(x!=y))
+    return row[-1]/max(1,len(a))
+
+def free_memory():
+    """Free megabytes of each graphics card in the order that CUDA uses."""
+    try:
+        import ctranslate2
+        count=ctranslate2.get_cuda_device_count()
+    except Exception:return []
+    import ctypes
+    try:
+        cuda=ctypes.WinDLL("nvcuda");cuda.cuInit(0);out=[]
+        for i in range(count):
+            device=ctypes.c_int();context=ctypes.c_void_p();free=ctypes.c_size_t();total=ctypes.c_size_t()
+            cuda.cuDeviceGet(ctypes.byref(device),i)
+            if cuda.cuCtxCreate_v2(ctypes.byref(context),0,device):out.append(0);continue
+            cuda.cuMemGetInfo_v2(ctypes.byref(free),ctypes.byref(total));cuda.cuCtxDestroy_v2(context);out.append(free.value//1048576)
+        return out
+    except (OSError,AttributeError):return [0]*count
+
+def tune(ear,request,root,external,say):
+    """Measure every way this computer can recognise speech with one recording whose words are known. The fastest among the most accurate wins."""
+    from faster_whisper import decode_audio
+    import ctranslate2
+    language=request["language"];sound=decode_audio(request["audio"]);wanted=request["text"];names=request.get("words","");ear.kept=ear.kept or libraries(root);rows=[]
+    ways=[]
+    for index,free in enumerate(free_memory()):
+        if free<2600:say(dict(progress="skipped",device="cuda",index=index,free=free));continue
+        able=ctranslate2.get_supported_compute_types("cuda",index)
+        ways+=[dict(device="cuda",index=index,compute=c) for c in ("float16","int8_float16","int8_float32","int8") if c in able]
+    cores=os.cpu_count() or 4
+    ways+=[dict(device="cpu",index=0,compute="int8",threads=n) for n in sorted({max(1,cores//2),max(1,cores-2)})]
+    for number,way in enumerate(ways,1):
+        if way["device"]=="cpu" and any(r["seconds"]<1.5 for r in rows):continue # A graphics card already answers faster than any processor.
+        say(dict(progress="testing",number=number,count=len(ways),**way))
+        try:
+            loaded=ear.load(root,language,external,way);ear.hear(sound,language)
+            for beam in (1,2,5):
+                for words in ("",names) if names else ("",):
+                    times=[]
+                    for _ in range(2 if way["device"]=="cuda" else 1):
+                        began=time.monotonic();said=ear.hear(sound,language,beam,words);times.append(time.monotonic()-began)
+                    rows.append(dict(way,beam=beam,words=bool(words),seconds=round(min(times),3),load=round(loaded,2),errors=round(word_errors(wanted,said),3),said=said))
+        except Exception as exc:rows.append(dict(way,failed=type(exc).__name__,seconds=999.0,errors=1.0))
+    ear.model=None;ear.key=None
+    good=[r for r in rows if not r.get("failed")]
+    if not good:raise RuntimeError("no_way_works")
+    least=min(r["errors"] for r in good);best=min((r for r in good if r["errors"]<=least+.021),key=lambda r:r["seconds"])
+    if best["errors"]>.5:raise RuntimeError("words_do_not_match") # The recording holds something else than the text.
+    ear.load(root,language,external,best)
+    return dict(best={k:best[k] for k in ("device","index","compute","threads","beam","words","seconds","errors") if k in best},said=best["said"],length=round(len(sound)/16000,1),rows=rows)
+
+def serve():
+    """One request in each line, one answer in each line, until Yak closes the pipe."""
+    ear=Ear();say=lambda value:print(json.dumps(value,ensure_ascii=False),flush=True)
+    for line in sys.stdin:
+        try:
+            request=json.loads(line);root=Path(request["root"]).resolve();external=bool(request.get("external_models"));language=request["language"]
+            if request["mode"]=="tune":say(tune(ear,request,root,external,say));continue
+            way=request.get("way") or dict(device="cuda" if request.get("cuda") else "cpu",compute="float16" if request.get("cuda") else "int8")
+            try:loaded=ear.load(root,language,external,way)
+            except Exception as exc:
+                if way["device"]=="cpu" or isinstance(exc,RuntimeError) and str(exc)=="whisper_model_missing":raise
+                # The card is full or away at the moment. Slower is better than not at all.
+                way=dict(device="cpu",compute="int8");loaded=ear.load(root,language,external,way)
+            if request["mode"]=="ready":say(dict(ready=True,load=round(loaded,2)));continue
+            began=time.monotonic();text=ear.hear(request["audio"],language,way.get("beam",1),request.get("words","") if way.get("words") else "")
+            say(dict(text=text,seconds=round(time.monotonic()-began,3),load=round(loaded,2),device=way["device"]))
+        except Exception as exc:say(dict(error=str(exc)[:200] if isinstance(exc,RuntimeError) else type(exc).__name__))
+
+if __name__=="__main__":serve() if "--serve" in sys.argv else main()

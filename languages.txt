@@ -143,6 +143,15 @@ window.presented|The application window is visible and in the foreground.|Окн
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
 he.word.slower|לאט יותר|לאט יותר
 he.word.faster|מהר יותר|מהר יותר
+he.hearing.button|לכוון את השמיעה בשבילי|לכוון את השמיעה בשבילי
+he.hearing.help|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.|קוראים בקול משפט אחד. יאק בודק את כל הדרכים שיש במחשב הזה לזהות דיבור, ושומר את המהירה ביותר שמבינה אותך. הוא מכוון גם את עוצמת המיקרופון וכמה זמן לחכות בהפסקות. אם לא קוראים, יאק אומר את המשפט בעצמו. זה לוקח בערך דקה.
+he.hearing.read|לקרוא עכשיו בקול: {0}|לקרוא עכשיו בקול: {0}
+he.hearing.testing|בודק דרך {0} מתוך {1}: {2}…|בודק דרך {0} מתוך {1}: {2}…
+he.hearing.card|כרטיס המסך|כרטיס המסך
+he.hearing.processor|המעבד|המעבד
+he.hearing.own_voice|לא שמעתי את המשפט, אז אני אומר אותו בעצמי. רגע…|לא שמעתי את המשפט, אז אני אומר אותו בעצמי. רגע…
+he.hearing.done|מוכן. הכי מהיר: {0}, {1} שניות לדיבור של {2} שניות, {3}% מהמילים נכונות. שמעתי: {4}|מוכן. הכי מהיר: {0}, {1} שניות לדיבור של {2} שניות, {3}% מהמילים נכונות. שמעתי: {4}
+he.hearing.failed|הכיוון לא הצליח. הכול נשאר כמו שהיה.|הכיוון לא הצליח. הכול נשאר כמו שהיה.
 he.small.steer|אפשר לומר: יותר מהר, יותר לאט או עצור|אפשר לומר: יותר מהר, יותר לאט או עצור
 he.small.tell_why|לחיצה כאן כדי לספר לי מה לא היה טוב|לחיצה כאן כדי לספר לי מה לא היה טוב
 he.fun.laptop_take|רגע, מוציא את המחשב שלי|רגע, מוציא את המחשב שלי
@@ -790,6 +799,15 @@ speech.recognition|Recognition engine|Движок распознавания
 speech.windows|Windows speech|Речь Windows
 speech.whisper|Local Whisper|Локальный Whisper
 speech.test_microphone|Try the microphone|Проверить микрофон
+hearing.button|Tune the listening for me|Настроить слух под меня
+hearing.help|You read one sentence aloud. Yak then tries every way this computer can recognise speech and keeps the fastest one that understands you. It also sets the microphone level and how long it waits when you pause. If you do not read, Yak speaks the sentence itself. This takes about a minute.|Вы читаете вслух одно предложение. Як пробует все способы распознавания на этом компьютере и оставляет самый быстрый из тех, что вас понимают. Он также настраивает громкость микрофона и время ожидания в паузах. Если вы не читаете, Як произносит предложение сам. Это занимает около минуты.
+hearing.read|Please read aloud now: {0}|Прочитайте вслух: {0}
+hearing.testing|Trying way {0} of {1}: {2}…|Пробую способ {0} из {1}: {2}…
+hearing.card|graphics card|видеокарта
+hearing.processor|processor|процессор
+hearing.own_voice|I did not hear the sentence, so I say it myself. One moment…|Я не услышал предложение и произнесу его сам. Минутку…
+hearing.done|Done. The fastest way is the {0}: {1} seconds for {2} seconds of speech, {3}% of the words right. I heard: {4}|Готово. Быстрее всего {0}: {1} с на {2} с речи, верных слов {3}%. Я услышал: {4}
+hearing.failed|The tuning did not work. Everything stays as it was.|Настроить не удалось. Всё осталось как было.
 speech.testing|Speak now; recording for five seconds…|Говорите; запись в течение пяти секунд…
 speech.no_microphone|No microphone is available.|Микрофон недоступен.
 speech.no_words|The microphone recorded audio, but no words were recognized.|Звук записан, но слова не распознаны.

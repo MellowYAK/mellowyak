@@ -114,6 +114,8 @@ sealed partial class Yak {
     void BuildVoiceOptions(){
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.input_title"),FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),Margin=new Thickness(4,3,0,8)});
         var test=Add(voiceOptionsPanel,L("speech.test_microphone"),TestMicrophone);test.HorizontalAlignment=HorizontalAlignment.Left;test.FontSize=15;test.Padding=new Thickness(18,9,18,9);
+        tuneButton=Add(voiceOptionsPanel,L("hearing.button"),TuneEar);tuneButton.HorizontalAlignment=HorizontalAlignment.Left;tuneButton.FontSize=15;tuneButton.Padding=new Thickness(18,9,18,9);
+        voiceOptionsPanel.Children.Add(new TextBlock {Text=L("hearing.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)});
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.level"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneLevel);
         voiceOptionsPanel.Children.Add(microphoneReport);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.microphone"),Margin=new Thickness(4)});
@@ -170,6 +172,7 @@ sealed partial class Yak {
             RefreshSpeechVoices();
             if(data.Length>6)asrEndpoint.Text=data[6];if(data.Length>7)ttsEndpoint.Text=data[7];if(data.Length>8)asrModel.Text=data[8];if(data.Length>9)ttsModel.Text=data[9];
         }catch(IOException){}catch(UnauthorizedAccessException){}
+        Loaded+=delegate {WarmEar();};Closed+=delegate {EndEar();};
         listenShortcutTimer.Interval=TimeSpan.FromMilliseconds(15);listenShortcutTimer.Tick+=delegate {PollListenShortcut();};listenShortcutTimer.Start();Closed+=delegate {listenShortcutTimer.Stop();};
         try{if(File.Exists(VoiceKeyPath))speechApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(VoiceKeyPath),Encoding.UTF8.GetBytes("HeyYak/speech-api"),DataProtectionScope.CurrentUser));}catch(Exception){}
     }
@@ -192,6 +195,7 @@ sealed partial class Yak {
         if(recognitionEngine.SelectedIndex==2){var endpoint=asrEndpoint.Text.Trim();var key=speechApiKey.Password;var model=asrModel.Text.Trim();var lang=SpeechLanguage();return await Task.Run(()=>ApiRecognize(wav,endpoint,key,model,lang));}
         if(recognitionEngine.SelectedIndex==1){
             if(!SpeechInstalled() && !File.Exists(Path.Combine(localModelsFolder.Text.Trim(),"runtime","Scripts","python.exe")))throw new InvalidOperationException("speech_not_installed");
+            try{return await HearWave(wav);}catch(Exception ex){HostLog("ear_"+ex.GetType().Name);} // The old way starts everything anew, but it still hears.
             var path=Path.Combine(home,"speech-input-"+Guid.NewGuid().ToString("N")+".wav");
             try{File.WriteAllBytes(path,wav);var result=await RunLocalSpeech(new {mode="asr",language=SpeechLanguage(),audio=path,cuda=whisperCuda.IsChecked==true});object text;return result.TryGetValue("text",out text)?Convert.ToString(text):"";}
             finally{if(File.Exists(path))File.Delete(path);}
