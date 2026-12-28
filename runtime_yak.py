@@ -2629,7 +2629,7 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
     if question:
         source.update(externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1]);return leave("question")
     diagnostic("instant_row",stage="complete",steps=len(plans),done=len(done),verified=True,duration_ms=round((time.monotonic()-began)*1000))
-    plan_show(True);emit("answer",tr("instant.row_pressed" if pressed else "instant.done",source["goal"]));return True
+    source["_row_unproven"]=pressed;plan_show(True);emit("answer",tr("instant.row_pressed" if pressed else "instant.done",source["goal"]));return True
 
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
@@ -8149,7 +8149,7 @@ def expert_learned(req):
     known={x.casefold() for p in (req.get("_interface_seen") or {}).values() for x in p["items"]};told=json.dumps(said,ensure_ascii=False).casefold()
     names={r["requested_name"] for r in (req.get("_app_discovery_refs") or {}).values()}
     for s in done:
-        if s.get("action") in ("window_present","list_windows"):continue
+        if s.get("action") in ("window_present","window_focus","list_windows"):continue
         if s.get("action") in ("app_open","app_open_url"):
             if do:return None
             name=((said.get("do") or [{}])[0].get("open")) or (next(iter(names)) if len(names)==1 else "")
@@ -8160,7 +8160,13 @@ def expert_learned(req):
             if not name:return None
             do.append(dict(open=name[:80]));continue
         clicked=s.get("action")=="surface_input" and s.get("operation")=="click" and s.get("control")
-        if not clicked and (s.get("action")!="control_action" or s.get("operation") not in ("invoke","toggle","select","expand")) or not do:return None
+        if not clicked and (s.get("action")!="control_action" or s.get("operation") not in ("invoke","toggle","select","expand")):return None
+        if not do:
+            # Nothing was opened: the way lies in the program that was there already, and counts only while that one is in front.
+            # A page in a browser is another place each time, so its names are no way of the browser.
+            program=str(s.get("program") or req.get("_method_program") or "")
+            if not program or is_browser(program) or not same_program(Path(program).stem,way_front(req) or Path(program).stem):return None
+            do.append(dict(open=Path(program).stem[:80],here=True))
         for name in s.get("pressed_in_order") or [s.get("control")]:
             name=" ".join(str(name or "").split("\t")[0].replace("&","").split())
             # Only names of the program itself, never what the person has in it.
@@ -8172,7 +8178,7 @@ def expert_learned(req):
     if wish and not do[-1].get("state"):do[-1]["state"]=wish
     return dict(said or dict(name=do[0]["open"]),do=do,**(dict(address=address,website="yes") if address else {}))
 
-def expert_keep(req):
+def expert_keep(req,proven=True):
     """After a task that was done with the help of an expert: the question and the steps, on this computer only. The person's "no" takes it out again."""
     said=req.get("_expert_said");asked=" ".join(str(req.get("goal") or "").split())
     if not memory_enabled(req) or under_examination() or private_text(asked) or req.get("_talk_goes_on"):return # "No, the other one" is no request that could come again.
@@ -8183,16 +8189,17 @@ def expert_keep(req):
     now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak")
     # "Show the ruler" was about the program in front. The next time it counts only there.
     do=fields.get("do") or [];front=said.get("front") or req.get("_way_front") or ""
-    if not do or fields.get("address") or not same_program(front,do[0].get("open") or "") or way_meaning(asked,(str(do[0].get("open") or ""),str(fields.get("name") or "")))["named"]:front=""
+    if do and do[0].get("here"):front=do[0]["open"]
+    elif not do or fields.get("address") or not same_program(front,do[0].get("open") or "") or way_meaning(asked,(str(do[0].get("open") or ""),str(fields.get("name") or "")))["named"]:front=""
     body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id,**(dict(front=front) if front else {})),ensure_ascii=False)
     with db() as c:
         same=next(((i,s,json.loads(b)) for i,s,b in c.execute("SELECT id,status,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
         again=same and same[1]=="failed" and same[2]["fields"].get("do")==fields.get("do") and same[2]["fields"].get("plan")==fields.get("plan");refused=same and same[1]=="failed";same=same and same[0]
         # After the person's "no" the same steps stay out until the person says that they worked. Other steps begin anew.
         if again:c.execute("UPDATE memory SET updated=?,body=? WHERE id=?",(now,body,same))
-        elif refused:c.execute("UPDATE memory SET ok=?,fail=0,status='active',updated=?,body=? WHERE id=?",(0 if own else 1,now,body,same))
-        elif same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
-        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',?,?,?)",(fields.get("name",""),asked[:80],body,0 if own else 1,now,now))
+        elif refused:c.execute("UPDATE memory SET ok=?,fail=0,status='active',updated=?,body=? WHERE id=?",(0 if own or not proven else 1,now,body,same))
+        elif same:c.execute("UPDATE memory SET ok=ok+?,status='active',updated=?,body=? WHERE id=?",(int(proven),now,body,same))
+        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',?,?,?)",(fields.get("name",""),asked[:80],body,0 if own or not proven else 1,now,now))
         c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
     diagnostic("expert_kept",repeated=bool(same),learned=bool(learned),own=own)
 
@@ -8283,7 +8290,12 @@ def expert_row(req,emit,read):
     if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):diagnostic("expert_row",stage="unclear",steps=len(do));return False
     if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for w in s.values() for v in (w if isinstance(w,list) else [w])):diagnostic("expert_row",stage="careful");return False
     for s in do:
-        if "open" in s and req.get("_opened_early") and same_program(s["open"],req["_opened_early"][0]):plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"])))
+        if s.get("here"):
+            # A way inside a program that was open already. Nothing is opened for it.
+            front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+            if not front or not same_program(s["open"],Path(front["program"]).stem):diagnostic("expert_row",stage="elsewhere");return False
+            plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"],window=front["handle"])))
+        elif "open" in s and req.get("_opened_early") and same_program(s["open"],req["_opened_early"][0]):plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"])))
         elif "open" in s:
             site=(req["_expert_said"].get("fields") or {}).get("address") or ""
             if site and not req["_expert_said"]["fields"].get("website") and program_here(s["open"],dict(req,_agent_execution=True),emit,read):site=""
@@ -8301,8 +8313,10 @@ def expert_row(req,emit,read):
     ran=[];pick=(lambda handle,plan,past:expert_pick(req,emit,handle,plan,past)) if req.get("googleAdvisor") is True and policy_read().get("network_egress") in (None,"allow") and not private_text(str(req.get("goal"))) else None
     if not instant_row(req,hold,read,("",plans,""),pick,ran):return False
     fields=dict(req["_expert_said"]["fields"]);do=[do[0],*[dict(press=p["name"],**({"state":p["state"]} if p.get("state") else {}),**({"also":p["also"]} if p.get("also") else {})) for p in ran]]
-    req["_expert_said"]=dict(req["_expert_said"],fields=dict(fields,do=do));req["_expert_row_done"]=True;expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
-    emit("answer",tr("expert.done"," → ".join(s.get("open") or s["press"] for s in do)));return True
+    req["_expert_said"]=dict(req["_expert_said"],fields=dict(fields,do=do));req["_expert_row_done"]=True
+    # Presses whose effect nobody could read are told as presses, and count as a way that worked only when the person says so.
+    unproven=bool(req.pop("_row_unproven",False));expert_keep(req,not unproven);diagnostic("expert_row",stage="complete",steps=len(plans),proven=not unproven)
+    emit("answer",tr("expert.pressed" if unproven else "expert.done"," → ".join(s.get("open") or s["press"] for s in do)));return True
 
 def google_assist(req,query,emit,form=None,want=None):
     """What the expert for this work says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""

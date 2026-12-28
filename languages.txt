@@ -3489,7 +3489,9 @@ he.expert.press|ללחוץ על {0}|ללחוץ על {0}
 expert.did_all|Done: {0}.|Готово: {0}.
 he.expert.did_all|בוצע: {0}.|בוצע: {0}.
 expert.done|Done, on the advice of the expert: {0}. Did it work?|Сделано по совету эксперта: {0}. Получилось?
+expert.pressed|I went through these steps: {0}. I could not read the effect. Did it work?|Шаги пройдены: {0}. Прочитать результат не удалось. Получилось?
 he.expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?|בוצע לפי עצת המומחה: {0}. זה הצליח?
+he.expert.pressed|עברתי על הצעדים: {0}. לא הצלחתי לקרוא את התוצאה. זה הצליח?|עברתי על הצעדים: {0}. לא הצלחתי לקרוא את התוצאה. זה הצליח?
 expert.window_left|Put {0} on the left half|Поставить {0} слева
 he.expert.window_left|להעביר את {0} לצד שמאל|להעביר את {0} לצד שמאל
 expert.window_right|Put {0} on the right half|Поставить {0} справа

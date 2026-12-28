@@ -5843,4 +5843,13 @@ Date: 2026-12-28. Source before: alpha.640 (85654cd). Files: runtime_yak.py, wor
 - The window comes to the front before the picture for the comparison is taken, so what lay above it is not taken for an effect.
 - A question asked after a stopped request is no longer checked a second time as if it were an order.
 
+STATUS: built and tested in the real Yak on an own window: four requests told rightly, worker time of a press 1.5 to 1.75 s instead of 1.97 s.
+
+### Alpha.642 Ways inside open programs
+
+Date: 2026-12-28. Source before: alpha.641 (00520a5). Files: runtime_yak.py, languages.txt.
+
+- A way that worked inside a program that was open already is kept as well, not only a way that began with opening something. After it worked again or the person said yes, it runs without a model while that program is in front.
+- Known steps whose effect could not be read are told as steps that were carried out, not as done, and count as a way that worked only after the person says so.
+
 STATUS: built. The result in the real Yak follows.
