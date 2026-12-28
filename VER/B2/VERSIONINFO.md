@@ -5346,3 +5346,13 @@ Date: 2026-12-28. Source before: alpha.698 (1817170). Files: runtime_yak.py word
 - Owner: send two pictures, the numbered one and the same screen clean. alpha.699: the expert gets both, numbered first, by paste; the question says which is which.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.700 One number per element, numbered and clean side by side
+
+Date: 2026-12-28. Source before: alpha.699 (d6b78a3). Files: runtime_yak.py seen.py
+
+- My run on 699 (Skoda Octavia): the screens question worked; the first answer was read without its steps and nothing asked again, so the model went alone.
+- Owner: one number for every element, the same in the picture and in the frames on the screen, nothing mixed; the picture as two halves in good quality, numbered on the left and clean on the right.
+- alpha.700: the expert always gets the clean window picture with Yak's numbers on every element (no screen labels mixed in), side by side with the same page clean, up to 3200 wide; the frames on the screen show the number the expert was given for that element; an answer without a step is asked again once, also the first one.
+
+STATUS: built. The result in the real Yak follows.

@@ -41,8 +41,22 @@ def windows():
 def covered(point,above):
     return any(l<=point[0]<r and t<=point[1]<b for l,t,r,b in above)
 
+NUMBERS=__import__("pathlib").Path(__import__("os").environ.get("LOCALAPPDATA",""))/"HeyYak"/"page-numbers.json"
+_numbers={"at":0,"rows":[]}
+
+def numbers():
+    """The numbers the expert was last given for the page, at most ten minutes old."""
+    try:
+        m=NUMBERS.stat().st_mtime
+        if m!=_numbers.get("mtime"):_numbers.update(json.loads(NUMBERS.read_text(encoding="utf-8")),mtime=m)
+    except (OSError,ValueError):return []
+    return _numbers["rows"] if time.time()-_numbers.get("at",0)<600 else []
+
+def number_of(box,rows):
+    return next((str(r[4]) for r in rows if abs(r[0]-box[0])<=3 and abs(r[1]-box[1])<=3 and abs(r[2]-box[2])<=3 and abs(r[3]-box[3])<=3),"")
+
 def read(uia,cache,condition,hwnd,above,budget):
-    out=[]
+    out=[];given=numbers()
     try:found=uia.ElementFromHandle(hwnd).FindAllBuildCache(4,condition,cache)
     except Exception:return out
     for i in range(min(found.Length,4000)):
@@ -53,7 +67,7 @@ def read(uia,cache,condition,hwnd,above,budget):
             if covered(((box[0]+box[2])//2,(box[1]+box[3])//2),above):continue
             kind=KINDS.get(e.CachedControlType,"Element")
             name="" if e.CachedIsPassword else " ".join(str(e.CachedName or "").split())[:40]
-            ident=str(e.CachedAutomationId or "")[:14]
+            ident=number_of(box,given) or str(e.CachedAutomationId or "")[:14] # The number the expert knows it by, where there is one.
             out.append([*box,kind,name,ident])
         except Exception:continue
     return out

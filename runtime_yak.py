@@ -8823,7 +8823,7 @@ def page_steps_ask(req,asked,page):
             import win32gui
             from PIL import ImageDraw,ImageFont
             hwnd=page_in_front(req)[0];rect=win32gui.GetWindowRect(hwnd)
-            labels=not req.get("_page_area") and (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"seen-in-shots.flag").exists() and not (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"show-seen-off.flag").exists()
+            labels=False and (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"seen-in-shots.flag").exists() and not (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"show-seen-off.flag").exists()
             if labels:
                 # Yak's labels are on the screen over the page: the expert sees the page as the person sees it, with the label of every element, and quotes those labels.
                 from PIL import ImageGrab
@@ -8853,14 +8853,19 @@ def page_steps_ask(req,asked,page):
                     draw.rectangle([r-w,t,r,min(b,t+15)],fill="#FF0080");draw.text((r-w+3,t),str(i),fill="white",font=font);drawn+=1;continue
                 draw.rectangle([l,t,r,b],outline="#FF0080",width=2)
                 draw.rectangle([l,max(0,t-15),l+w,max(15,t)],fill="#FF0080");draw.text((l+3,max(0,t-15)),str(i),fill="white",font=font);drawn+=1
-            im.thumbnail((1600,1200));place=expert_folder().with_name("expert-picture-"+uuid.uuid4().hex[:8]+".jpg");im.convert("RGB").save(place,"JPEG",quality=85)
             try:
-                if clean is not None:clean.thumbnail((1600,1200));clean.convert("RGB").save(place.with_name(place.stem+"-clean.jpg"),"JPEG",quality=85)
-            except Exception:pass
+                # The same numbers stand in Yak's frames on the screen, so that the person sees the number the expert speaks of.
+                (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"page-numbers.json").write_text(json.dumps(dict(at=time.time(),rows=[[*b,i] for i,(_,_,b) in enumerate(page,1)])),encoding="utf-8")
+            except OSError:pass
+            if clean is not None and clean.size==im.size:
+                # One picture: on the left the page with its numbers, on the right the same page clean, side by side.
+                from PIL import Image
+                both=Image.new("RGB",(im.width*2+12,im.height),(255,255,255));both.paste(im.convert("RGB"),(0,0));both.paste(clean.convert("RGB"),(im.width+12,0));im=both
+            im.thumbnail((3200,1400));place=expert_folder().with_name("expert-picture-"+uuid.uuid4().hex[:8]+".jpg");im.convert("RGB").save(place,"JPEG",quality=92)
             diagnostic("page_picture",numbers=drawn)
         except Exception as exc:check_cancellation();diagnostic("page_picture_failed",type=type(exc).__name__);place=None
     try:
-        out=google_ask(req,asked+((". Two pictures: the first shows the page on the screen now with marks, the second the same page clean, without marks, to see what it really is. In the first: every element has its label and a pink number, the same number as in the list. For every element you name, write its label in quotation marks and its number in square brackets after it, like \"Search\" [12]" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
+        out=google_ask(req,asked+((". The picture has two halves: on the left the page on the screen now with numbers, on the right the same page clean, without any mark, to see what it really is. On the left: every element has its label and a pink number, the same number as in the list. For every element you name, write its label in quotation marks and its number in square brackets after it, like \"Search\" [12]" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
         if place and not (out or {}).get("text"):out=google_ask(req,asked,20,"pagesteps") # Without the picture, when it could not be sent.
     finally:
         if place:place.unlink(missing_ok=True);place.with_name(place.stem+"-clean.jpg").unlink(missing_ok=True)
@@ -8906,6 +8911,11 @@ def page_steps_ask(req,asked,page):
         steps=joined
         diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())),said=[[s["do"],s.get("n",0),s.get("kind","")] for s in steps][:12])
         if steps:war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (s["do"],s.get("name") or s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps])
+    if not steps and text and not said_done(" ".join(text.split())) and not req.get("_page_form_asked"):
+        # An answer that tells no step in a form Yak can do: asked once more, in the same conversation, for the next step only.
+        req["_page_form_asked"]=True;diagnostic("page_steps_unclear",first=True)
+        try:return page_steps_ask(req,str(req.get("goal") or "").rstrip(" .!")+". I could not tell from your answer which element to use. Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number]; or say that it is done.",page)
+        finally:req["_page_form_asked"]=False
     if not steps:return dict(done=True) if text and said_done(" ".join(text.split())) else {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
 
