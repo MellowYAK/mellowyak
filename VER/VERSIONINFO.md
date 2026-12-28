@@ -6466,3 +6466,12 @@ Date: 2026-12-28. Source before: alpha.707 (bc30f8a). Files: runtime_yak.py
 - alpha.708: page_first waits up to three seconds for the names of a page that is still loading, and also reads fields and combo boxes, so the step talk with the expert starts.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.709 Replace text in a box; Enter as a step
+
+Date: 2026-12-28. Source before: alpha.708 (daba256). Files: runtime_yak.py
+
+- Owner's run on 708 ("go to Facebook Marketplace and search 3090 cards"): Facebook took about a minute to open; then the step talk typed RTX 3090 into the search box, but nothing submitted it (Marketplace has no search button), and the next round typed it again after the old text: "RTX 3090RTX 3090RTX 3090".
+- alpha.709: typing into a box first selects what it holds (Ctrl+A), so it replaces it. "press Enter" from the expert is a step (Enter key), joined to the typing before it; the step form tells the expert it may say press Enter for a search box without a button.
+
+STATUS: built. The result in the real Yak follows.

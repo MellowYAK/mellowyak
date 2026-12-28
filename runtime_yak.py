@@ -7354,6 +7354,8 @@ def said_to_steps(text):
     verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bcheck(?=\s+(?:the|on|\u0022))|\btick|\u05ea\u05e1\u05de\u05df|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\btyping\b|\benter\b|\u0432\u0432\u0435\u0434")
     pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"(?:\s*\[(?P<qn>\d{1,4})\])?|\[(?P<bn>\d{1,4})\]'
     steps=[];pending=None;seen=set();into=None
+    if re.search(r"\bpress (?:the )?\W?enter\b|\bhit enter\b|\u05dc\u05d7\u05e5 \u05d0\u05e0\u05d8\u05e8",t,re.I) and not re.search(r'press\s+["\u201c][^"\u201d]{1,60}["\u201d]\s*\[\d+\]',t,re.I):enter=True
+    else:enter=False
     if re.search(r"\bscroll (?:down|further)\b|\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05d8\u05d4|\u05ea\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05d8\u05d4",t,re.I):steps.append(dict(do="scroll",n=0,ticks=-7))
     elif re.search(r"\bscroll up\b|\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05e2\u05dc\u05d4|\u05ea\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05e2\u05dc\u05d4",t,re.I):steps.append(dict(do="scroll",n=0,ticks=7))
     for m in re.finditer(pattern,t,re.I):
@@ -7369,6 +7371,7 @@ def said_to_steps(text):
         # The number in square brackets is the element itself; the quoted label goes with it. For typing the quote is the text, the number the field.
         steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
         into=(steps[-1],m.end()) if do=="type" and not n else None
+    if enter:steps.append(dict(do="key",n=0)) # Enter comes after what is typed.
     return steps
 
 EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:said_steps(text,question))) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
@@ -9016,7 +9019,9 @@ def page_steps_run(req,emit,read,beside):
         return False
     for s in steps:
         if s["do"]=="type" and s.get("text") and s.get("box"): # Typing goes into the element named, a field or a search box that is a list.
-            plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
+            # What the field held before is replaced, as a person selects it and types: the same words are not written twice.
+            plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append(("ctrl+a",dict(kind="keys",keys=["ctrl","a"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
+        elif s["do"]=="key" or s["do"]=="press" and re.fullmatch(r"(?i)enter|return|\u05d0\u05e0\u05d8\u05e8",str(s.get("name") or "").strip()):plans.append(("Enter",dict(kind="keys",keys=["enter"])))
         elif s["do"]=="scroll":plans.append((tr("expert.press","scroll"),dict(kind="scroll",ticks=s["ticks"])))
         elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))
         elif s["do"]=="press" and s.get("n") and s.get("box"):plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
@@ -9028,7 +9033,8 @@ def page_steps_run(req,emit,read,beside):
             plans.append((s["text"],dict(kind="type",text=s["text"])))
     # What comes after typing is not yet seen: the page answers the typing, a list filters or a suggestion opens. The round ends there, and the expert sees the page with what was typed.
     # As a person does it with the expert: one step, then the expert sees the page and says the next. A field and its typing are one step.
-    cut=2 if plans and plans[0][1].get("kind")=="focus_box" else 1
+    cut=next((i+1 for i,p in enumerate(plans) if p[1].get("kind")=="type"),1) if plans and plans[0][1].get("kind")=="focus_box" else 1
+    if len(plans)>cut and plans[cut][1].get("keys")==["enter"] and plans[cut-1][1].get("kind")=="type":cut+=1 # Typing and its Enter, as the expert said them, are one step.
     if len(plans)>cut:diagnostic("page_steps_one_by_one",dropped=len(plans)-cut);plans=plans[:cut]
     if not plans and steps:return False
     said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
@@ -9083,7 +9089,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or scroll down; or say that it is done. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
+    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or press Enter (after typing in a search box that has no search button), or scroll down; or say that it is done. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
