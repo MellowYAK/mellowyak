@@ -5445,3 +5445,12 @@ Date: 2026-12-28. Source before: alpha.709 (a1d979c). Files: runtime_yak.py
 - alpha.710: the expert may answer open https://address (the step form says so for a different site); Yak opens it directly. After a step, a page that is still loading is waited for up to six seconds, so the talk goes on on the new page instead of ending.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.711 Faster: no page reading for actions, keep screen choice, several steps per round
+
+Date: 2026-12-28. Source before: alpha.710 (1b17b91). Files: runtime_yak.py
+
+- Owner's 710 run ("go to Yad2 and search", another site open): it works more often now but is slow. Log: two screens asked again on every request (6 s); the new page reading ran on an action request and waited 45 s for nothing (it read with the step reader), then closed the expert talk; then one step per round, about 13 s each.
+- alpha.711: page reading only for a question about the page (summarize, what is there, worth it), not for an action, and it reads the answer as plain text (30 s at most). The choice of screen is kept while the screens and their windows stay the same. Steps that leave the page as it is (focus, typing, keys, ticking) run together, up to the first step that changes the page (a press, a link, an address, Enter); the expert is told to give several steps in a row when sure.
+
+STATUS: built. The result in the real Yak follows.

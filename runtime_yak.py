@@ -8925,7 +8925,7 @@ def page_steps_ask(req,asked,page):
     if not steps and text and not said_done(" ".join(text.split())) and not req.get("_page_form_asked"):
         # An answer that tells no step in a form Yak can do: asked once more, in the same conversation, for the next step only.
         req["_page_form_asked"]=True;diagnostic("page_steps_unclear",first=True)
-        try:return page_steps_ask(req,str(req.get("goal") or "").rstrip(" .!")+". I could not tell from your answer which element to use. Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number]; or say that it is done.",page)
+        try:return page_steps_ask(req,str(req.get("goal") or "").rstrip(" .!")+". I could not tell from your answer which element to use. Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number]; or say that it is done.",page)
         finally:req["_page_form_asked"]=False
     if not steps:return dict(done=True) if text and said_done(" ".join(text.split())) else {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
@@ -9036,8 +9036,13 @@ def page_steps_run(req,emit,read,beside):
             plans.append((s["text"],dict(kind="type",text=s["text"])))
     # What comes after typing is not yet seen: the page answers the typing, a list filters or a suggestion opens. The round ends there, and the expert sees the page with what was typed.
     # As a person does it with the expert: one step, then the expert sees the page and says the next. A field and its typing are one step.
-    cut=next((i+1 for i,p in enumerate(plans) if p[1].get("kind")=="type"),1) if plans and plans[0][1].get("kind")=="focus_box" else 1
-    if len(plans)>cut and plans[cut][1].get("keys")==["enter"] and plans[cut-1][1].get("kind")=="type":cut+=1 # Typing and its Enter, as the expert said them, are one step.
+    # Several steps in one go where the page stays as it is: typing, keys, ticking a box. The round ends after a step that changes the page (a press that opens something, a link, an address, Enter),
+    # and the expert sees the page then. So a form is filled at once, not one field per question.
+    cut=0
+    for i,p in enumerate(plans):
+        k=p[1].get("kind");cut=i+1
+        if k in ("focus_box","type") or k=="keys" and p[1].get("keys")!=["enter"] or k=="press_box" and p[1].get("of") in ("checkbox","choice"):continue
+        break
     if len(plans)>cut:diagnostic("page_steps_one_by_one",dropped=len(plans)-cut);plans=plans[:cut]
     if not plans and steps:return False
     said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
@@ -9096,7 +9101,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or press Enter (after typing in a search box that has no search button), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
+    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or press Enter (after typing in a search box that has no search button), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, give them all, in order, one per line. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
@@ -9183,6 +9188,7 @@ def choose_front(req):
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("front_chosen_failed",type=type(exc).__name__)
 
+_screens_chosen={}
 def screens_ask(req,rows):
     """Websites on more than one screen: the expert gets a picture of all screens and their titles and says which one the request is about. The handle it names, or 0."""
     import re,win32api,win32gui
@@ -9197,6 +9203,8 @@ def screens_ask(req,rows):
         left=win32gui.GetWindowRect(r["handle"])[0];title=" ".join(str(r.get("title") or "").replace("\u202b","").replace("\u202c","").split())[:90]
         if title and not private_text(title):shown.append((left,title,r["handle"]))
     if len(shown)<2:return 0
+    key=tuple(sorted((h,t) for _,t,h in shown))
+    if key in _screens_chosen:diagnostic("screens_asked",screens=len(shown),chosen=True,kept=True);return _screens_chosen[key] # Nothing changed on the screens since the expert said which: no second question.
     shown.sort();place=expert_folder().with_name("expert-screens-"+uuid.uuid4().hex[:8]+".jpg")
     try:
         im=ImageGrab.grab(all_screens=True);im.thumbnail((2400,1200));im.convert("RGB").save(place,"JPEG",quality=80)
@@ -9213,7 +9221,7 @@ def screens_ask(req,rows):
     if end in text:text=text[text.rfind(end)+len(end):] # The page shows the question as well, with every title in it: only the answer after it counts.
     for q in re.findall(r'["\u201c\u201d\u00ab\u00bb]([^"\u201c\u201d\u00ab\u00bb]{4,120})["\u201c\u201d\u00ab\u00bb]',text):
         hit=[h for _,t,h in shown if plain(q) and (plain(q) in plain(t) or plain(t) in plain(q))]
-        if len(hit)==1:diagnostic("screens_asked",screens=len(shown),chosen=True);return hit[0]
+        if len(hit)==1:diagnostic("screens_asked",screens=len(shown),chosen=True);_screens_chosen.clear();_screens_chosen[key]=hit[0];return hit[0]
     diagnostic("screens_asked",screens=len(shown),chosen=False);return 0
 
 def page_in_front(req):
@@ -9256,6 +9264,10 @@ def page_read(req,emit,read):
     goal=" ".join(str(req.get("goal") or "").split());page=page_in_front(req)
     if not page or req.get("mode")!="chat" or not experts_plan(req) or not expert_for(req,"planner") or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return False
     hwnd,site=page
+    # Only a question about the page: a request to do something goes to the step talk at once, without reading the page first.
+    asks=re.search(r"(?i)\b(?:summar|what(?:'s| is| are)|which|tell me|worth|compare|recommend|is there|are there)|\?|\u05e1\u05db\u05dd|\u05ea\u05e1\u05db\u05dd|\u05de\u05d4 \u05d9\u05e9|\u05de\u05d4 \u05e9\u05d5\u05d5\u05d4|\u05e9\u05d5\u05d5\u05d4|\u05ea\u05d2\u05d9\u05d3|\u05d0\u05d9\u05d6\u05d4|\u05d4\u05d0\u05dd|\u05d9\u05e9 \u05e9\u05dd|\u05ea\u05de\u05dc\u05d9\u05e5|\u05d4\u05e9\u05d5\u05d5\u05d4",goal)
+    acts=re.search(r"(?i)\b(?:search|find|open|go to|enter|press|click|type|choose|select)\b|\u05ea\u05d7\u05e4\u05e9|\u05d7\u05e4\u05e9|\u05ea\u05e4\u05ea\u05d7|\u05ea\u05d9\u05db\u05e0\u05e1|\u05ea\u05db\u05e0\u05e1|\u05ea\u05dc\u05d7\u05e5|\u05ea\u05d1\u05d7\u05e8|\u05ea\u05e8\u05e9\u05d5\u05dd|\u05ea\u05db\u05ea\u05d5\u05d1",goal)
+    if not asks or acts and not re.search(r"(?i)summar|\u05e1\u05db\u05dd|\u05e9\u05d5\u05d5\u05d4",goal):diagnostic("page_read_skipped",reason="action");return False
     emit("toolStep",tr("page.reading"))
     for attempt in range(2):
         shots=[];last=None;moved=0
@@ -9287,7 +9299,7 @@ def page_read(req,emit,read):
                   "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
                   "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")
         req["_looked_parts"]=None
-        try:out=google_ask(req,question,45,"pagesteps",picture=place) or {}
+        try:out=google_ask(req,question,30,"google",picture=place) or {}
         except InterruptedError:raise
         except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
         finally:place.unlink(missing_ok=True)
@@ -9314,7 +9326,7 @@ def page_read(req,emit,read):
             tall.save(place,"JPEG",quality=85)
             again=(f"Here are the items you named, opened one after another, the screen after each. Now answer the person: {goal}. "
                    "Directly and practically, in the language of the request, as a knowledgeable friend: the main options with their prices and details, and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short.")
-            try:out=google_ask(req,again,45,"pagesteps",picture=place) or {}
+            try:out=google_ask(req,again,30,"google",picture=place) or {}
             except InterruptedError:raise
             except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
             finally:place.unlink(missing_ok=True)
