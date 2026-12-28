@@ -1823,7 +1823,7 @@ def learn_reviews(req):
             row=numbered.pop(number);rule=item["rule"] if isinstance(item["rule"],str) and item["rule"].strip().casefold() not in ("","null","none") else None
             # The page that the person named is the heart of the lesson, also when the model only says "the exact address".
             page=next((found[0].rstrip(".,;)") for words in row.get("their_words") or [] for found in [__import__("re").search(r"https?://[^\s\"'<>]+",words)] if found),None)
-            if rule and page and page not in rule:rule=" ".join(rule.split())[:max(40,238-len(page))]+": "+page
+            if rule and page and page not in rule:rule=" ".join(rule.split())[:max(40,238-len(page))].rstrip(".: ")+": "+page
             learned.append(dict(review=row["review"],rule=rule,where="program" if item.get("where")=="program" else "everywhere"))
         rt.diagnostic("reviews_answered",turn=turn+1,open=len(numbered),answered=len(learned),rules=sum(bool(r["rule"]) for r in learned))
         if len(numbered)==before:break
@@ -3556,10 +3556,32 @@ def earlier_look(row):
         seen.append(text)
     return dict({k:row[k] for k in ("tool","observation","failed") if k in row},window_title=data.get("window_title"),stood_there=seen,note="An earlier look. The present state and the valid references are in observations.")
 FINISH_TEXT=dict(type="string",description="Only when this one call completes everything that the person asked for: the final sentence for the person, in the language of the request, with the result that will then be visible. Yak looks at the result itself and ends the task with this sentence only if it is true. Leave it out when another step follows, or when the answer depends on something you have not seen yet.")
+def page_reached(req,observations):
+    """An address that was the last step of the plan is open now. Whether that was all the person wanted is looked at before anything on the page is pressed: a small model had opened the right page and then left it again with a needless click."""
+    try:
+        steps=req.get("_steps_done") or [];made=[o for o in observations if o["tool"]=="yak.app_open_url"]
+        if not steps or steps[-1].get("action")!="app_open_url" or not made or made[-1]["failed"] or made[-1]["id"]==req.get("_page_looked_at"):return None
+        opened=json.loads(made[-1]["result"])
+        if opened.get("address_shows_site") is not True or rt.plan_state.get("at",1)<len(rt.plan_state.get("steps") or [1]):return None
+        req["_page_looked_at"]=made[-1]["id"];binding=(req.get("_observed_windows") or {}).get(str(opened.get("observation_target") or "").removeprefix("window:"),{}).get("binding")
+        end=time.monotonic()+4
+        import re,win32gui
+        while True:
+            rt.check_cancellation();title=re.sub(r"[\u200e\u200f\u202a-\u202e]","",win32gui.GetWindowText(opened["hwnd"])).rsplit(" - ",1)[0].strip()
+            # Until the page has come, the browser shows the address in place of its name.
+            if title and not re.fullmatch(r"\S+[./]\S*",title) or time.monotonic()>=end:break
+            time.sleep(.2)
+        if not title or not binding or rt.page_not_loaded(binding):return None
+        time.sleep(.5);return rt.tr("page.open_now",title)
+    except InterruptedError:raise
+    except Exception as exc:
+        rt.diagnostic("page_look_failed",type=type(exc).__name__);return None
+
 def finished_ahead(req,observations,goal,failed,closure_checks):
     """The model gave the final sentence together with its last action. An independent look decides whether it is true. If it is not, the task simply goes on."""
     words=(req.get("_ahead") or {}).pop("words",None);last=req.get("_desktop_last_action");clicked=req.pop("_click_answer",None)
     if failed or closure_checks or not last or req.get("_verify_next") or req.get("_typed_document"):return None
+    if not words and not clicked:words=page_reached(req,observations)
     if clicked:
         # The separate look at the click saw the whole window afterwards and found nothing missing.
         row=next((x for x in reversed(observations) if x["tool"]=="yak.surface_observe" and not x["failed"] and x.get("binding",{}).get("current",True) and str(x["id"]).isdigit() and int(x["id"])>int(last)),None)
@@ -7487,7 +7509,7 @@ def core_loop():
             rt.diagnostic("error",where="core",type=type(exc).__name__)
             # Preserve an already-emitted terminal outcome; a late cancellation
             # still retires the core but must not replace the known result.
-            if not terminal_buffer:emit("error",type(exc).__name__)
+            if not terminal_buffer:emit("error",rt.tr("stop.done") if isinstance(exc,InterruptedError) and str(exc)=="Cancellation requested" else type(exc).__name__)
         finally:
             try:rt.finish_input_lifetime()
             except OSError:

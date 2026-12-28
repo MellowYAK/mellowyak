@@ -5073,3 +5073,19 @@ Date: 2026-12-28. Source before: alpha.561 (15ec5a3). Files: worker.py, runtime_
 - "Learn from your mistakes": the reviews are asked for until each one has its answer. The model on this computer answers one at a time, so three rounds were too few. Reviews with words of the person come before those with a mark only.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.562, 2026-12-28
+
+- PASS on 562, "learn from your mistakes" in Hebrew: all five open reviews in one round, 18.5 seconds, no review left. The rule about the login page now holds the address that the owner wrote.
+- The voice read that long answer aloud for 66 seconds. Whether that is wanted is a question for the owner.
+- PARTLY, then FAIL on 562, "go to the login page of Walla" in Hebrew: the address that was learned was opened 16 seconds after the request, the right page. Then the model pressed the logo, left the page, went on for two minutes and closed the tab that Yak had opened. It was stopped by hand. The other four tabs stayed. Repaired in 563 as far as the needless click goes.
+- Open: nothing in Yak itself keeps a model from closing a tab that nobody asked to close.
+
+### Alpha.563 An opened page is looked at before it is touched
+
+Date: 2026-12-28. Source before: alpha.562 (5a0162a). Files: worker.py, languages.txt.
+
+- When opening an address was the last step of the plan, an independent look now decides whether that was the whole request, before anything on the page is pressed. The model had opened the right login page and then left it with a needless click.
+- After Stop the history of the conversation keeps the plain sentence as well, not the name of an error.
+
+STATUS: built. The result in the real Yak follows.

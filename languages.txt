@@ -24,6 +24,7 @@ ui.listening|Listening…|Слушаю…
 ui.review_and_send|Review and send.|Проверьте и отправьте.
 ui.no_speech_detected_try_typing|No speech detected. Try typing.|Не слышу речь. Введите текст.
 ui.check_windows_dictation_and_microphone_access_you_can_type_here|Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
+page.open_now|This page is open now: {0}|Страница открыта: {0}
 stop.done|Stopped. What was already done stays as it is.|Остановлено. То, что уже сделано, остаётся как есть.
 ui.stopped|Stopped.|Остановлено.
 ui.cancelled_before_execution_no_changes|The requested action was cancelled before execution. No changes were made by this action.|Запрошенное действие было отменено до выполнения. Это действие не внесло изменений.
@@ -374,6 +375,7 @@ he.instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר
 he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
 he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
 he.instant.glide_stopped|עצרתי כאן.|עצרתי כאן.
+he.page.open_now|הדף פתוח: {0}|הדף פתוח: {0}
 he.stop.done|נעצר. מה שכבר נעשה נשאר כמו שהוא.|נעצר. מה שכבר נעשה נשאר כמו שהוא.
 he.instant.result|{0} = {1}. קראתי את זה בחלון {2}.|{0} = {1}. קראתי את זה בחלון {2}.
 he.instant.done|בוצע: {0}|בוצע: {0}
