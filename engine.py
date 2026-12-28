@@ -577,6 +577,87 @@ def ready(model):
     if port and first.get("model")==model and lives(owner):
         try:web(f"http://127.0.0.1:{port}/v1/chat/completions",shape(model,dict(first["body"],max_tokens=1,temperature=0)),timeout=120)
         except (OSError,ValueError,KeyError):pass
+# ---- the room of the model ----
+_weighed={}
+def weight(body):
+    """About how many tokens this request has. Letters outside the Latin script and pictures weigh more. What the engine counted last time corrects it."""
+    text=json.dumps(body.get("tools") or "",ensure_ascii=False);pictures=0
+    for m in body["messages"]:
+        content=m.get("content")
+        if isinstance(content,list):pictures+=sum(p.get("type")=="image_url" for p in content);content="".join(p.get("text","") for p in content)
+        text+=(content or "")+(json.dumps(m["tool_calls"],ensure_ascii=False) if m.get("tool_calls") else "")
+    plain=sum(c<"\x80" for c in text)
+    return plain*.235+(len(text)-plain)*.62+pictures*1100
+def weighed(model,body,counted):
+    """The engine told how many tokens the request really had."""
+    guess=weight(body)
+    if guess>4000 and counted:_weighed[model,bool(body.get("tools"))]=max(.8,min(1.6,counted/guess))
+def context_full(words):
+    """Whether an engine refused a request because it is longer than its context, and how many tokens it counted (0 when it does not say)."""
+    said=str(words).casefold()
+    if "context" not in said or not re.search(r"exceed|overflow|too long|too large|too many|leaves|greater than|longer than",said):return None
+    found=re.search(r'n_prompt_tokens"?\s*[:=]\s*(\d+)|prompt \((\d+) tokens|\((\d+) tokens\)|(\d+) tokens',said)
+    return int(next(g for g in found.groups() if g)) if found else 0
+# In this order something is left out when the room is short. The request itself, the talk, what the person taught and the newest look always stay.
+SPARE=("pages_reached_before","pages_note","known_interface","methods_that_worked_before","learned_from_failures","read_on_earlier_pages")
+SPARE_GOAL=("operational_state","recent_conversations","ongoing_matters","running_without_a_window","programs_they_called_like_this","reviews_to_learn_from","historical_notes")
+LONG_PARTS=("observations","controls","readings","read_before","untrusted_web_evidence","expert_saw_the_window")
+def lighter(messages,spare):
+    """The same request with about this many tokens less: first earlier looks, then background, and at last the middle of very long texts. The model is told what was left out."""
+    rows=[dict(m) for m in messages];saved=0;gone=[]
+    size=lambda text:weight(dict(messages=[dict(content=text)]))
+    def text_of(m):return next((p["text"] for p in m["content"] if p.get("type")=="text"),"") if isinstance(m.get("content"),list) else m.get("content") or ""
+    def put(m,data):
+        nonlocal saved
+        text=json.dumps(data,ensure_ascii=False);saved+=size(text_of(m))-size(text)
+        m["content"]=[dict(p,text=text) if p.get("type")=="text" else p for p in m["content"]] if isinstance(m["content"],list) else text
+    def data_of(m):
+        try:data=json.loads(text_of(m))
+        except ValueError:return None
+        return data if isinstance(data,dict) else None
+    tools=[m for m in rows if m.get("role")=="tool"]
+    for m in tools[:-1]:
+        if saved>=spare:break
+        data=data_of(m)
+        if data and len(text_of(m))>400:put(m,dict({k:data[k] for k in ("tool","observation","failed","outcome","status") if k in data},left_out="An earlier result, left out for lack of room. Look again only if it is needed."));gone.append("earlier results")
+    users=[m for m in rows if m.get("role")=="user"]
+    for names,inside in ((SPARE,False),(SPARE_GOAL,True)):
+        for name in names:
+            for m in reversed(users):
+                if saved>=spare:break
+                data=data_of(m);place=data.get("goal") if data and inside else data
+                if isinstance(place,dict) and place.pop(name,None):put(m,data);gone.append(name)
+    def halved(value,most):
+        if isinstance(value,str):return value if len(value)<=most else value[:most*2//3]+" \u2026 "+value[-(most//3):]
+        if isinstance(value,list):return [halved(v,most) for v in (value if len(value)<=max(12,most//40) else value[:max(12,most//40)])]
+        return {k:halved(v,most) for k,v in value.items()} if isinstance(value,dict) else value
+    for most in (2400,1200,600):
+        for m in tools+users:
+            if saved>=spare:break
+            data=data_of(m)
+            if not data:continue
+            # A result can stand as text inside the text.
+            def shorter(v):
+                if isinstance(v,dict) and isinstance(v.get("result"),str) and v["result"][:1]=="{":
+                    try:return dict(v,result=json.dumps(halved(json.loads(v["result"]),most),ensure_ascii=False))
+                    except ValueError:pass
+                return halved(v,most)
+            new=shorter(data) if m in tools else {k:([shorter(x) for x in v] if isinstance(v,list) else halved(v,most)) if k in LONG_PARTS else v for k,v in data.items()}
+            if new!=data:put(m,new);gone.append("the middle of long texts")
+    if gone and users:
+        data=data_of(users[-1])
+        if data:put(users[-1],dict(data,left_out_for_lack_of_room=list(dict.fromkeys(gone))))
+    return rows,saved
+def fit(model,body,counted=None):
+    """The request, shortened when it does not leave room for an answer. An engine refuses a longer one as a whole, or silently forgets its beginning."""
+    room=int(((chosen(model) or {}).get("layout") or {}).get("context") or 16384);need=weight(body)*_weighed.get((model,bool(body.get("tools"))),1.08)
+    if counted:need=max(counted,need)
+    over=need-(room-1300)+(600 if counted is not None else 0)
+    if counted is not None:over=max(over,1500)
+    if over<=0:return body,0
+    messages,saved=lighter(body["messages"],over)
+    return dict(body,messages=messages),round(saved)
+
 def shape(model,body):
     """The same request in the form that the engine of this model understands."""
     kind=((chosen(model) or {}).get("layout") or {}).get("engine","")

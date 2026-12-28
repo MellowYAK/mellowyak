@@ -666,7 +666,13 @@ BEFORE_EFFECT_TOOLS=frozenset("yak."+key for key in """
 
 def before_effect(exc,name,req):
     """One rule for every program: a failure before anything was sent is known to have changed nothing."""
-    if name not in BEFORE_EFFECT_TOOLS or req.get("_native_effect_started") is not False:return exc
+    if name not in BEFORE_EFFECT_TOOLS or req.get("_native_effect_started") is not False:
+        # Every other tool of Yak: its arguments were refused before the tool itself was called. A refusal by a rule or by the person stays final.
+        if (name.startswith("yak.") and req.get("_tool_called") is False and isinstance(exc,(ValueError,KeyError,TypeError,OSError)) and
+                not isinstance(exc,(InterruptedError,PermissionError,TimeoutError,ConnectionError,NativeActionRejected,McpRejection,AgentToolsDisabled)) and str(exc) not in ("Approval","Read only","Policy")):
+            exc.input_not_started=True;exc.arguments_refused=True
+            diagnostic("before_effect",tool=name,category="arguments_refused",dispatch_attempted=False)
+        return exc
     if (isinstance(exc,(PermissionError,McpRejection,NativeActionRejected,AgentToolsDisabled)) or
             str(exc)=="Approval"):return exc
     import __main__ as host
@@ -688,6 +694,29 @@ def before_effect(exc,name,req):
     diagnostic("before_effect",tool=name,category=getattr(exc,"category","native_error"),dispatch_attempted=False,
                given_up=str(exc)[:60] if isinstance(exc,InterruptedError) else None)
     return exc
+
+REFUSED_WORDS={"Local path":"A path has to be whole, start with a drive, and name a file or folder that Windows allows.","Absolute local directory required":"A folder has to be a whole path that starts with a drive.",
+    "Local fixed-drive directory required":"The folder that should hold it does not exist, or it is not on a drive of this computer.","Redirected path":"The path leads to another place through a link. Use the real path.",
+    "File":"There is no file at this path.","File changed":"The file has changed since it was read. Read it again.","Encoding":"This text encoding is not known. Use utf-8.","PID reused":"This program has ended. List the programs again.",
+    "Changed window":"The window or its title has changed. Take handle, pid and title from a new list_windows.","Stale repository":"The repository has changed. Read its state again.","Review payload too large":"The arguments are too long. Do the work in smaller parts."}
+def refusal_words(exc,args):
+    """In plain words why arguments were refused before anything was done, so that the model can put them right. What the disk itself shows comes first."""
+    found=[]
+    for key,value in args.items():
+        for raw in (value if isinstance(value,list) else [value])[:8]:
+            if key not in ("path","destination","sources","source","cwd","directory","folder") or not isinstance(raw,str):continue
+            try:
+                p=Path(raw)
+                if not p.is_absolute():found.append(key+" is not a whole path that starts with a drive.");continue
+                if not p.parent.is_dir():
+                    there=next((x for x in p.parents if x.is_dir()),None)
+                    found.append("The folder "+str(p.parent)+" for "+key+" does not exist yet."+(" It exists only up to "+str(there)+"." if there else "")+" Create the missing folder first with yak.folder_create, one level at a time, if the request needs it; then make this call again.")
+                elif key=="destination" and p.exists():found.append("At destination something exists already: "+str(p)+". Nothing is replaced. Choose another name, or see with yak.path_info whether the work is done already.")
+                elif key!="destination" and not p.exists():found.append("There is nothing at "+key+" "+str(p)+". Look with yak.directory_scan for the right name.")
+            except (OSError,ValueError):found.append(key+" is not a path that Windows allows.")
+    if isinstance(args.get("path"),str) and isinstance(args.get("destination"),str) and not found and Path(args["path"]).drive.casefold()!=Path(args["destination"]).drive.casefold():found.append("path and destination are on different drives.")
+    said=" ".join(str(exc).split())[:200]
+    return " ".join(dict.fromkeys(found)) or REFUSED_WORDS.get(said) or ("The host refused the arguments: "+said if said and not isinstance(exc,KeyError) else "The host refused the arguments. Something in them is missing or does not exist (yet).")
 
 def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None,input_started=None):
     # Only fixed categories are exported. Exception messages can contain paths
@@ -6351,10 +6380,11 @@ def local_chat_response(port,route,body,format_key,timeout):
             if exc.code in (400,422):
                 told=exc.read(8192);exc.read=lambda *_:told;trace("error",{"where":"local_model_refused","status":exc.code,"body":told.decode("utf-8",errors="replace")[:600]})
             raise
-        detail=exc.read(8192).decode("utf-8",errors="replace")
+        told=exc.read(8192);exc.read=lambda *_:told;detail=told.decode("utf-8",errors="replace")
         trace("error",{"where":"local_model_format","status":exc.code,"body":detail})
         compatible=dict(body)
         if "think" in body and "think" in detail.casefold():compatible.pop("think")
+        elif __import__("engine").context_full(detail) is not None:raise
         elif any(marker in detail.casefold() for marker in ("response_format","json mode","json_object","format","structured output")):compatible.pop(format_key)
         else:raise
         return measured_result(request(port,route,compatible,timeout=timeout)[0])
@@ -6534,14 +6564,27 @@ def chat(req,messages,threads=None):
             began=time.monotonic()
             obj=request(port,"/v1/chat/completions",__import__("engine").shape(model,dict(data,max_tokens=1)),timeout=60)[0];times=obj.get("timings") or {}
             diagnostic("read_ahead",new=times.get("prompt_n"),kept=times.get("cache_n"),duration_ms=round((time.monotonic()-began)*1000));raise ReadAhead()
+        data,left=__import__("engine").fit(model,data)
+        if left:diagnostic("request_shortened",count=left,reason="before")
         try:__import__("engine").keep_beginning(model,data)
         except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:diagnostic("beginning_not_kept",type=type(exc).__name__)
         # Thinking needs its own time. Even a slow card writes about 25 tokens in a second.
-        ask=lambda:local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))["choices"][0]
+        def ask():
+            nonlocal data
+            for attempt in range(3):
+                try:
+                    reply=local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))
+                    __import__("engine").weighed(model,data,(reply.get("usage") or {}).get("prompt_tokens"));return reply["choices"][0]
+                except __import__("urllib.error").error.HTTPError as exc:
+                    # Longer than the context. The same request goes again with less background; its form and what the engine has read stay.
+                    counted=__import__("engine").context_full(exc.read(8192).decode("utf-8",errors="replace")) if exc.code in (400,413,500) else None
+                    if counted is None or attempt==2:raise
+                    data,left=__import__("engine").fit(model,data,counted);diagnostic("request_shortened",count=left,reason="refused")
+                    if left<=0:raise
         try:
             try:return local_answer(ask(),native,req)
             except __import__("urllib.error").error.HTTPError as exc:
-                if exc.code not in (400,500) or not data["chat_template_kwargs"].pop("reasoning_effort",None):raise
+                if exc.code not in (400,500) or __import__("engine").context_full(exc.read(8192).decode("utf-8",errors="replace")) is not None or not data["chat_template_kwargs"].pop("reasoning_effort",None):raise
                 diagnostic("thinking_name_refused",status=exc.code);return local_answer(ask(),native,req) # This model does not know the name of the level.
         except __import__("urllib.error").error.HTTPError as exc:
             if native and exc.code in (400,422,500):raise NativeToolProtocolError("Native tool format unavailable") from exc
@@ -7708,6 +7751,26 @@ def website_named(goal,title):
     return "" if len(first)<2 or first in spoken("website_named_not") or first.split(".")[0] in known else name
 
 HEARD_NOTE="The person speaks more than one language. These words of the request sound like the name of something that can be pressed in this window. When that fits the request, it is what they mean: use control_action with this exact name."
+OPEN_NOTE="Where is_a_message stands, this window is a message on the screen: 'this message' or 'this window' means it. To close it without agreeing, press its button for no or cancel with control_action, or use window_close on it. From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned."
+SITE_NAME_NOTE="These words begin with the name of the website that the person means, as they said it. Spoken names are often written wrongly or in other letters, so take the well-known site that sounds like it, such as Yahoo for yaho. If the open page is not that site, open the site first and do not carry out the request on the page that is open now. If it is that site, use it as it is. If the person changes their mind within the message, the last site they name counts."
+def near_goal(goal):
+    """What a model on this computer reads about the situation. Notes that never change stand in its steady rules, and what stands elsewhere already is not told twice."""
+    if not isinstance(goal,dict):return goal
+    goal=dict(goal)
+    for key,note in (("everything_open_now",OPEN_NOTE),("names_a_website",SITE_NAME_NOTE)):
+        if isinstance(goal.get(key),dict) and goal[key].get("note")==note:goal[key]={k:v for k,v in goal[key].items() if k!="note"}
+    if isinstance(goal.get("operational_state"),list):
+        shown={w.get("handle") for w in (goal.get("everything_open_now") or {}).get("windows") or []};rows=[r for r in goal["operational_state"] if isinstance(r,dict)]
+        told=lambda r:r.get("data") if isinstance(r.get("data"),dict) else {}
+        # A step whose result is told as well needs no second line that says it began.
+        ended={(r.get("turn"),told(r).get("step")) for r in rows if r.get("kind")=="task_state" and told(r).get("status")=="observed"}
+        goal["operational_state"]=[r for r in goal["operational_state"] if not isinstance(r,dict) or not (r.get("kind")=="observed_window_entity" and told(r).get("hwnd") in shown or
+            r.get("kind")=="task_state" and told(r).get("status")=="dispatch_pending" and (r.get("turn"),told(r).get("step")) in ended)]
+    return goal
+def goal_to_judge(goal):
+    """What the separate look at the result needs: the request and what its words refer to, not the whole situation."""
+    return {k:v for k,v in near_goal(goal).items() if k in ("original","active_conversation","conversation_so_far","interpretation_hint","names_a_website","person_memory","mentioned_people","taught_by_person","this_chat_is_about_one_thing")} if isinstance(goal,dict) and goal.get("original") else goal
+
 def goal_context(req):
     """Separate dialogue, operational evidence and saved information for planning."""
     hint=intent_hint(req)
@@ -7761,7 +7824,7 @@ def goal_context(req):
     else:glide_to_named_control(req,None)
     opened=everything_open(req)
     for w in opened:with_window_target(req,dict(window_handle=w["handle"])) # The tools accept these windows without another list.
-    if opened:packet["everything_open_now"]=dict(windows=opened,note="Where is_a_message stands, this window is a message on the screen: 'this message' or 'this window' means it. To close it without agreeing, press its button for no or cancel with control_action, or use window_close on it. From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
+    if opened:packet["everything_open_now"]=dict(windows=opened,note=OPEN_NOTE)
     try:
         behind=running_without_window({w["program"].casefold() for w in opened})
         if behind:packet["running_without_a_window"]=behind
@@ -7782,7 +7845,7 @@ def goal_context(req):
         # so that it comes back to the front when the task looks at it.
         if not current:req["_in_use_window"]=seen["window_handle"]
     named=website_named(req["goal"],(current or {}).get("title",""))
-    if named:packet["names_a_website"]=dict(name=named,note="These words begin with the name of the website that the person means, as they said it. Spoken names are often written wrongly or in other letters, so take the well-known site that sounds like it, such as Yahoo for yaho. If the open page is not that site, open the site first and do not carry out the request on the page that is open now. If it is that site, use it as it is. If the person changes their mind within the message, the last site they name counts.")
+    if named:packet["names_a_website"]=dict(name=named,note=SITE_NAME_NOTE)
     if not req.get("useNotes"):
         packet["memory"]=("Switched off by the person. Nothing said here is kept after this conversation. If they ask to remember something, say that "
                           "memory is off, that you know it only during this conversation, and that memory can be switched on in the settings. Never claim that it was saved.")
@@ -17662,6 +17725,33 @@ def address_elements(binding):
             child=walker.GetFirstChildElement(element)
             while child and len(pending)<400:pending.append((child,depth+1));child=walker.GetNextSiblingElement(child)
 
+def only_to_open(goal):
+    """What the request wants opened, when it asks for nothing else. Empty otherwise."""
+    import re
+    said=" ".join(str(goal or "").split()).strip(" .!?");polite="(?:"+spoken("greeting")+r")"
+    said=re.sub("^(?:"+polite+"[ ,]+)+|(?:[ ,]+"+polite+")+$","",said,flags=re.I)
+    found=re.fullmatch(spoken("opens_only"),said,re.I)
+    if not found or more_than_one_step(dict(goal=goal)):return ""
+    return next((v for v in found.groupdict().values() if v),"").strip(" \"'")
+
+def opened_is_named(goal,title,address=""):
+    """Whether what is open is by its own name exactly what the request wanted opened. Every word has to be found again, so a request for more, or for another page, is never taken for done."""
+    import re
+    from urllib.parse import urlsplit
+    words=re.findall(r"[^\W_]+",only_to_open(goal).casefold());there=re.findall(r"[^\W_]+",str(title).casefold())
+    if not 1<=len(words)<=6 or max(map(len,words))<2:return False
+    host=""
+    if address:
+        parts=urlsplit(address);host=(parts.hostname or "").casefold().removeprefix("www.")
+        own="".join(words) in host.replace("-","").replace(".","") # The address itself carries the name.
+        # Another site can write about what was asked for. Only the front page of a site is named after the site itself.
+        if parts.query or not own and not re.fullmatch(r"/?(?:[a-z]{2}(?:[-_][a-z]{2})?/?)?(?:(?:index|home|default)(?:\.\w+)?/?)?",parts.path,re.I):return False
+    sounds={sound_of(t) for t in there}-{""}
+    def found(word):
+        forms={word}|({word[1:]} if len(word)>3 and word[0] in spoken("named_open_window") else set())
+        return any(f in there or len(f)>3 and f in host or len(sound_of(f))>2 and sound_of(f) in sounds for f in forms)
+    return all(map(found,words))
+
 def page_address_evidence(binding,url,exact=False):
     """Read the address field of the bound window. It can show the site when the title is in another language.
     With exact, the page itself must be shown: another page of the same site was already there."""
@@ -23451,7 +23541,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
 def mcp_request(req,method,params,emit,read,exit_selector=None):
     recovery_reason=None
     recovery_effects=None
-    if method=="call":req["_native_effect_started"]=False
+    if method=="call":req["_native_effect_started"]=False;req["_tool_called"]=False
     if method=="call" and params.get("name") in ("yak.window_close","yak.window_focus"):
         params=dict(params,arguments=canonical_observed_window(params.get("arguments") or {},req,validate_title=True))
     if method=="call":
@@ -23866,6 +23956,8 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             if _operation_authorization_id.get() in pre_dispatch_grants:
                 _operation_authorization_id.set(None)
             raise
+    # From here on the tool itself runs. Only the last comparison of a program action still comes before it.
+    if call or name in builtin_tools() or name.startswith(("yak.skill_","yak.ssh_","yak.schedule_","yak.policy_")):req["_tool_called"]=True
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
     elif name=="yak.skill_learn":
@@ -23916,6 +24008,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         if name=="yak.window_save_as" and browser_preview is not None:
             req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
+        req["_tool_called"]=True
         diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
         invocation={"started":False,"returned":False,"started_at":time.monotonic()}
         control_ref=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
