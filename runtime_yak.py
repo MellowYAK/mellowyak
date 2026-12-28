@@ -13064,6 +13064,7 @@ def war_room_tool(req,name,args):
         row=record[3] if record else {}
         then=" > ".join(str(x) for x in (args.get("then") or [])[:6])
         typed=" ".join(str(args.get("value") or args.get("text") or "").split())[:40]
+        req["_confirm_next"]=" ".join(x for x in (str(args.get("operation") or ""),str(row.get("role") or ""),'"'+" ".join(str(row.get("label") or "").split())[:50]+'"',("then "+then) if then else "",('"'+typed+'"') if typed else "") if x)
         war_room(req,row=dict(how="id",id=str(args["ref"])[:4],op=str(args.get("operation") or ""),kind=str(row.get("role") or ""),name=" ".join(str(row.get("label") or "").split())[:50]+(" > "+then if then else "")+(" \u2190 "+typed if typed else ""),box=row.get("bounds_screen")))
     elif name=="yak.set_fields":
         war_room(req,row=dict(how="id",op="set",kind="",name=", ".join(str(v)[:20] for v in (args.get("values") or [])[:6]) if isinstance(args.get("values"),list) else "",box=None))
@@ -25917,6 +25918,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             # create a new outstanding mutation to verify.
             req["_verify_next"]=bool(not (is_observation(name) or scoped_desktop_observation) and (receipt.get("requires_inspection") or receipt.get("pending") or receipt.get("dispatched") or receipt.get("verified") is False or receipt.get("focused") is False or receipt.get("port_free") is False))
             if not partial and (receipt.get("folder_change") or receipt.get("control_change")):req["_verify_next"]=False # The disk, or Windows itself, already showed the result.
+            req["_confirm_ok"]=bool(receipt.get("verified") is True and not partial and not receipt.get("requires_inspection"))
     rejection=mcp_result_rejection(result) if call is not None else None
     if rejection is not None:
         # External structured rejection preserves unknown dispatch state and
@@ -25933,6 +25935,11 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
                 log_effect(token,"MCP","server error" if result.get("isError") else "verified" if (name in ("yak.skill_run","yak.browser_fill") or name in DOC_WRITES or req.get("_native_receipt",{}).get("verified") is True) else "server replied")
                 emit("receipt","MCP")
     trace("tool_result",{"name":name,"result":result})
+    # An action that Windows showed working is kept for this request: the model is told it before every decision, and does not open or check it again.
+    shown=req.pop("_confirm_next",None)
+    if req.pop("_confirm_ok",False) and shown and not result.get("isError"):
+        sure=req.setdefault("_confirmed_steps",[])
+        if shown not in sure:sure.append(shown)
     if result.get("isError"):
         raise RuntimeError("Tool error")
     remember_tool_shape(req,name,args)

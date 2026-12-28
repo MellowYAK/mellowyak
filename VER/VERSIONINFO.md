@@ -6172,3 +6172,12 @@ Date: 2026-12-28. Source before: alpha.674 (625dfc9). Files: runtime_yak.py.
 - Owner: one conversation with the expert for the whole session, not one per request. The expert window now stays after a request ("kept") for up to 30 minutes; the next request goes on in it, and the expert is told "A new request of the person begins now; the earlier one is over" with the new request in full, so it knows the context (for example, now we go to another site). Every round sends the page with a picture of the screen, so the expert sees whether the step worked and says what now.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.676 Done and seen working steps are not checked again
+
+Date: 2026-12-28. Source before: alpha.675 (fa19a2b). Files: runtime_yak.py, worker.py.
+
+- Owner: also without Google, a step that Yak did and that worked must count as done; Yak must not get stuck checking it again (the 674 run opened the year, the maker and the model again and again although all were chosen; only search was left).
+- Every control action whose result Windows confirmed (verified, not partial, no inspection needed) is kept for the request as "done_and_seen_working" with its operation, kind, name and typed value; before every decision the model gets this list with the instruction that these are finished, not to open, check, read or do them again, and to do only what is missing, usually the last button that applies or searches.
+
+STATUS: built. The result in the real Yak follows.

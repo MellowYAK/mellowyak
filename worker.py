@@ -7238,6 +7238,11 @@ def run_tools(req,choice):
                     task_status="in_progress")
         remembered(packet)
         if checked:packet["check_of_your_last_click"]=checked
+        if req.get("_confirmed_steps"):
+            # What was done and seen working stays done: no second look, no second press.
+            packet["done_and_seen_working"]=list(req["_confirmed_steps"])[-20:]
+            packet["done_instruction"]=("Each of these was done in this request and Windows showed its effect. They are finished: do not open, check, read or do any of them again. "
+                "Compare them with the goal and do only what is still missing, usually the last button that applies or searches; then look once at the result and finish.")
         if req.get("_steps_done"):
             packet["steps_already_done"]=list(req["_steps_done"])
             packet["steps_instruction"]=("These steps are ordered oldest first. Parts marked unconfirmed are not proven: inspect them before deciding what remains. Compare with the goal, "
