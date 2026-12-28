@@ -1266,7 +1266,7 @@ def note_click_message(req,args):
             if not element:return
             if element.CurrentControlType in (50000,50005):
                 message=message_around(element,frame["binding"][0])
-                if message:req["_pressed_in_message"]=(" ".join(str(element.CurrentName or args.get("aim") or "").split())[:60],message,frame["binding"])
+                if message or message_box(frame["binding"][0]):req["_pressed_in_message"]=(" ".join(str(element.CurrentName or args.get("aim") or "").split())[:60],message,frame["binding"])
                 return
             element=walker.GetParentElement(element)
     except InterruptedError:raise
@@ -1278,6 +1278,21 @@ def only_closes_message(goal):
     if plan_state.get("asked") and not plan_state.get("own"):return False
     steps=(plan_state.get("steps") if plan_state.get("own") else None) or [str(goal or "")]
     return all(re.search(spoken("closes_message"),s,re.I) for s in steps) and not re.search(spoken("more_than_message"),str(goal or ""),re.I)
+
+def message_window_gone(binding,seconds=1.0):
+    """A message that was a window of its own is closed, and its program did not put another one in its place."""
+    import win32gui,win32process
+    end=time.monotonic()+seconds
+    while win32gui.IsWindow(binding[0]) and win32gui.IsWindowVisible(binding[0]):
+        check_cancellation()
+        if time.monotonic()>=end:return False
+        time.sleep(.05)
+    time.sleep(.25);left=[]
+    def one(h,_):
+        if win32gui.IsWindowVisible(h) and win32process.GetWindowThreadProcessId(h)[1]==binding[1][0] and win32gui.GetClassName(h)=="#32770":left.append(h)
+        return True
+    win32gui.EnumWindows(one,None)
+    return not left
 
 def message_gone(message,seconds=1.0):
     """Windows no longer knows the message, or it takes no room any more."""
@@ -15595,7 +15610,7 @@ def ui_action(key,a,req):
         req.pop("_pressed_in_message",None)
         if row["role"]=="Button" and a.get("operation")=="invoke" and not a.get("refs"):
             message=message_around(valid[ref][0].element_info.element,binding[0])
-            if message:req["_pressed_in_message"]=(str(row["label"])[:60],message,binding)
+            if message or message_box(binding[0]):req["_pressed_in_message"]=(str(row["label"])[:60],message,binding) # None: the window itself is the message.
         return dict(window=target[:3],role=row["role"],label=row["label"])
     item,control_binding=valid[ref]
     host.check_identity(control_binding,allow_hidden=allow_hidden)

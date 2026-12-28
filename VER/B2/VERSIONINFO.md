@@ -4169,3 +4169,11 @@ Date: 2026-12-28. Source before: alpha.573 (78dbeca). Files: runtime_yak.py.
 - A message of any program that stands on the screen is told to the model as a message, with its words and buttons, also when it is not the window in front.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.575 Done at once after a message window
+
+Date: 2026-12-28. Source before: alpha.574 (5d33254). Files: runtime_yak.py, worker.py.
+
+- After the button of a message was pressed, Yak finishes at once also when the message was a window of its own.
+
+STATUS: built. The result in the real Yak follows.

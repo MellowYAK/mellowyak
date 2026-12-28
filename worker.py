@@ -3633,6 +3633,9 @@ def message_closed(req,observations,failed):
     label,message,binding=pressed
     act=next((o for o in observations if str(o["id"])==str(last)),None)
     if not act or act["tool"] not in ("yak.control_action","yak.surface_input") or act["failed"]:return None
+    if message is None:
+        gone=rt.message_window_gone(binding);rt.diagnostic("message_closed",confirmed=gone,window=True)
+        return rt.tr("message.closed",label) if gone else None
     try:
         from pywinauto.uia_defines import IUIA
         check_identity(binding);gone=rt.message_gone(message);automation=IUIA().iuia
