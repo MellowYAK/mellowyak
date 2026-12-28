@@ -4978,3 +4978,15 @@ Date: 2026-12-28. Source before: alpha.554 (330487c). Files: runtime_yak.py, wor
 - When Yak did the first steps of a request himself, the model on this computer is told which steps are done and what is left, and in which language to answer. On 554 it pressed the same tab two more times first.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.555, 2026-12-28
+
+- PARTLY on 555, "in the Clock window, go to Timer and tell me what is written there": 29.4 seconds, now in English, but the answer only names the page and not what is written. The first press of Yak was stopped before it was sent, because the window had just come to the front; the model was right to press again. So the note about 554, that the model pressed twice for nothing, does not hold as written: the first press may not have arrived there either. Repaired in 556.
+
+### Alpha.556 A press that was not sent is done again
+
+Date: 2026-12-28. Source before: alpha.555 (7ae975f). Files: runtime_yak.py.
+
+- When a window was still moving at the moment of a press, Yak stopped before sending anything, but then told himself "sent, result unknown" and left the rest to the model. Now he looks once more and presses. A press that may have been sent is still never repeated.
+
+STATUS: built. The result in the real Yak follows.

@@ -1997,6 +1997,11 @@ def instant_command(source,emit,read):
         return True
     except Exception as exc:
         check_cancellation()
+        if isinstance(exc,NativeExecutionError) and (exc.category,exc.stage)==("frame_changed","input_prepare") and not req.get("_physical_input_started") and kind in ("named","place","entry"):
+            # The window was still moving when the press was prepared, so nothing was sent. A new look finds the same thing again.
+            diagnostic("instant_command_again",kind=kind,again=bool(source.get("_instant_again")))
+            if source.get("_instant_again"):return False
+            time.sleep(.25);return instant_command(dict(source,_instant_plan=plan,_instant_again=True),emit,read)
         sent=sent or bool(req.get("_physical_input_started"))
         diagnostic("instant_command_failed",kind=kind,type=type(exc).__name__,category=getattr(exc,"category",None),sent=sent,duration_ms=round((time.monotonic()-began)*1000))
         if not sent:return False
