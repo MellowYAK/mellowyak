@@ -3342,3 +3342,16 @@ Date: 2026-12-28. Source before: alpha.500 (343a94d). Files: `runtime_yak.py`, `
 - Limit: the waiting worker exists after the first request of a run. The model still reads the text of each request itself; preparing that reading too is the next step.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.502 Scrolling before the eyes of the person, and everything that is open
+
+Date: 2026-12-28. Source before: alpha.501 (8415e5e). Files: `runtime_yak.py`, `worker.py`, `words.json`, `languages.txt`.
+
+- In the test of 500 Yak was asked to enter, scroll, read and tell. It read the text without scrolling and called this done. `glide_start` now scrolls any window evenly by the accessibility interface of Windows, so no browser or program has to be known, and no mouse is used. It goes on after the answer. "Faster", "slower" and "stop" in English, Hebrew and Russian change it at once without a model. Escape, a click in the window, or work in another program ends it.
+- `window_text` scrolls along while it reads when the person's words ask to scroll, also when the model forgets it.
+- `everything_open`: the names of all windows on the taskbar, also minimized ones, go with every request.
+- A review that the person writes with a verdict goes to the model with a later request, together with the task that it is about. The model turns it into one general rule; the review itself is archived.
+- The login page of a site was reached, and the end was "I could not make sure", because another window came to the front during the final look. The window of the task is now brought back once and looked at again.
+- "Learn from your mistakes", or from the feedback, can be said to Yak itself in English, Hebrew or Russian. `reviews_to_learn` gives the model the judged tasks that were not worked through yet; it answers with general rules, and each review is marked as handled, so it is not exported or worked on again.
+
+STATUS: built. The result in the real Yak follows.

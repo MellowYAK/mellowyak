@@ -141,6 +141,10 @@ provider.local_only|This control requires a local engine.|Эта функция 
 mode.silent|Silent · no pointer input|Тихий режим · без мыши
 window.presented|The application window is visible and in the foreground.|Окно приложения видно и находится на переднем плане.
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
+he.instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.|אני גולל. אפשר להגיד: יותר מהר, יותר לאט, או תעצור.
+he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
+he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
+he.instant.glide_stopped|עצרתי כאן.|עצרתי כאן.
 he.instant.done|בוצע: {0}|בוצע: {0}
 he.instant.opened|{0} פתוח ונמצא מקדימה.|{0} פתוח ונמצא מקדימה.
 he.instant.opened_message|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?
@@ -157,6 +161,10 @@ he.agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד ח�
 he.agent.closure_confirmed|החלון נסגר.|החלון נסגר.
 he.agent.no_progress|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.|עצרתי: לא הצלחתי להתקדם, והמשימה לא הושלמה. אפשר לנסח אחרת או להגיד לי מה רואים על המסך.
 he.agent.observed_assessment|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}|זה מה שרואים עכשיו, ייתכן שלא במדויק:\n{0}
+instant.glide|I am scrolling. You can say faster, slower or stop.|Листаю. Можно сказать: быстрее, медленнее или стоп.
+instant.glide_faster|Scrolling faster.|Листаю быстрее.
+instant.glide_slower|Scrolling slower.|Листаю медленнее.
+instant.glide_stopped|I stopped here.|Остановился здесь.
 instant.done|Done: {0}|Готово: {0}
 instant.chosen|Chosen: {0}|Выбрано: {0}
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
@@ -305,6 +313,8 @@ memory.kind.matter|In progress|В процессе
 memory.kind.map|Program map|Карта программы
 memory.kind.lesson|Learned from a failure|Урок из неудачи
 memory.kind.site|Page of a website|Страница сайта
+he.mem.nothing_new|אין כאן משהו חדש ללמוד.|אין כאן משהו חדש ללמוד.
+mem.nothing_new|Nothing new to learn here.|Здесь нечему новому учиться.
 mem.learning|LEARNING|ОБУЧЕНИЕ
 mem.learn.wrong|Did not work, open|Не получилось, открыто
 mem.learn.worked|Worked, not used yet|Получилось, не учтено
@@ -333,6 +343,7 @@ memory.status.failed|Failed|Не сработало
 memory.status.learned|Learned and proven|Выучено и проверено
 memory.status.open|Correction, not proven yet|Исправление, ещё не проверено
 memory.source.user|You said it|Сказали вы
+memory.source.review|From your review|Из вашей оценки
 memory.source.observed|Yak saw it work|Проверено Yak
 memory.source.web|Found on the web and verified|Найдено в сети и проверено
 memory.confidence|Confidence: {0}%|Уверенность: {0}%

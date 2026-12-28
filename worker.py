@@ -2508,11 +2508,23 @@ def arrived_by_one_press(req,row,choice,observations):
     return dict(observed=choice["text"],source="address",confirmed=True)
 
 def native_completion_assessment(req,row,goal,proposed=None,readings=()):
+    """The final look. When another window came to the front meanwhile, the one of the task is brought back once instead of losing a finished task."""
+    req.pop("_lost_front",None);found=current_outcome(req,row,goal,proposed,readings);lost=req.pop("_lost_front",None)
+    if found or not lost or rt.quiet_mode(req):return found
+    try:rt.present_user_window(lost[0],lost)
+    except Exception as exc:
+        rt.check_cancellation();rt.diagnostic("window_presentation_failed",type=type(exc).__name__);return None
+    return current_outcome(req,row,goal,proposed,readings)
+
+def current_outcome(req,row,goal,proposed=None,readings=()):
     """Read-only assessment of the requested outcome from the current scoped state."""
     anywhere=rt.quiet_mode(req) # In quiet mode the window may lie behind the person's own.
     def reject(reason):
         rt.diagnostic("native_completion_failure",reason=reason)
         return None
+    def lost_front():
+        req["_lost_front"]=binding
+        return reject("foreground")
     stage="association"
     evidence=[]
     try:
@@ -2523,7 +2535,7 @@ def native_completion_assessment(req,row,goal,proposed=None,readings=()):
         binding=record["binding"]
         stage="identity"
         check_identity(binding)
-        if not anywhere and win32gui.GetForegroundWindow()!=binding[0]:return reject("foreground")
+        if not anywhere and win32gui.GetForegroundWindow()!=binding[0]:return lost_front()
         # Refresh the actual pixels before reading controls. A caret or animation
         # can change the frame without changing the requested outcome.
         stage="frame"
@@ -2531,7 +2543,7 @@ def native_completion_assessment(req,row,goal,proposed=None,readings=()):
         if current_binding!=binding:return reject("identity")
         if fresh["window_rect"]!=record["window_rect"] or fresh["rect"]!=record["rect"]:
             return reject("geometry")
-        if not anywhere and fresh["foreground_hwnd"]!=binding[0]:return reject("foreground")
+        if not anywhere and fresh["foreground_hwnd"]!=binding[0]:return lost_front()
         stage="association"
         current=req["_surface_observations"].get(fresh["frame"])
         if not current or current["binding"]!=binding:return reject("association")
@@ -2547,7 +2559,7 @@ def native_completion_assessment(req,row,goal,proposed=None,readings=()):
                 evidence.append(dict(ref=ref,role=role,label=label[:140],value=str(value)[:900]))
         stage="identity"
         check_identity(binding)
-        if not anywhere and win32gui.GetForegroundWindow()!=binding[0]:return reject("foreground")
+        if not anywhere and win32gui.GetForegroundWindow()!=binding[0]:return lost_front()
         stage="geometry"
         bounds,visible=rt.window_capture_bounds(binding[0])
         if list(bounds)!=fresh["window_rect"] or fresh["rect"] not in (list(bounds),list(visible)):

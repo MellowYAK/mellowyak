@@ -953,6 +953,7 @@ _early_look=None
 def early_look(handle,pid):
     """The person began to write or speak: read what their window shows now, before the request arrives. Nothing is stored on disk."""
     global _early_look
+    if glide_state():return # Everything moves; it is read when the request comes.
     began=time.monotonic()
     try:
         import win32gui,win32process
@@ -998,6 +999,27 @@ def early_labels(handle):
             diagnostic("early_look_used",age_ms=round((time.monotonic()-look[0])*1000));_largest_ready=(time.monotonic(),handle,look[3],look[5])
             return look[4]
     return visible_labels(handle)
+
+def everything_open(req):
+    """All windows with a place on the taskbar, also those that are minimized, from the front one backwards. Only names, read in a few milliseconds."""
+    import win32gui,win32process,psutil
+    out=[];names={}
+    def one(h,_):
+        try:
+            title=win32gui.GetWindowText(h).strip()
+            if not title or not window_visible_on_desktop(h):return True
+            style=win32gui.GetWindowLong(h,-20)
+            if style&0x80 or win32gui.GetWindow(h,4) and not style&0x40000:return True
+            pid=win32process.GetWindowThreadProcessId(h)[1]
+            if pid==req.get("host"):return True
+            if pid not in names:names[pid]=psutil.Process(pid).name()
+            if names[pid].casefold() in ("textinputhost.exe","shellexperiencehost.exe") or title=="Program Manager" or private_text(title):return True
+            out.append(dict(program=names[pid],title=title[:90],**({"minimized":True} if win32gui.IsIconic(h) else {})))
+        except Exception:pass
+        return len(out)<20
+    try:win32gui.EnumWindows(one,None)
+    except Exception:pass # The list was full.
+    return out
 
 def largest_on_page(handle,seconds=1.2):
     """What takes the most room in the visible part of an open website: how a person sees at once what the main thing on it is."""
@@ -1050,6 +1072,7 @@ def looking_at(req):
 INSTANT_WORDS={
  "en":dict(polite=spoken("instant_words.en.polite"),
   scroll=spoken("instant_words.en.scroll"),
+  glide=spoken("instant_words.en.glide"),glide_faster=spoken("instant_words.en.glide_faster"),glide_slower=spoken("instant_words.en.glide_slower"),glide_stop=spoken("instant_words.en.glide_stop"),
   up=spoken("instant_words.en.up"),little=spoken("instant_words.en.little"),half=spoken("instant_words.en.half"),page=spoken("instant_words.en.page"),
   again=spoken("instant_words.en.again"),
   press=spoken("instant_words.en.press"),type=spoken("instant_words.en.type"),
@@ -1062,6 +1085,7 @@ INSTANT_WORDS={
   keys=spoken("instant_words.en.keys"),apps=spoken("instant_words.en.apps"),unclear=spoken("instant_words.en.unclear")),
  "he":dict(polite=spoken("instant_words.he.polite"),
   scroll=spoken("instant_words.he.scroll"),
+  glide=spoken("instant_words.he.glide"),glide_faster=spoken("instant_words.he.glide_faster"),glide_slower=spoken("instant_words.he.glide_slower"),glide_stop=spoken("instant_words.he.glide_stop"),
   up=spoken("instant_words.he.up"),little=spoken("instant_words.he.little"),half=spoken("instant_words.he.half"),page=spoken("instant_words.he.page"),
   again=spoken("instant_words.he.again"),
   press=spoken("instant_words.he.press"),type=spoken("instant_words.he.type"),
@@ -1075,6 +1099,7 @@ INSTANT_WORDS={
   apps=spoken("instant_words.he.apps"),unclear=spoken("instant_words.he.unclear")),
  "ru":dict(polite=spoken("instant_words.ru.polite"),
   scroll=spoken("instant_words.ru.scroll"),
+  glide=spoken("instant_words.ru.glide"),glide_faster=spoken("instant_words.ru.glide_faster"),glide_slower=spoken("instant_words.ru.glide_slower"),glide_stop=spoken("instant_words.ru.glide_stop"),
   up=spoken("instant_words.ru.up"),little=spoken("instant_words.ru.little"),half=spoken("instant_words.ru.half"),page=spoken("instant_words.ru.page"),
   again=spoken("instant_words.ru.again"),
   press=spoken("instant_words.ru.press"),type=spoken("instant_words.ru.type"),
@@ -1247,6 +1272,12 @@ def instant_parse(goal):
             much=found["much"] or "";times=int(found["n"] or 0);pages=int(found["pages"] or 0)
             ticks=times*4 if times else pages*8 if pages else 2 if much in words["little"] else 4 if much in words["half"] else 8 if much in words["page"] else 5
             return dict(kind="scroll",ticks=ticks*(1 if found["dir"] in words["up"] else -1)) if ticks else None
+        found=re.fullmatch(words["glide"],low)
+        if found:
+            parts=found.groupdict();return dict(kind="glide",direction=-1 if parts.get("up") else 1,speed=1 if parts.get("slow") else 4 if parts.get("fast") else 2)
+        if glide_state():
+            for name in ("glide_faster","glide_slower","glide_stop"):
+                if low in words[name]:return dict(kind=name)
         found=re.fullmatch(words["press"],low)
         if found:
             keys=found["keys"]
@@ -1332,6 +1363,14 @@ def instant_command(source,emit,read):
     if plan["kind"]=="again":
         if not last or time.monotonic()-last[0]>60:return False
         plan=dict(last[1])
+    if plan["kind"] in ("glide_faster","glide_slower","glide_stop"):
+        state=glide_state()
+        if not state:return False
+        if plan["kind"]=="glide_stop":glide_stop();emit("answer",tr("instant.glide_stopped"))
+        else:
+            state["speed"]=max(0,min(len(GLIDE_SPEEDS)-1,state["speed"]+(1 if plan["kind"]=="glide_faster" else -1)))
+            emit("answer",tr("instant."+plan["kind"]))
+        diagnostic("instant_command",kind=plan["kind"],verified=True,speed=state["speed"]);return True
     import win32gui,win32process,win32api,ctypes,re
     import __main__ as host
     if plan.get("windows"):
@@ -1570,6 +1609,12 @@ def instant_command(source,emit,read):
             done=result.get("minimized" if kind=="minimize" else "maximized") is True
             diagnostic("instant_command",kind=kind,verified=done,program=exe,**times)
             emit("answer",tr("instant.done" if done else "instant.unchanged",source["goal"]));return True
+        if kind=="glide":
+            if req.get("readOnly") is True:return False
+            if not quiet_mode(req) and win32gui.GetForegroundWindow()!=handle:present_user_window(handle,binding)
+            if not glide_start(handle,plan["direction"],plan["speed"],source.get("host")):return False # Nothing moved. The model may know another way.
+            diagnostic("instant_command",kind=kind,verified=True,program=exe,**times)
+            emit("answer",tr("instant.glide"));return True
         if kind=="scroll" and quiet_mode(req):
             host.check_identity(binding);persons=win32gui.GetForegroundWindow();sent=True
             moved=scroll_quietly(handle,plan["ticks"]);mark("response")
@@ -2124,6 +2169,12 @@ def keep_task_result(req,kind,reason,started):
 FEEDBACK_KINDS=dict(slow="it worked, but it was too slow",partly="only a part of it was done",extra="Yak went on and did more than was asked",
     said_failed="it had worked, but Yak said that it failed",nothing="nothing happened",wrong="Yak did something else",missed="Yak pressed in the wrong place or not well")
 
+def goal_of(c,turn):
+    """What the person asked for in one task."""
+    row=c.execute("SELECT payload FROM agent_events WHERE turn=? AND kind='user' ORDER BY id LIMIT 1",(turn,)).fetchone()
+    try:return " ".join(str(json.loads(row[0]).get("text") or "").split()) if row else ""
+    except (ValueError,AttributeError):return ""
+
 def keep_feedback(req):
     """What the person adds to a verdict: what exactly, about how much of the chat, in own words and with pictures. It stays on this computer."""
     turn,worked,kinds,scope=req.get("turn"),req.get("worked"),req.get("kinds"),req.get("scope")
@@ -2143,7 +2194,7 @@ def keep_feedback(req):
         turns=[r[0] for r in c.execute("SELECT turn FROM task_results WHERE conversation=?",(row[0],))] if scope=="chat" and row[0] else [turn]
     if note:
         try:
-            with db() as c:teach(c,note,note,"note","" if is_browser(row[1]) else row[1])
+            with db() as c:teach(c,note,goal_of(c,turn) or note,"note","" if is_browser(row[1]) else row[1],"review")
         except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
     # A result that was reached counts for the way, whatever Yak said. A part, or only the last action, says nothing about the whole way.
     verdict=True if "said_failed" in kinds else None if "partly" in kinds or scope=="last" else worked
@@ -3458,7 +3509,7 @@ def memory_rules(req):
             ' Requests are often dictated or typed with mistakes. Compare the words with the labels that are visible now and take the closest one by sound or spelling, in any language, before treating them as text to type or search for. When a button or message that you pressed is gone afterwards, the press worked: report it and do nothing more.'
             ' The confidence of a method comes from earlier results and from what the person said about them. high: follow its steps directly and check the result. medium: also check after each change. low: look first and prefer another way that is visible.'
             ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
-            ' taught_by_person holds what the person explained to you after a mistake or by themselves. Follow it like their own words, by meaning, also on a similar page or program that is not named. not_proven_yet marks a correction after a mistake: do it that way now.'
+            ' taught_by_person holds what the person explained to you after a mistake or by themselves. Follow it like their own words, by meaning, also on a similar page or program that is not named. not_proven_yet marks a correction after a mistake: do it that way now. An entry with review_of_the_task holds the exact words of their review of that earlier task: understand what they really wanted, and give in learned one general rule for it, with replaces its id and quote copied from the review, beside whatever the current request needs.'
             ' "learned":[{"rule":"one general sentence in the language of the person: when asked for what, do or take what","quote":"exact words copied from the current request","where":"everywhere, website or program","replaces":ID or null}] in the final result, whenever the current message explains how something is to be understood or done, or corrects what you did. Think like someone who is being taught: keep the idea and not the single case. website or program only when they say that it is so here; otherwise everywhere. When a correction also shows what they wanted, do that now.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
@@ -3509,29 +3560,61 @@ def place_now(req,handle=None):
         req["_place_now"]=(program,site)
     return req["_place_now"]
 
-def teach(c,rule,said,where,place):
+def teach(c,rule,said,where,place,source="user"):
     """Keep one rule that the person gave. The same rule again only makes it surer."""
     now=time.time();rule=" ".join(str(rule or "").split())[:240]
     if len(rule.split())<3 or private_text(rule) or private_text(said):return False
     same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='taught' AND program=?",(place,)) if b.casefold()==rule.casefold()),None)
     if same:c.execute("UPDATE memory SET status='active',updated=? WHERE id=?",(now,same))
-    else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('taught',?,?,?,'user',0,?,?)",(place,str(said)[:80],rule,now,now))
+    else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('taught',?,?,?,?,0,?,?)",(place,str(said)[:80],rule,source,now,now))
     c.execute("DELETE FROM memory WHERE kind='taught' AND id NOT IN (SELECT id FROM memory WHERE kind='taught' ORDER BY updated DESC LIMIT 200)")
     diagnostic("rule_taught",where=where,repeated=bool(same));return True
+
+def reviews_to_learn(req):
+    """When the person says "learn from your mistakes": the tasks that they judged and that nobody has worked through yet, short, the failed ones first."""
+    import re
+    if not memory_enabled(req) or not any(re.search(p,str(req.get("goal") or ""),re.I) for p in spoken("learn_from_reviews")):return None
+    with db() as c:rated=c.execute("SELECT turn,rating,program FROM task_results WHERE rating IS NOT NULL ORDER BY rating,stamp DESC LIMIT 60").fetchall()
+    out=[];req["_reviews_open"]={}
+    for turn,rating,program in rated:
+        file=training_folder(bool(rating))/(turn+".json")
+        if not file.exists():
+            try:keep_for_training(turn,bool(rating))
+            except Exception as exc:diagnostic("training_record_failed",type=type(exc).__name__)
+        try:record=json.loads(file.read_text(encoding="utf-8"))
+        except (OSError,ValueError):continue
+        if record.get("handled"):continue
+        mine=[e for e in record.get("events",[]) if e.get("turn")==turn];said=lambda kind:next((str((e.get("payload") or {}).get("text") or "") for e in reversed(mine) if e.get("kind")==kind),"")
+        with db() as c:notes=[n for n, in c.execute("SELECT note FROM task_feedback WHERE turn=? AND note!='' ORDER BY stamp",(turn,))]
+        row=dict(review=turn[:8],asked=said("user")[:300],it_worked=bool(rating),your_answer=said("terminal")[:300],**({"their_words":[n[:400] for n in notes[-3:]]} if notes else {}),**({"program":program} if program else {}))
+        if private_text(json.dumps(row,ensure_ascii=False)):continue
+        out.append(row);req["_reviews_open"][turn[:8]]=(str(file),program or "")
+        if len(out)>=8:break
+    return dict(reviews=out,note="The person asks you to learn from these now; this is the whole task and nothing has to be done on the screen. Think about each one: what did they really want, what went wrong or right, and what holds for every similar request. Give in learned one item for each review that teaches something, with review set to its code and quote copied from the current request. Put reviews that teach nothing new into learned too, with rule null. Then finish with status complete, basis conversation and evidence [], and tell them shortly what you learned. An empty list means that everything was worked through already.")
+
+def review_done(req,item,rule):
+    """A review that Yak worked through itself is marked like one that was handled by its makers."""
+    found=(req.get("_reviews_open") or {}).pop(str(item.get("review") or ""),None)
+    if not found:return
+    try:
+        file=Path(found[0]);record=json.loads(file.read_text(encoding="utf-8"))
+        record["handled"]=dict(version="Yak",what=str(rule or tr("mem.nothing_new"))[:240],at=time.strftime("%Y-%m-%d %H:%M"));file.write_text(json.dumps(record,ensure_ascii=False),encoding="utf-8")
+        diagnostic("review_worked_through",learned=bool(rule))
+    except (OSError,ValueError) as exc:diagnostic("training_record_failed",type=type(exc).__name__)
 
 def known_rules(req):
     """What the person taught: for everything, and for the program and the website in use."""
     if not memory_enabled(req):return []
     program,site=place_now(req)
-    with db() as c:rows=c.execute("SELECT id,program,body,title,status FROM memory WHERE kind='taught' AND status IN ('active','learned') AND program IN ('',?,?) ORDER BY status,updated DESC LIMIT 60",(program or "-",site or "-")).fetchall()
+    with db() as c:rows=c.execute("SELECT id,program,body,title,status,source FROM memory WHERE kind='taught' AND status IN ('active','learned') AND program IN ('',?,?) ORDER BY status,updated DESC LIMIT 60",(program or "-",site or "-")).fetchall()
     out=[];size=0;goal=recall_keys(req.get("goal",""))
-    for ident,place,rule,said,status in rows:
+    for ident,place,rule,said,status,source in rows:
         # A correction stands before Yak until a task done by it was called right. Then it is part of what Yak knows, and comes up only where it fits.
         alike=len(goal&recall_keys(rule+" "+said))
         if status=="learned" and alike<2:continue
         size+=len(rule)
         if size>1500:break
-        out.append(dict(id=ident,rule=rule,holds_for=place or "everything",**({} if status=="learned" else {"not_proven_yet":True})))
+        out.append(dict(id=ident,rule=rule,holds_for=place or "everything",**({} if status=="learned" else {"not_proven_yet":True}),**({"review_of_the_task":said} if source=="review" else {})))
         if alike>=2:req.setdefault("_rules_tried",[]).append(ident)
     req["_rules_known"]={r["id"] for r in out}
     return sorted(out,key=lambda r:r["id"])
@@ -3545,11 +3628,23 @@ def update_person_memory(req,acted=False):
     known={f["id"] for f in req.get("_person_memory",[])}
     with db() as c:
         ongoing=update_ongoing(req,c,proposal.get("ongoing") or [])
-        for item in (proposal.get("learned") or [])[:3]:
+        for item in (proposal.get("learned") or [])[:8 if req.get("_reviews_open") else 3]:
             # Only what the person said in this very message can teach, never a page or a program.
             quote=spoken_quote(item.get("quote"),req.get("goal","")) if isinstance(item,dict) else None
+            # A review that they wrote about an earlier task is their word as well.
+            old=item.get("replaces") if isinstance(item,dict) else None
+            review=c.execute("SELECT body FROM memory WHERE id=? AND kind='taught' AND source='review'",(old,)).fetchone() if type(old) is int and old in req.get("_rules_known",()) else None
+            if not quote and review:quote=spoken_quote(item.get("quote"),review[0])
             if not quote:continue
             program,site=place_now(req);where=item.get("where")
+            told=(req.get("_reviews_open") or {}).get(str(item.get("review") or ""))
+            if told:
+                # An earlier task belongs to its own program and not to the one in front now.
+                program,site=("" if is_browser(told[1]) else told[1]),""
+                review_done(req,item,item.get("rule"))
+                if not item.get("rule"):continue
+                if where in ("website","program") and not program:where="everywhere"
+                if where=="website":where="program"
             place=site if where=="website" else program if where=="program" else ""
             if where in ("website","program") and not place:continue
             if teach(c,item.get("rule"),quote,where,place) and type(item.get("replaces")) is int and item["replaces"] in req.get("_rules_known",()):
@@ -5823,6 +5918,10 @@ def goal_context(req):
         rules=[]
         diagnostic("memory_read_failed",type=type(exc).__name__)
     if rules:packet["taught_by_person"]=rules
+    try:reviews=reviews_to_learn(req)
+    except Exception as exc:
+        reviews=None;diagnostic("memory_read_failed",type=type(exc).__name__)
+    if reviews:packet["reviews_to_learn_from"]=reviews
     try:
         # Without this list a model thinks of a real crown and answers that it has none.
         wears,ready=yak_state(req)
@@ -5845,6 +5944,8 @@ def goal_context(req):
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
         if not current["minimized"]:glide_to_named_control(req,current["window_handle"])
+    opened=everything_open(req)
+    if opened:packet["everything_open_now"]=dict(windows=opened,note="From the front one backwards. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again.")
     seen=looking_at(req)
     if seen and (not current or seen["window_handle"]!=current["window_handle"]):
         if not current and len(req["goal"].split())<=8:
@@ -6968,7 +7069,7 @@ EXTRA={
  "surface_locate":("system","Use a configured local JPEG vision alias to propose a window-relative control location from a current frame. No input sent.","target* frame* query* alias*"),
  "surface_visual_observe":("system","Observe the selected window for the described target. With primary vision, returns a fresh scoped image and frame for your interpretation and surface_input. Other configured vision routes return a candidate only. Use only a fresh frame and target for input; never perform input from an expired or obscured observation.","target* frame* query*"),
  "surface_visual_target":("system","Reobserve a short-lived visual target reference in the same task. Returns fresh window identity, geometry and coordinates only when the observed target region and hit-test still match; never performs an action.","ref*"),
- "window_text":("system","Read the text of a whole page or document in any window, also the parts outside the screen, without scrolling, without the mouse and without changing what the person sees. Use it first whenever the person wants information from a page, a document or an article: whether something is there, a price, a name, a number, a list, a summary. query gives only the places that contain one of several words, One|Two; without query it reads from offset, and next_offset continues. Scroll only when the person asks to see another part.","target* query offset:i"),
+ "window_text":("system","Read the text of a whole page or document in any window, also the parts outside the screen, without scrolling, without the mouse and without changing what the person sees. Use it first whenever the person wants information from a page, a document or an article: whether something is there, a price, a name, a number, a list, a summary. query gives only the places that contain one of several words, One|Two; without query it reads from offset, and next_offset continues. When the person asks to scroll through it, the window scrolls evenly before their eyes while you read: scroll_along slow, normal or fast; off when they do not want it.","target* query offset:i scroll_along"),
  "target_window_observe":("system","Bind a named window, foreground, linked_popup, or desktop observation ref to an expiring window target. linked_popup requires exactly one visible owned window of the linked target. Observation does not authorize input; use current dispatcher authorization for any action.","target ref"),
  "pending_verification_observe":("system","Read the pending verification and, if its original window identity still matches, create a fresh window observation. Does not authorize input.",""),
  "blocking_visual_target":("system","Reobserve a short-lived visual candidate on an overlapping window. Verifies window identity, geometry, visible target pixels and hit test; never performs an action.","ref*"),
@@ -7957,10 +8058,19 @@ def window_text(a,req):
         except ValueError:text=""
         # What is written in the fields is part of the window, also when it is short.
         text="\n".join([(name+": " if name else "")+value for name,value in fields]+[text]);source="fields" if fields else source
+    along=a.get("scroll_along");direction=scroll_asked(req)
+    if along not in (None,"off") or direction and along is None:
+        going=glide_state()
+        if not (going and going["handle"]==hwnd) and req.get("_glided")!=hwnd and req.get("readOnly") is not True:
+            if not quiet_mode(req) and win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,binding)
+            if glide_start(hwnd,direction or 1,dict(slow=1,fast=4).get(along,2),req.get("host")):req["_glided"]=hwnd
+            else:req["_glide_refused"]=True
     host.check_identity(binding)
     lines=[" ".join(line.replace("\ufffc"," ").split()) for line in text.replace("\r\n","\n").replace("\r","\n").split("\n")];lines=[line for line in lines if line]
     whole="\n".join(lines)
     out=dict(window_target=bind_observation_window(binding,req),window_title=win32gui.GetWindowText(hwnd)[:200],source=source,length=len(whole),lines=len(lines))
+    if req.get("_glided")==hwnd:out["scrolling"]="The window scrolls down before the person's eyes now and goes on after your answer. They can say faster, slower or stop. Mention this shortly."
+    elif req.pop("_glide_refused",None):out["scrolling"]="This window could not be scrolled this way. Use surface_input scroll, or say that it did not scroll."
     diagnostic("window_text_read",source=source,length=len(whole),duration_ms=int((time.monotonic()-began)*1000))
     words=[w.strip().casefold() for w in str(a.get("query") or "").split("|") if w.strip()]
     if words:
@@ -10593,6 +10703,87 @@ def scroll_long_list(hwnd,ticks):
             diagnostic("long_list_scrolled",before=start.nPos,after=now.nPos,lines=lines);return True
         if time.monotonic()>=until:return False
         time.sleep(.04)
+
+_glide=None
+GLIDE_SPEEDS=(45,90,150,240,380,600,950) # Points of the screen in one second.
+
+def glide_place(hwnd,wait=1.5):
+    """The largest part of a window that can be scrolled up and down, for the thread that asks."""
+    from pywinauto.uia_defines import IUIA
+    automation=IUIA().iuia;until=time.monotonic()+wait
+    while True:
+        best=None
+        found=automation.ElementFromHandle(hwnd).FindAll(4,automation.CreateAndCondition(automation.CreatePropertyCondition(30034,True),automation.CreatePropertyCondition(30022,False)))
+        for i in range(min(found.Length,40)):
+            try:
+                element=found.GetElement(i);box=element.CurrentBoundingRectangle;size=(box.right-box.left)*(box.bottom-box.top)
+                if element.GetCurrentPropertyValue(30058) is True and (best is None or size>best[0]):best=(size,element,box.bottom-box.top)
+            except Exception:continue
+        if best or time.monotonic()>until:return best
+        time.sleep(.1)
+
+def glide_state():
+    """The scrolling that goes on now, or None."""
+    return _glide if _glide and _glide["thread"].is_alive() and not _glide["stop"].is_set() else None
+
+def glide_stop():
+    state=glide_state()
+    if state:state["stop"].set();state["thread"].join(.5)
+    return state
+
+def glide_start(handle,direction=1,speed=2,host_pid=None):
+    """Scroll a window evenly before the eyes of the person until it ends or they stop it. It goes on after the answer. True once the window has really moved."""
+    global _glide
+    glide_stop();state=dict(handle=handle,direction=direction,speed=speed,stop=threading.Event(),moved=threading.Event(),failed=threading.Event(),end=False);_glide=state
+    def run():
+        import comtypes,ctypes,win32gui,win32process
+        comtypes.CoInitialize()
+        try:
+            from pywinauto.uia_element_info import UIAElementInfo
+            from pywinauto.controls.uiawrapper import UIAWrapper
+            best=glide_place(handle)
+            if not best:return
+            pattern=UIAWrapper(UIAElementInfo(best[1])).iface_scroll;began=last=checked=time.monotonic()
+            first=now=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize;pid=win32process.GetWindowThreadProcessId(handle)[1];away=resting=0
+            key=ctypes.windll.user32.GetAsyncKeyState
+            if now<0 or not 0<view<100:return
+            while not state["stop"].wait(.03):
+                moment=time.monotonic();gone=min(.2,moment-last);last=moment
+                if moment-began>1200 or not win32gui.IsWindow(handle) or win32gui.IsIconic(handle):break
+                front=win32gui.GetForegroundWindow();owner=win32process.GetWindowThreadProcessId(front)[1] if front else 0
+                away=away+gone if owner not in (pid,host_pid,0) else 0
+                # Escape, a click in the window, or work in another program ends it, as it does for a person who scrolls.
+                if away>2 or key(27)&0x8000 or front==handle and key(1)&0x8000 and win32gui.GetAncestor(win32gui.WindowFromPoint(win32gui.GetCursorPos()),2)==handle:break
+                now+=state["direction"]*GLIDE_SPEEDS[state["speed"]]*gone/(best[2]*(100-view)/view)*100
+                pattern.SetScrollPercent(-1,max(0.0,min(100.0,now)))
+                if moment-checked>.4:
+                    checked=moment;real=pattern.CurrentVerticalScrollPercent;view=pattern.CurrentVerticalViewSize
+                    if not 0<view<100:break
+                    if abs(real-first)*(best[2]*(100-view)/view)/100>4:state["moved"].set()
+                    # The person may turn the wheel meanwhile, and a page can grow while it is read.
+                    if abs(real-now)*(best[2]*(100-view)/view)/100>60:now=real
+                    if real>=99.8 and state["direction"]>0 or real<=.2 and state["direction"]<0:
+                        resting+=1
+                        if resting>4:state["end"]=True;break
+                    else:resting=0
+        except Exception as exc:diagnostic("glide_failed",type=type(exc).__name__)
+        finally:
+            state["stop"].set()
+            if not state["moved"].is_set():state["failed"].set()
+            comtypes.CoUninitialize()
+    state["thread"]=threading.Thread(target=run,daemon=True);state["thread"].start();until=time.monotonic()+3.5
+    while time.monotonic()<until and not state["moved"].is_set() and not state["failed"].is_set():
+        check_cancellation();time.sleep(.03)
+    diagnostic("glide_started",moved=state["moved"].is_set(),speed=speed)
+    if not state["moved"].is_set():glide_stop()
+    return state["moved"].is_set()
+
+def scroll_asked(req):
+    """Whether the person's own words ask to scroll: 1 down, -1 up, 0 not."""
+    import re
+    said=" "+" ".join(re.findall(r"\w+",str(req.get("goal") or "").casefold()))+" ";words=spoken("instant_scroll_words")
+    if any(" "+w+" " in said for w in words["not"]) or not any(" "+w+" " in said for w in words["verbs"]):return 0
+    return -1 if any(" "+w+" " in said for w in words["up"]) else 1
 
 @serialized_input
 def scroll_quietly(hwnd,ticks):
@@ -20975,6 +21166,8 @@ def drag_between(args,req):
 
 def mcp(req,method,params,emit,read,exit_selector=None):
     name=params.get("name") if isinstance(params,dict) else None
+    # What is pressed or typed needs a window that stands still.
+    if name in ("yak.control_action","yak.surface_input","yak.app_open_url","yak.window_close","yak.desktop_click"):glide_stop()
     if method!="call" or not local_desktop_tool(name):
         return mcp_request(req,method,params,emit,read,exit_selector=exit_selector)
     if isinstance(params.get("arguments"),dict):params=dict(params,arguments=settled_refs(settled_target(params["arguments"],req),req))
