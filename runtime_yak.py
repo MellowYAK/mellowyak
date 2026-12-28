@@ -6612,12 +6612,12 @@ def web_assist(req,value):
 
 GOOGLE_FORM='Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":""}. name: what it is called. address: the official web address, if there is one. steps: short steps in order, with exact names of menus, buttons and keys. value: a calculated or looked up value. code: a command, only when that is the best way. Leave empty what does not apply.'
 
-def google_do_form():
+def google_do_form(goal=""):
     """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
-    import ctypes,locale
+    import ctypes,locale,expert_plan
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
     return ('Answer only with JSON: {"intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. intent: always in English: app is the program or website, thing is the one thing that is opened or changed in one to three words, state is on or off only for a switch. say: one short friendly sentence in the language of the question, in the first person, as a helper who has understood and now begins: what you do and how, without technical words. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
-        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. Leave empty what does not apply.')
+        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. Leave empty what does not apply.'+expert_plan.form(goal))
 
 def person_languages():
     """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
@@ -6658,6 +6658,9 @@ def google_fields(text):
         if not kind:do=[];break # A step that cannot be read makes the whole row unsure.
         do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
+    # More than opening and pressing: the checked plan stands beside the plain steps.
+    import expert_plan;plan=expert_plan.from_fields(found)
+    if plan:out.update(do=[],plan=plan)
     direct=service_address(out["name"],direct);out["address"]=service_address(out["name"],out["address"])
     if direct:out["address"]=direct;out["website"]="yes"
     elif out["address"]:
@@ -7031,7 +7034,7 @@ def expert_same_intent(req,found):
         if bool(do[-1].get("state"))!=bool(aim.get("state")):continue
         if aim.get("state"):do[-1]["state"]=aim["state"]
         diagnostic("expert_same_intent",steps=len(do))
-        return dict(found,source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=dict(found["fields"],do=do,**{k:fields[k] for k in ("address","website") if fields.get(k)}))
+        return dict(found,source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=dict({k:v for k,v in found["fields"].items() if k!="plan"},do=do,**{k:fields[k] for k in ("address","website") if fields.get(k)}))
     return found
 
 def expert_alike(req,emit,read,ask):
@@ -7118,6 +7121,8 @@ def program_here(name,req,emit,read):
 def expert_row(req,emit,read):
     """The steps of the expert, carried out at once and without a model. Only opening a program and pressing plain names; the first step that is not found on the screen, or that could change more than it says, leaves the rest to the model."""
     import re
+    if ((req.get("_expert_said") or {}).get("fields") or {}).get("plan"):
+        import expert_plan;return expert_plan.run(req,emit,read)
     do=((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [];plans=[]
     while len(do)>1 and "open" in do[0] and "open" in do[1]:do=do[1:]
     if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):diagnostic("expert_row",stage="unclear",steps=len(do));return False
@@ -7182,7 +7187,7 @@ def google_first(req,emit,read):
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
-    found=google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit,google_do_form())
+    found=google_assist(req,goal.rstrip(" .!")+place+". Windows 11: "+google_words("how"),emit,google_do_form(goal))
     if not found:return
     # The person hears at once that they were understood, long before the work is done.
     if found["fields"].get("say"):emit("saying",found["fields"]["say"])
