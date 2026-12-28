@@ -23532,12 +23532,18 @@ def cloud(req,messages,emit=None):
         if free_only():raise FreeModelsAway(tr("free.costs"),402)
         return cloud_answer(req,messages,emit)
     pictures=any(isinstance(m.get("content"),list) and any(isinstance(p,dict) and p.get("type")=="image_url" for p in m["content"]) for m in messages)
-    names=free_order(req,pictures)[:7];shown=[];began=time.monotonic();last=None
+    order=free_order(req,pictures)[:14];shown=[];silent=set()
+    # Most refusals last only seconds. After the whole list was busy, Yak waits a little and asks again, up to two more times.
+    names=order*3;began=time.monotonic();last=None
     def tell(kind,*values,**details):
         shown.append(kind);return emit(kind,*values,**details)
     for number,name in enumerate(names):
         check_cancellation()
-        if number and time.monotonic()-began>100:break
+        if number and time.monotonic()-began>110:break
+        if name in silent:continue
+        if number and number%len(order)==0:
+            diagnostic("free_round",round=number//len(order)+1)
+            for _ in range(80):check_cancellation();time.sleep(.1)
         if last is not None:
             diagnostic("free_model_next",model=name,after=type(last).__name__,status=getattr(last,"code",None))
             try:
@@ -23572,9 +23578,10 @@ def cloud(req,messages,emit=None):
                     waited=True;diagnostic("free_minute_limit")
                     for _ in range(150):check_cancellation();time.sleep(.1)
                     continue
-                note_free(name,60 if exc.code==429 else 600)
+                note_free(name,60 if exc.code in (429,502,503,504) else 600)
+                if exc.code not in (408,429,500,502,503,504):silent.add(name)
             except (ModelSilent,StreamProtocolError,URLError,TimeoutError,ConnectionError) as exc:
-                last=exc;note_free(name,300)
+                last=exc;note_free(name,300);silent.add(name)
             break
         # What the person already reads is not begun again by another model.
         if "partial" in shown:raise last

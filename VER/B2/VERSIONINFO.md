@@ -3668,3 +3668,11 @@ Date: 2026-12-28. Source before: alpha.532 (fdd2359). Files: runtime_yak.py, wor
 - All bubbles stand in one column over Yak: the steps, what he does, and under it what the person said. Nothing opens beside him any more.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.534 Free models are asked again
+
+Date: 2026-12-28. Source before: alpha.533 (6eac4de). Files: runtime_yak.py.
+
+- When every free model is busy, Yak no longer gives up after seven of them: he asks the whole list, waits eight seconds, and asks again, up to two more times. A model that was only busy rests one minute, not ten.
+
+STATUS: built. The result in the real Yak follows.
