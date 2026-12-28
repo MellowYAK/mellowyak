@@ -7354,6 +7354,8 @@ def said_to_steps(text):
     verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bcheck(?=\s+(?:the|on|\u0022))|\btick|\u05ea\u05e1\u05de\u05df|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\btyping\b|\benter\b|\u0432\u0432\u0435\u0434")
     pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"(?:\s*\[(?P<qn>\d{1,4})\])?|\[(?P<bn>\d{1,4})\]'
     steps=[];pending=None;seen=set();into=None
+    if re.search(r"\bscroll (?:down|further)\b|\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05d8\u05d4|\u05ea\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05d8\u05d4",t,re.I):steps.append(dict(do="scroll",n=0,ticks=-7))
+    elif re.search(r"\bscroll up\b|\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05e2\u05dc\u05d4|\u05ea\u05d2\u05dc\u05d5\u05dc \u05dc\u05de\u05e2\u05dc\u05d4",t,re.I):steps.append(dict(do="scroll",n=0,ticks=7))
     for m in re.finditer(pattern,t,re.I):
         if m.group("q") is None and m.group("bn") is None:pending=m.lastgroup;into=None;continue
         if not pending:
@@ -8746,7 +8748,9 @@ def page_question(req,head,page):
     req["_looked_parts"]=[head,*parts] # Each part is checked on its own before the question goes out.
     asked=("I was asked to help with this, and I find it hard to see. Every element on the screen has its label written on it. Help me step by step: tell me what to do now, "
            "and write the label of each element to press, choose or type in quotation marks, exactly as it is written on it, with its number in square brackets after it. After I do it I send you a new picture and ask what now; when it is done, tell me it is done. "
-           "Set only what the person asked; first remove choices from before that were not asked for now; press the search or apply button once, at the end. ")+head
+           "Set only what the person asked; first remove choices from before that were not asked for now; press the search or apply button once, at the end. "
+           "Search the way a person would: type the common name of the thing, such as PlayStation 3, not a description of it; where the site has a category or filter for it, use that. "
+           "When you need to see more before deciding, say scroll down, or press a menu to see what is in it. ")+head
     req["_looked_parts"][0]=asked # The parts are looked at one by one; this first part is the whole beginning of the question.
     asked+=". The whole page, also what is below the screen, each as kind: name: "+"; ".join(parts)
     return asked
@@ -9013,6 +9017,7 @@ def page_steps_run(req,emit,read,beside):
     for s in steps:
         if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
+        elif s["do"]=="scroll":plans.append((tr("expert.press","scroll"),dict(kind="scroll",ticks=s["ticks"])))
         elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))
         elif s["do"]=="press" and s.get("n") and s.get("box"):plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
         elif s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
@@ -9078,11 +9083,26 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field; or say that it is done."
+    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or scroll down; or say that it is done. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
     fields=page_steps_ask(req,page_question(req,head,page),page) or {}
+    if fields.get("done") and not req.get("_page_whole_checked"):
+        # Done is said from one screen: the expert sees the whole page once, from top to bottom, and says whether the results really fit.
+        req["_page_whole_checked"]=True;front=page_in_front(req);tall=page_tall(front[0]) if front else None
+        if tall:
+            emit("toolStep",tr("page.reading"))
+            q=str(req.get("goal") or "").rstrip(" .!")+". The picture is the whole page now, from top to bottom. Do the results really match what the person asked, also the search words used? Answer: it is done, or what is wrong and what to do instead."
+            req["_looked_parts"]=None
+            try:out=google_ask(req,q,30,"pagesteps",picture=tall) or {}
+            except InterruptedError:raise
+            except Exception:check_cancellation();out={}
+            finally:Path(tall).unlink(missing_ok=True)
+            said=said_answer(out.get("text") or "",q).replace("AI Mode response is ready"," ").strip()
+            diagnostic("page_whole_checked",done=bool(said and said_done(said)),chars=len(said))
+            if said and not said_done(said):
+                fields=page_steps_ask(req,page_question(req,str(req.get("goal") or "").rstrip(" .!")+". Looking at the whole page you said: "+said[:500]+" Give the first step to put it right."+form,page),page) or {}
     if fields.get("done"):req["_page_steps_done"]=True;diagnostic("page_steps_done",round=rounds+1);return True # The expert sees the request done on the page.
     if not (fields.get("fields") or {}).get("page_steps") and not fields.get("done") and not req.get("_page_steps_unclear"):
         # An answer without a step that can be done, and not done either: asked once more for the step in its form.
@@ -9193,6 +9213,27 @@ def page_in_front(req):
         return front["handle"],site_of_address(address) if address else ""
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("page_in_front_failed",type=type(exc).__name__);return None
+
+def page_tall(hwnd):
+    """The whole page in one tall picture: screen after screen scrolled quietly, up to eight, and back to where the person was. The path of the picture, or None."""
+    from PIL import Image
+    shots=[];last=None;moved=0
+    try:
+        for i in range(8):
+            check_cancellation();im=window_picture(hwnd)
+            if im is None:break
+            mark=im.convert("L").resize((48,48))
+            if last is not None and sum(abs(a-b) for a,b in zip(mark.getdata(),last.getdata()))<48*48*2:break
+            shots.append(im.convert("RGB"));last=mark
+            if scroll_quietly(hwnd,-7) is not True:break
+            moved+=1;time.sleep(.45)
+    finally:
+        for i in range(moved):scroll_quietly(hwnd,7)
+    if not shots:return None
+    width=1100;parts=[x.resize((width,int(x.height*width/x.width))) for x in shots]
+    tall=Image.new("RGB",(width,sum(p.height for p in parts)),(255,255,255));y=0
+    for p in parts:tall.paste(p,(0,y));y+=p.height
+    place=expert_folder().with_name("expert-page-"+uuid.uuid4().hex[:8]+".jpg");tall.save(place,"JPEG",quality=85);return place
 
 def page_read(req,emit,read):
     """A question about the page in front, such as summarize, what is there or what is worth it: Yak goes over the whole page, screen after screen, and the expert answers the person from one tall picture of it.

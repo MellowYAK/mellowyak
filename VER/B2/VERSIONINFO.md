@@ -5391,3 +5391,12 @@ Date: 2026-12-28. Source before: alpha.703 (4bd4378). Files: runtime_yak.py lang
 - alpha.704: page reading. A question about the open page (the page choice finds nothing to press) goes to page_read: Yak scrolls quietly from top to bottom (up to 8 screens, stops when nothing changes), joins one tall picture, scrolls back, and asks the expert for a short practical answer with prices and an honest opinion. The expert may say COVERED "close" (Yak closes it and looks again), OPEN n, n (Yak opens up to 8 items in place one by one, pictures each, and asks again), or ACT (the usual way). A paste is tried twice before the Add image window.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.705 Search like a person; whole page before done; scroll step
+
+Date: 2026-12-28. Source before: alpha.704 (d0c2367). Files: runtime_yak.py
+
+- Owner's run on 704 (Yad2, "Sony 3"): the expert-led search typed a description ("game console Sony PlayStation") instead of the common name PlayStation 3, and the expert saw only the top of the results, so it said done. Owner: search as a person would, use categories, open menus or scroll when needed, not only the first picture.
+- alpha.705: the step talk now tells the expert to type the common name and use a category or filter, and that it may say scroll down or open a menu to see more; a scroll step is understood. Before done is taken, the expert sees the whole page once (page_tall: quiet scroll, one tall picture, back up) and says whether the results and the search words really fit; if not, the step that puts it right follows.
+
+STATUS: built. The result in the real Yak follows.
