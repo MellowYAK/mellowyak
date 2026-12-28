@@ -67,7 +67,8 @@ def read(uia,cache,condition,hwnd,above,budget):
             if covered(((box[0]+box[2])//2,(box[1]+box[3])//2),above):continue
             kind=KINDS.get(e.CachedControlType,"Element")
             name="" if e.CachedIsPassword else " ".join(str(e.CachedName or "").split())[:40]
-            ident=number_of(box,given) or str(e.CachedAutomationId or "")[:14] # The number the expert knows it by, where there is one.
+            # Every frame carries one mark: the number the expert knows it by, else a short mark of its own from its kind, name and place.
+            ident=number_of(box,given) or "%04x"%(hash((kind,name,box[0]//8,box[1]//8))&0xffff)
             out.append([*box,kind,name,ident])
         except Exception:continue
     return out

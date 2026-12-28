@@ -1,4 +1,4 @@
-// User-facing text must use translation keys only, including English. Edit language resources first.
+﻿// User-facing text must use translation keys only, including English. Edit language resources first.
 using System;
 using System.IO;
 using System.Text;
@@ -121,7 +121,7 @@ sealed partial class Yak {
                 // A label is only written where no other label stands already: one over the other nobody can read.
                 double width=Math.Min(live?150:240,Math.Max(40,b.X-a.X));var spot=new Rect(a.X-ox,Math.Max(0,a.Y-oy-13),width,13);
                 if(placed.Exists(p=>p.IntersectsWith(spot)))continue;placed.Add(spot);
-                var tag=new System.Windows.Controls.TextBlock {Text=live?(name.Length>0?name:id):(id.Length>0?id+" ":"")+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=live?10:11,
+                var tag=new System.Windows.Controls.TextBlock {Text=live?(id.Length>0?"#"+id+" ":"")+name:(id.Length>0?id+" ":"")+Convert.ToString(row[4])+(name.Length>0?": "+name:""),FontSize=live?10:11,
                     Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=width,TextTrimming=TextTrimming.CharacterEllipsis};
                 System.Windows.Controls.Canvas.SetLeft(tag,spot.X);System.Windows.Controls.Canvas.SetTop(tag,spot.Y);canvas.Children.Add(tag);
             }

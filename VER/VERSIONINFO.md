@@ -6395,3 +6395,12 @@ Date: 2026-12-28. Source before: alpha.699 (d6b78a3). Files: runtime_yak.py seen
 - alpha.700: the expert always gets the clean window picture with Yak's numbers on every element (no screen labels mixed in), side by side with the same page clean, up to 3200 wide; the frames on the screen show the number the expert was given for that element; an answer without a step is asked again once, also the first one.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.701 Stop and report when the expert says done; numbers on the screen
+
+Date: 2026-12-28. Source before: alpha.700 (aa1747d). Files: runtime_yak.py worker.py seen.py Extras.cs languages.txt
+
+- My run on 700 (Skoda Octavia 2015-2019) SUCCEEDED by the step talk: maker, model, from 2015, until 2019 and Search, 13 rounds of one numbered step each, every press done and confirmed; the page title became Skoda Octavia 2015-2019. But Google said "it is done" and Yak did not know these words, so he did not stop or report.
+- alpha.701: done words include it is done, the task is done, a bare done, זהו, בוצע; when the expert says done Yak stops at once and reports success (expert.page_done); the frames on the screen show #number (the number the expert was given) or a short mark of their own before every name.
+
+STATUS: built. The result in the real Yak follows.

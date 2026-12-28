@@ -7345,7 +7345,7 @@ def said_steps(text,question=""):
 def said_done(t):
     """Whether a free answer says the request is done."""
     import re
-    return bool(re.search(r"\u05d4\u05e6\u05dc\u05d7\u05e0\u05d5|\u05d4\u05e6\u05dc\u05d7\u05ea|\u05e1\u05d9\u05d9\u05de\u05e0\u05d5|\u05e1\u05d9\u05d9\u05de\u05ea|\u05d4\u05de\u05e9\u05d9\u05de\u05d4 \u05d4\u05d5\u05e9\u05dc\u05de\u05d4|\ball done\b|\byou are done\b|\byou did it\b|\bsucceeded\b",t,re.I))
+    return bool(re.search(r"\u05d4\u05e6\u05dc\u05d7\u05e0\u05d5|\u05d4\u05e6\u05dc\u05d7\u05ea|\u05e1\u05d9\u05d9\u05de\u05e0\u05d5|\u05e1\u05d9\u05d9\u05de\u05ea|\u05d4\u05de\u05e9\u05d9\u05de\u05d4 \u05d4\u05d5\u05e9\u05dc\u05de\u05d4|\ball done\b|\bit(?: is|'s) done\b|\b(?:the )?task is (?:done|complete)\b|^\W*done\W*$|\u05d6\u05d4\u05d5|\u05d1\u05d5\u05e6\u05e2|\byou are done\b|\byou did it\b|\bsucceeded\b",t,re.I))
 
 def said_to_steps(text):
     """Steps out of a free answer: each word that says press, choose or type takes the first quoted text after it, the text written on the element. What stands in brackets only explains where; the same step twice, as in a closing summary, is taken once."""
@@ -9081,6 +9081,7 @@ def page_steps_run(req,emit,read,beside):
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
     fields=page_steps_ask(req,page_question(req,head,page),page) or {}
+    if fields.get("done"):req["_page_steps_done"]=True;diagnostic("page_steps_done",round=rounds+1);return True # The expert sees the request done on the page.
     if not (fields.get("fields") or {}).get("page_steps") and not fields.get("done") and not req.get("_page_steps_unclear"):
         # An answer without a step that can be done, and not done either: asked once more for the step in its form.
         req["_page_steps_unclear"]=True;diagnostic("page_steps_unclear")
