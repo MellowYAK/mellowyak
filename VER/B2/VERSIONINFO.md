@@ -5311,3 +5311,12 @@ Date: 2026-12-28. Source before: alpha.694 (98a4c67). Files: runtime_yak.py
 - My run on 694: Google named a ticked entry of the maker list while the list was closed (the map told of entries with no place on the page), and "press the field [178]" went to a press by name and failed. alpha.695: the page map tells only of what has a place on the page now; pressing a field puts the focus into exactly that field.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.696 Tell and frame what a step opened
+
+Date: 2026-12-28. Source before: alpha.695 (4416e8b). Files: runtime_yak.py
+
+- My run on 695 (Kia Sportage 2016-2020): every numbered step worked, one per round (about 9 s each), up to typing the maker; then Google answered with quotes only, no verb, and the round ended. Owner: tell Google what a step did (a list opened or closed), frame the area that opened, and the picture mixes an open list with the page under it.
+- alpha.696: after each step Yak compares the page with before and tells the expert that a list or menu opened or closed, or that nothing changed; an opened area is framed in green, the rest of the page darkened, and only its elements numbered; the expert is asked for one step in a fixed form, and asked once more when the answer has no step and is not done.
+
+STATUS: built. The result in the real Yak follows.

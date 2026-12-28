@@ -7351,7 +7351,7 @@ def said_to_steps(text):
     """Steps out of a free answer: each word that says press, choose or type takes the first quoted text after it, the text written on the element. What stands in brackets only explains where; the same step twice, as in a closing summary, is taken once."""
     import re
     t=re.sub(r"\([^()]*\)","",re.sub("[\u201c\u201d\u00ab\u00bb\u201e]",'"'," ".join(str(text or "").split())))
-    verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bcheck(?=\s+(?:the|on|\u0022))|\btick|\u05ea\u05e1\u05de\u05df|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\benter\b|\u0432\u0432\u0435\u0434")
+    verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bcheck(?=\s+(?:the|on|\u0022))|\btick|\u05ea\u05e1\u05de\u05df|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\btyping\b|\benter\b|\u0432\u0432\u0435\u0434")
     pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"(?:\s*\[(?P<qn>\d{1,4})\])?|\[(?P<bn>\d{1,4})\]'
     steps=[];pending=None;seen=set();into=None
     for m in re.finditer(pattern,t,re.I):
@@ -8814,7 +8814,17 @@ def page_steps_ask(req,asked,page):
             try:font=ImageFont.truetype("arialbd.ttf",13)
             except Exception:font=ImageFont.load_default()
             sx=im.width/max(1,rect[2]-rect[0]);sy=im.height/max(1,rect[3]-rect[1]);drawn=0
+            area=req.get("_page_area")
+            if area:
+                # The area the last step opened, as a list or a menu: one frame around all of it, in a colour of its own, so that the expert can say "in the area".
+                l,t,r,b=(area[0]-rect[0]-6)*sx,(area[1]-rect[1]-6)*sy,(area[2]-rect[0]+6)*sx,(area[3]-rect[1]+6)*sy
+                # Everything outside the area that opened is darkened: a list of a site often lies over the page, and the two mix into one picture.
+                from PIL import Image
+                im=im.convert("RGB");dark=Image.new("RGB",im.size,(0,0,0));mask=Image.new("L",im.size,150);ImageDraw.Draw(mask).rectangle([l,t,r,b],fill=0)
+                im=Image.composite(dark,im,mask);draw=ImageDraw.Draw(im)
+                draw.rectangle([l,t,r,b],outline="#00C853",width=5);draw.rectangle([l,max(0,t-18),l+150,max(18,t)],fill="#00C853");draw.text((l+4,max(0,t-17)),"OPENED AREA",fill="white",font=font)
             for i,(_,_,box) in enumerate(page_shown,1):
+                if area and not (box[0]>=area[0]-8 and box[1]>=area[1]-8 and box[2]<=area[2]+8 and box[3]<=area[3]+8):continue # Only the numbers of the area that is open.
                 if box[2]<=rect[0] or box[0]>=rect[2] or box[3]<=rect[1] or box[1]>=rect[3] or box[2]-box[0]<4:continue
                 l,t,r,b=(box[0]-rect[0])*sx,(box[1]-rect[1])*sy,(box[2]-rect[0])*sx,(box[3]-rect[1])*sy
                 w=draw.textlength(str(i),font=font)+6
@@ -8873,7 +8883,7 @@ def page_steps_ask(req,asked,page):
         steps=joined
         diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())),said=[[s["do"],s.get("n",0),s.get("kind","")] for s in steps][:12])
         if steps:war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (s["do"],s.get("name") or s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps])
-    if not steps:return {}
+    if not steps:return dict(done=True) if text and said_done(" ".join(text.split())) else {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
 
 def expert_wait(req,emit,seconds=30):
@@ -8896,6 +8906,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_steps_stale");steps=[]
     import re
     req["_page_steps_ran"]=True;plans=[]
+    if "_page_seen_names" not in req:req["_page_seen_names"]={(k.split(",")[0],n) for k,n,b in page_map(req) or []} # The page before the first step.
     def named(n):
         # A site may write an entry with or without dots or dashes; every way of writing it is looked for.
         ways=[w for w in {re.sub(r"\s+"," ",re.sub(r"[.\-'\u05f3\"]",c,n)).strip() for c in (" ","")} if w and w!=n]
@@ -9002,11 +9013,33 @@ def page_steps_run(req,emit,read,beside):
     if rounds>=15:return whole
     req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
     if not page:return whole
+    # What the step did, as a person sees it: a list or menu that opened or closed, told to the expert, so that a second press is not taken for the first.
+    was=req.get("_page_seen_names");now={(k.split(",")[0],n) for k,n,b in page};req["_page_seen_names"]=now
+    happened=""
+    if was is not None and done:
+        came=len(now-was);went=len(was-now)
+        boxes=[b for k,n,b in page if (k.split(",")[0],n) in now-was]
+        req["_page_area"]=None
+        if came>=3 and came>went*2:
+            req["_page_area"]=[min(b[0] for b in boxes),min(b[1] for b in boxes),max(b[2] for b in boxes),max(b[3] for b in boxes)]
+            happened=f" After it a list or menu opened: {came} new elements. In the picture it is framed in green, the OPENED AREA, and the rest of the page is darkened; only the elements inside it carry numbers. If the next step is outside it, say so, and I will close it first."
+        elif went>=3 and went>came*2:happened=f" After it {went} elements went away: the list or menu that was open closed. If something in it is still to be done, it must be opened again."
+        elif not came and not went:happened=" After it nothing on the page changed."
+        if not req["_page_area"] and not (went>=3 and went>came*2):req["_page_area"]=req.get("_page_area_was") # An area that opened stays framed until it closes.
+        req["_page_area_was"]=req["_page_area"]
+        diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
-    head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+". "
+    head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
+    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field; or say that it is done."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
+    head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
     fields=page_steps_ask(req,page_question(req,head,page),page) or {}
+    if not (fields.get("fields") or {}).get("page_steps") and not fields.get("done") and not req.get("_page_steps_unclear"):
+        # An answer without a step that can be done, and not done either: asked once more for the step in its form.
+        req["_page_steps_unclear"]=True;diagnostic("page_steps_unclear")
+        fields=page_steps_ask(req,page_question(req,str(req.get("goal") or "").rstrip(" .!")+". I could not tell from your answer which element to use."+form,page),page) or {}
+    req["_page_steps_unclear"]=False
     if not (fields.get("fields") or {}).get("page_steps"):
         diagnostic("page_steps_round",round=rounds+1,more=0);return whole
     req["_page_steps_ran"]=False
