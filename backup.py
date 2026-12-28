@@ -87,7 +87,13 @@ def restore(file):
             finally:check.close()
             if not sound:raise ValueError("damaged")
             memory_copy(new/"memory-clean",new/MEMORY);os.replace(new/"memory-clean",new/MEMORY)
-            for tail in ("-wal","-shm"):(HOME/(MEMORY+tail)).unlink(missing_ok=True)
+            for tries in range(20): # A helper of Yak that is still ending holds the memory open.
+                try:
+                    for tail in ("-wal","-shm"):(HOME/(MEMORY+tail)).unlink(missing_ok=True)
+                    break
+                except PermissionError:
+                    if tries==19:raise
+                    time.sleep(.5)
         for path in sorted(new.rglob("*")):
             if path.is_file():
                 target=HOME/path.relative_to(new);target.parent.mkdir(parents=True,exist_ok=True);os.replace(path,target)
