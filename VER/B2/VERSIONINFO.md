@@ -5082,3 +5082,13 @@ Date: 2026-12-28. Source before: alpha.669 (e6124a1). Files: runtime_yak.py, Ext
 - Colours (owner: the pink and purple are hard on the eyes; they were not a requirement): How Yak sees uses calm sky blue frames with dark slate labels; the War Room panel is dark slate, its steps soft amber.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.671 Frames follow scrolling at once, no flicker
+
+Date: 2026-12-28. Source before: alpha.670 (a370156). Files: seen.py.
+
+- Owner on 670: the calm colours are pleasant, but the frames vanish all the time for a moment and come back, like a flicker; on scroll they must move with the page at once, not wait for a refresh.
+- seen.py: no more hiding on every small change. Every 60 ms it compares a small strip of the scrolling part (the largest Document of the front window, else the window) with the one before; when the content simply moved, the frames inside that part are moved by the same distance at once and those that leave it are dropped. Only a change of more than a tenth of the picture that is no scroll (a new page) hides the old frames. After 0.35 s of quiet the front window is read again and the true places are drawn; all windows every 4 s.
+- Checked: the strip comparison finds a move of 20 rows both ways in 25 ms and none for an unchanged picture.
+
+STATUS: built. The result in the real Yak follows.

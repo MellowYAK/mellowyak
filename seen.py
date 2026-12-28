@@ -58,17 +58,37 @@ def read(uia,cache,condition,hwnd,above,budget):
         except Exception:continue
     return out
 
-def look(rect):
+def look(rect,size=(64,36)):
     """A small grey picture of a window: enough to notice that it scrolled or shows something else, cheap enough to ask often."""
     try:
         from PIL import ImageGrab
-        return ImageGrab.grab(bbox=rect,all_screens=True).convert("L").resize((64,36))
+        return ImageGrab.grab(bbox=rect,all_screens=True).convert("L").resize(size)
     except Exception:return None
 
-def differs(one,two):
-    if one is None or two is None or one.size!=two.size:return one is not two
+def change(one,two):
+    """How much of the picture changed, 0 to 255 on average."""
+    if one is None or two is None or one.size!=two.size:return 255
     from PIL import ImageChops,ImageStat
-    return ImageStat.Stat(ImageChops.difference(one,two)).mean[0]>1.5
+    return ImageStat.Stat(ImageChops.difference(one,two)).mean[0]
+
+STRIP=(8,120) # Eight columns and 120 rows of a scrolling area: enough to tell how far it moved.
+
+def profile(image):
+    data=list(image.getdata());w,h=image.size
+    return [data[y*w:(y+1)*w] for y in range(h)]
+
+def scrolled(before,after):
+    """How many rows of the strip the content moved up (positive) or down, or None when it did not simply scroll."""
+    if before is None or after is None:return None
+    a,b=profile(before),profile(after);h=len(a);best=None
+    for shift in range(-h//2,h//2+1):
+        lo,hi=max(0,-shift),min(h,h-shift)
+        if hi-lo<h//3:continue
+        err=sum(abs(x-y) for i in range(lo,hi) for x,y in zip(a[i+shift],b[i]))/((hi-lo)*STRIP[0])
+        if best is None or err<best[0]:best=(err,shift)
+    if not best or best[1]==0 or best[0]>6:return None
+    still=sum(abs(x-y) for i in range(h) for x,y in zip(a[i],b[i]))/(h*STRIP[0])
+    return best[1] if best[0]<still*.5 else None
 
 def main():
     import comtypes
@@ -76,7 +96,7 @@ def main():
     uia=IUIA().iuia;cache=uia.CreateCacheRequest()
     for prop in (30001,30003,30005,30011,30019):cache.AddProperty(prop) # Place, kind, name, id, password.
     condition=uia.CreateAndCondition(uia.CreatePropertyCondition(30022,False),uia.CreatePropertyCondition(30017,True)) # Seen, and a control.
-    me=ctypes.windll.kernel32.GetCurrentProcessId();read_of={};last=None;picture=None;changing=False;full_at=0;checked=0;since=0
+    me=ctypes.windll.kernel32.GetCurrentProcessId();read_of={};last=None;picture=None;strip=None;full_at=0;checked=0;quiet_since=0;dirty=False
     def send(tops):
         # Whatever lies under a window above is not seen, so it is not framed.
         above=[];rows=[]
@@ -87,6 +107,10 @@ def main():
                 if not covered(((row[0]+row[2])//2,(row[1]+row[3])//2),above):rows.append(row)
             above.append(box)
         sys.stdout.write(json.dumps(rows,ensure_ascii=False)+"\n");sys.stdout.flush()
+    def area(front,rect):
+        # The part that scrolls: the largest document of the window in front, else the window itself.
+        docs=[r for r in read_of.get(front,()) if r[4]=="Document" and r[2]-r[0]>100 and r[3]-r[1]>100]
+        return tuple(max(docs,key=lambda r:(r[2]-r[0])*(r[3]-r[1]))[:4]) if docs else rect
     while True:
         now=time.monotonic()
         if HOST and now-checked>5:
@@ -98,15 +122,29 @@ def main():
         tops=windows();front=win32gui.GetForegroundWindow()
         key=(front,tuple((h,box) for h,_,box,_ in tops[:40]))
         rect=next((box for h,_,box,_ in tops if h==front),None)
-        now_picture=look(rect) if rect else None
-        moved=key!=last or differs(now_picture,picture)
-        last,picture=key,now_picture
-        if moved and not (changing and now-since>1.2): # A video or a moving advertisement never settles: then it is read anyway.
-            # It scrolls, opens or moves right now: the old frames would be wrong, so they go away until it has settled.
-            if not changing:sys.stdout.write("stale\n");sys.stdout.flush();changing=True;since=now
-        elif moved or changing or now>=full_at:
-            # Settled: the window in front first, at once; all the others every few seconds.
-            wanted=[t for t in tops if t[0]==front] if changing and now<full_at else tops
+        place=area(front,rect) if rect else None
+        now_picture=look(rect) if rect else None;now_strip=look(place,STRIP) if place else None
+        how=change(now_picture,picture);moved=key!=last or how>1.5
+        if key==last and how>1.5:
+            shift=scrolled(strip,now_strip)
+            if shift is not None and place:
+                # It scrolls: the frames inside the scrolling part move with it at once, and what leaves it is dropped.
+                px=shift*(place[3]-place[1])/STRIP[1];l,t,r,b=place;kept=[]
+                for row in read_of.get(front,()):
+                    inside=l<=(row[0]+row[2])//2<r and t<=(row[1]+row[3])//2<b and not (row[:4]==list(place))
+                    if not inside:kept.append(row);continue
+                    row=[row[0],int(row[1]-px),row[2],int(row[3]-px),*row[4:]]
+                    if t<=(row[1]+row[3])//2<b:kept.append(row)
+                read_of[front]=kept;send(tops)
+            elif how>25 and not dirty:
+                # Something else entirely: a new page or a window that opened. Old frames would be wrong.
+                sys.stdout.write("stale\n");sys.stdout.flush()
+            dirty=True;quiet_since=now
+        elif key!=last:dirty=True;quiet_since=now
+        last,picture,strip=key,now_picture,now_strip
+        # Settled for a moment, or a long while since the last whole reading: read again and draw the true places.
+        if dirty and now-quiet_since>.35 or now>=full_at:
+            wanted=tops if now>=full_at else [t for t in tops if t[0]==front]
             for hwnd,pid,box,cls in wanted:
                 if pid in (HOST,me) or cls in ("Progman","WorkerW"):continue
                 read_of[hwnd]=read(uia,cache,condition,hwnd,[],PER_WINDOW)
@@ -114,9 +152,9 @@ def main():
             alive={t[0] for t in tops}
             for hwnd in list(read_of):
                 if hwnd not in alive:read_of.pop(hwnd)
-            send(tops);changing=False;since=now
-            picture=look(rect) if rect else None # What was read is what is shown now.
-        time.sleep(.2)
+            send(tops);dirty=False
+            picture=look(rect) if rect else None;place=area(front,rect) if rect else None;strip=look(place,STRIP) if place else None
+        time.sleep(.06)
 
 if __name__=="__main__":
     try:main()
