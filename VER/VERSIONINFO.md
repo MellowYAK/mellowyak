@@ -6475,3 +6475,12 @@ Date: 2026-12-28. Source before: alpha.708 (daba256). Files: runtime_yak.py
 - alpha.709: typing into a box first selects what it holds (Ctrl+A), so it replaces it. "press Enter" from the expert is a step (Enter key), joined to the typing before it; the step form tells the expert it may say press Enter for a search box without a button.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.710 Open a site by its address; talk goes on after a new page
+
+Date: 2026-12-28. Source before: alpha.709 (a1d979c). Files: runtime_yak.py
+
+- Owner's run on 709 ("go to Facebook Marketplace and search 3060 cards") with Google open in front: the step talk searched Google for Marketplace (scroll, press, type, press, press the result link), which took over a minute; when the link opened the new page, the page map was still empty, so the talk ended and the model went on alone and did not finish the search. Owner: the expert should give the address and Yak should open it; the talk must go on on the new page.
+- alpha.710: the expert may answer open https://address (the step form says so for a different site); Yak opens it directly. After a step, a page that is still loading is waited for up to six seconds, so the talk goes on on the new page instead of ending.
+
+STATUS: built. The result in the real Yak follows.

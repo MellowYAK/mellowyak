@@ -7372,6 +7372,8 @@ def said_to_steps(text):
         steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
         into=(steps[-1],m.end()) if do=="type" and not n else None
     if enter:steps.append(dict(do="key",n=0)) # Enter comes after what is typed.
+    went=re.search(r"\b(?:open|go to|navigate to)\b[^\n]{0,20}?(https?://[^\s\"\u201d<>\]\)]+)",t,re.I)
+    if went and not steps:steps.append(dict(do="open",n=0,url=went.group(1).rstrip(".,;"))) # The site itself, by its address: not searched for.
     return steps
 
 EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:said_steps(text,question))) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
@@ -9022,6 +9024,7 @@ def page_steps_run(req,emit,read,beside):
             # What the field held before is replaced, as a person selects it and types: the same words are not written twice.
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append(("ctrl+a",dict(kind="keys",keys=["ctrl","a"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
         elif s["do"]=="key" or s["do"]=="press" and re.fullmatch(r"(?i)enter|return|\u05d0\u05e0\u05d8\u05e8",str(s.get("name") or "").strip()):plans.append(("Enter",dict(kind="keys",keys=["enter"])))
+        elif s["do"]=="open" and s.get("url"):plans.append((tr("expert.press",s["url"][:60]),dict(kind="address",url=s["url"],app="default",new=False,same=False)))
         elif s["do"]=="scroll":plans.append((tr("expert.press","scroll"),dict(kind="scroll",ticks=s["ticks"])))
         elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))
         elif s["do"]=="press" and s.get("n") and s.get("box"):plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
@@ -9071,6 +9074,10 @@ def page_steps_run(req,emit,read,beside):
     rounds=req.get("_page_steps_rounds",0)
     if rounds>=15:return whole
     req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
+    for wait in range(12):
+        # A step that opened another page: it is still loading. The talk goes on there once it shows its elements.
+        if page:break
+        check_cancellation();time.sleep(.5);page=page_map(req)
     if not page:return whole
     # What the step did, as a person sees it: a list or menu that opened or closed, told to the expert, so that a second press is not taken for the first.
     was=req.get("_page_seen_names");now={(k.split(",")[0],n) for k,n,b in page};req["_page_seen_names"]=now
@@ -9089,7 +9096,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or press Enter (after typing in a search box that has no search button), or scroll down; or say that it is done. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
+    form=" Answer with the next step only, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or press Enter (after typing in a search box that has no search button), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
