@@ -400,7 +400,11 @@ memory.kind.matter|In progress|В процессе
 memory.kind.map|Program map|Карта программы
 memory.kind.lesson|Learned from a failure|Урок из неудачи
 memory.kind.site|Page of a website|Страница сайта
+he.mem.learned_these|זה מה שלמדתי, ואני זוכר את זה מעכשיו:|זה מה שלמדתי, ואני זוכר את זה מעכשיו:
+he.mem.from_reviews|מתוך הביקורות שלך|מתוך הביקורות שלך
 he.mem.nothing_new|אין כאן משהו חדש ללמוד.|אין כאן משהו חדש ללמוד.
+mem.learned_these|I learned this and keep it from now on:|Я усвоил и запомнил:
+mem.from_reviews|From your reviews|Из ваших отзывов
 mem.nothing_new|Nothing new to learn here.|Здесь нечему новому учиться.
 mem.learning|LEARNING|ОБУЧЕНИЕ
 mem.learn.wrong|Did not work, open|Не получилось, открыто

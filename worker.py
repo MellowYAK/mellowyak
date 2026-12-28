@@ -1792,6 +1792,13 @@ def desktop_action(req,call):
 
 
 
+def learned_truth(req,answer):
+    """After "learn from your mistakes" the answer names the rules that were really kept, not those that the model meant to keep."""
+    if "_rules_kept" not in req:return answer
+    kept=req["_rules_kept"]
+    if kept:return rt.tr("mem.learned_these")+"\n"+"\n".join("• "+r for r in kept)
+    return rt.tr("mem.nothing_new")
+
 def memory_question(req,answer,acted):
     """Save what the person said about themselves. Returns what the answer must add: a consent question, or that a detail was not kept."""
     try:
@@ -5207,6 +5214,7 @@ def run_tools(req,choice):
             rt.execution_state(req,"agent","completed" if complete or conversational else "clarification",
                                remaining=not (complete or conversational),definitions=True)
             answer+=memory_question(req,answer,any(not o.get("host_context") for o in observations))
+            answer=learned_truth(req,answer)
             if pending_saved:answer+="\n"+rt.tr("verification.help")
             # A menu that was read as text, or a result that an independent look confirmed, needs no such remark.
             text_proof=complete and (answered_from_menu(observations,req.get("_desktop_last_action"),choice["text"]) or isinstance(verification,dict) and verification.get("assessed") is True)
@@ -7162,7 +7170,7 @@ You are the conversation model. A separate renderer can create media. Only for a
         if intent=="answer" and isinstance(obj.get("text"),str) and obj["text"].strip():
             if req.get("memory"):
                 rt.remember(req["goal"],obj["text"][:5000],[])
-            emit("answer",obj["text"][:16000]+memory_question(req,obj["text"],False))
+            emit("answer",learned_truth(req,obj["text"][:16000]+memory_question(req,obj["text"],False)))
             return
         if intent in ("agent","open","operate","focus","desktop","tool","files"):
             # With the screen in the first question, the first answer already fits it and is not asked for twice.

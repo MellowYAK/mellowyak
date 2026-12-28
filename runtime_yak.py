@@ -3622,7 +3622,7 @@ def reviews_to_learn(req):
     import re
     if not memory_enabled(req) or not any(re.search(p,str(req.get("goal") or ""),re.I) for p in spoken("learn_from_reviews")):return None
     with db() as c:rated=c.execute("SELECT turn,rating,program FROM task_results WHERE rating IS NOT NULL ORDER BY rating,stamp DESC LIMIT 60").fetchall()
-    out=[];req["_reviews_open"]={}
+    out=[];req["_reviews_open"]={};req["_rules_kept"]=[]
     for turn,rating,program in rated:
         file=training_folder(bool(rating))/(turn+".json")
         if not file.exists():
@@ -3635,9 +3635,9 @@ def reviews_to_learn(req):
         with db() as c:notes=[n for n, in c.execute("SELECT note FROM task_feedback WHERE turn=? AND note!='' ORDER BY stamp",(turn,))]
         row=dict(review=turn[:8],asked=said("user")[:300],it_worked=bool(rating),your_answer=said("terminal")[:300],**({"their_words":[n[:400] for n in notes[-3:]]} if notes else {}),**({"program":program} if program else {}))
         if private_text(json.dumps(row,ensure_ascii=False)):continue
-        out.append(row);req["_reviews_open"][turn[:8]]=(str(file),program or "")
+        out.append(row);req["_reviews_open"][turn[:8]]=(str(file),program or "",[row["asked"],*(str(n) for n in notes)])
         if len(out)>=8:break
-    return dict(reviews=out,note="The person asks you to learn from these now; this is the whole task and nothing has to be done on the screen. Think about each one: what did they really want, what went wrong or right, and what holds for every similar request. Give in learned one item for each review that teaches something, with review set to its code and quote copied from the current request. Put reviews that teach nothing new into learned too, with rule null. Then finish with status complete, basis conversation and evidence [], and tell them shortly what you learned. An empty list means that everything was worked through already.")
+    return dict(reviews=out,note="The person asks you to learn from these now; this is the whole task and nothing has to be done on the screen. Think about each one: what did they really want, what went wrong or right, and what holds for every similar request. Give in learned one item for each review that teaches something, with review set to its code and quote copied from what they asked or wrote in that review. Put reviews that teach nothing new into learned too, with rule null. Then finish with status complete, basis conversation and evidence [], and tell them shortly what you learned. A rule never leaves out a check. An empty list means that everything was worked through already.")
 
 def review_done(req,item,rule):
     """A review that Yak worked through itself is marked like one that was handled by its makers."""
@@ -3682,9 +3682,15 @@ def update_person_memory(req,acted=False):
             old=item.get("replaces") if isinstance(item,dict) else None
             review=c.execute("SELECT body FROM memory WHERE id=? AND kind='taught' AND source='review'",(old,)).fetchone() if type(old) is int and old in req.get("_rules_known",()) else None
             if not quote and review:quote=spoken_quote(item.get("quote"),review[0])
-            if not quote or len(quote.split())<3 or not review and str(req.get("goal","")).strip().endswith("?"):continue # "Faster" steers one task and is no rule, and a question such as "why does it take so long" teaches nothing.
+            told=None;opened=req.get("_reviews_open") or {}
+            if opened and isinstance(item,dict):
+                # The person asked for this and judged the task: the review itself is their word. The code of the review may be missing or shortened.
+                code=str(item.get("review") or "")[:8]
+                if code not in opened:code=next((k for k,v in opened.items() if any(spoken_quote(item.get("quote"),t) for t in v[2])),"")
+                told=opened.get(code)
+                if told:item=dict(item,review=code);quote=quote or next((spoken_quote(item.get("quote"),t) for t in told[2] if spoken_quote(item.get("quote"),t)),None) or told[2][0] or tr("mem.from_reviews")
+            if not told and (not quote or len(quote.split())<3) or not told and not review and str(req.get("goal","")).strip().endswith("?"):continue # "Faster" steers one task and is no rule, and a question such as "why does it take so long" teaches nothing.
             program,site=place_now(req);where=item.get("where")
-            told=(req.get("_reviews_open") or {}).get(str(item.get("review") or ""))
             if told:
                 # An earlier task belongs to its own program and not to the one in front now.
                 program,site=("" if is_browser(told[1]) else told[1]),""
@@ -3694,7 +3700,9 @@ def update_person_memory(req,acted=False):
                 if where=="website":where="program"
             place=site if where=="website" else program if where=="program" else ""
             if where in ("website","program") and not place:continue
-            if teach(c,item.get("rule"),quote,where,place) and type(item.get("replaces")) is int and item["replaces"] in req.get("_rules_known",()):
+            taught=teach(c,item.get("rule"),quote,where,place)
+            if taught and "_rules_kept" in req:req["_rules_kept"].append(" ".join(str(item["rule"]).split())[:240])
+            if taught and type(item.get("replaces")) is int and item["replaces"] in req.get("_rules_known",()):
                 c.execute("UPDATE memory SET status='deprecated',updated=? WHERE id=? AND lower(body)!=lower(?)",(time.time(),item["replaces"]," ".join(str(item.get("rule")).split())[:240]))
         asked=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND kind='memory_question' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
         last=c.execute("SELECT turn FROM agent_events WHERE conversation=? AND kind='user' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None

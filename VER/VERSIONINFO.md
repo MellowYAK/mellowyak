@@ -4552,3 +4552,11 @@ Date: 2026-12-28. Source before: alpha.515 (dea0796). Files: `engine.py`, `speec
 - Alpha.515 was tuned in Yak itself by its own button: nobody read, so Yak spoke the sentence; 0.6 seconds for 10 seconds of Hebrew speech with every word right, on the smaller graphics card. A person's own voice and the words that appear while they speak are not tested yet.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.517 Learning from reviews is really kept
+
+Date: 2026-12-28. Source before: alpha.516 (52114fb). Files: `runtime_yak.py`, `worker.py`, `languages.txt`.
+
+- "Learn from your mistakes" named four rules and kept none: the words of a review were not accepted as the person's own words, and the reviews stayed open. They are accepted now, each review is marked as worked through, and the answer lists only rules that were really kept.
+
+STATUS: built. The result in the real Yak follows.
