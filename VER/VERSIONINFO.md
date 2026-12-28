@@ -6181,3 +6181,12 @@ Date: 2026-12-28. Source before: alpha.675 (fa19a2b). Files: runtime_yak.py, wor
 - Every control action whose result Windows confirmed (verified, not partial, no inspection needed) is kept for the request as "done_and_seen_working" with its operation, kind, name and typed value; before every decision the model gets this list with the instruction that these are finished, not to open, check, read or do them again, and to do only what is missing, usually the last button that applies or searches.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.677 Expert answers read again
+
+Date: 2026-12-28. Source before: alpha.676 (32ed5d6). Files: runtime_yak.py.
+
+- Owner's 676 run (Mitsubishi, Peugeot still chosen; slow; the year again): the expert answered, but Yak never took the answer ("over", waited 14 s): the 675 guard refused every text that holds our "Answer only with JSON" words, and the Google answer page always shows the question above the answer. So the model worked alone: it did not clear Peugeot and hesitated on the year.
+- The guard is gone; the empty answer is taken only as the whole object {"steps":[]} (other forms in the same conversation have more fields), and our questions never hold it.
+
+STATUS: built. The result in the real Yak follows.

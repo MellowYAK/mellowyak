@@ -7318,7 +7318,7 @@ def check_fields(text):
         elif isinstance(row,dict) and row.get("fixed") is True and {"name","address","steps"}<=set(row):found=dict(plan=row)
     return found
 
-EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and "Answer only with JSON" not in text and "Answer again only with JSON" not in text and __import__("re").search(r'"n"\s*:\s*[1-9]|"steps"\s*:\s*\[\s*\]',text) else {})) # No steps at all is an answer too: the request is done. Text of our own question is never an answer.
+EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and __import__("re").search(r'"n"\s*:\s*[1-9]|\{\s*"steps"\s*:\s*\[\s*\]\s*\}',text) else {})) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
 EXPERT_FORMS=dict(plan=("google",google_fields),pick=("pick",pick_fields),answer=("answer",answer_fields),check=("check",check_fields))
 EXPERTS.update(answer=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,answer_fields)),check=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,check_fields)))
 
