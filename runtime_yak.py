@@ -6738,6 +6738,7 @@ def attach_picture(uia,window,own,picture,question):
             except Exception:continue
             getattr(pattern,act)();return
         raise ValueError("Not pressable")
+    step=["add"]
     def wait(test,seconds,act=None):
         end=time.monotonic()+seconds
         while time.monotonic()<end:
@@ -6752,9 +6753,10 @@ def attach_picture(uia,window,own,picture,question):
             except InterruptedError:raise
             except Exception:check_cancellation() # The page changed while it was read.
             time.sleep(.1)
-        raise ValueError("Not on the page")
+        raise ValueError("Not on the page: "+step[0])
     for tries in range(3):
         wait(lambda k,n:k==50000 and n.startswith("Add files"),6,go)
+        step[0]="menu"
         try:wait(lambda k,n:k==50011 and n=="Add images",1.5,go);break
         except ValueError:
             if tries==2:raise
@@ -6776,7 +6778,8 @@ def attach_picture(uia,window,own,picture,question):
         if not field:continue
         win32gui.SendMessage(field,12,0,str(picture))
         if win32gui.SendMessage(field,14,0,0)==len(str(picture)):win32gui.PostMessage(dialog,0x111,1,0);time.sleep(.2)
-    wait(lambda k,n:k==50000 and n.startswith("Remove "),8)
+    step[0]="attached" if not win32gui.IsWindow(dialog) else "file window stays"
+    wait(lambda k,n:k==50000 and n.startswith("Remove "),8);step[0]="question"
     wait(lambda k,n:k==50004 and n=="Ask anything",3,lambda e:e.GetCurrentPattern(10002).QueryInterface(dll.IUIAutomationValuePattern).SetValue(question))
     wait(lambda k,n:k==50000 and n=="Send",3,go)
 

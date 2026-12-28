@@ -4347,3 +4347,11 @@ Date: 2026-12-28. Source before: alpha.591 (ba6d28a). Files: runtime_yak.py, wor
 - A new switch, off at first: Google looks at the window when Yak does not get on after two tries. The answer is advice; Yak looks for the name itself, and everything keeps its usual approval. At most two pictures in one request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.593 The step is named
+
+Date: 2026-12-28. Source before: alpha.592 (758c6bb). Files: runtime_yak.py.
+
+- When a picture cannot be handed to Google, the log names the step.
+
+STATUS: built. The result in the real Yak follows.
