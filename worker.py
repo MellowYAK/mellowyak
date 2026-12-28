@@ -646,7 +646,7 @@ def observe(window, revision, include_offscreen=False):
         el,depth,parent=(front if first else page if inside else queue).popleft()
         visited+=1
         try:
-            drawn=bool(el.CachedIsOffscreen and rt.drawn_box(el))
+            drawn=bool(el.CachedControlType in (50002,50013) and rt.drawn_box(el))
             if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen and not drawn and not (el.CachedControlType==50011 and rt.shown_anyway(el))):
                 continue
             if over and (own:=rt.cached_rid(el)) in over:
@@ -696,7 +696,7 @@ def observe(window, revision, include_offscreen=False):
             nodes.append([ref,role,name,value,{"parent":parent,"depth":depth,"automationId":(el.CachedAutomationId or "")[:160],
                 "className":(el.CachedClassName or "")[:100],
                 "framework":(el.CachedFrameworkId or "")[:60],"enabled":bool(el.CachedIsEnabled),"bounds_screen":bounds,"offers":rt.offered_actions(el,role,name)}])
-            if drawn:unplaced.append(nodes[-1])
+            if drawn and el.CachedIsOffscreen:unplaced.append(nodes[-1])
             handle=0
             if role in ("List","Tree","DataGrid","Table","Pane","Custom"):
                 try:handle=el.CurrentNativeWindowHandle or 0
@@ -4756,6 +4756,12 @@ def observation_recovery(name,args,req,error):
         return dict(status="ambiguous",dispatch_attempted=False,next_observation=dict(name="yak.list_windows",arguments={}),
                     instruction="Select the intended window using its returned window target. Control refs are not window targets.")
     category=getattr(error,"category","")
+    if (name=="yak.control_action" and category=="target_unavailable" and args.get("target")
+            and getattr(error,"input_not_started",False) is True and getattr(error,"stage","")=="input_prepare"):
+        look="yak.surface_observe" if args.get("frame") else "yak.control_list"
+        return dict(status="control_unavailable",dispatch_attempted=False,
+                    next_observation=dict(name=look,arguments={"target":args["target"]}),
+                    instruction="Nothing was sent. The control is disabled or out of view. Inspect fresh controls, open its container or scroll if necessary. Do not reuse the old reference.")
     if name in ("yak.control_action","yak.window_new_document") and category=="target_unavailable" and args.get("target") and getattr(error,"stage","") in ("focus_prepare","native_preview"):
         return dict(status="control_unavailable",dispatch_attempted=False,
                     next_observation=dict(name="yak.control_list",arguments={"target":args["target"]}),
@@ -6875,9 +6881,9 @@ def run_tools(req,choice):
                 target=alternative.get("arguments",{}).get("target")
                 binding=(req.get("_observed_windows") or {}).get(target,{}).get("binding")
                 key=(name,"control_scope_hidden",repr(binding))
-            if recovery["status"]=="frame_changed" and not observational:
+            if recovery["status"] in ("frame_changed","control_unavailable") and not observational:
                 # Without a new look the same old picture is used again and can only fail again. How often is limited above.
-                key=(name,"frame_changed",req.get("_recoveries"))
+                key=(name,recovery["status"],req.get("_recoveries"))
                 fresh_fingerprint=hashlib.sha256(json.dumps(alternative,sort_keys=True).encode()).digest()
                 read_history.discard(fresh_fingerprint)
                 read_cache.pop(fresh_fingerprint,None)

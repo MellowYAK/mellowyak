@@ -6141,25 +6141,32 @@ def bring_into_view(record,binding):
         if place:row["bounds_screen"]=[int(x) for x in place]
     except Exception:check_cancellation()
 
-def drawn_box(element):
-    """A check box or choice of a web page without a size: the page draws its own box over it, as most designed forms do. It can still be switched."""
+def drawn_box(element,operation=None):
+    """Only a live choice with its own matching UIA action can use the label as display-only geometry."""
     try:
-        if element.CurrentControlType not in (50002,50013) or not element.CurrentIsEnabled:return False
+        kind=element.CurrentControlType
+        if kind not in (50002,50013) or not element.CurrentIsEnabled:return False
+        if operation not in (None,"set","toggle" if kind==50002 else "select"):return False
         box=element.CurrentBoundingRectangle
-        if box.right-box.left<3 or box.bottom-box.top<3:return True
-        if not element.CurrentIsOffscreen:return False
-        import win32gui
-        l,t,r,b=win32gui.GetWindowRect(win32gui.GetForegroundWindow());return l<(box.left+box.right)//2<r and t<(box.top+box.bottom)//2<b
+        if box.right-box.left>=3 and box.bottom-box.top>=3:
+            if not element.CurrentIsOffscreen:return False
+            import win32gui
+            l,t,r,b=win32gui.GetWindowRect(win32gui.GetForegroundWindow())
+            if not (l<(box.left+box.right)//2<r and t<(box.top+box.bottom)//2<b):return False
+        return bool(element.GetCurrentPattern(10015 if kind==50002 else 10010))
     except Exception:check_cancellation();return False
 
-def switched_without_place(record,args):
-    """A check box or a choice that has a function of its own for being switched, and that tells its state afterwards."""
-    if args.get("operation")=="new_tabs":return record[3].get("role")=="Hyperlink"
-    if record[3].get("role") not in ("CheckBox","RadioButton") or args.get("operation") not in ("toggle","select","set") or args.get("refs") and args["operation"]!="set":return False
-    try:
-        element=record[0].element_info.element
-        return bool(element.CurrentIsEnabled and (element.GetCurrentPattern(10015) or element.GetCurrentPattern(10010)))
-    except Exception:check_cancellation();return False
+def ready_control(item,row,operation,stage,scroll=True):
+    """Use the same live availability and geometry rules at preparation and dispatch."""
+    el=item.element_info.element
+    if el.CurrentIsPassword:raise PermissionError("Protected control")
+    if not row.get("enabled") or not el.CurrentIsEnabled:
+        raise NativeExecutionError("target_unavailable",stage)
+    if row.get("role") in ("CheckBox","RadioButton") and drawn_box(el,operation):return True
+    if out_of_view(el):
+        if scroll and (place:=scroll_into_sight(item,row)):row["bounds_screen"]=place
+        if out_of_view(el) or not el.CurrentIsEnabled:raise NativeExecutionError("target_unavailable",stage)
+    return False
 
 def refresh_control_execution_frame(args,req):
     """Refresh execution evidence for the same authorized control, when required."""
@@ -6200,7 +6207,8 @@ def refresh_control_execution_frame(args,req):
     bounds=record[3].get("bounds_screen")
     l,t,r,b=info["rect"]
     placed=bool(bounds and l<=bounds[0]<bounds[2]<=r and t<=bounds[1]<bounds[3]<=b)
-    if not placed and switched_without_place(record,args):
+    if not placed and ((args.get("operation")=="new_tabs" and record[3].get("role")=="Hyperlink")
+                       or drawn_box(record[0].element_info.element,args.get("operation"))):
         # The drawn box on many pages is only a picture, and the real one lies outside of the window or has no size. It needs no place to be switched.
         req.setdefault("_placeless",set()).add(args["ref"]);diagnostic("control_without_place",role=record[3].get("role"))
     elif not placed:
@@ -6361,12 +6369,7 @@ def prepare_control_operation(args,req):
     if host.modal_blocker(req,scope,allow_hidden=hidden):
         raise NativeActionRejected("element_disabled")
     el=item.element_info.element
-    if el.CurrentIsPassword:raise PermissionError("Protected control")
-    drawn=drawn_box(el)
-    if row.get("enabled") and not drawn and out_of_view(el) and (place:=scroll_into_sight(item,row)):
-        row=dict(row,bounds_screen=place);req["_uia_control_refs"][args["ref"]]=(item,scope,record[2],row,record[4],observed_at)
-    if not row.get("enabled") or out_of_view(el) and not drawn or not el.CurrentIsEnabled:
-        raise NativeExecutionError("target_unavailable","input_prepare")
+    drawn=ready_control(item,row,args.get("operation"),"input_prepare")
     if quiet_mode(req) and row.get("role") in ("Edit","ComboBox") and args.get("operation")=="invoke":return # Enter goes to the field itself.
     if quiet_mode(req) and args.get("operation") in ("set","replace","fill") and args["operation"] not in row.get("actions",[]) and list_entry(item,row) is not None:return # A new name for the entry goes to its own small field.
     if args.get("operation")=="select" and (row.get("value") is True or "select" not in row.get("actions",[])) and list_entry(item,row) is not None:return # Marked already, or the name inside it was meant.
@@ -6374,7 +6377,7 @@ def prepare_control_operation(args,req):
     if args.get("operation") not in row.get("actions",[]) and args.get("operation") not in row.get("unknown_actions",[]):
         req["_offered"]=dict(role=row.get("role"),label=str(row.get("label") or "")[:80],actions=list(row.get("actions") or []))
         raise NativeActionRejected("operation_unavailable")
-    if drawn and switched_without_place(record,args):
+    if drawn:
         req.setdefault("_placeless",set()).add(args["ref"]);return # Its own function switches it. There is no place to be checked.
     rect=item.rectangle()
     if rect.right<=rect.left or rect.bottom<=rect.top:
@@ -6424,6 +6427,13 @@ def prepare_control_operation(args,req):
                            same_name=above.CurrentName==el.CurrentName,name_lengths=[len(above.CurrentName or ""),len(el.CurrentName or "")],same_id=element_rid(above)==element_rid(el),
                            over=[there.left-mine.left,there.top-mine.top,there.right-mine.right,there.bottom-mine.bottom],size=[mine.right-mine.left,mine.bottom-mine.top])
             except Exception:cover={}
+            # Hit testing sometimes returns the entire window. Never guess a pixel or fall back to one.
+            if (row.get("role")=="TabItem" and args.get("operation")=="select" and not args.get("refs")
+                    and cover.get("cover_type")==50032 and cover.get("same_process")
+                    and above.CurrentNativeWindowHandle==scope[0] and el.GetCurrentPattern(10010)):
+                diagnostic("tab_selection_by_pattern")
+                req.setdefault("_placeless",set()).add(args["ref"])
+                return
             diagnostic("control_point_covered",role=row.get("role"),**cover)
             error=NativeExecutionError("frame_changed","input_prepare")
             over=win32gui.GetAncestor(win32gui.WindowFromPoint(point),2)
@@ -12631,7 +12641,12 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
     action=None
     kind="accessibility"
     known=req.get("_uia_control_refs") or {}
-    if not physical_preferred(req) or any(ref in known and known[ref][0] is item for ref in req.get("_placeless") or ()):
+    native_only=any(ref in known and known[ref][0] is item for ref in req.get("_placeless") or ())
+    if native_only:
+        if operation not in ("toggle","select"):raise NativeActionRejected("operation_unavailable")
+        try:action=item.iface_toggle.Toggle if operation=="toggle" else item.iface_selection_item.Select
+        except Exception:check_cancellation();raise NativeActionRejected("operation_unavailable") from None
+    elif not physical_preferred(req):
         try:action,kind=direct_action(item,operation)
         except InterruptedError:raise
         except Exception:action=None
@@ -12640,7 +12655,7 @@ def activate_observed_control(item,binding,req,operation="invoke",allow_hidden=F
         host.check_identity(binding,allow_hidden=allow_hidden)
         native_invocation(kind,action)
         return
-    if allow_hidden:raise NativeActionRejected("physical_fallback_unavailable")
+    if allow_hidden or native_only:raise NativeActionRejected("physical_fallback_unavailable")
     if mode==1:raise NativeActionRejected("physical_fallback_unavailable")
     click_observed_control(item,binding,req,count=2 if operation=="invoke" and shows_files(binding[0]) and item.element_info.element.CurrentControlType==50007 else 1) # ListItem
 
@@ -13331,7 +13346,7 @@ def set_fields(req,binding,refs,values):
         if isinstance(found,str) and value.strip().isdigit() and value.strip()==re.sub(r"[\s,.'\u00a0\u202f\u200e\u200f\u20aa\u20ac\u20bd$]","",found) and not re.search(r"[.,]\d{1,2}\D*$",found):return True # A form writes 10000 as 10,000 with its currency.
         return isinstance(found,str) and found.replace("\r\n","\n").strip().casefold()==value.replace("\r\n","\n").strip().casefold()
     done=[];missed=[];typed=[];stopped=False;kept=0
-    for item,role,label,value,box in plan:
+    for ref,(item,role,label,value,box) in zip(refs,plan):
         if stopped:missed.append(label+": not reached");continue
         check_cancellation()
         try:
@@ -13348,15 +13363,20 @@ def set_fields(req,binding,refs,values):
                 (done if fits() else missed).append(label+(" = "+said[:60] if fits() else ": holds something else"));continue
             shown=("on" if value else "off") if role in ("CheckBox","RadioButton") else f"{value:g}" if isinstance(value,float) else value[:60]
             if same(field_state(item,role),value):done.append(label+" = "+shown);kept+=1;continue
-            if box and not quiet_mode(req) and not any((req.get("_uia_control_refs") or {}).get(r,(None,))[0] is item for r in req.get("_placeless") or ()):
+            if role in ("CheckBox","RadioButton"):
+                if host.modal_blocker(req,binding,allow_hidden=quiet_mode(req)):raise NativeActionRejected("element_disabled")
+                if ready_control(item,req["_uia_control_refs"][ref][3],"set","focus_prepare"):box=None
+            if box and not quiet_mode(req) and ref not in (req.get("_placeless") or ()):
                 # The person sees which field is being filled in.
                 point=((box[0]+box[2])//2,(box[1]+box[3])//2)
                 glide_early(req,lambda point=point:point,binding[0]);finish_glide(req)
             offered=None
             if role=="CheckBox":
-                for _ in range(2):
-                    native_invocation("accessibility",item.iface_toggle.Toggle);time.sleep(.05)
-                    if item.iface_toggle.CurrentToggleState==value:break
+                # A late readback is not proof of failure. A second toggle could undo the first.
+                live=field_state(item,role)
+                if live==value:done.append(label+" = "+shown);kept+=1;continue
+                if live not in (0,1,2):missed.append(label+": state unavailable");continue
+                native_invocation("accessibility",item.iface_toggle.Toggle)
             elif role=="RadioButton":native_invocation("accessibility",item.iface_selection_item.Select)
             elif isinstance(value,float):native_invocation("accessibility",writable_range(item).SetValue,value)
             elif role=="ComboBox":
@@ -13380,6 +13400,7 @@ def set_fields(req,binding,refs,values):
                 if role=="Edit":report_change(item,role)
             good=False;until=time.monotonic()+1.2
             while not good:
+                check_cancellation()
                 good=same(field_state(item,role),value)
                 if good or time.monotonic()>=until:break
                 time.sleep(.05)
@@ -13389,6 +13410,17 @@ def set_fields(req,binding,refs,values):
         except Exception as exc:
             check_cancellation();diagnostic("field_not_set",role=role,type=type(exc).__name__)
             missed.append(label+": could not be set");stopped=True
+    # A later choice can clear an earlier one. Verify the group against its final state.
+    if len(plan)>1 and not missed:
+        for i in reversed(range(len(plan))):
+            item,role,label,value,_=plan[i]
+            if role not in ("CheckBox","RadioButton"):continue
+            check_cancellation()
+            try:matches=same(field_state(item,role),value)
+            except Exception:check_cancellation();matches=False
+            if not matches:
+                done.pop(i)
+                missed.append(label+": final state could not be confirmed")
     diagnostic("fields_set",count=len(done),missed=len(missed))
     if len(plan)==1 and not missed and plan[0][1]=="Edit" and plan[0][4] and plan[0][4][3]-plan[0][4][1]>100:req["_typed_document"]=True;req["_typed_text"]=dict(hwnd=binding[0],text=str(plan[0][3]),at=time.time())
     result=dict(dispatched=kept<len(plan),verified=not missed,set=done,requires_inspection=bool(missed),hwnd=binding[0],**(dict(already=True) if kept==len(plan) else {}))
@@ -17658,11 +17690,8 @@ def ui_action(key,a,req):
         raise validation_error("element_disabled","Target disabled by owned popup; observe the popup")
     binding=control_binding
     el=item.element_info.element
-    if el.CurrentIsPassword:
-        raise PermissionError("Protected control")
-    if row["enabled"] and key=="control_action" and not drawn_box(el) and out_of_view(el) and (place:=scroll_into_sight(item,row)):row=dict(row,bounds_screen=place)
-    if not row["enabled"] or out_of_view(el) and not drawn_box(el) or not el.CurrentIsEnabled:
-        raise NativeExecutionError("target_unavailable","focus_prepare")
+    if ready_control(item,row,a.get("operation"),"focus_prepare",key=="control_action"):
+        req.setdefault("_placeless",set()).add(ref)
     if key=="control_resolve":return item,binding,row
     op=a["operation"]
     role=row["role"]

@@ -5765,3 +5765,13 @@ Date: 2026-12-28. Source before: alpha.632 (3f97840). Files: runtime_yak.py.
 - Checked in alpha.632: "close the other tabs" without a name closed three tabs of an own window in 2.5 seconds without a model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.634 Verify choices without repeating input
+
+Date: 2026-12-28. Source before: alpha.633 (0b58c66). Files: runtime_yak.py, worker.py.
+
+- Use one live availability check before control dispatch and during preparation. Drawn choices need their matching accessibility pattern. A window hit instead of a tab can use the tab selection pattern without a blind click.
+- Set each checkbox once and wait for readback. Check the final group state after multiple choices. Refresh unavailable controls after confirmed pre-dispatch refusal without replaying input.
+- Baseline physical test on alpha.633: tab selection rejected when hit testing returned the window. One link opened but the full search was not verified. Build, deployment and physical verification of these changes pending at source preparation. Next check tab selection and multiple choices on the installed build.
+
+STATUS: built. The result in the real Yak follows.
