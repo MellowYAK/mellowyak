@@ -5583,3 +5583,12 @@ Date: 2026-12-28. Source before: alpha.612 (4ee322f). Files: runtime_yak.py, exp
 - Small differences in the form of an answer are understood; an address written in the steps is opened at once.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.614 Live bubble and a quick local model
+
+Date: 2026-12-28. Source before: alpha.613 (2a0357d). Files: Companion.cs, Mouth.cs, engine.py, runtime_yak.py, worker.py, words.json, languages.txt.
+
+- A request to the local model always fits its context; a refused tool argument goes back to the model in plain words instead of ending the request; opening something ends as soon as it is proven.
+- The bubble shows at once that the request was heard, with the steps of the plan ticked as they are done, in plain words. A new sentence replaces a waiting one, and speech can be ended at once.
+
+STATUS: built. The result in the real Yak follows.
