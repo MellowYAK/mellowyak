@@ -3431,13 +3431,79 @@ he.expert.open|לפתוח את {0}|לפתוח את {0}
 expert.picking|Asking the expert which of the buttons here it is|Спрашиваю эксперта, какая из этих кнопок нужна
 expert.on_it|On it.|Понял, делаю.
 expert.on_it_opening|On it, opening {0}.|Понял, открываю {0}.
+expert.asks_brain|The expert asked something about this computer. I am looking it up.|Эксперт спросил кое-что об этом компьютере, смотрю.
 expert.press|Press {0}|Нажать «{0}»
 he.expert.picking|שואל את המומחה איזה מהכפתורים כאן נכון|שואל את המומחה איזה מהכפתורים כאן נכון
 he.expert.on_it|הבנתי, מתחיל.|הבנתי, מתחיל.
 he.expert.on_it_opening|הבנתי, פותח את {0}.|הבנתי, פותח את {0}.
+he.expert.asks_brain|המומחה שאל משהו על המחשב, אני בודק.|המומחה שאל משהו על המחשב, אני בודק.
 he.expert.press|ללחוץ על {0}|ללחוץ על {0}
 expert.done|Done, on the advice of the expert: {0}. Did it work?|Сделано по совету эксперта: {0}. Получилось?
 he.expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?|בוצע לפי עצת המומחה: {0}. זה הצליח?
+expert.window_left|Put {0} on the left half|Поставить {0} слева
+he.expert.window_left|להעביר את {0} לצד שמאל|להעביר את {0} לצד שמאל
+expert.window_right|Put {0} on the right half|Поставить {0} справа
+he.expert.window_right|להעביר את {0} לצד ימין|להעביר את {0} לצד ימין
+expert.window_top|Put {0} on the upper half|Поставить {0} сверху
+he.expert.window_top|להעביר את {0} לחצי העליון|להעביר את {0} לחצי העליון
+expert.window_bottom|Put {0} on the lower half|Поставить {0} снизу
+he.expert.window_bottom|להעביר את {0} לחצי התחתון|להעביר את {0} לחצי התחתון
+expert.window_center|Put {0} in the middle|Поставить {0} по центру
+he.expert.window_center|להעביר את {0} למרכז|להעביר את {0} למרכז
+expert.window_maximize|Make {0} fill the screen|Развернуть {0} на весь экран
+he.expert.window_maximize|להגדיל את {0} לכל המסך|להגדיל את {0} לכל המסך
+expert.window_minimize|Minimize {0}|Свернуть {0}
+he.expert.window_minimize|למזער את {0}|למזער את {0}
+expert.window_restore|Bring back {0}|Вернуть окно {0}
+he.expert.window_restore|להחזיר את {0}|להחזיר את {0}
+expert.close|Close {0}|Закрыть {0}
+he.expert.close|לסגור את {0}|לסגור את {0}
+expert.close_others|Close everything except {0}|Закрыть всё, кроме {0}
+he.expert.close_others|לסגור הכול חוץ מ־{0}|לסגור הכול חוץ מ־{0}
+expert.choose|Choose {0}|Выбрать {0}
+he.expert.choose|לבחור את {0}|לבחור את {0}
+expert.fill|Fill in {0}|Заполнить поле {0}
+he.expert.fill|למלא את השדה {0}|למלא את השדה {0}
+expert.keys|Press the keys {0}|Нажать клавиши {0}
+he.expert.keys|ללחוץ על המקשים {0}|ללחוץ על המקשים {0}
+expert.scroll_up|Scroll up|Прокрутить вверх
+he.expert.scroll_up|לגלול למעלה|לגלול למעלה
+expert.scroll_down|Scroll down|Прокрутить вниз
+he.expert.scroll_down|לגלול למטה|לגלול למטה
+expert.file_copy|Copy {0} to {1}|Скопировать {0} в {1}
+he.expert.file_copy|להעתיק את {0} אל {1}|להעתיק את {0} אל {1}
+expert.file_move|Move {0} to {1}|Переместить {0} в {1}
+he.expert.file_move|להעביר את {0} אל {1}|להעביר את {0} אל {1}
+expert.file_new_folder|Make the folder {0}|Создать папку {0}
+he.expert.file_new_folder|ליצור את התיקייה {0}|ליצור את התיקייה {0}
+expert.every_file|every file|каждый файл
+he.expert.every_file|כל קובץ|כל קובץ
+expert.year|year|год
+he.expert.year|שנה|שנה
+expert.month|month|месяц
+he.expert.month|חודש|חודש
+expert.read|Look for {0} in {1}|Найти {0} в {1}
+he.expert.read|לחפש {0} בתוך {1}|לחפש {0} בתוך {1}
+expert.wait|Wait for {0}|Подождать {0}
+he.expert.wait|לחכות ל־{0}|לחכות ל־{0}
+expert.look|See whether {0} is there|Проверить, есть ли {0}
+he.expert.look|לבדוק אם {0} נמצא|לבדוק אם {0} נמצא
+expert.check|Check that {0} is as it should be|Проверить, что {0} в нужном состоянии
+he.expert.check|לבדוק ש־{0} במצב הנכון|לבדוק ש־{0} במצב הנכון
+expert.files|{0} of {1} files|Файлов: {0} из {1}
+he.expert.files|{0} מתוך {1} קבצים|{0} מתוך {1} קבצים
+expert.skipped|I left {0} files as they are, because files with these names are there already: {1}|Не тронуто файлов: {0}, потому что файлы с такими именами уже есть: {1}
+he.expert.skipped|השארתי {0} קבצים כמו שהם, כי כבר יש שם קבצים בשמות האלה: {1}|השארתי {0} קבצים כמו שהם, כי כבר יש שם קבצים בשמות האלה: {1}
+expert.left_open|Windows closed: {0}. These are still open, perhaps with work that is not saved: {1}. Please look at them.|Закрыто окон: {0}. Эти ещё открыты, возможно, с несохранённой работой: {1}. Посмотрите на них.
+he.expert.left_open|חלונות שנסגרו: {0}. אלה עדיין פתוחים, אולי יש בהם עבודה שלא נשמרה: {1}. כדאי להסתכל עליהם.|חלונות שנסגרו: {0}. אלה עדיין פתוחים, אולי יש בהם עבודה שלא נשמרה: {1}. כדאי להסתכל עליהם.
+expert.refused|You said no, so I stopped there.|Вы отказались, поэтому я остановился.
+he.expert.refused|אמרת לא, אז עצרתי שם.|אמרת לא, אז עצרתי שם.
+expert.did|Done before that: {0}.|До этого сделано: {0}.
+he.expert.did|לפני זה בוצע: {0}.|לפני זה בוצע: {0}.
+expert.not_done|Not done: {0}.|Не сделано: {0}.
+he.expert.not_done|לא בוצע: {0}.|לא בוצע: {0}.
+expert.asks|The expert asks: {0}|Эксперт спрашивает: {0}
+he.expert.asks|המומחה שואל: {0}|המומחה שואל: {0}
 google.sees|Let Google look at the window when Yak does not get on|Показывать Google окно, когда Yak не справляется
 he.google.sees|ש־Google יראה את החלון כש־Yak לא מצליח|ש־Google יראה את החלון כש־Yak לא מצליח
 google.sees_help|Yak sends one picture of the window it is working in, without an account, and Google says what to press. The picture may show what is private in that window. Yak still presses by itself and asks where it always asks.|Yak отправляет один снимок окна, в котором работает, без учётной записи, и Google говорит, что нажать. На снимке может быть личное из этого окна. Нажимает по-прежнему сам Yak и спрашивает там же, где всегда.

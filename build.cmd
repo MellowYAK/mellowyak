@@ -27,6 +27,8 @@ copy /y studio.py dist\studio.py >nul
 copy /y models.py dist\models.py >nul
 if errorlevel 1 exit /b 1
 copy /y engine.py dist\engine.py >nul
+copy /y expert_plan.py dist\expert_plan.py >nul
+if errorlevel 1 exit /b 1
 copy /y tuner.py dist\tuner.py >nul
 copy /y engines.py dist\engines.py >nul
 copy /y contest.py dist\contest.py >nul
