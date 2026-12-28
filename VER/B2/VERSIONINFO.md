@@ -3570,3 +3570,11 @@ Date: 2026-12-28. Source before: alpha.522 (e2e7543). Files: `Small.cs`, `VoiceO
 - Questions that need a decision still open the chat, because the answer buttons are there.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.524 Speaking works again
+
+Date: 2026-12-28. Source before: alpha.523 (f127844). Files: `Companion.cs`.
+
+- Speaking to Yak failed at every attempt from alpha.515 to alpha.523: the recording thread read a control of the window, which Windows does not allow. It is read before the recording now, and the kind of such an error is written to the log.
+
+STATUS: built. The result in the real Yak follows.

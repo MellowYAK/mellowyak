@@ -851,9 +851,11 @@ sealed partial class Yak : Window {
         try {
             State(Mood.Listen,L("ui.listening"));
             WarmEar();var along=new AlongTheWay();int hush=HushAfter();
+            // Read here: the recording runs on another thread, and that one may not touch the controls of the window.
+            Action<byte[],bool> heardSoFar=null;if(recognitionEngine.SelectedIndex==1)heardSoFar=(part,rest)=>Dispatcher.BeginInvoke(new Action(()=>HearAlong(along,part,rest,id)));
             var gain=microphoneGain.Value;bool playStartSound=listenSound.IsChecked==true;
             shortcutRecording=true;finishSpeaking=false;
-            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}},()=>finishSpeaking,recognitionEngine.SelectedIndex==1?(Action<byte[],bool>)((part,rest)=>Dispatcher.BeginInvoke(new Action(()=>HearAlong(along,part,rest,id)))):null,hush));
+            var wav=await Task.Run(()=>MicrophoneCapture.Record(device.Id,30000,gain,v=>Dispatcher.BeginInvoke(new Action(()=>microphoneLevel.Value=v)),token.Token,true,()=>{if(playStartSound)try{MicrophoneCapture.PlayListenCue();}catch(Exception){}},()=>finishSpeaking,heardSoFar,hush));
             shortcutRecording=false;
             if(id!=voiceId)return;
             State(Mood.Think,L("speech.transcribing"));
@@ -861,9 +863,9 @@ sealed partial class Yak : Window {
             if(words==null)words=await RecognizeWave(wav);
             if(id!=voiceId)return;
             HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");
-        } catch(Exception) {
+        } catch(Exception ex) {
             if(id!=voiceId) return;
-            HostLog("audio_setup_failed");failed=true;
+            HostLog("audio_setup_failed");HostLog("audio_"+ex.GetType().Name);failed=true;
         }finally{shortcutRecording=false;openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
