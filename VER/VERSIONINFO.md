@@ -4373,3 +4373,14 @@ Date: 2026-12-28. Source before: alpha.499 (f1cb63f). Files: `runtime_yak.py`, `
 - A request to enter a story and tell about it ended as done although every press had failed; the answer came from the title. When no press succeeded, the end is now sent back once: do the step in another way, or say plainly that it was not carried out.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.501 The window is read before the person asks
+
+Date: 2026-12-28. Source before: alpha.500 (343a94d). Files: `runtime_yak.py`, `Companion.cs`.
+
+- Physical test of 500: Yak entered the main story of a news site, read it in two parts and told what it is about. This request had failed in 499.
+- What the window shows was sent only with requests of up to 8 words. A longer request spent a whole step of the model on looking first. It now goes with every request.
+- `StayReady`: while the person uses the computer and Yak waits, the waiting worker compares a tiny picture of the window every 2.5 seconds. Only after a change it reads the names of buttons, links and texts and the largest links again. Nothing is stored on disk or sent to a model. What was read serves the beginning of one request.
+- Limit: the waiting worker exists after the first request of a run. The model still reads the text of each request itself; preparing that reading too is the next step.
+
+STATUS: built. The result in the real Yak follows.

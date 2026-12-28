@@ -590,6 +590,7 @@ sealed partial class Yak : Window {
         input.ToolTip=L("compose.hint");System.Windows.Automation.AutomationProperties.SetName(input,L("compose.name"));
         input.TextChanged+=delegate {
             ShowInputHint();
+            if(!readiness.IsEnabled){readiness.Tick+=StayReady;readiness.Start();}
             if(input.Text.Length==0){manualDirection=false;lookedEarly=false;}
             else EarlyLook();
             if(!manualDirection)Direction(input,input.Text);
@@ -865,16 +866,28 @@ sealed partial class Yak : Window {
         else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");}
     }
     bool lookedEarly;
+    readonly DispatcherTimer readiness=new DispatcherTimer {Interval=TimeSpan.FromSeconds(2.5)};
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct LastInput {public uint size,time;}
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
+    // While the person works and Yak waits, what their window shows is kept ready. An unchanged window costs one tiny comparison.
+    void StayReady(object sender,EventArgs e){
+        var last=new LastInput {size=8};
+        if(showingSetup || !GetLastInputInfo(ref last) || unchecked((uint)Environment.TickCount-last.time)>60000)return;
+        SendLook();
+    }
     // Once per request, when the person begins to write or speak, the waiting worker reads the window they were using.
     void EarlyLook(){
-        if(lookedEarly || child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return;
-        lookedEarly=true;
+        if(lookedEarly || !SendLook())return;
+        lookedEarly=true;HostLog("early_look");
+    }
+    bool SendLook(){
+        if(child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return false;
         try{
-            if(warmCore.HasExited)return;
+            if(warmCore.HasExited)return false;
             byte[] line=Encoding.UTF8.GetBytes("{\"mode\":\"look\",\"window\":"+externalWindow+",\"pid\":"+externalPid+"}\n");
             var stream=warmCore.StandardInput.BaseStream;stream.Write(line,0,line.Length);stream.Flush();
-            HostLog("early_look");
-        }catch(Exception ex){HostLog(ex.GetType().Name);}
+            return true;
+        }catch(Exception ex){HostLog(ex.GetType().Name);return false;}
     }
     // The model on this computer comes into memory while the person still thinks about the first request. A request that comes earlier waits for the same start.
     void ReadyModel(){

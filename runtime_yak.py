@@ -953,14 +953,26 @@ _early_look=None
 def early_look(handle,pid):
     """The person began to write or speak: read what their window shows now, before the request arrives. Nothing is stored on disk."""
     global _early_look
-    _early_look=None;began=time.monotonic()
+    began=time.monotonic()
     try:
         import win32gui,win32process
         if type(handle) is not int or not win32gui.IsWindowVisible(handle) or win32gui.IsIconic(handle) or win32process.GetWindowThreadProcessId(handle)[1]!=pid:return
-        title=win32gui.GetWindowText(handle);labels=visible_labels(handle)
-        if labels:_early_look=(time.monotonic(),handle,pid,title,labels)
+        title=win32gui.GetWindowText(handle);picture=small_picture(handle);old=_early_look
+        if old and old[1:4]==(handle,pid,title) and picture and old[6] and time.monotonic()-old[7]<30 and sum(abs(a-b)>24 for a,b in zip(picture,old[6]))*50<len(picture):
+            _early_look=(time.monotonic(),*old[1:]);return # The same view as before: what was read still holds.
+        _early_look=None;labels=visible_labels(handle,seconds=.9)
+        import psutil
+        largest=largest_on_page(handle,.8) if is_browser(Path(psutil.Process(pid).exe()).name) else []
+        if labels:_early_look=(time.monotonic(),handle,pid,title,labels,largest,picture,time.monotonic())
         diagnostic("early_look",labels=len(labels),duration_ms=round((time.monotonic()-began)*1000))
     except Exception as exc:diagnostic("early_look_failed",type=type(exc).__name__)
+
+def small_picture(handle):
+    """A tiny grey picture of the window as it stands on the screen, only to tell whether anything changed. It is kept in memory and never leaves it."""
+    import win32gui
+    from PIL import ImageGrab
+    try:return ImageGrab.grab(win32gui.GetWindowRect(handle),all_screens=True).convert("L").resize((48,30)).tobytes()
+    except (OSError,ValueError):return None
 
 def labels_for_request(handle):
     """The early look when it is recent and the window still has the same title, otherwise a new one."""
@@ -973,20 +985,25 @@ def labels_for_request(handle):
     _request_labels=(time.monotonic(),handle,win32gui.GetWindowText(handle),labels)
     return labels
 
-_request_labels=None
+_request_labels=_largest_ready=None
 
 def early_labels(handle):
     global _early_look
+    # An action of the request changes the window, so what was read ahead serves only its beginning.
+    global _largest_ready
     look,_early_look=_early_look,None
     if look and look[1]==handle and time.monotonic()-look[0]<20:
         import win32gui,win32process
         if win32process.GetWindowThreadProcessId(handle)[1]==look[2] and win32gui.GetWindowText(handle)==look[3]:
-            diagnostic("early_look_used",age_ms=round((time.monotonic()-look[0])*1000))
+            diagnostic("early_look_used",age_ms=round((time.monotonic()-look[0])*1000));_largest_ready=(time.monotonic(),handle,look[3],look[5])
             return look[4]
     return visible_labels(handle)
 
 def largest_on_page(handle,seconds=1.2):
     """What takes the most room in the visible part of an open website: how a person sees at once what the main thing on it is."""
+    import win32gui
+    ready=_largest_ready
+    if ready and ready[1]==handle and time.monotonic()-ready[0]<4 and win32gui.GetWindowText(handle)==ready[2]:return ready[3]
     found=[]
     def read():
         import comtypes
@@ -5816,8 +5833,8 @@ def goal_context(req):
     except OSError:pass
     current=program_in_use(req)
     if current:
-        # A short follow-up is usually about what is on the screen, so its labels go with the request.
-        if len(req["goal"].split())<=8 and not current["minimized"]:
+        # What is on the screen goes with every request. Without it a whole step of the model went by only to look.
+        if not current["minimized"]:
             labels=labels_for_request(current["window_handle"])
             if labels:
                 current["visible_now"]=labels
