@@ -5026,6 +5026,7 @@ def run_tools(req,choice):
         choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
             dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
                  **(dict(methods_that_worked_before=earlier) if earlier else {}),
+                 **(dict(ways_that_worked_here=rt.expert_examples(req)) if rt.expert_examples(req) else {}),
                  **(dict(pages_reached_before=req["_sites_known"],pages_note=SITES_NOTE) if req.get("_sites_known") else {}),
                  **(dict(ways_that_failed_here=req["_methods_failed"]) if req.get("_methods_failed") else {}),
                  **(dict(learned_from_failures=req["_lessons"]) if req.get("_lessons") else {}),
@@ -5065,6 +5066,8 @@ def run_tools(req,choice):
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
             return
         if earlier:packet["methods_that_worked_before"]=earlier
+        examples=rt.expert_examples(req)
+        if examples:packet.update(ways_that_worked_here=examples,ways_note="Done here before for similar requests, perhaps in another language. The same program keeps things in similar places: use what fits this request.")
         if req.get("_sites_known"):packet.update(pages_reached_before=req["_sites_known"],pages_note=SITES_NOTE)
         if req.get("_methods_failed"):packet["ways_that_failed_here"]=req["_methods_failed"]
         if req.get("_lessons"):packet["learned_from_failures"]=req["_lessons"]

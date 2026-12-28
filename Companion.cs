@@ -323,7 +323,7 @@ sealed partial class Yak : Window {
         win.PreviewKeyDown+=delegate {MarkActive();};
         win.MouseMove+=delegate {MarkActive();};
         // What was changed counts, however the window is closed.
-        win.Closing+=delegate {if(settings.Visibility!=Visibility.Visible || child!=null)return;settingsWindow=null;Save();};
+        win.Closing+=delegate {if(settings.Visibility!=Visibility.Visible || child!=null)return;settingsWindow=null;Save();if(savedPreferences)ReadyModel();};
         win.Closed+=delegate {settingsWindow=null;settings.Visibility=Visibility.Collapsed;win.Content=null;settingsPage.Content=settingsBody;};
         win.Show();
     }

@@ -4363,3 +4363,13 @@ Date: 2026-12-28. Source before: alpha.593 (36faea3). Files: runtime_yak.py.
 - The file window for a picture is waited for until it can be used.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.595 Browser windows are not black, Done loads the model
+
+Date: 2026-12-28. Source before: alpha.594 (590ba0c). Files: runtime_yak.py, worker.py, Companion.cs.
+
+- A window that draws with the graphics card, such as a browser, is no longer photographed black when Yak takes a picture of that window alone. This holds for every place where Yak photographs a window.
+- Closing the settings, with Done or any other way, saves the choice and brings the chosen local model into memory at once.
+- What experts taught and what worked here is given to the local model as examples for similar requests, in any language. It chooses by meaning.
+
+STATUS: built. The result in the real Yak follows.

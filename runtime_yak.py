@@ -6906,6 +6906,20 @@ def expert_known(req):
             diagnostic("expert_known");return dict(source="remembered from "+str(row.get("source"))[:40],fields=row["fields"],snippets=[json.dumps(row["fields"],ensure_ascii=False)[:2500]],note="This way worked here before.")
     return None
 
+def expert_examples(req):
+    """Ways that experts gave and that worked here, for requests that are alike, in any language: the same program or website, or words in common. The model on this computer learns from them and chooses by meaning."""
+    if not memory_enabled(req) or not near_model(req):return []
+    if "_expert_examples" in req:return req["_expert_examples"]
+    import re
+    goal=str(req.get("goal") or "");keys=recall_keys(goal);program=str(req.get("_method_program") or "").rsplit(".",1)[0];found=[]
+    with db() as c:rows=c.execute("SELECT program,body,ok,fail FROM memory WHERE kind='expert' AND status='active' ORDER BY ok-fail DESC,updated DESC LIMIT 300").fetchall()
+    for name,body,ok,fail in rows:
+        row=json.loads(body);fields=row["fields"];same=bool(name) and (tab_named(goal,name) or bool(program) and tab_named(program,name));alike=len(keys&recall_keys(str(row.get("asked"))))
+        if same or alike>=3:found.append((same,alike,ok-fail,dict(person_asked=row.get("asked"),where=name or None,address=fields.get("address"),did=[s.get("open") or s.get("press") for s in fields.get("do") or []] or fields.get("steps"),confidence=confidence(ok,fail))))
+    found.sort(key=lambda r:r[:3],reverse=True);req["_expert_examples"]=[r[3] for r in found[:4]]
+    diagnostic("expert_examples",count=len(req["_expert_examples"]))
+    return req["_expert_examples"]
+
 def expert_keep(req):
     """After a task that was done with the help of an expert: the question and the steps, on this computer only. The person's "no" takes it out again."""
     said=req.get("_expert_said");asked=" ".join(str(req.get("goal") or "").split())
@@ -7311,10 +7325,27 @@ def experiment_context_fixture(req):
     return result
 
 
+def window_picture(hwnd):
+    """The selected window alone, also when something lies over it. Never the desktop. Programs that draw with the graphics card, such as browsers, come out black without the flag for the full content."""
+    from PIL import Image,ImageGrab
+    im=ImageGrab.grab(window=hwnd).convert("RGB")
+    if im.getbbox():return im
+    import ctypes,win32gui,win32ui
+    # The flag photographs with the invisible border; the picture is cut to the size that the first way gives.
+    l,t,r,b=win32gui.GetWindowRect(hwnd);wide,high=r-l,b-t;dc=win32gui.GetWindowDC(hwnd);source=win32ui.CreateDCFromHandle(dc);memory=source.CreateCompatibleDC();bitmap=win32ui.CreateBitmap()
+    try:
+        bitmap.CreateCompatibleBitmap(source,wide,high);memory.SelectObject(bitmap)
+        if not ctypes.windll.user32.PrintWindow(hwnd,memory.GetSafeHdc(),2):return im
+        full=Image.frombuffer("RGB",(wide,high),bitmap.GetBitmapBits(True),"raw","BGRX",0,1)
+    finally:memory.DeleteDC();source.DeleteDC();win32gui.ReleaseDC(hwnd,dc);win32gui.DeleteObject(bitmap.GetHandle())
+    if full.size==im.size:return full
+    from ctypes import wintypes
+    seen=wintypes.RECT();ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd,9,ctypes.byref(seen),ctypes.sizeof(seen))
+    left,top=(seen.left-l,seen.top-t) if (seen.right-seen.left,seen.bottom-seen.top)==im.size else (max(0,(full.width-im.width)//2),0)
+    return full.crop((left,top,left+im.width,top+im.height))
+
 def screenshot(hwnd):
-    from PIL import ImageGrab
-    # PrintWindow for the selected HWND only. Never fall back to desktop capture.
-    im=ImageGrab.grab(window=hwnd)
+    im=window_picture(hwnd)
     im.thumbnail((1280,900))
     buf=io.BytesIO()
     im.convert("RGB").save(buf,"JPEG",quality=78)
@@ -7322,9 +7353,8 @@ def screenshot(hwnd):
 
 def screenshot_context(hwnd):
     import win32api,win32gui
-    from PIL import ImageGrab
     before=win32gui.GetWindowRect(hwnd)
-    im=ImageGrab.grab(window=hwnd).convert("RGB")
+    im=window_picture(hwnd)
     original=im.size
     cursor=win32api.GetCursorPos()
     after=win32gui.GetWindowRect(hwnd)
@@ -9238,7 +9268,7 @@ def surface_once(a,req,save=False,pixels=False):
         frame=None
         regions=foreground_capture_regions(hwnd,visible_rect,req)
         if not regions and window_rect==visible_rect and fully_visible:
-            try:frame=ImageGrab.grab(window=hwnd).convert("RGB")
+            try:frame=window_picture(hwnd)
             except (OSError,ValueError):pass
         rect=next((r for r in (window_rect,visible_rect) if frame is not None and frame.size==(r[2]-r[0],r[3]-r[1])),None)
     if rect is None or frame is None or not frame.getbbox():
