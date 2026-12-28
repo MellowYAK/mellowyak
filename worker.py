@@ -7232,6 +7232,9 @@ def run_tools(req,choice):
             try:
                 ran=rt.page_steps_run(req,emit,read,beside)
                 if ran and req.get("_page_steps_done"):
+                    # The request also asks to tell what is there (summarize, what is worth it): the page the steps led to is read now and the person gets that, not the request repeated.
+                    req["_after_steps"]=True
+                    if rt.page_read(req,emit,read):return
                     # The expert saw the request done on the page: Yak stops here and says so, without another round of the model.
                     req["_reported_status"]="complete";rt.execution_state(req,"agent","completed",remaining=False,definitions=True)
                     emit("answer",rt.tr("expert.page_done",str(req.get("goal") or "").strip()[:200]),reason="completed");return

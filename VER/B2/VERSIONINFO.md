@@ -5481,3 +5481,12 @@ Date: 2026-12-28. Source before: alpha.713 (27a2c02). Files: runtime_yak.py
 - alpha.714: a step "choose value in [n]" sets the value in that list at once (opened, the entry chosen, closed; else its value set), without leaving the list open, so several lists and the final press run in one round. The step form tells the expert to give related steps together, such as from-year, to-year and search. Global: by numbers and kinds, not by any site.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.715 Summarize after the steps, on the results page
+
+Date: 2026-12-28. Source before: alpha.714 (6c2d58d). Files: runtime_yak.py worker.py
+
+- Owner's 714 run ("go to Homeless, search a Skoda Octavia 2016-2022 and summarize in simple words what there is"): the search was done (about five minutes, the window shows 5:16), but instead of a summary Yak repeated the request ("Done: ... The page shows it"). Log: the page reading ran before the steps, on the wrong page, read with the plain reader that finds no text, and waited 29 s for nothing; after the steps nobody read the results.
+- alpha.715: a request that acts and asks (search, then summarize) is carried out first; when the expert says done, Yak reads the page the steps led to (whole page, opened items if needed) and gives the summary in the laid-out form. Before the steps the reading is skipped. The reading uses the step reader again (30 s at most).
+
+STATUS: built. The result in the real Yak follows.

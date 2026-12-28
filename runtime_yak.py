@@ -9309,7 +9309,8 @@ def page_read(req,emit,read):
     # Only a question about the page: a request to do something goes to the step talk at once, without reading the page first.
     asks=re.search(r"(?i)\b(?:summar|what(?:'s| is| are)|which|tell me|worth|compare|recommend|is there|are there)|\?|\u05e1\u05db\u05dd|\u05ea\u05e1\u05db\u05dd|\u05de\u05d4 \u05d9\u05e9|\u05de\u05d4 \u05e9\u05d5\u05d5\u05d4|\u05e9\u05d5\u05d5\u05d4|\u05ea\u05d2\u05d9\u05d3|\u05d0\u05d9\u05d6\u05d4|\u05d4\u05d0\u05dd|\u05d9\u05e9 \u05e9\u05dd|\u05ea\u05de\u05dc\u05d9\u05e5|\u05d4\u05e9\u05d5\u05d5\u05d4",goal)
     acts=re.search(r"(?i)\b(?:search|find|open|go to|enter|press|click|type|choose|select)\b|\u05ea\u05d7\u05e4\u05e9|\u05d7\u05e4\u05e9|\u05ea\u05e4\u05ea\u05d7|\u05ea\u05d9\u05db\u05e0\u05e1|\u05ea\u05db\u05e0\u05e1|\u05ea\u05dc\u05d7\u05e5|\u05ea\u05d1\u05d7\u05e8|\u05ea\u05e8\u05e9\u05d5\u05dd|\u05ea\u05db\u05ea\u05d5\u05d1",goal)
-    if not asks or acts and not re.search(r"(?i)summar|\u05e1\u05db\u05dd|\u05e9\u05d5\u05d5\u05d4",goal):diagnostic("page_read_skipped",reason="action");return False
+    # A request that both acts and asks (search, then summarize) is carried out first; the page is read after the steps, on the page they led to.
+    if not asks or acts and not req.get("_after_steps"):diagnostic("page_read_skipped",reason="action");return False
     emit("toolStep",tr("page.reading"))
     for attempt in range(2):
         shots=[];last=None;moved=0
@@ -9342,7 +9343,7 @@ def page_read(req,emit,read):
                   "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
                   "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")
         req["_looked_parts"]=None
-        try:out=google_ask(req,question,30,"google",picture=place) or {}
+        try:out=google_ask(req,question,30,"pagesteps",picture=place) or {}
         except InterruptedError:raise
         except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
         finally:place.unlink(missing_ok=True)
@@ -9370,7 +9371,7 @@ def page_read(req,emit,read):
             again=(f"Here are the items you named, opened one after another, the screen after each. Now answer the person: {goal}. "
                    "Directly and practically, in the language of the request, as a knowledgeable friend: the main options with their prices and details, and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short. "
                    "Lay it out to be read at a glance: a heading line starting with #, points starting with - , prices and names in **bold**, a bar written as [60%] where a share helps. No tables.")
-            try:out=google_ask(req,again,30,"google",picture=place) or {}
+            try:out=google_ask(req,again,30,"pagesteps",picture=place) or {}
             except InterruptedError:raise
             except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
             finally:place.unlink(missing_ok=True)
@@ -9395,6 +9396,10 @@ def page_first(req,emit,read,choose):
         diagnostic("page_first_skipped",reason="mode");return False
     goal=" ".join(str(req.get("goal") or "").split())
     if not 2<=len(goal)<=300 or private_text(goal) or "://" in goal or named_program(goal) or window_words(goal):diagnostic("page_first_skipped",reason="words");return False
+    # "Go to the website X" names a website: it is opened by its address at once, not looked for on the page that happens to be open.
+    said=re.sub(r"[.!?\u200e\u200f]+$","",goal)
+    site_asked=next((m for m in (re.fullmatch(p,said,re.I) for p in spoken("google_go")) if m),None)
+    if site_asked and re.search(r"(?i)\b(?:web)?site\b|\u05d0\u05ea\u05e8|\u0441\u0430\u0439\u0442",said):diagnostic("page_first_skipped",reason="website_named");return False
     page=page_in_front(req)
     if not page:diagnostic("page_first_skipped",reason="no_page");return False
     from pywinauto.uia_defines import IUIA
