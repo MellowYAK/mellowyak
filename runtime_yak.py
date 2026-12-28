@@ -1278,6 +1278,7 @@ def instant_parse(goal):
         found=re.fullmatch(pattern,bare,flags=re.I)
         # "In program X, ..." is the same command for the window of that program.
         inner=instant_parse(found["rest"]) if found else None
+        if inner and inner.get("step"):inner=dict(kind="scroll",ticks=inner["step"])
         if inner and not inner.get("app") and inner["kind"] in ("place","entry","named","keys","type","scroll"):return dict(inner,app=found["app"].strip(" \"'"))
     for work,pattern in INSTANT_FILE_WORK:
         found=re.fullmatch(pattern,bare,flags=re.I)
@@ -1304,7 +1305,9 @@ def instant_parse(goal):
         if found:
             much=found["much"] or "";times=int(found["n"] or 0);pages=int(found["pages"] or 0)
             ticks=times*4 if times else pages*8 if pages else 2 if much in words["little"] else 4 if much in words["half"] else 8 if much in words["page"] else 5
-            return dict(kind="scroll",ticks=ticks*(1 if found["dir"] in words["up"] else -1)) if ticks else None
+            way=1 if found["dir"] in words["up"] else -1
+            if not much:return dict(kind="glide",direction=-way,speed=2,step=ticks*way) # No amount was said: the page moves until its end or until they stop it.
+            return dict(kind="scroll",ticks=ticks*way) if ticks else None
         found=re.fullmatch(words["glide"],low)
         if found:
             parts=found.groupdict();return dict(kind="glide",direction=-1 if parts.get("up") else 1,speed=1 if parts.get("slow") else 4 if parts.get("fast") else 2)
@@ -1650,9 +1653,11 @@ def instant_command(source,emit,read):
         if kind=="glide":
             if req.get("readOnly") is True:return False
             if not quiet_mode(req) and win32gui.GetForegroundWindow()!=handle:present_user_window(handle,binding)
-            if not glide_start(handle,plan["direction"],plan["speed"],source.get("host")):return False # Nothing moved. The model may know another way.
-            diagnostic("instant_command",kind=kind,verified=True,program=exe,**times)
-            emit("answer",tr("instant.glide"));return True
+            if glide_start(handle,plan["direction"],plan["speed"],source.get("host")):
+                diagnostic("instant_command",kind=kind,verified=True,program=exe,**times)
+                emit("answer",tr("instant.glide"));return True
+            if not plan.get("step"):return False # Nothing moved. The model may know another way.
+            plan=dict(kind="scroll",ticks=plan["step"]);kind="scroll" # Not every window tells Windows how it moves. The wheel moves it a part.
         if kind=="scroll" and quiet_mode(req):
             host.check_identity(binding);persons=win32gui.GetForegroundWindow();sent=True
             moved=scroll_quietly(handle,plan["ticks"]);mark("response")
@@ -3549,7 +3554,7 @@ def memory_rules(req):
             ' The confidence of a method comes from earlier results and from what the person said about them. high: follow its steps directly and check the result. medium: also check after each change. low: look first and prefer another way that is visible.'
             ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
             ' taught_by_person holds what the person explained to you after a mistake or by themselves. Follow it like their own words, by meaning, also on a similar page or program that is not named. not_proven_yet marks a correction after a mistake: do it that way now. An entry with review_of_the_task holds the exact words of their review of that earlier task: understand what they really wanted, and give in learned one general rule for it, with replaces its id and quote copied from the review, beside whatever the current request needs.'
-            ' "learned":[{"rule":"one general sentence in the language of the person: when asked for what, do or take what","quote":"exact words copied from the current request","where":"everywhere, website or program","replaces":ID or null}] in the final result, whenever the current message explains how something is to be understood or done, or corrects what you did. Think like someone who is being taught: keep the idea and not the single case. website or program only when they say that it is so here; otherwise everywhere. When a correction also shows what they wanted, do that now.'
+            ' "learned":[{"rule":"one general sentence in the language of the person: when asked for what, do or take what","quote":"exact words copied from the current request","where":"everywhere, website or program","replaces":ID or null}] in the final result, whenever the current message explains how something is to be understood or done, or corrects what you did. Think like someone who is being taught: keep the idea and not the single case. website or program only when they say that it is so here; otherwise everywhere. When a correction also shows what they wanted, do that now. A complaint about waiting or slowness teaches no rule, and no rule may say to leave out a check.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'
@@ -3674,7 +3679,7 @@ def update_person_memory(req,acted=False):
             old=item.get("replaces") if isinstance(item,dict) else None
             review=c.execute("SELECT body FROM memory WHERE id=? AND kind='taught' AND source='review'",(old,)).fetchone() if type(old) is int and old in req.get("_rules_known",()) else None
             if not quote and review:quote=spoken_quote(item.get("quote"),review[0])
-            if not quote or len(quote.split())<3:continue # "Faster" steers one task and is no rule.
+            if not quote or len(quote.split())<3 or not review and str(req.get("goal","")).strip().endswith("?"):continue # "Faster" steers one task and is no rule, and a question such as "why does it take so long" teaches nothing.
             program,site=place_now(req);where=item.get("where")
             told=(req.get("_reviews_open") or {}).get(str(item.get("review") or ""))
             if told:

@@ -3441,3 +3441,13 @@ Date: 2026-12-28. Source before: alpha.508 (db3fc2f). Files: `worker.py`, `runti
 - The reason is recorded when the model does not read ahead, for example because it is still being loaded.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.510 Scrolling up and down without an amount
+
+Date: 2026-12-28. Source before: alpha.509 (673b2c6). Files: `runtime_yak.py`.
+
+- Result of 509 in the real Yak: "go to the site CNN, open the main story and scroll in it" began to move after 19 seconds instead of 43 and went evenly to the end of the page by itself. The first decision took 6.1 seconds instead of 19.5, because the model had read everything except the request while the person turned to Yak.
+- "Scroll up" and "scroll down" without an amount moved one step and stopped. They now move evenly to the end like "scroll". With an amount ("a little", "a page") they move that amount. A window that does not tell Windows how it moves is still moved a part by the wheel.
+- A question or a complaint about waiting no longer becomes a rule, and no rule may say to leave out a check.
+
+STATUS: built. The result in the real Yak follows.
