@@ -7318,7 +7318,7 @@ def check_fields(text):
         elif isinstance(row,dict) and row.get("fixed") is True and {"name","address","steps"}<=set(row):found=dict(plan=row)
     return found
 
-EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and __import__("re").search(r'"n"\s*:\s*[1-9]|"steps"\s*:\s*\[\s*\]',text) else {})) # No steps at all is an answer too: the request is done.
+EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and "Answer only with JSON" not in text and "Answer again only with JSON" not in text and __import__("re").search(r'"n"\s*:\s*[1-9]|"steps"\s*:\s*\[\s*\]',text) else {})) # No steps at all is an answer too: the request is done. Text of our own question is never an answer.
 EXPERT_FORMS=dict(plan=("google",google_fields),pick=("pick",pick_fields),answer=("answer",answer_fields),check=("check",check_fields))
 EXPERTS.update(answer=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,answer_fields)),check=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,check_fields)))
 
@@ -7446,6 +7446,7 @@ def expert_left_over(site="google"):
 
 # One conversation for each expert and each request of the person. Its window stays outside the screen and is closed when the request is over.
 TALK_SECONDS=180
+KEEP_TALK_SECONDS=1800 # One conversation with an expert stays for the session: a new request goes on in it, so the expert knows what came before.
 _talks={};_talk_locks=dict(google=_threads.Lock(),chatgpt=_threads.Lock())
 
 # A small process beside the window. It closes the window when nobody uses it any more, also when the worker or Yak was ended at once. It knows the window by the pid and the time of creation only.
@@ -7542,6 +7543,12 @@ def talk_begin(req):
                 except psutil.Error:continue
             talk_note(site,_talks[site]["own"],"busy");diagnostic("expert_talk",stage="goes_on",expert=site)
             if row[2]=="asks":req["_talk_goes_on"]=True
+        elif len(row)==6 and row[2] in ("waits","asks","kept") and time.time()-float(row[3])<KEEP_TALK_SECONDS and (own or psutil.pid_exists(int(row[0]))):
+            # A new request goes on in the same conversation; the expert is told that a new request begins.
+            if not own:
+                try:_talks[site]=dict(own=psutil.Process(int(row[0])),window=0,asked=[],good=True,base=int(time.time())%9000)
+                except psutil.Error:continue
+            _talks[site]["new_request"]=True;talk_note(site,_talks[site]["own"],"busy");diagnostic("expert_talk",stage="kept",expert=site)
         elif own:talk_end(site)
         else:_talks.pop(site,None);expert_left_over(site)
 
@@ -7551,6 +7558,7 @@ def talk_over(mode,answer,planned=False):
     asks=mode=="chat" and str(answer or "").rstrip(" \u200e\u200f").endswith("?")
     for site,talk in list(_talks.items()):
         if asks and talk["own"].is_running():talk_note(site,talk["own"],"asks" if planned else "waits")
+        elif talk["own"].is_running():talk_note(site,talk["own"],"kept") # Stays for the next request of the session.
         else:talk_end(site)
 
 def talk_leave():
@@ -7558,7 +7566,7 @@ def talk_leave():
     import psutil
     for site,talk in list(_talks.items()):
         row=expert_noted(site)
-        if row and row[0]==str(talk["own"].pid) and row[2:3] not in (["waits"],["asks"],["left"]):expert_left_over(site)
+        if row and row[0]==str(talk["own"].pid) and row[2:3] not in (["waits"],["asks"],["left"],["kept"]):expert_left_over(site)
     if _ready["own"]:
         try:_ready["own"].terminate()
         except psutil.Error:pass
@@ -7776,7 +7784,7 @@ def expert_start(command,site="google",state="busy"):
 def expert_ready(req=None):
     """One empty private window outside the screen, so that the first question does not wait for a browser to start. It is closed when nobody needed it for five minutes."""
     site=next(iter(expert_for(req,"planner")),"google") if req else "google"
-    if _ready["own"] and _ready["own"].is_running() or expert_noted(site)[2:3] in (["waits"],["asks"]):return
+    if _ready["own"] and _ready["own"].is_running() or expert_noted(site)[2:3] in (["waits"],["asks"],["kept"]):return
     exe=default_browser();private=PRIVATE_WINDOW.get(exe.name.casefold(),"--incognito")
     if private.startswith("-private"):return
     with _talk_locks[site]:
@@ -7826,7 +7834,12 @@ def talk_ask(req,question,seconds,expert,show,picture,site):
                 window=next(iter(talk_windows(talk["own"].pid)),0) if talk["own"].is_running() else 0
                 page=window and uia.ElementFromHandle(window).FindFirst(4,uia.CreatePropertyCondition(30003,50030));place=urlsplit(str(page.GetCurrentPropertyValue(30045) or "")) if page else None
                 if page and here((place.hostname or "").casefold(),place.path):
-                    base=talk.get("base",0);mark=f"Question {base+len(talk['asked'])+1}: ";words=mark+talk_words(question,talk["asked"],base);talk_note(site,talk["own"],"busy")
+                    base=talk.get("base",0);mark=f"Question {base+len(talk['asked'])+1}: "
+                    if talk.pop("new_request",False):
+                        # The person asked something new: the expert hears that the earlier request is over and what this one is about, in full.
+                        words=mark+"A new request of the person begins now; the earlier one is over. "+question;talk["base"]=base+len(talk["asked"]);talk["asked"]=[]
+                    else:words=mark+talk_words(question,talk["asked"],base)
+                    talk_note(site,talk["own"],"busy")
                     old=page_words(uia,page,True)
                     if picture:attach_picture(uia,window,talk["own"],picture,words);done=True
                     else:done=talk_type(uia,window,words)
@@ -8727,7 +8740,7 @@ def page_steps_run(req,emit,read,beside):
     if not page:return whole
     did="; ".join(p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+". "
-    head+=("Every step worked. What now? Look at the page now: if it already shows what the person asked, answer {\"steps\":[]}; otherwise give the next steps" if whole else "This step did not work: "+plans[len(done)][0]+". What now? The page as it is now follows")
+    head+=("Every step worked. What now? Look at the page now: if it already shows what the person asked, answer with an empty list of steps; otherwise give the next steps" if whole else "This step did not work: "+plans[len(done)][0]+". What now? The page as it is now follows")
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
     fields=page_steps_ask(req,page_question(req,head,page),page) or {}
     if not (fields.get("fields") or {}).get("page_steps"):

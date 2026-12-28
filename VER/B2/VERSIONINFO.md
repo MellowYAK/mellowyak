@@ -5123,3 +5123,13 @@ Date: 2026-12-28. Source before: alpha.673 (b14a849). Files: runtime_yak.py.
 - Owner run "open the Yad2 home page": the expert was asked about the page before Yak opened the site, and its step (press the Yad2 home link) was already done; the plan pause asked for it. Now the address is kept with the question; when the page changed since, the old steps are not run, and the expert is asked at once with the page now ("what now?"); {"steps":[]} ends the request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.675 One expert conversation per session, own question never read as answer
+
+Date: 2026-12-28. Source before: alpha.674 (625dfc9). Files: runtime_yak.py.
+
+- Owner's 674 run (year 2026 on Yad2): the page had changed, so the expert was asked again ("what now?"); its answer was read as no steps at once, because the follow-up question typed into the expert's chat held the empty form {"steps":[]}, and Yak read his own question back as the answer. The model then went on alone, around and around, and never pressed search.
+- Fixes: the question says "an empty list of steps" instead of the form; the reader of the page steps never takes a text that holds our own "Answer only with JSON" words.
+- Owner: one conversation with the expert for the whole session, not one per request. The expert window now stays after a request ("kept") for up to 30 minutes; the next request goes on in it, and the expert is told "A new request of the person begins now; the earlier one is over" with the new request in full, so it knows the context (for example, now we go to another site). Every round sends the page with a picture of the screen, so the expert sees whether the step worked and says what now.
+
+STATUS: built. The result in the real Yak follows.

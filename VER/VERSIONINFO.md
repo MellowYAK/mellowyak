@@ -6162,3 +6162,13 @@ Date: 2026-12-28. Source before: alpha.673 (b14a849). Files: runtime_yak.py.
 - The rounds already go on in the same expert conversation (the expert's browser window stays for the request). Now the expert is told to stop its steps right after a press that opens something whose entries it cannot see yet (such as the list of years); Yak runs the steps, sends the page as it is then with what was done and asks "What now?"; up to six rounds; {"steps":[]} ends it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.675 One expert conversation per session, own question never read as answer
+
+Date: 2026-12-28. Source before: alpha.674 (625dfc9). Files: runtime_yak.py.
+
+- Owner's 674 run (year 2026 on Yad2): the page had changed, so the expert was asked again ("what now?"); its answer was read as no steps at once, because the follow-up question typed into the expert's chat held the empty form {"steps":[]}, and Yak read his own question back as the answer. The model then went on alone, around and around, and never pressed search.
+- Fixes: the question says "an empty list of steps" instead of the form; the reader of the page steps never takes a text that holds our own "Answer only with JSON" words.
+- Owner: one conversation with the expert for the whole session, not one per request. The expert window now stays after a request ("kept") for up to 30 minutes; the next request goes on in it, and the expert is told "A new request of the person begins now; the earlier one is over" with the new request in full, so it knows the context (for example, now we go to another site). Every round sends the page with a picture of the screen, so the expert sees whether the step worked and says what now.
+
+STATUS: built. The result in the real Yak follows.
