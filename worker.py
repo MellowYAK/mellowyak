@@ -2464,7 +2464,22 @@ def current_state_row(req):
 
 READING_TOOLS=frozenset("yak."+n for n in "control_list window_text directory_scan path_info file_read read_file process_list list_windows window_status".split())
 
-def cited_readings(observations,cited,last_action):
+def fitting_part(text,answer,limit=2500):
+    """Of a long text the lines that the answer speaks about, with their neighbours, in their own order. The beginning of a page is often only its menu."""
+    import re
+    text=str(text)
+    if len(text)<=limit:return text
+    lines=[l for l in (text.replace("\\n","\n").split("\n") if text.count("\n")<3 else text.split("\n")) if l.strip()]
+    said={w[-6:] for w in re.findall(r"\w{2,}",str(answer).casefold())}
+    if not said or len(lines)<3:return text[:limit]
+    weight=[len({w[-6:] for w in re.findall(r"\w{2,}",l.casefold())}&said) for l in lines];kept=set();size=0
+    for i in sorted(range(len(lines)),key=lambda i:-weight[i]):
+        if not weight[i]:break
+        for j in (i,i-1,i+1):
+            if 0<=j<len(lines) and j not in kept and size+len(lines[j][:900])<=limit:kept.add(j);size+=len(lines[j][:900])+1
+    return "\n".join(lines[i][:900] for i in sorted(kept)) or text[:limit]
+
+def cited_readings(observations,cited,last_action,answer=""):
     """What the host itself read from the program or the disk for this answer, after the last action. A picture may not show all of it."""
     rows=[]
     for o in observations:
@@ -2476,8 +2491,21 @@ def cited_readings(observations,cited,last_action):
             if o["tool"]=="yak.control_list":
                 text=json.dumps([{k:i[k] for k in ("role","label","value") if i.get(k) not in (None,"")} for i in data["items"]],ensure_ascii=False)
         except (ValueError,TypeError,KeyError,AttributeError):pass
-        rows.append(dict(ref="reading:"+str(o["id"]),tool=o["tool"][4:],read=str(text)[:2500]))
+        rows.append(dict(ref="reading:"+str(o["id"]),tool=o["tool"][4:],read=fitting_part(text,answer)))
     return rows[-3:]
+
+def arrived_by_one_press(req,row,choice,observations):
+    """One press on a link, a new address read back from the browser, and an answer about a fresh look at that page: Windows and the picture agree already."""
+    import re
+    steps=[s for s in req.get("_steps_done") or [] if s.get("action") in ("control_action","surface_input","app_open_url","desktop_click","window_close","file_create")]
+    if len(steps)!=1 or steps[0].get("action")!="control_action" or steps[0].get("operation") not in (None,"invoke") or row.get("failed") or int(row["id"])<=(req.get("_desktop_last_action") or 0):return None
+    address=rt.one_press_led_to(req);seen=str(row.get("result") or "").casefold()
+    if not address or address.split("://")[-1].split("?")[0].casefold().rstrip("/") not in seen:return None
+    seen+=" ".join(str(o["result"]).casefold() for o in observations if not o["failed"] and o["tool"] in READING_TOOLS and str(o["id"]) in {str(e) for e in choice["evidence"]} and str(o["id"]).isdigit() and int(o["id"])>(req.get("_desktop_last_action") or 0))
+    # What the answer names has to stand on the page that was read. An account of its content needs more of it than the name of a page.
+    named=[w for w in re.findall(r"[^\W\d_]{4,}",str((choice.get("verification") or {}).get("postcondition") or choice["text"]).casefold())]
+    if not named or sum(w in seen or len(w)>4 and w[1:] in seen for w in named)<len(named)*(.6 if len(named)>12 else .34):return None
+    return dict(observed=choice["text"],source="address",confirmed=True)
 
 def native_completion_assessment(req,row,goal,proposed=None,readings=()):
     """Read-only assessment of the requested outcome from the current scoped state."""
@@ -3277,7 +3305,9 @@ FINAL_RESULT_SCHEMA=dict(type="object",required=["text","status","evidence"],pro
     text=dict(type="string"),status=dict(type="string",enum=["complete","incomplete","clarification"]),
     evidence=dict(type="array",items=dict(type="string")),basis=dict(type="string",enum=["conversation","evidence"],description="conversation: an answer from the dialogue or general knowledge that claims nothing done or seen on this computer. evidence: a result done or seen on this computer, proven by the cited observations."),verification=dict(type="object"),
     remember=dict(type="array",items=dict(type="object")),forget=dict(type="array",items=dict(type="integer")),
-    ongoing=dict(type="array",items=dict(type="object")),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
+    ongoing=dict(type="array",items=dict(type="object")),learned=dict(type="array",items=dict(type="object"),description="What the person teaches or corrects in this very message: rule, quote, where, replaces."),task=dict(type="string",description="After something was done on this computer: a short general name for this kind of task with the program name, in the person's language, without personal content. Otherwise an empty string."),previous_task_worked=dict(type=["boolean","null"],description="Only when the person now says that the previous task did (true) or did not (false) work, also in few words such as: yes, exactly that; or: no, not that. Otherwise null."),speaker=dict(type=["object","null"]),chat=dict(type="object")))
+
+SITES_NOTE="Pages of websites that Yak reached before for this person. If one is what is asked for now, open its address at once with app_open_url instead of searching for the way again. If it no longer shows that, go by the links in pressed or find the way on the site."
 
 def only_outdated(observation):
     """Whether a step failed only because the window had moved on since the last look. Nothing was sent, and nothing stands in the way."""
@@ -3428,7 +3458,7 @@ def finished_ahead(req,observations,goal,failed,closure_checks):
     look=row or current_state_row(req)
     if not look:return None
     if not row and rt.other_program(req,json.loads(look["result"]).get("hwnd")) and json.loads(look["result"]).get("hwnd") not in req.get("_acted_windows",[]):return None
-    found=native_completion_assessment(req,look,goal,words,cited_readings(observations,{str(last)},last))
+    found=native_completion_assessment(req,look,goal,words,cited_readings(observations,{str(last)},last,words))
     rt.diagnostic("finished_ahead",confirmed=bool(found and found.get("confirmed")))
     if not found or not found.get("confirmed"):return None
     title=str((req.get("_ahead") or {}).pop("task",None) or "")
@@ -4762,12 +4792,14 @@ def run_tools(req,choice):
         try:
             interface=rt.known_interface(req)
             earlier=rt.known_methods(req) if req.get("_program_hint") else []
+            rt.known_sites(req,json.dumps(goal,ensure_ascii=False,default=str))
         except Exception as exc:
             interface,earlier=None,[]
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
         choice=agent_json(req,follow+" Start with first_decision: many messages are conversation and need a final result without any function. For a requested action choose one valid tool action and continue until the entire original goal is verified.",
             dict(goal=goal,tool_contracts=contracts,**(dict(known_interface=interface) if interface else {}),
                  **(dict(methods_that_worked_before=earlier) if earlier else {}),
+                 **(dict(pages_reached_before=req["_sites_known"],pages_note=SITES_NOTE) if req.get("_sites_known") else {}),
                  **(dict(ways_that_failed_here=req["_methods_failed"]) if req.get("_methods_failed") else {}),
                  **(dict(learned_from_failures=req["_lessons"]) if req.get("_lessons") else {}),
                  # Kept beside the request: inside the long rules a plain statement was still treated as a screen task.
@@ -4806,6 +4838,7 @@ def run_tools(req,choice):
             rt.diagnostic("memory_read_failed",type=type(exc).__name__)
             return
         if earlier:packet["methods_that_worked_before"]=earlier
+        if req.get("_sites_known"):packet.update(pages_reached_before=req["_sites_known"],pages_note=SITES_NOTE)
         if req.get("_methods_failed"):packet["ways_that_failed_here"]=req["_methods_failed"]
         if req.get("_lessons"):packet["learned_from_failures"]=req["_lessons"]
         interface=rt.known_interface(req)
@@ -5015,7 +5048,7 @@ def run_tools(req,choice):
                     if fulfilled is False:quote_ok=False
                 if complete and candidate and quote_ok and not historical:
                     row=looked or next((x for x in observations if x["id"]==candidate),None)
-                    assessment=ahead_found[0] if ahead_found else native_completion_assessment(req,row,goal,choice["text"],cited_readings(observations,{str(e) for e in choice["evidence"]},last_action)) if row else None
+                    assessment=ahead_found[0] if ahead_found else row and arrived_by_one_press(req,row,choice,observations) or native_completion_assessment(req,row,goal,choice["text"],cited_readings(observations,{str(e) for e in choice["evidence"]},last_action,choice["text"])) if row else None
                     if assessment:
                         # The assessment sees one window. For a verified launch it must not replace
                         # the answer with a claim about windows that it could not see.
@@ -5651,9 +5684,11 @@ def run_tools(req,choice):
                 result=rt.mcp(req,"call",call,emit,read,
                     exit_selector=lambda observation,deadline,step:select_graceful_exit(req,observation,deadline,step))
             else:
+                if name=="yak.control_action":rt.note_page_before(call["arguments"],req)
+                elif name in ("yak.surface_input","yak.desktop_click"):req["_page_presses"]=req.get("_page_presses",0)+2 # Not one plain press any more.
                 if name=="yak.app_open_url":
                     # What the person said and what was read: only an address from there is not a guess.
-                    req["_address_words"]=json.dumps([goal,[o["result"] for o in observations if o["tool"]!="yak.app_open_url"]],ensure_ascii=False,default=str)
+                    req["_address_words"]=json.dumps([goal,req.get("_sites_known"),[o["result"] for o in observations if o["tool"]!="yak.app_open_url"]],ensure_ascii=False,default=str)
                 result=rt.mcp(req,"call",call,emit,read)
         except Exception as exc:
             exc=rt.before_effect(exc,name,req)

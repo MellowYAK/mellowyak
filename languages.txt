@@ -304,6 +304,11 @@ memory.kind.method|How to|Способ
 memory.kind.matter|In progress|В процессе
 memory.kind.map|Program map|Карта программы
 memory.kind.lesson|Learned from a failure|Урок из неудачи
+memory.kind.site|Page of a website|Страница сайта
+memory.kind.taught|You taught Yak|Вы научили Яка
+diag.feedback|Export what worked and what did not|Экспорт: что получилось и что нет
+diag.feedback_notice|The file holds the chats that you marked with "It did not work", the tasks that you marked with "It worked", and what you taught Yak. It can contain private text. What was already handled stays out. Nothing is sent.|Файл содержит разговоры с отметкой «Не получилось», задания с отметкой «Получилось» и то, чему вы научили Яка. В нём может быть личный текст. Уже обработанное не входит. Ничего не отправляется.
+diag.feedback_done|Saved. Did not work: {0}. Worked: {1}. Already handled and left out: {2}.|Сохранено. Не получилось: {0}. Получилось: {1}. Уже обработано и не включено: {2}.
 mem.lesson.no_visible_effect|It changed nothing.|Ничего не изменилось.
 mem.lesson.led_to_message|It only opened a message of the program.|Открылось только сообщение программы.
 mem.lesson.same_state_again|It led back to the same place.|Это вернуло в то же место.

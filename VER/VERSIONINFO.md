@@ -4343,3 +4343,21 @@ Files: `runtime_yak.py` (`site_name`, `host_exists`, `check_address_source`, `pa
 - A page that did not open is no reason to ask the person.
 - The alpha.497 examination has no valid result: two examinations ran at the same time by mistake and disturbed each other.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.499 Yak remembers the way on a website
+Baseline: alpha.498, c2631ed2.
+Files: `runtime_yak.py` (`save_site`, `known_sites`, `site_failed`, `rate_site`, `keep_for_training`, `rate_task`), `worker.py` (`SITES_NOTE`), `Chat.cs`, `languages.txt`.
+- After a confirmed task on a website Yak keeps the site, the address of the page and the names it pressed. Next time it opens that page at once.
+- Search words, codes, long numbers and private text are left out of a kept address. Nothing is kept when memory is off or during an examination.
+- "It worked", by button or in words, counts double for that page. "It did not work" takes the page out. An address that fails to open twice is no longer offered.
+- The verdict also writes a record for later training into the local folder HeyYak/Training: `worked` holds the one task as a good example, `failed` holds the whole chat up to that task. A changed verdict replaces the record. Nothing is sent anywhere.
+- On alpha.498 the sign-in page of a site was reached by its own link after a guessed address was refused.
+- The names of the links on the open page were already before the model, and it still guessed an address first. The request now says beside them that a page inside the site is reached by pressing one of them in the first call.
+- After one press that led to a new address, read back from the browser, and a fresh look at that page, no second check by the model follows. In the measured case it took 13.7 of the 27 seconds between the open page and the answer. Tasks with more than one action keep the second check.
+- "Forget everything" also removes the training records.
+- From a second log: an answer was ready after 52 seconds and came after 118. The separate check got only the first 2,500 signs of the page that had been read, which were its menu and advertisements, and twice said that the article was not read. It now gets the lines that the answer speaks about.
+- `largest_on_page`: the request names the links that take the most room on the open page. Yak had taken a line of short news at the top for the main story.
+- `teach`, `known_rules`: when the person explains or corrects, Yak keeps one general rule with their own words as proof: for everything, for this website or for this program. The rules are given back with later requests (`taught_by_person`) and can be read, changed and deleted on the memory screen. A page or a program can never teach.
+- A verdict in words counts like the buttons, and the words are kept with the record of that task.
+- `export_feedback`: a menu command exports all verdicts that were not handled yet. `TestTools/feedback.py` lists them and marks them as handled; those stay out of the next export.
+STATUS: built. The result in the real Yak follows.

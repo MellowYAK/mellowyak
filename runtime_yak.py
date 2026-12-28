@@ -985,6 +985,31 @@ def early_labels(handle):
             return look[4]
     return visible_labels(handle)
 
+def largest_on_page(handle,seconds=1.2):
+    """What takes the most room in the visible part of an open website: how a person sees at once what the main thing on it is."""
+    found=[]
+    def read():
+        import comtypes
+        comtypes.CoInitialize()
+        try:
+            from pywinauto.uia_defines import IUIA
+            uia=IUIA().iuia;cache=uia.CreateCacheRequest()
+            for prop in (30001,30003,30005):cache.AddProperty(prop)
+            page=uia.ElementFromHandle(handle).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
+            if not page:return
+            wanted=uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50005),uia.CreatePropertyCondition(30022,False))
+            whole=page.CurrentBoundingRectangle;area=max(1,(whole.right-whole.left)*(whole.bottom-whole.top));rows=page.FindAllBuildCache(4,wanted,cache)
+            for i in range(min(rows.Length,300)):
+                row=rows.GetElement(i);r=row.CachedBoundingRectangle;name=" ".join(str(row.CachedName or "").split())[:110]
+                size=max(0,min(r.right,whole.right)-max(r.left,whole.left))*max(0,min(r.bottom,whole.bottom)-max(r.top,whole.top))
+                if len(name.split())>=2 and size and not private_text(name):found.append((size/area,name))
+        except Exception as exc:diagnostic("largest_unread",type=type(exc).__name__)
+        finally:comtypes.CoUninitialize()
+    reading=threading.Thread(target=read,daemon=True);reading.start();reading.join(seconds)
+    best={}
+    for share,name in found:best[name]=max(share,best.get(name,0))
+    return [dict(link=name,percent_of_page=round(share*100)) for name,share in sorted(best.items(),key=lambda r:-r[1])[:5] if share>=.01]
+
 def settled_labels(handle,limit=2.5):
     """The labels of a window that just opened, read when they stop changing, so that a message that appears late is not missed."""
     end=time.monotonic()+limit;before=None
@@ -2099,12 +2124,59 @@ def keep_feedback(req):
         c.execute("INSERT INTO task_feedback(id,turn,conversation,program,worked,kinds,scope,note,pictures,stamp) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (ident,turn,row[0],row[1],int(worked),json.dumps(kinds),scope,note,json.dumps(kept),time.time()))
         turns=[r[0] for r in c.execute("SELECT turn FROM task_results WHERE conversation=?",(row[0],))] if scope=="chat" and row[0] else [turn]
+    if note:
+        try:
+            with db() as c:teach(c,note,note,"note","" if is_browser(row[1]) else row[1])
+        except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
     # A result that was reached counts for the way, whatever Yak said. A part, or only the last action, says nothing about the whole way.
     verdict=True if "said_failed" in kinds else None if "partly" in kinds or scope=="last" else worked
     for one in turns:rate_task(one,verdict)
     trace("event",dict(kind="task_feedback",turn=turn,worked=worked,kinds=kinds,scope=scope,note=note,pictures=len(kept)))
     diagnostic("task_feedback",rated_turn=turn,worked=worked,scope=scope,count=len(kinds),pictures=len(kept),has_note=bool(note))
     return True
+
+def training_folder(worked):return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Training"/("worked" if worked else "failed")
+
+def keep_for_training(turn,worked):
+    """The person's verdict makes a record for later training, on this computer only. What worked is an example of one task. What did not carries the whole chat, so that the fault can be found."""
+    for old in (True,False):(training_folder(old)/(turn+".json")).unlink(missing_ok=True)
+    if worked is None:return
+    settle_events()
+    with db() as c:
+        row=c.execute("SELECT conversation,program,title,steps,result,reason,calls,duration_ms FROM task_results WHERE turn=?",(turn,)).fetchone()
+        if not row:return
+        last=c.execute("SELECT MAX(id) FROM agent_events WHERE turn=?",(turn,)).fetchone()[0] or 0
+        events=c.execute("SELECT turn,stamp,kind,payload FROM agent_events WHERE id<=? AND "+("turn=?" if worked else "conversation=?")+" ORDER BY id",(last,turn if worked else row[0])).fetchall()
+        site=next((dict(site=p,title=t,**json.loads(b)) for p,t,b in c.execute("SELECT program,title,body FROM memory WHERE kind='site'") if json.loads(b).get("turn")==turn),None)
+        said=[dict(kinds=json.loads(k),scope=scope,note=note) for k,scope,note in c.execute("SELECT kinds,scope,note FROM task_feedback WHERE turn=? ORDER BY stamp",(turn,))]
+    if not events:return
+    folder=training_folder(worked);folder.mkdir(parents=True,exist_ok=True)
+    record=dict(turn=turn,worked=worked,judged_by="person",judged_at=time.time(),program=row[1],task=row[2],steps=json.loads(row[3]),yak_said=row[4],reason=row[5],model_calls=row[6],duration_ms=row[7],site=site,feedback=said,
+                events=[dict(turn=t,stamp=at,kind=k,payload=json.loads(p)) for t,at,k,p in events])
+    place=folder/(turn+".json");part=place.with_suffix(".part");part.write_text(json.dumps(record,ensure_ascii=False),encoding="utf-8");part.replace(place)
+    kept=sorted(folder.glob("*.json"),key=lambda p:p.stat().st_mtime,reverse=True)
+    for old in kept[2000:]:old.unlink(missing_ok=True)
+    diagnostic("training_record",worked=worked,events=len(events),kept=min(len(kept),2000))
+
+def export_feedback(path):
+    """All verdicts of the person that were not handled yet, in one file. What was handled stays out, so that no work is done twice."""
+    with db() as c:rated=c.execute("SELECT turn,rating FROM task_results WHERE rating IS NOT NULL").fetchall()
+    for turn,rating in rated:
+        # A verdict from before these records existed gets one now, as long as its events are still kept.
+        if not (training_folder(bool(rating))/(turn+".json")).exists():
+            try:keep_for_training(turn,bool(rating))
+            except Exception as exc:diagnostic("training_record_failed",type=type(exc).__name__)
+    new=[];handled=[]
+    for worked in (False,True):
+        for file in sorted(training_folder(worked).glob("*.json"),key=lambda p:p.stat().st_mtime):
+            try:record=json.loads(file.read_text(encoding="utf-8"))
+            except (OSError,ValueError):continue
+            if record.get("handled"):handled.append(dict(turn=record["turn"],task=record.get("task"),**record["handled"]))
+            else:new.append(record)
+    with db() as c:taught=[dict(holds_for=p or "everything",rule=b,said=t) for p,t,b in c.execute("SELECT program,title,body FROM memory WHERE kind='taught' AND status='active' ORDER BY id")]
+    if path:Path(path).write_text(json.dumps(dict(kind="feedback",new=new,taught=taught,already_handled=handled),ensure_ascii=False,indent=1),encoding="utf-8")
+    diagnostic("feedback_exported",count=len(new),handled=len(handled))
+    return tr("diag.feedback_done",sum(not r["worked"] for r in new),sum(r["worked"] for r in new),len(handled))
 
 def withdraw_rating(turn):
     """Take the count of an earlier verdict back."""
@@ -2121,6 +2193,14 @@ def withdraw_rating(turn):
 
 def rate_task(turn,worked):
     """The person's own verdict counts double and overrides what Yak concluded by itself."""
+    known=count_verdict(turn,worked)
+    if known:
+        try:keep_for_training(turn,worked)
+        except InterruptedError:raise
+        except Exception as exc:diagnostic("training_record_failed",type=type(exc).__name__)
+    return known
+
+def count_verdict(turn,worked):
     if worked is None:return withdraw_rating(turn)
     now=time.time()
     with db() as c:
@@ -2140,6 +2220,7 @@ def rate_task(turn,worked):
             c.execute("UPDATE memory SET status=? WHERE id=?",("active" if worked or ok>fail else "failed",ident))
             if not worked and fail>=ok and replaces:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(replaces,))
         c.execute("UPDATE task_results SET rating=?,method=?,counted=0 WHERE turn=?",(int(worked),ident,turn))
+    rate_site(turn,worked)
     diagnostic("task_rated",rated_turn=turn,worked=worked,own_result=result,program=program,steps=len(json.loads(steps)),calls=calls,task_ms=duration)
     return True
 
@@ -2148,7 +2229,13 @@ def rate_previous_task(req):
     worked=req.pop("_previous_worked",None)
     if worked is None or not memory_enabled(req):return
     with db() as c:row=c.execute("SELECT turn FROM task_results WHERE conversation=? AND turn!=? AND stamp>? ORDER BY stamp DESC LIMIT 1",(conversation_id(req),task_id,time.time()-86400)).fetchone()
-    if row:rate_task(row[0],worked)
+    if row:
+        # The words of the verdict often say what was wanted instead. They belong to the record of that task.
+        note=str(req.get("goal") or "").strip()[:2000]
+        with db() as c:
+            place=c.execute("SELECT conversation,program FROM task_results WHERE turn=?",(row[0],)).fetchone()
+            if note and not private_text(note):c.execute("INSERT INTO task_feedback(id,turn,conversation,program,worked,kinds,scope,note,pictures,stamp) VALUES(?,?,?,?,?,'[]','task',?,'[]',?)",(uuid.uuid4().hex,row[0],place[0],place[1],int(worked),note,time.time()))
+        rate_task(row[0],worked)
 
 # Refusals that say something lasting about a way. Timing, a changed picture or the mode in use says nothing about it.
 LESSON_REASONS=dict(no_visible_effect="it changed nothing",led_to_message="it only opened a message of the program",same_state_again="it led back to the same place",window_state_unsupported="this window cannot be maximized",
@@ -2224,6 +2311,9 @@ def known_lessons(c,program):
 
 def save_method(req):
     """After a confirmed task keep how it was done. A shorter verified way replaces the earlier one, which stays as a fallback."""
+    try:save_site(req)
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("memory_write_failed",type=type(exc).__name__)
     title=method_title(req)
     steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
     if not memory_enabled(req) or not title or not steps:return
@@ -2259,6 +2349,86 @@ def save_method(req):
         if any(r[1] not in ("",program) and r[3]["steps"]==steps and alike(r[2]) for r in rows) and not any(r[1]=="" and r[3]["steps"]==steps for r in rows):add(c,"")
         c.execute("DELETE FROM memory WHERE kind='method' AND id NOT IN (SELECT id FROM memory WHERE kind='method' ORDER BY updated DESC LIMIT 300)")
     diagnostic("method_saved",steps=len(steps),calls=calls,replaced=bool(active and better and active is not same))
+
+def plain_address(shown):
+    """The part of a shown address that is the same next time: site and page, without what was searched and without codes."""
+    import re
+    from urllib.parse import urlsplit
+    shown=str(shown or "").strip()
+    try:p=urlsplit(shown if "://" in shown else "https://"+shown);name=(p.hostname or "").casefold();port=p.port
+    except ValueError:return None
+    if p.scheme not in ("http","https") or "." not in name or port:return None
+    page=(p.path or "/")+"#"+p.fragment.split("?")[0] if p.fragment.startswith(("/","!")) else p.path.rstrip("/")
+    # A long number or a random row of signs belongs to one visit or one person.
+    if len(page)>90 or re.search(r"\d{5,}|[^/#._-]{30,}|@|%40",page) or private_text(page):return None
+    return p.scheme+"://"+name+page
+
+def save_site(req,evidence=None):
+    """After a confirmed task that led to a page of a website: its address and the names that were pressed to get there."""
+    import __main__ as host
+    if not memory_enabled(req) or under_examination():return
+    steps=req.get("_steps_done") or []
+    if not any(s.get("action") in ("app_open_url","control_action","surface_input") for s in steps):return
+    asked=" ".join(str(req.get("goal") or "").split());title=method_title(req)
+    if not title or private_text(asked):return
+    shown=None
+    for window in reversed(list((req.get("_observed_windows") or {}).values())):
+        binding=window.get("binding")
+        try:
+            host.check_identity(binding)
+            if not is_browser(Path(psutil_name(binding[0])).name) or page_not_loaded(binding):continue
+            shown=next(address_fields(binding),None)
+        except InterruptedError:raise
+        except Exception:continue
+        if shown:break
+    address=plain_address(shown)
+    if not address:return
+    from urllib.parse import urlsplit
+    site=site_name(urlsplit(address).hostname);way=[]
+    for s in steps:
+        label=" ".join(str(s.get("control") or "").split())
+        if s.get("action")=="control_action" and label and len(label)<=30 and len(label.split())<=4 and not private_text(label) and s.get("operation") in (None,"invoke","expand","select"):way.append(label)
+    now=time.time();body=dict(address=address,way=way[-4:],asked=asked[:80],turn=task_id)
+    with db() as c:
+        same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='site' AND program=?",(site,)) if json.loads(b).get("address")==address),None)
+        if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,title=?,body=? WHERE id=?",(now,title,json.dumps(body,ensure_ascii=False),same))
+        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('site',?,?,?,'observed',1,?,?)",(site,title,json.dumps(body,ensure_ascii=False),now,now))
+        c.execute("DELETE FROM memory WHERE kind='site' AND id NOT IN (SELECT id FROM memory WHERE kind='site' ORDER BY updated DESC LIMIT 200)")
+    diagnostic("site_saved",repeated=bool(same),way=len(way[-4:]))
+
+def psutil_name(hwnd):
+    import psutil,win32process
+    return psutil.Process(win32process.GetWindowThreadProcessId(hwnd)[1]).exe()
+
+def known_sites(req,text):
+    """Pages of websites that were reached before and fit what is said now, by the name of the site or by the words of the request."""
+    if not memory_enabled(req):return []
+    if "_sites_known" not in req:
+        goal=recall_keys(req.get("goal",""));talk=recall_keys(text[-4000:]);found=[]
+        with db() as c:rows=c.execute("SELECT program,title,body,ok,fail FROM memory WHERE kind='site' AND status='active' ORDER BY ok-fail DESC,updated DESC LIMIT 200").fetchall()
+        for site,title,body,ok,fail in rows:
+            data=json.loads(body);named=bool(recall_keys(site.split(".")[0])&talk);alike=len(recall_keys(data.get("asked",""))&goal)
+            if named or alike>=2:found.append((named,alike,dict(site=site,address=data["address"],led_to=title,person_asked=data.get("asked"),pressed=data.get("way") or None,confidence=confidence(ok,fail))))
+        found.sort(key=lambda r:(r[0],r[1]),reverse=True)
+        req["_sites_known"]=[r[2] for r in found[:5]]
+        diagnostic("site_memory",count=len(req["_sites_known"]))
+    return req["_sites_known"]
+
+def site_failed(address):
+    """A remembered address that did not open. Once may be the connection; the second time it is no longer offered."""
+    address=plain_address(address)
+    with db() as c:
+        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind='site' AND status='active'").fetchall():
+            if json.loads(body).get("address")==address:c.execute("UPDATE memory SET fail=fail+1,status=CASE WHEN fail>=1 THEN 'failed' ELSE status END WHERE id=?",(ident,))
+
+def rate_site(turn,worked):
+    """The person's word about the task that last reached this page: right counts double, wrong takes the page out."""
+    with db() as c:
+        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind='site'").fetchall():
+            if json.loads(body).get("turn")!=turn:continue
+            if worked:c.execute("UPDATE memory SET ok=ok+2,status='active' WHERE id=?",(ident,))
+            else:c.execute("UPDATE memory SET fail=fail+2,status='failed' WHERE id=?",(ident,))
+            diagnostic("site_rated",worked=worked)
 
 def method_failed(req):
     """Count a failure for a remembered way that this unsuccessful task followed; after two, fall back to the earlier way."""
@@ -3022,7 +3192,7 @@ def memory_enabled(req):
 def keep_memory_proposal(req,obj):
     """Hold a proposal until the turn ends, also when the answer itself still needs repair."""
     if not isinstance(obj,dict):return
-    found={k:obj[k] for k in ("remember","forget","ongoing") if isinstance(obj.get(k),list) and obj[k]}
+    found={k:obj[k] for k in ("remember","forget","ongoing","learned") if isinstance(obj.get(k),list) and obj[k]}
     if isinstance(obj.get("task"),str):req["_method_title"]=obj["task"]
     if isinstance(obj.get("status"),str):req["_reported_status"]=obj["status"]
     if isinstance(obj.get("previous_task_worked"),bool):req["_previous_worked"]=obj["previous_task_worked"]
@@ -3260,6 +3430,8 @@ def memory_rules(req):
             ' Requests are often dictated or typed with mistakes. Compare the words with the labels that are visible now and take the closest one by sound or spelling, in any language, before treating them as text to type or search for. When a button or message that you pressed is gone afterwards, the press worked: report it and do nothing more.'
             ' The confidence of a method comes from earlier results and from what the person said about them. high: follow its steps directly and check the result. medium: also check after each change. low: look first and prefer another way that is visible.'
             ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
+            ' taught_by_person holds what the person explained to you after a mistake or by themselves. Follow it like their own words, by meaning, also on a similar page or program that is not named.'
+            ' "learned":[{"rule":"one general sentence in the language of the person: when asked for what, do or take what","quote":"exact words copied from the current request","where":"everywhere, website or program","replaces":ID or null}] in the final result, whenever the current message explains how something is to be understood or done, or corrects what you did. Think like someone who is being taught: keep the idea and not the single case. website or program only when they say that it is so here; otherwise everywhere. When a correction also shows what they wanted, do that now.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
             ' "ongoing":[{"id":ID or null,"topic":"short","quote":"exact words copied from the current request","done":false}] when the speaker tells about something of theirs in progress that can change later, such as a sale, an order, a repair or a trip, or tells a new development of one in ongoing_matters; use its id even when they only say "it", and done true once it has ended. Never for health or other sensitive matters. The last line of an ongoing matter is its latest known state: answer from it, say when that was, and do not claim to know what happened since.'
@@ -3293,6 +3465,45 @@ def forget_dialogue(c,conv,body,title):
     for turn in {t for t,p in rows if words&set(re.findall(r"\w{4,}",json.loads(p).get("text","").casefold() if isinstance(json.loads(p),dict) else ""))}:
         c.execute("UPDATE agent_events SET kind=kind||'_forgotten' WHERE conversation=? AND turn=? AND kind IN ('user','terminal')",(conv,turn))
 
+def place_now(req,handle=None):
+    """The program and, in a browser, the website that the request is about."""
+    if "_place_now" not in req:
+        from urllib.parse import urlsplit
+        program=site=""
+        try:
+            handle=handle or req.get("_in_use_window") or req.get("externalWindow")
+            if handle:
+                program=Path(psutil_name(handle)).name.casefold()
+                if is_browser(program):
+                    shown=next(address_fields((handle,)),"");site=site_name(urlsplit(shown if "://" in shown else "https://"+shown).hostname)
+        except InterruptedError:raise
+        except Exception as exc:diagnostic("page_state_unread",type=type(exc).__name__)
+        req["_place_now"]=(program,site)
+    return req["_place_now"]
+
+def teach(c,rule,said,where,place):
+    """Keep one rule that the person gave. The same rule again only makes it surer."""
+    now=time.time();rule=" ".join(str(rule or "").split())[:240]
+    if len(rule.split())<3 or private_text(rule) or private_text(said):return False
+    same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='taught' AND program=?",(place,)) if b.casefold()==rule.casefold()),None)
+    if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=? WHERE id=?",(now,same))
+    else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('taught',?,?,?,'user',1,?,?)",(place,str(said)[:80],rule,now,now))
+    c.execute("DELETE FROM memory WHERE kind='taught' AND id NOT IN (SELECT id FROM memory WHERE kind='taught' ORDER BY updated DESC LIMIT 200)")
+    diagnostic("rule_taught",where=where,repeated=bool(same));return True
+
+def known_rules(req):
+    """What the person taught: for everything, and for the program and the website in use."""
+    if not memory_enabled(req):return []
+    program,site=place_now(req)
+    with db() as c:rows=c.execute("SELECT id,program,body FROM memory WHERE kind='taught' AND status='active' AND program IN ('',?,?) ORDER BY updated DESC LIMIT 20",(program or "-",site or "-")).fetchall()
+    out=[];size=0
+    for ident,place,rule in rows:
+        size+=len(rule)
+        if size>1500:break
+        out.append(dict(id=ident,rule=rule,holds_for=place or "everything"))
+    req["_rules_known"]={r["id"] for r in out}
+    return sorted(out,key=lambda r:r["id"])
+
 def update_person_memory(req,acted=False):
     """Store or forget what the model proposed. Only the person's own words qualify. Returns True when consent must be asked."""
     proposal=req.pop("_memory_proposal",None)
@@ -3302,6 +3513,15 @@ def update_person_memory(req,acted=False):
     known={f["id"] for f in req.get("_person_memory",[])}
     with db() as c:
         ongoing=update_ongoing(req,c,proposal.get("ongoing") or [])
+        for item in (proposal.get("learned") or [])[:3]:
+            # Only what the person said in this very message can teach, never a page or a program.
+            quote=spoken_quote(item.get("quote"),req.get("goal","")) if isinstance(item,dict) else None
+            if not quote:continue
+            program,site=place_now(req);where=item.get("where")
+            place=site if where=="website" else program if where=="program" else ""
+            if where in ("website","program") and not place:continue
+            if teach(c,item.get("rule"),quote,where,place) and type(item.get("replaces")) is int and item["replaces"] in req.get("_rules_known",()):
+                c.execute("UPDATE memory SET status='deprecated',updated=? WHERE id=? AND lower(body)!=lower(?)",(time.time(),item["replaces"]," ".join(str(item.get("rule")).split())[:240]))
         asked=c.execute("SELECT turn,payload FROM agent_events WHERE conversation=? AND kind='memory_question' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
         last=c.execute("SELECT turn FROM agent_events WHERE conversation=? AND kind='user' AND turn!=? ORDER BY id DESC LIMIT 1",(conv,task_id)).fetchone() if conv else None
         pending=json.loads(asked[1]).get("quote") if asked and last and asked[0]==last[0] else None
@@ -3444,10 +3664,11 @@ def memory_notes(req):
 
 def memory_view(kind,body):
     """Readable text for the memory screen. Internal records are shown as sentences, not as data."""
-    if kind not in ("map","method","lesson"):return body
+    if kind not in ("map","method","lesson","site"):return body
     try:data=json.loads(body)
     except ValueError:return body
     if kind=="map":return "\n".join([str(data.get("exe","")).removeprefix("app:")]+interface_text(data,4000))
+    if kind=="site":return "\n".join([str(data.get("address","")),*([" → ".join(data["way"])] if data.get("way") else [])])
     if kind=="lesson":
         return "\n".join([tr("mem.lesson."+data["why"]) if data.get("why") in LESSON_REASONS else tr("memory.status.failed"),*([tr("mem.lesson.instead"," → ".join(step_text(s) for s in data["instead"]))] if data.get("instead") else [])])
     return "\n".join("%d. %s"%(i,step_text(s)) for i,s in enumerate(data.get("steps",[]),1))
@@ -4295,6 +4516,7 @@ def support_zip(conv,path):
 def export_conversation(req):
     import zipfile,platform
     conv=conversation_id(req)
+    if req["exportMode"]=="feedback":return export_feedback(req["exportPath"])
     if not conv:
         raise ValueError("Conversation")
     if req["exportMode"] in ("metadata","support"):
@@ -5549,6 +5771,13 @@ def goal_context(req):
         facts=[]
         diagnostic("memory_read_failed",type=type(exc).__name__)
     if facts:packet["person_memory"]=facts
+    in_use=program_in_use(req)
+    if in_use:place_now(req,in_use["window_handle"])
+    try:rules=known_rules(req)
+    except Exception as exc:
+        rules=[]
+        diagnostic("memory_read_failed",type=type(exc).__name__)
+    if rules:packet["taught_by_person"]=rules
     try:
         # Without this list a model thinks of a real crown and answers that it has none.
         wears,ready=yak_state(req)
@@ -5562,7 +5791,12 @@ def goal_context(req):
         # A short follow-up is usually about what is on the screen, so its labels go with the request.
         if len(req["goal"].split())<=8 and not current["minimized"]:
             labels=labels_for_request(current["window_handle"])
-            if labels:current["visible_now"]=labels
+            if labels:
+                current["visible_now"]=labels
+                if is_browser(current["program"]):current["inside_this_site"]="A website is open here. To reach another page of it, press the entry of visible_now that leads there, by its name, with control_action in the first call, also when its name is only close to what was asked: signing in is often behind mail, account, personal area or a menu. An address from your own knowledge is a guess and is refused; only pages_reached_before holds known addresses."
+        if not current["minimized"] and is_browser(current["program"]):
+            largest=largest_on_page(current["window_handle"])
+            if largest:current["largest_on_this_page"]=dict(links=largest,note="By the room they take on the screen. The main story, headline or offer of a page is the largest one, not the first in the list and not a line of short news at the top. An advertisement can be large too: judge by its words.")
         packet["program_in_use"]=with_window_target(req,current)
         req["_in_use_window"]=current["window_handle"]
         if not current["minimized"]:glide_to_named_control(req,current["window_handle"])
@@ -15077,6 +15311,21 @@ def url_title_evidence(url,title):
                     re.search(r"(?<!\w)"+re.escape(label)+r"(?!\w)",title.casefold()))
     except (ValueError,TypeError):return False
 
+def address_fields(binding):
+    """What the address field of a browser window shows. Fields inside the page are left out."""
+    from pywinauto.uia_defines import IUIA
+    api=IUIA().iuia;walker=api.ControlViewWalker;pending=[(api.ElementFromHandle(binding[0]),0)]
+    for _ in range(400):
+        if not pending:return
+        element,depth=pending.pop(0);kind=element.CurrentControlType
+        if kind==50030:continue
+        if kind==50004 and not element.CurrentIsPassword:
+            value=str(element.GetCurrentPropertyValue(30045) or "").strip()
+            if "." in value.split("?")[0] and " " not in value:yield value
+        if depth<12:
+            child=walker.GetFirstChildElement(element)
+            while child and len(pending)<400:pending.append((child,depth+1));child=walker.GetNextSiblingElement(child)
+
 def page_address_evidence(binding,url,exact=False):
     """Read the address field of the bound window. It can show the site when the title is in another language.
     With exact, the page itself must be shown: another page of the same site was already there."""
@@ -15161,7 +15410,7 @@ def check_address_source(url,req):
     import __main__ as host,win32gui,win32process,psutil
     from urllib.parse import urlsplit
     p=urlsplit(url);name=(p.hostname or "").casefold();site=site_name(name)
-    whole=(name.removeprefix("www.")+p.path+("#"+p.fragment if p.fragment else "")).rstrip("/").casefold()
+    whole=(name.removeprefix("www.")+(p.path or "/" if p.fragment else p.path)+("#"+p.fragment if p.fragment else "")).rstrip("/").casefold()
     front=name.removeprefix("www.")==site and p.path in ("","/") and not p.query and not p.fragment
     known=whole in str(req.get("_address_words") or "").casefold()
     refused=req.setdefault("_guesses_refused",{})
@@ -15180,7 +15429,29 @@ def check_address_source(url,req):
                 req["_site_window"]=bind_observation_window(binding,req);raise NativeActionRejected("address_guessed")
     if not front and "." in name and host_exists(name) is False and (host_exists(site) or host_exists("www."+site)):
         req["_site_front"]="https://"+("www." if not host_exists(site) else "")+site
+        site_failed(url)
         raise NativeActionRejected("address_not_found")
+
+def note_page_before(args,req):
+    """The address that a browser window shows before something in it is pressed."""
+    req["_page_presses"]=req.get("_page_presses",0)+1+len(args.get("then") or [])+len(args.get("refs") or []);req.pop("_page_before",None)
+    binding=(req.get("_observed_windows") or {}).get(args.get("target"),{}).get("binding")
+    try:
+        if binding and is_browser(Path(psutil_name(binding[0])).name):req["_page_before"]=(binding,next(address_fields(binding),None))
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("page_state_unread",type=type(exc).__name__)
+
+def one_press_led_to(req):
+    """The new address when the only thing done in this task was one press on a page and the browser shows another page now."""
+    import __main__ as host
+    binding,before=req.get("_page_before") or (None,None)
+    if req.get("_page_presses")!=1 or not binding or not before:return None
+    try:
+        host.check_identity(binding)
+        now=next(address_fields(binding),None)
+        return now if now and now.casefold()!=before.casefold() and not page_not_loaded(binding) else None
+    except InterruptedError:raise
+    except Exception:return None
 
 def page_not_loaded(binding):
     """Whether the browser shows its own error page instead of the site."""
@@ -15279,7 +15550,9 @@ def open_app_url(a,req):
         elif win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,binding)
         broken=page_not_loaded(binding);launch["address_match"]=not broken and page_address_evidence(binding,a["url"])
         host.check_identity(binding)
-        if broken:result.update(page_loaded=False,note="The browser shows its own error page, not the site. This does not finish the request. Open the front page of the site and find the way there by its own links or its search.")
+        if broken:
+            site_failed(a["url"])
+            result.update(page_loaded=False,note="The browser shows its own error page, not the site. This does not finish the request. Open the front page of the site and find the way there by its own links or its search.")
         result.update(hwnd=hwnd,address_shows_site=launch["address_match"],observation_target=bind_observation_window(binding,req),
                       window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,
                       new_window_observed=created,launch_effect=effect,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
@@ -21377,6 +21650,9 @@ def utility(req,emit,read):
                 for logfile in logroot.glob(pattern):
                     try:logfile.unlink()
                     except OSError:pass
+        for record in [p for w in (True,False) for p in training_folder(w).glob("*.json")]:
+            try:record.unlink()
+            except OSError:pass
         with extras_db() as c:
             c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
             c.executescript("DELETE FROM saved_memories; DELETE FROM memory; DELETE FROM conversation_index; DELETE FROM people; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")

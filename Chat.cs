@@ -593,10 +593,10 @@ sealed partial class Yak {
                     }
                 }
                 string origin=L("memory.source."+row.source)+" · "+new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(row.stamp).ToLocalTime().ToString("d");
-                if(row.kind=="method")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail)+" · "+String.Format(L("memory.confidence"),(row.ok+1)*100/(row.ok+row.fail+2));
+                if(row.kind=="method" || row.kind=="site")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail)+" · "+String.Format(L("memory.confidence"),(row.ok+1)*100/(row.ok+row.fail+2));
                 panel.Children.Add(new TextBlock {Text=origin,FontSize=11,Foreground=Ink("Soft"),Margin=new Thickness(0,2,0,8)});
                 var actions=Row();panel.Children.Add(actions);
-                if(row.kind!="map" && row.kind!="method" && row.kind!="lesson"){
+                if(row.kind!="map" && row.kind!="method" && row.kind!="lesson" && row.kind!="site"){
                     var change1=MemoryButton(L("mem.edit"),"Accent",delegate {edit(panel,row);});
                     System.Windows.Automation.AutomationProperties.SetName(change1,L("mem.edit")+" "+row.title);actions.Children.Add(change1);
                 }
@@ -728,6 +728,18 @@ sealed partial class Yak {
         try{win.ShowDialog();}finally{CancelSetupJob();showingSetup=false;}
     }
     void ExportConversation(){ExportReport(false);}
+    async void ExportFeedback(){
+        if(child!=null || showingSetup || loading || openingMic || speech!=null)return;
+        if(MessageBox.Show(this,L("diag.feedback_notice"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+        var dialog=new Microsoft.Win32.SaveFileDialog {Title=L("diag.feedback"),FileName="HeyYak-Feedback",Filter="JSON|*.json",AddExtension=true,OverwritePrompt=true};
+        if(dialog.ShowDialog(this)!=true)return;
+        showingSetup=true;
+        try{
+            status.Text=L("task.wait");
+            status.Text=await SetupJob(PythonPath(),new {strings=labels,mode="exportConversation",conversation=conversation,exportPath=dialog.FileName,exportMode="feedback"},status);
+        }catch(Exception){status.Text=L("diag.failed");}
+        finally{showingSetup=false;CancelSetupJob();}
+    }
     void ShowTaskTiming(){
         try{
             var folder=Path.Combine(home,"Logs","Private");string latest=null;
@@ -1071,6 +1083,7 @@ sealed partial class Yak {
         MenuAction(menu,"chat.new",NewChat);
         MenuAction(menu,"diag.support",delegate {ExportReport(true);});
         MenuAction(menu,"diag.export",ExportConversation);
+        MenuAction(menu,"diag.feedback",ExportFeedback);
         MenuAction(menu,"costs.title",ShowUsage);
         MenuAction(menu,"timing.open",ShowTaskTiming);
         MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
