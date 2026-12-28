@@ -3804,7 +3804,7 @@ JSON object with text, status incomplete, and evidence. Do not invent references
             if req.get("_press_together"):native_packet["press_several_at_once"]=req.pop("_press_together")
             effect=last_effect(packet)
             if effect:native_packet["effect_of_your_last_click"]=effect
-            if near:native_packet.update(rt.plan_wanted())
+            if near:native_packet.update(rt.plan_wanted());native_packet.update(answer_tongue(req))
             if native_packet.get("check_of_your_last_click"):native_packet["check_of_your_last_click"]=native_packet.pop("check_of_your_last_click")
             history=recent_exchanges(req.get("_native_tool_history",[]),lambda c:len(json.dumps(shorter(json.loads(json.loads(c["result"]).get("result") or "{}")) if '"capture' in c["result"] else c["result"],ensure_ascii=False)))
             if len(history)<len(req.get("_native_tool_history",[])):

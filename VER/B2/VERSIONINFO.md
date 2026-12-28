@@ -3925,3 +3925,15 @@ Date: 2026-12-28. Source before: alpha.553 (77ac770). Files: worker.py.
 - Repaired: after exactly one step, a right answer about what the window shows could end with "Tool failed" (TypeError). The look that Yak takes himself has no number, and one check read that number. The mistake was in the program before 553, the new short way made it frequent.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.554, 2026-12-28
+
+- PASS on 554, "in the Clock window, go to Alarm and tell me what is written there": right answer, no "Tool failed" any more. But 47.9 seconds: after Yak had opened Alarm, agw-35b opened it twice more. The answer came in Hebrew to an English request. Both are the matter of 555.
+
+### Alpha.555 The model knows what is already done
+
+Date: 2026-12-28. Source before: alpha.554 (330487c). Files: runtime_yak.py, worker.py.
+
+- When Yak did the first steps of a request himself, the model on this computer is told which steps are done and what is left, and in which language to answer. On 554 it pressed the same tab two more times first.
+
+STATUS: built. The result in the real Yak follows.

@@ -260,6 +260,8 @@ PRESS_ALL=('When steps are presses on things with a name, one control_action pre
 def plan_wanted():
     """What a model on this computer is told about the steps, beside the request."""
     if not plan_state.get("asked"):return {}
+    ready=plan_state.get("row_done") or []
+    if ready:return dict(done_already_by_yak=ready,only_this_is_left=plan_state.get("row_left") or [],steps_note="What stands in done_already_by_yak has just been done and seen; the picture shows the window after it. Never do it again. Do only what stands in only_this_is_left. If that is a question about what is shown, answer it now with final_result from page_words and the picture.")
     if plan_state.get("steps"):return dict(steps_of_this_request=["%d. %s"%(i,s) for i,s in enumerate(plan_state["steps"],1)],steps_note="Think the whole request through now and do as many steps as possible in ONE call. "+PRESS_ALL+" Give plan_step with every action: the number of the last step that it does.")
     return dict(steps_note="Give plan with your first action: the 2 to 6 steps of the whole request. Do as many of them as possible in ONE call. "+PRESS_ALL)
 
@@ -2103,6 +2105,9 @@ def instant_row(source,emit,read):
     def leave(stage):
         diagnostic("instant_row",stage=stage,steps=len(plans),done=len(done),duration_ms=round((time.monotonic()-began)*1000))
         if not done:source.pop("_steps_done",None)
+        # A step that was sent without a visible effect is told as such, and the model decides about it.
+        good=[s for s,d in zip([s for s,_ in plans],done) if not d["note"].startswith("Yak sent")]
+        if good:plan_state.update(asked=True,row_done=good,row_left=[s for s,_ in plans[len(good):]]+([question] if question else []))
         return False
     if plans[0][1]["kind"]=="open":
         # Nothing is written into work that is open already.
