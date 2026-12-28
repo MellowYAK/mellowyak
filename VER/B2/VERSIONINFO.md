@@ -5286,3 +5286,12 @@ Date: 2026-12-28. Source before: alpha.691 (c27b7ea). Files: runtime_yak.py
 - alpha.692: a round ends right after typing and the expert is asked with the page as it is then ("typed X"); a numbered element not found at its exact place is found by its name nearest to that place.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.693 Open the closed list again before its entry
+
+Date: 2026-12-28. Source before: alpha.692 (270bbbe). Files: runtime_yak.py
+
+- My run on 692 (Toyota Corolla 2015-2019, the page still had Honda chosen): the maker list was opened by its number, but every next step failed: the entries had no place on the page. Cause: pasting the picture into the expert gives the expert window the focus for a moment, and the site closes its open list when the page loses focus; the entries stay in the tree with an empty place.
+- alpha.693: an entry that is not on the page now (empty place) is not taken; when the element of a step is not on the page, Yak presses again what he opened last on this page (the list button), then does the step; the same numbered step twice is done once; the log tells the kind and whether an opener was there.
+
+STATUS: built. The result in the real Yak follows.

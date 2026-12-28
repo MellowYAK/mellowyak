@@ -7362,8 +7362,8 @@ def said_to_steps(text):
             if into and n and "." not in t[into[1]:m.start()].replace("...",""):into[0].update(n=n,name=(m.group("q") or "").strip());into=None
             continue
         q=(m.group("q") or "").strip();n=int(m.group("qn") or m.group("bn") or 0);pending,do=None,pending
-        if (not q and not n) or (do,q,n) in seen:continue
-        seen.add((do,q,n))
+        if (not q and not n) or (do,q,n) in seen or n and (do,n) in seen:continue
+        seen.add((do,q,n));n and seen.add((do,n))
         # The number in square brackets is the element itself; the quoted label goes with it. For typing the quote is the text, the number the field.
         steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
         into=(steps[-1],m.end()) if do=="type" and not n else None
@@ -8899,10 +8899,17 @@ def page_steps_run(req,emit,read,beside):
         # A site may write an entry with or without dots or dashes; every way of writing it is looked for.
         ways=[w for w in {re.sub(r"\s+"," ",re.sub(r"[.\-'\u05f3\"]",c,n)).strip() for c in (" ","")} if w and w!=n]
         return dict(kind="named",name=n,clicked=True,advised=True,also=ways,state=None)
-    def focus_field(box):
+    def opener():
+        # What Yak opened last on this page: a list of a site closes when the focus leaves the page for a moment, and opens again by the same press.
+        o=req.get("_page_opener")
+        if not o:return False
+        req["_page_opener"]=None;ok=press_box(*o);req["_page_opener"]=o;time.sleep(.5);return ok
+    def focus_field(box,again=True):
         # The field of exactly this place: a button may carry the same name, and a field is not pressed but written in.
         from pywinauto.uia_defines import IUIA
         uia=IUIA().iuia
+        if again and not focus_field(box,False) and opener():return focus_field(box,False)
+        if again:return True
         try:
             rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30003,50004))
             for i in range(min(rows.Length,400)):
@@ -8913,15 +8920,22 @@ def page_steps_run(req,emit,read,beside):
         except InterruptedError:raise
         except Exception:check_cancellation()
         return False
-    def press_box(box,name=""):
+    def press_box(box,name="",kind="",again=True):
         # The element of exactly this place, by the way it is used: ticked, chosen, pressed or opened.
         from pywinauto.uia_defines import IUIA
         uia=IUIA().iuia;dll=IUIA().UIA_dll
+        if again:
+            if press_box(box,name,kind,False):
+                if kind in ("button","list","link","tab","menu entry"):req["_page_opener"]=(box,name,kind)
+                return True
+            return opener() and press_box(box,name,kind,False)
         try:
             rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30017,True))
             near=[]
             for i in range(min(rows.Length,6000)):
-                e=rows.GetElement(i);r=e.CurrentBoundingRectangle
+                try:e=rows.GetElement(i);r=e.CurrentBoundingRectangle
+                except Exception:continue
+                if r.right-r.left<2 or r.bottom-r.top<2:continue # Not on the page now, as an entry of a list that closed.
                 if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:near.append((0,e))
                 elif name and " ".join(str(e.CurrentName or "").split())[:60]==name:
                     # The page moved a little since the picture: the same name nearest to that place.
@@ -8939,7 +8953,7 @@ def page_steps_run(req,emit,read,beside):
     for s in steps:
         if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
-        elif s["do"]=="press" and s.get("n") and s.get("box") and s.get("kind")!="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "")))
+        elif s["do"]=="press" and s.get("n") and s.get("box") and s.get("kind")!="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
         elif s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
         elif s["do"]=="choose" and (s.get("text") or s.get("name")):
             n=s.get("text") or s["name"];plans.append((tr("expert.press",n),named(n)))
@@ -8965,7 +8979,7 @@ def page_steps_run(req,emit,read,beside):
                 part=[]
             if p is None:break
             if p[1]["kind"]=="press_box":
-                if not press_box(p[1]["box"],p[1].get("name","")):diagnostic("page_box_press",found=False);break
+                if not press_box(p[1]["box"],p[1].get("name",""),p[1].get("of","")):diagnostic("page_box_press",found=False,of=p[1].get("of",""),opener=bool(req.get("_page_opener")));break
                 source.setdefault("_steps_done",[]).append(dict(action="press",note="Yak pressed the element the expert named by its number"));continue
             if not focus_field(p[1]["box"]):diagnostic("page_field_focus",found=False);break
             source.setdefault("_steps_done",[]).append(dict(action="focus",note="Yak put the focus into the field the expert named"))
