@@ -6014,12 +6014,17 @@ def clear_cover(el,point,scope):
         uia=IUIA().iuia;wanted=uia.CreatePropertyCondition(30003,50032)
         try:wanted=uia.CreateOrCondition(wanted,uia.CreatePropertyCondition(30174,True)) # IsDialog
         except COMError:pass
-        root=uia.ElementFromHandle(scope[0]);there=[]
+        root=uia.ElementFromHandle(scope[0]);there=[];inside=[];up=el
+        for _ in range(24):
+            up=uia.ControlViewWalker.GetParentElement(up)
+            if not up:break
+            inside.append(up)
         for row in list(find_shown(uia,scope[0],wanted,uia.CreateCacheRequest()))[:20]:
             if uia.CompareElements(row,root) or row.CurrentIsOffscreen:continue
+            box=row.CurrentBoundingRectangle
+            if box.right<=box.left or not (row.GetCurrentPropertyValue(30174) is True or row.GetCurrentPropertyValue(30077) is True):continue # A menu is neither a dialog nor modal.
             # The window that holds the control itself is not in the way.
-            box=row.CurrentBoundingRectangle;mine=el.CurrentBoundingRectangle
-            if box.right<=box.left or box.left<=mine.left and box.top<=mine.top and box.right>=mine.right and box.bottom>=mine.bottom:continue
+            if any(uia.CompareElements(row,x) for x in inside):continue
             name=" ".join(str(row.CurrentName or "").split())
             if not name:
                 text=row.FindFirst(4,uia.CreatePropertyCondition(30003,50020));name=" ".join(str(text.CurrentName or "").split()) if text else ""

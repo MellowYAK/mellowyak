@@ -4524,3 +4524,11 @@ Date: 2026-12-28. Source before: alpha.610 (9fd9cc2). Files: runtime_yak.py, wor
 - A menu that hangs open is closed before a press under it. A small window that waits for an answer and covers the control is named, and the person is asked which button to press in it, in every program.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.612 Small windows known by their kind
+
+Date: 2026-12-28. Source before: alpha.611 (7002c8b). Files: runtime_yak.py.
+
+- A small window that fills its whole program window is recognised by its kind, not by its place.
+
+STATUS: built. The result in the real Yak follows.
