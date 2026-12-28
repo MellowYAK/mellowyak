@@ -142,7 +142,7 @@ sealed partial class Yak {
     async void ReplyLocal(string text){
         int engine=dubbingEngine.SelectedIndex,mine=++mouthRun;string language=Array.IndexOf(speechLanguages,tongue)>=0?tongue:OutputLanguage(),voiceId=engine>4?SpeechVoiceId():VoiceFor(engine,language);
         if(engine<5 && !MouthThere(engine)){status.Text=L("speech.install_first");return;}
-        speakingNow=true;mood=Mood.Listen;elapsed.Restart();stop.IsEnabled=true;Draw();Func<bool> over=()=>mine!=mouthRun || !speakingNow;
+        WakeHush();speakingNow=true;mood=Mood.Listen;elapsed.Restart();stop.IsEnabled=true;Draw();Func<bool> over=()=>mine!=mouthRun || !speakingNow;
         var pieces=Sentences(text);Task<byte[]> next=null;bool spoken=false;
         try{
             for(int i=0;i<pieces.Count;i++){

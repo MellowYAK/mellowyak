@@ -818,13 +818,28 @@ timing.open|How long the last task took|Сколько заняла послед
 timing.none|There is no task timing report yet.|Отчёта о времени задачи пока нет.
 chat.usage_title|What Yak has cost|Сколько стоил Yak
 chat.usage_notice|Totals cover recorded provider reports. Missing values are shown separately.|Итоги основаны на сохранённых отчётах провайдера. Отсутствующие данные указаны отдельно.
-chat.wake|Listen for “Hey Yak” this session|Слушать «Hey Yak» в этом сеансе
+chat.wake|Listen for “Hey Yak” until I turn this off|Слушать «Hey Yak», пока я не выключу
+he.chat.wake|להקשיב ל־“Hey Yak” עד שאכבה את זה|להקשיב ל־“Hey Yak” עד שאכבה את זה
+chat.wakeHelp|Say “Hey Yak” instead of pressing Talk. Only this computer listens for the call. Nothing is recorded or sent before it.|Скажите «Hey Yak» вместо кнопки «Говорить». Вызов слушает только этот компьютер. До него ничего не записывается и не отправляется.
+he.chat.wakeHelp|אפשר לומר “Hey Yak” במקום ללחוץ על כפתור הדיבור. רק המחשב הזה מקשיב לקריאה. לפניה שום דבר לא מוקלט ולא נשלח.|אפשר לומר “Hey Yak” במקום ללחוץ על כפתור הדיבור. רק המחשב הזה מקשיב לקריאה. לפניה שום דבר לא מוקלט ולא נשלח.
+chat.wakeNow|Yak is listening for “Hey Yak” now. Nothing is recorded or sent before the call.|Yak сейчас слушает «Hey Yak». До вызова ничего не записывается и не отправляется.
+he.chat.wakeNow|יאק מקשיב עכשיו ל־“Hey Yak”. לפני הקריאה שום דבר לא מוקלט ולא נשלח.|יאק מקשיב עכשיו ל־“Hey Yak”. לפני הקריאה שום דבר לא מוקלט ולא נשלח.
+chat.wakePause|Turned on. Yak listens for “Hey Yak” whenever he is not busy or speaking.|Включено. Yak слушает «Hey Yak», когда не занят и не говорит.
+he.chat.wakePause|מופעל. יאק מקשיב ל־“Hey Yak” כשהוא לא עסוק ולא מדבר.|מופעל. יאק מקשיב ל־“Hey Yak” כשהוא לא עסוק ולא מדבר.
+chat.wakeWait|Turned on, but Yak cannot listen for “Hey Yak” right now. Check the microphone. He tries again by himself.|Включено, но сейчас Yak не может слушать «Hey Yak». Проверьте микрофон. Он сам попробует снова.
+he.chat.wakeWait|מופעל, אבל יאק לא יכול להקשיב ל־“Hey Yak” כרגע. כדאי לבדוק את המיקרופון. הוא ינסה שוב בעצמו.|מופעל, אבל יאק לא יכול להקשיב ל־“Hey Yak” כרגע. כדאי לבדוק את המיקרופון. הוא ינסה שוב בעצמו.
+chat.wakeNone|Yak cannot listen for “Hey Yak”: this computer has no Windows speech recognizer that understands it. The Talk button and the listening keys still work. Adding English (United States) with speech in the Windows language settings can help.|Yak не может слушать «Hey Yak»: на этом компьютере нет подходящего распознавания речи Windows. Кнопка «Говорить» и клавиши прослушивания работают. Может помочь установка английского языка (США) с распознаванием речи в параметрах Windows.
+he.chat.wakeNone|יאק לא יכול להקשיב ל־“Hey Yak”: אין במחשב הזה זיהוי דיבור של Windows שמבין את זה. כפתור הדיבור ומקשי ההקשבה עובדים כרגיל. הוספת אנגלית (ארצות הברית) עם זיהוי דיבור בהגדרות השפה של Windows יכולה לעזור.|יאק לא יכול להקשיב ל־“Hey Yak”: אין במחשב הזה זיהוי דיבור של Windows שמבין את זה. כפתור הדיבור ומקשי ההקשבה עובדים כרגיל. הוספת אנגלית (ארצות הברית) עם זיהוי דיבור בהגדרות השפה של Windows יכולה לעזור.
+chat.wakeSign|Yak is listening for “Hey Yak”. Press to turn this off.|Yak слушает «Hey Yak». Нажмите, чтобы выключить.
+he.chat.wakeSign|יאק מקשיב ל־“Hey Yak”. לחיצה מכבה את זה.|יאק מקשיב ל־“Hey Yak”. לחיצה מכבה את זה.
+chat.wakeOff|Yak no longer listens for “Hey Yak”. You can turn it on again in the voice settings.|Yak больше не слушает «Hey Yak». Включить снова можно в настройках голоса.
+he.chat.wakeOff|יאק כבר לא מקשיב ל־“Hey Yak”. אפשר להפעיל שוב בהגדרות הקול.|יאק כבר לא מקשיב ל־“Hey Yak”. אפשר להפעיל שוב בהגדרות הקול.
+chat.wakeNear|Hey Jack;Hey Mac;Hey you|Hey Jack;Hey Mac;Hey you
 chat.rest|Hide idle yak during fullscreen apps|Скрывать яка в полноэкранном режиме
 chat.skills|Saved instructions|Сохранённые инструкции
 chat.recall|Use|Выбрать
 chat.delete|Delete|Удалить
 chat.name|Name|Название
-chat.voiceError|Select an English Windows recognizer for Hey Yak.|Выберите английское распознавание речи Windows для Hey Yak.
 chat.saved|Saved locally.|Сохранено локально.
 chat.failed|Check the name and request, or local storage.|Проверьте название, запрос и доступ к хранилищу.
 chat.wakePhrase|Hey Yak|Hey Yak
