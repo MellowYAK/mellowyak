@@ -4462,3 +4462,11 @@ Date: 2026-12-28. Source before: alpha.603 (5d704fd). Files: runtime_yak.py, exp
 - "Windows and arrow" in an advice becomes a place for the window; other key combinations are not taken for buttons.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.605 Remember only what was done
+
+Date: 2026-12-28. Source before: alpha.604 (3fc0b51). Files: runtime_yak.py.
+
+- Only steps that were really carried out are remembered as a way that worked, and "A left, B right" is never taken for its opposite.
+
+STATUS: built. The result in the real Yak follows.

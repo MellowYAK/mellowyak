@@ -7203,7 +7203,9 @@ def expert_known(req):
     """What an expert said about these very words before, when it worked. Then nobody is asked again."""
     import re
     if not memory_enabled(req):return None
-    words=lambda t:sorted(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
+    # "A on the left, B on the right" has the same words as its opposite. The order counts where a whole plan is asked for.
+    ordered=re.search(spoken("expert_plan_wanted"),str(req.get("goal")),re.I)
+    words=lambda t:(list if ordered else sorted)(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
     # What Yak worked out alone is repeated without thinking only after it worked again or the person said yes.
     with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
     for ident,body in rows:
@@ -7306,6 +7308,8 @@ def expert_keep(req):
     if not memory_enabled(req) or under_examination() or private_text(asked):return
     learned=None if req.get("_expert_row_done") else expert_learned(req)
     if not said and not learned:return
+    # Steps that were not carried out as they were told are no way that worked, also when the task was done otherwise.
+    if not learned and not req.get("_expert_row_done") and any(said["fields"].get(k) for k in ("do","plan")):return
     now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak");body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id),ensure_ascii=False)
     with db() as c:
         same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
