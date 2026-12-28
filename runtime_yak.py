@@ -2467,6 +2467,9 @@ def instant_row(source,emit,read,found=None,pick=None,ran=None):
                 instead=[(step,bare),(tr("expert.press",more[0]),dict(plan,name=more[0],also=more[1:])) if more else (step,dict(kind="pick",name="",state=plan["state"]))];break
             if _in_way:return leave("small_window")
             if time.monotonic()>=until or plan["kind"] not in ("named","place","entry"):
+                if not pick and app and plan["kind"]=="named" and len(rest)==1 and not done and script_of(plan["name"])==script_of(app):
+                    # The person said which button of which program. Another button instead of it could do harm.
+                    leave("no_button");emit("answer",tr("way.no_button",plan["name"],app),reason="clarification");return True
                 if not pick or plan["kind"]!="named":return leave("name")
                 instead=pick(handle,plan,ran);break
             time.sleep(.15)
@@ -18785,8 +18788,14 @@ def present_user_window(hwnd,binding):
             except Exception:pass
         finally:
             if attached:u.AttachThreadInput(current,thread,False)
-    result=confirmed()
-    diagnostic("foreground_activation",confirmed=result,duration_ms=int((time.monotonic()-started)*1000))
+    result=confirmed();turned=False
+    if not result and win32gui.GetForegroundWindow() not in (0,hwnd) and win32gui.IsWindowEnabled(hwnd) and not win32gui.GetWindow(hwnd,win32con.GW_OWNER) and win32gui.GetWindowLong(hwnd,-16)&0x20000: # WS_MINIMIZEBOX
+        # Windows lets no program take the place of a window that runs as administrator. A window that is put down and opened again comes forward by itself.
+        host.session_gate();host.check_identity(binding);turned=True
+        try:native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MINIMIZE)
+        finally:native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_RESTORE)
+        result=confirmed()
+    diagnostic("foreground_activation",confirmed=result,turned=turned,duration_ms=int((time.monotonic()-started)*1000))
     return result
 
 def launch_application_matches(info,hwnd,binding):

@@ -399,6 +399,7 @@ he.instant.tabs_left|סגרתי {0} טאבים, אבל אלה עדיין פתו�
 he.instant.tabs_only|רק {0} פתוח, אין טאבים אחרים לסגור.|רק {0} פתוח, אין טאבים אחרים לסגור.
 he.instant.opened|{0} פתוח ונמצא מקדימה.|{0} פתוח ונמצא מקדימה.
 he.instant.opened_message|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?
+he.way.no_button|כרגע אין "{0}" ללחוץ עליו ב-{1}, ולכן לא לחצתי על כלום. מה לעשות במקום זה?|כרגע אין "{0}" ללחוץ עליו ב-{1}, ולכן לא לחצתי על כלום. מה לעשות במקום זה?
 he.way.named|החלון הקטן "{0}" פתוח ומחכה לתשובה, ולכן אי אפשר ללחוץ על מה שמאחוריו. על איזה כפתור ללחוץ בו?|החלון הקטן "{0}" פתוח ומחכה לתשובה, ולכן אי אפשר ללחוץ על מה שמאחוריו. על איזה כפתור ללחוץ בו?
 he.way.unnamed|חלון קטן פתוח ומחכה לתשובה, ולכן אי אפשר ללחוץ על מה שמאחוריו. על איזה כפתור ללחוץ בו?|חלון קטן פתוח ומחכה לתשובה, ולכן אי אפשר ללחוץ על מה שמאחוריו. על איזה כפתור ללחוץ בו?
 he.instant.no_window|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?
@@ -468,6 +469,7 @@ instant.tabs_left|I closed {0} tabs, but these are still open: {1}|Закрыт�
 instant.tabs_only|Only {0} is open. There are no other tabs to close.|Открыта только {0}, других вкладок нет.
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
 instant.opened_message|{0} is open. A message in it is waiting for your choice: {1}. Tell me what to do with it.|{0} открыт. В нём ожидает вашего выбора сообщение: {1}. Скажите, что с ним сделать.
+way.no_button|There is no "{0}" to press in {1} right now, so I pressed nothing. What should I do instead?|Сейчас в {1} нет кнопки «{0}», поэтому я ничего не нажал. Что сделать вместо этого?
 way.named|The small window "{0}" is open and waits for an answer, so nothing behind it can be used. Which button should I press in it?|Открыто окошко «{0}», и оно ждёт ответа, поэтому за ним ничего нельзя нажать. Какую кнопку в нём нажать?
 way.unnamed|A small window is open and waits for an answer, so nothing behind it can be used. Which button should I press in it?|Открыто небольшое окно, и оно ждёт ответа, поэтому за ним ничего нельзя нажать. Какую кнопку в нём нажать?
 instant.no_window|{0} is already running, but it shows no window, and starting it again did not help. I can end it and open it again. Unsaved work in it could be lost. Should I do that?|{0} уже запущен, но не показывает окно, и повторный запуск не помог. Я могу завершить его и открыть снова. Несохранённая работа в нём может быть потеряна. Сделать это?

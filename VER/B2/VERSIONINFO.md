@@ -4600,3 +4600,12 @@ Date: 2026-12-28. Source before: alpha.619 (44904e7). Files: runtime_yak.py, wor
 - A press whose program is named at the end ("press Cancel in Paint") is carried out at once, without asking anybody.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.621 Coming forward past an administrator window
+
+Date: 2026-12-28. Source before: alpha.620 (835884e). Files: runtime_yak.py, languages.txt.
+
+- A window can be brought forward also while a program that runs as administrator is in front.
+- When the person names a button of a program and it is not there, Yak says so at once and presses nothing else.
+
+STATUS: built. The result in the real Yak follows.
