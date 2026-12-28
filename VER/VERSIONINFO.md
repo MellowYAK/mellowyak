@@ -4602,3 +4602,13 @@ Date: 2026-12-28. Source before: alpha.521 (87bbe4f). Files: `worker.py`.
 - The separate look after opening a program said "done" and named the recorded steps as its proof. This was thrown away, because an opening that Windows had confirmed did not count as a proven step. It counts now when the window looked at is the one that was opened.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.523 Speaking without the chat window
+
+Date: 2026-12-28. Source before: alpha.522 (e2e7543). Files: `Small.cs`, `VoiceOptions.cs`, `Extras.cs`, `Chat.cs`, `Companion.cs`, `languages.txt`.
+
+- Speaking by the shortcut, the wake words or the tray menu no longer opens the chat. A small bubble shows that Yak listens, the words that he heard, what he does and how it ended. The program in front stays in front.
+- The bubble holds the beginning of a long answer, up to the end of a sentence. A click on the bubble or on Yak opens the chat with the whole answer.
+- Questions that need a decision still open the chat, because the answer buttons are there.
+
+STATUS: built. The result in the real Yak follows.

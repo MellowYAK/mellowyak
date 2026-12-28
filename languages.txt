@@ -152,6 +152,7 @@ he.hearing.processor|המעבד|המעבד
 he.hearing.own_voice|לא שמעתי את המשפט, אז אני אומר אותו בעצמי. רגע…|לא שמעתי את המשפט, אז אני אומר אותו בעצמי. רגע…
 he.hearing.done|מוכן. הכי מהיר: {0}, {1} שניות לדיבור של {2} שניות, {3}% מהמילים נכונות. שמעתי: {4}|מוכן. הכי מהיר: {0}, {1} שניות לדיבור של {2} שניות, {3}% מהמילים נכונות. שמעתי: {4}
 he.hearing.failed|הכיוון לא הצליח. הכול נשאר כמו שהיה.|הכיוון לא הצליח. הכול נשאר כמו שהיה.
+he.small.more|לחיצה מציגה את כל התשובה|לחיצה מציגה את כל התשובה
 he.small.steer|אפשר לומר: יותר מהר, יותר לאט או עצור|אפשר לומר: יותר מהר, יותר לאט או עצור
 he.small.tell_why|לחיצה כאן כדי לספר לי מה לא היה טוב|לחיצה כאן כדי לספר לי מה לא היה טוב
 he.fun.laptop_take|רגע, מוציא את המחשב שלי|רגע, מוציא את המחשב שלי
@@ -214,6 +215,7 @@ small.scrolling|I am scrolling|Листаю
 small.replaced|I stopped and turn to the new request.|Остановился и перехожу к новой просьбе.
 word.slower|Slower|Медленнее
 word.faster|Faster|Быстрее
+small.more|Click for the whole answer|Нажмите, чтобы увидеть весь ответ
 small.steer|Say: faster, slower or stop|Скажите: быстрее, медленнее или стоп
 small.tell_why|Click here to tell me what went wrong|Нажмите здесь и расскажите, что не так
 fun.laptop_take|Let me get my computer out|Сейчас достану свой компьютер

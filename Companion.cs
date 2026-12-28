@@ -623,7 +623,7 @@ sealed partial class Yak : Window {
             // Keep the conversation visible while the worker operates. The worker lets
             // its own input pass through this window for the moment of each action.
             Topmost=true;
-            if(!small)card.Visibility=Visibility.Visible;
+            if(!small && !byVoice)card.Visibility=Visibility.Visible;
         }
         if(next==Mood.Ask) card.Visibility=Visibility.Visible;
         if(detailsButton!=null)footer.IsEnabled=child==null;
@@ -685,7 +685,7 @@ sealed partial class Yak : Window {
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
     void Open() {
-        MarkActive();resting=false; bubble.IsOpen=false; unread=null; if(child!=null || Gliding)fullAsked=true; Show(); card.Visibility=Visibility.Visible; RefreshSmall(); Draw(); Activate();
+        MarkActive();resting=false; byVoice=false; bubble.IsOpen=false; unread=null; if(child!=null || Gliding)fullAsked=true; Show(); card.Visibility=Visibility.Visible; RefreshSmall(); Draw(); Activate();
         if(windows.Items.Count==0 && child==null) RefreshTargets();
         input.Focus();
     }
@@ -949,7 +949,7 @@ sealed partial class Yak : Window {
         if(cooperativeStopping)return;
         cancelPending=false;timeoutPending=false;
         if(desktopPresentation){
-            desktopPresentation=false;Topmost=true;if(!small)card.Visibility=Visibility.Visible;
+            desktopPresentation=false;Topmost=true;if(!small && !byVoice)card.Visibility=Visibility.Visible;
         }
         AcceptPointer();
         if(oneSnapshot && child!=null){vision.IsChecked=false;oneSnapshot=false;}

@@ -1093,7 +1093,7 @@ sealed partial class Yak {
         MenuAction(menu,"diag.feedback",ExportFeedback);
         MenuAction(menu,"costs.title",ShowUsage);
         MenuAction(menu,"timing.open",ShowTaskTiming);
-        MenuAction(menu,"ui.mic",delegate {Open();if(mic.IsEnabled)Listen();});
+        MenuAction(menu,"ui.mic",delegate {ListenAside();});
         MenuAction(menu,"chat.capture",delegate {Open();ShowTools(true);targetSection.IsExpanded=true;oneSnapshot=vision.IsChecked!=true;vision.IsChecked=true;status.Text=L("ui.image_may_include_private_data");});
         MenuAction(menu,"chat.tasks",delegate {Open();ShowTools(true);planPanel.IsExpanded=true;planPanel.BringIntoView();});
         MenuAction(menu,"ui.settings",delegate {Open();ShowSettings();});

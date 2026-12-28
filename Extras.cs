@@ -116,7 +116,7 @@ sealed partial class Yak {
                 if(e.Result.Confidence<.8)return;
                 Dispatcher.BeginInvoke(new Action(delegate {
                     if(listener!=rec || !IsVisible || !mic.IsEnabled || showingSetup || speakingNow || child!=null || !String.IsNullOrWhiteSpace(input.Text))return;
-                    StopWake();Open();Listen();
+                    StopWake();ListenAside();
                 }));
             };
             rec.RecognizeAsync(RecognizeMode.Multiple);
