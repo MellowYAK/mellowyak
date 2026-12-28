@@ -5363,3 +5363,11 @@ Date: 2026-12-28. Source before: alpha.588 (bca5962). Files: runtime_yak.py.
 - When the steps of the expert name a more direct address of the same site (studio.youtube.com for youtube.com), that one is opened.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.590 The exact address first
+
+Date: 2026-12-28. Source before: alpha.589 (4960376). Files: runtime_yak.py.
+
+- For a website the expert gives the exact address as its first machine step, not "open Chrome". YouTube Studio is opened as studio.youtube.com.
+
+STATUS: built. The result in the real Yak follows.

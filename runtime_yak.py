@@ -6600,8 +6600,8 @@ def google_do_form():
     """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
-        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+'; state is on or off only for a switch. Leave empty what does not apply.')
+    return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
+        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+'; state is on or off only for a switch. Leave empty what does not apply.')
 
 def person_languages():
     """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
@@ -6629,13 +6629,17 @@ def google_fields(text):
     line=lambda v,n:" ".join(str(v).split())[:n] if isinstance(v,(str,int,float)) and not isinstance(v,bool) else ""
     out=dict(name=line(found.get("name"),80),value=line(found.get("value"),200),code=str(found.get("code") or "").strip()[:1500] if isinstance(found.get("code"),str) else "",
         steps=[line(s,200) for s in found["steps"][:12] if line(s,200)] if isinstance(found.get("steps"),list) else [],address=google_address(found.get("address")))
-    do=[]
+    do=[];direct=""
     for one in found["do"][:8] if isinstance(found.get("do"),list) else []:
+        if isinstance(one,dict) and line(one.get("go"),200):
+            direct=google_address(one["go"]) or direct
+            if direct:do=[dict(open=line(found.get("name"),60) or direct)];continue
         kind=next((k for k in ("open","press") if isinstance(one,dict) and line(one.get(k),60)),None)
         if not kind:do=[];break # A step that cannot be read makes the whole row unsure.
         do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
-    if out["address"]:
+    if direct:out["address"]=direct;out["website"]="yes"
+    elif out["address"]:
         from urllib.parse import urlsplit
         base=(urlsplit(out["address"]).hostname or "").removeprefix("www.")
         for told in re.findall(r"(?:[\w-]+\.)+[a-z]{2,}(?:/[\w./-]*)?"," ".join(out["steps"]),re.I):
@@ -6807,7 +6811,7 @@ def expert_row(req,emit,read):
     for s in do:
         if "open" in s:
             site=(req["_expert_said"].get("fields") or {}).get("address") or ""
-            if site and program_here(s["open"],dict(req,_agent_execution=True),emit,read):site=""
+            if site and not req["_expert_said"]["fields"].get("website") and program_here(s["open"],dict(req,_agent_execution=True),emit,read):site=""
             plans.append((tr("expert.open",s["open"]),dict(kind="address",url=site,app="default",new=False,same=False) if site else dict(kind="open",name=s["open"])))
             if site:req["_address_words"]=json.dumps([site])
             elif program_browser(s["open"],dict(req,_agent_execution=True),emit,read):diagnostic("expert_row",stage="no_address");return False
