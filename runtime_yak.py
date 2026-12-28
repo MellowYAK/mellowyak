@@ -8301,7 +8301,7 @@ def expert_row(req,emit,read):
     for s in do:
         if s.get("here"):
             # A way inside a program that was open already. Nothing is opened for it.
-            front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+            front=person_front(req)
             if not front or not same_program(s["open"],Path(front["program"]).stem):diagnostic("expert_row",stage="elsewhere");return False
             plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"],window=front["handle"])))
         elif "open" in s and req.get("_opened_early") and same_program(s["open"],req["_opened_early"][0]):plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"])))
@@ -8489,7 +8489,7 @@ def google_first(req,emit,read):
     if not experts_only(req) and names_a_button_in_front(req,goal):return # Windows names what is to be pressed. An expert would only cost time.
     goal=" ".join(re.sub(spoken("second_opinion")," ",goal,flags=re.I).split()).strip(" ,;:-")
     if no_request(goal) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
-    front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+    front=person_front(req)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
     # Which website is open and what was asked just before: without that "open the food section" means nothing.
@@ -8652,7 +8652,7 @@ def expert_beside_arrived(req):
 def names_a_button_in_front(req,goal):
     """Whether the request says the name of a button of the window in front, as a whole word. Then the model sees it at once and needs no expert."""
     import re
-    front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+    front=person_front(req)
     if not front or is_browser(front["program"]):return False
     try:names=press_names(front["handle"])
     except InterruptedError:raise
@@ -8662,13 +8662,17 @@ def names_a_button_in_front(req,goal):
     if found:diagnostic("button_named_in_front",count=len(found))
     return bool(found)
 
+def person_front(req):
+    """The window the person looks at: the one they were in when they spoke to Yak, as long as it is still open; otherwise the one in front now.
+    A window that came in front since then, such as an expert's or Yak's own, is not what they meant."""
+    rows=[r for r in everything_open(req) if not r.get("minimized")]
+    try:spoke=int(req.get("hwnd") or 0)
+    except (TypeError,ValueError):spoke=0
+    return next((r for r in rows if spoke and r["handle"]==spoke),None) or next(iter(rows),None)
+
 def page_in_front(req):
     """The website that the person looks at: (window, host). None when no browser is in front."""
-    rows=[r for r in everything_open(req) if not r.get("minimized")]
-    front=next(iter(rows),None)
-    # The window the person was in when they spoke to Yak counts first: another window that came in front since then is not what they meant.
-    spoke=next((r for r in rows if r["handle"]==int(req.get("hwnd") or 0)),None)
-    if spoke and is_browser(Path(psutil_name(spoke["handle"])).name):front=spoke
+    front=person_front(req)
     try:
         if not front or not is_browser(Path(psutil_name(front["handle"])).name):return None
         import __main__ as host

@@ -5030,3 +5030,13 @@ Date: 2026-12-28. Source before: alpha.664 (71672c8). Files: runtime_yak.py.
 - page_in_front prefers the browser window the person was in when they spoke to Yak; page_first logs why it steps aside (`page_first_skipped`: mode, words, no_page, no_names). Checked live: page_in_front gives the Yad2 window and yad2.co.il.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.666 Every request is understood from the window the person looks at
+
+Date: 2026-12-28. Source before: alpha.665 (8ef1344). Files: runtime_yak.py.
+
+- Owner's rule (global, not for one site): on every request Yak sees what the person sees and understands the request from it.
+- New `person_front(req)`: the window the person was in when they spoke to Yak (the target window the host sends), as long as it is still open, otherwise the window in front now. Every place that asked for the window in front now uses it: page_in_front, google_first (the planning expert is told which program or website is open), names_a_button_in_front and the others (5 uses). A window that came in front later, such as an expert's window or Yak's own chat, no longer replaces it.
+- Together with 665 (windows with a year range in the title are no longer hidden), a request about the page in front goes to page_first and to the expert with the whole page, instead of a plan from scratch. Checked live: person_front gives the Yad2 Chrome window, page_in_front gives yad2.co.il.
+
+STATUS: built. The result in the real Yak follows.
