@@ -485,7 +485,7 @@ def lives(owner):
     import psutil
     try:return abs(psutil.Process(owner[0]).create_time()-owner[1])<2
     except (psutil.Error,IndexError,TypeError):return False
-def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None):
+def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None,again=False):
     """The port where this model answers with its stored layout. Nothing when there is none, or when it could not start. With an owner the model stays on the cards as long as that Yak is open, and leaves them with it."""
     one=chosen(model)
     if not one:awake();return None
@@ -494,7 +494,7 @@ def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None):
         USED.touch()
         if owner and now.get("owner")!=owner:write(NOW,dict(now,owner=owner))
         return now["port"]
-    if now.get("failed")==[model,mark] and time.time()-now.get("time",0)<600:return None # It failed a moment ago. Ollama does the work meanwhile.
+    if now.get("failed")==[model,mark] and time.time()-now.get("time",0)<120:return None # It failed a moment ago. Ollama does the work meanwhile.
     import psutil
     loading();USED.touch()
     try:holder=psutil.Process(now["holder"]) if now.get("model")==model and now.get("mark")==mark and not now.get("port") and now.get("holder") else None
@@ -502,14 +502,16 @@ def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None):
     if holder is None or not holder.is_running() or "--serve" not in holder.cmdline():holder=None
     if holder is None:release();awake()
     holder=holder or psutil.Popen([sys.executable,"-I","-B",str(Path(__file__).resolve()),"--serve",model]+([json.dumps(owner)] if owner else []),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=QUIET|0x00000200)
-    until=time.monotonic()+limit
+    until=time.monotonic()+limit;ended=False
     while time.monotonic()<until:
         check();now=read(NOW)
         if now.get("holder")==holder.pid and now.get("port"):return now["port"]
-        if not holder.is_running() or holder.status()==psutil.STATUS_ZOMBIE:break
+        if not holder.is_running() or holder.status()==psutil.STATUS_ZOMBIE:ended=True;break
         time.sleep(.2)
     try:holder.kill()
     except psutil.Error:pass
+    # Yak was closed and opened again while the model was still loading: the start that was waited for belonged to the closed one. That says nothing about the model.
+    if ended and not again:return ensure(model,check,max(30,until-time.monotonic()),owner,loading,True)
     proofs=read(PROOFS);kind=one["layout"].get("engine","");proofs[model]=dict(profile=profiles(model).get("chosen"),kind=kind,rows=[dict(key="engine",want=kind or "base",seen="ollama",state="no")],time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
     write(NOW,dict(failed=[model,mark],time=time.time()));return None
 def serve(model,owner=None):

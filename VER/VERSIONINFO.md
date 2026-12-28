@@ -4521,3 +4521,12 @@ Date: 2026-12-28. Source before: alpha.512 (c1dcf55). Files: `runtime_yak.py`.
 - The result now says where the page was opened: in the tab that already showed it, in a new tab or in a new window.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.514 A model whose start was cut off
+
+Date: 2026-12-28. Source before: alpha.513 (44d08b6). Files: `engine.py`.
+
+- 513 was opened while the model of the Yak that had just been closed was still loading. That start ended with its owner, the model counted as failed for ten minutes, and two requests ended at once with an error from the replacement, which does not have this model.
+- A start that ended by itself is now tried once more before the model counts as failed, and a failure holds for two minutes.
+
+STATUS: built. The result in the real Yak follows.
