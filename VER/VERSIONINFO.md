@@ -6298,3 +6298,12 @@ Date: 2026-12-28. Source before: alpha.688 (e21940f). Files: runtime_yak.py
 - My own run on 688 ("search me a Honda Civic above 2017"): the screens question picked Yad2 correctly. Google said "press the text field Maker and type Honda"; the page has a Maker filter button and a Maker search field, and Yak pressed the button (closing the list), so the typing went nowhere and the talk went round (11 questions). Some answers were also taken while Google was still writing. alpha.689: a press followed by typing takes the field of that name and becomes one step (type into it); an answer counts on Google's ready mark, otherwise only after 5 s of stillness; the talk file keeps the end of each answer (the answer itself).
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.690 Element numbers for the expert, typing into the named field
+
+Date: 2026-12-28. Source before: alpha.689 (b222216). Files: runtime_yak.py
+
+- Owner 2026-12-29: every element must carry its own ID so the expert can name it ("press Maker, ID such and such"); with all the tools in hand, find the bottleneck and fix it, universally.
+- alpha.690: the expert picture carries the number of the list on every element, beside Yak's own label, and the expert is asked to write each element as "label" [number]; Yak takes the number as the element itself. Bottleneck found in my 688 run: typing into a field went through a press by name, and a field is not pressable, so the button of the same name was pressed or the step failed; now Yak puts the focus into that very field, found by its place, and types there; the presses stay one row.
+
+STATUS: built. The result in the real Yak follows.

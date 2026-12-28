@@ -7339,14 +7339,16 @@ def said_to_steps(text):
     import re
     t=re.sub(r"\([^()]*\)","",re.sub("[\u201c\u201d\u00ab\u00bb\u201e]",'"'," ".join(str(text or "").split())))
     verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\benter\b|\u0432\u0432\u0435\u0434")
-    pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"'
+    pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"(?:\s*\[(?P<qn>\d{1,4})\])?|\[(?P<bn>\d{1,4})\]'
     steps=[];pending=None;seen=set()
     for m in re.finditer(pattern,t,re.I):
-        if m.group("q") is None:pending=m.lastgroup;continue
+        if m.group("q") is None and m.group("bn") is None:pending=m.lastgroup;continue
         if not pending:continue
-        q=m.group("q").strip();pending,do=None,pending
-        if not q or (do,q) in seen:continue
-        seen.add((do,q));steps.append(dict(do="press",n=0,name=q) if do in ("press","choose") else dict(do="type",n=0,text=q))
+        q=(m.group("q") or "").strip();n=int(m.group("qn") or m.group("bn") or 0);pending,do=None,pending
+        if (not q and not n) or (do,q,n) in seen:continue
+        seen.add((do,q,n))
+        # The number in square brackets is the element itself; the quoted label goes with it. For typing the quote is the text, the number the field.
+        steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
     return steps
 
 EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,said_steps)) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
@@ -8713,7 +8715,7 @@ def page_question(req,head,page):
     parts=[f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1)]
     req["_looked_parts"]=[head,*parts] # Each part is checked on its own before the question goes out.
     asked=("I was asked to help with this, and I find it hard to see. Every element on the screen has its label written on it. Help me step by step: tell me what to do now, "
-           "and write the text of each element to press, choose or type in quotation marks, exactly as it is written on it. After I do it I send you a new picture and ask what now; when it is done, tell me it is done. "
+           "and write the label of each element to press, choose or type in quotation marks, exactly as it is written on it, with its number in square brackets after it. After I do it I send you a new picture and ask what now; when it is done, tell me it is done. "
            "Set only what the person asked; first remove choices from before that were not asked for now; press the search or apply button once, at the end. ")+head
     req["_looked_parts"][0]=asked # The parts are looked at one by one; this first part is the whole beginning of the question.
     asked+=". The whole page, also what is below the screen, each as kind: name: "+"; ".join(parts)
@@ -8787,7 +8789,7 @@ def page_steps_ask(req,asked,page):
             if labels:
                 # Yak's labels are on the screen over the page: the expert sees the page as the person sees it, with the label of every element, and quotes those labels.
                 from PIL import ImageGrab
-                im=ImageGrab.grab(bbox=rect,all_screens=True);page_shown=[]
+                im=ImageGrab.grab(bbox=rect,all_screens=True);page_shown=page
             else:im=window_picture(hwnd);page_shown=page
             draw=ImageDraw.Draw(im)
             try:font=ImageFont.truetype("arialbd.ttf",13)
@@ -8796,13 +8798,17 @@ def page_steps_ask(req,asked,page):
             for i,(_,_,box) in enumerate(page_shown,1):
                 if box[2]<=rect[0] or box[0]>=rect[2] or box[3]<=rect[1] or box[1]>=rect[3] or box[2]-box[0]<4:continue
                 l,t,r,b=(box[0]-rect[0])*sx,(box[1]-rect[1])*sy,(box[2]-rect[0])*sx,(box[3]-rect[1])*sy
-                draw.rectangle([l,t,r,b],outline="#FF0080",width=2);w=draw.textlength(str(i),font=font)+6
+                w=draw.textlength(str(i),font=font)+6
+                if labels:
+                    # Yak's own label already frames it and names it: the number stands at its right end, inside, so that the label stays readable.
+                    draw.rectangle([r-w,t,r,min(b,t+15)],fill="#FF0080");draw.text((r-w+3,t),str(i),fill="white",font=font);drawn+=1;continue
+                draw.rectangle([l,t,r,b],outline="#FF0080",width=2)
                 draw.rectangle([l,max(0,t-15),l+w,max(15,t)],fill="#FF0080");draw.text((l+3,max(0,t-15)),str(i),fill="white",font=font);drawn+=1
             im.thumbnail((1600,1200));place=expert_folder().with_name("expert-picture-"+uuid.uuid4().hex[:8]+".jpg");im.convert("RGB").save(place,"JPEG",quality=85)
             diagnostic("page_picture",numbers=drawn)
         except Exception as exc:check_cancellation();diagnostic("page_picture_failed",type=type(exc).__name__);place=None
     try:
-        out=google_ask(req,asked+((". The picture shows the page on the screen now, with a label over every element: quote those labels" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
+        out=google_ask(req,asked+((". The picture shows the page on the screen now: every element has its label and a pink number, the same number as in the list. For every element you name, write its label in quotation marks and its number in square brackets after it, like \"Search\" [12]" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
         if place and not (out or {}).get("text"):out=google_ask(req,asked,20,"pagesteps") # Without the picture, when it could not be sent.
     finally:
         if place:place.unlink(missing_ok=True)
@@ -8827,6 +8833,9 @@ def page_steps_ask(req,asked,page):
         import re
         plain=lambda t:re.sub(r"[\W_]+"," ",str(t or "").casefold()).strip()
         for s in steps:
+            if 1<=s.get("n",0)<=len(page):
+                k,n,b=page[s["n"]-1];s.update(kind=k,box=b,name=n);continue # Its number: exactly that element.
+            s["n"]=0
             want=plain(s.get("name"))
             if not want:continue
             # The page may write more than the expert quotes, such as a count: "Maker (1)" for "Maker". The same text first, then one that begins with it, then one that holds it.
@@ -8872,8 +8881,24 @@ def page_steps_run(req,emit,read,beside):
         # A site may write an entry with or without dots or dashes; every way of writing it is looked for.
         ways=[w for w in {re.sub(r"\s+"," ",re.sub(r"[.\-'\u05f3\"]",c,n)).strip() for c in (" ","")} if w and w!=n]
         return dict(kind="named",name=n,clicked=True,advised=True,also=ways,state=None)
+    def focus_field(box):
+        # The field of exactly this place: a button may carry the same name, and a field is not pressed but written in.
+        from pywinauto.uia_defines import IUIA
+        uia=IUIA().iuia
+        try:
+            rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30003,50004))
+            for i in range(min(rows.Length,400)):
+                e=rows.GetElement(i);r=e.CurrentBoundingRectangle
+                if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:
+                    e.SetFocus();time.sleep(.15);now=uia.GetFocusedElement()
+                    return bool(now) and now.CurrentControlType==50004
+        except InterruptedError:raise
+        except Exception:check_cancellation()
+        return False
     for s in steps:
-        if s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
+        if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
+            plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
+        elif s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
         elif s["do"]=="choose" and (s.get("text") or s.get("name")):
             n=s.get("text") or s["name"];plans.append((tr("expert.press",n),named(n)))
         elif s["do"]=="type" and s.get("text"):
@@ -8885,7 +8910,17 @@ def page_steps_run(req,emit,read,beside):
         if kind in ("answer","providerError"):said.append(values)
         else:emit(kind,*values,**details)
     try:
-        if plans:instant_row(source,hold,read,("",plans,""),None,[])
+        # A row runs up to a field; the focus is put into the field here, and the row goes on from it.
+        part=[]
+        for p in plans+[None]:
+            if p is not None and p[1].get("kind")!="focus_box":part.append(p);continue
+            if part:
+                before=len(source.get("_steps_done") or []);instant_row(source,hold,read,("",part,""),None,[])
+                if len(source.get("_steps_done") or [])-before<len(part):break
+                part=[]
+            if p is None:break
+            if not focus_field(p[1]["box"]):diagnostic("page_field_focus",found=False);break
+            source.setdefault("_steps_done",[]).append(dict(action="focus",note="Yak put the focus into the field the expert named"))
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("page_steps_failed",type=type(exc).__name__)
     done=source.get("_steps_done") or []
