@@ -4887,4 +4887,12 @@ Date: 2026-12-28. Source before: alpha.650 (196dc6b). Files: worker.py, language
 
 - When three inputs in a row changed nothing, the request ends at once with a plain answer. In 650 the inputs stopped, but the model went on looking for 35 seconds.
 
+STATUS: built and tested: the set-back box ends with a plain answer (PASS). A website search was stopped too early: corrected in 652.
+
+### Alpha.652 Repeats only
+
+Date: 2026-12-28. Source before: alpha.651 (91b83f6). Files: runtime_yak.py.
+
+- Only the same press on the same control or place, three times without any change, stops a request. Moving the pointer, keys, opening lists and other presses do not count. In 651 a search with filters on a website was stopped while it was still choosing years.
+
 STATUS: built. The result in the real Yak follows.

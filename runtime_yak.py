@@ -24853,9 +24853,16 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             raise NativeActionRejected("unresolved_effect")
         if params.get("name") in ("yak.control_action","yak.surface_input"):
             # The same words on the page after every input: the program refuses it or sets it back. Pressing on would only repeat it without end.
-            seen=(req.get("_read_here") or [""])[-1]
-            req["_still"]=req.get("_still",0)+1 if seen and seen==req.get("_still_page") else 0;req["_still_page"]=seen
-            if req["_still"]>=3:
+            args=params.get("arguments") or {};seen=(req.get("_read_here") or [""])[-1]
+            if args.get("operation") not in ("move","hover","scroll","keys","expand","collapse"):
+                record=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
+                try:what=str(record[3].get("label")) if record else ""
+                except (IndexError,AttributeError,TypeError):what=""
+                what=what or str(args.get("ref") or "")+str(tuple(round(float(v)/40) for v in (args.get("x"),args.get("y")) if isinstance(v,(int,float))))
+                tries=req.setdefault("_still_tries",{});was=tries.get(what)
+                tries[what]=(was[0]+1,seen) if was and seen and was[1]==seen else (1,seen)
+                req["_still"]=tries[what][0]
+            if req.get("_still",0)>3:
                 diagnostic("input_without_change_stopped",count=req["_still"])
                 raise NativeExecutionError("no_change_after_three_inputs","input")
         if params.get("name")=="yak.surface_input":req["_physical_input_started"]=False
