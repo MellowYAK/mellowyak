@@ -4075,3 +4075,9 @@ Date: 2026-12-28. Source before: alpha.564 (6cc347f). Files: worker.py.
 - The look at an opened page searched its window under a wrong name and gave up. It uses the right one now.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.565, 2026-12-28
+
+- PASS on 565, "go to the login page of Walla" in Hebrew: https://friends.walla.co.il/#/login, the address that the owner had written in the reviews, was opened after 16 seconds; the look at it took 14 seconds and confirmed it; the answer says that the page is open. 35 seconds, two calls of the model, nothing was pressed.
+- Slow: both calls together take 30 of the 35 seconds. A page that the person has taught could be opened without a model; not built.
+- Open: nothing in Yak itself keeps a model from closing a tab that nobody asked to close (seen on 562).
