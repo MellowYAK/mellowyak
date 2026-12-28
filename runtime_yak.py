@@ -10557,7 +10557,8 @@ def foreground_capture_regions(hwnd,rect,req,owned=()):
                 # DWM-cloaked windows and confirmed zero-alpha layered windows have no visible pixels.
                 applied=state["cloaked"] is not True and state["alpha"]!=0
                 candidates.append(dict(hwnd=int(current),rect=[l,t,r,b],intersection=list(clipped),state=state,applied=applied))
-                if applied and current not in owned:regions.append((int(current),clipped))
+                # Yak's own card and character are not a part of the page: they make room before a press, so what lies under them is not hidden from the model.
+                if applied and current not in owned and not yak_own_window(current,req):regions.append((int(current),clipped))
         current=win32gui.GetWindow(current,2)
     raise NativeExecutionError("occlusion","surface")
 
@@ -12759,6 +12760,25 @@ def control_press_point(item,rect,binding,req,prepare=False):
         except Exception:check_cancellation()
     return None
 
+def yak_own_window(hwnd,req):
+    """A window of Yak himself: his character, his card or his chat."""
+    import win32process
+    try:return bool(req.get("host")) and win32process.GetWindowThreadProcessId(hwnd)[1]==req.get("host")
+    except Exception:return False
+
+def yak_steps_aside(req,point):
+    """Yak never stands in his own way. When his character or card lies over the place he is about to press, the host is told that place first; the card moves away and the character fades there, without any click. True when the place is free of Yak."""
+    import win32gui
+    if not yak_own_window(win32gui.WindowFromPoint(tuple(point)),req):return True
+    emit=(req.get("_surface_review") or [None])[0]
+    if not emit:return False
+    emit("aside",json.dumps(dict(x=int(point[0]),y=int(point[1]))))
+    until=time.monotonic()+1
+    while time.monotonic()<until:
+        check_cancellation();time.sleep(.05)
+        if not yak_own_window(win32gui.WindowFromPoint(tuple(point)),req):diagnostic("yak_stepped_aside",free=True);return True
+    diagnostic("yak_stepped_aside",free=False);return False
+
 def reaches_control(element,point):
     """Like point_hits_control, but a first answer that is out of date is no reason to refuse. A browser answers with what stood there a moment ago and only then looks properly."""
     for turn in range(4):
@@ -12780,6 +12800,7 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     rect=item.rectangle()
     point=control_press_point(item,rect,binding,req) or ((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
     guard_implicit_close(binding,req,point=point)
+    if binding[1][0]!=req.get("host"):yak_steps_aside(req,point)
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
@@ -14772,6 +14793,7 @@ def physical_input(a,req):
             raise NativeExecutionError("frame_changed","input_prepare")
         if any(l<=x<r and t<=y<b for l,t,r,b in info["capture"].get("masked_regions",[])):
             raise NativeExecutionError("frame_changed","input_prepare")
+        if binding[1][0]!=req.get("host"):yak_steps_aside(req,pos)
         hit=win32gui.GetAncestor(win32gui.WindowFromPoint(pos),2)
         # The whole way was checked before the button went down.
         if hit!=hwnd and not (dragging and (carried(hit) or shown_by_target(hit))):

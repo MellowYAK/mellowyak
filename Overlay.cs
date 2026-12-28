@@ -247,6 +247,22 @@ sealed partial class Yak {
         if((DateTime.UtcNow-actedWhen).TotalSeconds<5)add(new PixelBox {left=(int)actedAt.X,top=(int)actedAt.Y,right=(int)actedAt.X+1,bottom=(int)actedAt.Y+1});
         return found;
     }
+    /// <summary>Yak is about to press at this place of the screen. The card moves away from it and the character fades there, so that neither covers what is pressed or looked at. No click is needed.</summary>
+    void AsideFrom(string text){
+        var m=System.Text.RegularExpressions.Regex.Match(text??"","\"x\":\\s*(-?\\d+)\\s*,\\s*\"y\":\\s*(-?\\d+)");
+        if(!m.Success)return;
+        actedAt=new Point(int.Parse(m.Groups[1].Value),int.Parse(m.Groups[2].Value));actedWhen=DateTime.UtcNow;
+        if(bubble.Child!=null)CardAim();
+        AsideFade();
+        var again=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromSeconds(5.5)};
+        again.Tick+=delegate {again.Stop();AsideFade();};again.Start();
+    }
+    void AsideFade(){
+        if(!pet.IsVisible || PresentationSource.FromVisual(animationStage)==null)return;
+        var units=Units();var self=new Rect(units.Transform(stagePoint(0,0)),units.Transform(stagePoint(160,176)));
+        bool covers=Guarded().Any(g=>g.IntersectsWith(self));animationStage.Opacity=covers?0:1;animationStage.IsHitTestVisible=!covers;
+        if(covers)HostLog("yak_aside");
+    }
     void ActedHere(){var at=Forms.Cursor.Position;actedAt=new Point(at.X,at.Y);actedWhen=DateTime.UtcNow;if(bubble.Child!=null && cardMode=="work")CardAim();}
     // Over Yak first, then beside him, then the corners of the screen. The place stays as long as nothing important lies under it.
     void CardAim(){

@@ -4944,3 +4944,14 @@ Date: 2026-12-28. Source before: alpha.656 (22abb21). Files: runtime_yak.py.
 - set_fields now goes on to choose the option from the drop-down's list when a written value is refused, and choose_option still looks for the options when opening the list is refused. Global for every program and website.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.658 Yak steps aside from his own presses
+
+Date: 2026-12-28. Source before: alpha.657 (dbf3daf). Files: runtime_yak.py, worker.py, Companion.cs, Overlay.cs.
+
+- Owner report 2026-12-28 19:5x with a picture: Yak's own card and character stand over the page he works on (results of a car search) and get in his own way; he cannot move them aside by himself. The owner asked that Yak's own windows neither block presses nor cover his own screen, without the person having to click anything.
+- Before a physical press (click_observed_control and surface_input), when the point lies under a window of Yak himself, the worker sends the host an `aside` event with that point. The host makes that place guarded at once: the card moves to a free place (or folds) and the character fades there and lets clicks through; 5.5 s later it is checked again. The worker waits up to 1 s until the point is free of Yak, then the usual checks run. No click, no key, nothing for the person to do.
+- Yak's own windows are no longer masked out of the picture of the target window, because the window capture shows the page itself and Yak makes room before pressing. Global for every program and website.
+- The 657 Yad2 test was stopped by the owner, who will suggest a new way for searches; the owner's request text arrived with a stray first letter from the message box.
+
+STATUS: built. The result in the real Yak follows.
