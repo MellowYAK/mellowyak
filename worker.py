@@ -4190,7 +4190,10 @@ def compact_observations(req,observations,reserved=0):
                     for entry in entries:
                         if "bounds_normalized" in entry or entry.get("actions") or spare[0]=="automationId":
                             for extra in spare:entry.pop(extra,None)
-                while entries and len(json.dumps(data,ensure_ascii=False))>size:entries.pop()
+                left=[]
+                while entries and len(json.dumps(data,ensure_ascii=False))>size:left.insert(0,entries.pop())
+                more=rt.names_only(left,500)
+                if more:data=dict(data,more_by_name=[*more,*(n for n in data.get("more_by_name",[]) if n not in more)],more_note=rt.MORE_NOTE)
                 if field=="items":data["next_offset"]=data.get("offset",0)+len(entries)
                 text=json.dumps(data,ensure_ascii=False)
             except (ValueError,TypeError,AttributeError):pass
@@ -5623,7 +5626,7 @@ def run_tools(req,choice):
                 if again and not guidance:
                     req.setdefault("_pressed_again",{})[repeat_fingerprint]=1
                     guidance="This same button was pressed before, and the window changed after it. If the request needs it once more, for example to go to the next page or to add another one, make the same call again now. If one press was enough, do not press it again: use what the window shows now."
-                try:choice=agent_json(req,follow+" "+(guidance or "The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question."),packet,next_valid)
+                try:choice=agent_json(req,follow+" "+(guidance or "The proposed identical action or inspection was already attempted. Do not repeat it. If the requested result is already established by the evidence you have, report it as the final result now; otherwise choose a different observation or report the specific obstacle and ask an accessible question."),packet,next_valid,stream_validate=stream_next)
                 except rt.ActionContractError:
                     # The close was already verified. State that observation instead of losing it with the answer.
                     report=closure_report(req,closure_checks,observations)

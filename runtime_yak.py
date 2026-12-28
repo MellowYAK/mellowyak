@@ -12809,6 +12809,8 @@ def extra_call(key,a,req):
                     result=dict(page_words=page["page_words"],**result);read=req.setdefault("_read_here",[])
                     if page["page_words"] in read:read.remove(page["page_words"])
                     read.append(page["page_words"]);del read[:-8]
+                if page.get("more_by_name"):result=dict(more_by_name=page["more_by_name"],more_note=MORE_NOTE,**result)
+                if page.get("buttons_hint"):result["buttons_hint"]=page["buttons_hint"]
                 shown=req.pop("_shown_by_name",None)
                 if shown:result.update(shown_by_name=shown,shown_note="This thing has no action of its own and was not used yet. It is in the picture now: use surface_input at its place there.")
                 if page.get("elsewhere_in_page"):result.update(elsewhere_in_page=page["elsewhere_in_page"],elsewhere_note="These are also in this page but not in controls; some stand further up or down, outside the picture. To use one, call control_action with its name as ref; Yak brings it into view by itself. Do not scroll to look for it.")
@@ -14703,6 +14705,18 @@ def close_tabs(req,binding,refs,others=False):
                       instruction="Nothing was closed: this is the only tab, so closing it means closing the window. If that is what the person asked, call next_action now.")
     return result
 
+MORE_NOTE="These can be used in this window too and only found no room in the list. Give the exact name as ref, or several names in refs."
+def names_only(rows,room=700):
+    """The names of the usable controls that a cut list leaves out. Without them a model takes one of those that it sees."""
+    names=[]
+    for row in rows:
+        name=" ".join(str(row.get("label") or "").split())
+        if not name or len(name)>60 or name in names or row.get("enabled") is False or row.get("window_close") or not (row.get("actions") or row.get("unknown_actions")):continue
+        room-=len(name)+4
+        if room<0:break
+        names.append(name)
+    return names
+
 def ui_action(key,a,req):
     import __main__ as host,win32gui
     from pywinauto import Desktop
@@ -14972,6 +14986,7 @@ def ui_action(key,a,req):
             if prior:row["_physical_fallback"]=dict(prior)
             refs[row["ref"]]=(item,scope_binding,binding,row,snapshot,time.monotonic())
         while len(refs)>600:refs.pop(next(iter(refs)))
+        further_names=names_only(rows[end:]) if not query and not start else []
         elsewhere=[]
         if a.get("_surface_rect") and not query and not start and pages and time.monotonic()-inspection_started<1.5:
             # The rest of a page is not in the picture. Its names cost little here and spare the search by scrolling.
@@ -14994,6 +15009,7 @@ def ui_action(key,a,req):
             except Exception as exc:check_cancellation();diagnostic("page_elsewhere_failed",type=type(exc).__name__)
         result=dict(window_target=window_target,state=state,items=[compact(r) for r in rows[start:end]],total=len(rows),offset=start,next_offset=end if end<len(rows) else None,
                     focused_ref=next((r["ref"] for r in rows if r.get("focused")),None))
+        if further_names:result=dict(more_by_name=further_names,more_note=MORE_NOTE,**result)
         if not query and not start and not a.get("scope"):
             try:lists=partial_lists(snapshot,valid)
             except Exception:check_cancellation();lists=[]

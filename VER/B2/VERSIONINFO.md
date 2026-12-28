@@ -3775,3 +3775,13 @@ Date: 2026-12-28. Source before: alpha.542 (4a2b781). Files: runtime_yak.py, wor
 - After a program was opened, its buttons can be pressed at once by name, without another look.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.544 Every control has a name to press
+
+Date: 2026-12-28. Source before: alpha.543 (0720919). Files: runtime_yak.py, worker.py.
+
+- Controls that find no room in the list of a window are now told to the model by name, and a name is enough to press them. Before, a model saw 12 to 20 of 38 controls of a calculator, none of the digits among them, and pressed what it saw.
+- The hint that several buttons can be pressed in one call stands also with a look at a window.
+- The question about a repeated press is asked with the functions of the model, so that a model on this computer does not read everything again twice.
+
+STATUS: built. The result in the real Yak follows.
