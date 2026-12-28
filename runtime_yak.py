@@ -8959,15 +8959,15 @@ def page_steps_run(req,emit,read,beside):
         # The field of exactly this place: a button may carry the same name, and a field is not pressed but written in.
         from pywinauto.uia_defines import IUIA
         uia=IUIA().iuia
-        if again and not focus_field(box,False) and opener():return focus_field(box,False)
-        if again:return True
+        if again:return focus_field(box,False) or (opener() and focus_field(box,False))
         try:
-            rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30003,50004))
+            # A text field, or a search box that the page describes as a list (combo box): the one of this place.
+            rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreateOrCondition(uia.CreatePropertyCondition(30003,50004),uia.CreatePropertyCondition(30003,50003)))
             for i in range(min(rows.Length,400)):
                 e=rows.GetElement(i);r=e.CurrentBoundingRectangle
                 if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:
                     e.SetFocus();time.sleep(.15);now=uia.GetFocusedElement()
-                    return bool(now) and now.CurrentControlType==50004
+                    return bool(now) and now.CurrentControlType in (50004,50003)
         except InterruptedError:raise
         except Exception:check_cancellation()
         return False

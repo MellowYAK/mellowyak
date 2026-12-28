@@ -5409,3 +5409,12 @@ Date: 2026-12-28. Source before: alpha.705 (b986e6e). Files: runtime_yak.py
 - alpha.706: typing goes into the element the expert numbered whatever its kind (a field or a search box that is a list): focus it, then type, as one step.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.707 Focus a search box that is a combo box
+
+Date: 2026-12-28. Source before: alpha.706 (a997f14). Files: runtime_yak.py
+
+- Owner's run on 706 (Marketplace, "search for an RTX 3060 card"): the expert said type into [13] (the search box, a combo box) every round; focus_field looked only for text fields (Edit), so it never found the box and the typing never happened (page_field_focus found=False twelve times). Opening Facebook first failed once and was opened again (not fixed here).
+- alpha.707: focus_field takes a text field or a combo box at the place, and accepts the focus on either; the retry with the opener now returns the real result.
+
+STATUS: built. The result in the real Yak follows.
