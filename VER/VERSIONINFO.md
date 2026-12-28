@@ -5755,3 +5755,13 @@ Date: 2026-12-28. Source before: alpha.631 (03b0a1e). Files: runtime_yak.py.
 - Several hidden check boxes can be set in one call, for example one on and two off. In 631 only one at a time went through.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.633 The tab that stays is found by its written name
+
+Date: 2026-12-28. Source before: alpha.632 (3f97840). Files: runtime_yak.py.
+
+- "Close all tabs but X" looks for the written name in every browser window first. A name that only sounds alike counts when one single tab has it, and numbers in the name must stand in the title. "board" had been taken for a page about "Ford" in another window, and Yak said that nothing else was open.
+- "Close the other tabs": the name in the answer no longer carries the memory use that Edge adds to the name of a tab.
+- Checked in alpha.632: "close the other tabs" without a name closed three tabs of an own window in 2.5 seconds without a model.
+
+STATUS: built. The result in the real Yak follows.

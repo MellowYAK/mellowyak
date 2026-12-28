@@ -1678,38 +1678,45 @@ def tabs_to_keep(goal):
             return dict(name=name,whole=found.start()==0 or bool(re.fullmatch(spoken("tabs_before"),said[:found.start()].strip(" ,"),flags=re.I)))
     return None
 
-def tab_is(name,title):
+def tab_is(name,title,written=False):
     """Whether this tab is the one that was named. A title may write the name without the space, or in the letters of another language."""
     import re
     flat=lambda t:"".join(re.findall(r"[^\W_]+",str(t).casefold()))
     if len(flat(name))>1 and flat(name) in flat(title):return True
+    if written or any(n not in re.findall(r"\d+",str(title)) for n in re.findall(r"\d+",str(name))):return False
     words=[w for w in re.findall(r"[^\W_]+",str(name)) if len(w)>2]
     return bool(words) and all(tab_named(w,title) for w in words)
 
 def keep_only_tab(req,plan,call,emit):
     """Close every tab of the browser window but those with the wanted name, or but the one that is shown. False means that nothing was closed and the model should take it."""
-    import win32gui,win32process,psutil
+    import re,os,win32gui,win32process,psutil
     import __main__ as host
     windows=[];wanted=[n for n in plan.get("names") or [plan["name"]] if n]
     def one(h,_):
         if window_visible_on_desktop(h) and not win32gui.IsIconic(h) and not win32gui.GetWindow(h,4) and win32gui.GetClassName(h) in ("Chrome_WidgetWin_1","MozillaWindowClass"):windows.append(h)
         return True
-    win32gui.EnumWindows(one,None);found=None
-    stays=lambda title:any(tab_is(w,title) for w in wanted)
+    win32gui.EnumWindows(one,None);found=None;seen=[]
     for handle in windows[:12]:
         try:
             if not is_browser(process_name(win32process.GetWindowThreadProcessId(handle)[1])):continue
             tabs=browser_tabs(host.window_identity(handle))
         except InterruptedError:raise
         except Exception:continue
-        if wanted and any(stays(n) for _,n in tabs):found=(handle,tabs);break
-        if not wanted and tabs:found=(handle,tabs);break
+        if tabs:seen.append((handle,tabs))
+        if tabs and not wanted:break
+    # The written name comes first, in all windows. Another site can sound like the name, so a likeness counts only when a single tab has it.
+    written=any(tab_is(w,n,True) for _,tabs in seen for _,n in tabs for w in wanted)
+    stays=lambda title:any(tab_is(w,title,written) for w in wanted)
+    fits=[(handle,tabs) for handle,tabs in seen for _,n in tabs if not wanted or stays(n)]
+    if fits and (not wanted or written or len(fits)==1):found=fits[0]
+    elif fits:diagnostic("tabs_kept",found=False,alike=len(fits))
     if not found:diagnostic("tabs_kept",found=False);return False
     handle,tabs=found;names=[n for _,n in tabs];nth=0;shown=plan["shown"]
     if not wanted:
         try:at=next(i for i,(e,_) in enumerate(tabs) if e.GetCurrentPropertyValue(30079) is True) # SelectionItemIsSelected
         except (StopIteration,Exception):check_cancellation();diagnostic("tabs_kept",found=False,shown_unknown=True);return False
-        title=names[at];nth=names[:at].count(title);shown=title[:60];stays=lambda n:n==title
+        title=names[at];front=re.sub("[\u200b-\u200f\u202a-\u202e]","",win32gui.GetWindowText(handle));same=os.path.commonprefix([title,front]).strip(" -|")
+        title=same if len(same)>3 else title;stays=lambda n:n.startswith(title);nth=sum(map(stays,names[:at]));shown=title[:60]
     others=len(names)-(sum(map(stays,names)) if wanted else 1)
     if not others:emit("answer",tr("instant.tabs_only",shown));return True
     emit("planning",tr("instant.tabs_closing",others))
@@ -1737,7 +1744,7 @@ def keep_only_tab(req,plan,call,emit):
         diagnostic("tabs_kept",reason=receipt["reason"],closed=len(closed))
     now=[n for _,n in browser_tabs(host.window_identity(handle))]
     # A page can change its title meanwhile, so the shown tab is counted and not compared.
-    left=[n for n in now if not stays(n)] if wanted else [n for n in now if n!=title][:max(0,len(now)-1)]
+    left=[n for n in now if not stays(n)] if wanted else [n for n in now if not stays(n)][:max(0,len(now)-1)]
     if not wanted and len(now)>1 and not left:left=now[1:]
     diagnostic("instant_command",kind="keep_tabs",verified=not left,closed=len(closed),left=len(left))
     gone=len(names)-len(now);req["_method_program"]=process_name(win32process.GetWindowThreadProcessId(handle)[1]).casefold()
