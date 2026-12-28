@@ -2218,7 +2218,7 @@ def instant_command(source,emit,read):
                     plan=dict(plan,name=alike[0]["name"]);wanted=plan["name"].casefold()
                     page=call("control_list",target=target,query=plan["name"],limit=20);mark("heard")
             presses=dict(Button="invoke",MenuItem="invoke",TabItem="invoke",SplitButton="invoke",Hyperlink="invoke")
-            if plan.get("clicked"):presses.update(TabItem="select",ListItem="select",RadioButton="select",CheckBox="toggle")
+            if plan.get("clicked"):presses.update(TabItem="select",ListItem="select",RadioButton="select",CheckBox="toggle",TreeItem="select")
             if plan.get("advised"):presses.update(ComboBox="expand")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
                   and presses.get(x.get("role")) in (x.get("actions") or [])]
@@ -2233,8 +2233,17 @@ def instant_command(source,emit,read):
             if len(same)==1 and page.get("next_offset") is None:
                 rect=win32gui.GetWindowRect(handle);before=instant_view(handle,rect,req)
                 if plan.get("advised"):req["_brisk"]=True
-                sent=True;call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
-                good=False;until=time.monotonic()+1.5
+                sent=True;result=call("control_action",target=page.get("window_target") or target,ref=same[0]["ref"],operation=presses[same[0]["role"]]);mark("sent")
+                good=False
+                if same[0].get("role")=="TreeItem":
+                    # A branch that is chosen already looks the same afterwards. It is opened too, because what comes next lies inside it.
+                    good=result.get("verified") is True
+                    if "expand" in (same[0].get("actions") or []):
+                        try:
+                            again=call("control_list",target=target,query=plan["name"],limit=20);row=[x for x in again.get("items",[]) if x.get("role")=="TreeItem" and str(x.get("label","")).strip().casefold()==wanted and "expand" in (x.get("actions") or [])]
+                            if len(row)==1:call("control_action",target=again.get("window_target") or target,ref=row[0]["ref"],operation="expand")
+                        except (NativeExecutionError,ValueError) as exc:check_cancellation();diagnostic("branch_not_opened",type=type(exc).__name__)
+                until=time.monotonic()+1.5
                 while not good and time.monotonic()<until:
                     check_cancellation();good=not win32gui.IsWindow(handle) or screen_differs(before,instant_view(handle,rect,req))
                     if not good:time.sleep(.05)
@@ -6937,9 +6946,12 @@ def pick_page(uia,page,question):return google_read(uia,page,pick_fields)
 
 def press_names(handle):
     """Names of menus, buttons and switches in a window and in the menus over it. Never texts, entries of lists, links of pages or tabs that stand for a document: those can be private."""
-    import win32gui,win32process
+    import psutil,win32gui,win32process
     from pywinauto.uia_defines import IUIA
-    uia=IUIA().iuia;pid=win32process.GetWindowThreadProcessId(handle)[1];windows=[handle];found=[]
+    uia=IUIA().iuia;pid=win32process.GetWindowThreadProcessId(handle)[1];windows=[handle];found=[];program=process_name(pid).casefold()
+    # The branches of a tree are folders of the person in many programs. Only in the tools that belong to Windows are they fixed names.
+    try:own=Path(psutil.Process(pid).exe()).is_relative_to(os.environ["SystemRoot"]) and program!="explorer.exe"
+    except Exception:own=False
     def over(h,_):
         if h!=handle and win32gui.IsWindowVisible(h) and win32process.GetWindowThreadProcessId(h)[1]==pid and win32gui.GetWindow(h,4)==handle:windows.insert(0,h)
         return True
@@ -6947,7 +6959,7 @@ def press_names(handle):
     cache=uia.CreateCacheRequest()
     for prop in (30003,30005):cache.AddProperty(prop)
     wanted=None
-    for kind in (50011,50019,50000,50002,50013,50003,50031):
+    for kind in (50011,50019,50000,50002,50013,50003,50031,*((50024,) if own else ())):
         one=uia.CreatePropertyCondition(30003,kind);wanted=one if wanted is None else uia.CreateOrCondition(wanted,one)
     wanted=uia.CreateAndCondition(wanted,uia.CreatePropertyCondition(30022,False))
     browser=is_browser(process_name(pid))

@@ -4576,3 +4576,11 @@ Date: 2026-12-28. Source before: alpha.616 (a1c7344). Files: runtime_yak.py, exp
 - A press that was refused while it was being prepared counts as not sent, so Yak looks again and presses, instead of giving the whole request away.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.618 Trees by name
+
+Date: 2026-12-28. Source before: alpha.617 (dc08b0c). Files: runtime_yak.py.
+
+- Branches of a tree are pressed and opened by name in every program, and an expert is told their names in the tools that belong to Windows.
+
+STATUS: built. The result in the real Yak follows.
