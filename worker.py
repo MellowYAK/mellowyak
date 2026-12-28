@@ -7225,8 +7225,15 @@ def run_tools(req,choice):
             except Exception as exc:
                 rt.check_cancellation();import traceback;req["_expert_beside"]={}
                 rt.diagnostic("expert_beside_failed",type=type(exc).__name__,frames=[[f.filename.rsplit(chr(92),1)[-1],f.lineno,f.name] for f in traceback.extract_tb(exc.__traceback__)[-4:]])
+        rt.expert_wait(req,emit)
         beside=rt.expert_beside_arrived(req)
-        if beside:advice["expert_planned_beside"]=beside
+        if beside:
+            # Yak carries out the expert's steps on the page himself, in one row; the model then only checks the result or goes on where a step stopped.
+            try:
+                if rt.page_steps_run(req,emit,read,beside):beside=dict(beside,note="Yak has already carried out ALL these steps on the page, one after another; steps_already_done lists them. Do not do any of them again. Look once at the page: if it shows what the person asked, finish now; otherwise do only what is missing.")
+            except InterruptedError:raise
+            except Exception as exc:rt.check_cancellation();rt.diagnostic("page_steps_failed",type=type(exc).__name__)
+            advice["expert_planned_beside"]=beside
         packet=dict(goal=goal,**advice,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
         remembered(packet)

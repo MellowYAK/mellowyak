@@ -8546,7 +8546,8 @@ def expert_beside(req,goal,site,names):
         asked+=". The whole page, numbered, each as kind: name: "+"; ".join(parts)
         asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
             'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
-            'For a range, the from and the to are two steps each. A step for a thing that is not on the map has n 0')
+            'Set only what the person asked: "from 2020" is the from alone, and the to stays as it is; only "between 2010 and 2018" sets both. '
+            'Do not press search or apply between the filters: every filter first, and the button that applies them once at the end. A step for a thing that is not on the map has n 0')
         box=req["_expert_beside"]=dict(map=page)
     else:
         shown=" On the page now: "+", ".join(names[:45])
@@ -8645,6 +8646,46 @@ def page_steps_ask(req,asked,page):
     war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (str(s["n"]),s["do"],s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps] if steps else [dict(n=0,said=text[:160],does="",box=None,state="fail")])
     if not steps:return {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
+
+def expert_wait(req,emit,seconds=30):
+    """The expert that is asked about the page in front is waited for before the model acts on the page, so that its steps lead and not a guess."""
+    box=req.get("_expert_beside") or {}
+    if not box.get("map") or "found" in box or "failed" in box or req.get("_expert_waited"):return
+    req["_expert_waited"]=True;until=time.monotonic()+seconds;emit("toolStep",tr("war.waiting"))
+    while time.monotonic()<until and "found" not in box and "failed" not in box:check_cancellation();time.sleep(.2)
+    diagnostic("expert_waited",arrived=bool(box.get("found")),seconds=round(seconds-(until-time.monotonic()),1))
+
+def page_steps_run(req,emit,read,beside):
+    """The steps of the expert are carried out by Yak himself, one after another, without asking the model between them: press, choose in the list that opened, type.
+    Where a step does not work Yak stops; the model is told what was done and goes on from there. True when every step was done."""
+    steps=(beside.get("fields") or {}).get("page_steps") or []
+    page=page_in_front(req)
+    if not steps or not page or req.get("_page_steps_ran"):return False
+    req["_page_steps_ran"]=True;plans=[]
+    for s in steps:
+        if s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),dict(kind="named",name=s["name"],clicked=True,advised=True,also=[],state=None)))
+        elif s["do"]=="choose" and (s.get("text") or s.get("name")):
+            n=s.get("text") or s["name"];plans.append((tr("expert.press",n),dict(kind="named",name=n,clicked=True,advised=True,also=[],state=None)))
+        elif s["do"]=="type" and s.get("text"):
+            if s.get("name"):plans.append((tr("expert.press",s["name"]),dict(kind="named",name=s["name"],clicked=True,advised=True,also=[],state=None)))
+            plans.append((s["text"],dict(kind="type",text=s["text"])))
+    if not plans:return False
+    said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
+    def hold(kind,*values,**details):
+        if kind in ("answer","providerError"):said.append(values)
+        else:emit(kind,*values,**details)
+    try:instant_row(source,hold,read,("",plans,""),None,[])
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("page_steps_failed",type=type(exc).__name__)
+    done=source.get("_steps_done") or []
+    if done:req.setdefault("_steps_done",[]).extend(done)
+    view=req.get("_war_room") or {};count=len(done)
+    for s in view.get("expert") or []:
+        if count<=0:break
+        if s.get("does") and s["state"]=="wait":s["state"]="done";count-=1
+    war_room_show(req)
+    diagnostic("page_steps_run",steps=len(plans),done=len(done),whole=len(done)>=len(plans),duration_ms=round((time.monotonic()-began)*1000))
+    return len(done)>=len(plans)
 
 def expert_beside_arrived(req):
     """The plan of the expert that was asked beside the model, once, as soon as it is there."""
@@ -12933,13 +12974,7 @@ def plan_before_acting(req,name,args,emit,read):
     own=[" ".join(str(p).split())[:80] for p in (args.get("plan") or []) if isinstance(p,str) and p.strip()] if isinstance(args.get("plan"),list) else []
     if not own and plan_state.get("steps"):own=list(plan_state["steps"])
     if own and not (req.get("_war_room") or {}).get("own"):war_room(req,own=own)
-    box=req.get("_expert_beside") or {}
-    if box.get("map") and "found" not in box and "failed" not in box and not req.get("_expert_waited") and name not in ("yak.app_open","yak.app_open_url","yak.window_focus","yak.window_present"):
-        req["_expert_waited"]=True;until=time.monotonic()+30;emit("toolStep",tr("war.waiting"))
-        while time.monotonic()<until and "found" not in box and "failed" not in box:check_cancellation();time.sleep(.2)
-        diagnostic("expert_waited",arrived="found" in box,seconds=round(30-(until-time.monotonic()),1))
-        expert_beside_arrived(req) and None
-        if req.get("_war_room_told") is False:war_room_show(req)
+    if req.get("_war_room_told") is False:war_room_show(req)
     view=req.get("_war_room") or {}
     steps=[s for s in view.get("expert") or [] if s.get("does")]
     # Once for Yak's own plan and once more when the steps of the expert came, so that both can be looked at.

@@ -5061,3 +5061,14 @@ Date: 2026-12-28. Source before: alpha.667 (55be12d). Files: runtime_yak.py, Ext
 - Checked with a stand-in: panel, chat line, approval card with both plans and the first action, approval goes on.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.669 Yak runs the expert's page steps himself in one row
+
+Date: 2026-12-28. Source before: alpha.668 (4676c9c). Files: runtime_yak.py, worker.py.
+
+- Owner's 667 run (Peugeot from 2020 on Yad2), stopped by the owner after 60 steps: for the first time the expert gave the steps (1 Manufacturer, 2 Peugeot, 3 Year, 4 2020, 5 2020, 6 Search) and the War Room showed them, but the model did not follow them in a row: it pressed Search after the manufacturer, again after the year, set to 2020 as well, and went on thinking long after the page showed the result.
+- Now Yak carries out the expert's steps himself: `page_steps_run` turns press/choose/type into a row of named presses and typing (`instant_row`) and runs it in one go without asking the model between steps; the War Room marks them done; the model is told that all steps were done and only looks once and finishes, or goes on only where a step stopped. Before the model acts on the page the expert is waited for up to 30 s in the agent loop (`expert_wait`), not inside a press.
+- Expert question: set only what the person asked ("from 2020" is the from alone; only "between" sets both); no search or apply between filters, the applying button once at the end.
+- Not yet tested in a real run.
+
+STATUS: built. The result in the real Yak follows.
