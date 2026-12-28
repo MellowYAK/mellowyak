@@ -3609,3 +3609,11 @@ Date: 2026-12-28. Source before: alpha.526 (2578cad). Files: Small.cs, Ear.cs, C
 - Yak does not close a program when the words of the person sound like another open one. Before, "close Copilot", heard as two other words, closed Chrome.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.528 The automatic cloud model acts again
+
+Date: 2026-12-28. Source before: alpha.527 (c7bf86d). Files: runtime_yak.py.
+
+- With the automatic choice of OpenRouter as the model, every request was sent to be drawn and failed (HTTP 400). It now thinks and acts like any other model.
+
+STATUS: built. The result in the real Yak follows.

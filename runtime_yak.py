@@ -22381,7 +22381,8 @@ def media_models(refresh=False):
     return routes or prior
 
 def generation_kind(req):
-    if req.get("provider")!=3:return None
+    # A route that picks the model by itself can draw as well, but it is there to think and to act. Taken for a drawing model it painted every request.
+    if req.get("provider")!=3 or req.get("model","").strip().startswith("openrouter/"):return None
     return media_models().get(req.get("model","").strip())
 
 def media_request(req,url,payload=None):
