@@ -4221,3 +4221,12 @@ Date: 2026-12-28. Source before: alpha.576 (82d257c). Files: runtime_yak.py, wor
 - A page of Google that wants to know whether a person is there is never answered; it stays open for the person.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.578 Google can plan the steps first
+
+Date: 2026-12-28. Source before: alpha.577 (a519b83). Files: runtime_yak.py, worker.py, Companion.cs, Interaction.cs, languages.txt, words.json.
+
+- A second switch, off at first: Google plans the steps first. They are shown at once as Yak's plan, and the model on this computer carries them out and checks them on the screen. Sent are the words of the request and the name of the program in front; requests with numbers, addresses or private details are not sent.
+- For "go to X" only a button, link or field called X counts as already here, not the same word in a text on the screen.
+
+STATUS: built. The result in the real Yak follows.

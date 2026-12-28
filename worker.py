@@ -7681,6 +7681,7 @@ def run(req):
                 return
             try:
                 if rt.google_go(req,emit,read):return
+                rt.google_first(req,emit)
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)
             rt.set_agent_guard(None)
