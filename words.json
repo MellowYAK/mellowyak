@@ -98,7 +98,7 @@
 "instant_command": ["window","folder","the","of","חלון","החלון","תיקייה","התיקייה","תיקיה","התיקיה","של","окно","папку","папки"],
 "named_open_window": "בלהמ",
 "private_text": "(?i)passw|passcode|\\bpin\\b|\\bcvv|secret|token|api.?key|סיסמ|парол|\\S{32,}",
-"private_text_2": "(?i)\\bcode\\b|קוד|\\bкод",
+"private_text_2": "(?i)\\bcode\\b|(?<![א-ת])[הבלושמכ]?קוד(?:ים|י)?(?![א-ת])|\\bкод",
 "recall_keys.letters": "אבגדהוזחטיךכלםמןנסעףפץצקרשת",
 "recall_keys": "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
 "layout_candidates.he": "/'קראטוןםפ][שדגכעיחלךף,זסבהנמצתץ.",

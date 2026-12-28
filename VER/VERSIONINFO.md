@@ -6376,3 +6376,12 @@ Date: 2026-12-28. Source before: alpha.697 (4fa0204). Files: runtime_yak.py
 - Owner (photos): with an open list, Yak's own labels mix with the entries and nothing is clear; the same list without them is clear. alpha.698: while an area is open the expert gets the clean picture of the window, the area framed and the rest darkened, numbers only inside it.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.699 Code as a whole word; a clean picture beside the numbered one
+
+Date: 2026-12-28. Source before: alpha.698 (1817170). Files: runtime_yak.py words.json
+
+- My run on 698 (Skoda Octavia 2015-2019): the expert was never asked: the request was taken for a secret because "סקודה" holds the letters of the word code. words.json private_text_2 now needs the whole word (with a Hebrew prefix letter).
+- Owner: send two pictures, the numbered one and the same screen clean. alpha.699: the expert gets both, numbered first, by paste; the question says which is which.
+
+STATUS: built. The result in the real Yak follows.

@@ -7724,7 +7724,10 @@ def paste_picture(uia,window,picture):
         return next((rows.GetElement(i) for i in range(min(rows.Length,600)) if test(rows.GetElement(i).CurrentControlType,str(rows.GetElement(i).CurrentName or ""))),None)
     box=find(lambda k,n:k==50004 and n=="Ask anything")
     if not box:return False
-    raw=io.BytesIO();Image.open(picture).convert("RGB").save(raw,"BMP");dib=raw.getvalue()[14:]
+    def dib_of(path):
+        raw=io.BytesIO();Image.open(path).convert("RGB").save(raw,"BMP");return raw.getvalue()[14:]
+    dib=dib_of(picture)
+    second=Path(picture).with_name(Path(picture).stem+"-clean.jpg")
     kept={}
     win32clipboard.OpenClipboard()
     try:
@@ -7749,6 +7752,13 @@ def paste_picture(uia,window,picture):
                 try:attached=bool(find(lambda k,n:k==50000 and n.startswith("Remove ")))
                 except InterruptedError:raise
                 except Exception:pass
+            if attached and second.exists():
+                # The clean picture as the second one, pasted the same way.
+                win32clipboard.OpenClipboard()
+                try:win32clipboard.EmptyClipboard();win32clipboard.SetClipboardData(win32con.CF_DIB,dib_of(second))
+                finally:win32clipboard.CloseClipboard()
+                if win32gui.GetForegroundWindow()==window:
+                    win32api.keybd_event(0x11,0,0,0);win32api.keybd_event(0x56,0,0,0);win32api.keybd_event(0x56,0,2,0);win32api.keybd_event(0x11,0,2,0);time.sleep(1.2)
     finally:
         try:
             if front and win32gui.IsWindow(front):win32gui.SetForegroundWindow(front)
@@ -8819,6 +8829,7 @@ def page_steps_ask(req,asked,page):
                 from PIL import ImageGrab
                 im=ImageGrab.grab(bbox=rect,all_screens=True);page_shown=page
             else:im=window_picture(hwnd);page_shown=page
+            clean=window_picture(hwnd) # The same page without any mark, beside the numbered one, so that nothing drawn hides what the page is.
             draw=ImageDraw.Draw(im)
             try:font=ImageFont.truetype("arialbd.ttf",13)
             except Exception:font=ImageFont.load_default()
@@ -8843,13 +8854,16 @@ def page_steps_ask(req,asked,page):
                 draw.rectangle([l,t,r,b],outline="#FF0080",width=2)
                 draw.rectangle([l,max(0,t-15),l+w,max(15,t)],fill="#FF0080");draw.text((l+3,max(0,t-15)),str(i),fill="white",font=font);drawn+=1
             im.thumbnail((1600,1200));place=expert_folder().with_name("expert-picture-"+uuid.uuid4().hex[:8]+".jpg");im.convert("RGB").save(place,"JPEG",quality=85)
+            try:
+                if clean is not None:clean.thumbnail((1600,1200));clean.convert("RGB").save(place.with_name(place.stem+"-clean.jpg"),"JPEG",quality=85)
+            except Exception:pass
             diagnostic("page_picture",numbers=drawn)
         except Exception as exc:check_cancellation();diagnostic("page_picture_failed",type=type(exc).__name__);place=None
     try:
-        out=google_ask(req,asked+((". The picture shows the page on the screen now: every element has its label and a pink number, the same number as in the list. For every element you name, write its label in quotation marks and its number in square brackets after it, like \"Search\" [12]" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
+        out=google_ask(req,asked+((". Two pictures: the first shows the page on the screen now with marks, the second the same page clean, without marks, to see what it really is. In the first: every element has its label and a pink number, the same number as in the list. For every element you name, write its label in quotation marks and its number in square brackets after it, like \"Search\" [12]" if labels else ". The picture shows the part of the page that is on the screen now, with the same numbers in frames") if place else ""),30 if place else 20,"pagesteps" if order[0]=="google" else order[0],picture=place)
         if place and not (out or {}).get("text"):out=google_ask(req,asked,20,"pagesteps") # Without the picture, when it could not be sent.
     finally:
-        if place:place.unlink(missing_ok=True)
+        if place:place.unlink(missing_ok=True);place.with_name(place.stem+"-clean.jpg").unlink(missing_ok=True)
     text=out.get("text","") if isinstance(out,dict) else ""
     steps=[];decoder=json.JSONDecoder(strict=False)
     for m in re.finditer(r"\{",text):
