@@ -4904,3 +4904,14 @@ Date: 2026-12-28. Source before: alpha.652 (93de589). Files: runtime_yak.py.
 - A button that something else covers on the screen no longer ends the whole request as if Stop had been pressed. Nothing is clicked, and the model is told that it is covered, so that it can scroll it into view or close what lies over it. In 652 a search with filters ended this way after the prices were filled in.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.654 Scrolled option lists, ranges in one call, expert beside the model
+
+Date: 2026-12-28. Source before: alpha.653 (b5d5cff). Files: runtime_yak.py, worker.py.
+
+- Web and program forms: when a named option does not appear after an opener is pressed (`then` in control_action), Yak finds the scrollable list that opened beside that control, scrolls it page by page from its start with the accessibility scroll pattern and asks for the name again, instead of giving up after 3 s. On a miss the result lists the real options of that list (`options_of_open_list`), not unrelated page names. Global for every program and website.
+- The control_action contract tells the model that a from/to range of two lists and its apply button go in one call (`then` with from value, To opener, to value, apply), one call per filter group, and never to scroll an opened list itself. This cuts the decisions per form (653: 59 model calls, out of planning time after 254.9 s).
+- A request about the open website that needs more than one press now asks the planning expert in parallel with the model (`expert_beside`), with the names on the page, instead of skipping the expert. Its plan reaches the model once as `expert_planned_beside` advice when it arrives; nobody waits for it. Existing permission gates (googleAdvisor/googleFirst, network policy, private text) apply.
+- Host log check while the owner was away (19:23-19:40): 0 `wake_heard`, 2 unsure sounds dropped; the 649 wake fix holds.
+
+STATUS: built. The result in the real Yak follows.

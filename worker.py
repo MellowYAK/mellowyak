@@ -7186,6 +7186,8 @@ def run_tools(req,choice):
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__);guide=None
             if guide:advice["expert_saw_the_window"]=guide
+        beside=rt.expert_beside_arrived(req)
+        if beside:advice["expert_planned_beside"]=beside
         packet=dict(goal=goal,**advice,observations=compact,execution_ledger=ledger,tool_contracts=contracts,
                     task_status="in_progress")
         remembered(packet)
