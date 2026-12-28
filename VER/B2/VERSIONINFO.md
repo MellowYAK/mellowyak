@@ -3979,3 +3979,17 @@ Date: 2026-12-28. Source before: alpha.557 (43b8f10). Files: runtime_yak.py.
 - What was done in another program is no longer remembered for the website that stood open behind it. The memory of walla.co.il held the buttons of the calculator.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.558, 2026-12-28
+
+- PASS on 558: the three reviews with a web address now reach the model.
+- FAIL on 558, "learn from your mistakes" in Hebrew: one rule for all eight reviews ("when you correct me I apply it"), no review was marked as worked through. Rule 295 came only from this test and is switched off (status deprecated, not deleted). Repaired in 559.
+
+### Alpha.559 Every review gets its own answer
+
+Date: 2026-12-28. Source before: alpha.558 (9ebe54d). Files: worker.py.
+
+- "Learn from your mistakes" is now one question of its own. The model gets the judged tasks alone, under numbers, and owes an answer to each one: what was wanted, and a rule or none. Before, the reviews stood inside the whole packet with screen, tools and rules, and the model on this computer answered with one empty sentence for all eight.
+- With nothing left to learn no model is asked.
+
+STATUS: built. The result in the real Yak follows.
