@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Media;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,6 +11,38 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+
+/// <summary>One sound at a time, begun and ended without waiting. SoundPlayer.PlaySync cannot be ended early: its Stop holds the window until the sound is over.</summary>
+static class VoiceSound {
+    [System.Runtime.InteropServices.DllImport("winmm.dll",EntryPoint="PlaySoundW")] static extern bool PlaySound(IntPtr sound,IntPtr module,uint how);
+    static readonly object turn=new object();static System.Runtime.InteropServices.GCHandle held;static TaskCompletionSource<bool> ended;
+    /// <summary>The task is over when the sound has ended, was stopped, or gave way to a newer one.</summary>
+    public static Task Play(byte[] sound,Func<bool> over=null){
+        double length=Length(sound);var mine=new TaskCompletionSource<bool>();
+        lock(turn){
+            if(over!=null && over())return Task.FromResult(false);
+            End();held=System.Runtime.InteropServices.GCHandle.Alloc(sound,System.Runtime.InteropServices.GCHandleType.Pinned);ended=mine;
+            if(!PlaySound(held.AddrOfPinnedObject(),IntPtr.Zero,0x0007)){End();throw new IOException("voice_sound");} // From memory, at once, and no other sound in its place.
+        }
+        Task.Delay(TimeSpan.FromSeconds(length+.12)).ContinueWith(t=>{lock(turn)if(ended==mine)End();});return mine.Task;
+    }
+    /// <summary>Returns at once. A sound that begins after this call is left alone.</summary>
+    public static void Stop(){var now=ended;if(now!=null)Task.Run(delegate {lock(turn)if(ended==now)End();});}
+    static void End(){
+        if(ended==null)return;PlaySound(IntPtr.Zero,IntPtr.Zero,0);if(held.IsAllocated)held.Free();
+        var done=ended;ended=null;Task.Run(()=>done.TrySetResult(true));
+    }
+    static double Length(byte[] sound){
+        if(sound.Length<44 || sound[0]!='R' || sound[1]!='I')throw new IOException("voice_format");int rate=0;
+        for(int at=12;at+8<=sound.Length;){
+            long size=BitConverter.ToUInt32(sound,at+4);
+            if(sound[at]=='f' && sound[at+1]=='m')rate=BitConverter.ToInt32(sound,at+16);
+            if(sound[at]=='d' && sound[at+1]=='a' && sound[at+2]=='t')return rate<=0?0:Math.Min(size,sound.Length-at-8)/(double)rate;
+            if(size>sound.Length)break;at+=8+(int)size+(int)(size&1);
+        }
+        throw new IOException("voice_format");
+    }
+}
 
 // How Yak speaks: an engine on this computer that stays loaded, or a speech model of OpenRouter. Long answers are spoken sentence by sentence, so that the first one is heard soon.
 sealed partial class Yak {
@@ -33,13 +64,14 @@ sealed partial class Yak {
     }
     void EndMouth(){var old=mouthProcess;mouthProcess=null;if(old==null)return;try{old.StandardInput.Close();if(!old.WaitForExit(500))old.Kill();}catch(Exception){}old.Dispose();}
     /// <summary>One sentence as a sound file. The first call loads the engine, the others only speak.</summary>
-    async Task<Dictionary<string,object>> AskMouth(int engine,string text,string language,string voiceId,string way){
+    async Task<Dictionary<string,object>> AskMouth(int engine,string text,string language,string voiceId,string way,Func<bool> over=null){
         string other=localModelsFolder.Text.Trim();bool external=other.Length>0 && File.Exists(Path.Combine(other,"venv","Scripts","python.exe"));
         string root=external?other:SpeechRoot(),python=external?Path.Combine(other,"venv","Scripts","python.exe"):Path.Combine(root,"engine",".tools","voice","venv","Scripts","python.exe");
         if(!File.Exists(python))throw new FileNotFoundException();
         string line=json.Serialize(new Dictionary<string,object>{{"root",root},{"external_models",external},{"model",MouthModels[engine]},{"voice",voiceId},{"language",language},{"text",text},{"quality",way}});
         await mouthTurn.WaitAsync();mouthUsed=DateTime.UtcNow;
-        try{return await Task.Run(delegate {
+        // A sentence that was replaced while it waited is not made at all.
+        try{if(over!=null && over())throw new OperationCanceledException();return await Task.Run(delegate {
             if(mouthProcess==null || mouthProcess.HasExited){
                 var script=Path.Combine(home,"speech-installer","speech_runtime.py");Directory.CreateDirectory(Path.GetDirectoryName(script));
                 using(var source=typeof(Yak).Assembly.GetManifestResourceStream("speech_runtime.py"))using(var output=File.Create(script))source.CopyTo(output);
@@ -66,7 +98,9 @@ sealed partial class Yak {
     // Loaded before it is needed, when Yak is to speak with it; it leaves the card after a quiet while if the person does not want things kept there.
     async void WarmMouth(){
         int engine=dubbingEngine.SelectedIndex;if(speak.IsChecked!=true || !MouthThere(engine) || mouthProcess!=null || showingSetup)return;
-        try{var made=await AskMouth(engine,SpokenFor("voice_warm",OutputLanguage()),OutputLanguage(),SpeechVoiceId(),MouthWay(engine,OutputLanguage()));Drop(made);HostLog("mouth_ready");}catch(Exception ex){HostLog("mouth_"+ex.GetType().Name);}
+        try{string language=OutputLanguage();
+            // The sentence that comes first in nearly every request is made while nothing waits, so that it is heard at once.
+            await SoundOf(FirstWords(language),engine,language,VoiceFor(engine,language));HostLog("mouth_ready");}catch(Exception ex){HostLog("mouth_"+ex.GetType().Name);}
     }
     void MouthTick(){if(mouthProcess!=null && keepEar.IsChecked!=true && mouthTurn.CurrentCount>0 && !speakingNow && (DateTime.UtcNow-mouthUsed).TotalMinutes>5){EndMouth();HostLog("mouth_rests");}}
     static void Drop(Dictionary<string,object> made){try{string file=Convert.ToString(made["audio"]);if(File.Exists(file)){File.Delete(file);foreach(var rest in new[]{"spec.json","delivery-plan.json"})File.Delete(Path.Combine(Path.GetDirectoryName(file),rest));Directory.Delete(Path.GetDirectoryName(file));}}catch(Exception){}}
@@ -130,33 +164,46 @@ sealed partial class Yak {
         if(rest.Trim().Length>0){if(all.Count>0 && rest.Trim().Length<15)all[all.Count-1]+=" "+rest.Trim();else all.Add(rest.Trim());}
         return all.Where(s=>Regex.IsMatch(s,@"\w")).ToList();
     }
-    async Task<byte[]> SoundOf(string text,int engine,string language,string voiceId){
+    static string FirstWords(string language){string own=language+".expert.on_it";return L(labels.ContainsKey(own)?own:"expert.on_it");}
+    // Short sentences come again and again. Their sound is kept until Yak closes.
+    readonly Dictionary<string,byte[]> keptSounds=new Dictionary<string,byte[]>();
+    async Task<byte[]> SoundOf(string text,int engine,string language,string voiceId,Func<bool> over=null){
+        string kept=text.Length>48 || engine>4?"":String.Join("\n",engine.ToString(),language,voiceId,MouthWay(engine,language),text);byte[] sound;
+        if(kept.Length>0 && keptSounds.TryGetValue(kept,out sound))return sound;
+        sound=await MakeSound(text,engine,language,voiceId,over);
+        if(kept.Length>0){if(keptSounds.Count>=30)keptSounds.Clear();keptSounds[kept]=sound;}
+        return sound;
+    }
+    async Task<byte[]> MakeSound(string text,int engine,string language,string voiceId,Func<bool> over){
         if(engine==RouterVoice){
             string key=ReadKey(3),model=savedVoiceModel;bool onlyFree=freeOnly.IsChecked==true;if(key.Length==0)throw new InvalidOperationException("voice_key");
             if(voiceModels.Count==0){LoadVoiceModels();for(int i=0;i<80 && voiceModelsBusy;i++)await Task.Delay(100);}
             return await Task.Run(()=>RouterSpeech(text,key,model,voiceId,onlyFree));
         }
         if(engine==5){var endpoint=ttsEndpoint.Text.Trim();var key=speechApiKey.Password;var model=ttsModel.Text.Trim();return await Task.Run(()=>ApiSpeech(text,endpoint,key,model,voiceId));}
-        var made=await AskMouth(engine,text,language,voiceId,MouthWay(engine,language));try{return File.ReadAllBytes(Convert.ToString(made["audio"]));}finally{Drop(made);}
+        var made=await AskMouth(engine,text,language,voiceId,MouthWay(engine,language),over);try{return File.ReadAllBytes(Convert.ToString(made["audio"]));}finally{Drop(made);}
     }
-    async void ReplyLocal(string text){
+    // A sentence before this one goes on sounding until the first sound of this one is ready, and then gives way.
+    async void ReplyLocal(string text,bool step=false){
+        var asked=DateTime.UtcNow;
         int engine=dubbingEngine.SelectedIndex,mine=++mouthRun;string language=Array.IndexOf(speechLanguages,tongue)>=0?tongue:OutputLanguage(),voiceId=engine>4?SpeechVoiceId():VoiceFor(engine,language);
-        if(engine<5 && !MouthThere(engine)){status.Text=L("speech.install_first");return;}
-        WakeHush();speakingNow=true;mood=Mood.Listen;elapsed.Restart();stop.IsEnabled=true;Draw();Func<bool> over=()=>mine!=mouthRun || !speakingNow;
+        if(engine<5 && !MouthThere(engine)){sayingPlan=false;status.Text=L("speech.install_first");return;}
+        WakeHush();soundOn=false;speakingNow=true;mood=Mood.Listen;elapsed.Restart();stop.IsEnabled=true;Draw();Func<bool> over=()=>mine!=mouthRun || !speakingNow;
         var pieces=Sentences(text);Task<byte[]> next=null;bool spoken=false;
         try{
             for(int i=0;i<pieces.Count;i++){
-                byte[] sound=null;var now=next??SoundOf(pieces[i],engine,language,voiceId);next=null;
-                try{sound=await now;}catch(Exception ex){HostLog("voice_"+ex.GetType().Name);if(engine<5 || !MouthThere(1))throw;}
+                byte[] sound=null;var now=next??SoundOf(pieces[i],engine,language,voiceId,over);next=null;
+                try{sound=await now;}catch(Exception ex){if(over())return;HostLog("voice_"+ex.GetType().Name);if(engine<5 || !MouthThere(1))throw;}
                 // The voice from the internet is away: the one on this computer goes on.
                 if(sound==null){engine=1;voiceId="general";sound=await SoundOf(pieces[i],engine,language,voiceId);}
                 if(over())return;
-                if(i+1<pieces.Count){next=SoundOf(pieces[i+1],engine,language,voiceId);next.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);}
-                using(var stream=new MemoryStream(sound)){var player=new SoundPlayer(stream);localSpeechPlayer=player;if(!spoken){spoken=true;HostLog("voice_first_sound");}await Task.Run(()=>player.PlaySync());if(localSpeechPlayer==player){localSpeechPlayer=null;player.Dispose();}}
+                if(step && !spoken && (DateTime.UtcNow-asked).TotalSeconds>StaleStep){HostLog("voice_late");break;}
+                if(i+1<pieces.Count){next=SoundOf(pieces[i+1],engine,language,voiceId,over);next.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);}
+                soundOn=true;if(!spoken){spoken=true;HostLog("voice_first_sound");}await Task.Run(()=>VoiceSound.Play(sound,over));
                 if(over())return;
             }
-            HostLog("voice_done");speakingNow=false;if(sayingPlan){PlanSaid();if(speakingNow)return;}if(child==null && speech==null && !openingMic){mood=Mood.Rest;stop.IsEnabled=false;}Draw();
-        }catch(Exception ex){HostLog("voice_failed_"+ex.GetType().Name);if(over())return;speakingNow=false;if(sayingPlan){PlanSaid();return;}stop.IsEnabled=child!=null;status.Text=L("speech.voice_failed");Draw();}
+            HostLog("voice_done");speakingNow=soundOn=false;if(sayingPlan){PlanSaid();if(speakingNow)return;}if(child==null && speech==null && !openingMic){mood=Mood.Rest;stop.IsEnabled=false;}Draw();
+        }catch(Exception ex){HostLog("voice_failed_"+ex.GetType().Name);if(over())return;speakingNow=soundOn=false;if(sayingPlan){PlanSaid();return;}stop.IsEnabled=child!=null;status.Text=L("speech.voice_failed");Draw();}
     }
 
     // ---- finding the best voice settings of this computer ----
@@ -188,7 +235,7 @@ sealed partial class Yak {
             MouthWay(best.Item1,language);mouthTuning[best.Item1+"."+language]=best.Item2;File.WriteAllText(MouthTuningPath,json.Serialize(mouthTuning));
             if(dubbingEngine.SelectedIndex!=best.Item1)dubbingEngine.SelectedIndex=best.Item1;speak.IsChecked=true;Save();HostLog("voice_tuned");
             voiceNote.Text=String.Format(L("voice.tuned"),Convert.ToString(dubbingEngine.SelectedItem),L("voice.way_"+best.Item2),Math.Round(100-100*best.Item3),best.Item4.ToString("0.0"));
-            using(var stream=new MemoryStream(best.Item5))using(var player=new SoundPlayer(stream))await Task.Run(()=>player.PlaySync());
+            await Task.Run(()=>VoiceSound.Play(best.Item5));
         }catch(Exception ex){HostLog("voice_tune_"+ex.GetType().Name);voiceNote.Text=L("speech.voice_failed");}
         finally{voiceTune.IsEnabled=true;}
     }

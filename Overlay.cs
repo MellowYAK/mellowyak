@@ -57,13 +57,15 @@ sealed partial class Yak {
     static DateTime bubblePressed;
     /// <summary>Puts new content into the one card. Its width stays the same, so that nothing jumps.</summary>
     void CardShow(string mode,FrameworkElement content,string spoken){
+        // The clock of an earlier message must not close the card of the work.
+        if(mode!="say")dismiss.Stop();
         bool fresh=!bubble.IsOpen || cardMode!=mode;cardMode=mode;
         content.FlowDirection=tongue=="he"?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
         var box=new Border {Width=332,Background=CardPaper(),BorderBrush=CardLine(),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(cardMode=="work" && Folded?8:16),Child=content,Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=10,ShadowDepth=2,Opacity=.18}};
         box.MouseLeftButtonUp+=delegate {if((DateTime.UtcNow-bubblePressed).TotalSeconds>.5)Open();};
         // Windows puts a popup that is written from the right on the other side of its point, so the frame around it is not.
         var outer=new Grid {FlowDirection=FlowDirection.LeftToRight,Margin=new Thickness(CardAir)};outer.Children.Add(box);bubbleBody=outer;
-        AutomationProperties.SetName(box,spoken);AutomationProperties.SetHelpText(box,T("small.open"));
+        cardBox=box;AutomationProperties.SetName(box,spoken);AutomationProperties.SetHelpText(box,T("small.open"));
         outer.Measure(new Size(460,700));bubble.Placement=PlacementMode.AbsolutePoint;aim=CardAim;bubble.Child=outer;
         if(fresh && CardMoves && !SystemParameters.HighContrast)content.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.35,1,TimeSpan.FromMilliseconds(150)));
         CardAim();if(bubble.Child!=outer)return;badge.Visibility=bubble.IsOpen?Visibility.Collapsed:Visibility.Visible;
@@ -119,20 +121,40 @@ sealed partial class Yak {
         string said=System.Text.RegularExpressions.Regex.Replace(currentGoal.Trim(),@"\s+"," ");if(said.Length==0)return T("card.your_request");
         const int room=58;if(said.Length<=room)return Whole(said);int end=said.LastIndexOf(' ',room);return Whole(said.Substring(0,end>20?end:room))+"…";
     }
-    /// <summary>Up to two things that are done, and one that goes on now. All of them come from the steps that the worker reported.</summary>
+    // The plan of this request as the worker told it, and the step it is at, counted from 1. After the last one it is one more.
+    List<string> planSteps=new List<string>();int planAt;TextBlock cardWords;Border cardBox;
+    void ForgetPlan(){planSteps.Clear();planAt=0;}
+    void TakePlan(string text,string at){
+        try{
+            var told=json.Deserialize<string[]>(text).Select(PlainStep).Where(x=>x.Length>0).ToList();int number;
+            if(told.Count<2 || !Int32.TryParse(at,out number))return;
+            planSteps=told;planAt=Math.Max(1,number);RefreshSmall();
+        }catch(Exception ex){HostLog("plan_"+ex.GetType().Name);}
+    }
+    /// <summary>With a plan: its steps, the finished ones ticked, and what happens now under the present one. Without a plan up to two things that are done, and one that goes on now. All of it comes from the worker.</summary>
     void WorkCard(string now){
-        var facts=steps.Where(s=>s.state!=0 && !s.look).Reverse().Take(2).Reverse().Select(s=>Tuple.Create(s.state==2?String.Format(T("step.missed"),s.text):s.text,s.state==1)).ToList();
-        if(facts.Count==0 && child!=null)facts.Add(Tuple.Create(T("card.received"),true));
+        now=PlainStep(now);bool planned=planSteps.Count>0 && child!=null;
+        // No more than four rows, so that the card stays small: the last finished one, the present one and what follows.
+        int planFrom=planned?Math.Max(0,Math.Min(planAt-2,planSteps.Count-4)):0,planTo=Math.Min(planSteps.Count,planFrom+4);
+        var facts=planned?planSteps.Select((s,i)=>Tuple.Create(s,true)).Where((s,i)=>i>=planFrom && i<planAt-1).ToList():steps.Where(s=>s.state!=0 && !s.look).Reverse().Take(2).Reverse().Select(s=>Tuple.Create(s.state==2?String.Format(T("step.missed"),s.text):s.text,s.state==1)).ToList();
+        if(!planned && facts.Count==0 && (child!=null || heard))facts.Add(Tuple.Create(T("card.received"),true));
         if(cardTight && (DateTime.UtcNow-tightSince).TotalSeconds>3)cardTight=false;
-        if(now!=cardNow){cardNow=now;cardNowSince=DateTime.UtcNow;}
         bool talk=(Steerable || Gliding && child==null) && microphoneCancel==null,glides=Gliding;
-        string drawn=String.Join("|",facts.Select(f=>f.Item1+f.Item2))+"|"+now+"|"+Folded+talk+glides+smallSaid+GoalLine();
+        string drawn=String.Join("|",facts.Select(f=>f.Item1+f.Item2))+"|"+(planned?planAt+"/"+String.Join("|",planSteps):"")+"|"+Folded+talk+glides+smallSaid+GoalLine();
+        bool same=cardMode=="work" && drawn==cardDrawn && bubble.Child!=null && cardWords!=null;
+        // Steps can follow each other faster than anyone reads. A line stays a moment; the next look, a quarter of a second later, brings the newest.
+        if(now!=cardNow && !(same && bubble.IsOpen && (DateTime.UtcNow-cardNowSince).TotalMilliseconds<300)){cardNow=now;cardNowSince=DateTime.UtcNow;}
+        now=cardNow;
         double spent=(DateTime.UtcNow-cardNowSince).TotalSeconds;string time=spent>=4?Seconds(spent):"";
-        if(cardMode=="work" && drawn==cardDrawn && bubble.Child!=null){if(cardTime!=null && cardTime.Text!=time){cardTime.Text=time;}CardAim();return;}
+        // Only the words changed: they are exchanged in their place and nothing is drawn anew.
+        if(same){
+            string shown=DisplayMessage(now);if(cardWords.Text!=shown){cardWords.Text=shown;AutoDirection(cardWords);AutomationProperties.SetName(cardBox,GoalLine()+". "+now);}
+            if(cardTime!=null && cardTime.Text!=time)cardTime.Text=time;CardAim();return;
+        }
         // A button does not move away under a finger.
         if(cardMode=="work" && bubble.IsOpen && bubbleBody.IsMouseOver && Mouse.LeftButton==MouseButtonState.Pressed)return;
         cardDrawn=drawn;
-        var all=new StackPanel();var row=NowRow(now,time);
+        var all=new StackPanel();var row=NowRow(now,time,planned && !Folded && planAt<=planSteps.Count?planSteps[planAt-1]:"");
         if(Folded){
             var line=new DockPanel();var halt=CardButton("glyph.stop","",T("card.stop"),CardStop(),CardStop(),Stop);halt.ClickMode=ClickMode.Press;halt.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(halt,Dock.Right);line.Children.Add(halt);
             if(!cardTight){var more=CardButton("glyph.history","",T("card.unfold"),CardSoft(),CardLine(),delegate {cardFolded=false;cardDrawn="";RefreshSmall();});more.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(more,Dock.Right);line.Children.Add(more);}
@@ -142,6 +164,7 @@ sealed partial class Yak {
             var goal=CardText(GoalLine(),18,CardInk(),true);goal.MaxHeight=Sized(52);head.Children.Add(goal);all.Children.Add(head);
             foreach(var fact in facts)all.Children.Add(FactRow(fact.Item1,fact.Item2));
             all.Children.Add(row);
+            if(planned)for(int i=planAt;i<planTo;i++)all.Children.Add(LaterRow(planSteps[i]));
             if(smallSaid.Length>0 || glides)all.Children.Add(CardText(smallSaid.Length>0?smallSaid:T("small.steer"),14,CardSoft(),false));
             var foot=new WrapPanel {Margin=new Thickness(0,12,0,-6)};
             var halt=CardButton("glyph.stop",T("card.stop"),T("card.stop"),CardStop(),CardStop(),Stop);halt.ClickMode=ClickMode.Press;foot.Children.Add(halt);
@@ -161,11 +184,20 @@ sealed partial class Yak {
         if(good)mark.Child=CardGlyph("glyph.check",12,CardPaper());else mark.Child=new TextBlock {Text=L("glyph.failed"),FontWeight=FontWeights.Bold,FontSize=14,Foreground=CardPaper(),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         var text=CardText(words,16,CardInk(),false);text.MaxHeight=Sized(46);return MarkedRow(mark,text,true);
     }
-    UIElement NowRow(string now,string time){
+    // A planned step that has not begun: an empty ring and quiet letters.
+    static UIElement LaterRow(string words){
+        var text=CardText(words,16,CardSoft(),false);text.MaxHeight=Sized(46);
+        return MarkedRow(new Ellipse {Width=14,Height=14,Stroke=CardLine(),StrokeThickness=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center},text,false);
+    }
+    UIElement NowRow(string now,string time,string step){
         var ring=new Grid {Width=22,Height=22,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new Point(.5,.5)};
         ring.Children.Add(new Ellipse {Stroke=CardLine(),StrokeThickness=3});ring.Children.Add(new System.Windows.Shapes.Path {Data=Geometry.Parse("M11,1.5 A9.5,9.5 0 0 1 20.5,11"),Stroke=CardNow(),StrokeThickness=3,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
-        if(CardMoves){var turn=new RotateTransform();ring.RenderTransform=turn;turn.BeginAnimation(RotateTransform.AngleProperty,new DoubleAnimation(0,360,TimeSpan.FromSeconds(1.4)){RepeatBehavior=RepeatBehavior.Forever});}
-        var words=CardText(now,16,CardInk(),true);words.MaxHeight=Sized(46);Say(words);var row=MarkedRow(ring,words,false);
+        if(CardMoves){var turn=new RotateTransform();ring.RenderTransform=turn;turn.BeginAnimation(RotateTransform.AngleProperty,new DoubleAnimation(motionTime.ElapsedMilliseconds%1400*360/1400.0,motionTime.ElapsedMilliseconds%1400*360/1400.0+360,TimeSpan.FromSeconds(1.4)){RepeatBehavior=RepeatBehavior.Forever});}
+        var words=CardText(now,step.Length>0?14:16,step.Length>0?CardSoft():CardInk(),step.Length==0);words.MaxHeight=Sized(46);Say(words);cardWords=words;var row=MarkedRow(ring,words,false);
+        if(step.Length>0){
+            row.Children.Remove(words);words.Margin=new Thickness(0,1,0,0);var main=CardText(step,16,CardInk(),true);main.MaxHeight=Sized(46);
+            var both=new StackPanel {Margin=new Thickness(8,5,0,5),VerticalAlignment=VerticalAlignment.Center};both.Children.Add(main);both.Children.Add(words);Grid.SetColumn(both,1);row.Children.Add(both);
+        }
         row.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});cardTime=CardText(time,14,CardSoft(),false);cardTime.Margin=new Thickness(8,0,2,0);cardTime.TextWrapping=TextWrapping.NoWrap;Grid.SetColumn(cardTime,2);row.Children.Add(cardTime);
         return new Border {Child=row,Background=CardNowPaper(),CornerRadius=new CornerRadius(10),Padding=new Thickness(0,3,6,3),MinHeight=44};
     }

@@ -876,7 +876,7 @@ sealed partial class Yak : Window {
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
-        else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true || Gliding && SteerWord(words).Length>0)Execute("chat");else if(!card.IsVisible)Open();}
+        else {bool goes=autoSendSpeech.IsChecked==true || Gliding && SteerWord(words).Length>0;input.Text=words;handing=goes;try{State(Mood.Rest,L("ui.review_and_send"));}finally{handing=false;}if(goes){Execute("chat");RefreshSmall();}else if(!card.IsVisible)Open();}
     }
     bool SendLook(){
         if(child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return false;
@@ -1034,6 +1034,7 @@ sealed partial class Yak : Window {
         return p;
     }
     async void Execute(string mode) {
+        if(heard)return;
         Silence();
         if(mode=="chat" && !showingSetup && Steer())return;
         if(mode=="chat" && child==null)Feel(input.Text);
@@ -1062,12 +1063,17 @@ sealed partial class Yak : Window {
         if((mode=="task" && fileLabel.Text.Length>0) || (mode=="chat" && photo.Length>0 && visionChoice.Length==0 && (provider.SelectedIndex<1 || provider.SelectedIndex>3))){
             status.Text=L("chat.chatOnly");return;
         }
+        if(mode=="chat"){
+            // One picture is drawn with the words that were heard. Everything that takes time comes after it.
+            Heard(input.Text);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);
+            if(!heard || child!=null){NotTaken();return;}
+        }
         if(managedSelected && !OutsideBrain && !WithoutModel && (mode=="task" || mode=="chat" || mode=="ready") &&
            provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias){
-            if(!await EnsureManaged())return;
+            if(!await EnsureManaged()){NotTaken();return;}
         }
-        if(!ConfirmCloud(mode)) return;
-        if(!BeginStep())return;
+        if(!ConfirmCloud(mode)){NotTaken();return;}
+        if(!BeginStep()){NotTaken();return;}
         StopWake();
         string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);if(answerLanguage.SelectedIndex>0)tongue=speechLanguages[answerLanguage.SelectedIndex-1];}
         sceneChat=chatRunning=mode=="chat";fullAsked=acted=endSure=endAsks=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
@@ -1078,7 +1084,7 @@ sealed partial class Yak : Window {
         if(warmCore!=null && (!String.Equals(warmPython,python,StringComparison.OrdinalIgnoreCase) || warmCore.HasExited))RetireWarmCore();
         bool reuseCore=warmCore!=null;
         var p=reuseCore?warmCore:NewCore(python);
-        warmCore=null;warmPython="";coreReady=false;child=p;
+        warmCore=null;warmPython="";coreReady=false;child=p;heard=false;
         if(active){
             inputMode.ToolTip=L("mode.warn");
             trackPointer=true;
@@ -1157,7 +1163,7 @@ sealed partial class Yak : Window {
                         riskReview.Visibility=ev.riskEligible?Visibility.Visible:Visibility.Collapsed;
                         revokeReview.Visibility=ev.riskAccepted?Visibility.Visible:Visibility.Collapsed;
                         TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
-                    case "taskPlan":break; // The parts of the request are kept in the log; the card tells only what happened.
+                    case "taskPlan":if(mode=="chat")TakePlan(ev.text,ev.token);break; // The bubble ticks a step only when the worker says that the next one began.
                     case "toolStep":
                         StepTimeout(110);State(Mood.Work,ev.text);
                         if(mode=="chat" && !String.IsNullOrEmpty(ev.token))ShowProgress(ev.text,ev.token);
@@ -1165,7 +1171,7 @@ sealed partial class Yak : Window {
                     case "saying":
                         // One sentence about what comes now: shown in the bubble, and spoken when answers are spoken. The work goes on meanwhile.
                         StepTimeout(110);State(Mood.Work,ev.text);if(mode=="chat")ShowProgress(ev.text,"named");
-                        if(speak.IsChecked==true){Reply(ev.text);sayingPlan=speakingNow;mood=Mood.Work;Draw();}
+                        SayStep(ev.text);
                         break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
@@ -1273,7 +1279,7 @@ sealed partial class Yak : Window {
                     case "answer":
                         acted|=ev.acted==true;endSure=ev.confirmed==true;endAsks=ev.reason=="clarification";
                         smallAnswer=DisplayMessage(ev.text);if(mode=="chat" || mode=="media")EndChat(ev.text);
-                        Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); Reply(ev.text); return;
+                        Finish(Mood.Happy,mode=="chat"?L("desktop.done"):L("ui.model_reply")+"\n"+ev.text); SayAnswer(ev.text); return;
                     case "providerError":
                         Finish(Mood.Sigh,ev.text); return;
                     default: Finish(Mood.Sigh,L("ui.check_the_window_and_local_model")+ev.text); return;

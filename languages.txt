@@ -3602,3 +3602,23 @@ team.checked|{0} agrees with the plan.|{0} согласен с планом.
 he.team.checked|{0} מסכים עם התוכנית.|{0} מסכים עם התוכנית.
 team.corrected|{0} corrected the plan.|{0} исправил план.
 he.team.corrected|{0} תיקן את התוכנית.|{0} תיקן את התוכנית.
+doing.files|Looking through the files|Просматриваю файлы
+did.files|Looked through the files|Просмотрел файлы
+doing.files_change|Working on the files|Работаю с файлами
+did.files_change|Worked on the files|Поработал с файлами
+doing.web|Working on the website|Работаю с сайтом
+did.web|Worked on the website|Поработал с сайтом
+doing.look_up|Looking it up on this computer|Проверяю на этом компьютере
+did.look_up|Looked it up on this computer|Проверил на этом компьютере
+doing.other|Working on it|Работаю над этим
+did.other|Did this step|Сделал этот шаг
+he.doing.files|עובר על הקבצים|עובר על הקבצים
+he.did.files|עברתי על הקבצים|עברתי על הקבצים
+he.doing.files_change|עובד על הקבצים|עובד על הקבצים
+he.did.files_change|עבדתי על הקבצים|עבדתי על הקבצים
+he.doing.web|עובד על האתר|עובד על האתר
+he.did.web|עבדתי על האתר|עבדתי על האתר
+he.doing.look_up|בודק במחשב הזה|בודק במחשב הזה
+he.did.look_up|בדקתי במחשב הזה|בדקתי במחשב הזה
+he.doing.other|עובד על זה|עובד על זה
+he.did.other|עשיתי את הצעד הזה|עשיתי את הצעד הזה
