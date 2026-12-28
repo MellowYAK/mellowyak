@@ -6769,15 +6769,17 @@ def attach_picture(uia,window,own,picture,question):
     if not dialog:raise ValueError("No file window")
     try:win32gui.SetWindowPos(dialog,0,-20000,0,0,0,0x15)
     except Exception:pass
-    for _ in range(12):
+    sent=False
+    for _ in range(25):
         # The window can exist before it takes a name. It has taken the picture when it is gone.
         check_cancellation();time.sleep(.15)
-        if not win32gui.IsWindow(dialog) or not win32gui.IsWindowVisible(dialog):break
+        if not win32gui.IsWindow(dialog) or sent and not win32gui.IsWindowVisible(dialog):break
+        if not win32gui.IsWindowVisible(dialog):continue
         field=dialog
         for name in ("ComboBoxEx32","ComboBox","Edit"):field=field and win32gui.FindWindowEx(field,0,name,None)
         if not field:continue
         win32gui.SendMessage(field,12,0,str(picture))
-        if win32gui.SendMessage(field,14,0,0)==len(str(picture)):win32gui.PostMessage(dialog,0x111,1,0);time.sleep(.2)
+        if win32gui.SendMessage(field,14,0,0)==len(str(picture)):win32gui.PostMessage(dialog,0x111,1,0);sent=True;time.sleep(.2)
     step[0]="attached" if not win32gui.IsWindow(dialog) else "file window stays"
     wait(lambda k,n:k==50000 and n.startswith("Remove "),8);step[0]="question"
     wait(lambda k,n:k==50004 and n=="Ask anything",3,lambda e:e.GetCurrentPattern(10002).QueryInterface(dll.IUIAutomationValuePattern).SetValue(question))

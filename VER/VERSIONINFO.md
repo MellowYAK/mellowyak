@@ -5396,3 +5396,11 @@ Date: 2026-12-28. Source before: alpha.592 (758c6bb). Files: runtime_yak.py.
 - When a picture cannot be handed to Google, the log names the step.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.594 Waiting for the file window
+
+Date: 2026-12-28. Source before: alpha.593 (36faea3). Files: runtime_yak.py.
+
+- The file window for a picture is waited for until it can be used.
+
+STATUS: built. The result in the real Yak follows.
