@@ -6664,13 +6664,13 @@ def web_assist(req,value):
 GOOGLE_FORM='Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":""}. name: what it is called. address: the official web address, if there is one. steps: short steps in order, with exact names of menus, buttons and keys. value: a calculated or looked up value. code: a command, only when that is the best way. Leave empty what does not apply.'
 
 def google_do_form(goal=""):
-    """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
+    """The same form with steps for a machine as well, one for every request. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale,expert_plan
     # An expert guesses the language by the country otherwise.
     told_in=dict(en="English",ru="Russian",he="Hebrew").get(_answer_language) or "the language of the question"
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","need":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. intent: always in English: app is the program or website, thing is the one thing that is opened or changed in one to three words, state is on or off only for a switch. say: one short friendly sentence in '+told_in+', in the first person, as a helper who has understood and now begins: what you do and how, without technical words. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
-        'steps: short steps in '+told_in+'. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. need: leave empty unless the steps really depend on something on this computer: then one word, windows for what is open, buttons for what is in the window, installed for whether the program is there, system for the version and screens, picture for how the window looks, and do stays empty. Leave empty what does not apply.'+expert_plan.form(goal))
+    return ('Answer only with JSON: {"kind":"","intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","need":"","ask":"","do":[]}. Leave empty what does not apply. kind: do for work on the computer or a website, otherwise question, text or talk. intent: in English: program or website, the one thing opened or changed in one to three words, on or off only for a switch. say: one short friendly sentence in '+told_in+', in the first person: what you do now. name: the program or website. address: for a website the most direct official page for this. steps: in '+told_in+', only when do cannot be given. value: a calculated or looked up value. code: a command, only when that is the best way. '
+        +expert_plan.FORM%(shown,", ".join(person_languages()))+' need: nearly always empty; only when the steps cannot be told without a fact about this computer, one word, and then no do: windows for what is open, buttons for what is in the window, installed for whether the program is there, system for the version and screens, picture for how the window looks. ask: one question, only when the request cannot be understood; otherwise take the usual choice and tell it in say.')
 
 def person_languages():
     """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
@@ -6688,13 +6688,20 @@ def google_allowed(req):
 
 def google_fields(text):
     """The fixed form out of the text of the answer page. Only known fields of the right kind are taken; everything else on the page is ignored."""
-    import re
-    found=None;decoder=json.JSONDecoder();text=re.sub(r"\s*\[Highlight (?:start|end)\]","",text)
-    for m in re.finditer(r"\{",text):
-        try:row,_=decoder.raw_decode(text[m.start():])
-        except ValueError:continue
-        if isinstance(row,dict) and {"name","address","steps"}<=set(row) and row.get("address")!="https://...":found=row
+    import re,expert_plan
+    found=None;decoder=json.JSONDecoder(strict=False);text=re.sub(r"\s*\[Highlight (?:start|end)\]","",text)
+    # The second time printed quotation marks, single backslashes and commas before a bracket are put right.
+    def mend(t):
+        t=re.sub("[\u201c\u201d\u201e]",'"',t);t=re.sub(r'\\(["\\/bfnrt]|u[0-9a-fA-F]{4})?',lambda m:m[0] if m[1] else "\\\\",t)
+        return re.sub(r",\s*(?=[}\]])","",t)
+    for text in (text,mend(text)):
+        for m in re.finditer(r"\{",text):
+            try:row,_=decoder.raw_decode(text[m.start():])
+            except ValueError:continue
+            if isinstance(row,dict) and ({"name","address","steps"}<=set(row) or {"kind","do"}<=set(row) and isinstance(row["do"],list)) and row.get("address")!="https://...":found=row
+        if found:break
     if not found:return {}
+    found=expert_plan.tidy(found)
     line=lambda v,n:" ".join(str(v).split())[:n] if isinstance(v,(str,int,float)) and not isinstance(v,bool) else ""
     out=dict(name=line(found.get("name"),80),value=line(found.get("value"),200),code=str(found.get("code") or "").strip()[:1500] if isinstance(found.get("code"),str) else "",
         steps=[line(s,200) for s in found["steps"][:12] if line(s,200)] if isinstance(found.get("steps"),list) else [],address=google_address(found.get("address")))
@@ -6703,6 +6710,7 @@ def google_fields(text):
     said=line(found.get("say"),200)
     if said and "http" not in said.casefold() and not private_text(said):out["say"]=said
     if found.get("need") in EXPERT_NEEDS:out["need"]=found["need"]
+    if found.get("kind") in ("question","text","talk") and not found["do"] and not found.get("plan"):out["kind"]=found["kind"]
     do=[];direct=""
     for one in found["do"][:8] if isinstance(found.get("do"),list) else []:
         if isinstance(one,dict) and line(one.get("go"),200):
@@ -6713,8 +6721,10 @@ def google_fields(text):
         do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
     # More than opening and pressing: the checked plan stands beside the plain steps.
-    import expert_plan;plan=expert_plan.from_fields(found)
-    if plan:out.update(do=[],plan=plan)
+    if found.get("plan"):out.update(do=[],plan=found["plan"])
+    if found.get("refused"):out["refused"]=found["refused"]
+    # An address that only stands in the words of the steps is the address too.
+    if not out["address"] and not direct:out["address"]=next((a for s in out["steps"] for m in re.findall(expert_plan.ADDRESS,s,re.I) for a in [google_address(m.rstrip("./,;:)"))] if a),"")
     direct=service_address(out["name"],direct);out["address"]=service_address(out["name"],out["address"])
     if direct:out["address"]=direct;out["website"]="yes"
     elif out["address"]:
@@ -6723,6 +6733,7 @@ def google_fields(text):
         for told in re.findall(r"(?:[\w-]+\.)+[a-z]{2,}(?:/[\w./-]*)?"," ".join(out["steps"]),re.I):
             # Only the same site: another one in the text of the steps is never opened.
             if (urlsplit("https://"+told).hostname or "").casefold().endswith("."+base) and not told.casefold().startswith("www.") and google_address(told.rstrip("./")):out["address"]=google_address(told.rstrip("./"));break
+    if not any(out.get(k) for k in ("do","plan","need","kind","refused")) and (plan:=expert_plan.only_address(out["steps"],out["address"])):out["plan"]=plan
     return {k:v for k,v in out.items() if v}
 
 def service_address(name,address):
@@ -6952,7 +6963,7 @@ def expert_texts(req,emit,only=None):
     import re
     goal=" ".join(str(req.get("goal") or "").split())
     if req.get("_expert_texted") or not experts_only(req) or not experts_plan(req) or req.get("readOnly") is True or req.get("photo") or req.get("document") or not 3<len(goal)<=400:return False
-    role="writer" if re.search(spoken("asks_for_text"),goal,re.I) else "researcher" if goal.endswith("?") or re.match(spoken("asks_a_question"),goal,re.I) else ""
+    role="writer" if re.search(spoken("asks_for_text"),goal,re.I) else "researcher" if goal.endswith("?") or re.match(spoken("asks_a_question"),goal,re.I) else dict(text="writer",question="researcher").get(req.get("_expert_kind"),"")
     if not role or only and role!=only or policy_read().get("network_egress") not in (None,"allow") or private_text(goal) or re.search(r"[\\@]|://|\d{5,}",goal) or re.search(spoken("search_eligible"),goal,re.I):return False
     req["_expert_texted"]=True;out=expert_answer(req,role,goal,emit)
     if not out:return False
@@ -6997,7 +7008,7 @@ def expert_beaten():
 
 def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want=None):
     """The first expert is asked at once. When it has nothing after a few seconds, or ends without an answer, the next one is asked beside it. The first good answer counts."""
-    quit=_threads.Event();out={};threads=[]
+    quit=_threads.Event();out={};threads=[];held=0
     # An answer that lacks what the question was for is kept, but the next expert is asked as well.
     whole=lambda o:bool(o) and (want is None or any(o.get(k) for k in want));part=lambda:next(((w,out[w]) for w in order if out.get(w)),("",{}))
     def work(who,slot):
@@ -7014,6 +7025,10 @@ def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want
                 check_cancellation();time.sleep(.03);won=next((w for w in out if whole(out[w])),"")
                 if won:diagnostic("expert_race",won=won,asked=len(threads));return won,out[won]
                 if i+1<len(order) and (time.monotonic()-began>patience or not t.is_alive()):break
+                # What is held is good enough when nothing better comes soon.
+                if part()[1]:
+                    held=held or time.monotonic()
+                    if i+1==len(order) and time.monotonic()-held>2.5:return part()
             won=next((w for w in out if whole(out[w])),"")
             if won:return won,out[won]
         return part()
@@ -7252,9 +7267,8 @@ def expert_known(req):
     """What an expert said about these very words before, when it worked. Then nobody is asked again."""
     import re
     if not memory_enabled(req):return None
-    # "A on the left, B on the right" has the same words as its opposite. The order counts where a whole plan is asked for.
-    ordered=re.search(spoken("expert_plan_wanted"),str(req.get("goal")),re.I)
-    words=lambda t:(list if ordered else sorted)(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
+    # "From left to right" has the same words as its opposite, so their order always counts.
+    words=lambda t:re.findall(r"\w+",str(t).casefold());said=words(req.get("goal"))
     # What Yak worked out alone is repeated without thinking only after it worked again or the person said yes.
     with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
     for ident,body in rows:
@@ -7416,12 +7430,12 @@ def google_assist(req,query,emit,form=None,want=None):
     """What the expert for this work says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""
     question=query.rstrip(" .?!")+"? "+(form or GOOGLE_FORM);found={};role="planner" if form else "researcher";order=expert_for(req,role)
     if not order:diagnostic("expert_none",role=role);return {}
-    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit,want=want or ("do","plan","need","address","value","code") if form else want);who=who or order[0]
+    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit,want=want or ("do","plan","need","address","value","code","kind") if form else want);who=who or order[0]
     # A page that wants to know whether a person is there is left alone.
     if not found and google_rests():emit("toolStep",tr("google.check"))
     if not found:emit("toolStep",tr("google.none" if len(order)>1 or who=="google" else "chatgpt.none"));return {}
     # The person hears what comes now as soon as it is known, also while the program is still coming up.
-    if found.get("say") and not found.get("need"):emit("saying",found["say"])
+    if found.get("say") and not found.get("need") and not found.get("kind"):emit("saying",found["say"])
     found=expert_checked(req,query,found,who,emit)
     told=[found.get("name",""),found.get("address",""),*[f"{i}. {s}" for i,s in enumerate(found.get("steps") or [],1)],found.get("value","")]
     emit("toolStep",tr(who+".says"," · ".join(t for t in told if t)[:600]))
@@ -7528,6 +7542,17 @@ def window_words(goal):
         steps.append(dict(do="window",name=shown,place=place))
     return steps[:12] or None
 
+def no_request(goal):
+    """Clearly something else than work on the computer: a question, talk, or Yak himself. Everything that is not known to be that goes to the expert, whatever verb it has."""
+    import re
+    said=re.sub(r"^(?:"+spoken("greeting")+r"\b[\s,.!]*)+","",goal,flags=re.I).strip()
+    if len(re.findall(r"\w+",said))<2:return True
+    polite=re.match(spoken("asks_politely"),said,re.I)
+    if not polite and (said.endswith("?") or re.match(spoken("asks_a_question"),said,re.I)) or re.match(spoken("only_talk"),said,re.I):return True
+    if named_program(goal):return False
+    # Only a text to translate or to put in other words, not one that is written somewhere.
+    return bool(re.search(spoken("about_yak"),said,re.I)) or bool(re.search(spoken("asks_for_text"),said,re.I)) and not re.search(spoken("asks_for_action"),said,re.I)
+
 def google_first(req,emit,read):
     """The mode in which Google plans: its steps for the request are shown at once, and the model on this computer carries them out and checks them on the screen. Only the words of the request and the name of the program in front are sent."""
     import re,psutil
@@ -7548,8 +7573,7 @@ def google_first(req,emit,read):
         req.pop("_expert_said",None);req.pop("_web_evidence",None)
     if not experts_plan(req) or not expert_for(req,"planner"):return
     goal=" ".join(re.sub(spoken("second_opinion")," ",goal,flags=re.I).split()).strip(" ,;:-")
-    # A request that names an installed program as the place wants something done there, whatever verb is used.
-    if goal.endswith("?") or not (re.search(spoken("asks_for_action"),goal,re.I) or named_program(goal)) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
+    if no_request(goal) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
@@ -7568,6 +7592,10 @@ def google_first(req,emit,read):
         if not facts:break
         found=google_assist(req,asked+" "+facts+" This is all that can be told: need stays empty now, and do is filled",emit,google_do_form(goal)) or found
     if not found:return
+    # Nothing to do on the computer, says the expert: the request goes its usual way, without this advice.
+    if found["fields"].get("kind") and not any(found["fields"].get(k) for k in ("do","plan","value","code")):
+        req["_expert_kind"]=found["fields"]["kind"];diagnostic("google_first",kind=req["_expert_kind"]);return
+    import expert_plan;found=expert_plan.corrected(req,asked,found,emit)
     found=expert_same_intent(req,found)
     req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
