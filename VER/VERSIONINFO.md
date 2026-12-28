@@ -6265,3 +6265,12 @@ Date: 2026-12-28. Source before: alpha.684 (1b87fa4). Files: runtime_yak.py work
 - alpha.685: a free answer counts at once when Google says it is ready. choose_front: at the beginning of a chat request with more than one website open, each page is read (map of up to 150 names plus its title) and the request goes to the one whose words fit the request best; the window the person was in stays unless another fits better.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.686 Ask the expert which screen
+
+Date: 2026-12-28. Source before: alpha.685 (463770b). Files: runtime_yak.py
+
+- Owner's rule 2026-12-29: when websites are open on two screens, Yak sends the expert a picture of both screens and asks which one to work on, automatically; Google takes the guess away from him.
+- alpha.686: screens_ask (called by choose_front before the request is worked on): with browser windows on more than one monitor, a picture of all screens (scaled to 2400x1200) and the titles from left to right go to the expert in the same conversation; the title it quotes picks the window. Only when no answer names one does Yak fall back to his own word match.
+
+STATUS: built. The result in the real Yak follows.

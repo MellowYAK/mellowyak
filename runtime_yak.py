@@ -8942,6 +8942,10 @@ def choose_front(req):
         if len(rows)<2:return
         front=person_front(req)
         if not front or not is_browser(front["program"]):return
+        asked=screens_ask(req,rows)
+        if asked:
+            if asked!=front["handle"]:req["hwnd"]=asked
+            return
         words={w for w in re.findall(r"[^\W\d_]{2,}|\d{2,}",str(req.get("goal") or "").casefold())}
         if not words:return
         scores=[]
@@ -8953,6 +8957,37 @@ def choose_front(req):
         if best[2]!=front["handle"] and best[0]>next(s for s in scores if s[2]==front["handle"])[0]:req["hwnd"]=best[2]
     except InterruptedError:raise
     except Exception as exc:check_cancellation();diagnostic("front_chosen_failed",type=type(exc).__name__)
+
+def screens_ask(req,rows):
+    """Websites on more than one screen: the expert gets a picture of all screens and their titles and says which one the request is about. The handle it names, or 0."""
+    import re,win32api,win32gui
+    from PIL import ImageGrab
+    goal=" ".join(str(req.get("goal") or "").split())
+    if not experts_plan(req) or not expert_for(req,"planner") or policy_read().get("network_egress") not in (None,"allow") or private_text(goal) or not plan_eligible(goal):return 0
+    try:screens={r["handle"]:win32api.MonitorFromWindow(r["handle"],2) for r in rows}
+    except Exception:return 0
+    if len(set(screens.values()))<2:return 0
+    shown=[]
+    for r in rows:
+        left=win32gui.GetWindowRect(r["handle"])[0];title=" ".join(str(r.get("title") or "").replace("\u202b","").replace("\u202c","").split())[:90]
+        if title and not private_text(title):shown.append((left,title,r["handle"]))
+    if len(shown)<2:return 0
+    shown.sort();place=expert_folder().with_name("expert-screens-"+uuid.uuid4().hex[:8]+".jpg")
+    try:
+        im=ImageGrab.grab(all_screens=True);im.thumbnail((2400,1200));im.convert("RGB").save(place,"JPEG",quality=80)
+        listed="; ".join(f'screen {i} from the left: "{t}"' for i,(_,t,_) in enumerate(shown,1))
+        question=(f"I have {len(shown)} screens with a website open on each, the picture shows all of them: {listed}. The task I was asked to do: {goal}. "
+                  "Which screen is the task about? Answer with its title in quotation marks, exactly as written here.")
+        req["_looked_parts"]=None
+        out=google_ask(req,question,25,"pagesteps",picture=place) or {}
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("screens_ask_failed",type=type(exc).__name__);return 0
+    finally:place.unlink(missing_ok=True)
+    text=" ".join(str(out.get("text") or "").split()).casefold();plain=lambda t:re.sub(r"[\W_]+"," ",t.casefold()).strip()
+    for q in re.findall(r'["\u201c\u201d\u00ab\u00bb]([^"\u201c\u201d\u00ab\u00bb]{4,120})["\u201c\u201d\u00ab\u00bb]',text):
+        hit=[h for _,t,h in shown if plain(q) and (plain(q) in plain(t) or plain(t) in plain(q))]
+        if len(hit)==1:diagnostic("screens_asked",screens=len(shown),chosen=True);return hit[0]
+    diagnostic("screens_asked",screens=len(shown),chosen=False);return 0
 
 def page_in_front(req):
     """The website that the person looks at: (window, host). None when no browser is in front."""
