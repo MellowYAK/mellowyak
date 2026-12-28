@@ -3705,3 +3705,15 @@ Date: 2026-12-28. Source before: alpha.536 (1c019ae). Files: speech_runtime.py, 
 - The cards with the steps stand straight over the bubble, also in Hebrew.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.538 One card for everything
+
+Date: 2026-12-28. Source before: alpha.537 (e13625f). Files: Overlay.cs, Small.cs, Trail.cs, Characters.cs, Companion.cs, languages.txt, build.cmd.
+
+- One card over Yak in place of the bubbles, the numbered steps and the dark strip: what he hears, what he does, and how it ended, always in the same place.
+- The card tells only what really happened: up to two finished things and the one that goes on now. The time appears after four seconds. A green check at the end needs a confirmed step.
+- Finish, type instead, stop, talk and make the card small are buttons of 44 points. The card takes no focus.
+- The card moves away from the place where something is written, from open menus and from the place where Yak acts. Without room it becomes one line, and then it steps aside.
+- Text follows the size chosen in Windows; the colours follow high contrast.
+
+STATUS: built. The result in the real Yak follows.

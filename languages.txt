@@ -153,13 +153,6 @@ he.free.day|הבקשות החינמיות של היום ב-OpenRouter נגמרו
 he.free.minute|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.
 he.free.balance|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.
 he.free.costs|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.
-he.plan.preparing|רגע, מכין שלבים…|רגע, מכין שלבים…
-he.plan.building|מתכנן איך אני עושה את זה…|מתכנן איך אני עושה את זה…
-he.plan.writing|כותב את שלב {0}…|כותב את שלב {0}…
-he.plan.all_done|כל השלבים הושלמו|כל השלבים הושלמו
-he.plan.before|שלבים שכבר סיימתי: {0}|שלבים שכבר סיימתי: {0}
-he.plan.more|שלבים נוספים בהמשך: {0}|שלבים נוספים בהמשך: {0}
-he.plan.at|שלב {0} מתוך {1}|שלב {0} מתוך {1}
 he.live.preparing|מתחיל|מתחיל
 he.live.waiting|חושב מה הצעד הבא|חושב מה הצעד הבא
 he.live.seconds|{0} שנ׳|{0} שנ׳
@@ -169,6 +162,14 @@ he.speech.many|כמה שפות יחד|כמה שפות יחד
 he.speech.many_help|עברית, אנגלית ורוסית, גם בזו אחר זו. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.|עברית, אנגלית ורוסית, גם בזו אחר זו. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.
 he.speech.answer_language|Yak עונה בשפה|Yak עונה בשפה
 he.speech.answer_same|השפה שבה אני מדבר|השפה שבה אני מדבר
+he.card.listening|מקשיב לך|מקשיב לך
+he.card.finish|סיימתי|סיימתי
+he.card.type|להקליד|להקליד
+he.card.talk|דבר איתי|דבר איתי
+he.card.your_request|הבקשה שלך|הבקשה שלך
+he.card.received|קיבלתי את הבקשה|קיבלתי את הבקשה
+he.card.fold|להקטין את הכרטיס|להקטין את הכרטיס
+he.card.unfold|להציג מה נעשה|להציג מה נעשה
 he.speech.transcribing|מתמלל…|מתמלל…
 he.ui.listening|מקשיב…|מקשיב…
 he.step.place|בתוך {0}|בתוך {0}
@@ -1010,6 +1011,14 @@ speech.many|Several languages together|Несколько языков вмес�
 speech.many_help|Hebrew, English and Russian, also one after the other. A short pause where the language changes helps. English words inside a Hebrew sentence need no pause.|Иврит, английский и русский, также подряд. Помогает короткая пауза при смене языка. Английские слова внутри фразы на иврите паузы не требуют.
 speech.answer_language|Yak answers in|Yak отвечает на языке
 speech.answer_same|The language I speak|Язык, на котором я говорю
+card.listening|Listening to you|Слушаю вас
+card.finish|Done|Готово
+card.type|Type|Печатать
+card.talk|Talk to me|Поговори со мной
+card.your_request|Your request|Ваша просьба
+card.received|Got your request|Просьба получена
+card.fold|Make the card small|Свернуть карточку
+card.unfold|Show what was done|Показать, что сделано
 speech.english|English|Английский
 speech.russian|Russian|Русский
 speech.hebrew|Hebrew|Иврит
@@ -1146,6 +1155,7 @@ glyph.new||
 glyph.attach||
 glyph.close||
 glyph.tray||
+glyph.keyboard||
 glyph.stop||
 glyph.back||
 glyph.direction||
@@ -3121,13 +3131,6 @@ doing.point_named|Moving to {0}|Двигаюсь к: {0}
 did.point_named|Moved to {0}|Указатель на: {0}
 may.point_named|Move to {0}?|Навести на «{0}»?
 may.other|Allow this step: {0}?|Разрешить этот шаг: {0}?
-plan.preparing|One moment, I am preparing the steps…|Минутку, готовлю шаги…
-plan.building|Working out how I do this…|Продумываю, как это сделать…
-plan.writing|Writing step {0}…|Записываю шаг {0}…
-plan.all_done|All steps are done|Все шаги выполнены
-plan.before|Steps already done: {0}|Уже выполнено шагов: {0}
-plan.more|More steps to come: {0}|Ещё шагов впереди: {0}
-plan.at|Step {0} of {1}|Шаг {0} из {1}
 step.place|in {0}|в «{0}»
 review.text|“{0}”|«{0}»
 step.times|{0} × {1}|{0} × {1}

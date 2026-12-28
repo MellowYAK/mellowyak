@@ -869,7 +869,7 @@ sealed partial class Yak : Window {
             HostLog(String.IsNullOrWhiteSpace(words)?"audio_empty":"audio_success");HeardSays(words??"",true);earUsed=DateTime.UtcNow;
         } catch(Exception ex) {
             if(id!=voiceId) return;
-            HostLog("audio_setup_failed");HostLog("audio_"+ex.GetType().Name);failed=true;heard.IsOpen=false;
+            HostLog("audio_setup_failed");HostLog("audio_"+ex.GetType().Name);failed=true;if(cardMode=="listen")bubble.IsOpen=false;
         }finally{shortcutRecording=false;openingMic=false;microphoneLevel.Value=0;if(microphoneCancel==token)microphoneCancel=null;token.Dispose();}
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
@@ -1067,7 +1067,7 @@ sealed partial class Yak : Window {
         if(!ConfirmCloud(mode)) return;
         if(!BeginStep())return;
         StopWake();
-        string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);if(answerLanguage.SelectedIndex>0)tongue=speechLanguages[answerLanguage.SelectedIndex-1];TrailEnd();TrailHint(submittedGoal);}
+        string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);if(answerLanguage.SelectedIndex>0)tongue=speechLanguages[answerLanguage.SelectedIndex-1];}
         sceneChat=chatRunning=mode=="chat";fullAsked=acted=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;
@@ -1081,7 +1081,7 @@ sealed partial class Yak : Window {
             inputMode.ToolTip=L("mode.warn");
             trackPointer=true;
         }
-        State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));
+        State(Mood.Think,mode=="task"?L("ui.reading_the_selected_window"):L("task.wait"));RefreshSmall();
         if(mode!="task" && mode!="models" && mode!="reuse") settings.Visibility=Visibility.Collapsed;
         if(mode=="chat" || mode=="task" || mode=="review")ShowTools(false);
         lastObservation="";attemptedTool=false;workerPhase="start";mutationUncertain=true;cancelPending=false;timeoutPending=false;authoritativeTerminal=false; activity.Items.Clear(); StepTimeout(mode=="media"?540:mode=="tune"?240:110);
@@ -1143,7 +1143,7 @@ sealed partial class Yak : Window {
                         break;
                     case "usage": if(mode=="chat" && ev.text.StartsWith("{")){usage=ev.text;LiveTick(null,null);}break;
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
-                    case "mouse": clickAt=motionTime.ElapsedMilliseconds; ShowActionRing(); break;
+                    case "mouse": clickAt=motionTime.ElapsedMilliseconds; ActedHere(); ShowActionRing(); break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;
                     case "step": StepTimeout(mode=="media"?540:mode=="tune"?240:110); State(Mood.Work,L("ui.reading")+ev.text); break;
                     case "review":
@@ -1154,7 +1154,6 @@ sealed partial class Yak : Window {
                         riskReview.Visibility=ev.riskEligible?Visibility.Visible:Visibility.Collapsed;
                         revokeReview.Visibility=ev.riskAccepted?Visibility.Visible:Visibility.Collapsed;
                         TimeoutAfter(120);ShowTools(false);Open();State(Mood.Ask,ev.text);Turn(L("app.name"),ev.text,false);break;
-                    case "taskPlan":TrailTold(ev.text,ev.token);break;
                     case "toolStep":
                         StepTimeout(110);State(Mood.Work,ev.text);
                         if(mode=="chat" && !String.IsNullOrEmpty(ev.token))ShowProgress(ev.text,ev.token);
