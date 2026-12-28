@@ -5493,3 +5493,13 @@ Date: 2026-12-28. Source before: alpha.602 (e85c5fe). Files: Team.cs, runtime_ya
 - More words for actions are known, such as put, arrange, sort and enable, so that the expert is asked at once.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.604 Two experts at once
+
+Date: 2026-12-28. Source before: alpha.603 (5d704fd). Files: runtime_yak.py, expert_plan.py.
+
+- When the first expert is slow or has no answer, the next one is asked beside it, and the first good answer counts. A page of Google without an answer is noticed at once.
+- The expert's sentence comes in the language of the person.
+- "Windows and arrow" in an advice becomes a place for the window; other key combinations are not taken for buttons.
+
+STATUS: built. The result in the real Yak follows.

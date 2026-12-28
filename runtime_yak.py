@@ -6619,9 +6619,11 @@ GOOGLE_FORM='Answer only with JSON: {"name":"","address":"https://...","steps":[
 def google_do_form(goal=""):
     """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale,expert_plan
+    # An expert guesses the language by the country otherwise.
+    told_in=dict(en="English",ru="Russian",he="Hebrew").get(_answer_language) or "the language of the question"
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","need":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. intent: always in English: app is the program or website, thing is the one thing that is opened or changed in one to three words, state is on or off only for a switch. say: one short friendly sentence in the language of the question, in the first person, as a helper who has understood and now begins: what you do and how, without technical words. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
-        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. need: leave empty unless the steps really depend on something on this computer: then one word, windows for what is open, buttons for what is in the window, installed for whether the program is there, system for the version and screens, picture for how the window looks, and do stays empty. Leave empty what does not apply.'+expert_plan.form(goal))
+    return ('Answer only with JSON: {"intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","need":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. intent: always in English: app is the program or website, thing is the one thing that is opened or changed in one to three words, state is on or off only for a switch. say: one short friendly sentence in '+told_in+', in the first person, as a helper who has understood and now begins: what you do and how, without technical words. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
+        'steps: short steps in '+told_in+'. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. need: leave empty unless the steps really depend on something on this computer: then one word, windows for what is open, buttons for what is in the window, installed for whether the program is there, system for the version and screens, picture for how the window looks, and do stays empty. Leave empty what does not apply.'+expert_plan.form(goal))
 
 def person_languages():
     """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
@@ -6711,7 +6713,7 @@ def google_read(uia,page,read):
     """The whole text of the answer page, read in one form. Google sometimes ends with a list of websites and no answer: then the page is over at once, instead of being watched until the time is up."""
     rows=page.FindAll(4,uia.CreatePropertyCondition(30003,50020));text=" ".join(str(rows.GetElement(i).CurrentName or "") for i in range(min(rows.Length,900)))
     for mark in ("[Highlight start]","[Highlight end]"):text=text.replace(mark,"")
-    return read(text) or (dict(over=True) if "AI Mode response is ready" in text else {})
+    return read(text) or (dict(over=True) if "AI Mode response is ready" in text or "no response available for this search" in text else {})
 
 def google_page(uia,page,question):return google_read(uia,page,google_fields)
 
@@ -6781,9 +6783,7 @@ def expert_pick(req,emit,handle,plan,ran):
     past=", ".join([str((((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [{}])[0].get("open") or "")+" opened",*["pressed "+p["name"] for p in ran]])
     question=f'A person wants on a Windows computer: "{goal}". Done: {past}. '+(f'Nothing here is called "{plan["name"]}". ' if plan.get("name") else "")+"In the window now: "+", ".join(f"{i} {n}" for i,n in enumerate(names,1))+". "+PICK_FORM
     emit("toolStep",tr("expert.picking"));found={};began=time.monotonic()
-    for who in order:
-        found=expert_ask(req,"navigator",who,question,"pick",9 if who=="google" else 14)
-        if found:break
+    found=expert_race(req,"navigator",order,question,"pick",dict(google=9,chatgpt=14))[1]
     good=bool(found) and 0<found["press"]<=len(names)
     diagnostic("expert_pick",names=len(names),found=good,then=len(found.get("then") or []),duration_ms=round((time.monotonic()-began)*1000))
     if not good:return []
@@ -6837,7 +6837,7 @@ def expert_ask(req,role,expert,question,form,seconds):
     if out.pop("stopped",""):google_rests(True,expert);out={}
     elif out.pop("over",""):out={}
     elif expert!="google":out=dict(answer=out["text"]) if form=="answer" and out.get("text") else read(out.get("text",""))
-    expert_note(expert,role,bool(out),(time.monotonic()-began)*1000)
+    if out or not expert_beaten():expert_note(expert,role,bool(out),(time.monotonic()-began)*1000)
     return out
 
 ANSWER_FORM='Answer only with JSON: {"answer":""}. answer: the complete answer or the finished text in the language that is asked for, without remarks about it.'
@@ -6941,7 +6941,34 @@ def expert_try(req):
         if out:return done(who)
     return done(why="none")
 
-def expert_folder():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-browser"
+import threading as _threads
+# Each of two experts that are asked at the same time has a browser of its own and hears when the other one was quicker.
+_beside=_threads.local()
+def expert_folder():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/("expert-browser"+getattr(_beside,"slot",""))
+def expert_beaten():
+    quit=getattr(_beside,"quit",None);return quit is not None and quit.is_set()
+
+def expert_race(req,role,order,question,form,seconds,emit=None,patience=3.5):
+    """The first expert is asked at once. When it has nothing after a few seconds, or ends without an answer, the next one is asked beside it. The first good answer counts."""
+    quit=_threads.Event();out={};threads=[]
+    def work(who,slot):
+        import pythoncom
+        pythoncom.CoInitialize();_beside.slot=slot;_beside.quit=quit
+        try:out[who]=expert_ask(req,role,who,question,form,seconds[who])
+        except BaseException as exc:out[who]={};diagnostic("expert_race_failed",expert=who,type=type(exc).__name__)
+        finally:pythoncom.CoUninitialize()
+    try:
+        for i,who in enumerate(order):
+            if emit:emit("toolStep",tr(who+".asking"))
+            t=_threads.Thread(target=work,args=(who,"-"+str(i) if i else ""),daemon=True);t.start();threads.append(t);began=time.monotonic()
+            while any(x.is_alive() for x in threads):
+                check_cancellation();time.sleep(.03);won=next((w for w in out if out[w]),"")
+                if won:diagnostic("expert_race",won=won,asked=len(threads));return won,out[won]
+                if i+1<len(order) and (time.monotonic()-began>patience or not t.is_alive()):break
+            won=next((w for w in out if out[w]),"")
+            if won:return won,out[won]
+        return "",{}
+    finally:quit.set()
 
 def expert_left_over():
     """An expert browser that an earlier end of Yak left behind. Only the process that was written down, while it still is that one."""
@@ -7118,16 +7145,17 @@ def google_ask(req,question,seconds=14,expert="google",show=False,picture=None):
     else:
         # A browser process of its own, outside the screen: nothing jumps up in front of the person, its process is known from the first moment, and closing it touches nothing of theirs.
         # The ready one is taken when it stands long enough to have its window.
-        ready=_ready["own"] if not picture and time.monotonic()-_ready["at"]>1.5 else None;_ready["own"]=None if ready else _ready["own"]
+        beside=bool(getattr(_beside,"slot",""))
+        ready=_ready["own"] if not beside and not picture and time.monotonic()-_ready["at"]>1.5 else None;_ready["own"]=None if ready and not beside else _ready["own"]
         if ready and ready.poll() is None:
             own=ready;window=next(iter(windows()),0)
             if window:subprocess.Popen([str(exe),"--user-data-dir="+str(expert_folder()),private,start+quote(question)],close_fds=True)
             else:own.terminate();own=None
-        if not own and _ready["own"]:_ready["own"].terminate();_ready["own"]=None
+        if not own and not beside and _ready["own"]:_ready["own"].terminate();_ready["own"]=None
         if not own:expert_left_over()
         if not own:own=expert_start(expert_command(exe,private,start+("" if picture else quote(question)),bool(picture)))
     try:
-        while time.monotonic()-began<seconds and not out and not stopped:
+        while time.monotonic()-began<seconds and not out and not stopped and not expert_beaten():
             check_cancellation();time.sleep(.15)
             window=window or next((h for h in windows() if h not in before),0)
             if not window:continue
@@ -7335,11 +7363,9 @@ def google_assist(req,query,emit,form=None):
     """What the expert for this work says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""
     question=query.rstrip(" .?!")+"? "+(form or GOOGLE_FORM);found={};role="planner" if form else "researcher";order=expert_for(req,role)
     if not order:diagnostic("expert_none",role=role);return {}
-    for who in order:
-        emit("toolStep",tr(who+".asking"));found=expert_ask(req,role,who,question,"plan",14 if who=="google" else 20)
-        if found:break
-        # A page that wants to know whether a person is there is left alone.
-        if google_rests(expert=who):emit("toolStep",tr("google.check" if who=="google" else "chatgpt.none"))
+    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit);who=who or order[0]
+    # A page that wants to know whether a person is there is left alone.
+    if not found and google_rests():emit("toolStep",tr("google.check"))
     if not found:emit("toolStep",tr("google.none" if len(order)>1 or who=="google" else "chatgpt.none"));return {}
     # The person hears what comes now as soon as it is known, also while the program is still coming up.
     if found.get("say") and not found.get("need"):emit("saying",found["say"])

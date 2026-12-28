@@ -156,6 +156,13 @@ def from_fields(found):
         if isinstance(r,dict) and r.get("do")=="open" and r.get("address"):
             r={k:v for k,v in r.items() if k!="name"}
             if steps and isinstance(steps[-1],dict) and steps[-1].get("do")=="open":steps.pop()
+        # Windows + arrow is a place for the window that was opened last. Other key combinations are no label of a button.
+        if isinstance(r,dict) and r.get("do")=="keys" and str(r.get("keys") or "").strip().casefold().startswith("win"):r=dict(do="press",name=r["keys"])
+        if isinstance(r,dict) and r.get("do")=="press" and re.match(r"\s*(?:win(?:dows)?(?: key)?|ctrl|alt|shift)\s*\+",str(r.get("name") or ""),re.I):
+            to=re.search(r"(left|right|up|down)",r["name"],re.I);last=next((s.get("name") for s in reversed(steps) if isinstance(s,dict) and s.get("do")=="open"),"")
+            if not to or not last or not r["name"].strip().casefold().startswith("win"):continue
+            r=dict(do="window",name=last,place=dict(up="maximize",down="minimize").get(to[1].lower(),to[1].lower()))
+        if isinstance(r,dict) and r.get("do")=="window" and r in steps:continue
         steps.append(r)
     # A sentence cannot be looked for on the screen. Windows and files prove themselves with every step.
     told=found.get("expect") if isinstance(found.get("expect"),dict) else {}
