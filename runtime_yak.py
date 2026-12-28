@@ -298,6 +298,16 @@ def tr(key,*args):
     value=value.replace("\\n","\n")
     return value.format(*args) if args else value
 
+def plain_tool(name,form="doing"):
+    """What a tool without words of its own does, told from the parts of its name. The person never reads the name itself."""
+    import re
+    said=set(re.split(r"[^a-z]+",re.sub(r"(?<=[a-z])(?=[A-Z])","_",str(name)).lower()))
+    looks=not said&{"create","write","copy","move","replace","delete","remove","rename","save","pack","unpack","extract","install","set","control","start","stop","run","click","fill","upload","download"}
+    if said&{"file","files","folder","directory","drive","path","docx","xlsx","csv","pdf","zip","archive","document"}:kind="files" if looks else "files_change"
+    elif said&{"browser","web","page","url","site","http"}:kind="web"
+    else:kind="look_up" if looks and said&{"list","read","get","find","search","status","info","query","scan","history","inventory","inspect","observe","describe","check"} else "other"
+    return tr(("did" if form=="did" else "doing")+"."+kind)
+
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
 
 import functools

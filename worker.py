@@ -2384,7 +2384,7 @@ def step_parts(req,name,args,form="doing"):
 def step_words(req,name,args,form="doing"):
     """The same in the two lines that the window shows: what, and where."""
     parts=step_parts(req,name,args,form)
-    if parts is None:return rt.tr("may.other",name) if form=="may" else rt.tr("speed.run",name)
+    if parts is None:return rt.tr("may.other",name) if form=="may" else rt.plain_tool(name,form)
     return parts[0]+("\n"+rt.tr("step.place",parts[1]) if parts[1] else "")
 
 def step_kind(req,name,args):

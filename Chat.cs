@@ -349,7 +349,7 @@ sealed partial class Yak {
     void BeginChat(){
         beforeChat=WindowSet();
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
-        usage="";ratingTurn=begunTurn=madeThing="";bubble.IsOpen=false;
+        usage="";ratingTurn=begunTurn=madeThing="";if(!small)bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
         inChat=true;pendingText=Turn(L("app.name"),L("task.wait"),false);BeginLive();
     }

@@ -52,7 +52,6 @@ sealed partial class Yak {
     public sealed class SpeechVoiceItem {public string id {get;set;} public string name {get;set;} public string language {get;set;}public override string ToString(){return name+" · "+language;}}
     public sealed class SpeechVoiceCatalog {public SpeechVoiceItem[] voices {get;set;}}
     CancellationTokenSource microphoneCancel;
-    SoundPlayer localSpeechPlayer;
     string savedSpeechVoiceId="";
     string[] speechLanguages={"en","ru","he"};
     string VoiceOptionsPath {get{return Path.Combine(home,"voice-options.txt");}}

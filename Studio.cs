@@ -22,19 +22,34 @@ sealed partial class Yak {
         return IntPtr.Zero;
     }
     Prompt currentPrompt;
-    bool sayingPlan;string afterPlan;
-    // What came while the sentence about the plan was still being spoken is said after it, not over it.
-    void PlanSaid(){sayingPlan=false;var next=afterPlan;afterPlan=null;if(next!=null)Reply(next);}
+    bool sayingPlan,soundOn;string afterPlan;DateTime afterPlanAt;
+    const double StaleStep=4; // Seconds after which a sentence about a step tells nothing new.
+    // Only the newest sentence waits, and only while an earlier one can be heard. One that waited too long is left out.
+    void PlanSaid(){sayingPlan=false;var next=afterPlan;afterPlan=null;if(next!=null && child!=null && (DateTime.UtcNow-afterPlanAt).TotalSeconds<StaleStep)SpeakStep(next);}
+    void SpeakStep(string text){
+        if(sayingPlan && speakingNow && soundOn){afterPlan=text;afterPlanAt=DateTime.UtcNow;return;}
+        Reply(text,false,true);if(child==null)return;mood=Mood.Work;Draw();
+    }
+    // The voice begins after the picture and the next message of the worker, so it never holds up either.
+    void SayStep(string text){
+        if(speak.IsChecked!=true)return;string run=runTag;
+        Dispatcher.BeginInvoke(new Action(delegate {if(child!=null && run==runTag && !cooperativeStopping)SpeakStep(text);}),System.Windows.Threading.DispatcherPriority.Background);
+    }
+    void SayAnswer(string text){
+        if(speak.IsChecked!=true)return;string run=runTag;int turn=mouthRun;
+        Dispatcher.BeginInvoke(new Action(delegate {if(child==null && !heard && run==runTag && turn==mouthRun && microphoneCancel==null)Reply(PlainWords(text));}),System.Windows.Threading.DispatcherPriority.Background);
+    }
     void Silence(){
         if(speakingNow){mood=Mood.Rest;elapsed.Restart();stop.IsEnabled=false;}
-        sayingPlan=false;afterPlan=null;speakingNow=false; mouthRun++; currentPrompt=null; syllableAt=-1000; Draw();
+        sayingPlan=soundOn=false;afterPlan=null;speakingNow=false; mouthRun++; currentPrompt=null; syllableAt=-1000; Draw();
         if(speaker!=null) try { speaker.SpeakAsyncCancelAll(); } catch(Exception) {}
-        if(localSpeechPlayer!=null)try{localSpeechPlayer.Stop();localSpeechPlayer.Dispose();localSpeechPlayer=null;}catch(Exception){}
+        VoiceSound.Stop();
     }
-    void Reply(string text,bool force=false){
+    void Reply(string text,bool force=false,bool step=false){
         if(!force && speak.IsChecked!=true) return;
-        if(sayingPlan && speakingNow){afterPlan=text;return;}
-        if(dubbingEngine.SelectedIndex>0){ReplyLocal(text);return;}
+        // What is said now takes the place of every sentence before it.
+        sayingPlan=step;afterPlan=null;
+        if(dubbingEngine.SelectedIndex>0){ReplyLocal(text,step);return;}
         try {
             if(speaker==null){
                 speaker=new SpeechSynthesizer();
@@ -48,7 +63,7 @@ sealed partial class Yak {
                     Dispatcher.BeginInvoke(new Action(delegate {
                         if(!speakingNow || currentPrompt!=e.Prompt)return;
                         HostLog(e.Error!=null?"tts_failure":e.Cancelled?"tts_cancel":"tts_ok");
-                        speakingNow=false; currentPrompt=null;
+                        speakingNow=soundOn=false; currentPrompt=null;
                         if(sayingPlan){PlanSaid();if(speakingNow)return;}
                         if(child==null && speech==null && !openingMic){
                             mood=Mood.Happy; elapsed.Restart(); stop.IsEnabled=false; Draw();
@@ -57,9 +72,9 @@ sealed partial class Yak {
                 };
             }
             var selected=SpeechVoiceId();if(selected.Length>0 && selected!=L("speech.system_voice"))speaker.SelectVoice(selected);
-            WakeHush();HostLog("tts_start");currentPrompt=speaker.SpeakAsync(text);
-            speakingNow=true; mood=Mood.Listen; elapsed.Restart(); stop.IsEnabled=true; Draw();
-        } catch(Exception) { HostLog("tts_failure");status.Text+="\n"+L("ui.voice_unavailable"); }
+            WakeHush();HostLog("tts_start");if(currentPrompt!=null){currentPrompt=null;speaker.SpeakAsyncCancelAll();}currentPrompt=speaker.SpeakAsync(text);
+            speakingNow=soundOn=true; mood=Mood.Listen; elapsed.Restart(); stop.IsEnabled=true; Draw();
+        } catch(Exception) { sayingPlan=false; HostLog("tts_failure");status.Text+="\n"+L("ui.voice_unavailable"); }
     }
     readonly ComboBox routines=new ComboBox { Width=190, Margin=new Thickness(4) };
     string selectedPython="";

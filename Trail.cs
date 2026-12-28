@@ -15,6 +15,18 @@ sealed partial class Yak {
     static string tongue="";
     /// <summary>A text for the person in the language of their last request, where one exists.</summary>
     static string T(string key){string own=tongue+"."+key;return tongue.Length>0 && labels.ContainsKey(own)?L(own):L(key);}
+    /// <summary>A line about a step in plain words: no name of a tool, no number twice, no row of arrows. The rules know no program and no request.</summary>
+    static string PlainStep(string said){
+        said=PlainWords(Regex.Replace((said??"").Trim(),@"^(?:\d{1,2}[.)]\s+)+",""));
+        return Regex.IsMatch(said,@"\b(?:yak|mcp)[._:][a-z0-9_.]+")?T("doing.other"):said;
+    }
+    /// <summary>The same for an answer in the bubble and for the voice. The conversation keeps every sign of the answer.</summary>
+    static string PlainWords(string said){
+        said=Regex.Replace(said??"",@"(?m)^(\s*\d{1,2}[.)])(?:\s+\d{1,2}[.)])+(?=\s)","$1");
+        said=Regex.Replace(said,@"(?<=[+\-*/\u00D7\u00F7\u2212]\s*[\d.,()]+)\s*\u2192\s*(?=[-\u2212]?\d)"," = ");
+        // An arrow between two places on the disk or two addresses says from where to where, so it stays.
+        return String.Join("\n",said.Split('\n').Select(line=>Regex.IsMatch(line,@"[\\/]\S*\s*\u2192|\u2192\s*\S*[\\/]")?line:Regex.Replace(line,@"\s*\u2192(?!\s*\d)\s*|(?<!\d\s*)\s*\u2192\s*(?=\d)",", ")));
+    }
     // The same rule as main_language in the worker: most words decide, and a few foreign names or an address do not.
     static void Tongue(string text){
         int hebrew=0,russian=0,latin=0;
