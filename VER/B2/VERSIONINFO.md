@@ -3319,3 +3319,15 @@ Files: `runtime_yak.py` (`save_site`, `known_sites`, `site_failed`, `rate_site`,
 - A verdict in words counts like the buttons, and the words are kept with the record of that task.
 - `export_feedback`: a menu command exports all verdicts that were not handled yet. `TestTools/feedback.py` lists them and marks them as handled; those stay out of the next export.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.500 A correction is tried, proven, and then becomes part of what Yak knows
+
+Date: 2026-12-28. Source before: alpha.499 (f1cb63f). Files: `runtime_yak.py`, `Chat.cs`, `languages.txt`.
+
+- Physical test of 499: Yak now chose the right main story of a news page, and could not press it. A control is listed by the first part of a long name, and the press compared this part with the whole name (`control_name_mismatch`). It tried the same press five times. `same_name` accepts a listed name of 100 signs or more as the beginning of the present one; the identity of the control is still checked as before. This holds for every program.
+- `rate_rules`: a rule that the person taught stays an open correction until a task done by it is called right. Then it is learned: it leaves the open list and is recalled only where it fits. A wrong verdict opens it again.
+- The memory screen has a part for learning: what did not work, what worked, what was handled and how, corrections still to prove, and what was learned.
+- An open website stays in its tab. `tab_of_site` and `go_in_tab`: when the front tab of a browser window already shows the same website, the new page opens in that tab, and the same page is only brought forward. Each request had opened one more tab. A new tab is still opened for another website, and a new window when the person asks for one.
+- A request to enter a story and tell about it ended as done although every press had failed; the answer came from the title. When no press succeeded, the end is now sent back once: do the step in another way, or say plainly that it was not carried out.
+
+STATUS: built. The result in the real Yak follows.

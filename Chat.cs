@@ -536,6 +536,8 @@ sealed partial class Yak {
         };
         Func<MemoryRow,bool> personal=delegate(MemoryRow row){return row.kind=="person" || row.kind=="matter";};
         Func<MemoryRow,string> groupOf=delegate(MemoryRow row){return personal(row)?row.person=="*"?"general":"person:"+(row.person??""):row.kind=="method" && String.IsNullOrEmpty(row.program)?"general":"program:"+(row.program??"").ToLowerInvariant();};
+        // What the person marked or taught, by how far it has come.
+        Func<MemoryRow,string> learningOf=delegate(MemoryRow row){return row.kind=="verdict"?"learn:"+row.status:row.kind=="taught"?row.status=="active"?"learn:open":row.status=="learned"?"learn:learned":"":"";};
         Func<string,string> programName=delegate(string program){return program.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?program.Substring(0,program.Length-4):program;};
         Action draw=null;Func<string,MemoryRow,string,string,string,Task> change=null;
         Action<StackPanel,MemoryRow> edit=delegate(StackPanel host,MemoryRow row){
@@ -571,7 +573,7 @@ sealed partial class Yak {
             int found=0;
             // What belongs to people comes first. A long list is shown in short parts.
             foreach(var item in data.rows.OrderBy(r=>personal(r)?0:1)){
-                var row=item;if(group!="all" && groupOf(row)!=group)continue;
+                var row=item;if(group.StartsWith("learn:")?learningOf(row)!=group:row.kind=="verdict" || group!="all" && groupOf(row)!=group)continue;
                 string belongs=personal(row)?nameOf(row.person):String.IsNullOrEmpty(row.program)?L("mem.general"):programName(row.program);
                 string all=row.title+" "+row.view+" "+belongs;bool match=true;
                 foreach(var word in words)if(all.IndexOf(word,StringComparison.OrdinalIgnoreCase)<0)match=false;
@@ -581,7 +583,9 @@ sealed partial class Yak {
                 var badges=new WrapPanel();panel.Children.Add(badges);
                 badges.Children.Add(MemoryBadge(belongs,personal(row)?"Chosen":"info",personal(row)?"Accent":"infoText"));
                 badges.Children.Add(MemoryBadge(L("memory.kind."+row.kind),"Side","Soft"));
-                if(row.status!="active")badges.Children.Add(MemoryBadge(L("memory.status."+row.status),row.status=="failed"?"bad":"warn",row.status=="failed"?"Danger":"warnText"));
+                if(row.kind=="taught" && row.status=="active")badges.Children.Add(MemoryBadge(L("memory.status.open"),"warn","warnText"));
+                else if(row.status=="learned")badges.Children.Add(MemoryBadge(L("memory.status.learned"),"info","infoText"));
+                else if(row.status!="active")badges.Children.Add(MemoryBadge(L("memory.status."+row.status),row.status=="failed"?"bad":"warn",row.status=="failed"?"Danger":"warnText"));
                 var heading=new TextBlock {Text=row.kind=="map"?programName(row.title):row.title,FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
                 Direction(heading,heading.Text);panel.Children.Add(heading);
                 if(row.view!=row.title){
@@ -596,7 +600,7 @@ sealed partial class Yak {
                 if(row.kind=="method" || row.kind=="site")origin+=" · "+String.Format(L("memory.counts"),row.ok,row.fail)+" · "+String.Format(L("memory.confidence"),(row.ok+1)*100/(row.ok+row.fail+2));
                 panel.Children.Add(new TextBlock {Text=origin,FontSize=11,Foreground=Ink("Soft"),Margin=new Thickness(0,2,0,8)});
                 var actions=Row();panel.Children.Add(actions);
-                if(row.kind!="map" && row.kind!="method" && row.kind!="lesson" && row.kind!="site"){
+                if(row.kind!="verdict" && row.kind!="map" && row.kind!="method" && row.kind!="lesson" && row.kind!="site"){
                     var change1=MemoryButton(L("mem.edit"),"Accent",delegate {edit(panel,row);});
                     System.Windows.Automation.AutomationProperties.SetName(change1,L("mem.edit")+" "+row.title);actions.Children.Add(change1);
                 }
@@ -605,6 +609,7 @@ sealed partial class Yak {
                     if(picker.ShowDialog(win)!=true)return;
                     launcher=picker.FileName;await change("noteBind",row,row.title,row.body,"");launcher="";
                 }));
+                if(row.kind=="verdict")continue;
                 var remove=MemoryButton(L("chat.delete"),"Danger",delegate {
                     actions.Children.Clear();
                     actions.Children.Add(new TextBlock {Text=L("mem.sure"),VerticalAlignment=VerticalAlignment.Center,Foreground=Ink("Danger"),FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,10,0)});
@@ -622,7 +627,7 @@ sealed partial class Yak {
         };
         Action fill=delegate {
             filling=true;groups.Items.Clear();
-            var counts=new Dictionary<string,int>();foreach(var row in data.rows){int n;string key=groupOf(row);counts.TryGetValue(key,out n);counts[key]=n+1;}
+            var counts=new Dictionary<string,int>();foreach(var row in data.rows){int n;string stage=learningOf(row);if(stage!=""){counts.TryGetValue(stage,out n);counts[stage]=n+1;}if(row.kind=="verdict")continue;string key=groupOf(row);counts.TryGetValue(key,out n);counts[key]=n+1;}
             Action<string> section=delegate(string text){groups.Items.Add(new ListBoxItem {Content=new TextBlock {Text=text,FontSize=11,FontWeight=FontWeights.Bold,Foreground=Ink("Soft")},IsEnabled=false,Focusable=false,Margin=new Thickness(0,10,0,2)});};
             Action<string,string,int> entry=delegate(string key,string text,int count){
                 var line=new DockPanel();var number=new TextBlock {Text=count.ToString(),Foreground=Ink("Soft")};DockPanel.SetDock(number,Dock.Right);line.Children.Add(number);
@@ -630,7 +635,7 @@ sealed partial class Yak {
                 var item=new ListBoxItem {Content=line,Tag=key,Padding=new Thickness(9,7,9,7)};System.Windows.Automation.AutomationProperties.SetName(item,text+" "+count);
                 groups.Items.Add(item);if(key==group)groups.SelectedItem=item;
             };
-            entry("all",L("mem.all"),data.rows.Length);
+            entry("all",L("mem.all"),data.rows.Count(r=>r.kind!="verdict"));
             section(L("mem.people"));
             var people=new List<string>();foreach(var person in data.people)people.Add(person.key);
             foreach(var key in counts.Keys)if(key.StartsWith("person:") && !people.Contains(key.Substring(7)))people.Add(key.Substring(7));
@@ -639,6 +644,8 @@ sealed partial class Yak {
             var programs=new List<string>();foreach(var key in counts.Keys)if(key.StartsWith("program:"))programs.Add(key);programs.Sort(StringComparer.OrdinalIgnoreCase);
             if(programs.Count>0)section(L("mem.programs"));
             foreach(var key in programs)entry(key,key=="program:"?L("mem.general"):programName(key.Substring(8)),counts[key]);
+            section(L("mem.learning"));
+            foreach(var stage in new[]{"wrong","worked","handled","open","learned"}){int n;counts.TryGetValue("learn:"+stage,out n);entry("learn:"+stage,L("mem.learn."+stage),n);}
             if(groups.SelectedItem==null){group="all";groups.SelectedIndex=0;}
             filling=false;draw();
         };

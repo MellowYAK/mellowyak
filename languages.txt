@@ -305,6 +305,16 @@ memory.kind.matter|In progress|В процессе
 memory.kind.map|Program map|Карта программы
 memory.kind.lesson|Learned from a failure|Урок из неудачи
 memory.kind.site|Page of a website|Страница сайта
+mem.learning|LEARNING|ОБУЧЕНИЕ
+mem.learn.wrong|Did not work, open|Не получилось, открыто
+mem.learn.worked|Worked, not used yet|Получилось, не учтено
+mem.learn.handled|Handled|Обработано
+mem.learn.open|Corrections to prove|Исправления на проверке
+mem.learn.learned|Learned|Выучено
+memory.kind.verdict|Your verdict|Ваша оценка
+memory.status.wrong|Did not work|Не получилось
+memory.status.worked|Worked|Получилось
+memory.status.handled|Handled|Обработано
 memory.kind.taught|You taught Yak|Вы научили Яка
 diag.feedback|Export what worked and what did not|Экспорт: что получилось и что нет
 diag.feedback_notice|The file holds the chats that you marked with "It did not work", the tasks that you marked with "It worked", and what you taught Yak. It can contain private text. What was already handled stays out. Nothing is sent.|Файл содержит разговоры с отметкой «Не получилось», задания с отметкой «Получилось» и то, чему вы научили Яка. В нём может быть личный текст. Уже обработанное не входит. Ничего не отправляется.
@@ -320,6 +330,8 @@ memory.status.active|Active|Активно
 memory.status.done|Finished|Завершено
 memory.status.deprecated|Replaced|Заменено
 memory.status.failed|Failed|Не сработало
+memory.status.learned|Learned and proven|Выучено и проверено
+memory.status.open|Correction, not proven yet|Исправление, ещё не проверено
 memory.source.user|You said it|Сказали вы
 memory.source.observed|Yak saw it work|Проверено Yak
 memory.source.web|Found on the web and verified|Найдено в сети и проверено

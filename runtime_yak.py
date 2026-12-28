@@ -2098,9 +2098,9 @@ def keep_task_result(req,kind,reason,started):
     program=req.get("_method_program") or "";steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
     if not memory_enabled(req) or not program or not steps:return False
     with db() as c:
-        c.execute("INSERT OR REPLACE INTO task_results(turn,conversation,program,title,steps,result,reason,calls,duration_ms,method,counted,stamp) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT OR REPLACE INTO task_results(turn,conversation,program,title,steps,result,reason,calls,duration_ms,method,counted,stamp,rules) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (task_id,conversation_id(req),program,method_title(req) or "",json.dumps(steps),kind,str(reason or "")[:60],int((req.get("_planner") or {}).get("calls",0)),
-             int((time.monotonic()-started)*1000),req.get("_method_row"),int(bool(req.get("_method_counted"))),time.time()))
+             int((time.monotonic()-started)*1000),req.get("_method_row"),int(bool(req.get("_method_counted"))),time.time(),json.dumps(req.get("_rules_tried") or [])))
         c.execute("DELETE FROM task_results WHERE turn NOT IN (SELECT turn FROM task_results ORDER BY stamp DESC LIMIT 500)")
     return True
 
@@ -2173,10 +2173,19 @@ def export_feedback(path):
             except (OSError,ValueError):continue
             if record.get("handled"):handled.append(dict(turn=record["turn"],task=record.get("task"),**record["handled"]))
             else:new.append(record)
-    with db() as c:taught=[dict(holds_for=p or "everything",rule=b,said=t) for p,t,b in c.execute("SELECT program,title,body FROM memory WHERE kind='taught' AND status='active' ORDER BY id")]
+    with db() as c:taught=[dict(holds_for=p or "everything",rule=b,said=t) for p,t,b in c.execute("SELECT program,title,body FROM memory WHERE kind='taught' AND status IN ('active','learned') ORDER BY id")]
     if path:Path(path).write_text(json.dumps(dict(kind="feedback",new=new,taught=taught,already_handled=handled),ensure_ascii=False,indent=1),encoding="utf-8")
     diagnostic("feedback_exported",count=len(new),handled=len(handled))
     return tr("diag.feedback_done",sum(not r["worked"] for r in new),sum(r["worked"] for r in new),len(handled))
+
+def rate_rules(turn,worked):
+    """A task that was done by a correction and called right makes the correction learned. A wrong one leaves it open."""
+    with db() as c:
+        row=c.execute("SELECT rules FROM task_results WHERE turn=?",(turn,)).fetchone()
+        for ident in json.loads(row[0] or "[]") if row else []:
+            if worked:c.execute("UPDATE memory SET ok=ok+1,status='learned' WHERE id=? AND kind='taught'",(ident,))
+            else:c.execute("UPDATE memory SET fail=fail+1,status='active' WHERE id=? AND kind='taught'",(ident,))
+            diagnostic("rule_rated",worked=worked)
 
 def withdraw_rating(turn):
     """Take the count of an earlier verdict back."""
@@ -2220,7 +2229,7 @@ def count_verdict(turn,worked):
             c.execute("UPDATE memory SET status=? WHERE id=?",("active" if worked or ok>fail else "failed",ident))
             if not worked and fail>=ok and replaces:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(replaces,))
         c.execute("UPDATE task_results SET rating=?,method=?,counted=0 WHERE turn=?",(int(worked),ident,turn))
-    rate_site(turn,worked)
+    rate_site(turn,worked);rate_rules(turn,worked)
     diagnostic("task_rated",rated_turn=turn,worked=worked,own_result=result,program=program,steps=len(json.loads(steps)),calls=calls,task_ms=duration)
     return True
 
@@ -2500,6 +2509,8 @@ def db():
         columns={row[1] for row in c.execute("PRAGMA table_info(effects)")}
         if "scope" not in {row[1] for row in c.execute("PRAGMA table_info(turns)")}:
             c.execute("ALTER TABLE turns ADD COLUMN scope TEXT DEFAULT 'legacy'")
+        if "rules" not in {row[1] for row in c.execute("PRAGMA table_info(task_results)")}:
+            c.execute("ALTER TABLE task_results ADD COLUMN rules TEXT NOT NULL DEFAULT '[]'")
         if "person" not in {row[1] for row in c.execute("PRAGMA table_info(memory)")}:
             c.execute("ALTER TABLE memory ADD COLUMN person TEXT NOT NULL DEFAULT ''")
         if "summary" not in {row[1] for row in c.execute("PRAGMA table_info(conversation_index)")}:
@@ -3430,7 +3441,7 @@ def memory_rules(req):
             ' Requests are often dictated or typed with mistakes. Compare the words with the labels that are visible now and take the closest one by sound or spelling, in any language, before treating them as text to type or search for. When a button or message that you pressed is gone afterwards, the press worked: report it and do nothing more.'
             ' The confidence of a method comes from earlier results and from what the person said about them. high: follow its steps directly and check the result. medium: also check after each change. low: look first and prefer another way that is visible.'
             ' A method with learned_in_another_program worked there: try the same idea here when the task is alike, and check the result. ways_that_failed_here did not succeed in this program: choose another way first. If the person asks to try it anyway, say that it did not work before and try it. When neither memory nor the visible menus show how, use web_search; if what it found does not work, search once more for another way.'
-            ' taught_by_person holds what the person explained to you after a mistake or by themselves. Follow it like their own words, by meaning, also on a similar page or program that is not named.'
+            ' taught_by_person holds what the person explained to you after a mistake or by themselves. Follow it like their own words, by meaning, also on a similar page or program that is not named. not_proven_yet marks a correction after a mistake: do it that way now.'
             ' "learned":[{"rule":"one general sentence in the language of the person: when asked for what, do or take what","quote":"exact words copied from the current request","where":"everywhere, website or program","replaces":ID or null}] in the final result, whenever the current message explains how something is to be understood or done, or corrects what you did. Think like someone who is being taught: keep the idea and not the single case. website or program only when they say that it is so here; otherwise everywhere. When a correction also shows what they wanted, do that now.'
             ' Optional fields of the final result: "remember":[{"topic":"short","quote":"exact words copied from the current request","replaces":ID or null,"sensitive":false}] only for a lasting fact or preference about the speaker, their people or belongings;'
             ' never one-off details, secrets, codes, identity or payment numbers, or anything from screens or the web. For health, beliefs, sexuality or finances set sensitive true and ask whether to keep it, saying that others using this computer can ask about it, and do not say that it is already kept; after a yes send the same quote again.'
@@ -3486,8 +3497,8 @@ def teach(c,rule,said,where,place):
     now=time.time();rule=" ".join(str(rule or "").split())[:240]
     if len(rule.split())<3 or private_text(rule) or private_text(said):return False
     same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='taught' AND program=?",(place,)) if b.casefold()==rule.casefold()),None)
-    if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=? WHERE id=?",(now,same))
-    else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('taught',?,?,?,'user',1,?,?)",(place,str(said)[:80],rule,now,now))
+    if same:c.execute("UPDATE memory SET status='active',updated=? WHERE id=?",(now,same))
+    else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('taught',?,?,?,'user',0,?,?)",(place,str(said)[:80],rule,now,now))
     c.execute("DELETE FROM memory WHERE kind='taught' AND id NOT IN (SELECT id FROM memory WHERE kind='taught' ORDER BY updated DESC LIMIT 200)")
     diagnostic("rule_taught",where=where,repeated=bool(same));return True
 
@@ -3495,12 +3506,16 @@ def known_rules(req):
     """What the person taught: for everything, and for the program and the website in use."""
     if not memory_enabled(req):return []
     program,site=place_now(req)
-    with db() as c:rows=c.execute("SELECT id,program,body FROM memory WHERE kind='taught' AND status='active' AND program IN ('',?,?) ORDER BY updated DESC LIMIT 20",(program or "-",site or "-")).fetchall()
-    out=[];size=0
-    for ident,place,rule in rows:
+    with db() as c:rows=c.execute("SELECT id,program,body,title,status FROM memory WHERE kind='taught' AND status IN ('active','learned') AND program IN ('',?,?) ORDER BY status,updated DESC LIMIT 60",(program or "-",site or "-")).fetchall()
+    out=[];size=0;goal=recall_keys(req.get("goal",""))
+    for ident,place,rule,said,status in rows:
+        # A correction stands before Yak until a task done by it was called right. Then it is part of what Yak knows, and comes up only where it fits.
+        alike=len(goal&recall_keys(rule+" "+said))
+        if status=="learned" and alike<2:continue
         size+=len(rule)
         if size>1500:break
-        out.append(dict(id=ident,rule=rule,holds_for=place or "everything"))
+        out.append(dict(id=ident,rule=rule,holds_for=place or "everything",**({} if status=="learned" else {"not_proven_yet":True})))
+        if alike>=2:req.setdefault("_rules_tried",[]).append(ident)
     req["_rules_known"]={r["id"] for r in out}
     return sorted(out,key=lambda r:r["id"])
 
@@ -3698,6 +3713,18 @@ def person_key(c,name):
     c.execute("INSERT INTO people VALUES(?,0)",(name,))
     return name
 
+def verdict_rows():
+    """The verdicts of the person as entries of the memory screen: still open, or handled and how."""
+    files=sorted((f for worked in (False,True) for f in training_folder(worked).glob("*.json")),key=lambda p:p.stat().st_mtime,reverse=True)[:200];out=[]
+    for i,file in enumerate(files):
+        try:record=json.loads(file.read_text(encoding="utf-8"))
+        except (OSError,ValueError):continue
+        said=next((str((e.get("payload") or {}).get("text") or "") for e in record.get("events",[]) if e.get("turn")==record["turn"] and e.get("kind")=="user"),"")
+        done=record.get("handled") or {};notes=[str(n.get("note")) for n in record.get("feedback") or [] if n.get("note")]
+        view="\n".join([*notes,*([str(done.get("version",""))+": "+str(done.get("what",""))] if done else [])])
+        out.append(dict(id=-1-i,kind="verdict",person="",program="",title=said[:200] or record["turn"][:8],body="",view=view or said[:200],status="handled" if done else "worked" if record.get("worked") else "wrong",source="user",ok=0,fail=0,stamp=file.stat().st_mtime))
+    return out
+
 def memory_screen(req):
     """Everything in memory for the memory screen, with the person or program that each entry belongs to."""
     with db() as c:
@@ -3710,6 +3737,7 @@ def memory_screen(req):
             return name[:-4] if name.casefold().endswith(".exe") else name
         rows=[dict(id=i,kind=kind,person=person,program=shown(kind,program,body).casefold(),title=title,body=body,view=memory_view(kind,body),status=status,source=source,ok=ok,fail=fail,stamp=updated)
               for i,kind,person,program,title,body,status,source,ok,fail,updated in c.execute("SELECT id,kind,person,program,title,body,status,source,ok,fail,updated FROM memory ORDER BY kind IN ('person','matter') DESC,status IN ('active','done') DESC,updated DESC LIMIT 1500")]
+        rows+=verdict_rows()
         # Without a name the first person's own facts are still about a person, not about the computer.
         return json.dumps(dict(people=[dict(key=k,name=n) for k,n in people.items()],rows=rows),ensure_ascii=False)
 
@@ -4826,7 +4854,7 @@ def operation_authorization_hash(name,args,req=None):
             diagnostic_stage="fresh_runtime_id"
             if element_rid(el)!=rid:return rejected("runtime_id_mismatch")
             diagnostic_stage="fresh_name"
-            if el.CurrentName!=label:return rejected("runtime_id_mismatch")
+            if not same_name(el.CurrentName,label):return rejected("runtime_id_mismatch")
             diagnostic_stage="fresh_role"
             if item.element_info.control_type!=role:return rejected("runtime_id_mismatch")
             host.check_identity(binding,allow_hidden=hidden)
@@ -4840,7 +4868,7 @@ def operation_authorization_hash(name,args,req=None):
         if ref!=args["ref"]:return rejected("runtime_id_mismatch")
         diagnostic_stage="final_name"
         stage="control_name_mismatch"
-        if el.CurrentName!=label and not still_called(item,label,beside):return rejected("control_name_mismatch")
+        if not same_name(el.CurrentName,label) and not still_called(item,label,beside):return rejected("control_name_mismatch")
         diagnostic_stage="final_role"
         stage="control_role_mismatch"
         if item.element_info.control_type!=role:return rejected("control_role_mismatch")
@@ -4930,7 +4958,7 @@ def revalidate_control_review(snapshot,req,review,task,session,effects):
         item,current_scope,current_binding,row,_,_=record
         el=item.element_info.element
         if (current_scope!=scope or current_binding!=binding or element_rid(el)!=rid or
-            item.element_info.control_type!=role or el.CurrentName!=label or
+            item.element_info.control_type!=role or not same_name(el.CurrentName,label) or
             (el.CurrentAutomationId or "")[:160]!=automation_id):
             raise NativeActionRejected("identity_mismatch")
         host.check_identity(binding,allow_hidden=hidden)
@@ -6853,7 +6881,7 @@ def policy_write(category,mode):
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch. An open request is state-changing: discovery alone does not launch anything.","name*"),
  "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation; observing or activating a window does not satisfy an open request. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
- "app_open_url":("system","Open a website, or a page of Windows Settings. For Windows Settings give its address, such as ms-settings:display, ms-settings:sound, ms-settings:bluetooth, ms-settings:network, ms-settings:easeofaccess or ms-settings: alone for the start page, with name default. For a website give the full HTTP(S) URL. Give the address of an inner page only if the person said it or you read it on a page; never make one up. For a page inside a site, such as signing in, open the front page of the site, or use the page that is open already, and follow its own link. Set name to default unless the person named a browser: it uses the browser that is open now, in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
+ "app_open_url":("system","Open a website, or a page of Windows Settings. For Windows Settings give its address, such as ms-settings:display, ms-settings:sound, ms-settings:bluetooth, ms-settings:network, ms-settings:easeofaccess or ms-settings: alone for the start page, with name default. For a website give the full HTTP(S) URL. Give the address of an inner page only if the person said it or you read it on a page; never make one up. For a page inside a site, such as signing in, open the front page of the site, or use the page that is open already, and follow its own link. Set name to default unless the person named a browser: it uses the browser that is open now, in the tab that already shows this website or else in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
@@ -9940,7 +9968,7 @@ def press_buttons(req,binding,refs):
             host.check_identity(binding,allow_hidden=quiet)
             el=item.element_info.element
             if host.modal_blocker(req,binding,allow_hidden=quiet):reason="the program shows a question or message"
-            elif not el.CurrentIsEnabled or el.CurrentName!=row["label"]:reason="this button is not as it was"
+            elif not el.CurrentIsEnabled or not same_name(el.CurrentName,row["label"]):reason="this button is not as it was"
             elif not quiet and win32gui.GetForegroundWindow()!=binding[0]:reason="another window came to the front"
             if reason:break
             if point and not quiet:
@@ -10295,7 +10323,7 @@ def select_several(req,binding,refs,keep):
         record=(req.get("_uia_control_refs") or {}).get(ref)
         if not record or record[1]!=binding or record[3]["role"] not in ("ListItem","DataItem","TreeItem"):raise NativeActionRejected("identity_mismatch")
         if req.get("directVisualProfile") is True and not any(ref in f.get("control_refs",set()) and f.get("binding")==record[2] for f in frames.values()):raise NativeActionRejected("identity_mismatch")
-        if record[0].element_info.element.CurrentName!=record[3]["label"]:raise NativeActionRejected("identity_mismatch")
+        if not same_name(record[0].element_info.element.CurrentName,record[3]["label"]):raise NativeActionRejected("identity_mismatch")
         try:plan.append((str(record[3]["label"])[:80],record[0].iface_selection_item))
         except Exception as exc:raise NativeActionRejected("pattern_unavailable") from exc
     try:
@@ -14227,7 +14255,7 @@ def ui_action(key,a,req):
             el=item.element_info.element
             rid=element_rid(el)
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
-            if token!=a["ref"] or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
+            if token!=a["ref"] or not same_name(el.CurrentName,row["label"]):raise validation_error("identity_mismatch","Control changed")
             # A control further down in its window was listed by name but is not part of the short list of what is visible.
             valid,rows={a["ref"]:(item,scope_binding)},snapshot if any(r["ref"]==a["ref"] for r in snapshot) else [*snapshot,row]
             fast_ref=True
@@ -14429,7 +14457,7 @@ def ui_action(key,a,req):
             el=item.element_info.element
             rid=element_rid(el)
             token=hashlib.sha256(repr((scope_binding,rid,row["role"],row["label"])).encode()).hexdigest()[:24]
-            if token!=ref or el.CurrentName!=row["label"]:raise validation_error("identity_mismatch","Control changed")
+            if token!=ref or not same_name(el.CurrentName,row["label"]):raise validation_error("identity_mismatch","Control changed")
             valid[ref]=(item,scope_binding)
         except Exception as exc:
             parent=row.get("parent")
@@ -15313,6 +15341,10 @@ def url_title_evidence(url,title):
 
 def address_fields(binding):
     """What the address field of a browser window shows. Fields inside the page are left out."""
+    for _,value in address_elements(binding):yield value
+
+def address_elements(binding):
+    """The address field of a browser window together with what it shows."""
     from pywinauto.uia_defines import IUIA
     api=IUIA().iuia;walker=api.ControlViewWalker;pending=[(api.ElementFromHandle(binding[0]),0)]
     for _ in range(400):
@@ -15321,7 +15353,7 @@ def address_fields(binding):
         if kind==50030:continue
         if kind==50004 and not element.CurrentIsPassword:
             value=str(element.GetCurrentPropertyValue(30045) or "").strip()
-            if "." in value.split("?")[0] and " " not in value:yield value
+            if "." in value.split("?")[0] and " " not in value:yield element,value
         if depth<12:
             child=walker.GetFirstChildElement(element)
             while child and len(pending)<400:pending.append((child,depth+1));child=walker.GetNextSiblingElement(child)
@@ -15461,6 +15493,47 @@ def page_not_loaded(binding):
         return bool(page) and str(page.GetCurrentPropertyValue(30045) or "").casefold().startswith(("chrome-error:","about:neterror","about:certerror"))
     except Exception as exc:diagnostic("page_state_unread",type=type(exc).__name__);return False
 
+def tab_of_site(windows,url):
+    """The front window whose open tab already shows this website, and what its address field says."""
+    from urllib.parse import urlsplit
+    name=lambda u:(urlsplit(u if "://" in u else "https://"+u).hostname or "").casefold().removeprefix("www.")
+    for binding in windows[:4]:
+        try:
+            element,shown=next(address_elements(binding),(None,""))
+            if element and name(shown)==name(url) and not page_not_loaded(binding):return binding,element,shown
+        except InterruptedError:raise
+        except Exception as exc:diagnostic("address_evidence",failed=True,type=type(exc).__name__)
+    return None
+
+@serialized_input
+def go_in_tab(found,url,req):
+    """Show another page of the same website in the tab that is open on it. False when nothing was sent, so that the usual way is still free."""
+    import __main__ as host,win32gui,ctypes,comtypes
+    from pywinauto.uia_defines import IUIA
+    from comtypes.gen.UIAutomationClient import IUIAutomationValuePattern
+    binding,element,shown=found;hwnd=binding[0]
+    whole=lambda u:u.casefold().split("://",1)[-1].removeprefix("www.").rstrip("/")
+    if whole(shown)==whole(url):return True
+    if quiet_mode(req):return False
+    try:
+        present_user_window(hwnd,binding);element.SetFocus()
+        element.GetCurrentPattern(10002).QueryInterface(IUIAutomationValuePattern).SetValue(url)
+        time.sleep(.08);api=IUIA().iuia
+        ready=win32gui.GetForegroundWindow()==hwnd and api.CompareElements(api.GetFocusedElement(),element) and str(element.GetCurrentPropertyValue(30045) or "")==url
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("tab_not_used",type=type(exc).__name__);return False
+    if not ready or any(ctypes.windll.user32.GetAsyncKeyState(i)&0x8000 for i in range(1,255)):diagnostic("tab_not_used",ready=bool(ready));return False
+    host.check_identity(binding);_,key,send=native_input_executor();send([key(13),key(13,True)])
+    until=time.monotonic()+8
+    while time.monotonic()<until:
+        check_cancellation();time.sleep(.2)
+        try:
+            api=IUIA().iuia;page=api.ElementFromHandle(hwnd).FindFirst(4,api.CreatePropertyCondition(30003,50030))
+            now=str(page.GetCurrentPropertyValue(30045) or "") if page else ""
+            if now and (whole(now)==whole(url) or whole(now)!=whole(shown) and page_address_evidence(binding,url)):break
+        except comtypes.COMError:pass
+    return True
+
 def open_app_url(a,req):
     import __main__ as host,subprocess,psutil,win32gui,win32process,win32con
     if settings_page(a["url"]):return open_settings_page(a["url"],req)
@@ -15495,13 +15568,19 @@ def open_app_url(a,req):
     if a.get("new_window") and before and not option:
         req["_new_window_refused"]=True
         raise NativeActionRejected("new_window_unavailable_existing_instance")
-    child=native_invocation("window",subprocess.Popen,[str(executable),*([option] if option else []),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    stayed=None
+    if not a.get("new_window") and not a.get("additional_window"):
+        # The person is already on this website. One more tab of it would only be litter.
+        stayed=tab_of_site([b for b,_ in before.values()],a["url"])
+        if stayed and not go_in_tab(stayed,a["url"],req):stayed=None
+    child=None if stayed else native_invocation("window",subprocess.Popen,[str(executable),*([option] if option else []),a["url"]],cwd=str(executable.parent),env=shell_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     launch=dict(application=info,binding=None,requested_new=bool(a.get("new_window")),
                 created=False,prelaunch=[window_entity_identity(b) for b,_ in before.values()],
                 url=a["url"],launch_effect="unknown")
     launches.append(launch)
     matches=[];selected=None
-    for attempt in range(40):
+    if stayed:selected=(stayed[0][0],win32process.GetWindowThreadProcessId(stayed[0][0])[1],stayed[0],"")
+    for attempt in range(0 if stayed else 40):
         host.session_gate()
         matches=[]
         def collect(h,_):
@@ -15536,7 +15615,7 @@ def open_app_url(a,req):
             if len(front)==1 or len(shown)==1:selected=(front or shown)[0]
         if selected:break
         time.sleep(.2)
-    result=dict(dispatched=True,pid=child.pid,application=a["name"],window_identified=bool(selected),
+    result=dict(dispatched=True,pid=child.pid if child else selected[1],application=a["name"],window_identified=bool(selected),
                 requested_new=launch["requested_new"],new_window_observed=False,launch_effect="unknown",requires_inspection=True)
     if selected:
         hwnd,pid,binding,title=selected
@@ -15556,6 +15635,7 @@ def open_app_url(a,req):
         result.update(hwnd=hwnd,address_shows_site=launch["address_match"],observation_target=bind_observation_window(binding,req),
                       window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,
                       new_window_observed=created,launch_effect=effect,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
+        if stayed:result["same_tab"]=True
         remember_desktop(req,executable)
     return result
 
@@ -15895,7 +15975,7 @@ def application_graceful_exit(a,req,selector,authorization):
             window_gate()
             host.check_identity(scope)
             el=item.element_info.element
-            if element_rid(el)!=rid or el.CurrentName!=label or el.CurrentIsOffscreen:
+            if element_rid(el)!=rid or not same_name(el.CurrentName,label) or el.CurrentIsOffscreen:
                 return "unknown",[]
             state=item.iface_expand_collapse.CurrentExpandCollapseState
             inventory=menu_inventory()
@@ -15955,7 +16035,7 @@ def application_graceful_exit(a,req,selector,authorization):
             rid=element_rid(el)
             ref=hashlib.sha256(repr((scope,rid,"MenuItem",row["label"])).encode()).hexdigest()[:24]
             if (ref!=row["ref"] or item.element_info.control_type!="MenuItem"
-                or el.CurrentName!=row["label"] or el.CurrentIsPassword
+                or not same_name(el.CurrentName,row["label"]) or el.CurrentIsPassword
                 or not el.CurrentIsEnabled or el.CurrentIsOffscreen):
                 return outcome("control_stale")
             try:
@@ -15975,7 +16055,7 @@ def application_graceful_exit(a,req,selector,authorization):
             audit("graceful_exit_step_started",step=step,operation=op)
             window_gate()
             host.check_identity(scope)
-            if (element_rid(el)!=rid or el.CurrentName!=row["label"]
+            if (element_rid(el)!=rid or not same_name(el.CurrentName,row["label"])
                 or not el.CurrentIsEnabled or el.CurrentIsOffscreen
                 or (scope!=binding and binding not in host.window_owner_chain(scope))):
                 return outcome("control_stale")
@@ -16001,7 +16081,7 @@ def application_graceful_exit(a,req,selector,authorization):
                     require_physical_mode(req)
                     window_gate()
                     host.check_identity(scope)
-                    if (element_rid(el)!=rid or el.CurrentName!=row["label"]
+                    if (element_rid(el)!=rid or not same_name(el.CurrentName,row["label"])
                         or el.CurrentIsOffscreen or not el.CurrentIsEnabled
                         or item.iface_expand_collapse.CurrentExpandCollapseState!=0):
                         return outcome("expansion_unconfirmed")
@@ -16012,7 +16092,7 @@ def application_graceful_exit(a,req,selector,authorization):
                         if digest!=checked_operation_authorization_hash("yak.application_graceful_exit",a,req):
                             raise NativeActionRejected("authorization_changed")
                         host.check_identity(scope)
-                        if (element_rid(el)!=rid or el.CurrentName!=row["label"]
+                        if (element_rid(el)!=rid or not same_name(el.CurrentName,row["label"])
                             or el.CurrentIsOffscreen or not el.CurrentIsEnabled
                             or item.iface_expand_collapse.CurrentExpandCollapseState!=0
                             or (scope!=binding and binding not in host.window_owner_chain(scope))):
@@ -20481,6 +20561,10 @@ def clicked_spot(req,result,binding):
     except Exception as exc:
         check_cancellation();diagnostic("click_trace_failed",type=type(exc).__name__);return {}
 
+def same_name(now,kept):
+    """Whether a control still has the name it was listed with. A long name is listed by its beginning only; which control it is, is known from its identity."""
+    now=str(now or "");kept=str(kept or "")
+    return now==kept or len(kept)>=100 and now.startswith(kept)
 def still_called(item,label,beside):
     """The same thing of the window, whose name now also holds the names of what opened inside it, or no longer does."""
     name=str(item.element_info.element.CurrentName or "")
@@ -20860,7 +20944,7 @@ def drag_between(args,req):
     if args["item"]==args["onto"] or not all(r and r[2]==observed.get("binding") for r in records):raise NativeActionRejected("identity_mismatch")
     try:
         for record in records:
-            if record[0].element_info.element.CurrentName!=record[3]["label"]:raise NativeActionRejected("identity_mismatch")
+            if not same_name(record[0].element_info.element.CurrentName,record[3]["label"]):raise NativeActionRejected("identity_mismatch")
             bring_into_view(record,record[2])
         places=[grip_point(record[0]) for record in records]
     except NativeActionRejected:raise
