@@ -326,6 +326,49 @@ sealed partial class Yak {
             }
         }
     }
+    // An answer may carry pictures of what it says, as a chart or as cards, in blocks that the expert or the model writes:
+    // ```chart Title``` with lines "label | number", drawn as bars; ```cards``` with lines "title | price | details", drawn as cards.
+    // The words stay in the answer; the blocks become pictures under it.
+    Tuple<string,List<UIElement>> Visuals(string text){
+        // Lines "CHART: title", "BAR: label | number" and "CARD: title | price | details" become a chart and cards under the words.
+        var made=new List<UIElement>();if(String.IsNullOrEmpty(text))return Tuple.Create(text??"",made);
+        var pink=Color.FromRgb(0xFF,0x00,0x80);var words=new List<string>();var bars=new List<string[]>();var cards=new List<string[]>();string chartTitle="";
+        foreach(var raw in text.Replace("\r","").Split('\n')){
+            var r=raw.Trim();var m=System.Text.RegularExpressions.Regex.Match(r,@"^(CHART|BAR|CARD)\s*:\s*(.*)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if(!m.Success){words.Add(raw);continue;}
+            var kind=m.Groups[1].Value.ToUpperInvariant();var parts=m.Groups[2].Value.Split('|').Select(p=>p.Trim()).ToArray();
+            if(kind=="CHART")chartTitle=m.Groups[2].Value.Trim();else if(kind=="BAR")bars.Add(parts);else cards.Add(parts);
+        }
+        if(cards.Count>0){
+            var wrap=new WrapPanel {Margin=new Thickness(0,10,0,4)};
+            foreach(var r in cards.Take(12)){
+                var c=new StackPanel();
+                var t=new TextBlock {Text=r[0],FontWeight=FontWeights.Bold,FontSize=14,TextWrapping=TextWrapping.Wrap};AutoDirection(t);c.Children.Add(t);
+                if(r.Length>1){var p=new TextBlock {Text=r[1],FontWeight=FontWeights.Bold,FontSize=16,Foreground=new SolidColorBrush(pink),Margin=new Thickness(0,4,0,0)};AutoDirection(p);c.Children.Add(p);}
+                if(r.Length>2){var d=new TextBlock {Text=String.Join(" \u00b7 ",r.Skip(2)),FontSize=12,Opacity=.75,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)};AutoDirection(d);c.Children.Add(d);}
+                wrap.Children.Add(new Border {Child=c,Width=150,Margin=new Thickness(0,0,8,8),Padding=new Thickness(12,10,12,10),CornerRadius=new CornerRadius(14),Background=new SolidColorBrush(Color.FromArgb(0x18,0xFF,0x00,0x80)),BorderBrush=new SolidColorBrush(Color.FromArgb(0x55,0xFF,0x00,0x80)),BorderThickness=new Thickness(1)});
+            }
+            made.Add(wrap);
+        }
+        if(bars.Count>0){
+            var box=new StackPanel {Margin=new Thickness(0,10,0,4)};
+            if(chartTitle.Length>0){var head=new TextBlock {Text=chartTitle,FontWeight=FontWeights.Bold,FontSize=15,Margin=new Thickness(0,0,0,6),TextWrapping=TextWrapping.Wrap};AutoDirection(head);box.Children.Add(head);}
+            double top=1;var values=new List<double>();
+            foreach(var r in bars){double v=0;if(r.Length>1)Double.TryParse(System.Text.RegularExpressions.Regex.Replace(r[1],@"[^\d.]",""),NumberStyles.Any,CultureInfo.InvariantCulture,out v);values.Add(v);top=Math.Max(top,v);}
+            for(int i=0;i<bars.Count&&i<12;i++){
+                var g=new Grid {Margin=new Thickness(0,2,0,2)};
+                g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(110)});g.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
+                var name=new TextBlock {Text=bars[i][0],FontSize=13,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)};AutoDirection(name);g.Children.Add(name);
+                var track=new Grid();Grid.SetColumn(track,1);g.Children.Add(track);
+                track.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(Math.Max(0.02,values[i]/top),GridUnitType.Star)});track.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(Math.Max(0.0001,1-values[i]/top),GridUnitType.Star)});
+                track.Children.Add(new Border {Background=new SolidColorBrush(pink),CornerRadius=new CornerRadius(6),Height=20});
+                var num=new TextBlock {Text=bars[i].Length>1?bars[i][1]:"",FontSize=12,FontWeight=FontWeights.Bold,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};Grid.SetColumn(num,1);track.Children.Add(num);
+                box.Children.Add(g);
+            }
+            made.Add(box);
+        }
+        return Tuple.Create(String.Join("\n",words).Trim(),made);
+    }
     static void Spans(TextBlock line,string t,bool head){
         var parts=t.Split(new[]{"**"},StringSplitOptions.None);
         for(int i=0;i<parts.Length;i++){
@@ -342,7 +385,12 @@ sealed partial class Yak {
         var stack=HolderOf(line);liveClock.Stop();
         if(live!=null && stack!=null)stack.Children.Remove(live);live=null;
         if(steps.Count>0){var end=steps[steps.Count-1];if(end.seconds<0)end.seconds=(DateTime.UtcNow-end.at).TotalSeconds;if(end.state==0 && mood==Mood.Sigh)end.state=2;}
-        line.Visibility=Visibility.Visible;Rich(line,DisplayMessage(text));
+        line.Visibility=Visibility.Visible;var shown=Visuals(DisplayMessage(text));Rich(line,shown.Item1);
+        if(shown.Item2.Count>0)Dispatcher.BeginInvoke(new Action(delegate {
+            // Charts and cards stand under the words, wherever the answer was put.
+            var holder=LogicalTreeHelper.GetParent(line) as Panel;if(holder==null)return;
+            int at=holder.Children.IndexOf(line)+1;foreach(var v in shown.Item2)holder.Children.Insert(at++,v);
+        }));
         if(stack!=null && (mood==Mood.Halt || mood==Mood.Sigh)){
             bool bad=mood==Mood.Sigh;stack.Children.Remove(line);string title=T(bad?"end.failed":text==L("ask.declined")?"end.declined":"end.stopped");
             // The heading says it already, so the same word does not stand under it again.

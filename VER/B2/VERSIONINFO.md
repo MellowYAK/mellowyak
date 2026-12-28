@@ -5500,3 +5500,12 @@ Date: 2026-12-28. Source before: alpha.715 (e77424f). Files: worker.py
 - alpha.716: those requests are noted from their start and judged at their end like any task, so the Worked / Did not work buttons come after them; when the model goes on, its own task note is kept instead.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.717 Visual answers: cards and bar charts
+
+Date: 2026-12-28. Source before: alpha.716 (f2e9d79). Files: runtime_yak.py Look.cs
+
+- Owner: the laid-out answers are not enough; he means visual answers as other assistants now give (charts, cards), not only text.
+- alpha.717: an answer may carry lines CARD: title | price | details (drawn as pink cards in a row) and CHART: title with BAR: label | number lines (drawn as a bar chart), under the words. The page reading asks the expert for them (the main items as cards, a chart where numbers compare) and keeps the lines of its answer.
+
+STATUS: built. The result in the real Yak follows.

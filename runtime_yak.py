@@ -7319,6 +7319,15 @@ def check_fields(text):
     return found
 
 _said_lately=dict(text=None,since=0.0)
+def said_answer_lines(text,question):
+    """As said_answer, with the lines of the answer kept, for an answer that is laid out."""
+    raw=str(text or "");cut=said_answer(raw,question);flat=" ".join(raw.split())
+    skip=sum(1 for c in flat[:max(0,len(flat)-len(cut))] if not c.isspace());i=0
+    while i<len(raw) and skip>0:
+        if not raw[i].isspace():skip-=1
+        i+=1
+    return "\n".join(" ".join(l.split()) for l in raw[i:].splitlines()).strip(" .\u2026\n")
+
 def said_answer(text,question):
     """Only the answer itself: the page shows our own question first, maybe cut short, and Google's ready mark can stand there from the answer before."""
     t=" ".join(str(text or "").split());q=" ".join(str(question or "").split())
@@ -9340,6 +9349,8 @@ def page_read(req,emit,read):
                   "Answer the person directly and practically, in the language of the request, as a knowledgeable friend: what is there, the main options with their prices where the page shows them, "
                   "and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short. Do not describe the website itself. "
                   "Lay it out to be read at a glance: a short heading line starting with #, then points starting with - , prices and names in **bold**, and where a share helps, such as how many of the results fit, a bar written as [60%]. No tables. "
+                  "Add pictures of it, each on its own line: the main items as cards, one line each as CARD: title | price | details; "
+                  "and where numbers compare, such as prices or counts, a chart: one line CHART: short title, then one line per bar as BAR: label | number. "
                   "Only if something covers the page so that it cannot be read, such as an advertisement or a popup, answer only: COVERED \"the text of its close button\". "
                   "Only if the request asks to do something on the page rather than to tell about it, answer only: ACT.")
         req["_looked_parts"]=None
@@ -9347,7 +9358,7 @@ def page_read(req,emit,read):
         except InterruptedError:raise
         except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
         finally:place.unlink(missing_ok=True)
-        text=said_answer(out.get("text") or "",question).replace("AI Mode response is ready"," ")
+        text=said_answer_lines(out.get("text") or "",question).replace("AI Mode response is ready"," ")
         text=re.sub(r"\s*All items removed from input context\.?","",text).strip()
         diagnostic("page_read",screens=len(shots),attempt=attempt,chars=len(text))
         if not text or re.fullmatch(r"\W*ACT\W*",text):return False
@@ -9370,12 +9381,13 @@ def page_read(req,emit,read):
             tall.save(place,"JPEG",quality=85)
             again=(f"Here are the items you named, opened one after another, the screen after each. Now answer the person: {goal}. "
                    "Directly and practically, in the language of the request, as a knowledgeable friend: the main options with their prices and details, and your honest opinion on what is worth it and why, or that nothing stands out. Keep it short. "
-                   "Lay it out to be read at a glance: a heading line starting with #, points starting with - , prices and names in **bold**, a bar written as [60%] where a share helps. No tables.")
+                   "Lay it out to be read at a glance: a heading line starting with #, points starting with - , prices and names in **bold**, a bar written as [60%] where a share helps. No tables. "
+                   "Add the main items as cards, each line CARD: title | price | details; and where numbers compare a chart: CHART: title, then lines BAR: label | number.")
             try:out=google_ask(req,again,30,"pagesteps",picture=place) or {}
             except InterruptedError:raise
             except Exception as exc:check_cancellation();diagnostic("page_read_failed",type=type(exc).__name__);return False
             finally:place.unlink(missing_ok=True)
-            text=re.sub(r"\s*All items removed from input context\.?","",said_answer(out.get("text") or "",again).replace("AI Mode response is ready"," ")).strip()
+            text=re.sub(r"\s*All items removed from input context\.?","",said_answer_lines(out.get("text") or "",again).replace("AI Mode response is ready"," ")).strip()
             diagnostic("page_read_opened",items=len(seen),chars=len(text))
             if not text:return False
         covered=re.match(r'\W*COVERED\W*["\u201c\u201d]([^"\u201c\u201d]{1,40})',text)
