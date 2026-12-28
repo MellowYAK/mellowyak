@@ -7318,7 +7318,37 @@ def check_fields(text):
         elif isinstance(row,dict) and row.get("fixed") is True and {"name","address","steps"}<=set(row):found=dict(plan=row)
     return found
 
-EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,lambda text:dict(text=text) if '"steps"' in text and __import__("re").search(r'"n"\s*:\s*[1-9]|\{\s*"steps"\s*:\s*\[\s*\]\s*\}',text) else {})) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
+_said_lately=dict(text=None,since=0.0)
+def said_steps(text):
+    """A free answer, as a person would get it: taken once it has stood still for a moment and tells something to do, in quotation marks, or that the request is done."""
+    import re
+    t=" ".join(str(text or "").split())
+    if '"steps"' in t and re.search(r'"n"\s*:\s*[1-9]|\{\s*"steps"\s*:\s*\[\s*\]\s*\}',t):return dict(text=text)
+    if len(t)<12 or not (re.search(r'["\u201c\u201d\u00ab\u00bb]',t) or said_done(t)):return {}
+    if t!=_said_lately["text"]:_said_lately.update(text=t,since=time.monotonic());return {}
+    return dict(text=text) if time.monotonic()-_said_lately["since"]>=1.6 else {}
+
+def said_done(t):
+    """Whether a free answer says the request is done."""
+    import re
+    return bool(re.search(r"\u05d4\u05e6\u05dc\u05d7\u05e0\u05d5|\u05e1\u05d9\u05d9\u05de\u05ea|\u05d6\u05d4\u05d5[,! ]|\bdone\b|\bsucceeded\b|\byou did it\b|\u0433\u043e\u0442\u043e\u0432\u043e|\u0443\u0441\u043f\u0435\u0448\u043d\u043e",t,re.I))
+
+def said_to_steps(text):
+    """Steps out of a free answer: each word that says press, choose or type takes the first quoted text after it, the text written on the element. What stands in brackets only explains where; the same step twice, as in a closing summary, is taken once."""
+    import re
+    t=re.sub(r"\([^()]*\)","",re.sub("[\u201c\u201d\u00ab\u00bb\u201e]",'"'," ".join(str(text or "").split())))
+    verbs=dict(press=r"\u05dc\u05d7\u05e5|\u05dc\u05d7\u05e6\u05d9|\u05ea\u05dc\u05d7\u05e5|\u05d4\u05e7\u05e9|\bclick|\bpress|\btap|\u043d\u0430\u0436\u043c",choose=r"\u05d1\u05d7\u05e8|\u05ea\u05d1\u05d7\u05e8|\u05e1\u05de\u05df|\bselect|\bchoose|\bpick|\u0432\u044b\u0431\u0435\u0440",type=r"(?<![\u05d0-\u05ea])\u05db\u05ea\u05d5\u05d1(?=\s+(?:\u05d0\u05ea|\u05e9\u05dd|\u05d1))|\u05ea\u05db\u05ea\u05d5\u05d1|\u05d4\u05e7\u05dc\u05d3|\u05ea\u05e7\u05dc\u05d9\u05d3|\u05d4\u05d6\u05df|\btype\b|\benter\b|\u0432\u0432\u0435\u0434")
+    pattern="|".join(f"(?P<{k}>{v})" for k,v in verbs.items())+r'|"(?P<q>[^"]{1,60})"'
+    steps=[];pending=None;seen=set()
+    for m in re.finditer(pattern,t,re.I):
+        if m.group("q") is None:pending=m.lastgroup;continue
+        if not pending:continue
+        q=m.group("q").strip();pending,do=None,pending
+        if not q or (do,q) in seen:continue
+        seen.add((do,q));steps.append(dict(do="press",n=0,name=q) if do in ("press","choose") else dict(do="type",n=0,text=q))
+    return steps
+
+EXPERTS["pagesteps"]=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,said_steps)) # No steps at all is an answer too: the request is done. Our own questions never hold such a form (the answer page shows the question too).
 EXPERT_FORMS=dict(plan=("google",google_fields),pick=("pick",pick_fields),answer=("answer",answer_fields),check=("check",check_fields))
 EXPERTS.update(answer=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,answer_fields)),check=(*EXPERTS["google"][:2],lambda uia,page,question:google_read(uia,page,check_fields)))
 
@@ -8597,7 +8627,11 @@ def page_question(req,head,page):
     """The question to the expert about the page: the request, the whole numbered page, and how to answer."""
     parts=[f"{i} {k}: {n}" for i,(k,n,_) in enumerate(page,1)]
     req["_looked_parts"]=[head,*parts] # Each part is checked on its own before the question goes out.
-    asked=head+". The whole page, numbered, each as kind: name: "+"; ".join(parts)
+    asked=("I was asked to help with this, and I find it hard to see. Every element on the screen has its label written on it. Help me step by step: tell me what to do now, "
+           "and write the text of each element to press, choose or type in quotation marks, exactly as it is written on it. After I do it I send you a new picture and ask what now; when it is done, tell me it is done. "
+           "Set only what the person asked; first remove choices from before that were not asked for now; press the search or apply button once, at the end. ")+head
+    asked+=". The whole page, also what is below the screen, each as kind: name: "+"; ".join(parts)
+    return asked
     asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
             'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
             'Set only what the person asked: "from 2020" is the from alone, and the to stays as it is; only "between 2010 and 2018" sets both. '
@@ -8695,6 +8729,13 @@ def page_steps_ask(req,asked,page):
                 if one.get("name") or one.get("text"):steps.append(one)
     diagnostic("page_steps",steps=len(steps),map=len(page))
     war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (str(s["n"]),s["do"],s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps] if steps else [dict(n=0,said=text[:160],does="",box=None,state="fail")])
+    if not steps and text:
+        steps=said_to_steps(text)
+        for s in steps:
+            hit=next((i for i,(k,n,b) in enumerate(page,1) if " ".join(n.split()).casefold()==(s.get("name") or "").casefold()),0)
+            if hit:s.update(n=hit,kind=page[hit-1][0],box=page[hit-1][2])
+        diagnostic("page_steps_said",steps=len(steps),done=said_done(" ".join(text.split())))
+        if steps:war_room(req,steps=[dict(n=s["n"],name=s.get("name",""),said=" ".join(x for x in (s["do"],s.get("name") or s.get("text","")) if x),does=" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x),box=s.get("box"),state="wait") for s in steps])
     if not steps:return {}
     return dict(source=EXPERT_NAMES.get(order[0],"Expert")+" answer",fields=dict(steps=[" ".join(x for x in (s["do"],s.get("kind",""),s.get("name",""),s.get("text","")) if x) for s in steps],page_steps=steps))
 
@@ -8749,12 +8790,12 @@ def page_steps_run(req,emit,read,beside):
     whole=len(done)>=len(plans)
     # Yak stays with the expert: after every round it sees the page as it is now and what was done, and says what is still to do, or nothing when the request is done. At most six rounds, in the same conversation with the expert.
     rounds=req.get("_page_steps_rounds",0)
-    if rounds>=6:return whole
+    if rounds>=15:return whole
     req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
     if not page:return whole
     did="; ".join(p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+". "
-    head+=("Every step worked. What now? Look at the page now: if it already shows what the person asked, answer with an empty list of steps; otherwise give the next steps" if whole else "This step did not work: "+plans[len(done)][0]+". What now? The page as it is now follows")
+    head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
     fields=page_steps_ask(req,page_question(req,head,page),page) or {}
     if not (fields.get("fields") or {}).get("page_steps"):

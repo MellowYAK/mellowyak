@@ -6219,3 +6219,12 @@ Date: 2026-12-28. Source before: alpha.679 (902ade1). Files: Extras.cs, Interact
 - 679 was built without this change (the edit script stopped on mixed line endings in Extras.cs); 680 holds it, with Extras.cs back to CRLF throughout.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.681 Expert talk in free text, step by step
+
+Date: 2026-12-28. Source before: alpha.680 (a62d66e). Files: runtime_yak.py
+
+- Owner's own talk with Google (photos, 2026-12-28): a plain request, a picture with Yak's labels, "what now?" after every action; Google answered in free text, naming each element by its written text in quotation marks, and said "we succeeded" at the end.
+- alpha.681: the expert talk works the same way. The question asks for step-by-step help with quoted element texts and a "done" at the end; the answer is taken once it stands still and holds a quoted text or a done word (JSON answers are still read). Each press/choose/type word takes the first quoted text after it (brackets only explain where; a repeated summary step is taken once) and Yak presses it by name; after each round he sends the page and "I did it. What now?". Up to 15 rounds.
+
+STATUS: built. The result in the real Yak follows.
