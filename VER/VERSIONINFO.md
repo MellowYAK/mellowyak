@@ -5966,3 +5966,13 @@ Date: 2026-12-28. Source before: alpha.654 (965a5dc). Files: runtime_yak.py.
 - open_in_tabs keeps a ledger per request: a link that was opened in a tab earlier in the same request is never opened again; the result says which were open already and how many this request has opened.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.656 Whole-page lists of links for opening all results
+
+Date: 2026-12-28. Source before: alpha.655 (8b0847a). Files: runtime_yak.py.
+
+- 655 physical test (172 s, 38 model calls): the answer listed 19 matching listings, but only 5 were opened in tabs, and the answer said 9 tabs. The model spent about 120 s scrolling and reading to find the other result links, because a search for a kind of control (query Hyperlink) still stopped at the visible part when 20 matched there.
+- control_list with a query that is a kind of control (Hyperlink, Button, ListItem, CheckBox and the like) now lists them on the whole page, also further down, in up to 60 per page. A name query stays at 20; a larger limit is cut instead of refused.
+- The new_tabs contract tells the model to list the links once with query Hyperlink and limit 60, and to open all matching results with new_tabs in calls of up to 12, without scrolling or reading the page text.
+
+STATUS: built. The result in the real Yak follows.
