@@ -214,7 +214,7 @@ sealed partial class Yak {
     readonly CheckBox shareResults=Option("bridge.share"),askResultSharing=Option("bridge.ask_results");
     readonly CheckBox visualAssist=Option("visual.assist");
     readonly CheckBox readyModel=Option("load.ready");
-    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch"),showPlan=Option("war.switch"),planPause=Option("war.pause_switch"),expertShow=Option("war.expert_show_switch"),seenShots=Option("seen.shots_switch");
+    readonly CheckBox askGoogle=Option("google.switch"),googleFirst=Option("google.first"),googleSees=Option("google.sees"),closePopups=Option("popups.switch"),showSeen=Option("seen.switch"),showPlan=Option("war.switch"),planPause=Option("war.pause_switch"),expertShow=Option("war.expert_show_switch"),expertKeep=Option("war.expert_keep_switch"),seenShots=Option("seen.shots_switch");
     readonly CheckBox visualContext=Option("visual.context"),visualExternal=Option("visual.external");
     readonly CheckBox desktopInput=Option("mode.control");
     readonly CheckBox developerMode=new Tick {Content=L("developer.mode"),Margin=new Thickness(5),IsChecked=false};
@@ -422,6 +422,9 @@ sealed partial class Yak {
         var expertOn=System.IO.Path.Combine(home,"expert-show.flag");
         expertShow.IsChecked=System.IO.File.Exists(expertOn);expertShow.ToolTip=L("war.expert_show_help");
         expertShow.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(expertShow.IsChecked==true)System.IO.File.WriteAllText(expertOn,"1");else System.IO.File.Delete(expertOn);}catch(Exception){expertShow.IsChecked=System.IO.File.Exists(expertOn);status.Text=L("ui.cannot_save_preferences");}};
+        var keepOn=System.IO.Path.Combine(home,"expert-keep.flag");
+        expertKeep.IsChecked=System.IO.File.Exists(keepOn);expertKeep.ToolTip=L("war.expert_keep_help");
+        expertKeep.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(expertKeep.IsChecked==true)System.IO.File.WriteAllText(keepOn,"1");else System.IO.File.Delete(keepOn);}catch(Exception){expertKeep.IsChecked=System.IO.File.Exists(keepOn);}};
         var planOff=System.IO.Path.Combine(home,"show-plan-off.flag");
         showPlan.IsChecked=!System.IO.File.Exists(planOff);showPlan.ToolTip=L("war.help");
         showPlan.Click+=delegate {try{System.IO.Directory.CreateDirectory(home);if(showPlan.IsChecked==true)System.IO.File.Delete(planOff);else{System.IO.File.WriteAllText(planOff,"1");if(planCanvas!=null)planCanvas.Children.Clear();}}catch(Exception){showPlan.IsChecked=!System.IO.File.Exists(planOff);status.Text=L("ui.cannot_save_preferences");}};

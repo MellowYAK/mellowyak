@@ -7536,9 +7536,18 @@ def talk_windows(pid):
         return True
     win32gui.EnumWindows(one,None);return found
 
+def expert_kept():
+    """Developer switch: the expert window stays open after every request, also after no answer or a stop, so that its conversation can be read; it ends when Yak ends."""
+    return (Path(os.environ.get("LOCALAPPDATA",""))/"HeyYak"/"expert-keep.flag").exists()
+
 def talk_end(site):
     """Closes the window of this expert, when there is one of ours."""
     import psutil
+    talk=_talks.get(site);own=talk and talk["own"]
+    if own and expert_kept():
+        try:alive=own.is_running() or psutil.pid_exists(own.pid)
+        except Exception:alive=False
+        if alive:talk["good"]=True;talk_note(site,own,"kept");diagnostic("expert_talk",stage="kept_open",expert=site);return
     talk=_talks.pop(site,None);own=talk and talk["own"];note=expert_folder(site).with_suffix(".pid")
     if not own:return
     def end():

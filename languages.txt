@@ -3748,6 +3748,10 @@ war.expert_show_switch|Show the expert's window: see the conversation with Googl
 war.expert_show_help|The conversation that Yak holds with the expert stands on the right half of the screen: every question, picture and answer. You can write in it yourself.|Разговор Yak с экспертом стоит на правой половине экрана: каждый вопрос, картинка и ответ. Вы можете писать в нём сами.
 he.war.expert_show_switch|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה|להראות את חלון המומחה: לראות את השיחה עם Google ולכתוב בה
 he.war.expert_show_help|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.|השיחה שיאק מנהל עם המומחה עומדת בחצי הימני של המסך: כל שאלה, תמונה ותשובה. אפשר גם לכתוב בה בעצמך.
+war.expert_keep_switch|Keep the expert open: its window is not closed after a request|Не закрывать эксперта: его окно остаётся открытым после запроса
+war.expert_keep_help|The window of the expert stays open after every request, also when it gave no answer or the request was stopped, so that the conversation can be read. It closes when Yak closes.|Окно эксперта остаётся открытым после каждого запроса, даже если ответа не было или запрос остановлен, чтобы можно было прочитать разговор. Оно закрывается вместе с Yak.
+he.war.expert_keep_switch|להשאיר את המומחה פתוח: החלון שלו לא נסגר אחרי בקשה|להשאיר את המומחה פתוח: החלון שלו לא נסגר אחרי בקשה
+he.war.expert_keep_help|חלון המומחה נשאר פתוח אחרי כל בקשה, גם כשלא הייתה תשובה או שהבקשה נעצרה, כדי שאפשר יהיה לקרוא את השיחה. הוא נסגר כשיאק נסגר.|חלון המומחה נשאר פתוח אחרי כל בקשה, גם כשלא הייתה תשובה או שהבקשה נעצרה, כדי שאפשר יהיה לקרוא את השיחה. הוא נסגר כשיאק נסגר.
 seen.shots_switch|Frames also in screenshots|Рамки видны и на снимках экрана
 seen.shots_help|The frames and the War Room panel appear in a screenshot too, so that you can send it on, for example to an expert. Pictures that Yak takes for himself then show them as well.|Рамки и панель штаба видны и на снимке экрана, чтобы его можно было отправить, например эксперту. Тогда они видны и на снимках, которые Yak делает для себя.
 he.seen.shots_switch|המסגרות גם בצילומי מסך|המסגרות גם בצילומי מסך

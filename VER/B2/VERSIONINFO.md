@@ -5208,3 +5208,12 @@ Date: 2026-12-28. Source before: alpha.682 (6bdbb8e). Files: runtime_yak.py
 - alpha.683: a quoted name finds the page element that is the same, begins with it, or holds it, and the real page name is pressed; done only for clear words (succeeded, finished, the task is complete); the expert stays open after a request while its process lives, also after an unfinished one; while the expert is shown (developer switch) every question and answer goes to `%LOCALAPPDATA%\HeyYak\expert-talk.txt`, and the picture sent plus a picture of the expert page after each answer to `%LOCALAPPDATA%\HeyYak\expert-talk\`. Paste of pictures (Ctrl+V) is in the code but used only with `picture-paste.flag`, which is not set: it waits for the owner's word.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.684 Keep the expert open, paste pictures
+
+Date: 2026-12-28. Source before: alpha.683 (6240981). Files: runtime_yak.py Interaction.cs Companion.cs languages.txt
+
+- Owner's 683 run ("search me a Mazda 2 above 2012" with YouTube in front and Yad2 on the other screen): Yak worked on the window the person was in, YouTube; Google answered "over" (no answer) and that closed the conversation; the owner's stop closed it as well (InterruptedError path).
+- alpha.684: developer switch "Keep the expert open" (`expert-keep.flag`, on now): talk_end never closes a living expert window while the switch is on, also after no answer or a stop; the window ends when Yak ends (the guard). Paste of pictures (Ctrl+V) is on (`picture-paste.flag`, owner's word 2026-12-29).
+
+STATUS: built. The result in the real Yak follows.
