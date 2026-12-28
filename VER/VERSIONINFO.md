@@ -6334,3 +6334,11 @@ Date: 2026-12-28. Source before: alpha.692 (270bbbe). Files: runtime_yak.py
 - alpha.693: an entry that is not on the page now (empty place) is not taken; when the element of a step is not on the page, Yak presses again what he opened last on this page (the list button), then does the step; the same numbered step twice is done once; the log tells the kind and whether an opener was there.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.694 One step per expert answer
+
+Date: 2026-12-28. Source before: alpha.693 (29ad493). Files: runtime_yak.py
+
+- Owner: do it exactly as shown by hand: one action, a picture, ask, next. alpha.694: each round carries out one step only (a field and its typing count as one), then the expert sees the page and gives the next.
+
+STATUS: built. The result in the real Yak follows.

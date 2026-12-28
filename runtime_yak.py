@@ -8961,8 +8961,9 @@ def page_steps_run(req,emit,read,beside):
             if s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
             plans.append((s["text"],dict(kind="type",text=s["text"])))
     # What comes after typing is not yet seen: the page answers the typing, a list filters or a suggestion opens. The round ends there, and the expert sees the page with what was typed.
-    cut=next((i for i,p in enumerate(plans) if p[1].get("kind")=="type"),None)
-    if cut is not None and cut+1<len(plans):diagnostic("page_steps_after_typing",dropped=len(plans)-cut-1);plans=plans[:cut+1]
+    # As a person does it with the expert: one step, then the expert sees the page and says the next. A field and its typing are one step.
+    cut=2 if plans and plans[0][1].get("kind")=="focus_box" else 1
+    if len(plans)>cut:diagnostic("page_steps_one_by_one",dropped=len(plans)-cut);plans=plans[:cut]
     if not plans and steps:return False
     said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
     def hold(kind,*values,**details):
