@@ -8776,7 +8776,16 @@ def page_map(req,limit=220,chars=5000):
             if not kind or e.CachedIsPassword:continue
             name=" ".join(str(e.CachedName or "").split())[:60];r=e.CachedBoundingRectangle
             if not name or private_text(name):continue
-            if r.right-r.left<2 or r.bottom-r.top<2:continue # Not on the page now, as the entries of a list that is closed: the expert could only be told of what cannot be pressed.
+            if r.right-r.left<2 or r.bottom-r.top<2:
+                # A site often hides the real tick box and shows its text instead: the box takes the place of its text beside it. Without a visible text it is not on the page now, as the entries of a list that is closed.
+                if not kind.startswith(("checkbox","choice")):continue
+                r=None
+                for j in range(i+1,min(i+5,found.Length)):
+                    try:
+                        o=found.GetElement(j);q=o.CachedBoundingRectangle;on=" ".join(str(o.CachedName or "").split())
+                        if on and on in name and q.right-q.left>=2 and q.bottom-q.top>=2:r=q;break
+                    except Exception:continue
+                if r is None:continue
             # What is chosen right now is told, so that the expert sees which filters are already set and can clear those not asked for.
             try:chosen=e.GetCachedPropertyValue(30086)==1 or e.GetCachedPropertyValue(30079) is True
             except Exception:chosen=False
@@ -8936,6 +8945,19 @@ def page_steps_run(req,emit,read,beside):
         # The element of exactly this place, by the way it is used: ticked, chosen, pressed or opened.
         from pywinauto.uia_defines import IUIA
         uia=IUIA().iuia;dll=IUIA().UIA_dll
+        if again and kind in ("checkbox","choice") and name:
+            # The tick box itself, by its name, even where the site hides it behind its text.
+            try:
+                rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30005,name))
+                for i in range(min(rows.Length,20)):
+                    e=rows.GetElement(i)
+                    if e.CurrentControlType not in (50002,50013):continue
+                    for number,pname,act in ((10015,"IUIAutomationTogglePattern","Toggle"),(10010,"IUIAutomationSelectionItemPattern","Select")):
+                        try:pattern=e.GetCurrentPattern(number).QueryInterface(getattr(dll,pname))
+                        except Exception:continue
+                        getattr(pattern,act)();time.sleep(.35);return True
+            except InterruptedError:raise
+            except Exception:check_cancellation()
         if again:
             if press_box(box,name,kind,False):
                 if kind in ("button","list","link","tab","menu entry"):req["_page_opener"]=(box,name,kind)

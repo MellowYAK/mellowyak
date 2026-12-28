@@ -6359,3 +6359,12 @@ Date: 2026-12-28. Source before: alpha.695 (4416e8b). Files: runtime_yak.py
 - alpha.696: after each step Yak compares the page with before and tells the expert that a list or menu opened or closed, or that nothing changed; an opened area is framed in green, the rest of the page darkened, and only its elements numbered; the expert is asked for one step in a fixed form, and asked once more when the answer has no step and is not done.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.697 Hidden tick boxes take the place of their text
+
+Date: 2026-12-28. Source before: alpha.696 (066ca0d). Files: runtime_yak.py
+
+- My run on 696 (Mazda 3 2014-2018): typing into the maker field worked and the list filtered, but the maker entries had no numbers: the site hides the real tick box (no place on the screen) and shows its text and logo instead, so the map left the box out and Google kept saying type again.
+- alpha.697: a hidden tick box or choice takes the place of its visible text beside it in the map and the picture; pressing it ticks the box itself by its name.
+
+STATUS: built. The result in the real Yak follows.
