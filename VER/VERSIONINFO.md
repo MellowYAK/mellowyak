@@ -5339,3 +5339,11 @@ Date: 2026-12-28. Source before: alpha.585 (7e6d92e). Files: runtime_yak.py.
 - When the first step of the expert is "open Chrome", the website itself is opened. Without an address nothing is pressed in the page that the person had open.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.587 One opening
+
+Date: 2026-12-28. Source before: alpha.586 (341a5ca). Files: runtime_yak.py.
+
+- "Open Chrome, open YouTube Studio" from the expert counts as one opening.
+
+STATUS: built. The result in the real Yak follows.

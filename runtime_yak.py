@@ -6781,7 +6781,8 @@ def expert_row(req,emit,read):
     """The steps of the expert, carried out at once and without a model. Only opening a program and pressing plain names; the first step that is not found on the screen, or that could change more than it says, leaves the rest to the model."""
     import re
     do=((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [];plans=[]
-    if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):return False
+    while len(do)>1 and "open" in do[0] and "open" in do[1]:do=do[1:]
+    if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):diagnostic("expert_row",stage="unclear",steps=len(do));return False
     if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for v in s.values()):diagnostic("expert_row",stage="careful");return False
     for s in do:
         if "open" in s:
