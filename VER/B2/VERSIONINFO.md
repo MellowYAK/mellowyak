@@ -5472,3 +5472,12 @@ Date: 2026-12-28. Source before: alpha.712 (6dc5ddc). Files: runtime_yak.py
 - alpha.713: the step talk asks Google first whenever Google can, since it is the expert that sees the numbered picture and answers step by step; Yak carries out the steps without the model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.714 Choose values in lists at once; related steps together
+
+Date: 2026-12-28. Source before: alpha.713 (27a2c02). Files: runtime_yak.py
+
+- Owner's 713 run: much faster now. More room: when a year range opened (from and to, two lists), the expert gave one step at a time; a person sets both and presses search at once.
+- alpha.714: a step "choose value in [n]" sets the value in that list at once (opened, the entry chosen, closed; else its value set), without leaving the list open, so several lists and the final press run in one round. The step form tells the expert to give related steps together, such as from-year, to-year and search. Global: by numbers and kinds, not by any site.
+
+STATUS: built. The result in the real Yak follows.

@@ -7363,14 +7363,16 @@ def said_to_steps(text):
         if not pending:
             # "Type X into the field Y [n]": the numbered element after the text is the field it goes into, in the same sentence.
             n=int(m.group("qn") or m.group("bn") or 0)
-            if into and n and "." not in t[into[1]:m.start()].replace("...",""):into[0].update(n=n,name=(m.group("q") or "").strip());into=None
+            if into and n and "." not in t[into[1]:m.start()].replace("...",""):into[0].update(n=n,name=(m.group("q") or "").strip() or into[0].get("name",""));into=None
             continue
         q=(m.group("q") or "").strip();n=int(m.group("qn") or m.group("bn") or 0);pending,do=None,pending
         if (not q and not n) or (do,q,n) in seen or n and (do,n) in seen:continue
         seen.add((do,q,n));n and seen.add((do,n))
         # The number in square brackets is the element itself; the quoted label goes with it. For typing the quote is the text, the number the field.
-        steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
-        into=(steps[-1],m.end()) if do=="type" and not n else None
+        # "Choose 2014 in [12]": a value in a list, set at once without leaving the list open, so that the next list can be set in the same round.
+        if do=="choose" and q and not n:steps.append(dict(do="pick",n=0,text=q,name=q))
+        else:steps.append(dict(do="press",n=n,name=q) if do in ("press","choose") else dict(do="type",n=n,text=q))
+        into=(steps[-1],m.end()) if steps[-1]["do"] in ("type","pick") and not n else None
     if enter:steps.append(dict(do="key",n=0)) # Enter comes after what is typed.
     went=re.search(r"\b(?:open|go to|navigate to)\b[^\n]{0,20}?(https?://[^\s\"\u201d<>\]\)]+)",t,re.I)
     if went and not steps:steps.append(dict(do="open",n=0,url=went.group(1).rstrip(".,;"))) # The site itself, by its address: not searched for.
@@ -8978,6 +8980,39 @@ def page_steps_run(req,emit,read,beside):
         except InterruptedError:raise
         except Exception:check_cancellation()
         return False
+    def pick_box(box,text):
+        # A value in the list of exactly this place: opened, the entry of that text chosen, and closed again; else the value is set into it.
+        from pywinauto.uia_defines import IUIA
+        from pywinauto.uia_element_info import UIAElementInfo
+        from pywinauto.controls.uiawrapper import UIAWrapper
+        uia=IUIA().iuia;want=" ".join(str(text).split()).casefold()
+        try:
+            rows=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30017,True));box_e=None
+            for i in range(min(rows.Length,3000)):
+                e=rows.GetElement(i);r=e.CurrentBoundingRectangle
+                if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:box_e=e;break
+            if box_e is None:return False
+            w=UIAWrapper(UIAElementInfo(box_e))
+            try:w.iface_expand_collapse.Expand()
+            except Exception:
+                try:w.invoke()
+                except Exception:pass
+            began=time.monotonic()
+            while time.monotonic()-began<2:
+                check_cancellation()
+                found=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreateOrCondition(uia.CreatePropertyCondition(30003,50007),uia.CreatePropertyCondition(30003,50011)))
+                for i in range(min(found.Length,800)):
+                    e=found.GetElement(i)
+                    if " ".join(str(e.CurrentName or "").split()).casefold()!=want:continue
+                    x=UIAWrapper(UIAElementInfo(e))
+                    for how in (lambda:x.iface_selection_item.Select(),lambda:x.invoke(),lambda:x.click_input()):
+                        try:how();diagnostic("page_box_pick",found=True);time.sleep(.2);return True
+                        except Exception:continue
+                time.sleep(.15)
+            try:w.iface_value.SetValue(str(text));return True
+            except Exception:return False
+        except InterruptedError:raise
+        except Exception:check_cancellation();return False
     def press_box(box,name="",kind="",again=True):
         # The element of exactly this place, by the way it is used: ticked, chosen, pressed or opened.
         from pywinauto.uia_defines import IUIA
@@ -9027,6 +9062,8 @@ def page_steps_run(req,emit,read,beside):
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append(("ctrl+a",dict(kind="keys",keys=["ctrl","a"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
         elif s["do"]=="key" or s["do"]=="press" and re.fullmatch(r"(?i)enter|return|\u05d0\u05e0\u05d8\u05e8",str(s.get("name") or "").strip()):plans.append(("Enter",dict(kind="keys",keys=["enter"])))
         elif s["do"]=="open" and s.get("url"):plans.append((tr("expert.press",s["url"][:60]),dict(kind="address",url=s["url"],app="default",new=False,same=False)))
+        elif s["do"]=="pick" and s.get("box") and s.get("kind") in ("list","field","button"):plans.append((tr("expert.press",s["text"]),dict(kind="pick_box",box=s["box"],text=s["text"])))
+        elif s["do"]=="pick":plans.append((tr("expert.press",s["text"]),named(s["text"])))
         elif s["do"]=="scroll":plans.append((tr("expert.press","scroll"),dict(kind="scroll",ticks=s["ticks"])))
         elif s["do"]=="press" and s.get("box") and s.get("kind")=="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="focus_box",box=s["box"])))
         elif s["do"]=="press" and s.get("n") and s.get("box"):plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "",of=s.get("kind","").split(",")[0])))
@@ -9043,7 +9080,7 @@ def page_steps_run(req,emit,read,beside):
     cut=0
     for i,p in enumerate(plans):
         k=p[1].get("kind");cut=i+1
-        if k in ("focus_box","type") or k=="keys" and p[1].get("keys")!=["enter"] or k=="press_box" and p[1].get("of") in ("checkbox","choice"):continue
+        if k in ("focus_box","type","pick_box") or k=="keys" and p[1].get("keys")!=["enter"] or k=="press_box" and p[1].get("of") in ("checkbox","choice"):continue
         break
     if len(plans)>cut:diagnostic("page_steps_one_by_one",dropped=len(plans)-cut);plans=plans[:cut]
     if not plans and steps:return False
@@ -9055,12 +9092,15 @@ def page_steps_run(req,emit,read,beside):
         # A row runs up to a field; the focus is put into the field here, and the row goes on from it.
         part=[]
         for p in plans+[None]:
-            if p is not None and p[1].get("kind") not in ("focus_box","press_box"):part.append(p);continue
+            if p is not None and p[1].get("kind") not in ("focus_box","press_box","pick_box"):part.append(p);continue
             if part:
                 before=len(source.get("_steps_done") or []);instant_row(source,hold,read,("",part,""),None,[])
                 if len(source.get("_steps_done") or [])-before<len(part):break
                 part=[]
             if p is None:break
+            if p[1]["kind"]=="pick_box":
+                if not pick_box(p[1]["box"],p[1]["text"]):diagnostic("page_box_pick",found=False);break
+                source.setdefault("_steps_done",[]).append(dict(action="choose",note="Yak chose the value in the list the expert named"));continue
             if p[1]["kind"]=="press_box":
                 if not press_box(p[1]["box"],p[1].get("name",""),p[1].get("of","")):diagnostic("page_box_press",found=False,of=p[1].get("of",""),opener=bool(req.get("_page_opener")));break
                 source.setdefault("_steps_done",[]).append(dict(action="press",note="Yak pressed the element the expert named by its number"));continue
@@ -9103,7 +9143,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or press Enter (after typing in a search box that has no search button), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, give them all, in order, one per line. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
+    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or choose \"value\" in [number] for a list or a drop-down (Yak sets it at once; several such in one answer are fine, such as from-year and to-year), or press Enter (after typing in a search box that has no search button), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, give them all, in order, one per line. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
