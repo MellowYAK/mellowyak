@@ -4295,6 +4295,13 @@ def plain_sentence(text):
     except (ValueError,AttributeError):return ""
     return inside[0].strip() if len(inside)==1 else ""
 
+def only_a_question(goal):
+    """Whether the person wants to know something and nothing has to be done. No list holds every verb of an order, so what is no question counts as one."""
+    import re
+    goal=goal.strip()
+    if re.match(rt.spoken("asks_politely"),goal,re.I) or re.search(rt.spoken("asks_for_action"),goal,re.I):return False
+    return goal.endswith(("?","\u061f")) or bool(re.match(rt.spoken("asks_a_question"),goal,re.I))
+
 def in_persons_language(req,text):
     """An answer in another language than the request is of no use to the person. It is translated once, and only taken when names and numbers stayed the same."""
     import re
@@ -5398,8 +5405,7 @@ def run_tools(req,choice):
                     req["_assessment_missing"]="Every press in this request failed, so nothing was opened, entered or changed. If the request needs that step, do it now in another way: a new control_list, or a click on the visible place. If it still cannot be done, return status incomplete and say plainly which step was not carried out and from what the rest is known, for example only from the title."
                     rt.diagnostic("nothing_done_asked")
                 if (complete and quote_ok and not direct and (req.get("_earlier_unfinished") or req.get("recentGoals") or req.get("_earlier_done")) and not req.get("_steps_done") and not req.get("_earlier_asked")
-                    and not str(req.get("goal") or "").rstrip().endswith(("?","\u061f")) # A question is answered from what is seen; nothing has to be done for it.
-                    and re.search(rt.spoken("asks_for_action"),str(req.get("goal") or ""),re.I)):
+                    and not only_a_question(str(req.get("goal") or ""))): # A question is answered from what is seen; nothing has to be done for it.
                     # An earlier request is easily answered in place of the new one, and what was done for it is told as if it had been done now.
                     req["_earlier_asked"]=True;quote_ok=False
                     req["_assessment_missing"]="Nothing was done yet for the current request, which is: "+json.dumps(str(req.get("goal") or "")[:600],ensure_ascii=False)+". Earlier requests are over, also one in the same words: what was done for them does not count for this one. If your answer speaks about an earlier request or its result, it is wrong: carry out the current request now. Only when the current request asks for a state that already stands, say that it stood so already."

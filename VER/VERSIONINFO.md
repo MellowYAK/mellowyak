@@ -5861,4 +5861,12 @@ Date: 2026-12-28. Source before: alpha.642 (510fb2c). Files: runtime_yak.py, wor
 - The same order given a second time is carried out a second time. A model had answered it from the first time, without doing anything. When an order ends without a single action after earlier requests, Yak now asks the model once to look at the present order.
 - A request in English gets an answer in English also when the conversation before was in Hebrew or Russian.
 
+STATUS: built and tested in the real Yak. The answer language PASS. The second of two equal orders FAILED for a verb outside the word list: corrected in 644.
+
+### Alpha.644 Orders without a word list
+
+Date: 2026-12-28. Source before: alpha.643 (8000864). Files: worker.py.
+
+- An order is recognised as one also when its verb stands in no word list. In 643 "raise the counter" given again was still told as done from the time before.
+
 STATUS: built. The result in the real Yak follows.
