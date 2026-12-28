@@ -4837,4 +4837,12 @@ Date: 2026-12-28. Source before: alpha.644 (a4cd617). Files: runtime_yak.py, wor
 - An answer that is Hebrew or Russian but repeats a name from the screen is recognised as such, and an English request gets it in English. Different words are counted now, not letters.
 - A question to which an expert had no answer is not sent to the same expert again in the same words for ten minutes. That had cost 2.6 seconds each time.
 
+STATUS: built and tested in the real Yak: English requests answered in English (PASS). The kept way was found but not run: corrected in 646.
+
+### Alpha.646 Kept ways run
+
+Date: 2026-12-28. Source before: alpha.645 (a046bf0). Files: runtime_yak.py.
+
+- A kept way inside an open program is really carried out. In 645 it was found, but a mark that is no text stopped it and the model did the work again.
+
 STATUS: built. The result in the real Yak follows.

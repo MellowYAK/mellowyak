@@ -8294,7 +8294,7 @@ def expert_row(req,emit,read):
     do=((req.get("_expert_said") or {}).get("fields") or {}).get("do") or [];plans=[]
     while len(do)>1 and "open" in do[0] and "open" in do[1]:do=do[1:]
     if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):diagnostic("expert_row",stage="unclear",steps=len(do));return False
-    if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for w in s.values() for v in (w if isinstance(w,list) else [w])):diagnostic("expert_row",stage="careful");return False
+    if any(re.search(spoken("expert_not_alone"),str(v),re.I) for s in do for w in s.values() for v in (w if isinstance(w,list) else [w])):diagnostic("expert_row",stage="careful");return False
     for s in do:
         if s.get("here"):
             # A way inside a program that was open already. Nothing is opened for it.
