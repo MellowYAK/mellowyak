@@ -161,8 +161,8 @@ he.live.waiting|חושב מה הצעד הבא|חושב מה הצעד הבא
 he.live.seconds|{0} שנ׳|{0} שנ׳
 he.live.minutes|{0} דק׳ {1} שנ׳|{0} דק׳ {1} שנ׳
 he.load.title|טוען את המודל לזיכרון|טוען את המודל לזיכרון
-he.speech.many|כמה שפות יחד|כמה שפות יחד
-he.speech.many_help|עברית, אנגלית ורוסית, גם בזו אחר זו. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.|עברית, אנגלית ורוסית, גם בזו אחר זו. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.
+he.speech.many|עברית, אנגלית ורוסית מעורבבות|עברית, אנגלית ורוסית מעורבבות
+he.speech.many_help|מערבבים שפות? בחרו "עברית, אנגלית ורוסית מעורבבות". כשנבחרה שפה אחת, הכול נשמע כאילו נאמר בה. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.|מערבבים שפות? בחרו "עברית, אנגלית ורוסית מעורבבות". כשנבחרה שפה אחת, הכול נשמע כאילו נאמר בה. הפסקה קצרה במעבר בין שפות עוזרת. מילים באנגלית בתוך משפט בעברית לא צריכות הפסקה.
 he.speech.answer_language|Yak עונה בשפה|Yak עונה בשפה
 he.speech.answer_same|השפה שבה אני מדבר|השפה שבה אני מדבר
 he.card.listening|מקשיב לך|מקשיב לך
@@ -212,7 +212,9 @@ he.agent.obstacle_foreground|חלון אחר קופץ קדימה כל הזמן.|
 he.agent.obstacle_changing|החלון משתנה כל הזמן לפני שאני מספיק לפעול.|החלון משתנה כל הזמן לפני שאני מספיק לפעול.
 he.agent.unverified|לא הצלחתי לוודא שזה עבד. כדאי להסתכל על החלון לפני שמבקשים שוב.|לא הצלחתי לוודא שזה עבד. כדאי להסתכל על החלון לפני שמבקשים שוב.
 he.agent.launch_ended|לא נפתח: {0}. התוכנה נסגרה מיד אחרי ההפעלה, בלי חלון.|לא נפתח: {0}. התוכנה נסגרה מיד אחרי ההפעלה, בלי חלון.
-he.agent.window_protected|{0} עדיין פתוח. Windows מגן על התוכנה הזו, ולכן אפשר לסגור אותה רק כש-Yak מופעל כמנהל המערכת.|{0} עדיין פתוח. Windows מגן על התוכנה הזו, ולכן אפשר לסגור אותה רק כש-Yak מופעל כמנהל המערכת.
+he.agent.window_protected|{0} עדיין פתוח. התוכנה פועלת כמנהל ולא נסגרה כשביקשתי. אולי היא שואלת משהו בחלון שלה.|{0} עדיין פתוח. התוכנה פועלת כמנהל ולא נסגרה כשביקשתי. אולי היא שואלת משהו בחלון שלה.
+he.agent.closed_others_open|נסגר: {0}. מאותה תוכנה עדיין פתוח: {1}.|נסגר: {0}. מאותה תוכנה עדיין פתוח: {1}.
+he.agent.protected_closed|{0} נסגר.|{0} נסגר.
 he.visual.observing|בודק את המסך אחרי הפעולה.|בודק את המסך אחרי הפעולה.
 he.visual.unavailable|לא היה אפשר לבדוק את המסך, ולכן התוצאה לא אומתה בעין.|לא היה אפשר לבדוק את המסך, ולכן התוצאה לא אומתה בעין.
 he.speed.before|נגמר הזמן לתכנון לפני שבוצעה פעולה. כדאי לנסות מודל מהיר יותר או לבדוק את החיבור.|נגמר הזמן לתכנון לפני שבוצעה פעולה. כדאי לנסות מודל מהיר יותר או לבדוק את החיבור.
@@ -1051,8 +1053,8 @@ speech.output_title|How Yak speaks|Как Yak говорит
 speech.microphone|Microphone|Микрофон
 speech.gain|How loud the microphone hears you|Чувствительность микрофона
 speech.language|You speak|Вы говорите
-speech.many|Several languages together|Несколько языков вместе
-speech.many_help|Hebrew, English and Russian, also one after the other. A short pause where the language changes helps. English words inside a Hebrew sentence need no pause.|Иврит, английский и русский, также подряд. Помогает короткая пауза при смене языка. Английские слова внутри фразы на иврите паузы не требуют.
+speech.many|Hebrew, English and Russian mixed|Иврит, английский и русский вперемешку
+speech.many_help|Do you mix languages? Choose "Hebrew, English and Russian mixed". With one language chosen, everything is heard as that language. A short pause where the language changes helps. English words inside a Hebrew sentence need no pause.|Смешиваете языки? Выберите «Иврит, английский и русский вперемешку». Если выбран один язык, всё распознаётся как этот язык. Помогает короткая пауза при смене языка. Английские слова внутри фразы на иврите паузы не требуют.
 speech.answer_language|Yak answers in|Yak отвечает на языке
 speech.answer_same|The language I speak|Язык, на котором я говорю
 card.listening|Listening to you|Слушаю вас
@@ -1164,10 +1166,12 @@ agent.url_observation_limit|The window and rendered page were observed. The wind
 agent.one_time_authorization|Authorize this one operation only? It is bound to the exact tool and parameters below, runs once, and then protection is restored. The earlier action stays unresolved and unchanged.|Разрешить только эту одну операцию? Она привязана к точному инструменту и параметрам ниже, выполняется один раз, после чего защита восстанавливается. Предыдущее действие остаётся нерешённым и неизменным.
 agent.closure_confirmed|Confirmed: the requested window is closed.|Подтверждено: запрошенное окно закрыто.
 agent.closed_all|I closed all of its windows: {0}.|Закрыты все окна: {0}.
+agent.closed_others_open|Closed: {0}. Still open from the same program: {1}.|Закрыто: {0}. Из той же программы ещё открыто: {1}.
 agent.closure_process_exited|Confirmed: the window is closed and its program is no longer running.|Подтверждено: окно закрыто, программа больше не работает.
 agent.closure_process_alive|The window is closed. The program is still running in the background.|Окно закрыто. Программа продолжает работать в фоне.
 agent.closure_other_windows|The window is closed. The program is still running and has other open windows.|Окно закрыто. Программа продолжает работать, у неё есть другие открытые окна.
-agent.window_protected|{0} is still open. Windows protects this program, so Yak can close it only when Yak is started as administrator.|{0} всё ещё открыто. Windows защищает эту программу, поэтому Yak может закрыть её, только если запущен от имени администратора.
+agent.window_protected|{0} is still open. It runs as administrator, and it did not close when asked. Perhaps it asks something in its window.|{0} всё ещё открыто. Программа работает от имени администратора и не закрылась по просьбе. Возможно, она что-то спрашивает в своём окне.
+agent.protected_closed|{0} is closed.|{0}: закрыто.
 agent.share_required|To continue with the cloud model, enable tool-result sharing. The above is a tool result, not confirmation that the whole task is complete.|Для продолжения с облачной моделью разрешите передачу результатов инструментов. Выше результат инструмента, а не подтверждение завершения задачи.
 agent.share_consent|Allow the selected provider ({0}) to receive tool results and prior task context for follow-up execution in this session? Disable result sharing for private local data.|Разрешить выбранному провайдеру ({0}) получать результаты инструментов и контекст задачи для продолжения работы в этой сессии? Для конфиденциальных локальных данных отключите передачу результатов.
 external.review|An external client requests this action. Approve only if it matches your request.|Внешний клиент запрашивает действие. Подтвердите только если оно соответствует вашему запросу.
@@ -3418,6 +3422,12 @@ col.found|Found|Найдено
 col.not_there|Said "not there"|Сказал «нет такого»
 say.aiming_done|Found {0} of {1} controls. Of {2} names that are in no window, it rightly said so {3} times.|Найдено {0} из {1} элементов. Из {2} названий, которых нет ни в одном окне, правильно отказался {3} раза.
 say.aiming_help|Windows itself says what each window holds, so nothing has to be marked by hand. Only windows this check opened are closed again.|Windows сам сообщает, что содержит каждое окно, поэтому ничего не нужно отмечать вручную. Закрываются только окна, открытые этой проверкой.
+popups.title|Windows that pop up|Всплывающие окна
+popups.switch|Close windows that get in the way, and go on|Закрывать мешающие окна и продолжать
+popups.help|When a site shows an offer that you did not ask for, such as making it your home page, notifications or cookies, Yak presses No or the X and goes on with your request. He never agrees for you. Questions about unsaved work, deleting, paying or proving that you are a person stay for you.|Когда сайт показывает предложение, о котором вы не просили, например сделать его домашней страницей, включить уведомления или принять файлы cookie, Yak нажимает «Нет» или крестик и продолжает ваш запрос. Он никогда не соглашается за вас. Вопросы о несохранённой работе, удалении, оплате или проверке, что вы человек, остаются вам.
+he.popups.title|חלונות קופצים|חלונות קופצים
+he.popups.switch|לסגור חלונות שמפריעים ולהמשיך|לסגור חלונות שמפריעים ולהמשיך
+he.popups.help|כשאתר מציג הצעה שלא ביקשת, כמו להפוך אותו לדף הבית, התראות או עוגיות, Yak לוחץ על "לא" או על ה-X וממשיך בבקשה שלך. הוא אף פעם לא מסכים במקומך. שאלות על עבודה שלא נשמרה, מחיקה, תשלום או הוכחה שאתה אדם נשארות שלך.|כשאתר מציג הצעה שלא ביקשת, כמו להפוך אותו לדף הבית, התראות או עוגיות, Yak לוחץ על "לא" או על ה-X וממשיך בבקשה שלך. הוא אף פעם לא מסכים במקומך. שאלות על עבודה שלא נשמרה, מחיקה, תשלום או הוכחה שאתה אדם נשארות שלך.
 google.switch|Expert advisor: ask Google when Yak does not know the way|Эксперт-советник: спрашивать Google, когда Yak не знает, как поступить
 google.help|Free, and it works with every model. When a name is unknown or several tries failed, Yak opens Google in a private window of your browser, without an account, asks one short general question, reads the answer and closes the window. Your conversation and files are not sent, and nothing is kept in the browser. You can always say: check in Google. If Google has no answer, ChatGPT is asked in the same way.|Бесплатно и с любой моделью. Если название незнакомо или несколько попыток не удались, Yak открывает Google в приватном окне вашего браузера, без учётной записи, задаёт один короткий общий вопрос, читает ответ и закрывает окно. Беседа и файлы не отправляются, в браузере ничего не сохраняется. Всегда можно сказать: проверь в Google. Если у Google нет ответа, так же спрашивается ChatGPT.
 google.asking|Asking Google…|Спрашиваю Google…
@@ -3429,9 +3439,9 @@ he.google.asking|שואל את Google…|שואל את Google…
 he.google.says|Google עונה: {0}|Google עונה: {0}
 he.google.none|Google לא נתן תשובה מתאימה. ממשיך לבד.|Google לא נתן תשובה מתאימה. ממשיך לבד.
 google.first|Let Google plan the steps first|Пусть Google сначала составит план
-google.first_help|For every action that Yak cannot do at once, Google first writes the steps. You see them immediately, and the model on this computer carries them out and checks them on your screen. The words of your request and the name of the program in front are sent. Requests with numbers, addresses or private details are not.|Для каждого действия, которое Yak не может выполнить сразу, Google сначала пишет шаги. Вы сразу их видите, а модель на этом компьютере выполняет их и проверяет на экране. Отправляются слова запроса и название открытой программы. Запросы с номерами, адресами и личными данными не отправляются.
+google.first_help|For every action that Yak cannot do at once, Google first writes the steps. You see them immediately, and the model on this computer carries them out and checks them on your screen. The words of your request and of the one before it, the name of the program in front and the name of the open website are sent. Requests with numbers, addresses or private details are not.|Для каждого действия, которое Yak не может выполнить сразу, Google сначала пишет шаги. Вы сразу их видите, а модель на этом компьютере выполняет их и проверяет на экране. Отправляются слова этого и предыдущего запроса, название открытой программы и открытого сайта. Запросы с номерами, адресами и личными данными не отправляются.
 he.google.first|ש־Google יתכנן קודם את השלבים|ש־Google יתכנן קודם את השלבים
-he.google.first_help|לכל פעולה ש־Yak לא יכול לבצע מיד, Google כותב קודם את השלבים. רואים אותם מיד, והמודל שבמחשב מבצע אותם ובודק אותם על המסך. נשלחים מילות הבקשה ושם התוכנה שבחזית. בקשות עם מספרים, כתובות או פרטים אישיים לא נשלחות.|לכל פעולה ש־Yak לא יכול לבצע מיד, Google כותב קודם את השלבים. רואים אותם מיד, והמודל שבמחשב מבצע אותם ובודק אותם על המסך. נשלחים מילות הבקשה ושם התוכנה שבחזית. בקשות עם מספרים, כתובות או פרטים אישיים לא נשלחות.
+he.google.first_help|לכל פעולה ש־Yak לא יכול לבצע מיד, Google כותב קודם את השלבים. רואים אותם מיד, והמודל שבמחשב מבצע אותם ובודק אותם על המסך. נשלחים מילות הבקשה והבקשה שלפניה, שם התוכנה שבחזית ושם האתר הפתוח. בקשות עם מספרים, כתובות או פרטים אישיים לא נשלחות.|לכל פעולה ש־Yak לא יכול לבצע מיד, Google כותב קודם את השלבים. רואים אותם מיד, והמודל שבמחשב מבצע אותם ובודק אותם על המסך. נשלחים מילות הבקשה והבקשה שלפניה, שם התוכנה שבחזית ושם האתר הפתוח. בקשות עם מספרים, כתובות או פרטים אישיים לא נשלחות.
 chatgpt.asking|Asking ChatGPT|Спрашиваю ChatGPT
 chatgpt.says|ChatGPT answers: {0}|ChatGPT отвечает: {0}
 chatgpt.none|ChatGPT gave no answer.|ChatGPT не дал ответа.

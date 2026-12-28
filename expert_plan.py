@@ -530,6 +530,13 @@ class Runner:
             closed+=self.close(row,True)
         else:
             if not re.search(rt.spoken("many_windows"),str(self.source.get("goal") or ""),re.I):raise Stop("not_asked")
+            if re.search(rt.spoken("tabs_word"),str(self.source.get("goal") or ""),re.I):
+                # Tabs were asked for: windows of other programs are never closed for that. What was opened a moment ago is the tab that is shown.
+                said=[]
+                def call(tool,**arguments):return json.loads(rt.mcp(self.req,"call",{"name":"yak."+tool,"arguments":arguments},self.emit,self.read))
+                note=lambda kind,*v,**d:said.append(v[0]) if kind=="answer" else self.emit(kind,*v,**d)
+                if not rt.keep_only_tab(self.req,dict(name="",names=step["keep"],shown=step["keep"][0]),call,note) and not (self.opened and rt.keep_only_tab(self.req,dict(name="",shown=""),call,note)):raise Stop("keep")
+                return
             rows=self.windows();keep=set(self.opened.values())
             for name in step["keep"]:
                 found=self.named(name,rows,True)
@@ -714,11 +721,16 @@ def run(req,emit,read):
     try:plan=validate(fields.get("plan"))
     except (ValueError,TypeError):drop();end("refused");return False
     if req.get("mode")!="chat" or req.get("readOnly") is True or not allowed(plan,goal):drop();end("not_asked");return False
+    if plan.get("ask") and not rt.experts_only(req):
+        # The expert does not see the screen. The model does, and asks the person only when the screen gives no answer either.
+        drop();end("ask_left_to_model");return False
     if plan.get("ask"):drop();end("ask");emit("answer",rt.tr("expert.asks",plan["ask"]),reason="clarification");return True
     steps=plan["plan"];labels=[label(s)[:120] for s in steps];runner=Runner(req,emit,read);rt.set_agent_guard(runner.req)
     # In a browser without an address the page in front is the person's own.
     bare=lambda steps:any(s["do"]=="open" and "name" in s and any(x["do"] in PRESSES for x in every(steps[i+1:i+2])) and rt.program_browser(s["name"],runner.req,emit,read) for i,s in enumerate(steps))
     if bare(steps):drop();end("no_address");return False
+    # Opening the browser that is in front already does nothing for the person.
+    if len(steps)==1 and steps[0]["do"]=="open" and "name" in steps[0] and not rt.experts_only(req) and not rt.tab_named(goal,steps[0]["name"]) and rt.page_in_front(req) and rt.program_browser(steps[0]["name"],runner.req,emit,read):drop();end("open_already");return False
     rt.plan_state.update(asked=True,own=True,steps=labels,at=1);rt.plan_state.pop("shown",None);rt.plan_show()
     done=[];stop=None
     while len(done)<len(steps):

@@ -1666,42 +1666,64 @@ PLAIN_FILES=set(".txt .md .log .csv .json .xml .pdf .doc .docx .odt .rtf .xls .x
 SETTINGS_WORDS=spoken("settings_words")
 
 def tabs_to_keep(goal):
-    """The name of the only site or page whose tab stays open, when the person asked to close all the others."""
+    """The name of the only site or page whose tab stays open, when the person asked to close all the others. An empty name is the tab that is shown now."""
     import re
     said=" ".join(re.sub("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]","",str(goal or "")).split()).rstrip(".! ")
-    for pattern in spoken("tabs_except"):
+    said=re.sub(spoken("tabs_lead"),"",said,flags=re.I)
+    for pattern in (*spoken("tabs_except"),*spoken("tabs_rest")):
         found=re.search(pattern,said,flags=re.I)
-        if found:return dict(name=found["keep"].strip(" \"'").casefold(),whole=found.start()==0 or bool(re.fullmatch(spoken("tabs_before"),said[:found.start()].strip(" ,"),flags=re.I)))
+        if found:
+            name=(found.groupdict().get("keep") or "").strip(" \"'").casefold()
+            if re.fullmatch(spoken("tabs_this"),name,re.I):name=""
+            return dict(name=name,whole=found.start()==0 or bool(re.fullmatch(spoken("tabs_before"),said[:found.start()].strip(" ,"),flags=re.I)))
     return None
 
+def tab_is(name,title):
+    """Whether this tab is the one that was named. A title may write the name without the space, or in the letters of another language."""
+    import re
+    flat=lambda t:"".join(re.findall(r"[^\W_]+",str(t).casefold()))
+    if len(flat(name))>1 and flat(name) in flat(title):return True
+    words=[w for w in re.findall(r"[^\W_]+",str(name)) if len(w)>2]
+    return bool(words) and all(tab_named(w,title) for w in words)
+
 def keep_only_tab(req,plan,call,emit):
-    """Close every tab of the browser window but those with the wanted name. False means that nothing was closed and the model should take it."""
+    """Close every tab of the browser window but those with the wanted name, or but the one that is shown. False means that nothing was closed and the model should take it."""
     import win32gui,win32process,psutil
     import __main__ as host
-    windows=[]
+    windows=[];wanted=[n for n in plan.get("names") or [plan["name"]] if n]
     def one(h,_):
-        if win32gui.IsWindowVisible(h) and not win32gui.GetWindow(h,4) and win32gui.GetClassName(h) in ("Chrome_WidgetWin_1","MozillaWindowClass"):windows.append(h)
+        if window_visible_on_desktop(h) and not win32gui.IsIconic(h) and not win32gui.GetWindow(h,4) and win32gui.GetClassName(h) in ("Chrome_WidgetWin_1","MozillaWindowClass"):windows.append(h)
         return True
     win32gui.EnumWindows(one,None);found=None
+    stays=lambda title:any(tab_is(w,title) for w in wanted)
     for handle in windows[:12]:
-        try:names=[n for _,n in browser_tabs(host.window_identity(handle))]
+        try:
+            if not is_browser(process_name(win32process.GetWindowThreadProcessId(handle)[1])):continue
+            tabs=browser_tabs(host.window_identity(handle))
         except InterruptedError:raise
         except Exception:continue
-        if any(plan["name"] in n.casefold() for n in names):found=(handle,names);break
+        if wanted and any(stays(n) for _,n in tabs):found=(handle,tabs);break
+        if not wanted and tabs:found=(handle,tabs);break
     if not found:diagnostic("tabs_kept",found=False);return False
-    handle,names=found;others=[n for n in names if plan["name"] not in n.casefold()]
-    if not others:emit("answer",tr("instant.tabs_only",plan["shown"]));return True
-    emit("planning",tr("instant.tabs_closing",len(others)))
+    handle,tabs=found;names=[n for _,n in tabs];nth=0;shown=plan["shown"]
+    if not wanted:
+        try:at=next(i for i,(e,_) in enumerate(tabs) if e.GetCurrentPropertyValue(30079) is True) # SelectionItemIsSelected
+        except (StopIteration,Exception):check_cancellation();diagnostic("tabs_kept",found=False,shown_unknown=True);return False
+        title=names[at];nth=names[:at].count(title);shown=title[:60];stays=lambda n:n==title
+    others=len(names)-(sum(map(stays,names)) if wanted else 1)
+    if not others:emit("answer",tr("instant.tabs_only",shown));return True
+    emit("planning",tr("instant.tabs_closing",others))
     binding=host.window_identity(handle);req["_in_use_window"]=handle
     if not quiet_mode(req):present_user_window(handle,binding)
     closed=[]
     for _ in range(3):
         check_cancellation();target=bind_observation_window(host.window_identity(handle),req)
-        listed=call("control_list",target=target,query=plan["name"],limit=20)
-        refs=[r["ref"] for r in listed.get("items",[]) if r.get("role")=="TabItem" and plan["name"] in str(r.get("label","")).casefold()]
+        listed=call("control_list",target=target,query="TabItem",limit=50)
+        refs=[r["ref"] for r in listed.get("items",[]) if r.get("role")=="TabItem" and stays(str(r.get("label","")).strip())]
+        if not wanted:refs=refs[nth:nth+1];nth=0
         if not refs:
             if closed:break
-            return False
+            diagnostic("tabs_kept",found=True,listed=False);return False
         try:receipt=call("control_action",target=listed.get("window_target") or target,ref=refs[0],refs=refs[1:],operation="close_others")
         except InterruptedError:raise
         except Exception as exc:
@@ -1710,9 +1732,13 @@ def keep_only_tab(req,plan,call,emit):
         closed+=receipt.get("closed") or []
         if not receipt.get("closed") or not receipt.get("reason"):break
         diagnostic("tabs_kept",reason=receipt["reason"],closed=len(closed))
-    left=[n for _,n in browser_tabs(host.window_identity(handle)) if plan["name"] not in n.casefold()]
+    now=[n for _,n in browser_tabs(host.window_identity(handle))]
+    # A page can change its title meanwhile, so the shown tab is counted and not compared.
+    left=[n for n in now if not stays(n)] if wanted else [n for n in now if n!=title][:max(0,len(now)-1)]
+    if not wanted and len(now)>1 and not left:left=now[1:]
     diagnostic("instant_command",kind="keep_tabs",verified=not left,closed=len(closed),left=len(left))
-    gone=len(others)-len(left);emit("answer",tr("instant.tabs_kept",gone,plan["shown"]) if not left else tr("instant.tabs_left",max(0,gone),", ".join(n[:50] for n in left[:5])));return True
+    gone=len(names)-len(now);req["_method_program"]=process_name(win32process.GetWindowThreadProcessId(handle)[1]).casefold()
+    emit("answer",tr("instant.tabs_kept",gone,shown) if not left else tr("instant.tabs_left",max(0,gone),", ".join(n[:50] for n in left[:5])));return True
 
 def plain_sum(said):
     """A calculation written only with numbers and + - * / and brackets, worked out exactly. None for everything that could also be a date, a telephone number or a word."""
@@ -2091,7 +2117,7 @@ def instant_command(source,emit,read):
                 if req.get(key):source[key]=dict(req[key])
             return False
         if kind=="close":
-            wanted=plan["name"].casefold();fits=[]
+            wanted=plan["name"].casefold();fits=[];program=""
             # "The window of the folder X" is the window X.
             words=wanted.split()
             while len(words)>1 and words[0] in spoken("instant_command"):words.pop(0)
@@ -2115,7 +2141,10 @@ def instant_command(source,emit,read):
             # One that the person sees is meant before one that is minimized.
             fits=[row for row in fits if not row.get("minimized")] or fits
             if len(fits)!=1:return False
-            window=fits[0]["window_handle"];title=win32gui.GetWindowText(window);labels=set(visible_labels(window,3600,.5) or [])
+            window=fits[0]["window_handle"];title=win32gui.GetWindowText(window)
+            try:program=program_key(window,win32process.GetWindowThreadProcessId(window)[1])[0]
+            except Exception:check_cancellation()
+            labels=set(visible_labels(window,3600,.5) or [])
             call("window_close",handle=window,pid=win32process.GetWindowThreadProcessId(window)[1],title=title);mark("sent")
             sent=True;until=time.monotonic()+3
             while True:
@@ -2136,6 +2165,9 @@ def instant_command(source,emit,read):
                 for key in ("_closed_window_bindings","_closed_titles","_close_sent"):
                     if req.get(key):source[key]=dict(req[key])
                 return False
+            # The end of one process says nothing about another window of the same program.
+            left=[w["title"] for w in windows_of_program(req,program)] if program else []
+            if left:emit("answer",tr("agent.closed_others_open",title[:120],", ".join(left[:3])[:300]));return True
             emit("answer",host.closure_text(state));return True
         handle=source.get("externalWindow") or 0;used=program_in_use(source) if quiet_mode(req) else None
         if used:
@@ -2230,6 +2262,8 @@ def instant_command(source,emit,read):
             if plan.get("advised"):presses.update(ComboBox="expand")
             same=[x for x in page.get("items",[]) if str(x.get("label","")).split("\t")[0].replace("&","").strip().casefold()==wanted
                   and presses.get(x.get("role")) in (x.get("actions") or [])]
+            # The menu at the top and a heading further down often carry the same name and lead to the same place.
+            if plan.get("of_page") and len(same)>1:same=same[:1]
             if plan.get("advised") and len(same)==1:
                 # A switch is only pressed when it is known to stand the other way.
                 now={"on":1,"off":0}.get(same[0].get("now"))
@@ -2951,7 +2985,7 @@ def forget_task_result(turn):
 
 def keep_task_result(req,kind,reason,started):
     """Keep what a finished task did, without typed text or addresses, so that the person can say whether it worked."""
-    program=req.get("_method_program") or "";steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
+    program=req.get("_method_program") or program_by_name(req);steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
     if not memory_enabled(req):return False
     with db() as c:
         c.execute("INSERT OR REPLACE INTO task_results(turn,conversation,program,title,steps,result,reason,calls,duration_ms,method,counted,stamp,rules) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -4512,7 +4546,7 @@ def place_now(req,handle=None):
 
 def teach(c,rule,said,where,place,source="user"):
     """Keep one rule that the person gave. The same rule again only makes it surer."""
-    now=time.time();rule=" ".join(str(rule or "").split())[:240]
+    now=time.time();rule=" ".join(str(rule or "").split())[:700]
     if len(rule.split())<3 or private_text(rule) or private_text(said):return False
     same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='taught' AND program=?",(place,)) if b.casefold()==rule.casefold()),None)
     if same:c.execute("UPDATE memory SET status='active',updated=? WHERE id=?",(now,same))
@@ -4557,14 +4591,15 @@ def known_rules(req):
     """What the person taught: for everything, and for the program and the website in use."""
     if not memory_enabled(req):return []
     program,site=place_now(req)
-    with db() as c:rows=c.execute("SELECT id,program,body,title,status,source FROM memory WHERE kind='taught' AND status IN ('active','learned') AND program IN ('',?,?) ORDER BY status,updated DESC LIMIT 60",(program or "-",site or "-")).fetchall()
+    with db() as c:rows=c.execute("SELECT id,program,body,title,status,source FROM memory WHERE kind='taught' AND status IN ('active','learned') AND program IN ('',?,?,?) ORDER BY program='',status,updated DESC LIMIT 60",(program or "-",site or "-",program_by_name(req) or "-")).fetchall()
     out=[];size=0;goal=recall_keys(req.get("goal",""))
     for ident,place,rule,said,status,source in rows:
         # A correction stands before Yak until a task done by it was called right. Then it is part of what Yak knows, and comes up only where it fits.
         alike=len(goal&recall_keys(rule+" "+said))
-        if status=="learned" and alike<2:continue
+        # What belongs to the program that is named or in use holds in every language.
+        if status=="learned" and alike<2 and not place:continue
         size+=len(rule)
-        if size>1500:break
+        if size>3000:break
         out.append(dict(id=ident,rule=rule,holds_for=place or "everything",**({} if status=="learned" else {"not_proven_yet":True}),**({"review_of_the_task":said} if source=="review" else {})))
         if alike>=2:req.setdefault("_rules_tried",[]).append(ident)
     req["_rules_known"]={r["id"] for r in out}
@@ -5225,7 +5260,11 @@ def session_context(req):
                     "execution_over_budget":0,"execution_truncated":0}
         with db() as c:
             dialogue_rows=c.execute("SELECT id,turn,kind,payload FROM agent_events WHERE conversation=? AND turn!=? AND kind IN ('user','terminal') ORDER BY id DESC LIMIT ?",(conv,task_id,10 if memory_enabled(req) and conversation_entry(req)["summary"] else 16)).fetchall()
-        candidates=[]
+        candidates=[];answered=set()
+        for _,turn,kind,payload in dialogue_rows:
+            try:
+                if kind=="terminal" and json.loads(payload).get("kind") in ("answer","utility","launch"):answered.add(turn)
+            except (ValueError,AttributeError):pass
         for event_id,turn,kind,payload in dialogue_rows:
             if kind=="terminal" and req.get("provider") and not (req.get("shareResults") or req.get("resumeContext")):
                 allocation["dialogue_private"]+=1
@@ -5235,6 +5274,9 @@ def session_context(req):
             if kind=="terminal" and record.get("kind") not in ("answer","utility","launch"):
                 allocation["dialogue_non_dialogue"]+=1
                 continue
+            if kind=="user" and turn not in answered:
+                # Without this a stopped request looks like one that still waits, and it is carried out or answered in place of the new one.
+                record=dict(record,ended="Stopped by the person or ended without a result. It is over. Neither do nor answer it, unless the current request asks for that.");req["_earlier_unfinished"]=True
             cap=min(1000,max(160,budget//3))
             if len(json.dumps(record,ensure_ascii=False))>cap:
                 value=str(record.get("text",""))
@@ -6143,7 +6185,36 @@ def refresh_control_execution_frame(args,req):
 
 _in_way={}
 
-def clear_cover(el,point,scope):
+def refuse_offer(req,uia,box,handle):
+    """An offer that nobody asked for covers the page: press No, or its X. Never a button that agrees, and nothing where work, money or a check of the person is at stake. Returns the name of the pressed button."""
+    import re
+    from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern
+    goal=str((req or {}).get("goal") or "")
+    if not req or req.get("closePopups") is not True or req.get("readOnly") is True or req.get("agent") is not True or policy_read().get("system") not in (None,"allow"):return None
+    # The person speaks about such a window themselves. Then their words decide.
+    if re.search(spoken("offer_subject"),goal,re.I) or only_closes_message(goal):return None
+    shown=uia.CreatePropertyCondition(30022,False);seen=[]
+    texts=box.FindAll(4,uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50020),shown))
+    for i in range(min(texts.Length,40)):seen.append(str(texts.GetElement(i).CurrentName or ""))
+    if re.search(spoken("offer_leave")," ".join([str(box.CurrentName or ""),*seen]),re.I) or re.search(spoken("presence_question")," ".join(seen)):
+        diagnostic("offer_left");return None
+    fields=box.FindAll(4,uia.CreateAndCondition(uia.CreatePropertyCondition(30003,50004),shown))
+    for i in range(min(fields.Length,10)):
+        if str(fields.GetElement(i).GetCurrentPropertyValue(30045) or "").strip():return None # Something was already written there.
+    pressable=uia.CreateOrCondition(uia.CreatePropertyCondition(30003,50000),uia.CreatePropertyCondition(30003,50005))
+    rows=box.FindAll(4,uia.CreateAndCondition(pressable,shown));buttons=[]
+    for i in range(min(rows.Length,40)):
+        one=rows.GetElement(i);name=" ".join(str(one.CurrentName or "").split()).casefold().strip(" .!")
+        if name and one.CurrentIsEnabled and one.GetCurrentPropertyValue(30031):buttons.append((name,one))
+    # In a program of its own a plain No or Close can mean lost work, so only the polite refusal counts there.
+    for kind in ("offer_polite","offer_no","offer_close") if is_browser(Path(psutil_name(handle)).name) else ("offer_polite",):
+        for name,one in buttons:
+            if re.fullmatch(spoken(kind),name,re.I):
+                check_cancellation();one.GetCurrentPattern(10000).QueryInterface(IUIAutomationInvokePattern).Invoke()
+                diagnostic("offer_refused",way=kind);return name
+    return None
+
+def clear_cover(el,point,scope,req=None):
     """What lies over a control inside its own program. An open menu puts an empty layer over the window, and pressing that layer only closes the menu. A small window that waits for an answer is not touched: its name is kept, so that the person can be asked."""
     from comtypes import COMError
     from pywinauto.uia_defines import IUIA
@@ -6168,6 +6239,23 @@ def clear_cover(el,point,scope):
             if not name:
                 text=row.FindFirst(4,uia.CreatePropertyCondition(30003,50020));name=" ".join(str(text.CurrentName or "").split()) if text else ""
             there.append(name[:80])
+            if len(there)==1:cover=row
+        if not there:
+            # Many pages build such a window without calling it one. Then it is the largest part around what lies there that does not hold the wanted control.
+            cover=up=above;shared=None
+            for _ in range(24):
+                up=uia.ControlViewWalker.GetParentElement(up)
+                if not up:break
+                shared=next((i for i,x in enumerate(inside) if uia.CompareElements(up,x)),None)
+                if shared is not None:break
+                cover=up
+            # Both must lie in the same page. In the frame of the browser, Close would close a tab.
+            if shared is None or not any(x.CurrentControlType==50030 for x in inside[shared:]):cover=None
+        if cover and refuse_offer(req,uia,cover,scope[0]):
+            until=time.monotonic()+2;clear=False
+            while not clear and time.monotonic()<until:check_cancellation();time.sleep(.08);clear=point_hits_control(el,point)
+            diagnostic("offer_gone",verified=clear)
+            if clear:return True
         if there:_in_way.update(name=there[0]);diagnostic("small_window_in_way",named=bool(there[0]));return False
         if str(above.CurrentName or "").strip() or not above.GetCurrentPropertyValue(30031):return False # IsInvokePatternAvailable
         from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern
@@ -6290,7 +6378,7 @@ def prepare_control_operation(args,req):
                 raise NativeExecutionError("foreground_mismatch","input_prepare")
         point=((rect.left+rect.right)//2,(rect.top+rect.bottom)//2)
         guard_implicit_close(scope,req,point=point)
-        if not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req) and not clear_cover(el,point,scope):
+        if not reaches_control(el,point) and not uncover_field(item,binding,args,frame,req) and not clear_cover(el,point,scope,req):
             try:
                 above=item_at(point).element_info.element
                 there,mine=above.CurrentBoundingRectangle,el.CurrentBoundingRectangle
@@ -7513,11 +7601,26 @@ def expert_command(exe,private,url,picture=False,site="google"):
     return [str(exe),"--user-data-dir="+str(expert_folder(site)),private,"--no-first-run","--no-default-browser-check","--disable-features=CalculateNativeWinOcclusion",
         "--force-renderer-accessibility","--window-position=-20000,0","--window-size=1200,900",*(["--lang=en-US"] if picture else []),"--new-window",url]
 
+def front_again(front,pid,seconds=5):
+    """A new browser takes the front, even outside the screen, and then the keys of the person go nowhere. The window they were in gets it back."""
+    import win32gui,win32process
+    until=time.monotonic()+seconds
+    try:
+        while time.monotonic()<until:
+            if win32process.GetWindowThreadProcessId(win32gui.GetForegroundWindow())[1]==pid:
+                if win32gui.IsWindow(front):win32gui.SetForegroundWindow(front)
+                diagnostic("expert_front_returned",verified=win32gui.GetForegroundWindow()==front);return
+            time.sleep(.05)
+    except Exception as exc:diagnostic("expert_front_returned",verified=False,type=type(exc).__name__)
+
 def expert_start(command,site="google",state="busy"):
     """Starts the browser of an expert, writes down which process it is, and gives it its guard."""
     import subprocess,psutil,sys
     quiet=subprocess.STARTUPINFO();quiet.dwFlags=subprocess.STARTF_USESHOWWINDOW;quiet.wShowWindow=4
+    import win32gui
+    front=win32gui.GetForegroundWindow()
     own=psutil.Process(subprocess.Popen(command,startupinfo=quiet,close_fds=True).pid);talk_note(site,own,state)
+    if front:_threads.Thread(target=front_again,args=(front,own.pid),daemon=True).start()
     try:subprocess.Popen([sys.executable,"-I","-B","-c",TALK_GUARD,str(expert_folder(site).with_suffix(".pid")),str(own.pid),str(own.create_time()),str(os.getppid()),str(TALK_SECONDS)],
         stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW,close_fds=True)
     except (OSError,psutil.Error) as exc:diagnostic("expert_guard_failed",type=type(exc).__name__)
@@ -8227,6 +8330,11 @@ def google_first(req,emit,read):
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
+    # Which website is open and what was asked just before: without that "open the food section" means nothing.
+    page=page_in_front(req);site=page[1] if page else ""
+    if "." in site and not site.replace(".","").isdigit() and not site.endswith((".local",".lan",".internal",".home")):place=" (the website "+site_name(site)+" is open in the browser in front, and the request most likely means it)"
+    earlier=" ".join(str(next(reversed(req.get("recentGoals") or []),"")).split())[:200].rstrip(" .!?")
+    if earlier and not private_text(earlier) and search_eligible(" ".join(re.sub(r"[^\w\s]"," ",earlier).split())):place+=" (just before, the person asked: "+earlier+")"
     asked=goal.rstrip(" .!")+place+". Windows 11: "+google_words("how")
     # The program is open already: what can be pressed there goes with the question, so that the expert need not ask for it.
     name=named_program(goal);there=next((r["handle"] for r in everything_open(req) if not r.get("minimized") and same_program(name,re.split(r" [-\u2013\u2014] ",str(r.get("title") or ""))[-1])),0) if name else 0
@@ -8251,6 +8359,45 @@ def google_first(req,emit,read):
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
     diagnostic("google_first",steps=len(steps),do=len(found["fields"].get("do") or []))
     return expert_row(req,emit,read)
+
+def page_in_front(req):
+    """The website that the person looks at: (window, host). None when no browser is in front."""
+    front=next((r for r in everything_open(req) if not r.get("minimized")),None)
+    try:
+        if not front or not is_browser(Path(psutil_name(front["handle"])).name):return None
+        import __main__ as host
+        address=next(iter(address_fields(host.window_identity(front["handle"]))),"")
+        return front["handle"],site_of_address(address) if address else ""
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("page_in_front_failed",type=type(exc).__name__);return None
+
+def page_first(req,emit,read,choose):
+    """A person who says "go to food" while a website is open means that website, in whatever language it is said. The model that works for the person sees the names on the page and what was said before, and picks. One press then, without an expert and without a question."""
+    import re
+    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or experts_only(req) or req.get("provider") and req.get("shareResults") is not True:return False
+    goal=" ".join(str(req.get("goal") or "").split())
+    if not 2<=len(goal)<=300 or private_text(goal) or "://" in goal or named_program(goal) or window_words(goal):return False
+    page=page_in_front(req)
+    if not page:return False
+    from pywinauto.uia_defines import IUIA
+    handle,site=page;began=time.monotonic();uia=IUIA().iuia;names=[]
+    try:
+        root=uia.ElementFromHandle(handle).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
+        rows=shown_controls(root,(50005,50000,50019,50011),handle,cap=600)[0] if root else []
+        names=[n for n in dict.fromkeys(" ".join(str(r["name"] or "").split()) for r in rows) if 1<len(n)<=80 and not private_text(n)][:160]
+    except InterruptedError:raise
+    except Exception as exc:check_cancellation();diagnostic("page_names_failed",type=type(exc).__name__)
+    if not names:return False
+    before=[str(g)[:200] for g in (req.get("recentGoals") or [])[-3:] if not private_text(str(g))]
+    def valid(v):
+        if not isinstance(v,dict) or type(v.get("number")) is not int or not 0<=v["number"]<=len(names) or type(v.get("here")) is not bool:raise ValueError("Page choice")
+    chosen=choose(dict(request=goal,open_website=site,requests_before=before,on_the_page=[f"{i}. {n}" for i,n in enumerate(names,1)]),valid)
+    req["_about_page"]=chosen["here"] or chosen["number"]>0
+    diagnostic("page_first",names=len(names),found=chosen["number"]>0,here=chosen["here"],before=len(before),duration_ms=round((time.monotonic()-began)*1000))
+    if not chosen["number"]:return False
+    name=names[chosen["number"]-1]
+    if re.search(spoken("expert_not_alone"),name,re.I):return False
+    return instant_command(dict(req,_instant_plan=dict(kind="named",name=name,clicked=True,of_page=True)),emit,read)
 
 def google_go(req,emit,read):
     """"Go to X", where nothing on this computer is called X: the address is known from last time, or Google is asked, and the site is opened. No model is needed. False leaves the request to the model."""
@@ -16922,8 +17069,8 @@ def close_tabs(req,binding,refs,others=False):
         if not plan:return dict(verified=True,already=True,closed=[],note="There are no other tabs. Nothing was sent.")
     # The tab that the person wants to keep stays, whatever the model has chosen.
     keep=tabs_to_keep(req.get("goal"))
-    if keep:
-        wanted=[p for p in plan if keep["name"] not in p[1].casefold()]
+    if keep and keep["name"]:
+        wanted=[p for p in plan if not tab_is(keep["name"],p[1])]
         if len(wanted)<len(plan):diagnostic("kept_tab_spared",count=len(plan)-len(wanted))
         if not wanted:raise NativeActionRejected("tab_to_be_kept")
         plan=wanted
@@ -18852,9 +18999,24 @@ def launch_application_matches(info,hwnd,binding):
         return Path(owner[2]).resolve()==Path(info["path"]).resolve()
     return info["aumid"].casefold() in window_aumids(hwnd,owner[0])
 
+_own_browsers={}
+
+def own_browser(pid):
+    """Whether this process is the hidden browser in which Yak asks an expert. It is a Chrome or an Edge like the person's, but it belongs to Yak: it is not listed, not worked in and not closed for them."""
+    import psutil
+    try:
+        process=psutil.Process(pid);key=(pid,process.create_time())
+        if key not in _own_browsers:
+            if len(_own_browsers)>400:_own_browsers.clear()
+            mine=("--user-data-dir="+str(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-browser")).casefold()
+            _own_browsers[key]=is_browser(process.name()) and any(a.strip('"').casefold().startswith(mine) for a in process.cmdline()[1:])
+        return _own_browsers[key]
+    except (psutil.Error,OSError,KeyError):return False
+
 def window_visible_on_desktop(hwnd):
-    import ctypes,win32gui
+    import ctypes,win32gui,win32process
     if not win32gui.IsWindowVisible(hwnd):return False
+    if own_browser(win32process.GetWindowThreadProcessId(hwnd)[1]):return False
     cloaked=ctypes.c_int()
     hr=ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(hwnd),14,ctypes.byref(cloaked),ctypes.sizeof(cloaked))
     return hr!=0 or not cloaked.value
@@ -18901,6 +19063,84 @@ def protected_windows(pid=None):
         return True
     win32gui.EnumWindows(collect,None)
     return rows[:20]
+
+def protected_rows(pid=None):
+    """Protected windows with the name of their program, as the readers of names expect them."""
+    import psutil;rows=[]
+    for w in protected_windows(pid):
+        try:rows.append(dict(w,handle=w["window_handle"],program=psutil.Process(w["pid"]).name().casefold()))
+        except psutil.Error:pass
+    return rows
+
+def raised_by_the_person(pid):
+    """A program that merely runs as administrator, not one of Windows itself."""
+    import win32api,win32security
+    try:
+        process=win32api.OpenProcess(0x1000,False,pid)
+        try:
+            token=win32security.OpenProcessToken(process,8)
+            try:sid=win32security.GetTokenInformation(token,25)[0];return sid.GetSubAuthority(sid.GetSubAuthorityCount()-1)<0x4000
+            finally:token.Close()
+        finally:process.Close()
+    except Exception:return False
+
+def close_protected(req,wanted,named=False):
+    """Windows takes no input for a program that runs as administrator, but it does accept the close request that the taskbar and the title bar send. Returns (closed, still open), or None when nothing was sent."""
+    import re,win32gui,win32process
+    goal=str(req.get("goal") or "")
+    if req.get("readOnly") is True or req.get("agent") is not True or req.get("agentTools") is not True or policy_read().get("destructive") not in (None,"allow"):return None
+    rows=protected_rows();first=next((w for w in rows if w["handle"]==wanted),None)
+    if not first or not raised_by_the_person(first["pid"]):return None
+    heard=heard_program(goal,[first])
+    if not named and not tab_named(goal,first["title"]+" "+first["program"].rsplit(".",1)[0]) and not heard:return None
+    many=bool(re.search(spoken("many_windows"),goal,re.I))
+    # One program of Windows shows many different tools, so the title has to be the same too.
+    group=[w for w in rows if w["handle"]==wanted or many and w["program"]==first["program"] and w["title"]==first["title"] and raised_by_the_person(w["pid"])]
+    sent=[]
+    for w in group:
+        check_cancellation()
+        try:
+            if win32process.GetWindowThreadProcessId(w["handle"])[1]!=w["pid"] or win32gui.GetWindowText(w["handle"])[:160]!=w["title"]:continue
+            win32gui.PostMessage(w["handle"],0x112,0xF060,0);sent.append(w)
+        except win32gui.error:pass
+    if not sent:return None
+    until=time.monotonic()+4
+    while time.monotonic()<until and any(win32gui.IsWindow(w["handle"]) and win32gui.IsWindowVisible(w["handle"]) for w in sent):check_cancellation();time.sleep(.05)
+    left=[w for w in group if win32gui.IsWindow(w["handle"]) and win32gui.IsWindowVisible(w["handle"])]
+    req["_method_program"]=first["program"]
+    diagnostic("protected_closed",asked=len(sent),left=len(left));return len(group)-len(left),left
+
+def direct_close_protected(req,emit):
+    """"Close X" where X is a protected window: no model is needed for it."""
+    import re
+    goal=str(req.get("goal") or "")
+    if req.get("mode")!="chat" or len(goal)>120:return False
+    plan=instant_parse(goal) or instant_parse(" ".join(re.sub(spoken("many_windows")," ",goal,flags=re.I).split()))
+    if not plan or plan["kind"] not in ("close","close_all") or not plan.get("name"):return False
+    rows=protected_rows();name=plan["name"].casefold()
+    fits=[w for w in rows if w["title"].casefold()==name or w["program"].rsplit(".",1)[0]==name]
+    if not fits:
+        fits=[w for w in rows if heard_program(plan["name"],[w])]
+        # An ordinary window may be meant as well. Then the usual way decides.
+        if not fits or heard_program(plan["name"],windows_by_program(req)):return False
+    if len({w["title"] for w in fits})!=1:return False
+    done=close_protected(req,fits[0]["handle"],True)
+    if done is None:return False
+    emit("answer",protected_answer(fits[0]["title"],done),**({} if not done[1] else {"reason":"clarification"}));return True
+
+def protected_answer(title,done):
+    return tr("agent.window_protected",title) if done[1] else tr("agent.closed_all",done[0]) if done[0]>1 else tr("agent.protected_closed",title)
+
+def program_by_name(req):
+    """The open program that the request names, in any language, also when its window is protected."""
+    if "_named_program" in req:return req["_named_program"]
+    req["_named_program"]="";goal=str(req.get("goal") or "")
+    try:
+        rows=windows_by_program(req)+protected_rows();found=heard_program(goal,rows)
+        req["_named_program"]=found[0] if found else next((w["program"] for w in rows if tab_named(goal,w["title"])),"")
+    except InterruptedError:raise
+    except Exception as exc:diagnostic("named_program_failed",type=type(exc).__name__)
+    return req["_named_program"]
 
 def startup_window(hwnd):
     """A splash screen has neither a title bar nor a resizable frame, and does not fill its monitor."""

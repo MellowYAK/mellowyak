@@ -5702,3 +5702,18 @@ Date: 2026-12-28. Source before: alpha.626 (a74f7d3). Files: worker.py, Companio
 - Yak no longer falls over at the start when voices of OpenRouter are chosen: work begun while the window is built comes back to the right thread. This holds for everything begun there.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.628 Protected windows can be closed, corrections by program
+
+Date: 2026-12-28. Source before: alpha.627 (cd3de9e). Files: runtime_yak.py, expert_plan.py, worker.py, Interaction.cs, Companion.cs, VoiceOptions.cs, words.json, languages.txt.
+
+- A program that runs as administrator (Performance Monitor, Task Manager) refuses input, but accepts the close request that the taskbar sends. Yak uses it now, also for all windows of the same tool, without a model when the name is said. System windows stay excluded; read-only mode and the rule for asking first are respected. The wrong sentence that Yak has to be started as administrator is gone.
+- What the person writes to a review is found by the program that the request names, in any language, also when that program is not in front. A longer note is kept (700 instead of 240 characters).
+- New setting "Close windows that get in the way, and go on" (on by default, page Access). A window on a web page that covers the wanted control and was not asked for (home page, notifications, cookies, newsletter) is refused with No or its X, and the task goes on. Never a button that agrees. Unsaved work, deleting, paying and checks of the person are left alone; in other programs only a polite refusal such as "Not now" is pressed.
+- The choice for people who mix languages while speaking is called "Hebrew, English and Russian mixed", and its explanation is always shown under "You speak".
+- A request is understood from what is open. When a website is in front, the chosen model gets the names on the page and the last requests, and picks what is meant, in any language and with misheard words. Such a request no longer goes to the expert, who does not see the page. The expert is told which website is open and what was asked just before; his question back is first answered from the screen, and "open the browser" while it is open is no result.
+- The hidden browser window in which Yak asks an expert is no longer taken for a program of the person. "Close Google Chrome" had closed that one and reported success while the person's window stayed open. It is left out of every list and search of windows, and gives the front back when it starts. When another window of the closed program is still open, the answer says so.
+- A request that was stopped is marked as over in what the model reads, and an answer without any action is checked once against the current request. A search for a car had been answered with the closing of tabs from before.
+- "Close the other tabs", with or without the name of the one that stays, is one quick action without a model in Hebrew, English and Russian: tab after tab with the keyboard, checked at the end. The name is found when the title writes it without the space or in other letters. The advice "close everything but X" of an expert now closes tabs when tabs were asked for, never windows of other programs.
+
+STATUS: built. The result in the real Yak follows.

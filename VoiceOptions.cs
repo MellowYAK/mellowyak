@@ -130,7 +130,7 @@ sealed partial class Yak {
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.gain"),Margin=new Thickness(4)});voiceOptionsPanel.Children.Add(microphoneGain);
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.language"),Margin=new Thickness(4)});
         speechLanguage.ItemsSource=new[]{L("speech.english"),L("speech.russian"),L("speech.hebrew"),L("speech.many")};speechLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(speechLanguage);
-        var manyHelp=new TextBlock {Text=L("speech.many_help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4),Visibility=Visibility.Collapsed};voiceOptionsPanel.Children.Add(manyHelp);speechLanguage.SelectionChanged+=delegate {manyHelp.Visibility=ManyLanguages?Visibility.Visible:Visibility.Collapsed;if(earReady)WarmEar();};
+        var manyHelp=new TextBlock {Text=L("speech.many_help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)};voiceOptionsPanel.Children.Add(manyHelp);speechLanguage.SelectionChanged+=delegate {if(earReady)WarmEar();};
         voiceOptionsPanel.Children.Add(new TextBlock {Text=L("speech.answer_language"),Margin=new Thickness(4)});System.Windows.Automation.AutomationProperties.SetName(answerLanguage,L("speech.answer_language"));System.Windows.Automation.AutomationProperties.SetName(speechLanguage,L("speech.language"));
         answerLanguage.ItemsSource=new[]{L("speech.answer_same"),L("speech.english"),L("speech.russian"),L("speech.hebrew")};answerLanguage.SelectedIndex=0;voiceOptionsPanel.Children.Add(answerLanguage);
         var inside=new StackPanel {Margin=new Thickness(6)};
