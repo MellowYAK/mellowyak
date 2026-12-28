@@ -4911,3 +4911,16 @@ Date: 2026-12-28. Source before: alpha.549 (b4395b1). Files: runtime_yak.py, wor
 - The log tells how much of a request the model on this computer had to read anew.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.550, 2026-12-28
+
+- PASS on 550, "Close all the windows of the Celculator, there are too many" with three calculators and the clock open: three windows closed in 2 seconds without a model; the clock stayed open.
+- PASS on 550 with agw-35b, "In the open Clock window go to Stopwatch and tell me what is written there": done, 43.6 seconds. 27 of them the engine read rules that it had already read; repaired in 551.
+
+### Alpha.551 The local model does not read the rules again
+
+Date: 2026-12-28. Source before: alpha.550 (ac06312). Files: runtime_yak.py, worker.py.
+
+- The model on this computer read all rules and functions again at the start of nearly every request, about 15,000 tokens in 27 seconds, although it had read them ahead. The reason: the steps of the request stood inside the description of the functions, and the rules asked for a title only in new conversations. One changed word near the beginning makes the engine throw away everything after it. Now the rules and functions have the same text in every request; the steps stand beside the request itself.
+
+STATUS: built. The result in the real Yak follows.

@@ -250,6 +250,16 @@ def plan_fields():
     if not plan_state.get("own"):return PLAN_FIELDS
     return dict(plan_step=dict(type="integer",description="Which of these steps this action belongs to: "+"; ".join("%d. %s"%(i,s) for i,s in enumerate(plan_state["steps"],1))))
 
+def near_model(req):
+    """A model on this computer decides, and not an outside agent."""
+    return bool(req) and not req.get("provider") and not brain_mode()
+
+def plan_wanted():
+    """What a model on this computer is told about the steps, beside the request."""
+    if not plan_state.get("asked"):return {}
+    if plan_state.get("steps"):return dict(steps_of_this_request=["%d. %s"%(i,s) for i,s in enumerate(plan_state["steps"],1)],steps_note="Give plan_step with every action: the number of the step that it belongs to.")
+    return dict(steps_note="Give plan with your first action: the 2 to 6 steps of the whole request.")
+
 def plan_show(done=False):
     if not plan_state.get("steps"):return
     if done:plan_state["at"]=len(plan_state["steps"])+1
@@ -263,6 +273,9 @@ def plan_show(done=False):
 PLAN_FIELDS=dict(
     plan=dict(type="array",items=dict(type="string"),description="With your first action the 2 to 6 steps of the whole request, in order, each in 2 to 6 plain words in the language of the request. The person sees them. Later an empty list."),
     plan_step=dict(type="integer",description="The number of the planned step that this action belongs to, from 1."))
+NEAR_PLAN_FIELDS=dict(
+    plan=dict(type="array",items=dict(type="string"),description="Only when steps_note asks for a plan: the 2 to 6 steps of the whole request, in order, each in 2 to 6 plain words in the language of the request. The person sees them. Otherwise leave it out."),
+    plan_step=dict(type="integer",description="Only when steps_note asks for it: the number of the planned step that this action belongs to, from 1."))
 PLAN_TOOLS={"yak.app_open","yak.app_open_url","yak.window_present","yak.window_focus","yak.window_close","yak.control_action","yak.surface_input","yak.surface_observe","yak.app_find","yak.list_windows"}
 
 def answer_language(goal,before="",chosen=""):
@@ -545,7 +558,10 @@ def native_planning_tools(contracts,req=None):
                 contract=dict(contract,description=contract["description"]+" "+mapping_description)
         mapping[wire]=dict(name=name,description=contract["description"],schema=schema)
         # A longer request is told to the person as a plan. The fields are the same in every step, so that the model reads them only once.
-        if plan_state.get("asked") and name in PLAN_TOOLS:
+        if near_model(req) and name in PLAN_TOOLS:
+            # A model on this computer reads all functions again when one word in them changes, which takes half a minute. The steps themselves stand in the request.
+            told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(NEAR_PLAN_FIELDS);mapping[wire]["advertised"]=told
+        elif plan_state.get("asked") and name in PLAN_TOOLS:
             told=json.loads(json.dumps(schema));told.setdefault("properties",{}).update(plan_fields());told["required"]=[*told.get("required",[]),*plan_fields()];mapping[wire]["advertised"]=told
     return mapping
 
@@ -3875,7 +3891,7 @@ def recent_topics(req,c):
 def with_labels(req,envelope):
     """Speaker and conversation labels are part of the result format; as optional fields the model left them out."""
     if not memory_enabled(req) or not envelope.endswith("}"):return envelope
-    label='"so_far":"at most 25 words"' if conversation_entry(req)["title"] else '"title":"3-6 words on the topic","tags":["1-4 tags"],"so_far":"at most 25 words"'
+    label='"so_far":"at most 25 words"' if conversation_entry(req)["title"] and not near_model(req) else '"title":"3-6 words on the topic","tags":["1-4 tags"],"so_far":"at most 25 words"'
     return envelope[:-1]+',"speaker":{"name":"who says they are speaking","quote":"their exact words"} or null,"chat":{'+label+'}}'
 
 def label_reminder(req):
