@@ -4652,3 +4652,12 @@ Date: 2026-12-28. Source before: alpha.625 (7e85012). Files: Look.cs, Companion.
 - How long the model thinks before each step (automatic, off, short, medium, deep) is chosen directly on the Model page, for models of this computer and of the internet, and kept for each model by itself. `studio.py --unset MODEL key` puts one setting back to automatic. A model at OpenRouter that cannot work without thinking gets the shortest one instead of off.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.627 A proven close, no fall at the start
+
+Date: 2026-12-28. Source before: alpha.626 (a74f7d3). Files: worker.py, Companion.cs.
+
+- Closing a program that only hides itself: when exactly that program was ended afterwards, the end of its process proves the close. Before, Yak had closed Copilot and still said that he could not make sure.
+- Yak no longer falls over at the start when voices of OpenRouter are chosen: work begun while the window is built comes back to the right thread. This holds for everything begun there.
+
+STATUS: built. The result in the real Yak follows.

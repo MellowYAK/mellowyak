@@ -3009,7 +3009,11 @@ def without_exited_programs(checks,observations):
             if data.get("process_state")=="exited" and data.get("process_stamp"):ended[(data.get("pid"),data["process_stamp"])]=int(row["id"])
             continue
         if data.get("closed") is True and data.get("verified") is True and data.get("outcome")=="application_exited":exited[data.get("pid")]=int(row["id"])
-    return {h:c for h,c in checks.items() if not exited.get(c["identity"].get("pid"),0)>c["action"]
+    def gone(c):
+        # Windows itself is asked last: a window cannot outlive the exact process that owned it.
+        i=c["identity"]
+        return bool(i.get("pid") and i.get("process_stamp")) and rt.closed_process_state((i["hwnd"],(i["pid"],i["process_stamp"]),i.get("window_class"),None),0).get("process_state")=="exited"
+    return {h:c for h,c in checks.items() if not gone(c) and not exited.get(c["identity"].get("pid"),0)>c["action"]
             and not ended.get((c["identity"].get("pid"),c["identity"].get("process_stamp")),0)>c["action"]}
 
 def closure_state(closure_checks,observations):
@@ -3160,6 +3164,10 @@ def closing_question(req,handle,receipt):
     rt.diagnostic("closing_question_read",selected=True)
     return target
 
+def stopped_pid(row):
+    try:return json.loads(row["result"]).get("stopped")
+    except (ValueError,TypeError,AttributeError):return None
+
 def direct_closure_completion(req,closure_checks,observations):
     """Complete a fully-verified, unambiguous single-operation window-close request directly."""
     if not closure_checks:return None
@@ -3167,7 +3175,9 @@ def direct_closure_completion(req,closure_checks,observations):
     if len(closure_checks)>1 and closure_state(closure_checks,observations).get("process_state")!="exited":return None
     # Only a window close may have been performed; never auto-complete a multi-step task.
     extra={o["tool"] for o in observations if not o.get("host_context") and o["tool"] not in ("yak.window_close","yak.window_status") and not rt.is_observation(o["tool"])
-           and not (o["failed"] and o["tool"]=="yak.application_graceful_exit")}
+           and not (o["failed"] and o["tool"]=="yak.application_graceful_exit")
+           # Some programs only hide when they are closed. Ending exactly that program belongs to the same request.
+           and not (o["tool"]=="yak.process_stop" and stopped_pid(o) in {c["identity"].get("pid") for c in closure_checks.values()})}
     if extra:return None
     ids=[o["id"] for o in observations if o["tool"]=="yak.window_status" and
          o.get("closure_handle") in closure_checks and not o["failed"]]
@@ -6983,7 +6993,9 @@ def run_tools(req,choice):
             elif name in ("yak.control_action","yak.surface_input") and (req.get("_native_receipt") or {}).get("menu_entries"):
                 check=None # The action already returned the entries of the menu that it opened.
             elif name in ("yak.process_stop","yak.process_close"):
-                check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.process_list",{"pid":a["pid"]})
+                # The program whose window was closed before is ended now. The look at that window proves both at once.
+                closed_here=next((h for h,c in reversed(list(closure_checks.items())) if a.get("pid") and c["identity"].get("pid")==a["pid"]),None)
+                check=("yak.port_list",{"port":a["port"]}) if "port" in a else ("yak.window_status",{"handle":closed_here}) if closed_here else ("yak.process_list",{"pid":a["pid"]})
             elif name=="yak.service_control":
                 check=("yak.service_list",{"query":a["service"]})
             elif name in ("yak.git_commit","yak.git_push"):
