@@ -3038,6 +3038,10 @@ def direct_closure_completion(req,closure_checks,observations):
     if rt.unresolved(rt.task_id) or rt.pending_input_markers():return None
     if req.get("_pending_effect_verification"):return None
     state=closure_state(closure_checks,observations)
+    whole=req.get("_program_closed")
+    if whole and not rt.more_than_one_step(req) and not any(w["program"].casefold()==whole[0].casefold() for w in rt.everything_open(req)):
+        # All windows of this program were closed together, and Windows shows none of them any more. A program such as the file manager runs on without windows.
+        return dict(text=rt.tr("agent.closed_all",whole[1]),status="complete",evidence=ids,verification=dict(observation=ids[-1],typed_proof="window_absence"))
     # A program left without windows may or may not be what the user asked for.
     # With other windows still open, the closed one may have been only a dialog of that program.
     if state.get("process_state")=="alive":return None

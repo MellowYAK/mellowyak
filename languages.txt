@@ -158,6 +158,7 @@ he.instant.moved|{0} נמצא עכשיו בתיקייה {1}.|{0} נמצא עכש
 he.instant.unchanged|שלחתי "{0}", אבל לא נראה שינוי על המסך.|שלחתי "{0}", אבל לא נראה שינוי על המסך.
 he.instant.unknown|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.|התחלתי "{0}", אבל לא הצלחתי לוודא את התוצאה. כדאי לבדוק את המסך לפני ניסיון נוסף.
 he.agent.presence_question|הדף מבקש סימן שיש כאן אדם: "{0}". זו החלטה שלך, ולכן עוד לא לחצתי. ללחוץ עליו בשבילך עכשיו?|הדף מבקש סימן שיש כאן אדם: "{0}". זו החלטה שלך, ולכן עוד לא לחצתי. ללחוץ עליו בשבילך עכשיו?
+he.agent.closed_all|סגרתי את כל החלונות: {0}.|סגרתי את כל החלונות: {0}.
 he.agent.closure_process_exited|החלון נסגר, והתוכנה כבר לא פועלת.|החלון נסגר, והתוכנה כבר לא פועלת.
 he.agent.closure_process_alive|החלון נסגר. התוכנה עדיין פועלת ברקע.|החלון נסגר. התוכנה עדיין פועלת ברקע.
 he.agent.closure_other_windows|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.|החלון נסגר. לתוכנה יש עוד חלונות פתוחים.
@@ -800,6 +801,7 @@ agent.observed_assessment|Observed result, based on the available evidence (may 
 agent.url_observation_limit|The window and rendered page were observed. The window title matches the requested host. The exact URL and full page content were not independently verified.|Окно и отображённая страница наблюдались. Заголовок окна соответствует запрошенному узлу. Точный URL и полное содержимое страницы независимо не проверены.
 agent.one_time_authorization|Authorize this one operation only? It is bound to the exact tool and parameters below, runs once, and then protection is restored. The earlier action stays unresolved and unchanged.|Разрешить только эту одну операцию? Она привязана к точному инструменту и параметрам ниже, выполняется один раз, после чего защита восстанавливается. Предыдущее действие остаётся нерешённым и неизменным.
 agent.closure_confirmed|Confirmed: the requested window is closed.|Подтверждено: запрошенное окно закрыто.
+agent.closed_all|I closed all of its windows: {0}.|Закрыты все окна: {0}.
 agent.closure_process_exited|Confirmed: the window is closed and its program is no longer running.|Подтверждено: окно закрыто, программа больше не работает.
 agent.closure_process_alive|The window is closed. The program is still running in the background.|Окно закрыто. Программа продолжает работать в фоне.
 agent.closure_other_windows|The window is closed. The program is still running and has other open windows.|Окно закрыто. Программа продолжает работать, у неё есть другие открытые окна.

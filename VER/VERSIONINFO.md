@@ -4412,3 +4412,12 @@ Date: 2026-12-28. Source before: alpha.502 (bfd762e). Files: `Small.cs` (new), `
 - The owner asked 502 to close all folder windows. It closed them one by one and wrongly said that it was done; the final check refused this. `window_close` now closes all windows of a program in one call (`all_of_program`) and always names the windows of that program that are still open. The list of open windows carries handle and pid, so it is not asked for again.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.504 Start of Yak repaired, and a quick end after closing all windows
+
+Date: 2026-12-28. Source before: alpha.503 (d40d4fb). Files: `Small.cs`, `Companion.cs`, `runtime_yak.py`, `worker.py`, `words.json`, `languages.txt`.
+
+- 503 did not open: the small window used the Stop button before it was made. `Small.cs` was also missing from the published source and is in it now.
+- When all windows of a program were closed together and Windows shows none of them any more, the task ends at once without asking the model again. A window that stays open names the taskbar menu as a second way.
+
+STATUS: built. The result in the real Yak follows.

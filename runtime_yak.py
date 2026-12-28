@@ -1000,6 +1000,12 @@ def early_labels(handle):
             return look[4]
     return visible_labels(handle)
 
+def more_than_one_step(req):
+    """Whether the request goes on after its first action. When in doubt the model decides whether it is finished."""
+    import re
+    said=str(req.get("goal") or "")
+    return len(said.split())>14 or bool(re.search(spoken("goes_on"),said,re.I))
+
 def others_of_program(req,program,close):
     """The other windows of the same program. When all shall close, each gets the same request as its X button, and what stays open is named."""
     import win32gui
@@ -1017,7 +1023,9 @@ def others_of_program(req,program,close):
         while time.monotonic()<until and any(win32gui.IsWindow(w["handle"]) for w in asked):check_cancellation();time.sleep(.05)
         out["also_closed"]=[w["title"] for w in asked if not win32gui.IsWindow(w["handle"])];rest=left()
         diagnostic("program_windows_closed",asked=len(asked),closed=len(out["also_closed"]),left=len(rest))
+        if not rest:req["_program_closed"]=(program,1+len(out["also_closed"]))
     out["still_open_of_this_program"]=[dict(title=w["title"],handle=w["handle"],pid=w["pid"]) for w in rest]
+    if close and rest:out["another_way"]="A window that stays open may ask something: read its question first. If it asks nothing, the button of this program on the taskbar has Close all windows in its menu of the right mouse button."
     return out
 
 def everything_open(req):

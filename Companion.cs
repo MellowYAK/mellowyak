@@ -604,7 +604,7 @@ sealed partial class Yak : Window {
             }
         };
         Labelling(mic,"glyph.mic","word.talk","word.talk");Labelling(send,"glyph.send","ui.send","ui.send");Labelling(stop,"glyph.stop","ui.stop","ui.stop");
-        stop.IsEnabledChanged+=delegate {RefreshWriting();};
+        stop.ClickMode=ClickMode.Press;stop.IsEnabledChanged+=delegate {RefreshWriting();};
         BuildWriting(writing);BuildAsk();
         AutoDirection(status);
         RefreshPages();FitCard(SystemParameters.WorkArea.Height-200);
