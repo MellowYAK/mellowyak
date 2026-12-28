@@ -3608,7 +3608,7 @@ Date: 2026-12-28. Source before: alpha.526 (2578cad). Files: Small.cs, Ear.cs, C
 - A program name that was written as it sounds is matched with the open programs by its consonants, and the match is shown to the model.
 - Yak does not close a program when the words of the person sound like another open one. Before, "close Copilot", heard as two other words, closed Chrome.
 
-STATUS: built. The result in the real Yak follows.
+STATUS: built, pushed. In the real Yak: the bubble of the person opens beside Yak without covering Stop and without opening the chat: PASS. Three live updates of the words in one sentence spoken by the owner (`heard_live_3` in the host log): PASS. Recognition loaded on the RTX 3050 at the start (`ear_ready_cuda0`), and loaded again in 2 seconds at the next press after its process was ended: PASS. The return by itself without a press, and the switch in the settings, are not tested. The guard against closing another program was called with the really open windows and refused Chrome for "close Claude": PASS; not yet seen in a whole request.
 
 ### Alpha.528 The automatic cloud model acts again
 
@@ -3616,4 +3616,4 @@ Date: 2026-12-28. Source before: alpha.527 (c7bf86d). Files: runtime_yak.py.
 
 - With the automatic choice of OpenRouter as the model, every request was sent to be drawn and failed (HTTP 400). It now thinks and acts like any other model.
 
-STATUS: built. The result in the real Yak follows.
+STATUS: built, pushed. The choice of the way was checked by calling the function; no request with the automatic choice was sent, because it costs money of the owner. The free Nemotron 3 Ultra answers HTTP 404: OpenRouter lists its only server as down, this is no fault of Yak.
