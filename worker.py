@@ -7234,7 +7234,7 @@ def run_tools(req,choice):
                 if ran and req.get("_page_steps_done"):
                     # The expert saw the request done on the page: Yak stops here and says so, without another round of the model.
                     req["_reported_status"]="complete";rt.execution_state(req,"agent","completed",remaining=False,definitions=True)
-                    emit("answer",rt.tr("expert.page_done",goal),reason="completed");return
+                    emit("answer",rt.tr("expert.page_done",str(req.get("goal") or "").strip()[:200]),reason="completed");return
                 if ran:beside=dict(beside,note="Yak has already carried out ALL these steps on the page, one after another; steps_already_done lists them. Do not do any of them again. Look once at the page: if it shows what the person asked, finish now; otherwise do only what is missing.")
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("page_steps_failed",type=type(exc).__name__)

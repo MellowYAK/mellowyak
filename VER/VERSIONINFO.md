@@ -6404,3 +6404,11 @@ Date: 2026-12-28. Source before: alpha.700 (aa1747d). Files: runtime_yak.py work
 - alpha.701: done words include it is done, the task is done, a bare done, זהו, בוצע; when the expert says done Yak stops at once and reports success (expert.page_done); the frames on the screen show #number (the number the expert was given) or a short mark of their own before every name.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.702 The success report names the request
+
+Date: 2026-12-28. Source before: alpha.701 (a928f3e). Files: worker.py
+
+- My run on 701 (Hyundai i30 2012-2016) SUCCEEDED: 13 rounds, Skoda removed, Hyundai, i30, from 2012, until 2016, Search; Google said "It is done" and Yak stopped at once (191 s in all). The report showed an inner packet instead of the request. alpha.702: the report names the request.
+
+STATUS: built. The result in the real Yak follows.
