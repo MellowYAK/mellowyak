@@ -5471,3 +5471,13 @@ Date: 2026-12-28. Source before: alpha.600 (d1e6762). Files: Wake.cs, Extras.cs,
 - Phrases that sound alike, such as "hey yeah" and "hey you", are told apart from the call.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.602 Whole action plans from the experts
+
+Date: 2026-12-28. Source before: alpha.601 (32e2cef). Files: expert_plan.py, runtime_yak.py, languages.txt, words.json.
+
+- An expert can give a whole plan as JSON: open, place and close windows, press, choose, fill, keys, scroll, wait, repeat over files, and sort files into folders. Yak checks the whole plan before the first step and carries it out with its own tools and their usual approvals, without the model on this computer.
+- Closing and moving files run only when the person asked for that in their own words. Names of files never leave the computer. Work that is not saved stays open and is reported.
+- When an expert needs to know something about this computer, Yak looks it up and asks again: open programs, buttons in the window, installed programs, the system, or a picture when its own switch is on.
+
+STATUS: built. The result in the real Yak follows.
