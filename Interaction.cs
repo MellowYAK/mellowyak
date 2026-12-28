@@ -46,13 +46,23 @@ sealed partial class Yak {
         if(routerIds==null)return;
         routerFiltering=true;
         try{
-            int count=SearchModels(routerList,routerIds,routerSearch.Text,routerOpenAI,model.Text.Trim(),provider.SelectedIndex==3 && (routerFree || freeOnly.IsChecked==true));
-            routerNote.Text=provider.SelectedIndex==3 && (routerFree || freeOnly.IsChecked==true)?String.Format(L("free.list"),count):String.Format(L("catalog.matches"),count,routerIds.Length);
+            int count=SearchModels(routerList,routerIds,routerSearch.Text,routerOpenAI,model.Text.Trim(),provider.SelectedIndex==3 && routerFree);
+            routerNote.Text=freeReleased?L("free.released"):provider.SelectedIndex==3 && routerFree?String.Format(L("free.list"),count):String.Format(L("catalog.matches"),count,routerIds.Length);
             var free=Array.FindAll(routerIds,FreeModel);freePick.ItemsSource=free;freePick.SelectedItem=model.Text.Trim();freeNote.Text=String.Format(L("free.list"),free.Length);
         }finally{routerFiltering=false;}
     }
     const string RouterAuto="openrouter/auto",RouterFree="openrouter/free";
     readonly CheckBox freeOnly=Option("free.only");readonly ComboBox freePick=new ComboBox {MaxDropDownHeight=320,MinHeight=44,Margin=new Thickness(0,6,0,4)};
+    // The list always holds every model. Choosing one that may cost money turns the free-only rule off in plain sight, a free one turns it on again. Kept with the settings.
+    bool freeReleased;
+    void ShowFreePart(){freePick.Visibility=freeNote.Visibility=freeOnly.IsChecked==true?Visibility.Visible:Visibility.Collapsed;}
+    void KeepFreeOnly(){if(freeOnly.IsChecked==true)System.IO.File.WriteAllText(FreeOnlyPath,"1");else System.IO.File.Delete(FreeOnlyPath);freeReleased=false;}
+    void FreeRule(){
+        if(settings.Visibility!=Visibility.Visible)return;
+        string id=model.Text.Trim();bool router=provider.SelectedIndex==3;
+        if(router && id.Length>0 && !FreeModel(id) && freeOnly.IsChecked==true){Hold(routerList);freeReleased=true;freeOnly.IsChecked=false;ShowFreePart();routerNote.Text=L("free.released");}
+        else if(freeReleased && (!router || FreeModel(id))){Hold(router?(FrameworkElement)routerList:provider);freeReleased=false;freeOnly.IsChecked=true;ShowFreePart();if(router)ApplyRouterModelSearch();}
+    }
     readonly StackPanel freeBody=new StackPanel();readonly TextBlock freeNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,0,4,4)};
     string FreeOnlyPath {get{return System.IO.Path.Combine(home,"free-only.flag");}}
     readonly StackPanel routerBox=new StackPanel {Visibility=Visibility.Collapsed};
@@ -104,9 +114,12 @@ sealed partial class Yak {
         Add(buttons,L("router.reload"),LoadRouterList);
         var links=Row();
         Add(links,L("router.keys"),delegate {KeyPage(routerNote);});
-        Add(links,L("router.free"),delegate {routerFree=true;routerOpenAI=false;ApplyRouterModelSearch();routerList.IsDropDownOpen=routerIds!=null;});
-        Add(links,L("router.openai"),delegate {routerOpenAI=true;routerFree=false;ApplyRouterModelSearch();});
-        Add(links,L("router.all"),delegate {routerOpenAI=routerFree=false;ApplyRouterModelSearch();});
+        Button allShown=null,freeShown=null,openShown=null;
+        Action marks=delegate {foreach(var b in new[]{allShown,freeShown,openShown}){bool on=b==(routerFree?freeShown:routerOpenAI?openShown:allShown);b.BorderBrush=Ink(on?"Accent":"Line");b.BorderThickness=new Thickness(on?2:1);b.FontWeight=on?FontWeights.Bold:FontWeights.Normal;System.Windows.Automation.AutomationProperties.SetItemStatus(b,on?L("router.shown"):"");}};
+        Action<bool,bool> show=delegate(bool free,bool openAI){routerFree=free;routerOpenAI=openAI;marks();ApplyRouterModelSearch();routerList.IsDropDownOpen=routerIds!=null;};
+        allShown=Add(links,L("router.all"),delegate {show(false,false);});
+        freeShown=Add(links,L("router.free"),delegate {show(true,false);});
+        openShown=Add(links,L("router.openai"),delegate {show(false,true);});marks();
         var hint=new TextBlock {Text=L("router.hint"),TextWrapping=TextWrapping.Wrap};
         routerBox.Children.Add(hint);
         var freeHelp=new TextBlock {Text=L("free.help"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,0,4,8)};
@@ -115,15 +128,16 @@ sealed partial class Yak {
             try{System.IO.Directory.CreateDirectory(home);if(freeOnly.IsChecked==true)System.IO.File.WriteAllText(FreeOnlyPath,"1");else System.IO.File.Delete(FreeOnlyPath);}catch(Exception){freeOnly.IsChecked=System.IO.File.Exists(FreeOnlyPath);status.Text=L("ui.cannot_save_preferences");return;}
             // A model that costs money is not used any more, so it does not stay in the field either.
             if(freeOnly.IsChecked==true && provider.SelectedIndex==3 && !FreeModel(model.Text.Trim()))model.Text=RouterFree;
-            autoButton.IsEnabled=freeOnly.IsChecked!=true;ApplyRouterModelSearch();
+            freeReleased=false;Hold(freeOnly);ShowFreePart();ApplyRouterModelSearch();
         };
-        autoButton.IsEnabled=freeOnly.IsChecked!=true;
+        ShowFreePart();
         System.Windows.Automation.AutomationProperties.SetName(freePick,L("router.free"));freeNote.Text=L("router.loading");
         foreach(UIElement one in new UIElement[]{freeOnly,freeHelp,freePick,freeNote})freeBody.Children.Add(one);
         freePick.SelectionChanged+=delegate {var value=freePick.SelectedItem as string;if(!routerFiltering && value!=null && provider.SelectedIndex==3 && child==null && model.Text!=value)model.Text=value;};
         freeBody.IsVisibleChanged+=delegate {if(freeBody.IsVisible && routerIds==null)LoadRouterList();};
         freeBody.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
         provider.SelectionChanged+=delegate {
+            routerFree=routerOpenAI=false;marks();FreeRule();Hold(provider.IsKeyboardFocusWithin || provider.IsDropDownOpen?(FrameworkElement)provider:installedList);
             hint.Visibility=links.Visibility=autoButton.Visibility=freeBody.Visibility=provider.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
         };
         secret.PasswordChanged+=delegate {
@@ -156,6 +170,7 @@ sealed partial class Yak {
             if(!routerFiltering && value!=null && provider.SelectedIndex>0 && child==null && model.Text!=value)model.Text=value;
         };
         model.TextChanged+=delegate {
+            FreeRule();
             freePick.SelectedItem=model.Text;
             if(provider.SelectedIndex>0 && (routerList.SelectedItem as string)!=model.Text)
                 routerList.SelectedIndex=routerList.Items.IndexOf(model.Text);

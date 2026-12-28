@@ -887,6 +887,8 @@ api.http|Provider request failed (HTTP {0}).|Ошибка запроса к пр
 free.only|Use only free models|Использовать только бесплатные модели
 free.help|The model you chose is tried first. When it is busy or does not answer, Yak goes on to the next free one by itself until one answers. While this is on, Yak uses nothing at OpenRouter that costs money, not for drawing or searching either. Free models may keep what is sent to them.|Сначала пробуется выбранная модель. Если она занята или не отвечает, Yak сам переходит к следующей бесплатной, пока одна не ответит. Пока это включено, Yak не использует в OpenRouter ничего платного, в том числе для рисования и поиска. Бесплатные модели могут сохранять то, что им отправлено.
 free.list|{0} free models. The chosen one is tried first, the others take over when it does not answer.|Бесплатных моделей: {0}. Выбранная пробуется первой, остальные заменяют её, если она не отвечает.
+free.released|This model may cost money at OpenRouter, so "Use only free models" was turned off. Choose a free model and it turns on again.|Эта модель может быть платной в OpenRouter, поэтому «Использовать только бесплатные модели» выключено. Выберите бесплатную модель, и оно включится снова.
+router.shown|shown now|показано сейчас
 router.free|Free models|Бесплатные модели
 free.next|The model did not answer. Trying another free one: {0}|Модель не ответила. Пробую другую бесплатную: {0}
 free.none|No free model answers at the moment. Try again in a few minutes, or choose another model in the settings.|Сейчас ни одна бесплатная модель не отвечает. Повторите через несколько минут или выберите другую модель в настройках.

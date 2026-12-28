@@ -398,15 +398,36 @@ sealed partial class Yak {
         foreach(var line in text.Split('\n')){if(line.Trim().Length==0)continue;var row=reader.Deserialize<Dictionary<string,object>>(line);object kind;if(row.TryGetValue("event",out kind) && Object.Equals(kind,wanted))return row;}
         throw new InvalidOperationException("no_answer");
     }
+    // Lists above are filled again when the provider changes. What the person has just used stays at its place on the screen meanwhile.
+    ScrollViewer heldPage;FrameworkElement heldOne;double heldAt;bool heldMoving;
+    double HeldNow(){return heldOne.TransformToAncestor(heldPage).Transform(new Point()).Y;}
+    void Hold(FrameworkElement one){
+        if(heldPage==null || !one.IsVisible || !heldPage.IsAncestorOf(one))return;
+        heldOne=one;heldMoving=false;heldAt=HeldNow();
+    }
+    void HoldIn(ScrollViewer page){
+        heldPage=page;
+        page.ScrollChanged+=delegate(object from,ScrollChangedEventArgs e){
+            if(e.OriginalSource!=page || heldOne==null)return;
+            if(!heldOne.IsVisible || !page.IsAncestorOf(heldOne)){heldOne=null;return;}
+            // The person scrolled: the new place is the right one.
+            if(e.ExtentHeightChange==0){if(!heldMoving)heldAt=HeldNow();heldMoving=false;return;}
+            double off=HeldNow()-heldAt;
+            if(Math.Abs(off)>1){heldMoving=true;page.ScrollToVerticalOffset(page.VerticalOffset+off);}
+        };
+    }
     void BuildConfigs(StackPanel host){
         installedList.Margin=new Thickness(0);installedList.IsVisibleChanged+=delegate {if(installedList.IsVisible)ListInstalled();};provider.SelectionChanged+=delegate {if(installedList.IsVisible)ListInstalled();};
-        host.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=installedList});
+        var here=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=installedList};host.Children.Add(here);
         var card=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=configsBody};host.Children.Add(card);
         configsModel.SelectionChanged+=delegate {
             var item=configsModel.SelectedItem as ComboBoxItem;if(configsFilling || configsBusy || item==null)return;configsShown=Convert.ToString(item.Tag);configsAll=false;FillConfigs();
         };
         configsBody.IsVisibleChanged+=delegate {if(configsBody.IsVisible){configsShown="";configsAll=false;FillConfigs();}};provider.SelectionChanged+=delegate {if(configsBody.IsVisible)FillConfigs();};model.LostFocus+=delegate {if(configsBody.IsVisible)FillConfigs();};
         card.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=configsBody});
+        // Only what belongs to the chosen provider is shown. The way back to this computer is the list of providers, so that part is open then.
+        Action fit=delegate {bool local=provider.SelectedIndex==0;here.Visibility=configsBody.Visibility=local?Visibility.Visible:Visibility.Collapsed;if(!local && byHandPart!=null)byHandPart.IsExpanded=true;};
+        fit();provider.SelectionChanged+=delegate {fit();};host.IsVisibleChanged+=delegate {if(host.IsVisible)fit();};
     }
     // ---- the model on this computer is chosen from a list, never written ----
     readonly StackPanel modelChoice=new StackPanel();readonly ComboBox localPick=new ComboBox {MinHeight=44};readonly TextBlock localNote=new TextBlock {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,0)};bool localFilling,localBusy;Expander byHandPart;
@@ -443,12 +464,14 @@ sealed partial class Yak {
         finally{localFilling=false;localBusy=false;localPick.IsEnabled=true;}
     }
     // ---- every model on this computer, also while a model on the internet is in use ----
-    readonly StackPanel installedList=new StackPanel {Margin=new Thickness(3,4,3,12)};bool installedBusy;
+    readonly StackPanel installedList=new StackPanel {Margin=new Thickness(3,4,3,12)};bool installedBusy,installedAgain;
     async void ListInstalled(){
-        if(installedBusy)return;installedBusy=true;installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));var wait=Words(L("task.wait"),15,InkSoft);installedList.Children.Add(wait);
+        if(installedBusy){installedAgain=true;return;}installedBusy=true;installedAgain=false;var wait=Words(L("task.wait"),15,InkSoft);
+        // A list that is there already stays until the new one is ready.
+        if(installedList.Children.Count<2){installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));installedList.Children.Add(wait);}
         try{
             var found=await ModelTool("--list","models");var rows=((System.Collections.IEnumerable)found["models"]).OfType<Dictionary<string,object>>().ToList();
-            installedList.Children.Remove(wait);if(rows.Count==0)installedList.Children.Add(Words(L("local.no_models"),15,InkSoft));
+            installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));if(rows.Count==0)installedList.Children.Add(Words(L("local.no_models"),15,InkSoft));
             foreach(var r in rows){
                 string name=Convert.ToString(r["name"]);object v;var says=new List<string>();
                 if(r.TryGetValue("gb",out v) && v!=null)says.Add(String.Format(L("local.size"),Convert.ToDouble(v,CultureInfo.InvariantCulture).ToString("0.0")));
@@ -462,6 +485,7 @@ sealed partial class Yak {
             }
         }catch(Exception ex){HostLog(ex.GetType().Name);wait.Text=L("local.unread");}
         finally{installedBusy=false;}
+        if(installedAgain)ListInstalled();
     }
     async void FillConfigs(){
         string name=configsShown.Length>0?configsShown:model.Text.Trim();if(configsBusy)return;

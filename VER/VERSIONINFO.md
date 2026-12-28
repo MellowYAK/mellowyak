@@ -5675,3 +5675,13 @@ Date: 2026-12-28. Source before: alpha.623 (fd440d8). Files: runtime_yak.py, wor
 - Plain questions about the computer (which program uses the most memory or processor, free space, battery) are answered by Windows itself in English, Russian and Hebrew, without an expert and without a model.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.625 Every model can be chosen, the settings page stays in place
+
+Date: 2026-12-28. Source before: alpha.624 (d1d76ac). Files: Interaction.cs, Look.cs, Companion.cs, languages.txt.
+
+- The model list of OpenRouter always holds every model. The buttons All, Free and Only OpenAI choose what is shown, the active one is marked. Choosing a model that may cost money turns "Use only free models" off and says so; a free one turns it on again. The rule is kept with the settings.
+- With a provider on the internet, the models and configurations of this computer are not on the page. They come back with the local provider.
+- When the provider changes, what the person has just used stays at its place on the screen while the rest of the page is filled.
+
+STATUS: built. The result in the real Yak follows.

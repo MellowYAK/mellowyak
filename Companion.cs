@@ -527,7 +527,7 @@ sealed partial class Yak : Window {
             nav.Children.Add(choice);
         }
         var layout=settingsLayout;layout.Height=520;layout.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});layout.ColumnDefinitions.Add(new ColumnDefinition());
-        scroller.Content=content;
+        scroller.Content=content;HoldIn(scroller);
         var right=new Grid();
         right.Children.Add(scroller);
         Grid.SetColumn(side,0);Grid.SetColumn(right,1);layout.Children.Add(side);layout.Children.Add(right);
@@ -722,7 +722,7 @@ sealed partial class Yak : Window {
             File.WriteAllLines(Path.Combine(home,"preferences.txt"),new[]{provider.SelectedIndex==0 && model.Text.Trim().Length>0?model.Text.Trim():savedLocal??"",quiet.IsChecked.ToString(),locale.SelectedIndex.ToString(),voice.SelectedValue as string ?? "",llama.IsChecked.ToString(),speak.IsChecked.ToString(),memory.IsChecked.ToString(),port.Text.Trim(),contextSize.Text,gpuLayers.Text,provider.SelectedIndex.ToString(),model.Text.Trim(),profile.SelectedIndex.ToString(),"1",split.Text.Trim(),tone.SelectedIndex.ToString(),managedSelected && provider.SelectedIndex==0 && llama.IsChecked==true && model.Text==ManagedAlias?"managed-local-v1":""});
             SaveMediaChoice();
             SavePersonality();
-            SaveVoiceOptions();
+            SaveVoiceOptions();KeepFreeOnly();
             savedPreferences=true;
             settings.Visibility=Visibility.Collapsed; Draw();
         } catch(IOException) { status.Text=L("ui.cannot_save_preferences"); }
