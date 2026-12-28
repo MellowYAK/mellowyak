@@ -9042,6 +9042,22 @@ def page_steps_run(req,emit,read,beside):
         # The element of exactly this place, by the way it is used: ticked, chosen, pressed or opened.
         from pywinauto.uia_defines import IUIA
         uia=IUIA().iuia;dll=IUIA().UIA_dll
+        if str(name).startswith("close tab: "):
+            # A browser tab is closed by its title: the tabs move as others close, so their places do not hold.
+            want=name[len("close tab: "):]
+            try:
+                tabs=uia.ElementFromHandle(page[0]).FindAll(4,uia.CreatePropertyCondition(30003,50019))
+                for i in range(tabs.Length):
+                    tab=tabs.GetElement(i);title=" ".join(str(tab.CurrentName or "").split())
+                    if not title.startswith(want):continue
+                    shut=tab.FindFirst(4,uia.CreatePropertyCondition(30003,50000))
+                    if not shut:continue
+                    from pywinauto.uia_element_info import UIAElementInfo
+                    from pywinauto.controls.uiawrapper import UIAWrapper
+                    UIAWrapper(UIAElementInfo(shut)).invoke();time.sleep(.25);return True
+            except InterruptedError:raise
+            except Exception:check_cancellation()
+            return False
         if again and kind in ("checkbox","choice") and name:
             # The tick box itself, by its name, even where the site hides it behind its text.
             try:
@@ -9106,7 +9122,8 @@ def page_steps_run(req,emit,read,beside):
     cut=0
     for i,p in enumerate(plans):
         k=p[1].get("kind");cut=i+1
-        if k in ("focus_box","type","pick_box") or k=="keys" and p[1].get("keys")!=["enter"] or k=="press_box" and p[1].get("of") in ("checkbox","choice"):continue
+        # A press on the page that does not lead away goes on too: closing tabs, ticking, pressing buttons the expert listed in order.
+        if k in ("focus_box","type","pick_box") or k=="keys" and p[1].get("keys")!=["enter"] or k=="press_box" and (p[1].get("of") in ("checkbox","choice","button") or str(p[1].get("name","")).startswith("close tab: ")) and i<len(plans)-1:continue
         break
     if len(plans)>cut:diagnostic("page_steps_one_by_one",dropped=len(plans)-cut);plans=plans[:cut]
     if not plans and steps:return False
@@ -9173,7 +9190,7 @@ def page_steps_run(req,emit,read,beside):
         diagnostic("page_step_effect",came=came,went=went)
     did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+"."+happened+" "
-    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or choose \"value\" in [number] for a list or a drop-down (Yak sets it at once; several such in one answer are fine, such as from-year and to-year), or press Enter (after typing in a search box that has no search button), or press a keyboard shortcut such as press ctrl+w 3 times (for what is not on the page, such as the browser's tabs, and whenever a shortcut is quicker), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, give them all, in order, one per line. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
+    form=" Answer with the next step, in one of these forms: press \"label\" [number], or type \"text\" into [number], with the number of the field, or choose \"value\" in [number] for a list or a drop-down (Yak sets it at once; several such in one answer are fine, such as from-year and to-year), or press Enter (after typing in a search box that has no search button), or press a keyboard shortcut such as press ctrl+w 3 times (for what is not on the page, such as the browser's tabs, and whenever a shortcut is quicker), or scroll down, or open https://the-address when the person wants a different site than the one open (give its address, do not search for it); or say that it is done. When you are sure of several steps in a row, such as filling fields and then pressing search, or closing several tabs, give them all at once, in order, one per line: Yak carries them out one after another without asking between them, and shows you the page after. Say done only when the results really match what the person asked; if the search words were poor, say what to type instead."
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     head+=form
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))

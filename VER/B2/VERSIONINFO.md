@@ -5527,3 +5527,12 @@ Date: 2026-12-28. Source before: alpha.718 (5f372ae). Files: runtime_yak.py
 - alpha.719: the page map also holds the browser window's own tabs (browser tab: title) and their close buttons (close tab: title), numbered first and drawn in the picture, so the expert can name the tabs to close or to go to by number. Tabs of the page itself are not repeated.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.720 Expert commands in one go: close tabs by title, several presses per round
+
+Date: 2026-12-28. Source before: alpha.719 (8934a12). Files: runtime_yak.py
+
+- Owner: closing tabs is not a task for the brain: the expert can give the commands at once (shortcuts, or the numbers of the tabs to close), and Yak carries them out one after another without the model. The balance is not found yet.
+- alpha.720: a close-tab step is done by the tab title (tabs move as others close), through the close button of that tab. Presses of buttons and close-tab steps that the expert lists in order now run in one round, one after another, without a question between them; the step form tells the expert to give such steps all at once.
+
+STATUS: built. The result in the real Yak follows.
