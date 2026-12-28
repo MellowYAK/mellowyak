@@ -34,23 +34,33 @@ sealed partial class Yak {
         };
         bubble.Closed+=delegate {if(!small)CardGone();};BuildFeelings();glideWatch.Start();Closed+=delegate {glideWatch.Stop();};microphoneLevel.ValueChanged+=delegate {HeardLevel(microphoneLevel.Value);};
     }
+    // The request was taken but its worker does not run yet. The bubble says so before anything else is prepared.
+    bool heard,handing;
+    void Heard(string text){
+        HostLog("request_heard");heard=true;fullAsked=acted=false;smallAnswer=smallSaid="";rateNow=null;steps.Clear();ForgetPlan();
+        Tongue(text);if(answerLanguage.SelectedIndex>0)tongue=speechLanguages[answerLanguage.SelectedIndex-1];
+        currentGoal=text;status.Text="";dismiss.Stop();RefreshSmall();
+    }
+    void NotTaken(){if(!heard)return;heard=false;currentGoal="";RefreshSmall();}
     // From the moment of the request the chat folds away and everything is told in the bubble over Yak: what he does, where, and what he is busy with.
     void RefreshSmall(){
-        if(compactTalk==null)return;
-        bool on=(child!=null && chatRunning || Gliding || byVoice && openingMic) && mood!=Mood.Ask && reviewToken==null && !fullAsked && IsVisible && sheetName.Length==0 && toolPage.Visibility!=Visibility.Visible;
+        if(compactTalk==null || handing)return;
+        bool on=(heard || child!=null && chatRunning || Gliding || byVoice && openingMic) && mood!=Mood.Ask && reviewToken==null && !fullAsked && IsVisible && sheetName.Length==0 && toolPage.Visibility!=Visibility.Visible;
         if(on){
             if(!small){cardWas=card.IsVisible && !byVoice;card.Visibility=Visibility.Collapsed;}
             acted|=desktopPresentation || Gliding || steps.Count>0;
             if(microphoneCancel!=null && !card.IsVisible){bool writes=mood==Mood.Think;string drawn=writes?"writes":"hears";if(cardMode!="listen" || cardDrawn!=drawn){if(cardMode!="listen")heardWords="";DrawHeard(writes);cardDrawn=drawn;}else CardAim();}
-            else WorkCard(child!=null && live!=null?liveTitle.Text+(liveWhere.Text.Length>0?" · "+liveWhere.Text:""):T("small.scrolling"));
+            else WorkCard(child!=null && live!=null?liveTitle.Text+(liveWhere.Text.Length>0?" · "+liveWhere.Text:""):T(heard || child!=null?"live.preparing":"small.scrolling"));
         }
         if(on==small)return;
         small=on;
         if(!on){
-            bubble.IsOpen=false;
+            // The same card changes its words, so that the answer does not blink.
+            bool tells=!(fullAsked || mood==Mood.Ask || reviewToken!=null || child==null && cardWas && !acted) && child==null && IsVisible && (smallAnswer.Length>0 || status.Text.Length>0);
+            cardTight=false;if(!tells)bubble.IsOpen=false;
             // An answer in words alone belongs to the conversation. After an action the page stays free and the bubble tells how it ended.
             if(fullAsked || mood==Mood.Ask || reviewToken!=null || child==null && cardWas && !acted)card.Visibility=Visibility.Visible;
-            else if(child==null && IsVisible)EndBubble();
+            else if(tells)EndBubble();
         }
         Anchor();if(card.IsVisible)feed.ScrollToEnd();
     }
@@ -58,7 +68,7 @@ sealed partial class Yak {
     void EndBubble(){
         string said=smallAnswer.Length>0?smallAnswer:status.Text;if(said.Length==0)return;
         string heading=T("end.stopped")+". ";if(mood==Mood.Halt && said.StartsWith(heading,StringComparison.Ordinal))said=said.Substring(heading.Length); // The heading says it already.
-        string brief=Brief(said),more=brief.Length<said.Trim().Length?T("small.more"):"";
+        said=PlainWords(said);string brief=Brief(said),more=brief.Length<said.Trim().Length?T("small.more"):"";
         // "Done" needs a result that the worker confirmed. Words alone are no proof, and what was done without proof says so.
         bool bad=mood==Mood.Sigh,sure=mood==Mood.Happy && endSure,open=mood==Mood.Happy && acted && !endSure;
         SayCard(bad?"bad":mood==Mood.Halt?"stop":sure?"good":open?"open":"",bad?T("end.failed"):mood==Mood.Halt?T("end.stopped"):sure?T("end.done"):open && !endAsks?T("end.unsure"):"",brief,more,bad);
@@ -116,7 +126,7 @@ sealed partial class Yak {
     }
     async void Replace(string text){
         input.Clear();StopWithReason(Mood.Halt,L("small.replaced"));
-        for(int i=0;i<60 && (child!=null || cooperativeStopping);i++)await Task.Delay(100);
+        for(int i=0;i<240 && (child!=null || cooperativeStopping);i++)await Task.Delay(25);
         if(child!=null){input.Text=text;return;}
         input.Text=text;Execute("chat");
     }

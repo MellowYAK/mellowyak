@@ -28,8 +28,12 @@ class Stop(Exception):
     def __init__(self,stage,sent=False,tell="",note=""):
         super().__init__(stage);self.stage=stage;self.sent=sent;self.tell=tell;self.note=note
 
+class Refused(ValueError):
+    """A plan that is not taken, with the step in which the mistake is."""
+    step=None
+
 def _need(good,why):
-    if not good:raise ValueError(why)
+    if not good:raise Refused(why)
 
 def _text(value,most,why="text",place=False):
     _need(isinstance(value,str),why);value=value.strip()
@@ -91,7 +95,9 @@ def _step(raw,count,lists,depth,item):
         amount=given.get("amount",5);_need(given.get("direction") in ("up","down") and type(amount) is int and 1<=amount<=20,"scroll");out.update(direction=given["direction"],amount=amount)
     elif kind=="read":
         out["folder"]=_path(given.get("folder"))
-        masks=[m.strip() for m in re.split("[;,|]",_text(given.get("pattern","*"),80,"pattern")) if m.strip()]
+        # A checked plan is checked again before it runs, and then it holds the list.
+        mask=given.get("pattern","*");mask=";".join(mask) if isinstance(mask,list) and all(isinstance(m,str) for m in mask) else mask
+        masks=[m.strip() for m in re.split("[;,|]",_text(mask,80,"pattern")) if m.strip()]
         _need(0<len(masks)<=8 and not any(re.search(r'[\\/:<>"\x00-\x1f]',m) for m in masks),"pattern");out["pattern"]=masks
         name=_text(given.get("save_as"),30,"save_as");_need(re.fullmatch(r"\w+",name),"save_as");out["save_as"]=name;lists.add(name)
     elif kind=="file":
@@ -113,7 +119,13 @@ def _step(raw,count,lists,depth,item):
 
 def _steps(raw,count,lists,depth=0,item=False):
     _need(isinstance(raw,list) and raw and depth<=2,"plan")
-    return [_step(s,count,lists,depth,item) for s in raw]
+    out=[]
+    for s in raw:
+        try:out.append(_step(s,count,lists,depth,item))
+        except Refused as exc:
+            if exc.step is None:exc.step=s
+            raise
+    return out
 
 def validate(raw):
     """The plan in its plain form, with only known fields. ValueError when anything in it is unknown, too long or of another type: then nothing of it is done."""
@@ -141,43 +153,193 @@ def careful(texts):
 def step_texts(step):
     return [v for k in ("name","entry","field","text","address") for v in [step.get(k)] if v]+[*(step.get("also") or [])]
 
-def from_fields(found):
-    """The steps of the short form as a plan, when there is more among them than opening and pressing. None leaves the answer as it is."""
-    rows=found.get("do");ask=found.get("ask") if isinstance(found.get("ask"),str) else ""
-    if not isinstance(rows,list):rows=[]
-    if not ask.strip() and not any(isinstance(r,dict) and "do" in r for r in rows):return None
-    steps=[]
-    for r in rows:
-        if isinstance(r,dict) and "do" not in r:
-            if not any(r.values()):continue # An empty row of the form.
-            if set(r)<={"open","go"}:r=dict(do="open",address=r["go"]) if r.get("go") else dict(do="open",name=r.get("open"))
-            elif "press" in r and not r.get("open"):r=dict(do="press",name=r["press"],**{k:v for k,v in r.items() if k not in ("press","open","go")})
-        # The program and then its address: only the page is opened.
-        if isinstance(r,dict) and r.get("do")=="open" and r.get("address"):
-            r={k:v for k,v in r.items() if k!="name"}
-            if steps and isinstance(steps[-1],dict) and steps[-1].get("do")=="open":steps.pop()
-        # Windows + arrow is a place for the window that was opened last. Other key combinations are no label of a button.
-        if isinstance(r,dict) and r.get("do")=="keys" and str(r.get("keys") or "").strip().casefold().startswith("win"):r=dict(do="press",name=r["keys"])
-        if isinstance(r,dict) and r.get("do")=="press" and re.match(r"\s*(?:win(?:dows)?(?: key)?|ctrl|alt|shift)\s*\+",str(r.get("name") or ""),re.I):
-            to=re.search(r"(left|right|up|down)",r["name"],re.I);last=next((s.get("name") for s in reversed(steps) if isinstance(s,dict) and s.get("do")=="open"),"")
-            if not to or not last or not r["name"].strip().casefold().startswith("win"):continue
-            r=dict(do="window",name=last,place=dict(up="maximize",down="minimize").get(to[1].lower(),to[1].lower()))
-        if isinstance(r,dict) and r.get("do")=="window" and r in steps:continue
+# Other names that experts give the same entry: the entry, the field that its plain value belongs to, and what the name says besides.
+SAME={**{k:("open","name",{}) for k in ("open","launch","start","open_app","open_program")},**{k:("open","address",{}) for k in ("go","goto","go_to","visit","navigate","open_url","website")},
+    **{k:("press","name",{}) for k in ("press","click","tap","push","toggle","switch")},**{k:("choose","entry",{}) for k in ("choose","select","pick")},
+    "fill":("fill","field",{}),**{k:("fill","text",{}) for k in ("type","write","enter_text","input")},**{k:("keys","keys",{}) for k in ("keys","key","shortcut","hotkey","press_key","press_keys")},
+    "scroll":("scroll","direction",{}),"scroll_up":("scroll","amount",dict(direction="up")),"scroll_down":("scroll","amount",dict(direction="down")),**{k:("wait","for",{}) for k in ("wait","wait_for")},
+    **{k:("window","name",{}) for k in ("window","arrange","place","snap")},**{k:("window","name",dict(place=k)) for k in STATES},"close":("close","name",{}),"close_others":("close","keep",dict(others=True)),
+    "file":("file","op",{}),"copy":("file","from",dict(op="copy")),"move":("file","from",dict(op="move")),**{k:("file","to",dict(op="new_folder")) for k in ("new_folder","create_folder","make_folder","mkdir")},
+    **{k:("read","folder",{}) for k in ("read","list_files","read_folder")},**{k:("repeat","over",{}) for k in ("repeat","for_each","foreach")},"if":("if","see",{})}
+_NAME=("app","program","application","title","target","window")
+OTHER=dict(open=dict(name=_NAME,address=("url","link","href","go","website")),window=dict(name=_NAME,place=("position","side","state","where","to")),close=dict(name=_NAME,keep=("except","but")),
+    press=dict(name=("label","button","text","title","target","control","menu","entry"),also=("alternatives","aliases","other_names")),choose=dict(entry=("name","label","item","option","value","text","target")),
+    fill=dict(field=("name","label","target","into","input"),text=("value","content")),keys=dict(keys=("key","name","shortcut","hotkey","combination","value")),scroll=dict(direction=("dir",),amount=("ticks","times","count")),
+    file=dict(op=("operation",),**{"from":("source","src","file","path"),"to":("destination","dest","target","folder")}),read=dict(folder=("path","directory","from"),pattern=("mask","filter","glob"),save_as=("as","name","save")),
+    wait={"for":("text","name","until","see")},repeat=dict(over=("list","in","items"),plan=("steps","do","each")))
+OTHER["if"]={"see":("text","name","visible"),"else":("otherwise",)}
+# Remarks of the expert. Every other unknown field may limit the step, so it is never left out silently.
+REMARKS=("note","comment","reason","why","description","explanation","id","number","n","step")
+PLACED=dict(centre="center",middle="center",upper="top",lower="bottom",maximized="maximize",maximise="maximize",maximised="maximize",full="maximize",fullscreen="maximize",full_screen="maximize",minimized="minimize",minimise="minimize",minimised="minimize",restored="restore",normal="restore")
+SWITCHED={"true":"on","enabled":"on","enable":"on","checked":"on","disabled":"off","disable":"off","unchecked":"off"}
+
+def _word(value):return re.sub(r"[\s-]+","_",str(value).strip().casefold())
+
+def _plain_path(value):
+    """Backslashes, a line break that was the backslash before an n, and the own folder written out in full."""
+    if not isinstance(value,str):return value
+    for sign,letter in (("\n","n"),("\t","t"),("\r","r"),("\b","b"),("\f","f")):value=value.replace(sign,"/"+letter)
+    value=re.sub(r"[\\/]+","/",value.strip());value=re.sub(r"^(?:~|%userprofile%|[a-z]:/users/[^/{}]+)/","",value,flags=re.I)
+    value=re.sub(r"\{+\s*(\w+)\s*\}+",lambda m:"{"+dict(yyyy="year",mm="month",file="item").get(m[1].casefold(),m[1].casefold())+"}",value)
+    return "{item}" if re.fullmatch(r"[^{}]*/\{item\}",value) else value
+
+def plain_step(raw):
+    """One step of an expert in the words of this program. Only the way of writing changes; what cannot be read stays as it is and is refused."""
+    if not isinstance(raw,dict):return raw
+    row={_word(k):v for k,v in raw.items() if v not in ("",None) and v!=[] and v!={}}
+    if len({_word(k) for k in raw})!=len(raw):return raw
+    known=next((k for k in ("do","action","type","kind","step","op") if isinstance(row.get(k),str) and _word(row[k]) in SAME),None);value=None
+    if known:kind,main,more=SAME[_word(row.pop(known))]
+    elif "do" in row:return raw
+    else:
+        # {"press":"File"}: the name of the entry is the field itself.
+        heads=[k for k in row if k in SAME and not (k in ("go","website") and "open" in row)]
+        if not heads:return {k:v for k,v in row.items() if k not in REMARKS}
+        # {"fill":"Name","type":"Dana"}: two entries in one are not guessed at, only a field of the first one may have such a name.
+        head=heads[0]
+        if any(not any(h in names for names in OTHER.get(SAME[head][0],{}).values()) for h in heads[1:]):return raw
+        kind,main,more=SAME[head];value=row.pop(head)
+        if isinstance(value,dict) and not set(map(_word,value))&set(row):row.update({_word(k):v for k,v in value.items()});value=None
+    out=dict(more)
+    if value is not None and value is not True:out[main]=value
+    for key,v in row.items():
+        name=key if key in FIELDS[kind] else next((k for k,names in OTHER[kind].items() if key in names and k not in row and k not in out),key)
+        if name not in FIELDS[kind] and name in REMARKS:continue
+        if name in out and out[name]!=v:return raw # Two different values for one thing.
+        out[name]=v
+    for key in ("name","entry","field","for","see"):
+        if isinstance(out.get(key),str):out[key]=re.sub(r"\s+"," ",out[key].strip())
+    if isinstance(out.get("place"),str):
+        place=re.sub(r"_(?:half|side)$","",_word(out["place"]));out["place"]=PLACED.get(place,place)
+    if isinstance(out.get("direction"),str):out["direction"]=_word(out["direction"])
+    if isinstance(out.get("op"),str):op=_word(out["op"]);out["op"]=SAME[op][2].get("op",op) if op in SAME else op
+    if "state" in out and out["state"] is not False:state=_word(out["state"]);out["state"]=SWITCHED.get(state,state)
+    if isinstance(out.get("others"),str):out["others"]={"true":True,"yes":True}.get(_word(out["others"]),out["others"])
+    if "amount" in out and type(out["amount"]) is not bool:
+        try:out["amount"]=max(1,min(20,int(float(out["amount"]))))
+        except (ValueError,TypeError,OverflowError):pass
+    for key in ("also","keep"):
+        if isinstance(out.get(key),str):out[key]=[out[key]]
+    if isinstance(out.get("also"),list):out["also"]=[a for a in out["also"] if isinstance(a,str) and a.strip()][:4]
+    if isinstance(out.get("keys"),list) and all(isinstance(k,str) for k in out["keys"]):out["keys"]="+".join(out["keys"])
+    if isinstance(out.get("pattern"),list) and all(isinstance(m,str) for m in out["pattern"]):out["pattern"]=";".join(out["pattern"])
+    if isinstance(out.get("pattern"),str):out["pattern"]=re.sub(r"(^|[;,|]\s*)\.(?=\w)",r"\1*.",out["pattern"])
+    if kind in ("file","read"):
+        for key in ("from","to","folder"):
+            if key in out:out[key]=_plain_path(out[key])
+    for key in ("save_as","over"):
+        if isinstance(out.get(key),str):out[key]=out[key].strip("{}$ ")
+    for key in ("plan","then","else"):
+        if isinstance(out.get(key),(list,dict)):out[key]=[plain_step(s) for s in ([out[key]] if isinstance(out[key],dict) else out[key])]
+    out["do"]=kind
+    # A key combination that was called a label.
+    if kind=="press" and re.match(r"\s*(?:win(?:dows)?(?: key)?|ctrl|control|alt|shift)\s*[+-]\s*\S",str(out.get("name") or ""),re.I):out=dict(do="keys",keys=out["name"])
+    if out["do"]=="keys" and isinstance(out.get("keys"),str):out["keys"]=re.sub(r"(?<=\w)\s*-\s*(?=\w)","+",out["keys"])
+    return out
+
+ADDRESS=r"(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s\"'<>]*)?"
+def browser_named(text):return bool(re.search(rt.spoken("names_browser"),str(text or ""),re.I))
+
+def only_address(steps,address):
+    """Steps in words that do nothing but open a browser and go to one address are one step."""
+    at=next((i for i,s in enumerate(steps) if re.search(ADDRESS,s,re.I)),None)
+    if at is None or not address or not all(browser_named(s) for s in steps[:at]) or not all(re.search(r"\benter\b",s,re.I) and len(s)<=40 for s in steps[at+1:]):return None
+    try:return validate(dict(v=1,plan=[dict(do="open",address=address)]))
+    except (ValueError,TypeError):return None
+
+def tidy(found):
+    """The answer of an expert with its steps in one form. Opening one thing and pressing in it stays the short row, which can also choose among the buttons that are really there. Everything else is a checked plan. refused: why it cannot be taken."""
+    rows=found.get("do");rows=rows if isinstance(rows,list) else [rows] if isinstance(rows,dict) else [];ask=found["ask"].strip() if isinstance(found.get("ask"),str) else "";steps=[]
+    for r in map(plain_step,rows):
+        if r=={}:continue # An empty row of the form.
+        if isinstance(r,dict):
+            last=steps[-1] if steps and isinstance(steps[-1],dict) else {}
+            # An address that is written into a browser, or pressed there, is the page to open.
+            told=next((str(r[k]).strip() for k in ("text","name","entry") if r.get("do") in ("fill","press","choose") and r.get(k)),"")
+            if told and re.fullmatch(ADDRESS,told,re.I) and last.get("do")=="open" and not last.get("address") and browser_named(last.get("name")) and rt.google_address(told):r=dict(do="open",address=told)
+            # The program and then its address: only the page is opened.
+            if r.get("do")=="open" and r.get("address"):
+                if r.get("name") and not rt.google_address(r["address"]):r={k:v for k,v in r.items() if k!="address"}
+                elif last.get("do")=="open" and not last.get("address"):r=dict(steps.pop(),**r)
+            # Windows + arrow is a place for the window that was opened last.
+            if r.get("do")=="keys" and str(r.get("keys") or "").strip().casefold().startswith("win"):
+                to=re.search(r"(left|right|up|down)",str(r["keys"]),re.I);name=next((s.get("name") for s in reversed(steps) if isinstance(s,dict) and s.get("do")=="open" and not s.get("address")),"")
+                if to and name:r=dict(do="window",name=name,place=dict(up="maximize",down="minimize").get(to[1].lower(),to[1].lower()))
+            if r.get("do")=="window" and r in steps:continue
         steps.append(r)
+    out={k:v for k,v in found.items() if k not in ("do","plan","refused")}
+    if not steps and not ask:return dict(out,do=[])
     # A sentence cannot be looked for on the screen. Windows and files prove themselves with every step.
     told=found.get("expect") if isinstance(found.get("expect"),dict) else {}
     labels={str(s.get(k) or "").casefold() for s in steps if isinstance(s,dict) for k in ("name","entry") if s.get("do") in ("press","choose")}
-    if str(told.get("name") or "").casefold() not in labels:told={}
-    try:return validate(dict(v=1,plan=steps,expect=told,ask=ask.strip()))
-    except (ValueError,TypeError) as exc:rt.diagnostic("expert_plan",stage="refused",reason=str(exc)[:20] if type(exc) is ValueError else type(exc).__name__,steps=len(rows));return None
+    told={k:told[k] for k in ("name","state") if isinstance(told.get(k),str)} if str(told.get("name") or "").casefold() in labels-{""} else {}
+    if told.get("state") not in ("on","off","gone"):told.pop("state",None)
+    try:plan=validate(dict(v=1,plan=[{k:v for k,v in s.items() if k!="name"} if isinstance(s,dict) and s.get("do")=="open" and s.get("address") else s for s in steps],expect=told,ask=ask))
+    except (ValueError,TypeError) as exc:
+        why=str(exc)[:20] if isinstance(exc,Refused) else "form";rt.diagnostic("expert_plan",stage="refused",reason=why,steps=len(rows))
+        return dict(out,do=[],refused=dict(why=why,step=getattr(exc,"step",None)))
+    if not ask and 2<=len(steps)<=8 and steps[0]["do"]=="open" and all(s["do"]=="press" for s in steps[1:]):
+        first=steps[0];return dict(out,do=[dict(open=first.get("name",""),go=first.get("address","")),*[dict(press=s["name"],also=s.get("also") or [],state=s.get("state") or "") for s in steps[1:]]])
+    return dict(out,do=[],plan=plan)
 
-# Only added when the words of the request can need it: every word of the form costs time.
-FORM=(' do also takes these entries, only when needed: {"do":"window","name":"","place":"left|right|top|bottom|center|maximize|minimize|restore"}; {"do":"close","name":""}; {"do":"close","others":true,"keep":[""]}; {"do":"choose","entry":""}; '
-    '{"do":"fill","field":"","text":""}; {"do":"keys","keys":"ctrl+f"}; {"do":"scroll","direction":"down","amount":5}; {"do":"wait","for":""}; {"do":"if","see":"","then":[],"else":[]}; {"do":"read","folder":"Downloads","pattern":"*.pdf","save_as":"a"}; '
-    '{"do":"repeat","over":"a","plan":[{"do":"file","op":"copy|move|new_folder","from":"{item}","to":"Documents/{year}-{month}"}]}. Files are always handled with read, repeat and file, never with File Explorer, presses or keys. Make a new folder first, with to only. Only these entries exist. Also give "expect":{"name":"exact label of the last switch, empty for windows and files","state":"|on|off|gone"} and "ask": one question, only when the request cannot be understood at all; where there is a usual choice, take it, such as files by the date of their last change, and tell it in say.')
+# One form for every request: which entries it needs is not guessed from its words. Told in words, because Google gives no answer to a long question, and every bracket and quotation mark counts three times in an address.
+FORM=('do: the whole request as steps for a machine, beginning with open, each {"do":entry} with the fields of that entry. Entries: open with name (program in the Start menu) or address (exact page of the website itself, never only a browser); press with name (one exact label in the %s version; first the menu, then the thing in it), also (websites only: list of the same label in %s), state (on or off, switches only); '
+    'choose with entry; fill with field, text; keys with keys (such as ctrl+f); scroll with direction, amount; wait with for; window with name, place (left, right, top, bottom, center, maximize, minimize, restore); close with name, or others true and keep (list); if with see, then, else; read with folder, pattern, save_as; repeat with over, plan; file with op (copy, move, new_folder), from, to. '
+    'Files only this way: file new_folder to Documents/X, read Downloads *.pdf save_as a, repeat over a: file copy from {item} to Documents/X or Documents/{year}-{month}.')
 
-def form(goal):
-    return FORM if re.search(rt.spoken("expert_plan_wanted"),str(goal or ""),re.I) else ""
+WHY=dict(action="there is no such entry",field="this entry has no such field, or a name in it is wrong",steps="there are more than 20 steps",repeat="inside repeat only file is possible",open="open takes either name or address",address="this address does not exist",place="place is not one of the given words",
+    close="close takes either name, or others and keep",also="also takes at most 4 labels",state="state is only on or off",keys="this key combination is not possible; press the menu or button for it instead",scroll="direction is up or down, amount 1 to 20",path="a path begins with Desktop, Documents, Downloads, Pictures, Music or Videos and stays inside it",
+    over="repeat needs the save_as of an earlier read",pattern="pattern is a mask such as *.pdf",op="op is copy, move or new_folder",plan="a list of steps is missing or nested too deep",ask="ask is one short question")
+
+def ask_again(req,asked,more,emit,told):
+    """One more question to an expert about its own plan. The same limits as for the first one: its switch, the network rule, nothing private."""
+    from urllib.parse import quote
+    question=asked.rstrip(" .?!")+"? "+rt.google_do_form()+" "+more
+    order=rt.expert_for(req,"planner") if req.get("googleAdvisor") is True else []
+    if not order or rt.policy_read().get("network_egress") not in (None,"allow") or any(map(rt.private_text,(asked,more,req.get("goal")))) or len(quote(question))>7500:rt.diagnostic("expert_again",stage="not_sent");return {}
+    emit("toolStep",rt.tr(told));began=time.monotonic();found=rt.expert_race(req,"planner",order,question,"plan",dict(google=14,chatgpt=20),want=("do","plan"))[1]
+    rt.diagnostic("expert_again",about=told,good=bool(found.get("do") or found.get("plan")),duration_ms=round((time.monotonic()-began)*1000));return found
+
+def corrected(req,asked,found,emit):
+    """A plan that was refused goes back once, with the reason and the step. What comes then passes the same check."""
+    fields=dict(found["fields"]);refused=fields.pop("refused",None)
+    if not refused:return found
+    if not fields.get("do") and not fields.get("plan") and not req.get("_expert_corrected"):
+        req["_expert_corrected"]=True;step=json.dumps(refused["step"],ensure_ascii=False)[:300] if refused.get("step") else "the plan"
+        better=ask_again(req,asked,"An earlier plan was refused because of "+step+": "+WHY.get(refused["why"],"a value in it is missing, empty or too long")+". Give the whole plan again without this mistake.",emit,"expert.correcting")
+        if better.get("do") or better.get("plan"):fields=dict({k:v for k,v in fields.items() if k in ("intent","say","name")},**better)
+    return dict(found,fields=fields,snippets=[json.dumps(fields,ensure_ascii=False)[:2500]])
+
+def _same(step):
+    """What a step does, without how it is written."""
+    return json.dumps({k:v.casefold() if isinstance(v,str) else v for k,v in step.items() if k!="also"},sort_keys=True)
+
+def remaining(new,done,rest):
+    """The steps that are really left. What was done is taken off the beginning; a plan that would do it again later is not taken, unless the first plan wanted it twice too."""
+    past={_same(s) for s in every(done) if s["do"] not in ("read","wait","scroll","window")}-{_same(s) for s in every(rest)}
+    while new and _same(new[0]) in past:new=new[1:]
+    return [] if any(_same(s) in past for s in every(new)) else new
+
+def mended(req,emit,runner,goal,done,rest):
+    """A step does not work on the screen: once the expert hears what was done, what failed and what can be pressed there, and gives the steps that are left."""
+    import win32gui
+    if req.get("_expert_mended"):return None
+    req["_expert_mended"]=True;names=rt.press_names(runner.handle)[:60] if runner.handle and win32gui.IsWindow(runner.handle) else []
+    # What was written stays out of the question. The expert needs the place only.
+    told=lambda s:json.dumps({k:v for k,v in s.items() if k!="text"},ensure_ascii=False)[:200]
+    asked=" ".join(goal.split())[:200].rstrip(" .?!")+". Windows 11: "+rt.google_words("how");more=("Already done, never to be done again: "+", ".join(map(told,done[-8:]))+". " if done else "")+"This step did not work, nothing like it is there: "+told(rest[0])+"."+(" In the window now: "+", ".join(names)+"." if names else "")+" do: only the steps that are still left from here, with the names that are really there."
+    found=ask_again(req,asked,more,emit,"expert.picking");plan=found.get("plan")
+    if not plan and found.get("do"):
+        plan=dict(v=1,plan=[(dict(do="open",address=found["address"]) if found.get("website") else dict(do="open",name=s["open"])) if "open" in s else dict(do="press",name=s["press"],**{k:s[k] for k in ("also","state") if s.get(k)}) for s in found["do"]])
+    try:plan=validate(plan) if plan else None
+    except (ValueError,TypeError):plan=None
+    if not plan or plan.get("ask") or not allowed(plan,goal):return None
+    left=remaining(plan["plan"],done,rest)
+    if not left:return None
+    # The window of an opening that was taken off is the one to work in.
+    for s in plan["plan"][:len(plan["plan"])-len(left)]:
+        if s["do"]=="open":runner.handle=runner.opened.get((s.get("name") or s["address"]).casefold(),runner.handle)
+    return dict(plan,plan=left)
 
 def user_folders():
     from win32com.shell import shell,shellcon
@@ -538,17 +700,26 @@ def run(req,emit,read):
     if plan.get("ask"):drop();end("ask");emit("answer",rt.tr("expert.asks",plan["ask"]),reason="clarification");return True
     steps=plan["plan"];labels=[label(s)[:120] for s in steps];runner=Runner(req,emit,read);rt.set_agent_guard(runner.req)
     # In a browser without an address the page in front is the person's own.
-    for i,s in enumerate(steps):
-        if s["do"]=="open" and "name" in s and any(x["do"] in PRESSES for x in every(steps[i+1:i+2])) and rt.program_browser(s["name"],runner.req,emit,read):drop();end("no_address");return False
+    bare=lambda steps:any(s["do"]=="open" and "name" in s and any(x["do"] in PRESSES for x in every(steps[i+1:i+2])) and rt.program_browser(s["name"],runner.req,emit,read) for i,s in enumerate(steps))
+    if bare(steps):drop();end("no_address");return False
     rt.plan_state.update(asked=True,own=True,steps=labels,at=1);rt.plan_state.pop("shown",None);rt.plan_show()
     done=[];stop=None
-    for i,step in enumerate(steps):
+    while len(done)<len(steps):
+        i=len(done);step=steps[i]
         try:runner.step(step,steps[i+1:])
         except InterruptedError:raise
         except Exception as exc:
             rt.check_cancellation();stop=stopped(exc)
             # The person said no. That is an answer, and no other way around it is looked for.
             if runner.refused:stop=Stop("refused",tell=rt.tr("expert.refused"),note=stop.note)
+            # Only a step that sent nothing: what may have acted is never answered with another try.
+            elif not stop.sent and not said.get("own") and stop.stage in ("name","window","wait","open","scroll","keys") and step["do"] in ("open","window","press","choose","fill","keys","scroll","wait"):
+                try:more=mended(req,emit,runner,goal,steps[:i],steps[i:])
+                except InterruptedError:raise
+                except Exception as failed:rt.check_cancellation();more=None;rt.diagnostic("expert_mend_failed",type=type(failed).__name__)
+                if more and not bare(more["plan"]):
+                    end("mended",done=i,left=len(more["plan"]));stop=None;plan=dict(v=1,plan=[*steps[:i],*more["plan"]],**({"expect":more["expect"]} if more.get("expect") else {}));steps=plan["plan"];labels=[label(s)[:120] for s in steps]
+                    fields=dict(fields,plan=plan);said=dict(said,fields=fields);req["_expert_said"]=said;rt.plan_state.update(steps=labels,at=i+1);rt.plan_show();continue
             break
         done.append(i);rt.plan_state["at"]=min(i+2,len(steps));rt.plan_show()
     if not stop and plan.get("expect"):

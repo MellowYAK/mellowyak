@@ -298,6 +298,16 @@ def tr(key,*args):
     value=value.replace("\\n","\n")
     return value.format(*args) if args else value
 
+def plain_tool(name,form="doing"):
+    """What a tool without words of its own does, told from the parts of its name. The person never reads the name itself."""
+    import re
+    said=set(re.split(r"[^a-z]+",re.sub(r"(?<=[a-z])(?=[A-Z])","_",str(name)).lower()))
+    looks=not said&{"create","write","copy","move","replace","delete","remove","rename","save","pack","unpack","extract","install","set","control","start","stop","run","click","fill","upload","download"}
+    if said&{"file","files","folder","directory","drive","path","docx","xlsx","csv","pdf","zip","archive","document"}:kind="files" if looks else "files_change"
+    elif said&{"browser","web","page","url","site","http"}:kind="web"
+    else:kind="look_up" if looks and said&{"list","read","get","find","search","status","info","query","scan","history","inventory","inspect","observe","describe","check"} else "other"
+    return tr(("did" if form=="did" else "doing")+"."+kind)
+
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly())
 
 import functools
@@ -666,7 +676,13 @@ BEFORE_EFFECT_TOOLS=frozenset("yak."+key for key in """
 
 def before_effect(exc,name,req):
     """One rule for every program: a failure before anything was sent is known to have changed nothing."""
-    if name not in BEFORE_EFFECT_TOOLS or req.get("_native_effect_started") is not False:return exc
+    if name not in BEFORE_EFFECT_TOOLS or req.get("_native_effect_started") is not False:
+        # Every other tool of Yak: its arguments were refused before the tool itself was called. A refusal by a rule or by the person stays final.
+        if (name.startswith("yak.") and req.get("_tool_called") is False and isinstance(exc,(ValueError,KeyError,TypeError,OSError)) and
+                not isinstance(exc,(InterruptedError,PermissionError,TimeoutError,ConnectionError,NativeActionRejected,McpRejection,AgentToolsDisabled)) and str(exc) not in ("Approval","Read only","Policy")):
+            exc.input_not_started=True;exc.arguments_refused=True
+            diagnostic("before_effect",tool=name,category="arguments_refused",dispatch_attempted=False)
+        return exc
     if (isinstance(exc,(PermissionError,McpRejection,NativeActionRejected,AgentToolsDisabled)) or
             str(exc)=="Approval"):return exc
     import __main__ as host
@@ -688,6 +704,29 @@ def before_effect(exc,name,req):
     diagnostic("before_effect",tool=name,category=getattr(exc,"category","native_error"),dispatch_attempted=False,
                given_up=str(exc)[:60] if isinstance(exc,InterruptedError) else None)
     return exc
+
+REFUSED_WORDS={"Local path":"A path has to be whole, start with a drive, and name a file or folder that Windows allows.","Absolute local directory required":"A folder has to be a whole path that starts with a drive.",
+    "Local fixed-drive directory required":"The folder that should hold it does not exist, or it is not on a drive of this computer.","Redirected path":"The path leads to another place through a link. Use the real path.",
+    "File":"There is no file at this path.","File changed":"The file has changed since it was read. Read it again.","Encoding":"This text encoding is not known. Use utf-8.","PID reused":"This program has ended. List the programs again.",
+    "Changed window":"The window or its title has changed. Take handle, pid and title from a new list_windows.","Stale repository":"The repository has changed. Read its state again.","Review payload too large":"The arguments are too long. Do the work in smaller parts."}
+def refusal_words(exc,args):
+    """In plain words why arguments were refused before anything was done, so that the model can put them right. What the disk itself shows comes first."""
+    found=[]
+    for key,value in args.items():
+        for raw in (value if isinstance(value,list) else [value])[:8]:
+            if key not in ("path","destination","sources","source","cwd","directory","folder") or not isinstance(raw,str):continue
+            try:
+                p=Path(raw)
+                if not p.is_absolute():found.append(key+" is not a whole path that starts with a drive.");continue
+                if not p.parent.is_dir():
+                    there=next((x for x in p.parents if x.is_dir()),None)
+                    found.append("The folder "+str(p.parent)+" for "+key+" does not exist yet."+(" It exists only up to "+str(there)+"." if there else "")+" Create the missing folder first with yak.folder_create, one level at a time, if the request needs it; then make this call again.")
+                elif key=="destination" and p.exists():found.append("At destination something exists already: "+str(p)+". Nothing is replaced. Choose another name, or see with yak.path_info whether the work is done already.")
+                elif key!="destination" and not p.exists():found.append("There is nothing at "+key+" "+str(p)+". Look with yak.directory_scan for the right name.")
+            except (OSError,ValueError):found.append(key+" is not a path that Windows allows.")
+    if isinstance(args.get("path"),str) and isinstance(args.get("destination"),str) and not found and Path(args["path"]).drive.casefold()!=Path(args["destination"]).drive.casefold():found.append("path and destination are on different drives.")
+    said=" ".join(str(exc).split())[:200]
+    return " ".join(dict.fromkeys(found)) or REFUSED_WORDS.get(said) or ("The host refused the arguments: "+said if said and not isinstance(exc,KeyError) else "The host refused the arguments. Something in them is missing or does not exist (yet).")
 
 def native_failure(exc,name,stage,args,elapsed_ms=None,last_successful_tool=None,input_started=None):
     # Only fixed categories are exported. Exception messages can contain paths
@@ -3273,8 +3312,11 @@ def site_failed(address):
 def rate_site(turn,worked):
     """The person's word about the task that last reached this page: right counts double, wrong takes the page out."""
     with db() as c:
-        for ident,body in c.execute("SELECT id,body FROM memory WHERE kind IN ('site','called','expert')").fetchall():
-            if json.loads(body).get("turn")!=turn:continue
+        rows=[(i,k,json.loads(b)) for i,k,b in c.execute("SELECT id,kind,body FROM memory WHERE kind IN ('site','called','expert','prepared_action')").fetchall()]
+        refused=[r["fields"]["do"] for _,k,r in rows if not worked and k=="expert" and r.get("turn")==turn and r["fields"].get("do")]
+        for ident,kind,row in rows:
+            # The way may have come from another question or from the teacher. The same steps must not come back from there.
+            if row.get("turn")!=turn and (row.get("do") or (row.get("fields") or {}).get("do")) not in refused:continue
             if worked:c.execute("UPDATE memory SET ok=ok+2,status='active' WHERE id=?",(ident,))
             else:c.execute("UPDATE memory SET fail=fail+2,status='failed' WHERE id=?",(ident,))
             diagnostic("site_rated",worked=worked)
@@ -3305,15 +3347,73 @@ def method_failed(req):
                 if row[2]:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(row[2],))
 
 _tables_ready=set() # Files whose tables this process has looked at already. A file put in its place counts as a new one.
-def db():
+_kept_open={} # One idle connection per file. Without it the last one to close would fold the whole log into the file after every small record.
+def keep_open(path,known):
+    """Puts a file of records into the way of writing where a record is one addition to a log: a reader never waits for a writer, and a lasting record waits once for the disk instead of several times."""
+    with _log_lock:
+        old,c=_kept_open.get(path,(None,None))
+        if old==known:return
+        if c is not None:c.close()
+        elif not _kept_open:__import__("atexit").register(let_go)
+        c=sqlite3.connect(path,timeout=2,isolation_level=None,check_same_thread=False)
+        try:
+            c.execute("PRAGMA journal_mode=WAL");c.execute("PRAGMA wal_autocheckpoint=0");c.execute("SELECT COUNT(*) FROM sqlite_master").fetchall()
+        except sqlite3.OperationalError as exc:c.close();_kept_open.pop(path,None);diagnostic("log_mode_unavailable",type=type(exc).__name__);return # Somebody uses the file now. The old way still works, and the next process tries again.
+        _kept_open[path]=(known,c)
+def let_go():
+    with _log_lock:
+        for _,c in _kept_open.values():
+            try:c.close()
+            except sqlite3.Error:pass
+        _kept_open.clear()
+
+def quick_db():
+    """For history and notes that decide nothing: saved at once for every process, but the disk is not waited for. The next lasting record, such as that of an action before it is sent, takes them to the disk with it."""
+    return db("NORMAL")
+
+def fold_log(limit=0):
+    """Brings the log into the file itself, when nobody waits, so that what was deleted is gone from the disk too."""
+    from contextlib import closing
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"memory.sqlite3";log=path.with_name(path.name+"-wal")
+    try:
+        if not log.is_file() or log.stat().st_size<=limit:return
+        with closing(quick_db()) as c:
+            c.execute("PRAGMA busy_timeout=200");_,size,done=c.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+            if size==done:c.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    except (OSError,sqlite3.Error) as exc:diagnostic("log_fold_failed",type=type(exc).__name__)
+
+class Lent(sqlite3.Connection):
+    """A connection that knows whether a with statement is using it, so that work inside of other work gets one of its own and never ends the other's."""
+    lent=False;asked=()
+    def execute(self,*what):
+        import weakref
+        found=super().execute(*what);self.asked=[a for a in self.asked if a() is not None]+[weakref.ref(found)];return found
+    def free(self):
+        """An answer that somebody still reads would show the next one an older state of the records."""
+        return not self.lent and not self.in_transaction and all(a() is None for a in self.asked)
+    def __enter__(self):self.lent=True;return super().__enter__()
+    def __exit__(self,*problem):
+        try:return super().__exit__(*problem)
+        finally:self.lent=False
+_own=threading.local() # The open connections of each thread. Opening the file and reading its tables took more time than most records.
+def db(wait="FULL"):
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
     if not root.is_absolute() or root.resolve()!=root:
         raise ValueError("AppData")
     root.mkdir(parents=True,exist_ok=True)
     settle_events()
-    c=sqlite3.connect(root/"memory.sqlite3",timeout=20);c.execute("PRAGMA secure_delete=ON")
-    about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns)
+    if not hasattr(_own,"open"):_own.open={}
+    try:about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns)
+    except OSError:known=None
+    was,c=_own.open.get(wait,(None,None))
+    if c is not None and was==known:
+        try:
+            if c.free():c.execute("SELECT 1");return c
+        except sqlite3.Error:pass # It was closed by whoever had it last.
+    c=sqlite3.connect(root/"memory.sqlite3",timeout=20,factory=Lent);c.execute("PRAGMA secure_delete=ON");c.execute("PRAGMA wal_autocheckpoint=0");c.execute("PRAGMA synchronous="+wait)
+    about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns);_own.open[wait]=(known,c)
     if known in _tables_ready:return c
+    keep_open(root/"memory.sqlite3",known)
     c.executescript("""
     CREATE TABLE IF NOT EXISTS saved_memories(id INTEGER PRIMARY KEY,origin TEXT UNIQUE,goal TEXT,answer TEXT,stamp REAL);
     CREATE TABLE IF NOT EXISTS launch_profiles(origin TEXT PRIMARY KEY,recipe TEXT);
@@ -3462,6 +3562,7 @@ def keep_usage(root,row,now):
         if not now or not _usage_rows:return
         rows=list(_usage_rows);_usage_rows.clear()
     with closing(sqlite3.connect(root/"usage-metrics.sqlite3",timeout=3)) as metrics,metrics:
+        about=(root/"usage-metrics.sqlite3").stat();keep_open(root/"usage-metrics.sqlite3",(about.st_ino,about.st_ctime_ns));metrics.execute("PRAGMA synchronous=NORMAL")
         metrics.execute("CREATE TABLE IF NOT EXISTS events (stamp REAL, conversation TEXT, turn TEXT, pid INTEGER, span INTEGER, kind TEXT, metadata TEXT)")
         metrics.executemany("INSERT INTO events VALUES (?,?,?,?,?,?,?)",rows)
         metrics.execute("DELETE FROM events WHERE stamp<? AND kind!='usage'",(time.time()-90*86400,))
@@ -3624,16 +3725,24 @@ def step_report(lines):
     """Write one readable file per task beside the private log."""
     import datetime
     folder=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"Private"
-    folder.mkdir(parents=True,exist_ok=True)
-    for old in folder.glob("Task-*.txt"):
-        try:
-            if old.stat().st_mtime<time.time()-14*86400:old.unlink()
-        except OSError:pass
     names={"model_request":"timing.sent","model_response":"timing.decided","tool_call":"timing.did","tool_result":"timing.result","server":"timing.server_title"}
     out=list(lines)+[""]
     for at,kind,text in _steps_story:
         if text:out+=["[%.1f] %s"%(at,tr(names[kind]) if kind in names else tr("timing.stalled")+": "+kind),text,""]
-    (folder/("Task-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")).write_text("\n".join(out),encoding="utf-8-sig")
+    now=datetime.datetime.now();path=folder/("Task-"+now.strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")
+    def write():
+        global _reports_day
+        try:
+            folder.mkdir(parents=True,exist_ok=True);path.write_text("\n".join(out),encoding="utf-8-sig")
+            if _reports_day==now.date():return
+            _reports_day=now.date()
+            for old in folder.glob("Task-*.txt"):
+                try:
+                    if old.stat().st_mtime<time.time()-14*86400:old.unlink()
+                except OSError:pass
+        except OSError as exc:diagnostic("step_report_failed",type=type(exc).__name__)
+    threading.Thread(target=write).start() # The answer does not wait for the file. A process that ends finishes it first.
+_reports_day=None
 
 _steps_story=[]
 last_timing={}
@@ -3717,7 +3826,7 @@ _events=[];_events_turn=threading.Condition();_events_state={"thread":None,"busy
 def tidy_events():
     """Bounds the history by age, number and size. Interruption evidence stays. It takes small portions and gives way as soon as something is to be written."""
     while not _events:
-        with db() as c:
+        with quick_db() as c:
             gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events WHERE stamp<? ORDER BY id LIMIT 60)",(time.time()-30*86400,)).rowcount
             # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
             if not gone:gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events WHERE kind!='user' AND id<(SELECT MIN(id) FROM (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)) ORDER BY id LIMIT 60)").rowcount
@@ -3736,17 +3845,19 @@ def _save_events():
             quiet=not _events
         if quiet:
             if tidy:
-                try:tidy=not tidy_events()
+                try:
+                    tidy=not tidy_events()
+                    if not tidy:fold_log()
                 except Exception as exc:tidy=False;diagnostic("trace_tidy_failed",type=type(exc).__name__)
             continue
         with _events_turn:
             rows=list(_events);_events.clear();_events_state["busy"]=True
         started=time.monotonic();opened=started
         try:
-            with db() as c:
+            with quick_db() as c:
                 opened=time.monotonic()
                 c.executemany("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",rows)
-            tidy=tidy or any(r[3]=="terminal" for r in rows)
+            tidy=tidy or any(r[3]=="terminal" for r in rows);fold_log(64*1024*1024)
         except Exception as exc:diagnostic("trace_write_failed",type=type(exc).__name__)
         finally:
             with _events_turn:_events_state["busy"]=False;_events_turn.notify_all()
@@ -6014,12 +6125,17 @@ def clear_cover(el,point,scope):
         uia=IUIA().iuia;wanted=uia.CreatePropertyCondition(30003,50032)
         try:wanted=uia.CreateOrCondition(wanted,uia.CreatePropertyCondition(30174,True)) # IsDialog
         except COMError:pass
-        root=uia.ElementFromHandle(scope[0]);there=[]
+        root=uia.ElementFromHandle(scope[0]);there=[];inside=[];up=el
+        for _ in range(24):
+            up=uia.ControlViewWalker.GetParentElement(up)
+            if not up:break
+            inside.append(up)
         for row in list(find_shown(uia,scope[0],wanted,uia.CreateCacheRequest()))[:20]:
             if uia.CompareElements(row,root) or row.CurrentIsOffscreen:continue
+            box=row.CurrentBoundingRectangle
+            if box.right<=box.left or not (row.GetCurrentPropertyValue(30174) is True or row.GetCurrentPropertyValue(30077) is True):continue # A menu is neither a dialog nor modal.
             # The window that holds the control itself is not in the way.
-            box=row.CurrentBoundingRectangle;mine=el.CurrentBoundingRectangle
-            if box.right<=box.left or box.left<=mine.left and box.top<=mine.top and box.right>=mine.right and box.bottom>=mine.bottom:continue
+            if any(uia.CompareElements(row,x) for x in inside):continue
             name=" ".join(str(row.CurrentName or "").split())
             if not name:
                 text=row.FindFirst(4,uia.CreatePropertyCondition(30003,50020));name=" ".join(str(text.CurrentName or "").split()) if text else ""
@@ -6173,7 +6289,7 @@ def operation_authorization_audit(auth_id,effect_id,event,detail):
     payload["auth_id"]=auth_id
     try:scope=json.dumps(payload,ensure_ascii=False,default=str)
     except (TypeError,ValueError):scope="authorization"
-    with db() as c:
+    with quick_db() as c:
         c.execute("INSERT INTO risk_audit(effect_id,event,stamp,operator,scope) VALUES(?,?,?,?,?)",
                   (effect_id or "",event,time.time(),"",scope))
     diagnostic("operation_authorization",auth_event=event,auth_id=auth_id,effect_id=effect_id or "")
@@ -6390,10 +6506,11 @@ def local_chat_response(port,route,body,format_key,timeout):
             if exc.code in (400,422):
                 told=exc.read(8192);exc.read=lambda *_:told;trace("error",{"where":"local_model_refused","status":exc.code,"body":told.decode("utf-8",errors="replace")[:600]})
             raise
-        detail=exc.read(8192).decode("utf-8",errors="replace")
+        told=exc.read(8192);exc.read=lambda *_:told;detail=told.decode("utf-8",errors="replace")
         trace("error",{"where":"local_model_format","status":exc.code,"body":detail})
         compatible=dict(body)
         if "think" in body and "think" in detail.casefold():compatible.pop("think")
+        elif __import__("engine").context_full(detail) is not None:raise
         elif any(marker in detail.casefold() for marker in ("response_format","json mode","json_object","format","structured output")):compatible.pop(format_key)
         else:raise
         return measured_result(request(port,route,compatible,timeout=timeout)[0])
@@ -6573,14 +6690,27 @@ def chat(req,messages,threads=None):
             began=time.monotonic()
             obj=request(port,"/v1/chat/completions",__import__("engine").shape(model,dict(data,max_tokens=1)),timeout=60)[0];times=obj.get("timings") or {}
             diagnostic("read_ahead",new=times.get("prompt_n"),kept=times.get("cache_n"),duration_ms=round((time.monotonic()-began)*1000));raise ReadAhead()
+        data,left=__import__("engine").fit(model,data)
+        if left:diagnostic("request_shortened",count=left,reason="before")
         try:__import__("engine").keep_beginning(model,data)
         except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:diagnostic("beginning_not_kept",type=type(exc).__name__)
         # Thinking needs its own time. Even a slow card writes about 25 tokens in a second.
-        ask=lambda:local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))["choices"][0]
+        def ask():
+            nonlocal data
+            for attempt in range(3):
+                try:
+                    reply=local_chat_response(port,"/v1/chat/completions",__import__("engine").shape(model,data),"response_format",model_timeout(req,20 if req.get("_intent_probe") else 65,THINK_LIMITS[profile["effort"]]/25 if thinking["think"] else 0))
+                    __import__("engine").weighed(model,data,(reply.get("usage") or {}).get("prompt_tokens"));return reply["choices"][0]
+                except __import__("urllib.error").error.HTTPError as exc:
+                    # Longer than the context. The same request goes again with less background; its form and what the engine has read stay.
+                    counted=__import__("engine").context_full(exc.read(8192).decode("utf-8",errors="replace")) if exc.code in (400,413,500) else None
+                    if counted is None or attempt==2:raise
+                    data,left=__import__("engine").fit(model,data,counted);diagnostic("request_shortened",count=left,reason="refused")
+                    if left<=0:raise
         try:
             try:return local_answer(ask(),native,req)
             except __import__("urllib.error").error.HTTPError as exc:
-                if exc.code not in (400,500) or not data["chat_template_kwargs"].pop("reasoning_effort",None):raise
+                if exc.code not in (400,500) or __import__("engine").context_full(exc.read(8192).decode("utf-8",errors="replace")) is not None or not data["chat_template_kwargs"].pop("reasoning_effort",None):raise
                 diagnostic("thinking_name_refused",status=exc.code);return local_answer(ask(),native,req) # This model does not know the name of the level.
         except __import__("urllib.error").error.HTTPError as exc:
             if native and exc.code in (400,422,500):raise NativeToolProtocolError("Native tool format unavailable") from exc
@@ -6659,13 +6789,13 @@ def web_assist(req,value):
 GOOGLE_FORM='Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":""}. name: what it is called. address: the official web address, if there is one. steps: short steps in order, with exact names of menus, buttons and keys. value: a calculated or looked up value. code: a command, only when that is the best way. Leave empty what does not apply.'
 
 def google_do_form(goal=""):
-    """The same form with steps for a machine as well. The labels are asked for in the language in which Windows is shown here."""
+    """The same form with steps for a machine as well, one for every request. The labels are asked for in the language in which Windows is shown here."""
     import ctypes,locale,expert_plan
     # An expert guesses the language by the country otherwise.
     told_in=dict(en="English",ru="Russian",he="Hebrew").get(_answer_language) or "the language of the question"
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
-    return ('Answer only with JSON: {"intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","need":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. intent: always in English: app is the program or website, thing is the one thing that is opened or changed in one to three words, state is on or off only for a switch. say: one short friendly sentence in '+told_in+', in the first person, as a helper who has understood and now begins: what you do and how, without technical words. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
-        'steps: short steps in '+told_in+'. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. need: leave empty unless the steps really depend on something on this computer: then one word, windows for what is open, buttons for what is in the window, installed for whether the program is there, system for the version and screens, picture for how the window looks, and do stays empty. Leave empty what does not apply.'+expert_plan.form(goal))
+    return ('Answer only with JSON: {"kind":"","intent":{"app":"","thing":"","state":""},"say":"","name":"","address":"https://...","steps":[],"value":"","code":"","need":"","ask":"","do":[]}. Leave empty what does not apply. kind: do for work on the computer or a website, otherwise question, text or talk. intent: in English: program or website, the one thing opened or changed in one to three words, on or off only for a switch. say: one short friendly sentence in '+told_in+', in the first person: what you do now. name: the program or website. address: for a website the most direct official page for this. steps: in '+told_in+', only when do cannot be given. value: a calculated or looked up value. code: a command, only when that is the best way. '
+        +expert_plan.FORM%(shown,", ".join(person_languages()))+' need: nearly always empty; only when the steps cannot be told without a fact about this computer, one word, and then no do: windows for what is open, buttons for what is in the window, installed for whether the program is there, system for the version and screens, picture for how the window looks. ask: one question, only when the request cannot be understood; otherwise take the usual choice and tell it in say.')
 
 def person_languages():
     """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
@@ -6683,13 +6813,20 @@ def google_allowed(req):
 
 def google_fields(text):
     """The fixed form out of the text of the answer page. Only known fields of the right kind are taken; everything else on the page is ignored."""
-    import re
-    found=None;decoder=json.JSONDecoder();text=re.sub(r"\s*\[Highlight (?:start|end)\]","",text)
-    for m in re.finditer(r"\{",text):
-        try:row,_=decoder.raw_decode(text[m.start():])
-        except ValueError:continue
-        if isinstance(row,dict) and {"name","address","steps"}<=set(row) and row.get("address")!="https://...":found=row
+    import re,expert_plan
+    found=None;decoder=json.JSONDecoder(strict=False);text=re.sub(r"\s*\[Highlight (?:start|end)\]","",text)
+    # The second time printed quotation marks, single backslashes and commas before a bracket are put right.
+    def mend(t):
+        t=re.sub("[\u201c\u201d\u201e]",'"',t);t=re.sub(r'\\(["\\/bfnrt]|u[0-9a-fA-F]{4})?',lambda m:m[0] if m[1] else "\\\\",t)
+        return re.sub(r",\s*(?=[}\]])","",t)
+    for text in (text,mend(text)):
+        for m in re.finditer(r"\{",text):
+            try:row,_=decoder.raw_decode(text[m.start():])
+            except ValueError:continue
+            if isinstance(row,dict) and ({"name","address","steps"}<=set(row) or {"kind","do"}<=set(row) and isinstance(row["do"],list)) and row.get("address")!="https://...":found=row
+        if found:break
     if not found:return {}
+    found=expert_plan.tidy(found)
     line=lambda v,n:" ".join(str(v).split())[:n] if isinstance(v,(str,int,float)) and not isinstance(v,bool) else ""
     out=dict(name=line(found.get("name"),80),value=line(found.get("value"),200),code=str(found.get("code") or "").strip()[:1500] if isinstance(found.get("code"),str) else "",
         steps=[line(s,200) for s in found["steps"][:12] if line(s,200)] if isinstance(found.get("steps"),list) else [],address=google_address(found.get("address")))
@@ -6698,6 +6835,7 @@ def google_fields(text):
     said=line(found.get("say"),200)
     if said and "http" not in said.casefold() and not private_text(said):out["say"]=said
     if found.get("need") in EXPERT_NEEDS:out["need"]=found["need"]
+    if found.get("kind") in ("question","text","talk") and not found["do"] and not found.get("plan"):out["kind"]=found["kind"]
     do=[];direct=""
     for one in found["do"][:8] if isinstance(found.get("do"),list) else []:
         if isinstance(one,dict) and line(one.get("go"),200):
@@ -6708,8 +6846,10 @@ def google_fields(text):
         do.append({kind:line(one[kind],60),**({"state":one["state"]} if kind=="press" and one.get("state") in ("on","off") else {}),**({"also":[line(x,60) for x in one["also"][:4] if line(x,60)]} if kind=="press" and isinstance(one.get("also"),list) and any(line(x,60) for x in one["also"][:4]) else {})})
     out["do"]=do
     # More than opening and pressing: the checked plan stands beside the plain steps.
-    import expert_plan;plan=expert_plan.from_fields(found)
-    if plan:out.update(do=[],plan=plan)
+    if found.get("plan"):out.update(do=[],plan=found["plan"])
+    if found.get("refused"):out["refused"]=found["refused"]
+    # An address that only stands in the words of the steps is the address too.
+    if not out["address"] and not direct:out["address"]=next((a for s in out["steps"] for m in re.findall(expert_plan.ADDRESS,s,re.I) for a in [google_address(m.rstrip("./,;:)"))] if a),"")
     direct=service_address(out["name"],direct);out["address"]=service_address(out["name"],out["address"])
     if direct:out["address"]=direct;out["website"]="yes"
     elif out["address"]:
@@ -6718,6 +6858,7 @@ def google_fields(text):
         for told in re.findall(r"(?:[\w-]+\.)+[a-z]{2,}(?:/[\w./-]*)?"," ".join(out["steps"]),re.I):
             # Only the same site: another one in the text of the steps is never opened.
             if (urlsplit("https://"+told).hostname or "").casefold().endswith("."+base) and not told.casefold().startswith("www.") and google_address(told.rstrip("./")):out["address"]=google_address(told.rstrip("./"));break
+    if not any(out.get(k) for k in ("do","plan","need","kind","refused")) and (plan:=expert_plan.only_address(out["steps"],out["address"])):out["plan"]=plan
     return {k:v for k,v in out.items() if v}
 
 def service_address(name,address):
@@ -6954,7 +7095,7 @@ def expert_texts(req,emit,only=None):
     import re
     goal=" ".join(str(req.get("goal") or "").split())
     if req.get("_expert_texted") or not experts_only(req) or not experts_plan(req) or req.get("readOnly") is True or req.get("photo") or req.get("document") or not 3<len(goal)<=400:return False
-    role="writer" if re.search(spoken("asks_for_text"),goal,re.I) else "researcher" if goal.endswith("?") or re.match(spoken("asks_a_question"),goal,re.I) else ""
+    role="writer" if re.search(spoken("asks_for_text"),goal,re.I) else "researcher" if goal.endswith("?") or re.match(spoken("asks_a_question"),goal,re.I) else dict(text="writer",question="researcher").get(req.get("_expert_kind"),"")
     if not role or only and role!=only or policy_read().get("network_egress") not in (None,"allow") or private_text(goal) or re.search(r"[\\@]|://|\d{5,}",goal) or re.search(spoken("search_eligible"),goal,re.I):return False
     req["_expert_texted"]=True;out=expert_answer(req,role,goal,emit)
     if not out:return False
@@ -7001,7 +7142,7 @@ def expert_beaten():
 
 def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want=None):
     """The first expert is asked at once. When it has nothing after a few seconds, or ends without an answer, the next one is asked beside it. The first good answer counts."""
-    quit=_threads.Event();out={};threads=[];slot=expert_slot()
+    quit=_threads.Event();out={};threads=[];held=0;slot=expert_slot()
     # Who already talks about this request is asked first: there the question is only one more sentence.
     order=sorted(order,key=lambda w:-len((_talks.get(w) or {}).get("asked") or []) if (_talks.get(w) or {}).get("good") else 1)
     # An answer that lacks what the question was for is kept, but the next expert is asked as well.
@@ -7020,6 +7161,10 @@ def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want
                 check_cancellation();time.sleep(.03);won=next((w for w in out if whole(out[w])),"")
                 if won:diagnostic("expert_race",won=won,asked=len(threads));return won,out[won]
                 if i+1<len(order) and (time.monotonic()-began>patience or not t.is_alive()):break
+                # What is held is good enough when nothing better comes soon.
+                if part()[1]:
+                    held=held or time.monotonic()
+                    if i+1==len(order) and time.monotonic()-held>2.5:return part()
             won=next((w for w in out if whole(out[w])),"")
             if won:return won,out[won]
         return part()
@@ -7461,21 +7606,194 @@ def talk_ask(req,question,seconds,expert,show,picture,site):
 def google_words(kind):
     words=spoken("google_"+kind);return words.get(_answer_language,words["en"])
 
+_way_words=[];_way_lock=_threads.Lock();way_script=functools.lru_cache(8000)(lambda word:script_of(word));way_sound=functools.lru_cache(8000)(lambda word:sound_of(word))
+@functools.lru_cache(8000)
+def way_stem(word):
+    import re
+    if re.match("[a-z]",word):return word[:-1] if len(word)>3 and word.endswith("s") and not word.endswith(("ss","us","is")) else word
+    less=re.sub(_way_words[0]["endings"],"",word) if way_script(word)=="CYRILLIC" else word
+    return less if len(less)>2 else word
+
+@functools.lru_cache(8000)
+def way_forms(word):
+    """The word as it is and, in Hebrew, without the letters that are written together with it."""
+    forms=[way_stem(word)]
+    if way_script(word)=="HEBREW":
+        for n in (1,2):
+            if len(word)-n>2 and all(c in _way_words[0]["prefixes"] for c in word[:n]):forms.append(word[n:])
+    return tuple(forms)
+
+@functools.lru_cache(8000)
+def way_tokens(text):
+    import re
+    text=str(text or "").casefold()
+    for a,b in _way_words[0]["alike"].items():text=text.replace(a,b)
+    text=re.sub("(?<=\\w)['\u2019\u05f3\u05f4\"](?=\\w)","",text)
+    text=re.sub(r"\b(turn|switch|put) ((?:[\w-]+ ){1,6}?)(on|off)\b",r"\1 \3 \2",text)
+    return tuple(re.findall(r"(?<![\w.])[-+]\d+(?:[.,:]\d+)*|\d+(?:[.,:]\d+)*|[^\W\d_]+[#+]+|\w+",text))
+
+def way_core(name):return tuple(w for w in way_tokens(name) if w not in ("microsoft","app","desktop"))
+
+def way_ready():
+    """The words of words.json by what they mean. Built once."""
+    with _way_lock:
+        if len(_way_words)>1:return
+        data=spoken("way_words");_way_words[:]=[data];index={}
+        for kind,rows in (("kind",data["kinds"]),("thing",data["things"])):
+            for name,said in rows.items():
+                for text in said:index.setdefault(tuple(way_stem(w) for w in way_tokens(text)),(kind,name))
+        _way_words[1:]=[index,[{way_core(a) for a in (known,*also)} for known,also in data["programs"].items()]]
+
+@functools.lru_cache(4000)
+def way_names(names):
+    """The names by which a person may call this program: its own, without the maker, and those in words.json."""
+    way_ready();out=set()
+    makers=("google","adobe","mozilla","libreoffice")
+    for name in names:
+        own=way_core(name)
+        if not own:continue
+        out.add(own)
+        if len(own)>1 and own[0] in makers:out.add(own[1:])
+        for same in _way_words[2]:
+            if own in same:out|=same
+    return sorted(out-{()},key=lambda n:-len(n))
+
+@functools.lru_cache(8000)
+def way_meaning(text,names=()):
+    """What a request says, in any language of words.json: whether the program is named, on or off, and the things that are left, in order. Nothing is left out silently: a word that is not known stays a thing of its own."""
+    way_ready();words=way_tokens(text);index=_way_words[1];used=[None]*len(words);forms=[way_forms(w) for w in words];toward=False
+    def phrases(sizes):
+        for size in sizes:
+            for i in range(len(words)-size+1):
+                if any(used[i:i+size]):continue
+                hit=next((index[c] for c in itertools.product(*forms[i:i+size]) if c in index),None)
+                if hit:
+                    used[i]=hit
+                    for k in range(i+1,i+size):used[k]=("part","")
+    phrases((4,3,2));named=unsure=False
+    # The name is taken once, the last time it is said: before it the same word can be the thing that is meant.
+    for name in way_names(names):
+        sound=way_sound("".join(name));size=len(name)
+        for i in range(len(words)-size,-1,-1):
+            if any(u and u[0]!="kind" for u in used[i:i+size]):continue
+            same=all(way_stem(n) in f or n==w for n,f,w in zip(name,forms[i:i+size],words[i:i+size]))
+            if not same and len(sound)>2 and way_script(name[0])=="LATIN"!=way_script(words[i]):same=any(way_sound("".join((f,*words[i+1:i+size])))==sound for f in [words[i],*forms[i]])
+            if same:
+                for k in range(i,i+size):used[k]=("part","")
+                # "Zoom in Paint": the little word belongs to the thing or to the place.
+                unsure=i>0 and used[i-1]==("part","") and index.get((words[i-1],))==("kind","fill")
+                named=True;break
+        if named:break
+    phrases((1,));kinds=[];things=[]
+    for word,what,form in zip(words,used,forms):
+        if what is None:things.append(word)
+        elif what[0]=="kind":kinds.append(what[1])
+        elif what[0]=="thing":things.append("#"+what[1])
+        if len(form)>1 and what!=("part","") and word[0] in _way_words[0]["toward"] and (what is None or index.get((word,))!=what):toward=True
+    on,off,no="on" in kinds,"off" in kinds,"no" in kinds
+    # "Do not show" is "hide". Any other "not", or both at once, is no switch that can be repeated.
+    turn="?" if unsure or on and off or no and not on else "off" if off or no else "on" if on else ""
+    return dict(named=named,turn=turn,things=tuple(things),opens="open" in kinds,toward=toward or "to" in kinds)
+
+def way_word_same(a,b):
+    if a==b:return True
+    if "#" in (a[0],b[0]) or a[0] in "-+" or b[0] in "-+" or any(c.isdigit() for c in a+b):return False
+    if set(way_forms(a))&set(way_forms(b)):return True
+    # The same foreign name in another script.
+    return way_script(a)!=way_script(b) and len(way_sound(a))>3 and way_sound(a)==way_sound(b)
+
+def way_things_same(a,b):
+    """The same things, nothing more and nothing less. Numbers and sides must come in the same order; everything must, when something goes from one to the other."""
+    one,two=a["things"],b["things"]
+    if not one or len(one)!=len(two):return False
+    if all(way_word_same(x,y) for x,y in zip(one,two)):return True
+    if (a["toward"] or b["toward"]) and len(one)>1:return False
+    order=lambda t:[x for x in t if x[0]=="#" and x[1:] in _way_words[0]["ordered"] or any(c.isdigit() for c in x)]
+    if order(one)!=order(two):return False
+    left=list(two)
+    for x in one:
+        y=next((y for y in left if way_word_same(x,y)),None)
+        if y is None:return False
+        left.remove(y)
+    return True
+
+def way_path(do):
+    """The steps without their state, to compare two ways."""
+    return [" ".join(str(s.get("open") or s.get("press") or "").casefold().split()) for s in do or []]
+
+def way_matches(goal,row):
+    """The steps of this row for the request, or None: the same program and the same things, in any language. The opposite of a switch gets the opposite state."""
+    fields=row.get("fields") or {};do=[dict(s) for s in fields.get("do") or []];asked=str(row.get("asked") or "");aim=fields.get("intent") or {}
+    if fields.get("plan"):return None
+    names=tuple(dict.fromkeys(str(n) for n in ((do[0].get("open") if do else ""),fields.get("name"),aim.get("app")) if n))
+    want=way_meaning(goal,names);before=way_meaning(asked,names)
+    if want["turn"]=="?" or before["turn"]=="?" or before["named"] and not want["named"]:return None
+    state=do[-1].get("state") if do else None
+    # A part of a window that can be switched is opened as well as shown.
+    if state:want,before=(dict(m,turn=m["turn"] or ("on" if m["opens"] else "")) for m in (want,before))
+    if way_things_same(want,before):
+        if want["turn"]==before["turn"]:return do
+        if state in ("on","off") and want["turn"] and before["turn"]:do[-1]["state"]="off" if state=="on" else "on";return do
+        return None
+    # The expert's own English name of the thing, when the person had asked in another script and it says as much as the question did.
+    thing=way_meaning(str(aim.get("thing") or ""),names)
+    if way_script(asked) not in ("HEBREW","CYRILLIC") or not do or len(before["things"])>len(thing["things"]) or thing["turn"] or not way_things_same(want,thing):return None
+    if state in ("on","off"):
+        if not want["turn"] or not before["turn"]:return None
+        do[-1]["state"]=want["turn"] if state==before["turn"] else before["turn"] if want["turn"]!=before["turn"] else state
+        return do
+    return do if not want["turn"] and not before["turn"] and want["opens"] and before["opens"] else None
+
+def way_refused(goal,do,failed):
+    """The person said that these steps did not do this: they are not offered again for the same, however it is said."""
+    for row in failed:
+        old=(row.get("fields") or {}).get("do") or []
+        if way_path(old)==way_path(do) and (old[-1].get("state") if old else None)==(do[-1].get("state") if do else None) and (not do or way_matches(goal,row) is not None):return True
+    return False
+
+def way_front(req):
+    """The program in front when the request came."""
+    if "_way_front" not in req:
+        try:req["_way_front"]=Path(next((r["program"] for r in everything_open(req) if not r.get("minimized")),"")).stem
+        except InterruptedError:raise
+        except Exception:check_cancellation();req["_way_front"]=""
+    return req["_way_front"]
+
+def expert_rows():
+    """Ways that worked, the newest first, and those that the person refused."""
+    with db() as c:rows=c.execute("SELECT id,body,status,ok>fail FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300").fetchall()
+    return [(i,json.loads(b)) for i,b,s,good in rows if s=="active" and good],[json.loads(b) for _,b,s,_ in rows if s=="failed"]
+
 def expert_known(req):
-    """What an expert said about these very words before, when it worked. Then nobody is asked again."""
+    """What an expert said about this before, when it worked: in the same words, in other words, in another language, or as the opposite of a switch. Then nobody is asked again."""
     import re
     if not memory_enabled(req):return None
-    # "A on the left, B on the right" has the same words as its opposite. The order counts where a whole plan is asked for.
-    ordered=re.search(spoken("expert_plan_wanted"),str(req.get("goal")),re.I)
-    words=lambda t:(list if ordered else sorted)(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
+    began=time.monotonic();goal=str(req.get("goal") or "");words=lambda t:re.findall(r"\w+",str(t).casefold());said=words(goal)
     # What Yak worked out alone is repeated without thinking only after it worked again or the person said yes.
-    with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
-    for ident,body in rows:
-        row=json.loads(body)
-        if words(row.get("asked"))==said:
-            with db() as c:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),ident))
-            diagnostic("expert_known");return dict(source="remembered from "+str(row.get("source"))[:40],fields=row["fields"],snippets=[json.dumps(row["fields"],ensure_ascii=False)[:2500]],note="This way worked here before.")
-    return None
+    rows,failed=expert_rows();found=None
+    here=lambda row:not row.get("front") or same_program(row["front"],way_front(req))
+    # Sides, numbers and names in another order are another request, so the same words count only in the same order.
+    exact=next(((i,r,(r.get("fields") or {}).get("do") or []) for i,r in rows if said and words(r.get("asked"))==said and here(r)),None)
+    if exact and str(exact[1].get("asked"))[:200].casefold()==" ".join(goal.split())[:200].casefold():found=exact
+    elif exact and way_tokens_ready(goal)==way_tokens_ready(exact[1].get("asked")):found=exact
+    elif len(goal)<=200:
+        for i,row in rows:
+            do=way_matches(goal,row)
+            if do is not None and here(row) and not way_refused(goal,do,failed):found=(i,row,do);break
+    req["_ways_looked"]=True;diagnostic("expert_known",found=bool(found),exact=bool(found and found is exact),duration_ms=round((time.monotonic()-began)*1000))
+    if not found:
+        # Whether the request was about the program in front is known only now, before anything is opened.
+        way_front(req);return None
+    ident,row,do=found;fields=dict(row["fields"],**(dict(do=do) if do else {}))
+    # The texts of the expert tell of the state that was asked for then.
+    if do and do!=row["fields"].get("do"):fields=dict({k:v for k,v in fields.items() if k not in ("steps","say","value","code")},intent=dict(fields.get("intent") or {},state=do[-1].get("state") or ""))
+    with db() as c:c.execute("UPDATE memory SET used=? WHERE id=?",(time.time(),ident))
+    return dict(source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=fields,front=row.get("front") or "",snippets=[json.dumps(fields,ensure_ascii=False)[:2500]],note="This way worked here before.")
+
+def way_tokens_ready(text):
+    way_ready();return way_tokens(text)
+
+def way_numbers(text):return [w for w in way_tokens_ready(text) if any(c.isdigit() for c in w)]
 
 def expert_examples(req):
     """Ways that experts gave and that worked here, for requests that are alike, in any language: the same program or website, or words in common. The model on this computer learns from them and chooses by meaning."""
@@ -7499,12 +7817,15 @@ def expert_same_intent(req,found):
     """The expert named the intention in English. When the same one worked here before, in whatever language it was asked, the way that worked is taken instead of the new advice."""
     aim=(found.get("fields") or {}).get("intent") or {};want=intent_words(aim)
     if not memory_enabled(req) or not all(want) or (found.get("fields") or {}).get("plan"):return found
-    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
-    for (body,) in rows:
-        row=json.loads(body);fields=row["fields"];do=[dict(s) for s in fields.get("do") or []]
+    goal=str(req.get("goal") or "");rows,failed=expert_rows();told=(found.get("fields") or {}).get("do") or []
+    for _,row in rows:
+        fields=row["fields"];do=[dict(s) for s in fields.get("do") or []]
         if len(do)<2 or intent_words(fields.get("intent") or {})!=want:continue
         if bool(do[-1].get("state"))!=bool(aim.get("state")):continue
+        # "Zoom" is the name of the thing for closer and for farther away, and for every number. Without a state the last step has to be the same one.
+        if way_numbers(goal)!=way_numbers(row.get("asked")) or not aim.get("state") and way_path(told)[-1:]!=way_path(do)[-1:]:continue
         if aim.get("state"):do[-1]["state"]=aim["state"]
+        if way_refused(goal,do,failed):continue
         diagnostic("expert_same_intent",steps=len(do))
         return dict(found,source="remembered from "+str(row.get("source")).removeprefix("remembered from ")[:40],fields=dict({k:v for k,v in found["fields"].items() if k!="plan"},do=do,**{k:fields[k] for k in ("address","website") if fields.get(k)}))
     return found
@@ -7516,10 +7837,18 @@ def expert_alike(req,emit,read,ask):
     goal=" ".join(str(req.get("goal") or "").split());keys=recall_keys(goal);rows=[]
     # Several windows or files are a plan of their own, never one known switch: asking the model about that only costs time.
     if not goal or len(goal)>200 or goal.endswith("?") or re.search(spoken("expert_plan_wanted"),goal,re.I):return False
-    with db() as c:found=c.execute("SELECT program,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
-    for name,body in found:
-        row=json.loads(body);do=row["fields"].get("do") or []
-        if len(do)>1 and (tab_named(goal,name) or tab_named(goal,str(do[0].get("open") or "")) or len(keys&recall_keys(str(row.get("asked"))))>=3):rows.append(row)
+    # What is surely the same needs no model.
+    if not req.get("_ways_looked"):
+        known=expert_known(req) or lesson_known(req)
+        if known:
+            req["_expert_said"]=req["_web_evidence"]=known
+            if expert_row(req,emit,read):return True
+            if req.get("_steps_done"):return False
+            req.pop("_expert_said",None);req.pop("_web_evidence",None)
+    found,failed=expert_rows()
+    for _,row in found:
+        do=row["fields"].get("do") or [];name=row["fields"].get("name","")
+        if len(do)>1 and way_numbers(goal)==way_numbers(row.get("asked")) and (tab_named(goal,name) or tab_named(goal,str(do[0].get("open") or "")) or len(keys&recall_keys(str(row.get("asked"))))>=3):rows.append(row)
     rows=rows[:8]
     if not rows:return False
     def check(o):
@@ -7532,6 +7861,7 @@ def expert_alike(req,emit,read,ask):
     if do[-1].get("state"):
         if o.get("state") not in ("on","off"):return False
         do[-1]["state"]=o["state"]
+    if way_refused(goal,do,failed):return False
     req["_expert_said"]=req["_web_evidence"]=dict(source="remembered from "+str(row.get("source"))[:40],fields=dict(row["fields"],do=do),snippets=[],note="A similar way worked here before.")
     return expert_row(req,emit,read)
 
@@ -7572,10 +7902,18 @@ def expert_keep(req):
     if not said and not learned:return
     # Steps that were not carried out as they were told are no way that worked, also when the task was done otherwise.
     if not learned and not req.get("_expert_row_done") and any(said["fields"].get(k) for k in ("do","plan")):return
-    now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak");body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id),ensure_ascii=False)
+    now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak")
+    # "Show the ruler" was about the program in front. The next time it counts only there.
+    do=fields.get("do") or [];front=said.get("front") or req.get("_way_front") or ""
+    if not do or fields.get("address") or not same_program(front,do[0].get("open") or "") or way_meaning(asked,(str(do[0].get("open") or ""),str(fields.get("name") or "")))["named"]:front=""
+    body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id,**(dict(front=front) if front else {})),ensure_ascii=False)
     with db() as c:
-        same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
-        if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
+        same=next(((i,s,json.loads(b)) for i,s,b in c.execute("SELECT id,status,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
+        again=same and same[1]=="failed" and same[2]["fields"].get("do")==fields.get("do") and same[2]["fields"].get("plan")==fields.get("plan");refused=same and same[1]=="failed";same=same and same[0]
+        # After the person's "no" the same steps stay out until the person says that they worked. Other steps begin anew.
+        if again:c.execute("UPDATE memory SET updated=?,body=? WHERE id=?",(now,body,same))
+        elif refused:c.execute("UPDATE memory SET ok=?,fail=0,status='active',updated=?,body=? WHERE id=?",(0 if own else 1,now,body,same))
+        elif same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
         else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',?,?,?)",(fields.get("name",""),asked[:80],body,0 if own else 1,now,now))
         c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
     diagnostic("expert_kept",repeated=bool(same),learned=bool(learned),own=own)
@@ -7629,12 +7967,12 @@ def google_assist(req,query,emit,form=None,want=None):
     """What the expert for this work says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""
     question=query.rstrip(" .?!")+"? "+(form or GOOGLE_FORM);found={};role="planner" if form else "researcher";order=expert_for(req,role)
     if not order:diagnostic("expert_none",role=role);return {}
-    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit,want=want or ("do","plan","need","address","value","code") if form else want);who=who or order[0]
+    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit,want=want or ("do","plan","need","address","value","code","kind") if form else want);who=who or order[0]
     # A page that wants to know whether a person is there is left alone.
     if not found and google_rests():emit("toolStep",tr("google.check"))
     if not found:emit("toolStep",tr("google.none" if len(order)>1 or who=="google" else "chatgpt.none"));return {}
     # The person hears what comes now as soon as it is known, also while the program is still coming up.
-    if found.get("say") and not found.get("need"):emit("saying",found["say"])
+    if found.get("say") and not found.get("need") and not found.get("kind"):emit("saying",found["say"])
     found=expert_checked(req,query,found,who,emit)
     told=[found.get("name",""),found.get("address",""),*[f"{i}. {s}" for i,s in enumerate(found.get("steps") or [],1)],found.get("value","")]
     emit("toolStep",tr(who+".says"," · ".join(t for t in told if t)[:600]))
@@ -7747,6 +8085,17 @@ def expert_goes_on(req,emit):
     if not experts_plan(req) or not expert_for(req,"planner") or not search_eligible(goal+" - answer") or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return None
     return google_assist(req,"Your plan was carried out on the computer. The person now says: "+goal.rstrip(" .!")+". Give the whole corrected plan for the same request. What is right now",emit,google_do_form(goal)) or None
 
+def no_request(goal):
+    """Clearly something else than work on the computer: a question, talk, or Yak himself. Everything that is not known to be that goes to the expert, whatever verb it has."""
+    import re
+    said=re.sub(r"^(?:"+spoken("greeting")+r"\b[\s,.!]*)+","",goal,flags=re.I).strip()
+    if len(re.findall(r"\w+",said))<2:return True
+    polite=re.match(spoken("asks_politely"),said,re.I)
+    if not polite and (said.endswith("?") or re.match(spoken("asks_a_question"),said,re.I)) or re.match(spoken("only_talk"),said,re.I):return True
+    if named_program(goal):return False
+    # Only a text to translate or to put in other words, not one that is written somewhere.
+    return bool(re.search(spoken("about_yak"),said,re.I)) or bool(re.search(spoken("asks_for_text"),said,re.I)) and not re.search(spoken("asks_for_action"),said,re.I)
+
 def google_first(req,emit,read):
     """The mode in which Google plans: its steps for the request are shown at once, and the model on this computer carries them out and checks them on the screen. Only the words of the request and the name of the program in front are sent."""
     import re,psutil
@@ -7773,8 +8122,7 @@ def google_first(req,emit,read):
         req.pop("_expert_said",None);req.pop("_web_evidence",None)
     if not experts_plan(req) or not expert_for(req,"planner"):return
     goal=" ".join(re.sub(spoken("second_opinion")," ",goal,flags=re.I).split()).strip(" ,;:-")
-    # A request that names an installed program as the place wants something done there, whatever verb is used.
-    if goal.endswith("?") or not (re.search(spoken("asks_for_action"),goal,re.I) or named_program(goal)) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
+    if no_request(goal) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
@@ -7793,6 +8141,10 @@ def google_first(req,emit,read):
         if not facts:break
         found=google_assist(req,asked+" "+facts+" This is all that can be told: need stays empty now, and do is filled",emit,google_do_form(goal)) or found
     if not found:return
+    # Nothing to do on the computer, says the expert: the request goes its usual way, without this advice.
+    if found["fields"].get("kind") and not any(found["fields"].get(k) for k in ("do","plan","value","code")):
+        req["_expert_kind"]=found["fields"]["kind"];diagnostic("google_first",kind=req["_expert_kind"]);return
+    import expert_plan;found=expert_plan.corrected(req,asked,found,emit)
     found=expert_same_intent(req,found)
     req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
     if 1<len(steps)<=6 and not plan_state.get("steps"):plan_state.update(asked=True,own=True,steps=[s[:120] for s in steps],at=1);plan_show()
@@ -7977,6 +8329,26 @@ def website_named(goal,title):
     return "" if len(first)<2 or first in spoken("website_named_not") or first.split(".")[0] in known else name
 
 HEARD_NOTE="The person speaks more than one language. These words of the request sound like the name of something that can be pressed in this window. When that fits the request, it is what they mean: use control_action with this exact name."
+OPEN_NOTE="Where is_a_message stands, this window is a message on the screen: 'this message' or 'this window' means it. To close it without agreeing, press its button for no or cancel with control_action, or use window_close on it. From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned."
+SITE_NAME_NOTE="These words begin with the name of the website that the person means, as they said it. Spoken names are often written wrongly or in other letters, so take the well-known site that sounds like it, such as Yahoo for yaho. If the open page is not that site, open the site first and do not carry out the request on the page that is open now. If it is that site, use it as it is. If the person changes their mind within the message, the last site they name counts."
+def near_goal(goal):
+    """What a model on this computer reads about the situation. Notes that never change stand in its steady rules, and what stands elsewhere already is not told twice."""
+    if not isinstance(goal,dict):return goal
+    goal=dict(goal)
+    for key,note in (("everything_open_now",OPEN_NOTE),("names_a_website",SITE_NAME_NOTE)):
+        if isinstance(goal.get(key),dict) and goal[key].get("note")==note:goal[key]={k:v for k,v in goal[key].items() if k!="note"}
+    if isinstance(goal.get("operational_state"),list):
+        shown={w.get("handle") for w in (goal.get("everything_open_now") or {}).get("windows") or []};rows=[r for r in goal["operational_state"] if isinstance(r,dict)]
+        told=lambda r:r.get("data") if isinstance(r.get("data"),dict) else {}
+        # A step whose result is told as well needs no second line that says it began.
+        ended={(r.get("turn"),told(r).get("step")) for r in rows if r.get("kind")=="task_state" and told(r).get("status")=="observed"}
+        goal["operational_state"]=[r for r in goal["operational_state"] if not isinstance(r,dict) or not (r.get("kind")=="observed_window_entity" and told(r).get("hwnd") in shown or
+            r.get("kind")=="task_state" and told(r).get("status")=="dispatch_pending" and (r.get("turn"),told(r).get("step")) in ended)]
+    return goal
+def goal_to_judge(goal):
+    """What the separate look at the result needs: the request and what its words refer to, not the whole situation."""
+    return {k:v for k,v in near_goal(goal).items() if k in ("original","active_conversation","conversation_so_far","interpretation_hint","names_a_website","person_memory","mentioned_people","taught_by_person","this_chat_is_about_one_thing")} if isinstance(goal,dict) and goal.get("original") else goal
+
 def goal_context(req):
     """Separate dialogue, operational evidence and saved information for planning."""
     hint=intent_hint(req)
@@ -8030,7 +8402,7 @@ def goal_context(req):
     else:glide_to_named_control(req,None)
     opened=everything_open(req)
     for w in opened:with_window_target(req,dict(window_handle=w["handle"])) # The tools accept these windows without another list.
-    if opened:packet["everything_open_now"]=dict(windows=opened,note="Where is_a_message stands, this window is a message on the screen: 'this message' or 'this window' means it. To close it without agreeing, press its button for no or cancel with control_action, or use window_close on it. From the front one backwards, read this moment: do not call list_windows for it. window_close and window_focus take handle, pid and the whole title from here. A minimized program runs and is open: bring it back with app_open or window_present instead of starting it again. When a word of the person, such as mail, can mean a program in this list and also a page or a part of the window in use, decide by what they say and by what was just done together: 'the mail program' or 'on my computer' means the program; 'leave the mail' right after you both went to a mail page means that page. If both still fit equally and the step closes or changes something, ask one short question that names both. Once it is clear which one they mean by a word, keep that in learned.")
+    if opened:packet["everything_open_now"]=dict(windows=opened,note=OPEN_NOTE)
     try:
         behind=running_without_window({w["program"].casefold() for w in opened})
         if behind:packet["running_without_a_window"]=behind
@@ -8051,7 +8423,7 @@ def goal_context(req):
         # so that it comes back to the front when the task looks at it.
         if not current:req["_in_use_window"]=seen["window_handle"]
     named=website_named(req["goal"],(current or {}).get("title",""))
-    if named:packet["names_a_website"]=dict(name=named,note="These words begin with the name of the website that the person means, as they said it. Spoken names are often written wrongly or in other letters, so take the well-known site that sounds like it, such as Yahoo for yaho. If the open page is not that site, open the site first and do not carry out the request on the page that is open now. If it is that site, use it as it is. If the person changes their mind within the message, the last site they name counts.")
+    if named:packet["names_a_website"]=dict(name=named,note=SITE_NAME_NOTE)
     if not req.get("useNotes"):
         packet["memory"]=("Switched off by the person. Nothing said here is kept after this conversation. If they ask to remember something, say that "
                           "memory is off, that you know it only during this conversation, and that memory can be switched on in the settings. Never claim that it was saved.")
@@ -16671,7 +17043,8 @@ def ui_action(key,a,req):
         return dict(window_target=a["target"] if a["target"].startswith("window:") else bind_observation_window(binding,req),state=state_digest(digest),items=items,total=len(items),offset=0,next_offset=None,focused_ref=None,
                     counted=dict(asked=a["query"].strip(),there=found.get("total"),order=found.get("order"),names=found.get("names")),
                     **(dict(place_problem=problem) if problem else {}),**(dict(place_note=" ".join(notes)) if notes else {}))
-    saved=refs.get(a.get("ref")) if key=="control_action" else None
+    # The check before the action proves the same identity as the action itself, so it needs no second reading of the whole window. Only closing a tab looks at the tabs beside it.
+    saved=refs.get(a.get("ref")) if key=="control_action" or key=="control_preview" and a.get("operation") not in ("close","close_others") else None
     valid,rows=None,None
     fast_ref=False
     if saved and saved[2]==binding:
@@ -17202,7 +17575,8 @@ def ui_action(key,a,req):
     read_unavailable_count=empty_read_count=content_mismatch_count=0;looking=time.monotonic()
     for attempt in range(8):
         if attempt>2 and time.monotonic()-looking>3:break
-        time.sleep(.05 if req.get("_brisk") else .15)
+        # A state that the control itself tells is asked for sooner; what a whole window shows needs its moment.
+        time.sleep(.05 if req.get("_brisk") or attempt==0 and (op in ("toggle","select") or op in ("expand","collapse") and role!="MenuItem") else .15)
         if pressed_open and attempt==1 and not quiet_mode(req) and (still:=row.get("bounds_screen")):
             # Some entries open their own menu only while the pointer rests on them. The entry is still there, so no command was carried out.
             try:
@@ -17658,20 +18032,23 @@ def teacher(req):
 def program_known(name):return any(same_program(name,n) for n,_ in apps_folder())
 
 def lesson_known(req):
-    """A thing that the teacher prepared, when the request says the same in nearly the same words and nothing else is as near. Its steps are looked for on the screen like every advice."""
-    import re
+    """A thing that the teacher prepared, when the request says the same, in any of the languages. Its steps are looked for on the screen like every advice."""
     if not memory_enabled(req):return None
-    words=lambda t:{w[:6] for w in re.findall(r"\w+",str(t).casefold())};said=words(req.get("goal"));best=[]
-    with db() as c:rows=c.execute("SELECT body FROM memory WHERE kind='prepared_action' AND status='active'").fetchall()
-    for body, in rows:
-        row=json.loads(body)
+    goal=str(req.get("goal") or "");found=[]
+    if len(goal)>200:return None
+    with db() as c:rows=[json.loads(b) for b, in c.execute("SELECT body FROM memory WHERE kind='prepared_action' AND status='active'")]
+    if not rows:return None
+    for row in rows:
+        name=row["do"][0]["open"]
         for way in ("ask","off"):
-            near=max([len(said&words(t))/len(said|words(t)) for t in row[way]] or [0]);best.append((near,way,row))
-    best.sort(key=lambda b:-b[0])
-    if not best or best[0][0]<.74 or len(best)>1 and best[0][0]-best[1][0]<.1:return None
-    near,way,row=best[0];do=[dict(s) for s in row["do"]]
-    if way=="off":do[-1]["state"]="off"
-    diagnostic("lesson_known",near=round(near,2));return dict(source="prepared lesson",fields=dict(name=do[0]["open"],steps=[],do=do),snippets=[],note="Prepared by an expert, not yet tried here.")
+            for text in row[way]:
+                do=[dict(s) for s in row["do"]]
+                if way=="off":do[-1]["state"]="off"
+                do=way_matches(goal,dict(asked=text,fields=dict(name=name,do=do)))
+                if do and do not in found:found.append(do)
+    # Two prepared ways for the same words: nobody knows which one is right.
+    if len(found)!=1 or way_refused(goal,found[0],expert_rows()[1]):return None
+    do=found[0];diagnostic("lesson_known",steps=len(do));return dict(source="prepared lesson",fields=dict(name=do[0]["open"],steps=[],do=do),snippets=[],note="Prepared by an expert, not yet tried here.")
 
 def warm_up(last,installed):
     """While Yak waits for a request: the names of the programs are read, and with the experts switched on one empty window for them stands ready outside the screen. Nothing is asked or sent."""
@@ -17681,6 +18058,7 @@ def warm_up(last,installed):
         import pythoncom
         pythoncom.CoInitialize()
         try:
+            if not _tables_ready:db().close() # The first request finds its tables looked at already.
             if time.monotonic()-_warm["at"]>600:
                 began=time.monotonic();apps_folder(600)
                 try:installed("yak-warm-up","yak-warm-up",candidates=True)
@@ -17930,6 +18308,33 @@ def address_elements(binding):
         if depth<12:
             child=walker.GetFirstChildElement(element)
             while child and len(pending)<400:pending.append((child,depth+1));child=walker.GetNextSiblingElement(child)
+
+def only_to_open(goal):
+    """What the request wants opened, when it asks for nothing else. Empty otherwise."""
+    import re
+    said=" ".join(str(goal or "").split()).strip(" .!?");polite="(?:"+spoken("greeting")+r")"
+    said=re.sub("^(?:"+polite+"[ ,]+)+|(?:[ ,]+"+polite+")+$","",said,flags=re.I)
+    found=re.fullmatch(spoken("opens_only"),said,re.I)
+    if not found or more_than_one_step(dict(goal=goal)):return ""
+    return next((v for v in found.groupdict().values() if v),"").strip(" \"'")
+
+def opened_is_named(goal,title,address=""):
+    """Whether what is open is by its own name exactly what the request wanted opened. Every word has to be found again, so a request for more, or for another page, is never taken for done."""
+    import re
+    from urllib.parse import urlsplit
+    words=re.findall(r"[^\W_]+",only_to_open(goal).casefold());there=re.findall(r"[^\W_]+",str(title).casefold())
+    if not 1<=len(words)<=6 or max(map(len,words))<2:return False
+    host=""
+    if address:
+        parts=urlsplit(address);host=(parts.hostname or "").casefold().removeprefix("www.")
+        own="".join(words) in host.replace("-","").replace(".","") # The address itself carries the name.
+        # Another site can write about what was asked for. Only the front page of a site is named after the site itself.
+        if parts.query or not own and not re.fullmatch(r"/?(?:[a-z]{2}(?:[-_][a-z]{2})?/?)?(?:(?:index|home|default)(?:\.\w+)?/?)?",parts.path,re.I):return False
+    sounds={sound_of(t) for t in there}-{""}
+    def found(word):
+        forms={word}|({word[1:]} if len(word)>3 and word[0] in spoken("named_open_window") else set())
+        return any(f in there or len(f)>3 and f in host or len(sound_of(f))>2 and sound_of(f) in sounds for f in forms)
+    return all(map(found,words))
 
 def page_address_evidence(binding,url,exact=False):
     """Read the address field of the bound window. It can show the site when the title is in another language.
@@ -19376,6 +19781,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 return True
             # The same program behind a shortcut can be open for something else.
             if not a["new_window"] and not a.get("additional_window") and not info.get("shortcut"):win32gui.EnumWindows(open_already,None)
+            stood=bool(existing) and not win32gui.IsIconic(existing[0][0])
             if existing:
                 child_pid=existing[0][1]
                 if win32gui.IsIconic(existing[0][0]):native_invocation("window",win32gui.ShowWindow,existing[0][0],
@@ -19534,7 +19940,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except host.DesktopUnavailable:
                     info.update(window_identified=False,identity_status="launched_unverified")
                     return info
-                shown=settled_labels(hwnd)
+                # A window that stood open on the screen all the time is not still being built: one reading of it is enough.
+                shown=(visible_labels(hwnd,900,1) if stood and not created else None) or settled_labels(hwnd)
                 if shown:
                     info["visible_now"]=shown
                     if sum(str(label).startswith("button ") for label in shown)>9:info["buttons_hint"]="The buttons in visible_now can be pressed at once, without another look: one control_action call with operation invoke, the first name in ref and the names of all that follow in refs, in order."
@@ -23720,7 +24127,7 @@ def mcp(req,method,params,emit,read,exit_selector=None):
 def mcp_request(req,method,params,emit,read,exit_selector=None):
     recovery_reason=None
     recovery_effects=None
-    if method=="call":req["_native_effect_started"]=False
+    if method=="call":req["_native_effect_started"]=False;req["_tool_called"]=False
     if method=="call" and params.get("name") in ("yak.window_close","yak.window_focus"):
         params=dict(params,arguments=canonical_observed_window(params.get("arguments") or {},req,validate_title=True))
     if method=="call":
@@ -24135,6 +24542,8 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
             if _operation_authorization_id.get() in pre_dispatch_grants:
                 _operation_authorization_id.set(None)
             raise
+    # From here on the tool itself runs. Only the last comparison of a program action still comes before it.
+    if call or name in builtin_tools() or name.startswith(("yak.skill_","yak.ssh_","yak.schedule_","yak.policy_")):req["_tool_called"]=True
     if name=="yak.policy_set":
         result=policy_write(args["category"],args["mode"])
     elif name=="yak.skill_learn":
@@ -24185,6 +24594,7 @@ def mcp_request(req,method,params,emit,read,exit_selector=None):
         if name=="yak.window_save_as" and browser_preview is not None:
             req["_approved_save_as"]=(browser_preview["binding"],browser_preview["destination"])
         if name=="yak.saved_web_open" and browser_preview is not None:req["_approved_endpoint"]=browser_preview["endpoint"]
+        req["_tool_called"]=True
         diagnostic("action_dispatch",action_id=token,tool=name,dispatch_attempted=True,native_executed=False)
         invocation={"started":False,"returned":False,"started_at":time.monotonic()}
         control_ref=(req.get("_uia_control_refs") or {}).get(args.get("ref"))
@@ -24460,6 +24870,7 @@ def utility(req,emit,read):
         with extras_db() as c:
             c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
             c.executescript("DELETE FROM saved_memories; DELETE FROM memory; DELETE FROM conversation_index; DELETE FROM people; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
+        fold_log()
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)

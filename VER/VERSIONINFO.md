@@ -5565,3 +5565,30 @@ Date: 2026-12-28. Source before: alpha.610 (9fd9cc2). Files: runtime_yak.py, wor
 - A menu that hangs open is closed before a press under it. A small window that waits for an answer and covers the control is named, and the person is asked which button to press in it, in every program.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.612 Small windows known by their kind
+
+Date: 2026-12-28. Source before: alpha.611 (7002c8b). Files: runtime_yak.py.
+
+- A small window that fills its whole program window is recognised by its kind, not by its place.
+
+STATUS: built. The result in the real Yak follows.
+
+### Alpha.613 Every request to the expert, repair of plans
+
+Date: 2026-12-28. Source before: alpha.612 (4ee322f). Files: runtime_yak.py, expert_plan.py, words.json, languages.txt.
+
+- Every request for work goes to the planning expert, whatever words it uses; only questions, talk, private text and requests about Yak himself go the usual way.
+- A plan that is refused, or a step that does not work on the screen, goes back to the expert once, and only what is left is carried out.
+- Small differences in the form of an answer are understood; an address written in the steps is opened at once.
+
+STATUS: built. The result in the real Yak follows.
+
+### Alpha.614 Live bubble and a quick local model
+
+Date: 2026-12-28. Source before: alpha.613 (2a0357d). Files: Companion.cs, Mouth.cs, engine.py, runtime_yak.py, worker.py, words.json, languages.txt.
+
+- A request to the local model always fits its context; a refused tool argument goes back to the model in plain words instead of ending the request; opening something ends as soon as it is proven.
+- The bubble shows at once that the request was heard, with the steps of the plan ticked as they are done, in plain words. A new sentence replaces a waiting one, and speech can be ended at once.
+
+STATUS: built. The result in the real Yak follows.

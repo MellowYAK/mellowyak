@@ -237,6 +237,7 @@ sealed partial class Yak {
     /// <summary>One place shows what happens now and what has happened. A step is called done only after the worker said so. A look at the screen makes room for the next step, so that the list tells what was done.</summary>
     void ShowProgress(string now,string kind){
         if(pendingText==null || live==null)return;
+        now=String.Join("\n",now.Split('\n').Select(PlainStep));
         var last=steps.Count==0?null:steps[steps.Count-1];waitingNow=kind=="wait" || kind=="done" || kind=="failed";
         if(kind=="wait"){LiveWords(T(steps.Count==0?"live.preparing":"live.waiting"),"");DrawSteps();LiveTick(null,null);return;}
         var lines=now.Split(new[]{'\n'},2);string what=lines[0],where=lines.Length>1?lines[1]:"";lastChange=DateTime.UtcNow;
@@ -255,7 +256,7 @@ sealed partial class Yak {
             }
             LiveWords(what,where);
         }
-        liveBar.Visibility=Visibility.Collapsed;DrawSteps();LiveTick(null,null);feed.ScrollToEnd();
+        liveBar.Visibility=Visibility.Collapsed;DrawSteps();LiveTick(null,null);feed.ScrollToEnd();RefreshSmall();
     }
     void DrawSteps(){
         liveSteps.Children.Clear();int from=allSteps?0:Math.Max(0,steps.Count-5);
