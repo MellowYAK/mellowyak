@@ -3785,3 +3785,12 @@ Date: 2026-12-28. Source before: alpha.543 (0720919). Files: runtime_yak.py, wor
 - The question about a repeated press is asked with the functions of the model, so that a model on this computer does not read everything again twice.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.545 Open and write in one go
+
+Date: 2026-12-28. Source before: alpha.544 (8e3765f). Files: runtime_yak.py, worker.py, words.json.
+
+- "Open X and write Y" is done without a model when what is to be written is plain: in quotes, a number or a calculation. The program always gets a new window, so that nothing is written into open work. Anything that does not go as planned is left to the model, which is told that the window is open already.
+- The independent look at a result is no longer thrown away because the model named its source in other words. That cost 40 seconds and could end a fulfilled request as a failure.
+
+STATUS: built. The result in the real Yak follows.

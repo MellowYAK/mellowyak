@@ -2615,7 +2615,9 @@ def current_outcome(req,row,goal,proposed=None,readings=()):
     try:
         verdict=verdict_object(planned_chat(dict(req,_usage_phase="verification"),messages))
         observed=verdict.get("observed")
-        source=verdict.get("source")
+        source=str(verdict.get("source") or "").strip().casefold()
+        # Models name the same source in other words, such as the name of the field that it stood in.
+        source="steps" if source.startswith("step") else "readback" if source.startswith(("read","control")) else "visual" if source.startswith(("visual","vision","image","picture","screen")) else source
         if verdict.get("complete") is not True:
             if isinstance(observed,str) and observed.strip():req["_assessment_missing"]=observed.strip()[:400]
             return reject("assessment_incomplete")
@@ -7492,7 +7494,7 @@ def run(req):
             if req.get("mode")=="chat":rt.plan_begin(req)
             # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
             if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
-            if rt.instant_command(req,emit,read):return
+            if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read):return
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re

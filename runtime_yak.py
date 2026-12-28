@@ -1569,7 +1569,7 @@ def instant_command(source,emit,read):
     global _last_scroll,_restart_offer
     offer,_restart_offer=agreed_restart(source,_restart_offer),None
     # "A little more" continues a scroll only when that was the previous request. People who type slowly get a minute.
-    began=time.monotonic();plan=dict(kind="open",name=offer["name"]) if offer else instant_parse(source.get("goal",""));last,_last_scroll=_last_scroll,None
+    began=time.monotonic();plan=source.get("_instant_plan") or (dict(kind="open",name=offer["name"]) if offer else instant_parse(source.get("goal","")));last,_last_scroll=_last_scroll,None
     if not plan:return False
     if plan["kind"]=="again":
         if not last or time.monotonic()-last[0]>60:return False
@@ -1931,6 +1931,42 @@ def instant_command(source,emit,read):
         diagnostic("instant_command_failed",kind=kind,type=type(exc).__name__,category=getattr(exc,"category",None),sent=sent,duration_ms=round((time.monotonic()-began)*1000))
         if not sent:return False
         emit("providerError",tr("instant.unknown",source["goal"]));return True
+
+def plain_writing(step):
+    """The text of a step that only asks to write something given word for word: in quotes, or a number or a calculation. "Write a letter" is not one: that has to be thought up."""
+    import re
+    for pattern in spoken("instant_write"):
+        found=re.fullmatch(pattern,step.strip().rstrip("."),flags=re.I)
+        if not found:continue
+        text=found["text"].strip();pair=(text[:1],text[-1:])
+        if len(text)>2 and pair in (('"','"'),("'","'"),("\u201c","\u201d"),("\u201e","\u201c"),("\u00ab","\u00bb")):return text[1:-1]
+        if re.fullmatch(r"[\d\s.,+\-*/\u00d7\u00f7=%^()]*\d[\d\s.,+\-*/\u00d7\u00f7=%^()]*",text):return text
+    return None
+
+def instant_chain(source,emit,read):
+    """Open a program and write into it, both without a model. The window is always a new one, so that nothing is written into work that is open. What does not go as planned is left to the model, which is told what was done."""
+    steps=spoken_steps(source.get("goal"))
+    if len(steps)!=2:return False
+    first=instant_parse(steps[0]);text=plain_writing(steps[1])
+    if not first or first.get("kind")!="open" or first.get("windows") or not text:return False
+    import win32gui,win32process
+    said=[]
+    def quiet(kind,*values,**details):
+        if kind in ("answer","providerError"):said.append((kind,str(values[0]) if values else ""))
+        else:emit(kind,*values,**details)
+    fronts=set();win32gui.EnumWindows(lambda h,_:fronts.add(h) or True,None)
+    if not instant_command(dict(source,goal=steps[0],_instant_plan=dict(first,new=True)),quiet,read):return False
+    used=program_in_use(source);handle=(used or {}).get("window_handle")
+    # Only a window that was not there before, without a message in front of it.
+    if not handle or handle in fronts or said[-1:]!=[("answer",tr("instant.opened",first["name"]))]:diagnostic("instant_chain",stage="opened",verified=False);return False
+    plan_state.update(at=2);plan_show();said.clear()
+    done=instant_command(dict(source,goal=steps[1],externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1],_instant_plan=dict(kind="type",text=text)),quiet,read)
+    good=done and said[-1:]==[("answer",tr("instant.done",steps[1]))]
+    diagnostic("instant_chain",stage="written",verified=bool(good))
+    if not done:
+        source.setdefault("_steps_done",[]).append(dict(action="app_open",window_title_after=win32gui.GetWindowText(handle)[:120],note="Yak opened this window for the first step. Go on in it; do not open the program again."));return False
+    if good:plan_show(True)
+    emit("answer",tr("instant.done",source["goal"]) if good else said[-1][1]);return True
 
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
