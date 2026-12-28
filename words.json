@@ -16,6 +16,7 @@
 "instant_words.ru.glide_slower": ["медленнее", "листай медленнее"],
 "instant_words.ru.glide_stop": ["стоп", "остановись", "хватит", "подожди"],
 "goes_on": "[;\\n]|\\bthen\\b|\\bafter that\\b|\\band (?:open|write|show|tell|search|play|save|go)\\b|\\bואז\\b|אחר כך|אחרי זה|\\bו(?:ת|ל)[א-ת]{2,}|\\bпотом\\b|\\bзатем\\b|\\bи (?:открой|напиши|покажи|скажи|найди|сохрани)\\b",
+"opens_only": "(?:open|launch|start|go to|visit)(?: up)?(?: the)?(?: (?:program|app|application|website|web site|site|web page|page|home page|homepage)(?: of| called)?)?(?: the)? (?P<en>.+?)(?: (?:website|web site|site|app|program|application|home page|homepage))?(?: for me)?|(?:פתח|פתחי|תפתח|תפתחי|לפתוח|הפעל|תפעיל|תפעילי|היכנס|כנס|תיכנס|תכנס)(?: לי| נא)*(?: את| אל)?(?: [לה]?(?:אתר|תוכנה|תוכנת|אפליקציה|אפליקציית|עמוד|דף)(?: הבית)?(?: של)?)? (?P<he>.+)|(?:открой|открыть|запусти|зайди на|перейди на)(?: мне)?(?: (?:сайт|программу|приложение|страницу))? (?P<ru>.+)",
 "learn_from_reviews": ["\\blearn from (?:your|the|my) (?:mistakes?|feedback|reviews?|errors?)\\b", "(?:תלמד|תלמדי|ללמוד|למד) (?:מה?|מן ה|מתוך ה)\\s*(?:טעויות|פידבק|משוב|ביקורות|ביקורת|כישלונות|כשלונות|הערות)", "(?:научись|учись|выучи).{0,12}(?:ошиб|отзыв|оцен)"],
 "instant_scroll_words": {"verbs": ["scroll", "תגלול", "גלול", "ותגלול", "תגללי", "וגלול", "לגלול", "прокрути", "листай", "пролистай"], "not": ["without scrolling", "do not scroll", "don t scroll", "בלי לגלול", "אל תגלול", "не листай", "не прокручивай"], "up": ["up", "למעלה", "вверх"]},
 "instant_words.en.up": ["up"],
