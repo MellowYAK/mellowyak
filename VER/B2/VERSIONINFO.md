@@ -4402,3 +4402,12 @@ Date: 2026-12-28. Source before: alpha.597 (7d94876). Files: runtime_yak.py, wor
 - The intention has one name in every language: who learned to switch something on in one language can switch it off in another.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.599 Movement while the expert thinks
+
+Date: 2026-12-28. Source before: alpha.598 (f13ef0f). Files: runtime_yak.py, worker.py, words.json.
+
+- Movement at once: the program that the request names comes up while the expert is still thinking.
+- While Yak waits, the names of the installed programs are read and one empty private window for the experts stands ready outside the screen. A question no longer waits for that. The window is used once and closes by itself after five minutes.
+
+STATUS: built. The result in the real Yak follows.

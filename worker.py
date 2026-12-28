@@ -1039,6 +1039,7 @@ def local_path(raw, goal):
     return path
 
 
+_product_names={}
 def installed(name,goal,*,candidates=False):
     import winreg
     from win32api import GetFileVersionInfo
@@ -1070,11 +1071,17 @@ def installed(name,goal,*,candidates=False):
                     if exe.suffix.lower()!=".exe" or not exe.is_absolute() or exe.drive.startswith("\\") or not exe.is_file():
                         continue
                     names={exe.stem.casefold(),key.casefold()}
-                    try:
-                        for lang,cp in GetFileVersionInfo(str(exe),r"\VarFileInfo\Translation"):
-                            names.add(GetFileVersionInfo(str(exe),fr"\StringFileInfo\{lang:04x}{cp:04x}\ProductName").casefold())
-                    except Exception:
-                        pass
+                    # Reading the name out of every program file took seconds the first time. A changed file is read again.
+                    mark=(str(exe),exe.stat().st_mtime_ns)
+                    if mark not in _product_names:
+                        inside=set()
+                        try:
+                            for lang,cp in GetFileVersionInfo(str(exe),r"\VarFileInfo\Translation"):
+                                inside.add(GetFileVersionInfo(str(exe),fr"\StringFileInfo\{lang:04x}{cp:04x}\ProductName").casefold())
+                        except Exception:
+                            pass
+                        _product_names[mark]=inside
+                    names|=_product_names[mark]
                     if name.casefold() in names:
                         found.add(exe)
                 except OSError:
@@ -7588,6 +7595,7 @@ def core_loop():
     import uuid
     global terminal_buffer,_last_request
     while True:
+        rt.warm_up(_last_request,installed)
         try:line=read_control_line()
         except InterruptedError:return
         if not line or len(line)>8388608:
