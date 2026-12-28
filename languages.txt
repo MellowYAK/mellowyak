@@ -834,7 +834,7 @@ chat.wakeSign|Yak is listening for “Hey Yak”. Press to turn this off.|Yak с
 he.chat.wakeSign|יאק מקשיב ל־“Hey Yak”. לחיצה מכבה את זה.|יאק מקשיב ל־“Hey Yak”. לחיצה מכבה את זה.
 chat.wakeOff|Yak no longer listens for “Hey Yak”. You can turn it on again in the voice settings.|Yak больше не слушает «Hey Yak». Включить снова можно в настройках голоса.
 he.chat.wakeOff|יאק כבר לא מקשיב ל־“Hey Yak”. אפשר להפעיל שוב בהגדרות הקול.|יאק כבר לא מקשיב ל־“Hey Yak”. אפשר להפעיל שוב בהגדרות הקול.
-chat.wakeNear|Hey Jack;Hey Mac;Hey you|Hey Jack;Hey Mac;Hey you
+chat.wakeNear|Hey Jack;Hey Mac;Hey you;Hey yeah;Hey yes;They act;Hey Zack|Hey Jack;Hey Mac;Hey you;Hey yeah;Hey yes;They act;Hey Zack
 chat.rest|Hide idle yak during fullscreen apps|Скрывать яка в полноэкранном режиме
 chat.skills|Saved instructions|Сохранённые инструкции
 chat.recall|Use|Выбрать

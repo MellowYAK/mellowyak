@@ -5461,3 +5461,13 @@ Date: 2026-12-28. Source before: alpha.599 (735344f). Files: runtime_yak.py, lan
 - Presses of an expert's row do not read the whole window again after each press; the picture of the window and the state of the switch are the proof.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.601 Hey Yak listens until it is switched off
+
+Date: 2026-12-28. Source before: alpha.600 (d1e6762). Files: Wake.cs, Extras.cs, Companion.cs, Studio.cs, Mouth.cs, build.cmd, languages.txt.
+
+- "Hey Yak" can listen all the time. The choice is saved for good and comes back after Stop, an error, sleep, another microphone and a restart. It is off until the person switches it on in the voice settings.
+- Its recogniser is a small one of Windows for this call only, apart from the dictation language, and works on this computer alone. A small sign shows that it listens; one press switches it off. It does not listen while Yak speaks or while Windows is locked.
+- Phrases that sound alike, such as "hey yeah" and "hey you", are told apart from the call.
+
+STATUS: built. The result in the real Yak follows.
