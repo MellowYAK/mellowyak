@@ -3293,6 +3293,9 @@ def unfinished_report(req,observations):
     req["_reports_continued"]=(count+1,now,still+1);return True
 def needless_question(req,observations):
     """Whether a question may only ask for leave to do what was requested. The model decides that itself, once before the first action and once after it."""
+    if observations and req.get("_address_questions",0)<2 and any(w in str(observations[-1]["result"]) for w in ('"address_guessed"','"address_not_found"','"page_loaded": false','chrome-error:','about:neterror')):
+        # A page that did not open is no reason to ask: the site itself shows the way.
+        req["_address_questions"]=req.get("_address_questions",0)+1;return True
     if not observations or observations[-1]["failed"] or req.get("_question_weighed")==(bool(req.get("_desktop_last_action")),) or (req.get("_planner") or {}).get("remaining",180)<30:return False
     req["_question_weighed"]=(bool(req.get("_desktop_last_action")),);return True
 
@@ -5121,7 +5124,7 @@ def run_tools(req,choice):
                 continue
             if choice["status"]=="clarification" and not choice.get("pending_verification") and needless_question(req,observations):
                 rt.diagnostic("question_weighed")
-                choice=agent_json(req,follow+" You are about to ask the person something. If the question only asks whether to do what the request already asks for, the request is the leave: do its next step now with a tool. A step that only looks, opens a page or presses what the request names never needs a question. If the person told you to ask first, or a detail is missing that you cannot find out, or a verification challenge or a loss the person did not ask for is in front, return the same question again with status clarification.",
+                choice=agent_json(req,follow+" You are about to ask the person something. If a web page did not open, that is no reason to ask: open the front page of the site and find the link there. If the question only asks whether to do what the request already asks for, the request is the leave: do its next step now with a tool. A step that only looks, opens a page or presses what the request names never needs a question. If the person told you to ask first, or a detail is missing that you cannot find out, or a verification challenge or a loss the person did not ask for is in front, return the same question again with status clarification.",
                                   dict(goal=goal,observations=compact_observations(req,observations),tool_contracts=contracts,your_question=choice["text"][:600]),next_valid,stream_validate=stream_next)
                 continue
             rt.trace("task_state",dict(goal=req["goal"],status="reported_complete" if complete else "conversation" if conversational else choice["status"],evidence=choice["evidence"],verification=verification),True)
@@ -5648,6 +5651,9 @@ def run_tools(req,choice):
                 result=rt.mcp(req,"call",call,emit,read,
                     exit_selector=lambda observation,deadline,step:select_graceful_exit(req,observation,deadline,step))
             else:
+                if name=="yak.app_open_url":
+                    # What the person said and what was read: only an address from there is not a guess.
+                    req["_address_words"]=json.dumps([goal,[o["result"] for o in observations if o["tool"]!="yak.app_open_url"]],ensure_ascii=False,default=str)
                 result=rt.mcp(req,"call",call,emit,read)
         except Exception as exc:
             exc=rt.before_effect(exc,name,req)
@@ -5718,6 +5724,13 @@ def run_tools(req,choice):
                         "Nothing was changed. For set, refs and values must have the same length and order, without repeated refs. A CheckBox takes on or off, a RadioButton only on, a Slider or Spinner a number inside its range."
                         if exc.category in ("invalid_fields","value_out_of_range") else
                         "Choose a supported operation from a fresh observation or use an observed visual target."))
+                if exc.category=="address_not_found":
+                    recovery.update(open_instead=req.get("_site_front"),instruction="Nothing was opened. This address does not exist; it was made up. Do not ask the person for it and do not try another guess. Open the address in open_instead, the front page of the same site, and find there the link or button that leads to what was asked.")
+                if exc.category=="address_guessed":
+                    target=req.get("_site_window")
+                    recovery.update(window_target=target,instruction="Nothing was opened. Nobody gave this address and no page showed it, so it is a guess. The site is open already in window_target. Find there the link or button that leads to what was asked: whole_window_text is what the page says; call control_list on window_target with query set to its name and press it with control_action. If it is not there, open the menu of the site or use its search.")
+                    try:recovery["whole_window_text"]=str(rt.window_text(dict(target=target),req).get("text") or "")[:2400]
+                    except Exception as failure:rt.check_cancellation();rt.diagnostic("way_on_failed",type=type(failure).__name__)
                 offered=req.pop("_offered",None)
                 if offered and exc.category=="operation_unavailable" and name=="yak.control_action":
                     inside=offered["role"] in ("List","Tree","Tab","DataGrid","Table","Menu","MenuBar")

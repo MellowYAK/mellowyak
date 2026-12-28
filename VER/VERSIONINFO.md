@@ -4332,3 +4332,14 @@ Files: `runtime_yak.py` (`one_meant`, `pressed_choice`, `surface_observe`), `wor
 - The examination tasks with real programs also run while the person has such a program open. A window of the person is never used: when one comes to the front, the task is stopped at once. Only what the task itself opened is closed again.
 - On alpha.495 these examination tasks passed: proof_already_hidden 34 s, site_cheapest 80 s (104 s before), site_review 41 s (61 s before), win_move 19 s (30 s before), count 7 s, real_paint 88 s, real_close 23 s, real_web 24 s, real_move 27 s, real_command 48 s. real_calc, real_note and real_ssh were not carried out, because the person had such programs open.
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.498 No guessed web address
+Baseline: alpha.497, 738b2cca.
+Files: `runtime_yak.py` (`site_name`, `host_exists`, `check_address_source`, `page_not_loaded`, `open_app_url`), `worker.py` (`step`, `needless_question`).
+- Cause, from a session log: asked for the sign-in page of a site that was open, Yak made up an address that does not exist, opened it, and then asked the person. It never looked at the open page.
+- While a site is open, an inner address that nobody said and no page showed is not opened. The step gets the text of the open page and goes on by the site's own link. A guess is refused at most twice per site.
+- A name that the internet does not know, on a site that it does know, is never opened. The front page of the site is offered instead.
+- The browser's own error page counts as not loaded. Before, the address field alone counted as proof that the site was shown.
+- A page that did not open is no reason to ask the person.
+- The alpha.497 examination has no valid result: two examinations ran at the same time by mistake and disturbed each other.
+STATUS: built. The result in the real Yak follows.

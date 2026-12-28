@@ -4126,7 +4126,7 @@ def support_zip(conv,path):
     technical.update("observation_id image_count image_width image_height control_count".split())
     flags.update("image_in_outgoing_payload target_matches_launch ref_in_current_frame".split())
     allowed.update("verification_consumed verification_structure_invalid verification_target_mismatch".split())
-    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close close_already_sent window_blocked_by_dialog window_access_denied launch_already_attempted unexpected_window_disappearance".split())
+    allowed.update("reference_observation reference_recovery observation_ref_missing observation_ref_expired observation_ref_wrong_kind observation_ref_identity_changed observation_ref_position_changed control_effect window_close use_window_close close_already_sent window_blocked_by_dialog window_access_denied launch_already_attempted address_guessed address_not_found unexpected_window_disappearance".split())
     technical.update("action_observation_id".split())
     technical.update("reference_age_ms recovery_attempt progress_generation".split())
     flags.update("structure_valid fingerprint_matches".split())
@@ -6619,7 +6619,7 @@ def policy_write(category,mode):
 NATIVE={
  "app_find":("read","Discover installed application candidates by exact name. Prefer the registered application identity when Windows also lists a system-directory launcher for the same name. Select the matching discovery_ref. A launcher may delegate to another process. Do not enumerate unrelated process titles to identify a launch. An open request is state-changing: discovery alone does not launch anything.","name*"),
  "app_open":("system","Launch the selected application using its app_find discovery_ref. Set new_window true when the user requires a new window, false for ordinary activation. A launch may activate an existing window. Only new_window_observed establishes creation; observing or activating a window does not satisfy an open request. Preserve the identified target for subsequent actions. Set additional_window only when the user explicitly requests another instance after an earlier launch.","discovery_ref* new_window*:b additional_window:b"),
- "app_open_url":("system","Open a website, or a page of Windows Settings. For Windows Settings give its address, such as ms-settings:display, ms-settings:sound, ms-settings:bluetooth, ms-settings:network, ms-settings:easeofaccess or ms-settings: alone for the start page, with name default. For a website give the full HTTP(S) URL. Set name to default unless the person named a browser: it uses the browser that is open now, in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
+ "app_open_url":("system","Open a website, or a page of Windows Settings. For Windows Settings give its address, such as ms-settings:display, ms-settings:sound, ms-settings:bluetooth, ms-settings:network, ms-settings:easeofaccess or ms-settings: alone for the start page, with name default. For a website give the full HTTP(S) URL. Give the address of an inner page only if the person said it or you read it on a page; never make one up. For a page inside a site, such as signing in, open the front page of the site, or use the page that is open already, and follow its own link. Set name to default unless the person named a browser: it uses the browser that is open now, in a new tab, or the browser that Windows uses for links. A browser named by the person is used instead. Set new_window true only when the user requires a new window. The application may reuse an existing window; report the observed outcome. Set additional_window only for an explicitly requested additional instance after an earlier launch. Verify the page independently.","name* url* maximize:b new_window:b additional_window:b"),
  "browser_frame":("system","Capture the current managed tab viewport to a workspace PNG for OCR and visual review.","tab"),
  "browser_select_option":("network_egress","Select an option in a managed form by fresh select ref and exact visible label.","ref* label*"),
  "browser_hover":("network_egress","Move the browser virtual pointer to one checked managed control.","ref*"),
@@ -15136,12 +15136,67 @@ def open_settings_page(url,req):
     diagnostic("settings_page_opened",identified=result["window_identified"])
     return result
 
+def site_name(host):
+    """The site that a host belongs to: the name that was registered, without what the site put before it."""
+    import ipaddress
+    host=(host or "").casefold().rstrip(".")
+    try:ipaddress.ip_address(host);return host
+    except ValueError:pass
+    parts=host.split(".")
+    return ".".join(parts[-3 if len(parts)>2 and len(parts[-1])==2 and parts[-2] in ("co","com","org","net","ac","gov","edu","gob","muni") else -2:])
+
+def host_exists(host,wait=2):
+    """Whether the internet knows this name. None when that cannot be told in time or without a connection."""
+    import socket
+    found=[]
+    def ask():
+        try:socket.getaddrinfo(host,443);found.append(True)
+        except socket.gaierror as exc:found.append(False if exc.errno in (11001,11004,socket.EAI_NONAME) else None)
+        except (OSError,UnicodeError):found.append(None)
+    asking=threading.Thread(target=ask,daemon=True);asking.start();asking.join(wait)
+    return found[0] if found else None
+
+def check_address_source(url,req):
+    """An address that nobody gave and no page showed is a guess. While the site is open its own links lead there, and a name that does not exist is never opened."""
+    import __main__ as host,win32gui,win32process,psutil
+    from urllib.parse import urlsplit
+    p=urlsplit(url);name=(p.hostname or "").casefold();site=site_name(name)
+    whole=(name.removeprefix("www.")+p.path+("#"+p.fragment if p.fragment else "")).rstrip("/").casefold()
+    front=name.removeprefix("www.")==site and p.path in ("","/") and not p.query and not p.fragment
+    known=whole in str(req.get("_address_words") or "").casefold()
+    refused=req.setdefault("_guesses_refused",{})
+    if not (front or known or p.query) and refused.get(site,0)<2:
+        shown=[]
+        def look(h,_):
+            try:
+                if window_visible_on_desktop(h) and win32gui.GetWindowText(h) and is_browser(Path(psutil.Process(win32process.GetWindowThreadProcessId(h)[1]).exe()).name):shown.append(h)
+            except Exception:pass
+            return True
+        win32gui.EnumWindows(look,None)
+        for h in shown[:6]:
+            binding=host.window_identity(h)
+            if page_address_evidence(binding,"https://"+site) and not page_not_loaded(binding):
+                refused[site]=refused.get(site,0)+1
+                req["_site_window"]=bind_observation_window(binding,req);raise NativeActionRejected("address_guessed")
+    if not front and "." in name and host_exists(name) is False and (host_exists(site) or host_exists("www."+site)):
+        req["_site_front"]="https://"+("www." if not host_exists(site) else "")+site
+        raise NativeActionRejected("address_not_found")
+
+def page_not_loaded(binding):
+    """Whether the browser shows its own error page instead of the site."""
+    from pywinauto.uia_defines import IUIA
+    try:
+        api=IUIA().iuia;page=api.ElementFromHandle(binding[0]).FindFirst(4,api.CreatePropertyCondition(30003,50030))
+        return bool(page) and str(page.GetCurrentPropertyValue(30045) or "").casefold().startswith(("chrome-error:","about:neterror","about:certerror"))
+    except Exception as exc:diagnostic("page_state_unread",type=type(exc).__name__);return False
+
 def open_app_url(a,req):
     import __main__ as host,subprocess,psutil,win32gui,win32process,win32con
     if settings_page(a["url"]):return open_settings_page(a["url"],req)
     host.session_gate()
     authorize_app_name(a["name"],req)
     web_url(a["url"])
+    check_address_source(a["url"],req)
     if req.get("_new_window_refused"):
         raise NativeActionRejected("new_window_unavailable_existing_instance")
     if command_job is not None:raise ValueError("Independent application launch unavailable in this worker")
@@ -15222,8 +15277,9 @@ def open_app_url(a,req):
             native_invocation("window",win32gui.ShowWindow,hwnd,win32con.SW_MAXIMIZE if a.get("maximize") else win32con.SW_RESTORE)
         if quiet_mode(req):give_front_back(persons_window,req)
         elif win32gui.GetForegroundWindow()!=hwnd:present_user_window(hwnd,binding)
-        launch["address_match"]=page_address_evidence(binding,a["url"])
+        broken=page_not_loaded(binding);launch["address_match"]=not broken and page_address_evidence(binding,a["url"])
         host.check_identity(binding)
+        if broken:result.update(page_loaded=False,note="The browser shows its own error page, not the site. This does not finish the request. Open the front page of the site and find the way there by its own links or its search.")
         result.update(hwnd=hwnd,address_shows_site=launch["address_match"],observation_target=bind_observation_window(binding,req),
                       window_title=win32gui.GetWindowText(hwnd)[:200],window_pid=pid,
                       new_window_observed=created,launch_effect=effect,maximized=bool(window_is_maximized(hwnd)),foreground=win32gui.GetForegroundWindow()==hwnd)
