@@ -6282,3 +6282,11 @@ Date: 2026-12-28. Source before: alpha.686 (e820b2f). Files: runtime_yak.py
 - alpha.687: up to 8 open websites are counted for the screens question (was 4); every screen is in the one picture, however many there are.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.688 Screens answer read after the question
+
+Date: 2026-12-28. Source before: alpha.687 (89aeb40). Files: runtime_yak.py
+
+- Owner run on 687 ("search me a Honda Civic above 2017"): Google answered the screens question with Yad2, but the page text also holds the question, with both titles quoted; Yak took the first quote, YouTube. alpha.688: the screens answer is read only after the end of the question. The plan pause is off for now (`plan-pause-off.flag`, owner 2026-12-29).
+
+STATUS: built. The result in the real Yak follows.

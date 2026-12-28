@@ -8984,6 +8984,8 @@ def screens_ask(req,rows):
     except Exception as exc:check_cancellation();diagnostic("screens_ask_failed",type=type(exc).__name__);return 0
     finally:place.unlink(missing_ok=True)
     text=" ".join(str(out.get("text") or "").split()).casefold();plain=lambda t:re.sub(r"[\W_]+"," ",t.casefold()).strip()
+    end="exactly as written here."
+    if end in text:text=text[text.rfind(end)+len(end):] # The page shows the question as well, with every title in it: only the answer after it counts.
     for q in re.findall(r'["\u201c\u201d\u00ab\u00bb]([^"\u201c\u201d\u00ab\u00bb]{4,120})["\u201c\u201d\u00ab\u00bb]',text):
         hit=[h for _,t,h in shown if plain(q) and (plain(q) in plain(t) or plain(t) in plain(q))]
         if len(hit)==1:diagnostic("screens_asked",screens=len(shown),chosen=True);return hit[0]
