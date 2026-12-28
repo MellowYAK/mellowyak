@@ -4532,3 +4532,13 @@ Date: 2026-12-28. Source before: alpha.611 (7002c8b). Files: runtime_yak.py.
 - A small window that fills its whole program window is recognised by its kind, not by its place.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.613 Every request to the expert, repair of plans
+
+Date: 2026-12-28. Source before: alpha.612 (4ee322f). Files: runtime_yak.py, expert_plan.py, words.json, languages.txt.
+
+- Every request for work goes to the planning expert, whatever words it uses; only questions, talk, private text and requests about Yak himself go the usual way.
+- A plan that is refused, or a step that does not work on the screen, goes back to the expert once, and only what is left is carried out.
+- Small differences in the form of an answer are understood; an address written in the steps is opened at once.
+
+STATUS: built. The result in the real Yak follows.
