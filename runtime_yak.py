@@ -6720,7 +6720,11 @@ def sight_page(uia,page,question):
         try:row,_=decoder.raw_decode(text[m.start():])
         except ValueError:continue
         if isinstance(row,dict) and "answer" in row and str(row["answer"]).strip():found=row
-    if not found:return {}
+    if not found:
+        # Finished, but in plain words instead of the form. The page is asked for in English, so these marks are fixed.
+        if "AI Mode response is ready" not in text:return {}
+        plain=text.split(SIGHT_FORM[-40:])[-1].split("AI can make mistakes")[0].split("AI Mode response is ready")[0].strip()
+        return dict(answer=plain[:3000]) if len(plain)>3 else {}
     number=lambda v:float(v) if isinstance(v,(int,float)) and not isinstance(v,bool) and 0<=v<=100 else None
     out=dict(answer=" ".join(str(found["answer"]).split())[:3000],press=" ".join(str(found.get("press") or "").split())[:80],x=number(found.get("x")),y=number(found.get("y")))
     return {k:v for k,v in out.items() if v not in ("",None)}
@@ -6785,11 +6789,15 @@ def attach_picture(uia,window,own,picture,question):
     wait(lambda k,n:k==50004 and n=="Ask anything",3,lambda e:e.GetCurrentPattern(10002).QueryInterface(dll.IUIAutomationValuePattern).SetValue(question))
     wait(lambda k,n:k==50000 and n=="Send",3,go)
 
-def google_look(req,picture,question,seconds=24):
+def google_look(req,picture,question,seconds=15):
     """One question about one picture to Google. The picture lies in a file of Yak's own only as long as it is being sent."""
     place=expert_folder().with_name("expert-picture-"+uuid.uuid4().hex[:8]+".jpg")
     try:
-        place.write_bytes(base64.b64decode(picture));return google_ask(req,question.rstrip(" .")+". "+SIGHT_FORM,seconds,"sight",picture=place)
+        place.write_bytes(base64.b64decode(picture));out={}
+        for _ in range(2):
+            out=google_ask(req,question.rstrip(" .")+". "+SIGHT_FORM,seconds,"sight",picture=place)
+            if out:break
+        return out
     finally:place.unlink(missing_ok=True)
 
 def google_sees(req,emit):

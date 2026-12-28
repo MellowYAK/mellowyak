@@ -5414,3 +5414,11 @@ Date: 2026-12-28. Source before: alpha.594 (590ba0c). Files: runtime_yak.py, wor
 - What experts taught and what worked here is given to the local model as examples for similar requests, in any language. It chooses by meaning.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.596 A second try for a picture question
+
+Date: 2026-12-28. Source before: alpha.595 (b3888b6). Files: runtime_yak.py.
+
+- A question about a picture is asked once more when no answer came, and an answer in plain words counts too.
+
+STATUS: built. The result in the real Yak follows.
