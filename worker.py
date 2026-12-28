@@ -600,6 +600,18 @@ CONTROL_TYPES=dict(enumerate(("Button","Calendar","CheckBox","ComboBox","Edit","
     "HeaderItem","Table","TitleBar","Separator","SemanticZoom","AppBar"),50000))
 
 
+def page_dialogs(page,automation,request,hidden):
+    """The windows that a web page shows over itself, such as a question about privacy. They often stand at the very end of a long page, but they are what the person has in front of them."""
+    try:
+        wanted=automation.CreatePropertyCondition(30003,50032)
+        try:wanted=automation.CreateOrCondition(wanted,automation.CreatePropertyCondition(30174,True)) # IsDialog, not known to every Windows.
+        except Exception:pass
+        if not hidden:wanted=automation.CreateAndCondition(wanted,automation.CreatePropertyCondition(30022,False))
+        found=page.FindAllBuildCache(4,wanted,request)
+        return [found.GetElement(i) for i in range(min(found.Length,3))]
+    except Exception:rt.check_cancellation();return []
+
+
 def observe(window, revision, include_offscreen=False):
     from collections import deque
     from pywinauto.uia_defines import IUIA
@@ -624,15 +636,20 @@ def observe(window, revision, include_offscreen=False):
     deadline=time.monotonic()+8
     # What a page or document shows matters more than the buttons around it, so it is read first, within its own limit.
     page=deque();shown=0
+    front=deque();led=0;over=set();read_over=set()
     top=window.handle
-    while (queue or page) and visited<420 and len(nodes)<150 and time.monotonic()<deadline:
+    while (queue or page or front and led<60) and visited<420 and len(nodes)<150 and time.monotonic()<deadline:
         if top and rt.hung_window(top):raise rt.NativeActionRejected("program_not_responding")
-        inside=bool(page) and (shown<90 or not queue)
-        el,depth,parent=(page if inside else queue).popleft()
+        first=bool(front) and led<60
+        inside=first or bool(page) and (shown<90 or not queue)
+        el,depth,parent=(front if first else page if inside else queue).popleft()
         visited+=1
         try:
             if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen and not (el.CachedControlType==50011 and rt.shown_anyway(el))):
                 continue
+            if over and (own:=rt.cached_rid(el)) in over:
+                if own in read_over:continue
+                read_over.add(own)
             role=CONTROL_TYPES.get(el.CachedControlType,"Custom")
             name=(el.CachedName or "")[:140]
             item=UIAWrapper(UIAElementInfo(el))
@@ -663,10 +680,14 @@ def observe(window, revision, include_offscreen=False):
             ref=f"{revision}.{visited}"
             # A part without a name that only holds other parts is no level that a person sees.
             holder=role in ("Pane","Group","Custom","Document") and (not name.strip() or role=="Document")
-            below=page if inside or role=="Document" else queue
+            below=front if first else page if inside or role=="Document" else queue
             level=depth if holder else depth+1
             if role=="Document" and not inside:level=0
             if inside:shown+=1
+            if first:led+=1
+            if role=="Document" and not inside and el.CachedFrameworkId in ("Chrome","Gecko","InternetExplorer"):
+                for message in page_dialogs(el,automation,req,include_offscreen):
+                    over.add(rt.cached_rid(message));front.append((message,1,{"role":role,"label":name,"automationId":(el.CachedAutomationId or "")[:160]}))
             refs[ref]=(item,name,role,rt.cached_rid(el))
             rect=item.rectangle()
             bounds=[int(rect.left),int(rect.top),int(rect.right),int(rect.bottom)]
@@ -1879,7 +1900,31 @@ def reached_anyway(req):
     emit("answer",learned_truth(req,found["observed"]),reason="completed")
     return True
 
+def rating_begins(req):
+    """The request can be judged from its beginning, so that Stop at any moment leaves something to judge. True when it was noted."""
+    if _muted or not rt.brain_learning():return False
+    try:
+        if not rt.keep_task_result(req,"unfinished",None,time.monotonic()):return False
+    except Exception as exc:rt.check_cancellation();rt.diagnostic("memory_write_failed",type=type(exc).__name__);return False
+    emit("taskBegun",rt.task_id);return True
+
+def rating_ends(req,started):
+    """The person can judge what Yak did, and above all what failed or was stopped. After plain talk nothing is asked."""
+    failure=sys.exc_info()[1];last=terminal_buffer[-1] if terminal_buffer else {}
+    kind=last.get("kind") or ("stopped" if isinstance(failure,InterruptedError) else "failed" if failure else "answer")
+    judged=rt.did_something(req) or kind!="answer" or req.get("_reported_status")=="incomplete" or rt.turn_facts()["instant"] is False
+    try:
+        if not judged:rt.forget_task_result(rt.task_id)
+        elif rt.keep_task_result(req,kind,last.get("reason"),started):emit("taskRating",rt.task_id)
+    except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
+
 def tool_turn(req,choice):
+    started=time.monotonic();noted=rating_begins(req)
+    try:work_turn(req,choice)
+    finally:
+        if noted:rating_ends(req,started)
+
+def work_turn(req,choice):
     if not rt.agent_tools_allowed(req):
         rt.execution_state(req,"blocked","tools_disabled")
         emit("blocked",rt.tr("agent.tools_disabled"))
@@ -1887,7 +1932,6 @@ def tool_turn(req,choice):
     req["_agent_execution"]=True
     rt.set_agent_guard(req)
     rt.execution_state(req,"agent","continue",remaining=True,definitions=True)
-    rating_started=time.monotonic()
     try:
         run_tools(req,choice)
         if terminal_buffer and terminal_buffer[-1]["kind"]=="answer":
@@ -1904,9 +1948,7 @@ def tool_turn(req,choice):
         if terminal_buffer and terminal_buffer[-1]["kind"] in ("blocked","limit") and terminal_buffer[-1].get("reason")=="execution_incomplete":
             try:rt.method_failed(req)
             except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
-        try:
-            rt.rate_previous_task(req)
-            if terminal_buffer and rt.keep_task_result(req,terminal_buffer[-1]["kind"],terminal_buffer[-1].get("reason"),rating_started):emit("taskRating",rt.task_id)
+        try:rt.rate_previous_task(req)
         except Exception as exc:rt.diagnostic("memory_write_failed",type=type(exc).__name__)
     except rt.PlanningExpired as exc:
         if isinstance(exc,AssessmentCallLimit) or not reached_anyway(req):raise
@@ -5916,6 +5958,10 @@ def run_tools(req,choice):
                         if exc.category=="save_destination" else
                         "Nothing was sent. This window belongs to another program that was open before this request, and the person named a different one. What it shows is the person's own work. Look for the right window with list_windows, where person_may_mean_this_by marks a program whose name sounds like the person's words, and go on in the program that was named. Only if the person's own words mean this window too, make the same call again."
                         if exc.category=="other_program_not_asked" else
+                        "Nothing was closed. This tab is in the background and the person did not name it; what is in it may be lost. In front the person sees the tab '"+str(req.get("_tab_in_front") or "")+"'. When they ask to close something that they see there, such as a window, message or notice inside the page, that is no tab: look at the page with surface_observe and press the button in it that fits their words, with control_action, its name as ref and operation invoke. Only if the person's own words mean this very tab, make the same call again."
+                        if exc.category=="tab_not_asked" else
+                        "Nothing was sent. No button, link, field or entry with exactly this name can be used in this window now; words that only stand on the page as text cannot be pressed. Do not repeat this name. Call control_list on this window without a query, or with a part of the name, and use the ref of a control from its result. If the thing has no control, look with surface_observe and use surface_input at its place in the picture."
+                        if exc.category=="name_not_usable" else
                         "Nothing was sent. A path has to be whole and start with a drive. If the place on the disk is not known, do not guess it: do this step in the window of the program that was named, with its own menu commands. To write into an entry that a program lists, open that entry there with operation invoke."
                         if exc.category=="path_not_whole" else
                         "Nothing was sent. Windows reports that this program does not respond: it is busy or stuck. This is not a fault of the request. If it was only just asked to do something long, look once more. Otherwise finish now with status blocked and tell the person plainly that the program is stuck, that it can still recover by itself, and that Yak can end it if they say so, which loses what is not saved in it. Do not end it without their word, unless they already asked to close it without saving; then use process_stop for this exact process."
@@ -5958,7 +6004,7 @@ def run_tools(req,choice):
                     except Exception as failure:rt.check_cancellation();rt.diagnostic("way_on_failed",type=type(failure).__name__)
                 result=json.dumps(recovery)
                 failed=True
-                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked"):
+                if exc.category in ("menu_command_already_done","quiet_mode_no_front","other_window_not_asked","rename_command_first","save_destination","other_program_not_asked","tab_not_asked"):
                     # Nothing was sent, so the same call stays possible when the goal really needs it again.
                     seen.discard(fingerprint)
                     seen.discard(repeat_fingerprint)
@@ -7586,7 +7632,10 @@ def run(req):
             if req.get("mode")=="chat":rt.plan_begin(req)
             # An insult or an apology alone is no task: the character answers for itself, and no model is asked.
             if isinstance(req.get("feelingAnswer"),str) and req["feelingAnswer"]:emit("answer",req["feelingAnswer"][:200]);return
-            if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):return
+            began=time.monotonic()
+            if rt.instant_command(req,emit,read) or rt.instant_chain(req,emit,read) or rt.instant_row(req,emit,read):
+                if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
+                return
             rt.set_agent_guard(None)
     if req.get("mode")=="chat" and not req.get("photo") and not req.get("document"):
         import re

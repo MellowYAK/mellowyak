@@ -686,6 +686,7 @@ sealed partial class Yak : Window {
         string badgeLabel=T(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
         badgeText.Text=badgeLabel;badgeText.ToolTip=developerMode.IsChecked==true?developerIndicator.Text:null;
         badge.Background=CardPaper();badge.BorderBrush=mood==Mood.Ask || mood==Mood.Sigh?CardStop():CardLine();badge.BorderThickness=new Thickness(1);badgeText.Foreground=mood==Mood.Ask || mood==Mood.Sigh?CardStop():CardInk();
+        var stopWord=compactStop.Content as TextBlock;if(stopWord!=null)stopWord.Text=T("card.stop");else if(compactStop.Content is string)compactStop.Content=T("card.stop");
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
     void Open() {
@@ -1101,7 +1102,7 @@ sealed partial class Yak : Window {
                 if(ev.kind!="partial" && ev.kind!="mouse" && ev.kind!="typing"){
                     workerPhase=ev.kind;if(ev.mutationUncertain.HasValue)mutationUncertain=ev.mutationUncertain.Value;HostLog("received");
                 }
-                if(ev.kind!="planning" && ev.kind!="usage" && ev.kind!="taskRating" && ev.kind!="loading")EndPlanning();
+                if(ev.kind!="planning" && ev.kind!="usage" && ev.kind!="taskRating" && ev.kind!="taskBegun" && ev.kind!="loading")EndPlanning();
                 switch(ev.kind) {
                     case "loading":
                         // Moving a model into memory is not thinking, so it has a time limit of its own.
@@ -1142,6 +1143,7 @@ sealed partial class Yak : Window {
                         if(mode=="chat" && pendingText!=null){pendingText.Visibility=Visibility.Visible;pendingText.Text=DisplayMessage(ev.text);feed.ScrollToEnd();}
                         break;
                     case "usage": if(mode=="chat" && ev.text.StartsWith("{")){usage=ev.text;LiveTick(null,null);}break;
+                    case "taskBegun": if(mode=="chat")begunTurn=ev.text;break; // Known from the beginning, so that a stopped request can be judged as well.
                     case "taskRating": if(mode=="chat")ratingTurn=ev.text;break;
                     case "mouse": clickAt=motionTime.ElapsedMilliseconds; ActedHere(); ShowActionRing(); break;
                     case "typing": keyAt=motionTime.ElapsedMilliseconds; stroke++; break;

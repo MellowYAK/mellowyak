@@ -24,7 +24,7 @@ sealed partial class Yak {
     readonly Popup bubble=new Popup {Placement=PlacementMode.Top,AllowsTransparency=true};
     readonly DispatcherTimer dismiss=new DispatcherTimer {Interval=TimeSpan.FromSeconds(9)};
     TextBlock pendingText;
-    string document="",photo="",usage="",ratingTurn="",conversation=Guid.NewGuid().ToString("N");
+    string document="",photo="",usage="",ratingTurn="",begunTurn="",conversation=Guid.NewGuid().ToString("N");
     bool resumedChat;
     string KeyPath(int id){return Path.Combine(home,"provider-"+id+".bin");}
     byte[] Entropy(int id){return Encoding.UTF8.GetBytes("HeyYak/provider/"+id);}
@@ -349,7 +349,7 @@ sealed partial class Yak {
     void BeginChat(){
         beforeChat=WindowSet();
         currentGoal=fileLabel.Text.Length==0?input.Text:"";
-        usage="";ratingTurn=madeThing="";bubble.IsOpen=false;
+        usage="";ratingTurn=begunTurn=madeThing="";bubble.IsOpen=false;
         Turn(L("chat.you"),input.Text+(fileLabel.Text.Length==0?"":Environment.NewLine+fileLabel.Text),true,input.Text);
         inChat=true;pendingText=Turn(L("app.name"),L("task.wait"),false);BeginLive();
     }

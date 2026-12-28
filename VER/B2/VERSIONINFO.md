@@ -4091,3 +4091,18 @@ Date: 2026-12-28. Source before: alpha.565 (516fb63). Files: Companion.cs, Small
 - The words beside Yak follow the language of the request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.567 A button is a button
+
+Date: 2026-12-28. Source before: alpha.566 (1a6387e). Files: runtime_yak.py, worker.py, Companion.cs, Chat.cs, Look.cs, Overlay.cs.
+
+- Text on the screen is only text. A name given for a press counts only for things that can be used; when none with exactly this name is among the rows, Windows is asked for it directly, however late in a long page it stands. Before, a text with the same words was taken for the button and the button was never pressed.
+- A window that a web page shows over itself, such as a question about privacy, is read before the rest of the page.
+- A tab in the background that the request does not name, also not by its sound in another script, is not closed at the first call. The model is told which tab is in front.
+- Places on a grid of 0 to 999: how a model names places is known for every packing of the same model, not only for the file on which it was measured.
+- "Did it work?" is asked also after a failed and a stopped request, and not after plain talk.
+- A name that cannot be used gives the model a clear hint in place of an internal error.
+- A calculation in the card reads from the left also between Hebrew words: 12+30 = 42.
+- The Stop button beside Yak follows the language of the request.
+
+STATUS: built. The result in the real Yak follows.

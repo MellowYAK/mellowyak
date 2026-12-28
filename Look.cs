@@ -317,7 +317,9 @@ sealed partial class Yak {
             }
         }
         if(stack!=null)Afterwards(stack,line);
-        AskIfWorked(line);feed.ScrollToEnd();
+        // What failed or was stopped can be judged too, also when the worker had no time left to say so.
+        if(ratingTurn=="" && (mood==Mood.Halt || mood==Mood.Sigh))ratingTurn=begunTurn;
+        begunTurn="";AskIfWorked(line);feed.ScrollToEnd();
     }
     void Afterwards(StackPanel stack,TextBlock line){
         var used=Used();usage="";

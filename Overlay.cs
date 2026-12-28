@@ -114,7 +114,7 @@ sealed partial class Yak {
     // ---- 2: Yak works ----
     bool Folded {get{return cardFolded || cardTight;}}
     // A calculation or a time stays in one piece and is read from the left, also between Hebrew words.
-    static string Whole(string said){return System.Text.RegularExpressions.Regex.Replace(said,@"\d+(?:[+\-*/=:.,]\d+)+",m=>"\u200E"+System.Text.RegularExpressions.Regex.Replace(m.Value,@"[+\-*/=:]","\u2060$0\u2060")+"\u200E");}
+    static string Whole(string said){return System.Text.RegularExpressions.Regex.Replace(said,@"\d+(?:(?:[+\-*/=:.,]| [+\-*/=\u00D7\u00F7\u2212] )\d+)+",m=>m.Value.IndexOf(' ')>=0?"\u202A"+m.Value.Replace(' ','\u00A0')+"\u202C":"\u200E"+System.Text.RegularExpressions.Regex.Replace(m.Value,@"[+\-*/=:]","\u2060$0\u2060")+"\u200E");}
     string GoalLine(){
         string said=System.Text.RegularExpressions.Regex.Replace(currentGoal.Trim(),@"\s+"," ");if(said.Length==0)return T("card.your_request");
         const int room=58;if(said.Length<=room)return Whole(said);int end=said.LastIndexOf(' ',room);return Whole(said.Substring(0,end>20?end:room))+"…";
@@ -178,7 +178,7 @@ sealed partial class Yak {
         var all=new StackPanel();cardDrawn="";
         if(title==L("app.name") || title==T("app.name"))title="";if(text.Length==0){text=title;title="";}
         var words=new StackPanel();if(title.Length>0)words.Children.Add(CardText(title,sign=="good"?22:18,sign=="bad"?CardStop():sign=="good"?CardNow():CardInk(),true));
-        var main=CardText(text,text.Length<=60 && title.Length==0?18:16,CardInk(),text.Length<=60 && title.Length==0);main.MaxHeight=Sized(200);Say(main);words.Children.Add(main);
+        var main=CardText(Whole(text),text.Length<=60 && title.Length==0?18:16,CardInk(),text.Length<=60 && title.Length==0);main.MaxHeight=Sized(200);Say(main);words.Children.Add(main);
         if(sign.Length>0){
             var mark=new Border {Width=sign=="good"?36:30,Height=sign=="good"?36:30,CornerRadius=new CornerRadius(18),Background=sign=="good"?CardNow():sign=="bad"?CardStop():CardSoft(),VerticalAlignment=VerticalAlignment.Top};
             if(sign=="bad" || sign=="open")mark.Child=new TextBlock {Text=L(sign=="bad"?"glyph.failed":"glyph.unsure"),FontWeight=FontWeights.Bold,FontSize=18,Foreground=CardPaper(),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};else mark.Child=CardGlyph(sign=="good"?"glyph.check":"glyph.stop",15,CardPaper());

@@ -1222,6 +1222,25 @@ def heard_other_guard(req,pid):
     req["_heard_other_told"]=True;diagnostic("heard_other_guard",program=heard[0])
     raise NativeActionRejected("other_program_not_asked")
 
+def tab_named(goal,title):
+    """Whether words of the request name this tab, by their letters or by their sound: the name of a site is often said in another script."""
+    import re,difflib
+    words=lambda text:{w for w in re.findall(r"[^\W\d_]{3,}",str(text or "").casefold())}
+    said,there=words(str(goal or "")[:600]),words(title)
+    if said&there:return True
+    said={s for s in map(sound_of,said) if len(s)>1};there={s for s in map(sound_of,there) if len(s)>1}
+    return bool(said&there) or any(len(s)>3 and len(t)>3 and difflib.SequenceMatcher(None,s,t,False).ratio()>=.86 for s in said for t in there)
+
+def unnamed_tab_guard(req,row,item,rows):
+    """What was open in a closed tab may be lost. A tab in the background that the request does not name is not closed at the first call."""
+    if req.get("_unnamed_tab_told"):return
+    try:
+        if item.iface_selection_item.CurrentIsSelected:return
+    except Exception:check_cancellation();return
+    if tab_named(req.get("goal"),row["label"]):return
+    req["_unnamed_tab_told"]=True;req["_tab_in_front"]=next((str(r["label"])[:100] for r in rows if r["role"]=="TabItem" and r.get("value") is True),"")
+    diagnostic("unnamed_tab_guard");raise NativeActionRejected("tab_not_asked")
+
 def largest_on_page(handle,seconds=1.2):
     """What takes the most room in the visible part of an open website: how a person sees at once what the main thing on it is."""
     import win32gui
@@ -2600,11 +2619,17 @@ def confidence(ok,fail,elsewhere=False):
     value=(ok+1)/(ok+fail+2);level=2 if value>=.75 else 1 if value>=.5 else 0
     return ("low","medium","high")[max(0,level-1 if elsewhere else level)]
 
+def did_something(req):
+    return bool(req.get("_steps_done") or req.get("_closed_window_bindings") or req.get("_desktop_last_action"))
+
+def forget_task_result(turn):
+    """Plain talk is nothing to judge."""
+    with db() as c:c.execute("DELETE FROM task_results WHERE turn=? AND rating IS NULL",(turn,))
+
 def keep_task_result(req,kind,reason,started):
     """Keep what a finished task did, without typed text or addresses, so that the person can say whether it worked."""
     program=req.get("_method_program") or "";steps=method_steps(req.get("_steps_done") or [],req.get("_interface_seen"))
-    # The person can judge everything that Yak did, also when no way of doing it was learned.
-    if not memory_enabled(req) or not (steps or req.get("_steps_done") or req.get("_closed_window_bindings") or req.get("_desktop_last_action")):return False
+    if not memory_enabled(req):return False
     with db() as c:
         c.execute("INSERT OR REPLACE INTO task_results(turn,conversation,program,title,steps,result,reason,calls,duration_ms,method,counted,stamp,rules) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (task_id,conversation_id(req),program,method_title(req) or "",json.dumps(steps),kind,str(reason or "")[:60],int((req.get("_planner") or {}).get("calls",0)),
@@ -9965,6 +9990,14 @@ def shown_controls(root,kinds,hwnd,name=None,cap=400,hidden=False):
     rows=[r for r in rows if r["kind"]==50031 or not any(boxes_inside(r["box"],o["box"]) for o in split)]
     return rows,found.Length<=cap
 
+USABLE_KINDS=(50000,50031,50005,50019,50011,50013,50002,50007,50003,50024,50004,50015,50016) # Buttons, links, tabs, entries, choices, fields. A text is not among them.
+def usable_by_name(root,name,hwnd,limit=6):
+    """The things of a window that can be used and carry exactly this name, asked from Windows in one question. It does not matter how late in a long page they stand."""
+    for hidden in (False,True):
+        rows,_=shown_controls(root,USABLE_KINDS,hwnd,name=name,cap=limit,hidden=hidden)
+        if rows:return [r["element"] for r in rows]
+    return []
+
 def scroll_of(element,climb=12):
     """The function that moves an element, or the nearest frame around it, up and down. None when there is none."""
     from pywinauto.uia_defines import IUIA
@@ -15167,7 +15200,19 @@ def ui_action(key,a,req):
             shown=[row for row in rows if any(named(row,w) for w in words)]
             import re
             entire=lambda row,word:re.search(r"(?<!\w)"+re.escape(word)+r"(?!\w)"," ".join(str(row.get(field,"")) for field in ("label","automationId","role")).casefold())
-            missing=[w for w in words if not any(named(row,w) if not w[-1:].isdigit() else entire(row,w) for row in rows)];further=False
+            # A text with these words is only text. When nothing usable has exactly this name yet, Windows is asked for it directly.
+            called=lambda row:" ".join(str(row.get("label") or "").split()).casefold();direct=[]
+            for word in [] if a.get("scope") else words[:20]:
+                if any(called(row)==word and row["actions"] and row["role"]!="Text" for row in rows):continue
+                try:
+                    from pywinauto.uia_element_info import UIAElementInfo
+                    from pywinauto.controls.uiawrapper import UIAWrapper
+                    for element in usable_by_name(Desktop(backend="uia").window(handle=binding[0]).wrapper_object().element_info.element,word,binding[0]):
+                        its_valid,its_rows=inspect((binding,UIAWrapper(UIAElementInfo(element))),further=True);row=its_rows[0]
+                        if row["ref"] not in valid:valid[row["ref"]]=its_valid[row["ref"]];direct.append(row)
+                except Exception as exc:check_cancellation();diagnostic("usable_by_name_failed",type=type(exc).__name__)
+            if direct:shown+=direct;diagnostic("usable_by_name",count=len(direct))
+            missing=[w for w in words if not any(called(row)==w for row in direct) and not any(named(row,w) if not w[-1:].isdigit() else entire(row,w) for row in rows)];further=False
             if missing and not a.get("scope"):
                 # Not on the visible part. A page often continues further down.
                 more,below=inspect(further=True);have={row["ref"] for row in shown}
@@ -15176,9 +15221,12 @@ def ui_action(key,a,req):
             # A long list creates only the rows near its visible part. The list itself can still find a row by its full name.
             asked=[w.strip() for w in a["query"].split("|") if w.strip()]
             absent=[w for w in asked if not any(" ".join(str(row.get("label") or "").split()).casefold()==w.casefold() for row in [*rows,*shown])]
+            more_valid=dict(valid)
             if absent and bring_list_rows([valid[row["ref"]][0] for row in rows if row["role"] in ("List","DataGrid","Table","Tree") and row["ref"] in valid][:4],absent[:10]):
                 valid,rows=inspect(valid[a["scope"]][::-1] if a.get("scope") and a["scope"] in valid else None)
                 snapshot=rows;state=state_digest(rows);shown=[row for row in rows if any(named(row,w) for w in words)]
+                for row in direct:
+                    if row["ref"] not in valid:valid[row["ref"]]=more_valid[row["ref"]];shown.append(row)
             if len(words)>1:
                 # A name that fits few controls says more than one that fits many, so its controls come first.
                 hits={w:sum(named(row,w) for row in shown) for w in words}
@@ -15335,6 +15383,7 @@ def ui_action(key,a,req):
             # An action must never substitute a similarly named recreated control.
             raise validation_error("identity_mismatch","Control changed; refresh the control list")
         saved=refs.get(ref)
+        if not saved and key=="control_preview" and names_a_control(ref):raise NativeActionRejected("name_not_usable")
         if not saved or saved[2]!=binding:
             raise validation_error("ref_expired","Control reference is stale; refresh the control list")
         item,scope_binding,_,row,_,_=saved
@@ -15361,6 +15410,7 @@ def ui_action(key,a,req):
             valid[ref]=(item,scope_binding)
     if row is None:raise validation_error("ref_expired","Control reference is stale; refresh the control list")
     if key=="control_preview":
+        if a.get("operation")=="close" and row["role"]=="TabItem" and not [r for r in a.get("refs") or [] if r!=ref]:unnamed_tab_guard(req,row,valid[ref][0],rows)
         return dict(window=target[:3],role=row["role"],label=row["label"])
     item,control_binding=valid[ref]
     host.check_identity(control_binding,allow_hidden=allow_hidden)
@@ -21790,6 +21840,8 @@ def one_meant(fits,operation,req):
     able=[r for r in fits if operation in [*(r.get("actions") or []),*(r.get("unknown_actions") or [])]]
     # An entry around a button has the same name, but Windows is sure of the action only for the button.
     able=[r for r in able if operation in (r.get("actions") or [])] or able
+    # Text on the screen is only text. A button, link or entry of the same name is what is meant.
+    able=[r for r in able or fits if r["role"]!="Text"] or able
     box=lambda r:(known.get(r["ref"]) or (0,0,0,{}))[3].get("bounds_screen")
     # A drop-down or a number field has a small field for typing inside, with the same name. The whole one is meant.
     whole=[box(r) for r in able if r["role"] in ("ComboBox","Spinner") and box(r)]
@@ -23682,6 +23734,18 @@ def experiment_reconcile_pending(key):
         check_cancellation()
         experiment_reconcile_generation(receipt,generation,model,key)
 
+def trained_model(name):
+    """The name of a model without the packing of its file: agw-35b.i1-q5_k_m and agw-35b.i1-q4_k_m are one model."""
+    import re
+    return re.sub(r"[-._:](?:ud[-_])?i?q\d\w*$","",re.sub(r"\.gguf$","",str(name or "").casefold()))
+
+def trained_places(model,rows):
+    """How this model names places, when that was found out for the same model in another packing."""
+    base=trained_model(model)
+    if not base or base==str(model or "").casefold():return None
+    found={r["places"] for n,r in rows.items() if n!=model and isinstance(r,dict) and r.get("enabled") is not False and r.get("places") in ("pixels","grid") and trained_model(n)==base}
+    return found.pop() if len(found)==1 else None
+
 def model_profile(model):
     """Settings that worked best for this model in the studio, whoever provides it. A model without a profile works as before."""
     rows=_profile_file("model-profiles.json");row=rows.get(model)
@@ -23689,8 +23753,10 @@ def model_profile(model):
     # The studio tries other settings for one task. They end by themselves, also when it was interrupted.
     trial=_profile_file("exam-trial.json")
     if model and trial.get("model")==model and type(trial.get("until")) in (int,float) and time.time()<trial["until"]<time.time()+900:row=trial
-    if not isinstance(row,dict):return {}
+    same=None if row is trial or isinstance(row,dict) and row.get("places") else trained_places(model,rows)
+    if not isinstance(row,dict):return dict(places=same) if same else {}
     out={k:row[k] for k,allowed in PROFILE_CHOICES.items() if row.get(k) in allowed}
+    if same:out["places"]=same
     out.update({k:row[k] for k,(low,high) in CLICK_LIMITS.items() if type(row.get(k)) is int and low<=row[k]<=high})
     if row.get("effort") in ("none","low","medium","high"):out["effort"]=row["effort"]
     if type(row.get("temperature")) in (int,float) and 0<=row["temperature"]<=1:out["temperature"]=row["temperature"]
