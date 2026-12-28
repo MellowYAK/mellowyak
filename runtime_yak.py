@@ -8674,6 +8674,7 @@ def page_steps_run(req,emit,read,beside):
     steps=(beside.get("fields") or {}).get("page_steps") or []
     page=page_in_front(req)
     if not steps or not page or req.get("_page_steps_ran"):return False
+    import re
     req["_page_steps_ran"]=True;plans=[]
     def named(n):
         # A site may write an entry with or without dots or dashes; every way of writing it is looked for.
@@ -13008,6 +13009,9 @@ def plan_before_acting(req,name,args,emit,read):
     if req.get("_war_room_told") is False:war_room_show(req)
     view=req.get("_war_room") or {}
     steps=[s for s in view.get("expert") or [] if s.get("does")]
+    # The plan is looked at before the first action of the request only; once Yak has acted, a stop in the middle would ask again for what is done.
+    acted=req.get("_plan_acted");req["_plan_acted"]=True
+    if acted and not (steps and "expert" not in (req.get("_plan_paused") or set())):return
     # Once for Yak's own plan and once more when the steps of the expert came, so that both can be looked at.
     paused=req.setdefault("_plan_paused",set());kind="expert" if steps else "own"
     if not plan_pause_wanted() or not (steps or view.get("own")) or kind in paused or kind=="own" and paused:return

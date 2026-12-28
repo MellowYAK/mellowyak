@@ -6144,3 +6144,12 @@ Date: 2026-12-28. Source before: alpha.671 (53ed954). Files: runtime_yak.py, lan
 - Checked on the open Yad2 page: the Mercedes box read as chosen (toggle 1) before the owner went on; page_map builds 138-173 entries.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.673 Expert steps run again, plan pause only before the first action
+
+Date: 2026-12-28. Source before: alpha.672 (b33ab75). Files: runtime_yak.py.
+
+- Owner's 672 run ("go to the Yad2 home page"): Yak opened Yad2, the expert answered with one step, then running the expert's steps failed with NameError (re was not imported in page_steps_run), so the model went on alone; and the plan pause came after Yak had already opened Yad2, asking again for what was done.
+- Fixes: re imported in page_steps_run; the plan pause comes only before the first action of a request, or once more when the expert's steps arrive later; never again in the middle for Yak's own plan.
+
+STATUS: built. The result in the real Yak follows.
