@@ -3516,3 +3516,79 @@ google.saw|Google sees: {0}|Google видит: {0}
 he.google.saw|Google רואה: {0}|Google רואה: {0}
 google.none_seen|Google gave no answer about the picture.|Google не ответил про картинку.
 he.google.none_seen|Google לא ענה על התמונה.|Google לא ענה על התמונה.
+team.title|Expert team|Команда экспертов
+he.team.title|צוות המומחים|צוות המומחים
+team.help|Choose who does which work. When the chosen expert has no answer, the next one that can do it is asked. All of them work without an account, and only while the expert advisor above is on.|Выберите, кто какую работу делает. Если у выбранного эксперта нет ответа, спрашивается следующий, кто это умеет. Все работают без учётной записи и только пока включён эксперт-советник выше.
+he.team.help|בוחרים מי עושה איזו עבודה. אם למומחה שנבחר אין תשובה, נשאל הבא שיודע לעשות אותה. כולם עובדים בלי חשבון, ורק כשהמומחה המייעץ שלמעלה פועל.|בוחרים מי עושה איזו עבודה. אם למומחה שנבחר אין תשובה, נשאל הבא שיודע לעשות אותה. כולם עובדים בלי חשבון, ורק כשהמומחה המייעץ שלמעלה פועל.
+team.planner|Plans the steps|Планирует шаги
+he.team.planner|מתכנן את השלבים|מתכנן את השלבים
+team.planner_help|Writes the steps before Yak begins. Used when planning first is switched on above.|Пишет шаги до начала работы. Используется, когда выше включено предварительное планирование.
+he.team.planner_help|כותב את השלבים לפני ש־Yak מתחיל. בשימוש כשהתכנון מראש מופעל למעלה.|כותב את השלבים לפני ש־Yak מתחיל. בשימוש כשהתכנון מראש מופעל למעלה.
+team.navigator|Finds the right button|Находит нужную кнопку
+he.team.navigator|מוצא את הכפתור הנכון|מוצא את הכפתור הנכון
+team.navigator_help|Chooses from the names of the buttons and menus in the window when the expected one is not there.|Выбирает из названий кнопок и меню в окне, когда ожидаемой кнопки нет.
+he.team.navigator_help|בוחר מתוך שמות הכפתורים והתפריטים בחלון כשהכפתור הצפוי לא נמצא.|בוחר מתוך שמות הכפתורים והתפריטים בחלון כשהכפתור הצפוי לא נמצא.
+team.eye|Looks at the window|Смотрит на окно
+he.team.eye|מסתכל על החלון|מסתכל על החלון
+team.eye_help|Sees one picture of the window when Yak does not get on. Used only when that is switched on above.|Видит один снимок окна, когда Yak не справляется. Только если это включено выше.
+he.team.eye_help|רואה תמונה אחת של החלון כש־Yak לא מצליח. רק אם זה מופעל למעלה.|רואה תמונה אחת של החלון כש־Yak לא מצליח. רק אם זה מופעל למעלה.
+team.researcher|Finds facts|Находит факты
+he.team.researcher|מוצא עובדות|מוצא עובדות
+team.researcher_help|Looks up names, websites and how something is done.|Узнаёт названия, сайты и как что-то делается.
+he.team.researcher_help|בודק שמות, אתרים ואיך עושים דברים.|בודק שמות, אתרים ואיך עושים דברים.
+team.writer|Writes texts|Пишет тексты
+he.team.writer|כותב טקסטים|כותב טקסטים
+team.writer_help|Texts, translations and formulas, when you say: ask an expert to write or translate.|Тексты, переводы и формулы, когда вы говорите: спроси эксперта и просите написать или перевести.
+he.team.writer_help|טקסטים, תרגומים ונוסחאות, כשאומרים: תשאל מומחה, ומבקשים לכתוב או לתרגם.|טקסטים, תרגומים ונוסחאות, כשאומרים: תשאל מומחה, ומבקשים לכתוב או לתרגם.
+team.checker|Gives a second opinion|Даёт второе мнение
+he.team.checker|נותן דעה שנייה|נותן דעה שנייה
+team.checker_help|Checks plans of more than six steps, or whenever you ask for a second opinion.|Проверяет планы длиннее шести шагов или когда вы просите второе мнение.
+he.team.checker_help|בודק תוכניות של יותר משישה שלבים, או כשמבקשים דעה שנייה.|בודק תוכניות של יותר משישה שלבים, או כשמבקשים דעה שנייה.
+team.by_auto|Automatic: who was best on this computer|Автоматически: кто лучше справлялся на этом компьютере
+he.team.by_auto|אוטומטי: מי שהצליח הכי טוב במחשב הזה|אוטומטי: מי שהצליח הכי טוב במחשב הזה
+team.by_google|Google|Google
+he.team.by_google|Google|Google
+team.by_chatgpt|ChatGPT|ChatGPT
+he.team.by_chatgpt|ChatGPT|ChatGPT
+team.by_local|No expert: the model on this computer|Без эксперта: модель на этом компьютере
+he.team.by_local|בלי מומחה: המודל שבמחשב הזה|בלי מומחה: המודל שבמחשב הזה
+team.by_off|Nobody|Никто
+he.team.by_off|אף אחד|אף אחד
+team.try|Try|Проверить
+he.team.try|לנסות|לנסות
+team.trying|Asking one short harmless question…|Задаю один короткий безобидный вопрос…
+he.team.trying|שואל שאלה קצרה ותמימה אחת…|שואל שאלה קצרה ותמימה אחת…
+team.tried|{0} answered in {1} seconds.|{0}: ответ за {1} с.
+he.team.tried|{0} ענה תוך {1} שניות.|{0} ענה תוך {1} שניות.
+team.busy|Yak is working right now. Try again when it has finished.|Yak сейчас работает. Попробуйте, когда он закончит.
+he.team.busy|Yak עובד עכשיו. אפשר לנסות שוב כשיסיים.|Yak עובד עכשיו. אפשר לנסות שוב כשיסיים.
+team.switched_off|The expert advisor above is switched off, so nobody is asked.|Эксперт-советник выше выключен, поэтому никто не спрашивается.
+he.team.switched_off|המומחה המייעץ שלמעלה כבוי, ולכן אף אחד לא נשאל.|המומחה המייעץ שלמעלה כבוי, ולכן אף אחד לא נשאל.
+team.why_none|No expert answered this time.|В этот раз никто из экспертов не ответил.
+he.team.why_none|הפעם אף מומחה לא ענה.|הפעם אף מומחה לא ענה.
+team.why_off|No expert is chosen for this work.|Для этой работы эксперт не выбран.
+he.team.why_off|לא נבחר מומחה לעבודה הזאת.|לא נבחר מומחה לעבודה הזאת.
+team.why_rests|The experts for this work wanted to know whether a person is there. They are left alone for half an hour.|Эксперты для этой работы хотели убедиться, что здесь человек. Полчаса их не спрашивают.
+he.team.why_rests|המומחים לעבודה הזאת רצו לוודא שיש כאן אדם. חצי שעה לא פונים אליהם.|המומחים לעבודה הזאת רצו לוודא שיש כאן אדם. חצי שעה לא פונים אליהם.
+team.why_network|The rules on this computer do not let anything go to the internet.|Правила на этом компьютере не разрешают ничего отправлять в интернет.
+he.team.why_network|הכללים במחשב הזה לא מאפשרים לשלוח דבר לאינטרנט.|הכללים במחשב הזה לא מאפשרים לשלוח דבר לאינטרנט.
+team.only|Experts only, without the model on this computer|Только эксперты, без модели на этом компьютере
+he.team.only|רק מומחים, בלי המודל שבמחשב הזה|רק מומחים, בלי המודל שבמחשב הזה
+team.only_help|Yak uses its memory, its own commands and the experts, and does not load the model. The words of your requests go to the experts, but private details, files and pictures do not. What they cannot finish, Yak tells you honestly. If an online model is chosen, this changes nothing.|Yak использует свою память, свои команды и экспертов и не загружает модель. Слова запросов отправляются экспертам, а личные данные, файлы и картинки нет. Если закончить не удалось, Yak честно об этом скажет. Если выбрана модель в интернете, это ничего не меняет.
+he.team.only_help|Yak משתמש בזיכרון, בפקודות שלו ובמומחים, ולא טוען את המודל. מילות הבקשות נשלחות למומחים, אבל פרטים אישיים, קבצים ותמונות לא. מה שלא הצליחו לסיים, Yak אומר ביושר. אם נבחר מודל באינטרנט, זה לא משנה דבר.|Yak משתמש בזיכרון, בפקודות שלו ובמומחים, ולא טוען את המודל. מילות הבקשות נשלחות למומחים, אבל פרטים אישיים, קבצים ותמונות לא. מה שלא הצליחו לסיים, Yak אומר ביושר. אם נבחר מודל באינטרנט, זה לא משנה דבר.
+team.needs_model|I could not finish this with my memory, my own commands and the experts. It needs the model on this computer. You can switch it on again in Settings, Permissions, Expert team.|Я не смог закончить это с помощью памяти, своих команд и экспертов. Нужна модель на этом компьютере. Включить её снова можно в настройках: Разрешения, Команда экспертов.
+he.team.needs_model|לא הצלחתי לסיים את זה עם הזיכרון, הפקודות שלי והמומחים. צריך בשביל זה את המודל שבמחשב. אפשר להפעיל אותו שוב בהגדרות, הרשאות, צוות המומחים.|לא הצלחתי לסיים את זה עם הזיכרון, הפקודות שלי והמומחים. צריך בשביל זה את המודל שבמחשב. אפשר להפעיל אותו שוב בהגדרות, הרשאות, צוות המומחים.
+team.no_model|I could not finish this with my memory, my own commands and the experts. It needs a model on this computer, and none is chosen yet. You can choose one in Settings.|Я не смог закончить это с помощью памяти, своих команд и экспертов. Нужна модель на этом компьютере, а она ещё не выбрана. Выбрать её можно в настройках.
+he.team.no_model|לא הצלחתי לסיים את זה עם הזיכרון, הפקודות שלי והמומחים. צריך בשביל זה מודל במחשב, ועדיין לא נבחר אחד. אפשר לבחור בהגדרות.|לא הצלחתי לסיים את זה עם הזיכרון, הפקודות שלי והמומחים. צריך בשביל זה מודל במחשב, ועדיין לא נבחר אחד. אפשר לבחור בהגדרות.
+team.asking|Asking {0}|Спрашиваю {0}
+he.team.asking|שואל את {0}|שואל את {0}
+team.answer|{0} answers: {1}|{0} отвечает: {1}
+he.team.answer|{0} עונה: {1}|{0} עונה: {1}
+team.none|No expert gave an answer.|Никто из экспертов не ответил.
+he.team.none|אף מומחה לא נתן תשובה.|אף מומחה לא נתן תשובה.
+team.checking|{0} looks over the plan|{0} проверяет план
+he.team.checking|{0} בודק את התוכנית|{0} בודק את התוכנית
+team.checked|{0} agrees with the plan.|{0} согласен с планом.
+he.team.checked|{0} מסכים עם התוכנית.|{0} מסכים עם התוכנית.
+team.corrected|{0} corrected the plan.|{0} исправил план.
+he.team.corrected|{0} תיקן את התוכנית.|{0} תיקן את התוכנית.
