@@ -4258,7 +4258,7 @@ def other_language(goal,text):
     main=dict(he="HEBREW",ru="CYRILLIC").get(rt.main_language(goal)) or max(asked,key=asked.get)
     if main!="LATIN":return not given.get(main)
     # A request in English with a few Hebrew words is answered in English, unless it asks for a translation or a language.
-    if len(asked)>1 and given.get("LATIN",0)<.5*sum(given.values()):return rt.main_language(goal)=="en" and not re.search(r"\b(hebrew|russian|arabic|translat\w*)\b",goal,re.I)
+    if given.get("LATIN",0)<.5*sum(given.values()):return rt.main_language(goal)=="en" and not re.search(r"\b(hebrew|russian|arabic|translat\w*)\b",goal,re.I)
     if given.get("LATIN",0)<.9*sum(given.values()):return False # The person may have asked for this language earlier.
     first,second=rt.languages_of(goal),rt.languages_of(said)
     return bool(first and second and second[0] not in first[:3] and first[0]!=second[0])
@@ -5397,12 +5397,12 @@ def run_tools(req,choice):
                     req["_nothing_done_asked"]=True;quote_ok=False
                     req["_assessment_missing"]="Every press in this request failed, so nothing was opened, entered or changed. If the request needs that step, do it now in another way: a new control_list, or a click on the visible place. If it still cannot be done, return status incomplete and say plainly which step was not carried out and from what the rest is known, for example only from the title."
                     rt.diagnostic("nothing_done_asked")
-                if (complete and quote_ok and not direct and req.get("_earlier_unfinished") and not req.get("_steps_done") and not req.get("_earlier_asked")
+                if (complete and quote_ok and not direct and (req.get("_earlier_unfinished") or req.get("recentGoals") or req.get("_earlier_done")) and not req.get("_steps_done") and not req.get("_earlier_asked")
                     and not str(req.get("goal") or "").rstrip().endswith(("?","\u061f")) # A question is answered from what is seen; nothing has to be done for it.
                     and re.search(rt.spoken("asks_for_action"),str(req.get("goal") or ""),re.I)):
-                    # An earlier request that was stopped is easily answered in place of the new one.
+                    # An earlier request is easily answered in place of the new one, and what was done for it is told as if it had been done now.
                     req["_earlier_asked"]=True;quote_ok=False
-                    req["_assessment_missing"]="Nothing was done yet for the current request, which is: "+json.dumps(str(req.get("goal") or "")[:600],ensure_ascii=False)+". An earlier request that was stopped is over. If your answer speaks about that one, it is wrong: carry out the current request now. Only when the current request is really fulfilled already, give the same final answer again."
+                    req["_assessment_missing"]="Nothing was done yet for the current request, which is: "+json.dumps(str(req.get("goal") or "")[:600],ensure_ascii=False)+". Earlier requests are over, also one in the same words: what was done for them does not count for this one. If your answer speaks about an earlier request or its result, it is wrong: carry out the current request now. Only when the current request asks for a state that already stands, say that it stood so already."
                     rt.diagnostic("earlier_request_asked")
                 if complete and req.pop("_typed_document",None) and quote_ok:
                     # Asked once: a text that was only typed is easily reported as a finished file.

@@ -5852,4 +5852,13 @@ Date: 2026-12-28. Source before: alpha.641 (00520a5). Files: runtime_yak.py, lan
 - A way that worked inside a program that was open already is kept as well, not only a way that began with opening something. After it worked again or the person said yes, it runs without a model while that program is in front.
 - Known steps whose effect could not be read are told as steps that were carried out, not as done, and count as a way that worked only after the person says so.
 
+STATUS: built. In the real Yak a way inside an open program was kept. The second of three equal orders was told as done without being carried out: corrected in 643.
+
+### Alpha.643 The same order twice
+
+Date: 2026-12-28. Source before: alpha.642 (510fb2c). Files: runtime_yak.py, worker.py.
+
+- The same order given a second time is carried out a second time. A model had answered it from the first time, without doing anything. When an order ends without a single action after earlier requests, Yak now asks the model once to look at the present order.
+- A request in English gets an answer in English also when the conversation before was in Hebrew or Russian.
+
 STATUS: built. The result in the real Yak follows.

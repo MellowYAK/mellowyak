@@ -5380,6 +5380,7 @@ def session_context(req):
             if kind=="user" and turn not in answered:
                 # Without this a stopped request looks like one that still waits, and it is carried out or answered in place of the new one.
                 record=dict(record,ended="Stopped by the person or ended without a result. It is over. Neither do nor answer it, unless the current request asks for that.");req["_earlier_unfinished"]=True
+            elif kind=="user":req["_earlier_done"]=True
             cap=min(1000,max(160,budget//3))
             if len(json.dumps(record,ensure_ascii=False))>cap:
                 value=str(record.get("text",""))
