@@ -5323,3 +5323,11 @@ Date: 2026-12-28. Source before: alpha.583 (d8e37ca). Files: runtime_yak.py.
 - Yak now sees whether an entry of a menu or a button is on or off, in every program. Before, it pressed "Word wrap", which was on already, turned it off and said that it was on. After a press the result says "it was on, it is now off".
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.585 The expert's steps on websites
+
+Date: 2026-12-28. Source before: alpha.584 (4457ccc). Files: runtime_yak.py.
+
+- The steps of the expert work for websites and services too: the checked address is opened, then the names on the page are pressed. A page gets up to eight seconds to show a name.
+
+STATUS: built. The result in the real Yak follows.

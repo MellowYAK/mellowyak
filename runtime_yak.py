@@ -2355,7 +2355,12 @@ def instant_row(source,emit,read,found=None):
         good=[s for s,d in zip([s for s,_ in plans],done) if not d["note"].startswith("Yak sent")]
         if good:plan_state.update(asked=True,row_done=good,row_left=[s for s,_ in plans[len(good):]]+([question] if question else []))
         return False
-    if plans[0][1]["kind"]=="open":
+    if plans[0][1]["kind"]=="address":
+        if not instant_command(dict(source,_instant_plan=dict(plans[0][1])),quiet,read):return leave("open")
+        handle=(program_in_use(source) or {}).get("window_handle")
+        if not handle or said[-1:]==[("answer",tr("instant.unchanged",source["goal"]))]:return leave("open")
+        done.append(dict(action="app_open_url",window_title_after=win32gui.GetWindowText(handle)[:120],note="Yak opened this website for the step: "+plans[0][0]));rest=plans[1:]
+    elif plans[0][1]["kind"]=="open":
         # Nothing is written into work that is open already.
         writes=any(p["kind"] in ("type","keys") for _,p in plans[1:]);fronts=set();win32gui.EnumWindows(lambda h,_:fronts.add(h) or True,None)
         if not instant_command(dict(source,goal=plans[0][0],_instant_plan=dict(plans[0][1],**({"new":True} if writes else {}))),quiet,read):return leave("open")
@@ -2375,7 +2380,7 @@ def instant_row(source,emit,read,found=None):
         try:present_user_window(handle,host.window_identity(handle))
         except Exception:check_cancellation();return leave("window")
     for step,plan in rest:
-        until=time.monotonic()+3;pid=win32process.GetWindowThreadProcessId(handle)[1];fine=False
+        until=time.monotonic()+(8 if plans[0][1]["kind"]=="address" else 3);pid=win32process.GetWindowThreadProcessId(handle)[1];fine=False
         while True:
             check_cancellation();said.clear()
             # What an earlier press brings may need a moment to appear. As long as the answer is no, nothing was sent.
@@ -6591,7 +6596,7 @@ def google_do_form():
     import ctypes,locale
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
     return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":""},{"press":"","state":""}]}. name: the program or website. address: its official web address, if it is a website. '
-        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version, state is on or off only for a switch. Leave empty what does not apply.')
+        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, press is one exact label of a menu, button or list entry as in the '+shown+' version, but on a website as in the language of the question; state is on or off only for a switch. Leave empty what does not apply.')
 
 def google_allowed(req):
     """The switch is on, or the person says Google in this very request."""
@@ -6758,6 +6763,12 @@ def expert_keep(req):
         c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
     diagnostic("expert_kept",repeated=bool(same))
 
+def program_here(name,req,emit,read):
+    """Whether a program with this name can be started on this computer."""
+    try:return bool(json.loads(mcp(req,"call",{"name":"yak.app_find","arguments":{"name":name}},emit,read)).get("candidates"))
+    except InterruptedError:raise
+    except Exception:check_cancellation();return False
+
 def expert_row(req,emit,read):
     """The steps of the expert, carried out at once and without a model. Only opening a program and pressing plain names; the first step that is not found on the screen, or that could change more than it says, leaves the rest to the model."""
     import re
@@ -6765,7 +6776,11 @@ def expert_row(req,emit,read):
     if len(do)<2 or "open" not in do[0] or any("open" in s for s in do[1:]):return False
     if any(re.search(spoken("expert_not_alone"),v,re.I) for s in do for v in s.values()):diagnostic("expert_row",stage="careful");return False
     for s in do:
-        if "open" in s:plans.append((tr("expert.open",s["open"]),dict(kind="open",name=s["open"])))
+        if "open" in s:
+            site=(req["_expert_said"].get("fields") or {}).get("address") or ""
+            if site and program_here(s["open"],dict(req,_agent_execution=True),emit,read):site=""
+            plans.append((tr("expert.open",s["open"]),dict(kind="address",url=site,app="default",new=False,same=False) if site else dict(kind="open",name=s["open"])))
+            if site:req["_address_words"]=json.dumps([site])
         else:plans.append((tr("expert.press",s["press"]),dict(kind="named",name=s["press"],clicked=True,advised=True,state=s.get("state"))))
     plan_state.update(asked=True,own=True,steps=[t for t,_ in plans],at=1);plan_state.pop("shown",None);plan_show()
     said=[]
