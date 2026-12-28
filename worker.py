@@ -629,7 +629,7 @@ def observe(window, revision, include_offscreen=False):
     root=window.element_info.element.BuildUpdatedCache(req)
     # The parts of a panel together in one question. Lists, tables and trees may have thousands of them, so those are still read one by one.
     together=req.Clone();together.TreeScope=3
-    refs,nodes={},[]
+    refs,nodes={},[];unplaced=[]
     queue=deque([(root,0,None)])
     # Cache all descriptor properties in each child retrieval; prune protected
     # subtrees and bound traversal before the next cross-process call.
@@ -646,7 +646,8 @@ def observe(window, revision, include_offscreen=False):
         el,depth,parent=(front if first else page if inside else queue).popleft()
         visited+=1
         try:
-            if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen and not (el.CachedControlType==50011 and rt.shown_anyway(el))):
+            drawn=bool(el.CachedIsOffscreen and rt.drawn_box(el))
+            if el.CachedIsPassword or (el.CachedIsOffscreen and not include_offscreen and not drawn and not (el.CachedControlType==50011 and rt.shown_anyway(el))):
                 continue
             if over and (own:=rt.cached_rid(el)) in over:
                 if own in read_over:continue
@@ -695,6 +696,7 @@ def observe(window, revision, include_offscreen=False):
             nodes.append([ref,role,name,value,{"parent":parent,"depth":depth,"automationId":(el.CachedAutomationId or "")[:160],
                 "className":(el.CachedClassName or "")[:100],
                 "framework":(el.CachedFrameworkId or "")[:60],"enabled":bool(el.CachedIsEnabled),"bounds_screen":bounds,"offers":rt.offered_actions(el,role,name)}])
+            if drawn:unplaced.append(nodes[-1])
             handle=0
             if role in ("List","Tree","DataGrid","Table","Pane","Custom"):
                 try:handle=el.CurrentNativeWindowHandle or 0
@@ -716,6 +718,14 @@ def observe(window, revision, include_offscreen=False):
                     child=walker.GetNextSiblingElementBuildCache(child,req)
         except Exception:
             continue
+    if unplaced:
+        words=[(i,n) for i,n in enumerate(nodes) if n[1] in ("Text","Image") and n[2].strip() and n[4]["bounds_screen"][2]>n[4]["bounds_screen"][0]]
+        for node in unplaced:
+            # The words beside the drawn box are its name. Of several equal ones the nearest in the page counts.
+            at=nodes.index(node);own=[(abs(i-at),n[1]!="Text",i) for i,n in words if n[2].strip().casefold() in node[2].casefold()]
+            if own:node[4]["bounds_screen"]=list(nodes[min(own)[2]][4]["bounds_screen"])
+            elif not include_offscreen:nodes.remove(node);refs.pop(node[0],None);words=[(i-(i>at),n) for i,n in words]
+        rt.diagnostic("drawn_boxes",count=len(unplaced))
     if not nodes:
         raise ValueError()
     return refs,nodes

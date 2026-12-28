@@ -5726,5 +5726,15 @@ Date: 2026-12-28. Source before: alpha.628 (3139fab). Files: runtime_yak.py, wor
 - After Yak had opened a website, every later press checked again whether that very address was ready. When the site had moved on to another page, the second such check ended the whole request with "could not make sure". The same window now simply goes on; the press itself still checks the window before anything is sent.
 - Writing into a field again, or opening a list again, after other steps is no longer taken for a repeated action. At most three times for the same step.
 - New: results of a page can be opened each in a tab of its own, up to 12 in one call. The page with the results stays in front, and Yak does not open them twice.
+- The quick closing of the other tabs reads its list page by page. It had asked for more rows than allowed and fell back to the model.
+
+STATUS: built. The result in the real Yak follows.
+
+### Alpha.630 Hidden check boxes are listed
+
+Date: 2026-12-28. Source before: alpha.629 (15f4c87). Files: runtime_yak.py, worker.py.
+
+- A check box that a page hides behind its own drawing now stands in the list of what is on the screen, with the place of its words and with on or off. The model switches it by name instead of guessing a place in the picture. In 629 Yak could switch it but the model did not see it.
+- 10000 in a price field that shows 10,000 with its currency counts as set.
 
 STATUS: built. The result in the real Yak follows.

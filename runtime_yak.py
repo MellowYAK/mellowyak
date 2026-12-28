@@ -6128,10 +6128,22 @@ def bring_into_view(record,binding):
     import win32gui
     item,row=record[0],record[3];box=row.get("bounds_screen");l,t,r,b=win32gui.GetWindowRect(binding[0])
     try:
+        if drawn_box(item.element_info.element):return
         if not item.element_info.element.CurrentIsOffscreen and box and l<=box[0] and t<=box[1] and box[2]<=r and box[3]<=b and not cut_off(item):return
         place=scroll_into_sight(item,row) or row.get("role") not in ("MenuItem","Menu") and cut_off(item,True) # Changes nothing but the visible part.
         if place:row["bounds_screen"]=[int(x) for x in place]
     except Exception:check_cancellation()
+
+def drawn_box(element):
+    """A check box or choice of a web page without a size: the page draws its own box over it, as most designed forms do. It can still be switched."""
+    try:
+        if element.CurrentControlType not in (50002,50013) or not element.CurrentIsEnabled:return False
+        box=element.CurrentBoundingRectangle
+        if box.right-box.left<3 or box.bottom-box.top<3:return True
+        if not element.CurrentIsOffscreen:return False
+        import win32gui
+        l,t,r,b=win32gui.GetWindowRect(win32gui.GetForegroundWindow());return l<(box.left+box.right)//2<r and t<(box.top+box.bottom)//2<b
+    except Exception:check_cancellation();return False
 
 def switched_without_place(record,args):
     """A check box or a choice that has a function of its own for being switched, and that tells its state afterwards."""
@@ -13260,7 +13272,7 @@ def fields_left(req,binding,refs):
 
 def set_fields(req,binding,refs,values):
     """Give the listed fields their values one after another without a model call, and read each one back. No button is pressed."""
-    import __main__ as host
+    import __main__ as host,re
     if not isinstance(values,list) or len(refs)!=len(values) or not 1<=len(refs)<=30 or len(set(refs))!=len(refs):
         raise NativeActionRejected("invalid_fields")
     frame=(req.get("_surface_observations") or {});plan=[]
@@ -13292,6 +13304,7 @@ def set_fields(req,binding,refs,values):
     def same(found,value):
         if isinstance(value,float):return isinstance(found,(int,float)) and abs(found-value)<1e-6
         if isinstance(value,int):return found==value
+        if isinstance(found,str) and value.strip().isdigit() and value.strip()==re.sub(r"[\s,.'\u00a0\u202f\u200e\u200f\u20aa\u20ac\u20bd$]","",found) and not re.search(r"[.,]\d{1,2}\D*$",found):return True # A form writes 10000 as 10,000 with its currency.
         return isinstance(found,str) and found.replace("\r\n","\n").strip().casefold()==value.replace("\r\n","\n").strip().casefold()
     done=[];missed=[];typed=[];stopped=False;kept=0
     for item,role,label,value,box in plan:
@@ -17618,8 +17631,8 @@ def ui_action(key,a,req):
     el=item.element_info.element
     if el.CurrentIsPassword:
         raise PermissionError("Protected control")
-    if row["enabled"] and key=="control_action" and out_of_view(el) and (place:=scroll_into_sight(item,row)):row=dict(row,bounds_screen=place)
-    if not row["enabled"] or out_of_view(el) or not el.CurrentIsEnabled:
+    if row["enabled"] and key=="control_action" and not drawn_box(el) and out_of_view(el) and (place:=scroll_into_sight(item,row)):row=dict(row,bounds_screen=place)
+    if not row["enabled"] or out_of_view(el) and not drawn_box(el) or not el.CurrentIsEnabled:
         raise NativeExecutionError("target_unavailable","focus_prepare")
     if key=="control_resolve":return item,binding,row
     op=a["operation"]
