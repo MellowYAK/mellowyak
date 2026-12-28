@@ -7713,6 +7713,12 @@ def run(req):
                     emit("answer",rt.tr("verification.cancelled"))
                 else:emit("answer",rt.tr("verification.repeat",pending["description"]))
                 return
+    if req["mode"] in ("chat","task") and rt.experts_only(req):
+        rt.answer_language(req.get("goal"),req.get("tongue"),req.get("answerIn"));rt.experts_end(req,emit)
+        return
+    if req["mode"]=="expertTry":
+        emit("utility",rt.expert_try(req))
+        return
     if req["mode"]=="taskFeedback":
         if isinstance(req.get("kinds"),list):
             emit("utility","saved" if rt.keep_feedback(req) else "missing");return
