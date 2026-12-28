@@ -3566,7 +3566,7 @@ def page_reached(req,observations):
              "more_to_do" if rt.plan_state.get("at",1)<len(rt.plan_state.get("steps") or [1]) else "")
         rt.diagnostic("page_reached",reason=why or "look",pending=bool(req.get("_verify_next")),last=bool(req.get("_desktop_last_action")))
         if why:return None
-        req["_page_looked_at"]=made[-1]["id"];binding=(req.get("_observed_windows") or {}).get(str(opened.get("observation_target") or "").removeprefix("window:"),{}).get("binding")
+        req["_page_looked_at"]=made[-1]["id"];binding=(req.get("_observed_windows") or {}).get(opened.get("observation_target"),{}).get("binding")
         end=time.monotonic()+4
         import re,win32gui
         while True:
@@ -3574,7 +3574,8 @@ def page_reached(req,observations):
             # Until the page has come, the browser shows the address in place of its name.
             if title and not re.fullmatch(r"\S+[./]\S*",title) or time.monotonic()>=end:break
             time.sleep(.2)
-        if not title or not binding or rt.page_not_loaded(binding):return None
+        lost="window" if not binding else "name" if not title else "not_loaded" if rt.page_not_loaded(binding) else ""
+        if lost:rt.diagnostic("page_look_failed",type=lost);return None
         time.sleep(.5);return rt.tr("page.open_now",title)
     except InterruptedError:raise
     except Exception as exc:

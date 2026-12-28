@@ -5103,3 +5103,16 @@ Date: 2026-12-28. Source before: alpha.563 (2662e22). Files: worker.py.
 - After Stop the conversation keeps the plain sentence also when the request ended on its other way out.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.564, 2026-12-28
+
+- PASS on 564: after Stop the conversation keeps "Stopped. What was already done stays as it is." in the language of the request.
+- FAIL on 564, "go to the login page of Walla" in Hebrew: the right page opened, the look started but did not find the window. Stopped by hand; nothing was pressed on the page. Repaired in 565.
+
+### Alpha.565 The opened page is found for its look
+
+Date: 2026-12-28. Source before: alpha.564 (6cc347f). Files: worker.py.
+
+- The look at an opened page searched its window under a wrong name and gave up. It uses the right one now.
+
+STATUS: built. The result in the real Yak follows.
