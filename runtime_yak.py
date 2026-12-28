@@ -8830,6 +8830,18 @@ def page_map(req,limit=220,chars=5000):
             seen.add((kind,name));rows.append((r.top,r.left,kind,name,[int(r.left),int(r.top),int(r.right),int(r.bottom)]))
         except Exception:continue
     rows.sort(key=lambda x:(x[0],-x[1]));out=[]
+    # The browser itself is on the screen too: its tabs and their close buttons get numbers first, so that the expert can name a tab to close or to go to.
+    try:
+        tabs=uia.ElementFromHandle(front[0]).FindAll(4,uia.CreatePropertyCondition(30003,50019))
+        for i in range(min(tabs.Length,40)):
+            tab=tabs.GetElement(i);title=" ".join(str(tab.CurrentName or "").split())[:60];r=tab.CurrentBoundingRectangle
+            if not title or r.right-r.left<2 or private_text(title):continue
+            shut=tab.FindFirst(4,uia.CreatePropertyCondition(30003,50000))
+            if not shut:continue # A tab of the page itself is in the map already; the browser's own tab has its close button.
+            out.append(("browser tab",title,[int(r.left),int(r.top),int(r.right),int(r.bottom)]))
+            q=shut.CurrentBoundingRectangle
+            if q.right-q.left>=2:out.append(("button","close tab: "+title[:40],[int(q.left),int(q.top),int(q.right),int(q.bottom)]))
+    except Exception:pass
     for _,_,kind,name,box in rows:
         size+=len(name)+len(kind)+6
         # What is chosen now is always told, also when the map is long: it is what may have to be cleared.

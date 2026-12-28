@@ -6557,3 +6557,12 @@ Date: 2026-12-28. Source before: alpha.717 (24db9ee). Files: runtime_yak.py
 - alpha.718: the expert may give a keyboard shortcut (press ctrl+w 3 times), done as keys, for what is not on the page such as the browser tabs, and whenever it is quicker; the step form says so. The same step done three times in a row ends the step talk, and the model goes on from what was done.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.719 Browser tabs and their close buttons in the numbered map
+
+Date: 2026-12-28. Source before: alpha.718 (5f372ae). Files: runtime_yak.py
+
+- Owner's 718 run ("go to Yad2, search a Honda Civic and close all tabs except Yad2"): the search was done, then it stuck on closing the tabs. Owner: the expert sees the whole screen and every element by number; the browser tabs should be numbered too, so the expert can say which to close.
+- alpha.719: the page map also holds the browser window's own tabs (browser tab: title) and their close buttons (close tab: title), numbered first and drawn in the picture, so the expert can name the tabs to close or to go to by number. Tabs of the page itself are not repeated.
+
+STATUS: built. The result in the real Yak follows.
