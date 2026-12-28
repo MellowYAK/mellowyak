@@ -5775,3 +5775,13 @@ Date: 2026-12-28. Source before: alpha.633 (0b58c66). Files: runtime_yak.py, wor
 - Baseline physical test on alpha.633: tab selection rejected when hit testing returned the window. One link opened but the full search was not verified. Build, deployment and physical verification of these changes pending at source preparation. Next check tab selection and multiple choices on the installed build.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.635 Apply verified form choices by button name
+
+Date: 2026-12-28. Source before: alpha.634 (d497cec). Files: runtime_yak.py.
+
+- A set operation can include one explicitly named button in then. Read back the requested values first, resolve a unique button in the same window and recheck it before dispatch. Keep partial results when the button cannot be confirmed.
+- Find checkbox and radio labels repeated by image and text in a named path. Prefer exact labels and reject ambiguous matches.
+- Physical verification of alpha.634 on Windows: one three-choice operation each in 12.6 and 16.8 seconds with final states independently confirmed. Native tab selection succeeded. A longer search stalled after three rejected set-plus-button calls. Next verify this sequence in the built program. Installation and acceptance remain separate.
+
+STATUS: built. The result in the real Yak follows.
