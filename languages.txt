@@ -3224,6 +3224,9 @@ brain.yak_svg|A thinking model that draws in SVG|Думающая модель, 
 brain.yak_picture_help|Looks most like the rest of Yak. It can also make new clothes.|Больше всего похоже на самого Yak. Может создавать и новую одежду.
 brain.yak_svg_help|Good for simple things such as a hat, a cane or glasses. Choose a strong model, a weak one draws badly. It cannot make new clothes.|Подходит для простых вещей: шляпа, трость, очки. Выберите сильную модель, слабая рисует плохо. Новую одежду не создаёт.
 brain.yak_style|Your own wishes for every drawing, for example the style or the colours. Background, size and place are set by Yak.|Ваши пожелания к каждому рисунку, например стиль или цвета. Фон, размер и место задаёт Yak.
+local.on_computer|Models on this computer|Модели на этом компьютере
+local.use|Use this model|Использовать эту модель
+local.in_use|in use now|используется сейчас
 local.size|{0} GB|{0} ГБ
 local.sees|sees pictures|видит изображения
 local.gone|{0} · not found on this computer|{0} · не найдена на этом компьютере

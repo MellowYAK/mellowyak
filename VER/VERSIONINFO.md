@@ -4767,3 +4767,12 @@ Date: 2026-12-28. Source before: alpha.538 (de4e838). Files: Companion.cs.
 - Repaired: a request ended at once in alpha.538, because the host no longer knew the message with the parts of the request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.540 The models on this computer in a list
+
+Date: 2026-12-28. Source before: alpha.539 (6b0afc8). Files: Look.cs, Chat.cs, Companion.cs, languages.txt.
+
+- The page "Local model" begins with the list of the models on this computer, with size, sight and a button to use one. It also shows while a model on the internet is in use.
+- The small label beside Yak is dark on white, like the card.
+
+STATUS: built. The result in the real Yak follows.

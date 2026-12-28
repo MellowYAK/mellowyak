@@ -685,7 +685,7 @@ sealed partial class Yak : Window {
             mood==Mood.Halt?"desktop.stop":"desktop.rest";
         string badgeLabel=L(failureText.Length>0 && mood==Mood.Rest && !speakingNow?"desktop.error":!speakingNow && unread!=null?unread:key);
         badgeText.Text=badgeLabel;badgeText.ToolTip=developerMode.IsChecked==true?developerIndicator.Text:null;
-        badge.Background=mood==Mood.Ask || mood==Mood.Sigh?Ink("warnText"):Ink("Text");
+        badge.Background=CardPaper();badge.BorderBrush=mood==Mood.Ask || mood==Mood.Sigh?CardStop():CardLine();badge.BorderThickness=new Thickness(1);badgeText.Foreground=mood==Mood.Ask || mood==Mood.Sigh?CardStop():CardInk();
         compactStop.Visibility=stop.IsEnabled?Visibility.Visible:Visibility.Collapsed;
     }
     void Open() {

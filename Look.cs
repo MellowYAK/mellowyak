@@ -439,6 +439,27 @@ sealed partial class Yak {
         }catch(Exception ex){HostLog(ex.GetType().Name);localNote.Text=L("local.unread");}
         finally{localFilling=false;localBusy=false;localPick.IsEnabled=true;}
     }
+    // ---- every model on this computer, also while a model on the internet is in use ----
+    readonly StackPanel installedList=new StackPanel {Margin=new Thickness(3,4,3,12)};bool installedBusy;
+    async void ListInstalled(){
+        if(installedBusy)return;installedBusy=true;installedList.Children.Clear();installedList.Children.Add(Words(L("local.on_computer"),16,InkMain,true));var wait=Words(L("task.wait"),15,InkSoft);installedList.Children.Add(wait);
+        try{
+            var found=await ModelTool("--list","models");var rows=((System.Collections.IEnumerable)found["models"]).OfType<Dictionary<string,object>>().ToList();
+            installedList.Children.Remove(wait);if(rows.Count==0)installedList.Children.Add(Words(L("local.no_models"),15,InkSoft));
+            foreach(var r in rows){
+                string name=Convert.ToString(r["name"]);object v;var says=new List<string>();
+                if(r.TryGetValue("gb",out v) && v!=null)says.Add(String.Format(L("local.size"),Convert.ToDouble(v,CultureInfo.InvariantCulture).ToString("0.0")));
+                if(r.TryGetValue("sees",out v) && Object.Equals(v,true))says.Add(L("local.sees"));
+                bool here=provider.SelectedIndex==0 && llama.IsChecked!=true && model.Text.Trim()==name;if(here)says.Add(L("local.in_use"));
+                var row=new DockPanel {Margin=new Thickness(0,6,0,0)};
+                var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);
+                if(!here){var use=Press(side,"local.use",Role.Second,delegate {if(child!=null)return;savedLocal=name;llama.IsChecked=false;managedSelected=false;provider.SelectedIndex=0;model.Text=name;HostLog("installed_chosen");ListInstalled();});use.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(use,L("local.use")+" "+name);row.Children.Add(side);}
+                var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};var title=Words(name,15,InkMain,here);title.FlowDirection=FlowDirection.LeftToRight;words.Children.Add(title);if(says.Count>0)words.Children.Add(Words(String.Join(" · ",says),14,here?Teal:InkSoft));
+                row.Children.Add(words);installedList.Children.Add(new Border {Child=row,Background=Ink("Page"),BorderBrush=Ink(here?"Accent":"Line"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,6,0,0)});
+            }
+        }catch(Exception ex){HostLog(ex.GetType().Name);wait.Text=L("local.unread");}
+        finally{installedBusy=false;}
+    }
     async void FillConfigs(){
         string name=model.Text.Trim();if(configsBusy)return;
         if(provider.SelectedIndex!=0 || !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/-]{1,180}$")){if(name.Length==0 && byHandPart!=null)byHandPart.IsExpanded=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L(provider.SelectedIndex==0?"configs.no_model":"configs.local_only"),15,InkSoft));return;}
