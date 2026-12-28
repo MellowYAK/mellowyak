@@ -3428,6 +3428,8 @@ google.check|Google wants to know whether a person is there. I leave that page a
 he.google.check|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.|Google רוצה לוודא שיש כאן אדם. אני עוזב את הדף וממשיך בדרך אחרת.
 expert.open|Open {0}|Открыть {0}
 he.expert.open|לפתוח את {0}|לפתוח את {0}
+expert.correcting|One step of the plan cannot be done that way. I am asking for a corrected plan.|Один шаг плана так не выполнить. Прошу исправленный план.
+he.expert.correcting|צעד אחד בתוכנית לא אפשרי ככה. אני מבקש תוכנית מתוקנת.|צעד אחד בתוכנית לא אפשרי ככה. אני מבקש תוכנית מתוקנת.
 expert.picking|Asking the expert which of the buttons here it is|Спрашиваю эксперта, какая из этих кнопок нужна
 expert.on_it|On it.|Понял, делаю.
 expert.on_it_opening|On it, opening {0}.|Понял, открываю {0}.
