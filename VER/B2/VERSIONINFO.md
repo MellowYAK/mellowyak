@@ -4489,3 +4489,11 @@ Date: 2026-12-28. Source before: alpha.606 (7580b2a). Files: runtime_yak.py, wor
 - The automatic choice of an expert has a short name that is not cut off.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.608 A place of its own for lessons
+
+Date: 2026-12-28. Source before: alpha.607 (097dfbc). Files: runtime_yak.py, worker.py.
+
+- What the teacher prepared has a place of its own in the memory; before, older notes there stopped the experts from being asked.
+
+STATUS: built. The result in the real Yak follows.
