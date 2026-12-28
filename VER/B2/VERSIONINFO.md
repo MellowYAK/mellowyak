@@ -3822,3 +3822,21 @@ Date: 2026-12-28. Source before: alpha.546 (4c9240b). Files: runtime_yak.py, wor
 - When no free model can be used, the model on this computer goes on with the request, if one is set up, and keeps it until its end.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results, alpha.546 and alpha.547
+
+- FAIL on 546, "Open the calculator and calculate how much 12+30 is" with agw-35b: Plus was pressed before any digit. Stopped by hand.
+- PASS on 546: Stop on the card while the model was thinking: ended after 1.2 seconds. The text after it was wrong (an uncertain action of another day); repaired in 548.
+- On 547 with the same request the right buttons were pressed in the right order, but still one by one, about 15 seconds each. The owner complained about the time. 548 does it without the model.
+- PASS on 547: the card was made small and opened again while Yak worked; seen in a picture.
+- Not tested: the model on this computer takes over when no free model answers (547). It needs the provider to be changed.
+
+### Alpha.548 A calculation in one action
+
+Date: 2026-12-28. Source before: alpha.547 (ebf960d). Files: runtime_yak.py, worker.py, Companion.cs, words.json, languages.txt.
+
+- After Stop there is one plain sentence in the language of the request: that it stopped and that what was done stays. Before, a text about an uncertain action of another day came with it.
+- How several buttons go into one call is shown to a model on this computer with a whole call as an example.
+- "Open the calculator and calculate 12+30" is one action of Yak himself, in any program that is opened by name: he opens it, types the whole calculation at once and answers with the result that he read in the window. No model is asked. If the window does not show the right result, he does not claim one.
+
+STATUS: built. The result in the real Yak follows.

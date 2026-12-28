@@ -24,6 +24,7 @@ ui.listening|Listening…|Слушаю…
 ui.review_and_send|Review and send.|Проверьте и отправьте.
 ui.no_speech_detected_try_typing|No speech detected. Try typing.|Не слышу речь. Введите текст.
 ui.check_windows_dictation_and_microphone_access_you_can_type_here|Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
+stop.done|Stopped. What was already done stays as it is.|Остановлено. То, что уже сделано, остаётся как есть.
 ui.stopped|Stopped.|Остановлено.
 ui.cancelled_before_execution_no_changes|The requested action was cancelled before execution. No changes were made by this action.|Запрошенное действие было отменено до выполнения. Это действие не внесло изменений.
 ui.applying|Applying…|Применяю…
@@ -373,6 +374,8 @@ he.instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר
 he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
 he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
 he.instant.glide_stopped|עצרתי כאן.|עצרתי כאן.
+he.stop.done|עצרתי. מה שכבר נעשה נשאר כמו שהוא.|עצרתי. מה שכבר נעשה נשאר כמו שהוא.
+he.instant.result|{0} = {1}. קראתי את זה בחלון {2}.|{0} = {1}. קראתי את זה בחלון {2}.
 he.instant.done|בוצע: {0}|בוצע: {0}
 he.instant.tabs_closing|סוגר {0} טאבים|סוגר {0} טאבים
 he.instant.tabs_kept|סגרתי {0} טאבים. נשאר פתוח רק {1}.|סגרתי {0} טאבים. נשאר פתוח רק {1}.
@@ -438,6 +441,7 @@ instant.glide|I am scrolling. You can say faster, slower or stop.|Листаю. 
 instant.glide_faster|Scrolling faster.|Листаю быстрее.
 instant.glide_slower|Scrolling slower.|Листаю медленнее.
 instant.glide_stopped|I stopped here.|Остановился здесь.
+instant.result|{0} = {1}. I read it in {2}.|{0} = {1}. Я прочитал это в {2}.
 instant.done|Done: {0}|Готово: {0}
 instant.chosen|Chosen: {0}|Выбрано: {0}
 instant.tabs_closing|Closing {0} tabs|Закрываю вкладки: {0}

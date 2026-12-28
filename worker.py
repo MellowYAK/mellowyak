@@ -24,10 +24,13 @@ terminal_buffer=None
 TERMINAL_KINDS={"answer","utility","providerError","error","dependency","blocked","launch","chooseWindow","unknown","changed","repeat","readonly","limit","catalogError"}
 
 def emit_not_dispatched(status,reason):
-    rows=rt.unresolved()
+    stopped=status=="cancelled_before_execution"
+    # Who presses Stop wants to know that it stopped. An uncertain action of another day does not belong there.
+    rows=rt.unresolved(rt.task_id) if stopped else rt.unresolved()
+    if stopped:rows=[r for r in rows if r[3]==rt.task_id]
     outcome=dict(status=status,dispatch_attempted=False,native_executed=False,
                  requires_review=bool(rows),retry_same_action=False)
-    primary=rt.tr("ui.cancelled_before_execution_no_changes") if status=="cancelled_before_execution" else rt.tr("review.not_started")
+    primary=rt.tr("stop.done") if stopped else rt.tr("review.not_started")
     if rows:
         row=rows[0]
         outcome.update(effect_id=row[0],task_id=row[3],step=row[4])
@@ -3473,7 +3476,7 @@ def buttons_in_a_row(out):
     if len(names)<6:return out
     more=[n for n in out.get("more_by_name") or [] if n not in names]
     out=dict({k:v for k,v in out.items() if k not in ("more_by_name","more_note","buttons_hint",field)},**{field:[r for r in rows if not plain(r)]})
-    return dict(out,press_by_name=[*names,*more],press_note="All of these can be pressed now, by name and without a reference: control_action, operation invoke, the first name in ref. When several are to be pressed, such as the digits and signs of a calculation, give all that follow in refs of the same call, in order.")
+    return dict(out,press_by_name=[*names,*more],press_note="All of these can be pressed now, by name and without a reference: control_action, operation invoke, the first name in ref. When several are to be pressed, one call presses them all: give those that follow in refs, in order. In a calculator 4 times 5 is one call: {\"operation\":\"invoke\",\"ref\":\"Four\",\"refs\":[\"Multiply by\",\"Five\",\"Equals\"]}. Never press such buttons one by one; every call of its own costs the person a quarter of a minute.")
 def for_near_model(req,value,key=None):
     """What one decision needs, without what is only kept for the proof. A result is given as it is and not as text inside text."""
     if isinstance(value,dict):

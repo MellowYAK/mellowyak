@@ -1943,11 +1943,45 @@ def plain_writing(step):
         if re.fullmatch(r"[\d\s.,+\-*/\u00d7\u00f7=%^()]*\d[\d\s.,+\-*/\u00d7\u00f7=%^()]*",text):return text
     return None
 
+def plain_calculation(step):
+    """The calculation that a step asks for and its value, or None. The value is only for comparing with what the program shows."""
+    import re,ast,operator
+    ways={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv}
+    def value(node):
+        if isinstance(node,ast.Constant) and type(node.value) in (int,float):return node.value
+        if isinstance(node,ast.UnaryOp) and isinstance(node.op,ast.USub):return -value(node.operand)
+        if isinstance(node,ast.BinOp) and type(node.op) in ways:return ways[type(node.op)](value(node.left),value(node.right))
+        raise ValueError("Calculation")
+    for pattern in spoken("instant_calculate"):
+        found=re.fullmatch(pattern,step.strip(),flags=re.I)
+        if not found:continue
+        text="".join(found["text"].split()).replace("\u00d7","*").replace("\u00f7","/")
+        try:
+            tree=ast.parse(text,mode="eval").body
+            if len(text)<=60 and isinstance(tree,ast.BinOp):return text,value(tree)
+        except (SyntaxError,ValueError,ArithmeticError):pass
+    return None
+
+def shown_number(handle,wanted,limit=2):
+    """The number in the window that equals the wanted one, as it is written there. None when the window does not show it."""
+    import re
+    end=time.monotonic()+limit
+    while True:
+        check_cancellation()
+        for label in visible_labels(handle,3600,.8) or []:
+            if "=" in label:continue # The calculation itself, not its result.
+            for part in re.findall(r"-?\d[\d,]*(?:\.\d+)?",str(label).replace("\u2212","-")):
+                try:
+                    if abs(float(part.replace(",",""))-wanted)<=1e-9*max(1,abs(wanted)):return part
+                except ValueError:pass
+        if time.monotonic()>=end:return None
+        time.sleep(.15)
+
 def instant_chain(source,emit,read):
     """Open a program and write into it, both without a model. The window is always a new one, so that nothing is written into work that is open. What does not go as planned is left to the model, which is told what was done."""
     steps=spoken_steps(source.get("goal"))
     if len(steps)!=2:return False
-    first=instant_parse(steps[0]);text=plain_writing(steps[1])
+    first=instant_parse(steps[0]);asked=plain_calculation(steps[1]);text=asked[0]+"=" if asked else plain_writing(steps[1])
     if not first or first.get("kind")!="open" or first.get("windows") or not text:return False
     import win32gui,win32process
     said=[]
@@ -1962,11 +1996,15 @@ def instant_chain(source,emit,read):
     plan_state.update(at=2);plan_show();said.clear()
     done=instant_command(dict(source,goal=steps[1],externalWindow=handle,externalPid=win32process.GetWindowThreadProcessId(handle)[1],_instant_plan=dict(kind="type",text=text)),quiet,read)
     good=done and said[-1:]==[("answer",tr("instant.done",steps[1]))]
-    diagnostic("instant_chain",stage="written",verified=bool(good))
+    result=shown_number(handle,asked[1]) if done and asked else None
+    if asked:good=result is not None
+    diagnostic("instant_chain",stage="calculated" if asked else "written",verified=bool(good))
+    if done and asked and not good:
+        source.setdefault("_steps_done",[]).append(dict(action="surface_input",window_title_after=win32gui.GetWindowText(handle)[:120],note="Yak opened this window and typed "+text+" into it, but could not read the expected result there. Look at the window before anything is entered again."));return False
     if not done:
         source.setdefault("_steps_done",[]).append(dict(action="app_open",window_title_after=win32gui.GetWindowText(handle)[:120],note="Yak opened this window for the first step. Go on in it; do not open the program again."));return False
     if good:plan_show(True)
-    emit("answer",tr("instant.done",source["goal"]) if good else said[-1][1]);return True
+    emit("answer",tr("instant.result",asked[0],result,first["name"]) if asked else tr("instant.done",source["goal"]) if good else said[-1][1]);return True
 
 def program_in_use(req):
     """The still open window of the previous request in this conversation, so that a short follow-up needs no program name."""
@@ -21309,7 +21347,7 @@ def note_button_row(handle,point,req):
     except Exception as exc:check_cancellation();diagnostic("button_row_failed",type=type(exc).__name__);return ""
 
 def press_the_rest(req,row):
-    req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke and refs holding the names written on them, in order. What was pressed already must not be pressed again. If a wrong button is among them, correct that first.")
+    req["_press_together"]=("So far you pressed these buttons one by one: "+", ".join(row[-12:])+". If more buttons of this window are to be pressed, press all of them now in one call: control_action with operation invoke, the next name in ref and all that come after it in refs, in order, up to the last one such as Equals. What was pressed already must not be pressed again. If a wrong button is among them, correct that first.")
 
 def with_new_window(watch,req,result):
     """A window that opened because of this action is named in its result, with a reference to it. Otherwise the next steps look for it."""

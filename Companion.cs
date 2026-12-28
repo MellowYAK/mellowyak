@@ -1208,8 +1208,6 @@ sealed partial class Yak : Window {
                         if(ev.outcome!=null && ev.outcome.status=="cancelled_before_execution"){
                             cancelPending=false;
                             if(String.IsNullOrEmpty(blockedText))blockedText=L("ui.cancelled_before_execution_no_changes");
-                            else if(!blockedText.Contains(L("ui.cancelled_before_execution_no_changes")))
-                                blockedText=L("ui.cancelled_before_execution_no_changes")+Environment.NewLine+blockedText;
                             if(ev.outcome.requires_review && !blockedText.Contains(L("review.blocked")))
                                 blockedText+=Environment.NewLine+L("review.blocked");
                         }
