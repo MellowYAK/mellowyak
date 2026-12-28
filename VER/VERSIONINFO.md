@@ -5936,4 +5936,12 @@ Date: 2026-12-28. Source before: alpha.651 (91b83f6). Files: runtime_yak.py.
 
 - Only the same press on the same control or place, three times without any change, stops a request. Moving the pointer, keys, opening lists and other presses do not count. In 651 a search with filters on a website was stopped while it was still choosing years.
 
+STATUS: built and tested on a website search with filters: it got further, then a covered button ended it as a stop; corrected in 653.
+
+### Alpha.653 Covered buttons
+
+Date: 2026-12-28. Source before: alpha.652 (93de589). Files: runtime_yak.py.
+
+- A button that something else covers on the screen no longer ends the whole request as if Stop had been pressed. Nothing is clicked, and the model is told that it is covered, so that it can scroll it into view or close what lies over it. In 652 a search with filters ended this way after the prices were filled in.
+
 STATUS: built. The result in the real Yak follows.

@@ -12756,8 +12756,8 @@ def click_observed_control(item,binding,req,dispatch_gate=None,count=1):
     observed=desktop_observe(dict(x=point[0],y=point[1]),req)
     record=req["_desktop_targets"].get(observed["ref"])
     if not record or (record["binding"]!=binding and binding not in host.window_owner_chain(record["binding"])):
-        raise InterruptedError("Control is obscured")
-    if not reaches_control(item.element_info.element,point):raise InterruptedError("Control is obscured")
+        raise NativeExecutionError("target_covered","physical_click") # Nothing was clicked. The model can scroll it into view or close what covers it.
+    if not reaches_control(item.element_info.element,point):raise NativeExecutionError("target_covered","physical_click") # Nothing was clicked. The model can scroll it into view or close what covers it.
     return desktop_click(dict(ref=observed["ref"],count=count),req,dispatch_gate,item)
 
 FILE_WINDOWS=("CabinetWClass","ExploreWClass","Progman","WorkerW")
