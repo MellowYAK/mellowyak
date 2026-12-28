@@ -4924,3 +4924,17 @@ Date: 2026-12-28. Source before: alpha.550 (ac06312). Files: runtime_yak.py, wor
 - The model on this computer read all rules and functions again at the start of nearly every request, about 15,000 tokens in 27 seconds, although it had read them ahead. The reason: the steps of the request stood inside the description of the functions, and the rules asked for a title only in new conversations. One changed word near the beginning makes the engine throw away everything after it. Now the rules and functions have the same text in every request; the steps stand beside the request itself.
 
 STATUS: built. The result in the real Yak follows.
+
+### Physical results of alpha.551, 2026-12-28
+
+- PASS on 551, "In the open Clock window go to Alarm and tell me what is written there" with agw-35b: 24.3 seconds; the same kind of request took 43.6 on 550. 11,626 tokens were kept and 4,456 read.
+- The first request right after an update still reads everything once: 45.0 seconds (Timer), PASS.
+- PASS on 551, "go to Stopwatch, press Start and then press Pause": all three done in this order, 61.2 seconds, one decision of the model for each press. 552 is about that.
+
+### Alpha.552 All presses of a request in one take
+
+Date: 2026-12-28. Source before: alpha.551 (8accfed). Files: runtime_yak.py.
+
+- The whole request is decided in one take: a model on this computer is told beside a request with several steps that one call presses all named things in a row, also those that appear only after an earlier press, with a whole example. Yak then does the presses one after another without asking the model in between. The way to do it existed, the model did not use it.
+
+STATUS: built. The result in the real Yak follows.

@@ -254,11 +254,14 @@ def near_model(req):
     """A model on this computer decides, and not an outside agent."""
     return bool(req) and not req.get("provider") and not brain_mode()
 
+PRESS_ALL=('When steps are presses on things with a name, one control_action presses them all: the first name in ref, every following name in then, in order. '
+    'Names that appear only after an earlier press belong in then as well; Yak waits for each. Example for "go to Insert, press Table and then press OK": '
+    '{"target":"window:...","operation":"invoke","ref":"Insert","then":["Table","OK"]}. Do not press the first alone.')
 def plan_wanted():
     """What a model on this computer is told about the steps, beside the request."""
     if not plan_state.get("asked"):return {}
-    if plan_state.get("steps"):return dict(steps_of_this_request=["%d. %s"%(i,s) for i,s in enumerate(plan_state["steps"],1)],steps_note="Give plan_step with every action: the number of the step that it belongs to.")
-    return dict(steps_note="Give plan with your first action: the 2 to 6 steps of the whole request.")
+    if plan_state.get("steps"):return dict(steps_of_this_request=["%d. %s"%(i,s) for i,s in enumerate(plan_state["steps"],1)],steps_note="Think the whole request through now and do as many steps as possible in ONE call. "+PRESS_ALL+" Give plan_step with every action: the number of the last step that it does.")
+    return dict(steps_note="Give plan with your first action: the 2 to 6 steps of the whole request. Do as many of them as possible in ONE call. "+PRESS_ALL)
 
 def plan_show(done=False):
     if not plan_state.get("steps"):return
