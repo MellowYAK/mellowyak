@@ -24,6 +24,7 @@ ui.listening|Listening…|Слушаю…
 ui.review_and_send|Review and send.|Проверьте и отправьте.
 ui.no_speech_detected_try_typing|No speech detected. Try typing.|Не слышу речь. Введите текст.
 ui.check_windows_dictation_and_microphone_access_you_can_type_here|Check Windows dictation and microphone access. You can type here.|Проверьте диктовку и микрофон. Можно писать.
+message.closed|I pressed "{0}" and the message closed.|Нажато «{0}», сообщение закрылось.
 page.open_now|This page is open now: {0}|Страница открыта: {0}
 stop.done|Stopped. What was already done stays as it is.|Остановлено. То, что уже сделано, остаётся как есть.
 ui.stopped|Stopped.|Остановлено.
@@ -387,6 +388,7 @@ he.instant.glide|אני גולל. אפשר להגיד: יותר מהר, יותר
 he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
 he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
 he.instant.glide_stopped|עצרתי כאן.|עצרתי כאן.
+he.message.closed|לחצתי על "{0}" וההודעה נסגרה.|לחצתי על "{0}" וההודעה נסגרה.
 he.page.open_now|הדף פתוח: {0}|הדף פתוח: {0}
 he.stop.done|נעצר. מה שכבר נעשה נשאר כמו שהוא.|נעצר. מה שכבר נעשה נשאר כמו שהוא.
 he.instant.result|{0} = {1}. קראתי את זה בחלון {2}.|{0} = {1}. קראתי את זה בחלון {2}.
@@ -3064,8 +3066,18 @@ configs.more|Look for a better one|Искать лучшую
 configs.more_help|The search goes on where it ended. What is in the list is not measured again; only the two best are checked once more at the end.|Поиск продолжается с того же места. То, что уже в списке, заново не измеряется; только две лучшие проверяются ещё раз в конце.
 configs.starred|Done. This configuration is loaded with the model from now on.|Готово. Теперь эта конфигурация загружается вместе с моделью.
 configs.not_starred|This configuration could not be chosen. Nothing was changed.|Эту конфигурацию не удалось выбрать. Ничего не изменено.
+configs.which|Tests of this model|Проверки этой модели
+configs.row|{0}. {1} s a step · {2}|{0}. {1} с на шаг · {2}
+configs.right_ten|{0} of 10 checks right|верных проверок: {0} из 10
+configs.motor|Engine: {0}|Движок: {0}
+configs.speeds|Reads {0} and writes {1} tokens a second|Читает {0}, пишет {1} токенов в секунду
+configs.best|Best quality and speed|Лучшее качество и скорость
+configs.own|★ Your choice|★ Ваш выбор
+configs.in_use|In use now|Используется сейчас
+configs.take|Choose|Выбрать
+configs.all|Show all {0}|Показать все: {0}
 configs.usual|Usual settings|Обычные настройки
-configs.pick_help|Response time for one step, then the tokens a second it reads and writes. More can be measured in Yak Studio, under Speed.|Время одного шага, затем сколько токенов в секунду читается и пишется. Измерить ещё можно в Yak Studio, раздел «Скорость».
+configs.pick_help|The best is at the top: right answers first, then the shortest time. The star marks only your own choice. More can be measured in Yak Studio, under Speed.|Лучшее вверху: сначала верные ответы, затем меньшее время. Звезда отмечает только ваш выбор. Измерить ещё можно в Yak Studio, раздел «Скорость».
 configs.line|{0} s · in {1} · out {2} · {3}|{0} с · чтение {1} · ответ {2} · {3}
 col.config|Configuration|Конфигурация
 col.response|Response time|Время ответа

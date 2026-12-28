@@ -1222,6 +1222,40 @@ def heard_other_guard(req,pid):
     req["_heard_other_told"]=True;diagnostic("heard_other_guard",program=heard[0])
     raise NativeActionRejected("other_program_not_asked")
 
+def message_around(element,hwnd):
+    """The message or small window inside a program or page that this button belongs to. None when it belongs to the window itself."""
+    from pywinauto.uia_defines import IUIA
+    try:
+        walker=IUIA().iuia.ControlViewWalker
+        for _ in range(16):
+            element=walker.GetParentElement(element)
+            if not element or element.CurrentNativeWindowHandle==hwnd:return None
+            if element.CurrentControlType==50032:return element
+            try:
+                if element.GetCurrentPropertyValue(30174) is True:return element # IsDialog
+            except Exception:pass
+    except Exception:check_cancellation()
+    return None
+
+def only_closes_message(goal):
+    """Whether the request asks for nothing but closing, refusing or accepting a message. Everything else goes on as usual."""
+    import re
+    if plan_state.get("asked") and not plan_state.get("own"):return False
+    steps=(plan_state.get("steps") if plan_state.get("own") else None) or [str(goal or "")]
+    return all(re.search(spoken("closes_message"),s,re.I) for s in steps) and not re.search(spoken("more_than_message"),str(goal or ""),re.I)
+
+def message_gone(message,seconds=1.0):
+    """Windows no longer knows the message, or it takes no room any more."""
+    end=time.monotonic()+seconds
+    while True:
+        check_cancellation()
+        try:
+            r=message.CurrentBoundingRectangle
+            if message.CurrentIsOffscreen or r.right-r.left<2 or r.bottom-r.top<2:return True
+        except Exception:check_cancellation();return True
+        if time.monotonic()>=end:return False
+        time.sleep(.1)
+
 def tab_named(goal,title):
     """Whether words of the request name this tab, by their letters or by their sound: the name of a site is often said in another script."""
     import re,difflib
@@ -15411,6 +15445,10 @@ def ui_action(key,a,req):
     if row is None:raise validation_error("ref_expired","Control reference is stale; refresh the control list")
     if key=="control_preview":
         if a.get("operation")=="close" and row["role"]=="TabItem" and not [r for r in a.get("refs") or [] if r!=ref]:unnamed_tab_guard(req,row,valid[ref][0],rows)
+        req.pop("_pressed_in_message",None)
+        if row["role"]=="Button" and a.get("operation")=="invoke" and not a.get("refs"):
+            message=message_around(valid[ref][0].element_info.element,binding[0])
+            if message:req["_pressed_in_message"]=(str(row["label"])[:60],message,binding)
         return dict(window=target[:3],role=row["role"],label=row["label"])
     item,control_binding=valid[ref]
     host.check_identity(control_binding,allow_hidden=allow_hidden)

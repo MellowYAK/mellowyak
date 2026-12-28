@@ -387,7 +387,7 @@ sealed partial class Yak {
     }
 
     // ---- which configuration of a local model is loaded with it ----
-    readonly StackPanel configsBody=new StackPanel();readonly ComboBox configsPick=new ComboBox {MinHeight=44};string configsFor="";bool configsBusy,configsFilling;
+    readonly StackPanel configsBody=new StackPanel();readonly ComboBox configsModel=new ComboBox {MinHeight=44};string configsFor="",configsShown="";bool configsBusy,configsFilling,configsAll;List<string> configsTried=new List<string>();
     async Task<Dictionary<string,object>> ModelTool(string arguments,string wanted){
         string text=await Task.Run(()=>{
             var info=new System.Diagnostics.ProcessStartInfo(PythonPath(),"-I -X utf8 \""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"models.py")+"\" "+arguments){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=System.Text.Encoding.UTF8};
@@ -401,12 +401,10 @@ sealed partial class Yak {
         installedList.Margin=new Thickness(0);installedList.IsVisibleChanged+=delegate {if(installedList.IsVisible)ListInstalled();};provider.SelectionChanged+=delegate {if(installedList.IsVisible)ListInstalled();};
         host.Children.Add(new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=installedList});
         var card=new Border {Background=Ink("Page"),BorderBrush=Ink("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Margin=new Thickness(0,0,0,9),Child=configsBody};host.Children.Add(card);
-        configsPick.SelectionChanged+=async delegate {
-            var item=configsPick.SelectedItem as ComboBoxItem;if(configsFilling || configsBusy || item==null)return;string name=configsFor;configsBusy=true;configsPick.IsEnabled=false;
-            try{ShowConfigs(await ModelTool("--star \""+name+"\" --name "+item.Tag,"star"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Add(Words(L("configs.not_starred"),15,Red));}
-            finally{configsBusy=false;configsPick.IsEnabled=true;}
+        configsModel.SelectionChanged+=delegate {
+            var item=configsModel.SelectedItem as ComboBoxItem;if(configsFilling || configsBusy || item==null)return;configsShown=Convert.ToString(item.Tag);configsAll=false;FillConfigs();
         };
-        configsBody.IsVisibleChanged+=delegate {if(configsBody.IsVisible)FillConfigs();};provider.SelectionChanged+=delegate {if(configsBody.IsVisible)FillConfigs();};model.LostFocus+=delegate {if(configsBody.IsVisible)FillConfigs();};
+        configsBody.IsVisibleChanged+=delegate {if(configsBody.IsVisible){configsShown="";configsAll=false;FillConfigs();}};provider.SelectionChanged+=delegate {if(configsBody.IsVisible)FillConfigs();};model.LostFocus+=delegate {if(configsBody.IsVisible)FillConfigs();};
         card.SetBinding(UIElement.VisibilityProperty,new System.Windows.Data.Binding("Visibility"){Source=configsBody});
     }
     // ---- the model on this computer is chosen from a list, never written ----
@@ -465,8 +463,8 @@ sealed partial class Yak {
         finally{installedBusy=false;}
     }
     async void FillConfigs(){
-        string name=model.Text.Trim();if(configsBusy)return;
-        if(provider.SelectedIndex!=0 || !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/-]{1,180}$")){if(name.Length==0 && byHandPart!=null)byHandPart.IsExpanded=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L(provider.SelectedIndex==0?"configs.no_model":"configs.local_only"),15,InkSoft));return;}
+        string name=configsShown.Length>0?configsShown:model.Text.Trim();if(configsBusy)return;
+        if(provider.SelectedIndex!=0 && configsShown.Length==0 || !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[A-Za-z0-9_.:/-]{1,180}$")){if(name.Length==0 && byHandPart!=null)byHandPart.IsExpanded=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L(provider.SelectedIndex==0?"configs.no_model":"configs.local_only"),15,InkSoft));return;}
         configsBusy=true;configsBody.Children.Clear();configsBody.Children.Add(Words(L("task.wait"),15,InkSoft));
         try{ShowConfigs(await ModelTool("--tries \""+name+"\"","tries"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Clear();configsBody.Children.Add(Words(L("configs.unread"),15,Red));}
         finally{configsBusy=false;}
@@ -476,19 +474,31 @@ sealed partial class Yak {
         Func<Dictionary<string,object>,string,double> number=(r,k)=>{object v;return r.TryGetValue(k,out v) && v!=null?Convert.ToDouble(v,System.Globalization.CultureInfo.InvariantCulture):0;};
         Func<Dictionary<string,object>,string,bool> yes=(r,k)=>{object v;return r.TryGetValue(k,out v) && Object.Equals(v,true);};
         var cards=many(found["cards"]).ToDictionary(c=>Convert.ToString(c["id"]),c=>Configs.Card(Convert.ToString(c["name"])));var rows=many(found["rows"]).Where(r=>yes(r,"ok")).ToList();
-        configsFor=name;configsFilling=true;configsBody.Children.Clear();configsPick.Items.Clear();configsBody.Children.Add(Words(String.Format(L("page.configs"),name),17,InkMain,true));
-        if(rows.Count==0)configsBody.Children.Add(Words(L("configs.none"),15,InkSoft));
-        else {
-            bool starred=rows.Any(r=>yes(r,"star"));if(!starred)configsPick.Items.Add(new ComboBoxItem {Content=String.Format(L("configs.starred_line"),L("configs.usual")),IsSelected=true,IsEnabled=false});
-            foreach(var r in rows){
-                var layout=(Dictionary<string,object>)r["layout"];
-                var about=String.Join(" · ",new[]{Configs.Place(L,layout,r,c=>cards.ContainsKey(c)?cards[c]:c),Configs.Extras(L,layout,c=>cards.ContainsKey(c)?cards[c]:c),Configs.Motor(L,layout)}.Where(x=>x.Length>0));
-                string line=String.Format(L("configs.line"),number(r,"step").ToString("0.0"),number(r,"reading").ToString("#,0"),number(r,"writing").ToString("#,0"),about);if(yes(r,"star"))line=String.Format(L("configs.starred_line"),line);
-                configsPick.Items.Add(new ComboBoxItem {Content=line,Tag=r["id"],IsSelected=yes(r,"star"),ToolTip=line});
-            }
-            configsPick.Margin=new Thickness(0,10,0,8);System.Windows.Automation.AutomationProperties.SetName(configsPick,L("configs.title"));configsBody.Children.Add(configsPick);
+        object known;if(found.TryGetValue("models",out known) && known is System.Collections.IEnumerable)configsTried=((System.Collections.IEnumerable)known).Cast<object>().Select(Convert.ToString).ToList();
+        configsFor=name;configsFilling=true;configsBody.Children.Clear();configsModel.Items.Clear();configsBody.Children.Add(Words(L("configs.title"),17,InkMain,true));
+        foreach(var m in configsTried.Contains(name)?configsTried:new List<string>{name}.Concat(configsTried).ToList())configsModel.Items.Add(new ComboBoxItem {Content=m,Tag=m,IsSelected=m==name});
+        configsBody.Children.Add(Words(L("configs.which"),14,InkSoft));configsModel.Margin=new Thickness(0,4,0,10);System.Windows.Automation.AutomationProperties.SetName(configsModel,L("configs.which"));configsBody.Children.Add(configsModel);configsFilling=false;
+        if(rows.Count==0){configsBody.Children.Add(Words(L("configs.none"),15,InkSoft));return;}
+        configsBody.Children.Add(Words(L("configs.pick_help"),14,InkSoft));int place=0;
+        foreach(var r in rows){
+            bool now=yes(r,"star"),own=yes(r,"own");place++;if(!configsAll && place>5 && !now)continue;
+            var layout=(Dictionary<string,object>)r["layout"];string id=Convert.ToString(r["id"]);Func<string,string> card=c=>cards.ContainsKey(c)?cards[c]:c;object deep;
+            string right=r.TryGetValue("quality",out deep) && deep!=null?String.Format(L("configs.right_ten"),deep):String.Format(L("configs.right"),number(r,"right"));
+            string head=String.Format(L("configs.row"),place,number(r,"step").ToString("0.0"),right),motor=String.Format(L("configs.motor"),Configs.Motor(L,layout));
+            var words=new StackPanel();words.Children.Add(Words(head,16,InkMain,true));words.Children.Add(Words(motor,15,InkMain,true));
+            string tag=own?L("configs.own"):now?L("configs.in_use"):"";if(place==1)tag=tag.Length==0?L("configs.best"):L("configs.best")+" · "+tag;if(tag.Length>0)words.Children.Add(Words(tag,14,Teal,true));
+            words.Children.Add(Words(String.Format(L("configs.speeds"),number(r,"reading").ToString("#,0"),number(r,"writing").ToString("#,0")),14,InkSoft));
+            words.Children.Add(Words(String.Join(" · ",new[]{Configs.Place(L,layout,r,card),Configs.Extras(L,layout,card)}.Where(x=>x.Length>0)),13,InkSoft));
+            var line=new DockPanel();
+            if(!own){var side=new WrapPanel {VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(side,Dock.Right);var take=Press(side,"configs.take",Role.Second,delegate {ChooseConfig(name,id);});take.Margin=new Thickness(10,0,0,0);System.Windows.Automation.AutomationProperties.SetName(take,L("configs.take")+": "+head+", "+motor);line.Children.Add(side);}
+            line.Children.Add(words);configsBody.Children.Add(new Border {Child=line,Background=Ink("Page"),BorderBrush=Ink(now?"Accent":"Line"),BorderThickness=new Thickness(now?2:1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,8,0,0)});
         }
-        var help=Words(L("configs.pick_help"),14,InkSoft);configsBody.Children.Add(help);configsFilling=false;
+        if(!configsAll && rows.Count>5){var more=new WrapPanel {Margin=new Thickness(0,8,0,0)};var all=Press(more,"configs.all",Role.Second,delegate {configsAll=true;ShowConfigs(found,name);});var word=all.Content as TextBlock;string count=String.Format(L("configs.all"),rows.Count);if(word!=null)word.Text=count;else all.Content=count;System.Windows.Automation.AutomationProperties.SetName(all,count);configsBody.Children.Add(more);}
+    }
+    async void ChooseConfig(string name,string id){
+        if(configsBusy)return;configsBusy=true;configsBody.IsEnabled=false;
+        try{ShowConfigs(await ModelTool("--star \""+name+"\" --name "+id,"star"),name);}catch(Exception ex){HostLog(ex.GetType().Name);configsBody.Children.Add(Words(L("configs.not_starred"),15,Red));}
+        finally{configsBusy=false;configsBody.IsEnabled=true;}
     }
 
     // ---- the settings: one line for each thing, its words left and its control right ----

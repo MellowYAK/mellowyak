@@ -437,7 +437,7 @@ def remember(model,layout,result,setting="",source=""):
         kept.append(dict(new,layout={k:v for k,v in layout.items() if k!="plain"},setting=setting or (old or {}).get("setting",""),source=source,runs=1,cards=cards,time=time.strftime("%Y-%m-%d %H:%M")))
     write(TRIES,rows)
 def tries(model):
-    """Every configuration that was measured with the cards of now, the quickest first. The one with the star is loaded together with the model."""
+    """Every configuration that was measured with the cards of now. First those that answer rightly, and among them the quickest. The one with the star is loaded together with the model."""
     same={};fits=lambda cards:same.setdefault(cards,same_cards(cards));out={}
     for r in read(TRIES).get(model,[]):
         if fits(r.get("cards")):out[mark(r["layout"])]=dict(r)
@@ -446,10 +446,16 @@ def tries(model):
         r=p.get("result") or {}
         if fits(p.get("cards")) and r.get("step"):out.setdefault(mark(p["layout"]),dict({k:r[k] for k in SHOWN if k in r},layout={k:v for k,v in p["layout"].items() if k!="plain"},setting="",source="",runs=1,time=p.get("time","")))
     one=chosen(model);star=mark(one["layout"]) if one else "";rows=list(out.values());usual=[r for r in rows if r["layout"].get("engine")=="ollama" and r.get("ok")]
-    for r in rows:r.update(id=short(r["layout"]),star=bool(star) and mark(r["layout"])==star)
+    for r in rows:r.update(id=short(r["layout"]),star=bool(star) and mark(r["layout"])==star);r["own"]=r["star"] and bool(kept.get("held") or (one.get("result") or {}).get("picked"))
     if not one and usual:
         batch=ollama_batch(model);(next((r for r in usual if r["layout"].get("batch")==batch),None) or usual[0])["star"]=True
-    return sorted(rows,key=lambda r:(not r.get("ok"),r.get("step") or 9999))
+    def grade(r):
+        part=r["quality"]/10 if r.get("quality") is not None else (r.get("right") or 0)/2
+        return 0 if part>=.9 else 1 if part>=.7 else 2
+    return sorted(rows,key=lambda r:(not r.get("ok"),grade(r),r.get("step") or 9999))
+def tried():
+    """The models on which something was measured with the cards of now."""
+    return [m for m in read(TRIES) if any(r.get("ok") for r in tries(m))]
 def ollama_batch(model):
     """How much Ollama was told to read at once for this model."""
     import sqlite3

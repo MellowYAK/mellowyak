@@ -3626,6 +3626,24 @@ def page_reached(req,observations):
     except Exception as exc:
         rt.diagnostic("page_look_failed",type=type(exc).__name__);return None
 
+def message_closed(req,observations,failed):
+    """The person only wanted a message to go away. The button in it was pressed, and Windows says that the message is gone: that is the whole proof, and no model is asked again."""
+    pressed=req.pop("_pressed_in_message",None);last=req.get("_desktop_last_action")
+    if not pressed or failed or not last or not rt.only_closes_message(req.get("goal")):return None
+    label,message,binding=pressed
+    act=next((o for o in observations if str(o["id"])==str(last)),None)
+    if not act or act["tool"]!="yak.control_action" or act["failed"]:return None
+    try:
+        from pywinauto.uia_defines import IUIA
+        check_identity(binding);gone=rt.message_gone(message);automation=IUIA().iuia
+        request=automation.CreateCacheRequest();request.AddProperty(30000)
+        # A second message in its place, such as further settings, means that something is left to do.
+        left=page_dialogs(automation.ElementFromHandle(binding[0]),automation,request,False) if gone else []
+    except InterruptedError:raise
+    except Exception as exc:rt.check_cancellation();rt.diagnostic("message_closed",type=type(exc).__name__);return None
+    rt.diagnostic("message_closed",confirmed=gone and not left)
+    return rt.tr("message.closed",label) if gone and not left else None
+
 def finished_ahead(req,observations,goal,failed,closure_checks):
     """The model gave the final sentence together with its last action. An independent look decides whether it is true. If it is not, the task simply goes on."""
     words=(req.get("_ahead") or {}).pop("words",None);last=req.get("_desktop_last_action");clicked=req.pop("_click_answer",None)
@@ -6999,6 +7017,10 @@ def run_tools(req,choice):
             contracts=tool_contracts(req["_discovered_tools"])
         checked=click_check(req,goal) or press_check(req,goal)
         if not batch_queue:
+            closed=message_closed(req,observations,failed)
+            if closed:
+                req["_reported_status"]="complete";rt.execution_state(req,"agent","completed",remaining=False,definitions=True)
+                emit("answer",closed,reason="completed");return
             done=finished_ahead(req,observations,goal,failed,closure_checks)
             if done:
                 if batch_group is not None:req.setdefault("_native_tool_history",[]).append(batch_group);batch_group=batch_current=None

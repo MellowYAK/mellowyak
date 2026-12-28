@@ -843,7 +843,7 @@ def main():
     if a.hub_get:return hub_get(a.hub_get,a.folder)
     if a.folder:models_folder("" if a.folder=="?" else a.folder);return
     if a.star:return star(a.star,a.name)
-    if a.tries:return say(event="tries",model=a.tries,rows=engine.tries(a.tries),cards=(engine.program() or (0,0,[]))[2])
+    if a.tries:return say(event="tries",model=a.tries,models=engine.tried(),rows=engine.tries(a.tries),cards=(engine.program() or (0,0,[]))[2])
     if a.use_cloud:old=studio.switch(a.use_cloud,"3")[11];studio.reopen();return say(event="used",model=a.use_cloud,before=old)
     if a.engine_offer or a.engine_get:
         name=a.engine_offer or a.engine_get

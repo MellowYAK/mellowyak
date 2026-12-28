@@ -4106,3 +4106,14 @@ Date: 2026-12-28. Source before: alpha.566 (1a6387e). Files: runtime_yak.py, wor
 - The Stop button beside Yak follows the language of the request.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.568 Done at once, and a list that can be read
+
+Date: 2026-12-28. Source before: alpha.567 (cc19483). Files: runtime_yak.py, worker.py, engine.py, models.py, Look.cs, languages.txt, words.json.
+
+- A request that only asks to close, refuse or accept a message ends as soon as its button was pressed and Windows says that the message is gone. Before, the model was asked again for 25 seconds, and when the person closed the window meanwhile, Yak said that it could not confirm.
+- Settings, Model: the tested configurations are shown for one chosen model, each as a card of its own with its place, time, right answers and engine, instead of one long line in a drop-down.
+- The best is at the top: right answers first, then the shortest time. Yak Studio uses the same order.
+- The star in that list marks only the person's own choice; what is loaded without such a choice is called "In use now".
+
+STATUS: built. The result in the real Yak follows.
