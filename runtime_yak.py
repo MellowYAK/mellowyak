@@ -8813,7 +8813,7 @@ def page_steps_ask(req,asked,page):
             import win32gui
             from PIL import ImageDraw,ImageFont
             hwnd=page_in_front(req)[0];rect=win32gui.GetWindowRect(hwnd)
-            labels=(Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"seen-in-shots.flag").exists() and not (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"show-seen-off.flag").exists()
+            labels=not req.get("_page_area") and (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"seen-in-shots.flag").exists() and not (Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"show-seen-off.flag").exists()
             if labels:
                 # Yak's labels are on the screen over the page: the expert sees the page as the person sees it, with the label of every element, and quotes those labels.
                 from PIL import ImageGrab

@@ -6368,3 +6368,11 @@ Date: 2026-12-28. Source before: alpha.696 (066ca0d). Files: runtime_yak.py
 - alpha.697: a hidden tick box or choice takes the place of its visible text beside it in the map and the picture; pressing it ticks the box itself by its name.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.698 Clean picture while a list is open
+
+Date: 2026-12-28. Source before: alpha.697 (4fa0204). Files: runtime_yak.py
+
+- Owner (photos): with an open list, Yak's own labels mix with the entries and nothing is clear; the same list without them is clear. alpha.698: while an area is open the expert gets the clean picture of the window, the area framed and the rest darkened, numbers only inside it.
+
+STATUS: built. The result in the real Yak follows.
