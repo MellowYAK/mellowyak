@@ -6347,6 +6347,9 @@ def local_chat_response(port,route,body,format_key,timeout):
     except HTTPError as exc:
         trace("error",{"where":"local_model_http","status":exc.code,"route":route})
         if exc.code not in (400,422) or format_key not in body:
+            # The engine says why it refused. Whoever handles the error reads the same words again.
+            if exc.code in (400,422):
+                told=exc.read(8192);exc.read=lambda *_:told;trace("error",{"where":"local_model_refused","status":exc.code,"body":told.decode("utf-8",errors="replace")[:600]})
             raise
         detail=exc.read(8192).decode("utf-8",errors="replace")
         trace("error",{"where":"local_model_format","status":exc.code,"body":detail})
@@ -6948,9 +6951,11 @@ def expert_folder():return Path(os.environ["LOCALAPPDATA"])/"HeyYak"/("expert-br
 def expert_beaten():
     quit=getattr(_beside,"quit",None);return quit is not None and quit.is_set()
 
-def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8):
+def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8,want=None):
     """The first expert is asked at once. When it has nothing after a few seconds, or ends without an answer, the next one is asked beside it. The first good answer counts."""
     quit=_threads.Event();out={};threads=[]
+    # An answer that lacks what the question was for is kept, but the next expert is asked as well.
+    whole=lambda o:bool(o) and (want is None or any(o.get(k) for k in want));part=lambda:next(((w,out[w]) for w in order if out.get(w)),("",{}))
     def work(who,slot):
         import pythoncom
         pythoncom.CoInitialize();_beside.slot=slot;_beside.quit=quit
@@ -6962,12 +6967,12 @@ def expert_race(req,role,order,question,form,seconds,emit=None,patience=2.8):
             if emit:emit("toolStep",tr(who+".asking"))
             t=_threads.Thread(target=work,args=(who,"-"+str(i) if i else ""),daemon=True);t.start();threads.append(t);began=time.monotonic()
             while any(x.is_alive() for x in threads):
-                check_cancellation();time.sleep(.03);won=next((w for w in out if out[w]),"")
+                check_cancellation();time.sleep(.03);won=next((w for w in out if whole(out[w])),"")
                 if won:diagnostic("expert_race",won=won,asked=len(threads));return won,out[won]
                 if i+1<len(order) and (time.monotonic()-began>patience or not t.is_alive()):break
-            won=next((w for w in out if out[w]),"")
+            won=next((w for w in out if whole(out[w])),"")
             if won:return won,out[won]
-        return "",{}
+        return part()
     finally:quit.set()
 
 def expert_left_over():
@@ -7363,11 +7368,11 @@ def expert_row(req,emit,read):
     req["_expert_said"]=dict(req["_expert_said"],fields=dict(fields,do=do));req["_expert_row_done"]=True;expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
     emit("answer",tr("expert.done"," → ".join(s.get("open") or s["press"] for s in do)));return True
 
-def google_assist(req,query,emit,form=None):
+def google_assist(req,query,emit,form=None,want=None):
     """What the expert for this work says about one general question, as data in fixed fields. It never decides anything: the model or a check in this program does."""
     question=query.rstrip(" .?!")+"? "+(form or GOOGLE_FORM);found={};role="planner" if form else "researcher";order=expert_for(req,role)
     if not order:diagnostic("expert_none",role=role);return {}
-    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit);who=who or order[0]
+    who,found=expert_race(req,role,order,question,"plan",dict(google=14,chatgpt=20),emit,want=want or ("do","plan","need","address","value","code") if form else want);who=who or order[0]
     # A page that wants to know whether a person is there is left alone.
     if not found and google_rests():emit("toolStep",tr("google.check"))
     if not found:emit("toolStep",tr("google.none" if len(order)>1 or who=="google" else "chatgpt.none"));return {}
@@ -7460,10 +7465,34 @@ def while_opening(req,emit,read,goal,ask):
     if "failed" in out:raise out["failed"]
     return out.get("found")
 
+def window_words(goal):
+    """A request that only says which program goes to which place, as a plan. Every word must be known: anything else in the sentence means more than that, and then None."""
+    import re
+    if len(goal)>200 or not re.search(spoken("asks_for_action"),goal,re.I):return None
+    names=sorted({" ".join(re.findall(r"\w+",n.casefold())):n for n,_ in apps_folder()}.items(),key=lambda x:-len(x[0]));steps=[];places=spoken("window_places")
+    for part in re.split(spoken("window_and"),goal.strip(" .!"),flags=re.I):
+        words=" "+" ".join(re.findall(r"\w+",part.casefold()))+" ";shown=next((n for k,n in names if len(k)>3 and " "+k+" " in words),"")
+        if not shown:return None
+        rest=words.replace(" "+" ".join(re.findall(r"\w+",shown.casefold()))+" "," ",1);place=""
+        for to,pattern in places.items():
+            less=re.sub(" (?:"+pattern+")(?= )","",rest)
+            if less!=rest:
+                if place:return None
+                place,rest=to,less
+        if not place or re.sub(" (?:"+spoken("window_fillers")+")(?= )","",rest).strip():return None
+        if place!="minimize":steps.append(dict(do="open",name=shown))
+        steps.append(dict(do="window",name=shown,place=place))
+    return steps[:12] or None
+
 def google_first(req,emit,read):
     """The mode in which Google plans: its steps for the request are shown at once, and the model on this computer carries them out and checks them on the screen. Only the words of the request and the name of the program in front are sent."""
     import re,psutil
     goal=" ".join(str(req.get("goal") or "").split())
+    if req.get("mode")=="chat" and req.get("readOnly") is not True and not req.get("photo") and not req.get("document") and (own:=window_words(goal)):
+        diagnostic("window_words",steps=len(own));req["_expert_said"]=dict(source="Yak",own=True,fields=dict(name=own[0]["name"],plan=dict(v=1,plan=own)))
+        if expert_row(req,emit,read):return True
+        if req.get("_steps_done"):return
+        req.pop("_expert_said",None)
     if not experts_plan(req) and not experts_only(req) or req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or req.get("_web_evidence"):return
     known=expert_known(req)
     for known in (known,None if known else lesson_known(req)):
@@ -7481,14 +7510,19 @@ def google_first(req,emit,read):
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())
     asked=goal.rstrip(" .!")+place+". Windows 11: "+google_words("how")
+    # The program is open already: what can be pressed there goes with the question, so that the expert need not ask for it.
+    name=named_program(goal);there=next((r["handle"] for r in everything_open(req) if not r.get("minimized") and same_program(name,re.split(r" [-\u2013\u2014] ",str(r.get("title") or ""))[-1])),0) if name else 0
+    if there and (names:=press_names(there)):
+        shown=" In its window now: "+", ".join(names[:45])
+        if not private_text(shown):asked+=shown;diagnostic("expert_told",names=min(45,len(names)))
     found=while_opening(req,emit,read,goal,lambda:google_assist(req,asked,emit,google_do_form(goal)))
     # The expert may need to know something about this computer. Yak looks it up himself instead of asking the person.
-    for _ in range(2):
+    for _ in range(1):
         fields=(found or {}).get("fields") or {};need=fields.get("need")
         if not need or fields.get("do") or fields.get("plan"):break
         facts=expert_facts(req,need,emit)
         if not facts:break
-        found=google_assist(req,asked+" "+facts,emit,google_do_form(goal)) or found
+        found=google_assist(req,asked+" "+facts+" This is all that can be told: need stays empty now, and do is filled",emit,google_do_form(goal)) or found
     if not found:return
     found=expert_same_intent(req,found)
     req["_expert_said"]=req["_web_evidence"]=found;req["_web_used"]=True;steps=found["fields"].get("steps") or []
@@ -7524,7 +7558,7 @@ def google_go(req,emit,read):
     asked=not address
     if asked:
         req.setdefault("_advisor_queries",[]).append(said.casefold())
-        found=google_assist(req,said+": "+google_words("which"),emit)
+        found=google_assist(req,said+": "+google_words("which"),emit,want=("address",))
         address=(found.get("fields") or {}).get("address","")
         if found:req["_web_evidence"]=found
         if not address:return False

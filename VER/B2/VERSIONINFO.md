@@ -4505,3 +4505,14 @@ Date: 2026-12-28. Source before: alpha.608 (a869724). Files: runtime_yak.py.
 - The teacher keeps its prepared actions under a name of their own, apart from every older note in the memory.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.610 Windows without asking anybody
+
+Date: 2026-12-28. Source before: alpha.609 (194fc59). Files: runtime_yak.py, expert_plan.py, words.json, languages.txt.
+
+- Places for windows (left, right, centre, maximize, minimize), also several in one sentence and in three languages, are understood by Yak alone: no expert and no model is asked.
+- When the program is open already, the names of its buttons go with the first question to the expert, and an expert may ask back only once.
+- Files are always planned with Yak's own file steps, and the expert takes the usual choice instead of asking the person.
+- An answer of an expert that lacks what was asked for, such as a website without its address, no longer ends the question: the next expert is asked as well.
+
+STATUS: built. The result in the real Yak follows.

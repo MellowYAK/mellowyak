@@ -3438,6 +3438,8 @@ he.expert.on_it|הבנתי, מתחיל.|הבנתי, מתחיל.
 he.expert.on_it_opening|הבנתי, פותח את {0}.|הבנתי, פותח את {0}.
 he.expert.asks_brain|המומחה שאל משהו על המחשב, אני בודק.|המומחה שאל משהו על המחשב, אני בודק.
 he.expert.press|ללחוץ על {0}|ללחוץ על {0}
+expert.did_all|Done: {0}.|Готово: {0}.
+he.expert.did_all|בוצע: {0}.|בוצע: {0}.
 expert.done|Done, on the advice of the expert: {0}. Did it work?|Сделано по совету эксперта: {0}. Получилось?
 he.expert.done|בוצע לפי עצת המומחה: {0}. זה הצליח?|בוצע לפי עצת המומחה: {0}. זה הצליח?
 expert.window_left|Put {0} on the left half|Поставить {0} слева

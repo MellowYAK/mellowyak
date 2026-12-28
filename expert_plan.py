@@ -174,7 +174,7 @@ def from_fields(found):
 # Only added when the words of the request can need it: every word of the form costs time.
 FORM=(' do also takes these entries, only when needed: {"do":"window","name":"","place":"left|right|top|bottom|center|maximize|minimize|restore"}; {"do":"close","name":""}; {"do":"close","others":true,"keep":[""]}; {"do":"choose","entry":""}; '
     '{"do":"fill","field":"","text":""}; {"do":"keys","keys":"ctrl+f"}; {"do":"scroll","direction":"down","amount":5}; {"do":"wait","for":""}; {"do":"if","see":"","then":[],"else":[]}; {"do":"read","folder":"Downloads","pattern":"*.pdf","save_as":"a"}; '
-    '{"do":"repeat","over":"a","plan":[{"do":"file","op":"copy|move|new_folder","from":"{item}","to":"Documents/{year}-{month}"}]}. Make a new folder first, with to only. Also give "expect":{"name":"exact label of the last switch, empty for windows and files","state":"|on|off|gone"} and "ask": one question, only when the request cannot be understood.')
+    '{"do":"repeat","over":"a","plan":[{"do":"file","op":"copy|move|new_folder","from":"{item}","to":"Documents/{year}-{month}"}]}. Files are always handled with read, repeat and file, never with File Explorer, presses or keys. Make a new folder first, with to only. Only these entries exist. Also give "expect":{"name":"exact label of the last switch, empty for windows and files","state":"|on|off|gone"} and "ask": one question, only when the request cannot be understood at all; where there is a usual choice, take it, such as files by the date of their last change, and tell it in say.')
 
 def form(goal):
     return FORM if re.search(rt.spoken("expert_plan_wanted"),str(goal or ""),re.I) else ""
@@ -562,7 +562,10 @@ def run(req,emit,read):
     req["_expert_plan_result"]=dict(done=done,stopped=stop.stage if stop else "",at=len(done) if stop else None,sent=bool(stop and stop.sent),skipped=len(runner.skipped))
     end(stop.stage if stop else "complete",steps=len(steps),done=len(done),skipped=len(runner.skipped))
     if not stop:
-        req["_expert_row_done"]=True;rt.expert_keep(req);rt.plan_show(True);emit("answer",rt.tr("expert.done"," → ".join(labels))+skipped);return True
+        req["_expert_row_done"]=True
+        if said.get("own"):req.pop("_expert_said",None)
+        else:rt.expert_keep(req)
+        rt.plan_show(True);emit("answer",rt.tr("expert.did_all" if said.get("own") else "expert.done"," → ".join(labels))+skipped);return True
     drop()
     if stop.tell:
         emit("answer"," ".join([stop.tell,*([runner.files+"."] if runner.files and steps[len(done)]["do"]=="repeat" else []),*([rt.tr("expert.did"," → ".join(labels[i] for i in done))] if done else []),*([rt.tr("expert.not_done"," → ".join(left[1:]))] if left[1:] else [])])+skipped);return True
