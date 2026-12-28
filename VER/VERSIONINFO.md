@@ -5956,3 +5956,13 @@ Date: 2026-12-28. Source before: alpha.653 (b5d5cff). Files: runtime_yak.py, wor
 - Host log check while the owner was away (19:23-19:40): 0 `wake_heard`, 2 unsure sounds dropped; the 649 wake fix holds.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.655 Search lists the whole page, no duplicate tabs
+
+Date: 2026-12-28. Source before: alpha.654 (965a5dc). Files: runtime_yak.py.
+
+- 654 physical test (79 s, 22 model calls, blocked): the model reused an already filtered page, opened 2 of 23 results and one of them twice, then found no more result links. Cause: control_list with a query stopped at the visible part of a page as soon as anything there matched, so results further down were never listed.
+- control_list with a query now also lists the matches further down the page when fewer than the page limit are visible, for every program and website. Yak's own exact-name lookups inside a chain of presses (`then`) are not slowed by this.
+- open_in_tabs keeps a ledger per request: a link that was opened in a tab earlier in the same request is never opened again; the result says which were open already and how many this request has opened.
+
+STATUS: built. The result in the real Yak follows.

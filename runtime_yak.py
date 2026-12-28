@@ -13426,6 +13426,7 @@ def press_path(a,req):
                 if win32gui.IsWindowEnabled(hwnd):found.insert(0,bind_observation_window(host.window_identity(hwnd),req))
             except Exception:check_cancellation()
         return found
+    req["_named_lookup"]=True # Each name is looked up exactly; the rest of a long page is not read again for it.
     for position,name in enumerate(names):
         until=time.monotonic()+3;match=None;scrolled=0;lister=None
         while match is None and reason is None:
@@ -13476,7 +13477,7 @@ def press_path(a,req):
         done.append(name)
         try:near=req["_uia_control_refs"][step["ref"]][3].get("bounds_screen") or near
         except Exception:pass
-    diagnostic("press_path",count=len(done)-1,asked=len(names))
+    req.pop("_named_lookup",None);diagnostic("press_path",count=len(done)-1,asked=len(names))
     result=dict(result if isinstance(result,dict) else {},dispatched=True,requires_inspection=True,pressed_in_order=done)
     if setting:
         result.update(set=fields,fields_verified=True)
@@ -17461,6 +17462,11 @@ def open_in_tabs(req,binding,refs):
         url=link_address(record[0])
         if not url:raise NativeActionRejected("operation_unavailable")
         if url not in [u for u,_ in plan]:plan.append((url,str(record[3]["label"])[:140]))
+    # What this request opened already stays open. A second tab of the same link is never made.
+    ledger=req.setdefault("_opened_links",{});again=[label for url,label in plan if url in ledger];plan=[(u,l) for u,l in plan if u not in ledger]
+    if again:diagnostic("links_open_already",count=len(again))
+    if not plan:return dict(dispatched=False,verified=True,already=True,opened_in_tabs=[],already_open=again,opened_before_in_this_request=list(ledger.values())[:30],hwnd=binding[0],
+        note="Every one of these links was opened in a tab earlier in this request. Nothing was sent. Do not open them again: open only other matching results, or report.")
     window=Desktop(backend="uia").window(handle=binding[0]).wrapper_object()
     # Tabs inside a page belong to another row than the one that is in use.
     def tabs():
@@ -17474,12 +17480,13 @@ def open_in_tabs(req,binding,refs):
         until=time.monotonic()+6
         while time.monotonic()<until and len(tabs())<=count+len(opened):check_cancellation();time.sleep(.1)
         if len(tabs())<=count+len(opened):break # It went to another window or did not open. No further one is sent.
-        opened.append(label)
+        opened.append(label);ledger[url]=label
     if here is not None:
         try:here.iface_selection_item.Select()
         except Exception:check_cancellation()
     missing=[label for _,label in plan[len(opened):]];diagnostic("links_in_tabs",count=len(opened),missing=len(missing))
     return dict(dispatched=True,verified=not missing,requires_inspection=bool(missing),opened_in_tabs=opened,not_opened=missing,hwnd=binding[0],
+        **(dict(already_open=again) if again else {}),opened_in_this_request=len(ledger),
         note="The tab count increased for the links in opened_in_tabs. Do not open them again. If these cover the requested matches, report them now without further mouse movement or scrolling. Missing links are listed in not_opened.")
 
 def close_tabs(req,binding,refs,others=False):
@@ -17776,10 +17783,10 @@ def ui_action(key,a,req):
                 except Exception as exc:check_cancellation();diagnostic("usable_by_name_failed",type=type(exc).__name__)
             if direct:shown+=direct;diagnostic("usable_by_name",count=len(direct))
             missing=[w for w in words if not any(called(row)==w for row in direct) and not any(named(row,w) if not w[-1:].isdigit() else entire(row,w) for row in rows)];further=False
-            if missing and not a.get("scope"):
-                # Not on the visible part. A page often continues further down.
+            if (missing or len(shown)<n and not req.get("_named_lookup")) and not a.get("scope"):
+                # Not on the visible part, or not all of it. A page often continues further down, such as the rest of a list of results.
                 more,below=inspect(further=True);have={row["ref"] for row in shown}
-                below=[row for row in below if row["ref"] not in have and any(named(row,w) for w in missing)]
+                below=[row for row in below if row["ref"] not in have and any(named(row,w) for w in missing or words)]
                 if below:valid={**more,**valid};shown+=below;further=True
             # A long list creates only the rows near its visible part. The list itself can still find a row by its full name.
             asked=[w.strip() for w in a["query"].split("|") if w.strip()]
