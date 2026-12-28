@@ -57,7 +57,7 @@ def installed():
 
 # ---- settings, in the place where Yak reads them ----
 def base():
-    c=sqlite3.connect(HOME/"memory.sqlite3",timeout=10);return c
+    c=sqlite3.connect(HOME/"memory.sqlite3",timeout=10);c.execute("PRAGMA wal_autocheckpoint=0");return c
 def stored(model):
     try:
         c=base()

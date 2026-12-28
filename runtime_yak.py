@@ -3304,15 +3304,73 @@ def method_failed(req):
                 if row[2]:c.execute("UPDATE memory SET status='active' WHERE id=? AND status='deprecated'",(row[2],))
 
 _tables_ready=set() # Files whose tables this process has looked at already. A file put in its place counts as a new one.
-def db():
+_kept_open={} # One idle connection per file. Without it the last one to close would fold the whole log into the file after every small record.
+def keep_open(path,known):
+    """Puts a file of records into the way of writing where a record is one addition to a log: a reader never waits for a writer, and a lasting record waits once for the disk instead of several times."""
+    with _log_lock:
+        old,c=_kept_open.get(path,(None,None))
+        if old==known:return
+        if c is not None:c.close()
+        elif not _kept_open:__import__("atexit").register(let_go)
+        c=sqlite3.connect(path,timeout=2,isolation_level=None,check_same_thread=False)
+        try:
+            c.execute("PRAGMA journal_mode=WAL");c.execute("PRAGMA wal_autocheckpoint=0");c.execute("SELECT COUNT(*) FROM sqlite_master").fetchall()
+        except sqlite3.OperationalError as exc:c.close();_kept_open.pop(path,None);diagnostic("log_mode_unavailable",type=type(exc).__name__);return # Somebody uses the file now. The old way still works, and the next process tries again.
+        _kept_open[path]=(known,c)
+def let_go():
+    with _log_lock:
+        for _,c in _kept_open.values():
+            try:c.close()
+            except sqlite3.Error:pass
+        _kept_open.clear()
+
+def quick_db():
+    """For history and notes that decide nothing: saved at once for every process, but the disk is not waited for. The next lasting record, such as that of an action before it is sent, takes them to the disk with it."""
+    return db("NORMAL")
+
+def fold_log(limit=0):
+    """Brings the log into the file itself, when nobody waits, so that what was deleted is gone from the disk too."""
+    from contextlib import closing
+    path=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"memory.sqlite3";log=path.with_name(path.name+"-wal")
+    try:
+        if not log.is_file() or log.stat().st_size<=limit:return
+        with closing(quick_db()) as c:
+            c.execute("PRAGMA busy_timeout=200");_,size,done=c.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+            if size==done:c.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    except (OSError,sqlite3.Error) as exc:diagnostic("log_fold_failed",type=type(exc).__name__)
+
+class Lent(sqlite3.Connection):
+    """A connection that knows whether a with statement is using it, so that work inside of other work gets one of its own and never ends the other's."""
+    lent=False;asked=()
+    def execute(self,*what):
+        import weakref
+        found=super().execute(*what);self.asked=[a for a in self.asked if a() is not None]+[weakref.ref(found)];return found
+    def free(self):
+        """An answer that somebody still reads would show the next one an older state of the records."""
+        return not self.lent and not self.in_transaction and all(a() is None for a in self.asked)
+    def __enter__(self):self.lent=True;return super().__enter__()
+    def __exit__(self,*problem):
+        try:return super().__exit__(*problem)
+        finally:self.lent=False
+_own=threading.local() # The open connections of each thread. Opening the file and reading its tables took more time than most records.
+def db(wait="FULL"):
     root=Path(os.environ["LOCALAPPDATA"])/"HeyYak"
     if not root.is_absolute() or root.resolve()!=root:
         raise ValueError("AppData")
     root.mkdir(parents=True,exist_ok=True)
     settle_events()
-    c=sqlite3.connect(root/"memory.sqlite3",timeout=20);c.execute("PRAGMA secure_delete=ON")
-    about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns)
+    if not hasattr(_own,"open"):_own.open={}
+    try:about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns)
+    except OSError:known=None
+    was,c=_own.open.get(wait,(None,None))
+    if c is not None and was==known:
+        try:
+            if c.free():c.execute("SELECT 1");return c
+        except sqlite3.Error:pass # It was closed by whoever had it last.
+    c=sqlite3.connect(root/"memory.sqlite3",timeout=20,factory=Lent);c.execute("PRAGMA secure_delete=ON");c.execute("PRAGMA wal_autocheckpoint=0");c.execute("PRAGMA synchronous="+wait)
+    about=(root/"memory.sqlite3").stat();known=(about.st_ino,about.st_ctime_ns);_own.open[wait]=(known,c)
     if known in _tables_ready:return c
+    keep_open(root/"memory.sqlite3",known)
     c.executescript("""
     CREATE TABLE IF NOT EXISTS saved_memories(id INTEGER PRIMARY KEY,origin TEXT UNIQUE,goal TEXT,answer TEXT,stamp REAL);
     CREATE TABLE IF NOT EXISTS launch_profiles(origin TEXT PRIMARY KEY,recipe TEXT);
@@ -3461,6 +3519,7 @@ def keep_usage(root,row,now):
         if not now or not _usage_rows:return
         rows=list(_usage_rows);_usage_rows.clear()
     with closing(sqlite3.connect(root/"usage-metrics.sqlite3",timeout=3)) as metrics,metrics:
+        about=(root/"usage-metrics.sqlite3").stat();keep_open(root/"usage-metrics.sqlite3",(about.st_ino,about.st_ctime_ns));metrics.execute("PRAGMA synchronous=NORMAL")
         metrics.execute("CREATE TABLE IF NOT EXISTS events (stamp REAL, conversation TEXT, turn TEXT, pid INTEGER, span INTEGER, kind TEXT, metadata TEXT)")
         metrics.executemany("INSERT INTO events VALUES (?,?,?,?,?,?,?)",rows)
         metrics.execute("DELETE FROM events WHERE stamp<? AND kind!='usage'",(time.time()-90*86400,))
@@ -3623,16 +3682,24 @@ def step_report(lines):
     """Write one readable file per task beside the private log."""
     import datetime
     folder=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"Logs"/"Private"
-    folder.mkdir(parents=True,exist_ok=True)
-    for old in folder.glob("Task-*.txt"):
-        try:
-            if old.stat().st_mtime<time.time()-14*86400:old.unlink()
-        except OSError:pass
     names={"model_request":"timing.sent","model_response":"timing.decided","tool_call":"timing.did","tool_result":"timing.result","server":"timing.server_title"}
     out=list(lines)+[""]
     for at,kind,text in _steps_story:
         if text:out+=["[%.1f] %s"%(at,tr(names[kind]) if kind in names else tr("timing.stalled")+": "+kind),text,""]
-    (folder/("Task-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")).write_text("\n".join(out),encoding="utf-8-sig")
+    now=datetime.datetime.now();path=folder/("Task-"+now.strftime("%Y%m%d-%H%M%S")+"-"+str(task_id)[:4]+".txt")
+    def write():
+        global _reports_day
+        try:
+            folder.mkdir(parents=True,exist_ok=True);path.write_text("\n".join(out),encoding="utf-8-sig")
+            if _reports_day==now.date():return
+            _reports_day=now.date()
+            for old in folder.glob("Task-*.txt"):
+                try:
+                    if old.stat().st_mtime<time.time()-14*86400:old.unlink()
+                except OSError:pass
+        except OSError as exc:diagnostic("step_report_failed",type=type(exc).__name__)
+    threading.Thread(target=write).start() # The answer does not wait for the file. A process that ends finishes it first.
+_reports_day=None
 
 _steps_story=[]
 last_timing={}
@@ -3716,7 +3783,7 @@ _events=[];_events_turn=threading.Condition();_events_state={"thread":None,"busy
 def tidy_events():
     """Bounds the history by age, number and size. Interruption evidence stays. It takes small portions and gives way as soon as something is to be written."""
     while not _events:
-        with db() as c:
+        with quick_db() as c:
             gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events WHERE stamp<? ORDER BY id LIMIT 60)",(time.time()-30*86400,)).rowcount
             # The person's own requests are few and short. They stay for the whole time, so that a cost can be traced to its request.
             if not gone:gone=c.execute("DELETE FROM agent_events WHERE id IN (SELECT id FROM agent_events WHERE kind!='user' AND id<(SELECT MIN(id) FROM (SELECT id FROM agent_events ORDER BY id DESC LIMIT 12000)) ORDER BY id LIMIT 60)").rowcount
@@ -3735,17 +3802,19 @@ def _save_events():
             quiet=not _events
         if quiet:
             if tidy:
-                try:tidy=not tidy_events()
+                try:
+                    tidy=not tidy_events()
+                    if not tidy:fold_log()
                 except Exception as exc:tidy=False;diagnostic("trace_tidy_failed",type=type(exc).__name__)
             continue
         with _events_turn:
             rows=list(_events);_events.clear();_events_state["busy"]=True
         started=time.monotonic();opened=started
         try:
-            with db() as c:
+            with quick_db() as c:
                 opened=time.monotonic()
                 c.executemany("INSERT INTO agent_events(conversation,turn,stamp,kind,payload) VALUES(?,?,?,?,?)",rows)
-            tidy=tidy or any(r[3]=="terminal" for r in rows)
+            tidy=tidy or any(r[3]=="terminal" for r in rows);fold_log(64*1024*1024)
         except Exception as exc:diagnostic("trace_write_failed",type=type(exc).__name__)
         finally:
             with _events_turn:_events_state["busy"]=False;_events_turn.notify_all()
@@ -6134,7 +6203,7 @@ def operation_authorization_audit(auth_id,effect_id,event,detail):
     payload["auth_id"]=auth_id
     try:scope=json.dumps(payload,ensure_ascii=False,default=str)
     except (TypeError,ValueError):scope="authorization"
-    with db() as c:
+    with quick_db() as c:
         c.execute("INSERT INTO risk_audit(effect_id,event,stamp,operator,scope) VALUES(?,?,?,?,?)",
                   (effect_id or "",event,time.time(),"",scope))
     diagnostic("operation_authorization",auth_event=event,auth_id=auth_id,effect_id=effect_id or "")
@@ -16402,7 +16471,8 @@ def ui_action(key,a,req):
         return dict(window_target=a["target"] if a["target"].startswith("window:") else bind_observation_window(binding,req),state=state_digest(digest),items=items,total=len(items),offset=0,next_offset=None,focused_ref=None,
                     counted=dict(asked=a["query"].strip(),there=found.get("total"),order=found.get("order"),names=found.get("names")),
                     **(dict(place_problem=problem) if problem else {}),**(dict(place_note=" ".join(notes)) if notes else {}))
-    saved=refs.get(a.get("ref")) if key=="control_action" else None
+    # The check before the action proves the same identity as the action itself, so it needs no second reading of the whole window. Only closing a tab looks at the tabs beside it.
+    saved=refs.get(a.get("ref")) if key=="control_action" or key=="control_preview" and a.get("operation") not in ("close","close_others") else None
     valid,rows=None,None
     fast_ref=False
     if saved and saved[2]==binding:
@@ -16933,7 +17003,8 @@ def ui_action(key,a,req):
     read_unavailable_count=empty_read_count=content_mismatch_count=0;looking=time.monotonic()
     for attempt in range(8):
         if attempt>2 and time.monotonic()-looking>3:break
-        time.sleep(.05 if req.get("_brisk") else .15)
+        # A state that the control itself tells is asked for sooner; what a whole window shows needs its moment.
+        time.sleep(.05 if req.get("_brisk") or attempt==0 and (op in ("toggle","select") or op in ("expand","collapse") and role!="MenuItem") else .15)
         if pressed_open and attempt==1 and not quiet_mode(req) and (still:=row.get("bounds_screen")):
             # Some entries open their own menu only while the pointer rests on them. The entry is still there, so no command was carried out.
             try:
@@ -17412,6 +17483,7 @@ def warm_up(last,installed):
         import pythoncom
         pythoncom.CoInitialize()
         try:
+            if not _tables_ready:db().close() # The first request finds its tables looked at already.
             if time.monotonic()-_warm["at"]>600:
                 began=time.monotonic();apps_folder(600)
                 try:installed("yak-warm-up","yak-warm-up",candidates=True)
@@ -19107,6 +19179,7 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 return True
             # The same program behind a shortcut can be open for something else.
             if not a["new_window"] and not a.get("additional_window") and not info.get("shortcut"):win32gui.EnumWindows(open_already,None)
+            stood=bool(existing) and not win32gui.IsIconic(existing[0][0])
             if existing:
                 child_pid=existing[0][1]
                 if win32gui.IsIconic(existing[0][0]):native_invocation("window",win32gui.ShowWindow,existing[0][0],
@@ -19265,7 +19338,8 @@ def native_call(key,a,req,exit_selector=None,exit_authorization=None):
                 except host.DesktopUnavailable:
                     info.update(window_identified=False,identity_status="launched_unverified")
                     return info
-                shown=settled_labels(hwnd)
+                # A window that stood open on the screen all the time is not still being built: one reading of it is enough.
+                shown=(visible_labels(hwnd,900,1) if stood and not created else None) or settled_labels(hwnd)
                 if shown:
                     info["visible_now"]=shown
                     if sum(str(label).startswith("button ") for label in shown)>9:info["buttons_hint"]="The buttons in visible_now can be pressed at once, without another look: one control_action call with operation invoke, the first name in ref and the names of all that follow in refs, in order."
@@ -24191,6 +24265,7 @@ def utility(req,emit,read):
         with extras_db() as c:
             c.execute("DELETE FROM yak_records WHERE bucket LIKE 'anchors:%' OR bucket LIKE 'reviews:%'")
             c.executescript("DELETE FROM saved_memories; DELETE FROM memory; DELETE FROM conversation_index; DELETE FROM people; UPDATE memory_cursor SET last_event=0; DELETE FROM turns; DELETE FROM agent_events; DELETE FROM effects WHERE status!='unknown'; DELETE FROM routines; DELETE FROM patterns; DELETE FROM skill_candidates;")
+        fold_log()
         return tr("history.clear")
     if mode=="tools":
         return mcp(req,"list",{},emit,read)
