@@ -6113,3 +6113,13 @@ Date: 2026-12-28. Source before: alpha.668 (4676c9c). Files: runtime_yak.py, wor
 - Not yet tested in a real run.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.670 Calmer colours, plan pause asks in Developer Mode, earlier choices cleared, entries without dots
+
+Date: 2026-12-28. Source before: alpha.669 (e6124a1). Files: runtime_yak.py, Extras.cs, Companion.cs.
+
+- Owner's 669 run (BMW M3 on Yad2, Peugeot still chosen from before): the expert gave 5 steps; Yak ran step 1 himself, then could not find "ב.מ.וו" because the site writes "ב מ וו", and the model went on alone, adding BMW next to the Peugeot left from before (three makers). The plan pause was approved at once because Developer Mode approves every review.
+- Fixes: list entries and buttons of the expert's steps are also looked for without dots, dashes or quotes; the expert is told to clear earlier choices that were not asked for now (a count on a filter, a chosen entry with an x, a filled field) before setting the new ones; the plan pause is its own event `planPause` that asks even in Developer Mode.
+- Colours (owner: the pink and purple are hard on the eyes; they were not a requirement): How Yak sees uses calm sky blue frames with dark slate labels; the War Room panel is dark slate, its steps soft amber.
+
+STATUS: built. The result in the real Yak follows.

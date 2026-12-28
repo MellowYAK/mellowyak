@@ -103,13 +103,15 @@ sealed partial class Yak {
             seenWindow.Left=SystemParameters.VirtualScreenLeft;seenWindow.Top=SystemParameters.VirtualScreenTop;seenWindow.Width=SystemParameters.VirtualScreenWidth;seenWindow.Height=SystemParameters.VirtualScreenHeight;
             var canvas=live?liveCanvas:seenCanvas;canvas.Visibility=Visibility.Visible;
             canvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
-            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:255),0xFF,0x00,0x80));
-            var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?170:215),0xFF,0x00,0x80));
+            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?150:220),0x4F,0xC3,0xF7)); // Calm sky blue: seen at once, easy on the eyes.
+            var under=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(live?190:220),0x1E,0x2A,0x3A));
             var placed=new List<Rect>();
             foreach(object one in all){
                 var row=one as object[];if(row==null || row.Length<7)continue;
                 var a=units.Transform(new Point(Convert.ToDouble(row[0]),Convert.ToDouble(row[1])));var b=units.Transform(new Point(Convert.ToDouble(row[2]),Convert.ToDouble(row[3])));
-                var box=new System.Windows.Shapes.Rectangle {Width=Math.Max(2,b.X-a.X),Height=Math.Max(2,b.Y-a.Y),Stroke=pink,StrokeThickness=live?1:1.5};
+                int family=KindFamily(Convert.ToString(row[4]));var stroke=KindBrush(family,live?170:230);
+                var box=new System.Windows.Shapes.Rectangle {Width=Math.Max(2,b.X-a.X),Height=Math.Max(2,b.Y-a.Y),Stroke=stroke,StrokeThickness=family==4?1:live?1.2:1.6};
+                if(family==4)box.StrokeDashArray=new System.Windows.Media.DoubleCollection(new double[]{4,3}); // Groups and areas are dashed, so that what lies inside them stands out.
                 System.Windows.Controls.Canvas.SetLeft(box,a.X-ox);System.Windows.Controls.Canvas.SetTop(box,a.Y-oy);canvas.Children.Add(box);
                 string name=Convert.ToString(row[5]),id=Convert.ToString(row[6]);
                 if(live && name.Length==0 && id.Length==0)continue; // A frame alone says enough for a part without name or id.
@@ -120,8 +122,29 @@ sealed partial class Yak {
                     Foreground=System.Windows.Media.Brushes.White,Background=under,Padding=new Thickness(2,0,2,0),MaxWidth=width,TextTrimming=TextTrimming.CharacterEllipsis};
                 System.Windows.Controls.Canvas.SetLeft(tag,spot.X);System.Windows.Controls.Canvas.SetTop(tag,spot.Y);canvas.Children.Add(tag);
             }
+            if(live){
+                // Which colour is which kind of thing.
+                var legend=new StackPanel {Background=under};legend.Children.Add(new System.Windows.Controls.TextBlock {Text=L("seen.legend"),Foreground=System.Windows.Media.Brushes.White,FontSize=11,FontWeight=FontWeights.Bold,Margin=new Thickness(6,4,6,2)});
+                for(int f=0;f<6;f++){var entry=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(6,1,6,f==5?4:0)};entry.Children.Add(new System.Windows.Shapes.Rectangle {Width=14,Height=10,Stroke=KindBrush(f,255),StrokeThickness=2,Margin=new Thickness(0,0,6,0)});entry.Children.Add(new System.Windows.Controls.TextBlock {Text=L("seen.kind"+f),Foreground=KindBrush(f,255),FontSize=11});legend.Children.Add(entry);}
+                System.Windows.Controls.Canvas.SetLeft(legend,seenWindow.Width-200);System.Windows.Controls.Canvas.SetTop(legend,8);canvas.Children.Add(legend);
+            }
             seenWindow.Show();if(!live){seenTimer.Stop();seenTimer.Start();}
         }catch(Exception ex){HostLog(ex.GetType().Name);}
+    }
+    /// <summary>Kinds of things in families that each have their own calm colour: 0 buttons, 1 fields, 2 links, 3 choices, 4 groups and areas, 5 text and the rest.</summary>
+    static int KindFamily(string kind){
+        switch(kind){
+            case "Button":case "SplitButton":case "MenuItem":case "TabItem":return 0;
+            case "Edit":case "ComboBox":case "Spinner":case "Slider":return 1;
+            case "Hyperlink":return 2;
+            case "CheckBox":case "RadioButton":case "ListItem":case "TreeItem":case "DataItem":return 3;
+            case "Group":case "Pane":case "Document":case "Window":case "List":case "Custom":case "ToolBar":case "Menu":case "MenuBar":case "Tab":case "Tree":case "DataGrid":case "Table":case "TitleBar":case "StatusBar":return 4;
+            default:return 5;
+        }
+    }
+    static System.Windows.Media.SolidColorBrush KindBrush(int family,int alpha){
+        byte[][] colours={new byte[]{0x4F,0xC3,0xF7},new byte[]{0x66,0xD9,0xA0},new byte[]{0xB3,0x9D,0xDB},new byte[]{0xFF,0xC1,0x07},new byte[]{0x9E,0xA7,0xB3},new byte[]{0xE0,0xE4,0xE8}};
+        var c=colours[Math.Max(0,Math.Min(5,family))];return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)alpha,c[0],c[1],c[2]));
     }
     /// <summary>The reader of every open window runs while the switch is on, and ends with Yak.</summary>
     void StartSeenWatch(){
@@ -147,9 +170,9 @@ sealed partial class Yak {
             if(seenWindow==null)ShowSeen("[]",false);if(seenWindow==null)return;
             if(planCanvas==null){planCanvas=new System.Windows.Controls.Canvas();((System.Windows.Controls.Grid)seenWindow.Content).Children.Add(planCanvas);}
             planCanvas.Children.Clear();var units=Units();double ox=SystemParameters.VirtualScreenLeft,oy=SystemParameters.VirtualScreenTop;
-            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF,0x00,0x80));var green=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x10,0xA0,0x50));
+            var pink=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF,0xB0,0x40));var green=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x10,0xA0,0x50));
             var red=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE0,0x20,0x20));
-            var list=new StackPanel {Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(235,0x1E,0x10,0x2A)),MaxWidth=460};
+            var list=new StackPanel {Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(230,0x1F,0x26,0x30)),MaxWidth=460};
             Action<string,System.Windows.Media.Brush,bool> line=(words,colour,bold)=>list.Children.Add(new TextBlock {Text=words,Foreground=colour,FontSize=bold?14:12,FontWeight=bold?FontWeights.Bold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(10,bold?8:2,10,2)});
             line(L("war.title"),System.Windows.Media.Brushes.White,true);
             var expert=view.ContainsKey("expert")?view["expert"] as object[]:null;var done=view.ContainsKey("done")?view["done"] as object[]:null;

@@ -8547,7 +8547,8 @@ def expert_beside(req,goal,site,names):
         asked+=('. Answer only with JSON: {"steps":[{"n":0,"do":"","text":""}]}. Every step in order, all of them, so that they can be done one after another without looking: '
             'n is the number on the page; do is press, type or choose; text is what to type, or for choose the exact entry to take in the list that the press before opened, as it is written on the site. '
             'Set only what the person asked: "from 2020" is the from alone, and the to stays as it is; only "between 2010 and 2018" sets both. '
-            'Do not press search or apply between the filters: every filter first, and the button that applies them once at the end. A step for a thing that is not on the map has n 0')
+            'Do not press search or apply between the filters: every filter first, and the button that applies them once at the end. '
+            'The page may still hold choices from before that the person did not ask for now (a filter that shows a count, a chosen entry with an x, a field that is filled): the first steps clear them, so that only what was asked stays. A step for a thing that is not on the map has n 0')
         box=req["_expert_beside"]=dict(map=page)
     else:
         shown=" On the page now: "+", ".join(names[:45])
@@ -8662,12 +8663,16 @@ def page_steps_run(req,emit,read,beside):
     page=page_in_front(req)
     if not steps or not page or req.get("_page_steps_ran"):return False
     req["_page_steps_ran"]=True;plans=[]
+    def named(n):
+        # A site may write an entry with or without dots or dashes; every way of writing it is looked for.
+        ways=[w for w in {re.sub(r"\s+"," ",re.sub(r"[.\-'\u05f3\"]",c,n)).strip() for c in (" ","")} if w and w!=n]
+        return dict(kind="named",name=n,clicked=True,advised=True,also=ways,state=None)
     for s in steps:
-        if s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),dict(kind="named",name=s["name"],clicked=True,advised=True,also=[],state=None)))
+        if s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
         elif s["do"]=="choose" and (s.get("text") or s.get("name")):
-            n=s.get("text") or s["name"];plans.append((tr("expert.press",n),dict(kind="named",name=n,clicked=True,advised=True,also=[],state=None)))
+            n=s.get("text") or s["name"];plans.append((tr("expert.press",n),named(n)))
         elif s["do"]=="type" and s.get("text"):
-            if s.get("name"):plans.append((tr("expert.press",s["name"]),dict(kind="named",name=s["name"],clicked=True,advised=True,also=[],state=None)))
+            if s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
             plans.append((s["text"],dict(kind="type",text=s["text"])))
     if not plans:return False
     said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
@@ -12987,7 +12992,7 @@ def plan_before_acting(req,name,args,emit,read):
     record=(req.get("_uia_control_refs") or {}).get(args.get("ref")) if args.get("ref") else None
     first=" ".join(x for x in (str(args.get("operation") or name.replace("yak.","")),str((record[3] if record else {}).get("label") or args.get("url") or args.get("name") or "")[:60]," ".join(str(t) for t in (args.get("then") or [])[:6]),str(args.get("value") or args.get("text") or "")[:40]) if x)
     lines+=["",tr("war.pause_next",first)]
-    token=uuid.uuid4().hex;emit("commandReview","\n".join(lines),token);waiting=time.monotonic()
+    token=uuid.uuid4().hex;emit("planPause","\n".join(lines),token);waiting=time.monotonic()
     answer=read();diagnostic("plan_pause",approved=answer=={"approve":token},duration_ms=int((time.monotonic()-waiting)*1000))
     if answer!={"approve":token}:raise ValueError("Approval")
     emit("approvalAck","")

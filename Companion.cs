@@ -1180,6 +1180,14 @@ sealed partial class Yak : Window {
                         StepTimeout(110);State(Mood.Work,ev.text);if(mode=="chat")ShowProgress(ev.text,"named");
                         SayStep(ev.text);
                         break;
+                    case "planPause":
+                        // The developer asked to look at every plan before it is carried out, so this asks even in Developer Mode.
+                        if(String.IsNullOrEmpty(ev.token)){Stop();return;}
+                        deadline.Stop();
+                        if(!ReviewCommand(ev.text) || child!=p){if(child==p)CancelPendingCommand();return;}
+                        HostLog("plan_pause_approved");TimeoutAfter(15);State(Mood.Work,L("trace.await"));
+                        await Write(p,new {approve=ev.token});
+                        break;
                     case "commandReview":
                         if(readOnlyMode.IsChecked==true || String.IsNullOrEmpty(ev.token)){Stop();return;}
                         deadline.Stop();
