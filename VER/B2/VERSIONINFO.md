@@ -5277,3 +5277,12 @@ Date: 2026-12-28. Source before: alpha.690 (53a9a91). Files: runtime_yak.py
 - alpha.691: the answer is read only after the echo of the question and before the ready mark; type takes the numbered field after it in the same sentence; check and tick choose; a numbered step is done on exactly that element by its place (toggle, select, invoke, expand), and a field is focused and typed into; the log keeps which steps were read.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.692 Ask the expert again after typing
+
+Date: 2026-12-28. Source before: alpha.691 (c27b7ea). Files: runtime_yak.py
+
+- Owner on 691: Yak typed Civic, the entry appeared lower in the list, but he never chose it; after typing he should have asked "I typed Civic, what to choose?" and Google would have named the entry. My log: the step pressed by its number was not found at its place (the page had moved since the picture).
+- alpha.692: a round ends right after typing and the expert is asked with the page as it is then ("typed X"); a numbered element not found at its exact place is found by its name nearest to that place.
+
+STATUS: built. The result in the real Yak follows.

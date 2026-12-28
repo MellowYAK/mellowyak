@@ -8913,7 +8913,7 @@ def page_steps_run(req,emit,read,beside):
         except InterruptedError:raise
         except Exception:check_cancellation()
         return False
-    def press_box(box):
+    def press_box(box,name=""):
         # The element of exactly this place, by the way it is used: ticked, chosen, pressed or opened.
         from pywinauto.uia_defines import IUIA
         uia=IUIA().iuia;dll=IUIA().UIA_dll
@@ -8922,8 +8922,13 @@ def page_steps_run(req,emit,read,beside):
             near=[]
             for i in range(min(rows.Length,6000)):
                 e=rows.GetElement(i);r=e.CurrentBoundingRectangle
-                if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:near.append(e)
-            for e in near:
+                if abs(r.left-box[0])<=3 and abs(r.top-box[1])<=3 and abs(r.right-box[2])<=3 and abs(r.bottom-box[3])<=3:near.append((0,e))
+                elif name and " ".join(str(e.CurrentName or "").split())[:60]==name:
+                    # The page moved a little since the picture: the same name nearest to that place.
+                    near.append((abs((r.left+r.right)/2-(box[0]+box[2])/2)+abs((r.top+r.bottom)/2-(box[1]+box[3])/2)+1,e))
+            near.sort(key=lambda x:x[0])
+            for far,e in near:
+                if far>400:break
                 for number,name,act in ((10015,"IUIAutomationTogglePattern","Toggle"),(10010,"IUIAutomationSelectionItemPattern","Select"),(10000,"IUIAutomationInvokePattern","Invoke"),(10005,"IUIAutomationExpandCollapsePattern","Expand"),(10018,"IUIAutomationLegacyIAccessiblePattern","DoDefaultAction")):
                     try:pattern=e.GetCurrentPattern(number).QueryInterface(getattr(dll,name))
                     except Exception:continue
@@ -8934,13 +8939,16 @@ def page_steps_run(req,emit,read,beside):
     for s in steps:
         if s["do"]=="type" and s.get("text") and s.get("kind")=="field" and s.get("box"):
             plans.append((tr("expert.press",s.get("name") or s["text"]),dict(kind="focus_box",box=s["box"])));plans.append((s["text"],dict(kind="type",text=s["text"])))
-        elif s["do"]=="press" and s.get("n") and s.get("box") and s.get("kind")!="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"])))
+        elif s["do"]=="press" and s.get("n") and s.get("box") and s.get("kind")!="field":plans.append((tr("expert.press",s.get("name") or str(s["n"])),dict(kind="press_box",box=s["box"],name=s.get("name") or "")))
         elif s["do"]=="press" and s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
         elif s["do"]=="choose" and (s.get("text") or s.get("name")):
             n=s.get("text") or s["name"];plans.append((tr("expert.press",n),named(n)))
         elif s["do"]=="type" and s.get("text"):
             if s.get("name"):plans.append((tr("expert.press",s["name"]),named(s["name"])))
             plans.append((s["text"],dict(kind="type",text=s["text"])))
+    # What comes after typing is not yet seen: the page answers the typing, a list filters or a suggestion opens. The round ends there, and the expert sees the page with what was typed.
+    cut=next((i for i,p in enumerate(plans) if p[1].get("kind")=="type"),None)
+    if cut is not None and cut+1<len(plans):diagnostic("page_steps_after_typing",dropped=len(plans)-cut-1);plans=plans[:cut+1]
     if not plans and steps:return False
     said=[];source=dict(req,externalWindow=page[0],_steps_done=[]);began=time.monotonic()
     def hold(kind,*values,**details):
@@ -8957,7 +8965,7 @@ def page_steps_run(req,emit,read,beside):
                 part=[]
             if p is None:break
             if p[1]["kind"]=="press_box":
-                if not press_box(p[1]["box"]):diagnostic("page_box_press",found=False);break
+                if not press_box(p[1]["box"],p[1].get("name","")):diagnostic("page_box_press",found=False);break
                 source.setdefault("_steps_done",[]).append(dict(action="press",note="Yak pressed the element the expert named by its number"));continue
             if not focus_field(p[1]["box"]):diagnostic("page_field_focus",found=False);break
             source.setdefault("_steps_done",[]).append(dict(action="focus",note="Yak put the focus into the field the expert named"))
@@ -8977,7 +8985,7 @@ def page_steps_run(req,emit,read,beside):
     if rounds>=15:return whole
     req["_page_steps_rounds"]=rounds+1;time.sleep(.6);page=page_map(req) # A moment for the page to show the result.
     if not page:return whole
-    did="; ".join(p[0] for p in plans[:len(done)]) or "nothing yet"
+    did="; ".join(("typed \""+p[1]["text"]+"\"") if p[1].get("kind")=="type" else p[0] for p in plans[:len(done)]) or "nothing yet"
     head=str(req.get("goal") or "").rstrip(" .!")+" (the website "+site_name(page_in_front(req)[1] if page_in_front(req) else "")+" is open in front). Done already: "+did+". "
     head+=("I did it. What now? Here is the picture of the page now; if it already shows what was asked, tell me it is done" if whole else "This did not work: "+plans[len(done)][0]+". What now? Here is the page as it is now")
     emit("toolStep",tr("war.asking_now" if whole else "war.asking_again"))
