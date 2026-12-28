@@ -4542,3 +4542,13 @@ Date: 2026-12-28. Source before: alpha.514 (1a18ba6). Files: `Ear.cs`, `Micropho
 - Limits: the test recordings were made by a synthetic voice. Recognition of the owner's own voice is not measured yet.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.516 The model and the listening do not get in each other's way
+
+Date: 2026-12-28. Source before: alpha.515 (dea0796). Files: `engine.py`, `speech_runtime.py`.
+
+- A Yak that was closed while its model was loading no longer writes that the model failed. The next Yak believed it and could not answer for a while.
+- The tuning of the listening keeps off the graphics card on which the language model lies, unless no other card is fast enough.
+- Alpha.515 was tuned in Yak itself by its own button: nobody read, so Yak spoke the sentence; 0.6 seconds for 10 seconds of Hebrew speech with every word right, on the smaller graphics card. A person's own voice and the words that appear while they speak are not tested yet.
+
+STATUS: built. The result in the real Yak follows.

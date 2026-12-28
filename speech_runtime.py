@@ -162,20 +162,37 @@ def free_memory():
         return out
     except (OSError,AttributeError):return [0]*count
 
+def language_cards():
+    """Graphics cards that Yak keeps for the language model that it used last. A model needs nearly all of its card."""
+    import re
+    try:
+        home=Path(os.environ["LOCALAPPDATA"])/"HeyYak";rows=json.loads((home/"engine-profiles.json").read_text(encoding="utf-8"))
+        used=json.loads((home/"engine-proofs.json").read_text(encoding="utf-8"));last=max((m for m in used if m in rows),key=lambda m:used[m].get("time",""))
+    except (OSError,ValueError,KeyError,AttributeError):return set()
+    taken=set()
+    for row in (rows[last],):
+        try:layout=row["profiles"][row["chosen"]]["layout"]
+        except (KeyError,TypeError):continue
+        for name in list(layout.get("cards") or [])+[layout.get("eyes")]:
+            number=re.fullmatch(r"CUDA(\d+)",str(name));taken|={int(number[1])} if number else set()
+    return taken
+
 def tune(ear,request,root,external,say):
     """Measure every way this computer can recognise speech with one recording whose words are known. The fastest among the most accurate wins."""
     from faster_whisper import decode_audio
     import ctranslate2
     language=request["language"];sound=decode_audio(request["audio"]);wanted=request["text"];names=request.get("words","");ear.kept=ear.kept or libraries(root);rows=[]
     ways=[]
-    for index,free in enumerate(free_memory()):
+    kept=language_cards()
+    for index,free in sorted(enumerate(free_memory()),key=lambda c:(c[0] in kept,c[0])):
         if free<2600:say(dict(progress="skipped",device="cuda",index=index,free=free));continue
         able=ctranslate2.get_supported_compute_types("cuda",index)
         ways+=[dict(device="cuda",index=index,compute=c) for c in ("float16","int8_float16","int8_float32","int8") if c in able]
     cores=os.cpu_count() or 4
     ways+=[dict(device="cpu",index=0,compute="int8",threads=n) for n in sorted({max(1,cores//2),max(1,cores-2)})]
     for number,way in enumerate(ways,1):
-        if way["device"]=="cpu" and any(r["seconds"]<1.5 for r in rows):continue # A graphics card already answers faster than any processor.
+        # A free graphics card that answers at once is enough. The card of the language model and the processor are only for a computer without one.
+        if (way["device"]=="cpu" or way["index"] in kept) and any(r["seconds"]<1.5 and r["device"]=="cuda" and r["index"] not in kept for r in rows):continue
         say(dict(progress="testing",number=number,count=len(ways),**way))
         try:
             loaded=ear.load(root,language,external,way);ear.hear(sound,language)

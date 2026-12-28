@@ -511,6 +511,8 @@ def ensure(model,check=lambda:None,limit=240,owner=None,loading=lambda:None,agai
     try:holder.kill()
     except psutil.Error:pass
     # Yak was closed and opened again while the model was still loading: the start that was waited for belonged to the closed one. That says nothing about the model.
+    # The closed Yak itself must not write that the model failed: the next one would believe it.
+    if owner and not lives(owner):return None
     if ended and not again:return ensure(model,check,max(30,until-time.monotonic()),owner,loading,True)
     proofs=read(PROOFS);kind=one["layout"].get("engine","");proofs[model]=dict(profile=profiles(model).get("chosen"),kind=kind,rows=[dict(key="engine",want=kind or "base",seen="ollama",state="no")],time=time.strftime("%Y-%m-%d %H:%M"));write(PROOFS,proofs)
     write(NOW,dict(failed=[model,mark],time=time.time()));return None
