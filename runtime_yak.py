@@ -6601,7 +6601,7 @@ def google_do_form():
     import ctypes,locale
     shown=locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(),"en_US").replace("_","-")
     return ('Answer only with JSON: {"name":"","address":"https://...","steps":[],"value":"","code":"","do":[{"open":"","go":""},{"press":"","also":[],"state":""}]}. name: the program or website. address: for a website the most direct official address of the page where this is done, such as mail.example.com and not example.com. '
-        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+'; state is on or off only for a switch. Leave empty what does not apply.')
+        'steps: short steps in the language of the question. do: the same steps for a machine: open is the name of the program in the Start menu, or for a website instead go is the exact address of the page that this product or service itself has, never only the browser; press is one exact label of a menu, button or list entry as in the '+shown+' version; also: only on a website, the official label of the same thing in these languages: '+", ".join(person_languages())+', never another button. Every press is an entry of its own: first the menu, then the thing in it. state is on or off only for a switch. Leave empty what does not apply.')
 
 def person_languages():
     """The languages of the keyboards of this computer and of the request. A website shows its buttons in one of them."""
@@ -6906,7 +6906,8 @@ def expert_known(req):
     import re
     if not memory_enabled(req):return None
     words=lambda t:sorted(re.findall(r"\w+",str(t).casefold()));said=words(req.get("goal"))
-    with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' ORDER BY updated DESC LIMIT 300").fetchall()
+    # What Yak worked out alone is repeated without thinking only after it worked again or the person said yes.
+    with db() as c:rows=c.execute("SELECT id,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
     for ident,body in rows:
         row=json.loads(body)
         if words(row.get("asked"))==said:
@@ -6928,17 +6929,71 @@ def expert_examples(req):
     diagnostic("expert_examples",count=len(req["_expert_examples"]))
     return req["_expert_examples"]
 
+def expert_alike(req,emit,read,ask):
+    """An action that was done here before, asked in other words or another language. The model on this computer only says which one it is; the steps are the known ones."""
+    if req.get("mode")!="chat" or req.get("readOnly") is True or req.get("photo") or req.get("document") or not near_model(req) or not memory_enabled(req) or expert_known(req):return False
+    goal=" ".join(str(req.get("goal") or "").split());keys=recall_keys(goal);rows=[]
+    if not goal or len(goal)>200 or goal.endswith("?"):return False
+    with db() as c:found=c.execute("SELECT program,body FROM memory WHERE kind='expert' AND status='active' AND ok>fail ORDER BY updated DESC LIMIT 300").fetchall()
+    for name,body in found:
+        row=json.loads(body);do=row["fields"].get("do") or []
+        if len(do)>1 and (tab_named(goal,name) or tab_named(goal,str(do[0].get("open") or "")) or len(keys&recall_keys(str(row.get("asked"))))>=3):rows.append(row)
+    rows=rows[:8]
+    if not rows:return False
+    def check(o):
+        if type(o.get("number")) is not int or not 0<=o["number"]<=len(rows):raise ValueError("Number")
+        return o
+    began=time.monotonic();o=ask(dict(person_asks=goal,done_before=[dict(number=i,asked=r["asked"],steps=[s.get("open") or s.get("press") for s in r["fields"]["do"]]) for i,r in enumerate(rows,1)]),check)
+    diagnostic("expert_alike",rows=len(rows),found=o["number"]>0,duration_ms=round((time.monotonic()-began)*1000))
+    if not o["number"]:return False
+    row=rows[o["number"]-1];do=[dict(s) for s in row["fields"]["do"]]
+    if do[-1].get("state"):
+        if o.get("state") not in ("on","off"):return False
+        do[-1]["state"]=o["state"]
+    req["_expert_said"]=req["_web_evidence"]=dict(source="remembered from "+str(row.get("source"))[:40],fields=dict(row["fields"],do=do),snippets=[],note="A similar way worked here before.")
+    return expert_row(req,emit,read)
+
+def expert_learned(req):
+    """The way that really worked, from what was done: the program or address that was opened and the names that were pressed. Nothing when anything else was part of it."""
+    done=req.get("_steps_done") or [];said=(req.get("_expert_said") or {}).get("fields") or {};do=[];address=""
+    known={x.casefold() for p in (req.get("_interface_seen") or {}).values() for x in p["items"]};told=json.dumps(said,ensure_ascii=False).casefold()
+    names={r["requested_name"] for r in (req.get("_app_discovery_refs") or {}).values()}
+    for s in done:
+        if s.get("action") in ("window_present","list_windows"):continue
+        if s.get("action") in ("app_open","app_open_url"):
+            if do:return None
+            name=((said.get("do") or [{}])[0].get("open")) or (next(iter(names)) if len(names)==1 else "")
+            if s["action"]=="app_open_url":
+                address=str(s.get("url") or said.get("address") or "");parts=urllib.parse.urlsplit(address)
+                if parts.scheme!="https" or parts.query or parts.fragment or parts.username:return None
+                name=name or parts.hostname
+            if not name:return None
+            do.append(dict(open=name[:80]));continue
+        if s.get("action")!="control_action" or s.get("operation") not in ("invoke","toggle","select","expand") or not do:return None
+        for name in s.get("pressed_in_order") or [s.get("control")]:
+            name=" ".join(str(name or "").split("\t")[0].replace("&","").split())
+            # Only names of the program itself, never what the person has in it.
+            if not name or name.casefold() not in known and name.casefold() not in told:return None
+            if len(do)<2 or do[-1].get("press")!=name:do.append(dict(press=name[:80]))
+        if s.get("now"):do[-1]["state"]=s["now"]
+    if not 2<=len(do)<=8:return None
+    wish=next((x["state"] for x in reversed(said.get("do") or []) if x.get("state")),"")
+    if wish and not do[-1].get("state"):do[-1]["state"]=wish
+    return dict(said or dict(name=do[0]["open"]),do=do,**(dict(address=address,website="yes") if address else {}))
+
 def expert_keep(req):
     """After a task that was done with the help of an expert: the question and the steps, on this computer only. The person's "no" takes it out again."""
     said=req.get("_expert_said");asked=" ".join(str(req.get("goal") or "").split())
-    if not said or not memory_enabled(req) or under_examination() or private_text(asked):return
-    now=time.time();fields=said["fields"];body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id),ensure_ascii=False)
+    if not memory_enabled(req) or under_examination() or private_text(asked):return
+    learned=None if req.get("_expert_row_done") else expert_learned(req)
+    if not said and not learned:return
+    now=time.time();fields=learned or said["fields"];own=not said;said=said or dict(source="Yak");body=json.dumps(dict(asked=asked[:200],fields=fields,source=said["source"],turn=task_id),ensure_ascii=False)
     with db() as c:
         same=next((i for i,b in c.execute("SELECT id,body FROM memory WHERE kind='expert'") if json.loads(b).get("asked","").casefold()==asked[:200].casefold()),None)
         if same:c.execute("UPDATE memory SET ok=ok+1,status='active',updated=?,body=? WHERE id=?",(now,body,same))
-        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',1,?,?)",(fields.get("name",""),asked[:80],body,now,now))
+        else:c.execute("INSERT INTO memory(kind,program,title,body,source,ok,created,updated) VALUES('expert',?,?,?,'web',?,?,?)",(fields.get("name",""),asked[:80],body,0 if own else 1,now,now))
         c.execute("DELETE FROM memory WHERE kind='expert' AND id NOT IN (SELECT id FROM memory WHERE kind='expert' ORDER BY updated DESC LIMIT 300)")
-    diagnostic("expert_kept",repeated=bool(same))
+    diagnostic("expert_kept",repeated=bool(same),learned=bool(learned),own=own)
 
 def program_browser(name,req,emit,read):
     """Whether this name is a browser. Without an address nothing may be pressed there: the page in front is the person's own."""
@@ -6975,7 +7030,7 @@ def expert_row(req,emit,read):
         if kind=="answer":said.append(values)
         else:emit(kind,*values,**details)
     if not instant_row(req,hold,read,("",plans,"")):return False
-    expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
+    req["_expert_row_done"]=True;expert_keep(req);diagnostic("expert_row",stage="complete",steps=len(plans))
     emit("answer",tr("expert.done"," → ".join(s.get("open") or s["press"] for s in do)));return True
 
 def google_assist(req,query,emit,form=None):

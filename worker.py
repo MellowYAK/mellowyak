@@ -4286,6 +4286,7 @@ def remember_step(req,name,args,obs):
             if told.get(key):step["read_back" if key=="set" else key]=[str(x)[:120] for x in told[key]][:20] if isinstance(told[key],list) else str(told[key])[:120]
         if name=="yak.control_action" and told.get("verified") is True and args.get("operation") in ("toggle","select") and type(told.get("state")) is int and step.get("control"):
             step["read_back"]=[step["control"]+" = "+("on" if told["state"]==1 else "off" if told["state"]==0 else "partly on")]
+        if (told.get("control_change") or {}).get("it_is_now"):step["now"]=told["control_change"]["it_is_now"]
         # A window in front is only the way to the goal. A new place, size or state is something that Windows was asked about afterwards.
         if name=="yak.window_present" and told.get("stated_outcome") in ("done","already_so"):
             step["confirmed_by_windows"]=dict(outcome=told["stated_outcome"],**{k:told[k] for k in ("placed","before","screen") if told.get(k)})
@@ -7689,7 +7690,8 @@ def run(req):
                 if rt.turn_facts()["instant"] is False and rt.brain_learning():rating_ends(req,began)
                 return
             try:
-                if rt.google_sees(req,emit) or rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read) or rt.google_first(req,emit,read):return
+                same=lambda packet,check:agent_json(req,"Return JSON {number:integer,state:string}. A person asks for something. The list holds actions that were done here before, in any language. number: the number of the action that asks for exactly the same thing in the same place, also when only on and off differ; 0 when none does. state: on or off when the person wants a switch to stand that way, otherwise empty.",packet,check)
+                if rt.google_sees(req,emit) or rt.chatgpt_window(req,emit) or rt.google_go(req,emit,read) or rt.expert_alike(req,emit,read,same) or rt.google_first(req,emit,read):return
             except InterruptedError:raise
             except Exception as exc:rt.check_cancellation();rt.diagnostic("google_failed",type=type(exc).__name__)
             rt.set_agent_guard(None)

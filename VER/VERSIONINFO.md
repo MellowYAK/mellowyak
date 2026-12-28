@@ -5422,3 +5422,13 @@ Date: 2026-12-28. Source before: alpha.595 (b3888b6). Files: runtime_yak.py.
 - A question about a picture is asked once more when no answer came, and an answer in plain words counts too.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.597 The way that really worked
+
+Date: 2026-12-28. Source before: alpha.596 (f685e1a). Files: runtime_yak.py, worker.py.
+
+- After a success Yak keeps the names that were really pressed, not what the expert wrote. The next time the action runs from memory, without an expert.
+- What the local model worked out alone is kept too. It is repeated without thinking after it worked again or after the person said yes.
+- A known action asked in other words or another language, or with on instead of off, is recognised by its meaning with one short question to the local model.
+
+STATUS: built. The result in the real Yak follows.
