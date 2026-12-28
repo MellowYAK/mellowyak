@@ -7280,11 +7280,16 @@ def expert_note(expert,role,answered,ms):
         place=Path(os.environ["LOCALAPPDATA"])/"HeyYak"/"expert-numbers.json";fresh=place.with_suffix(".new");fresh.write_text(json.dumps(rows),encoding="utf-8");os.replace(fresh,place)
     except OSError:pass
 
+_no_answer={} # Digest of a question that came back empty, and when. In memory only.
 def expert_ask(req,role,expert,question,form,seconds):
     """One question to one expert for one kind of work, read in the form that belongs to it. A check page or a limit gives this expert its rest."""
-    page,read=EXPERT_FORMS[form];began=time.monotonic();out=google_ask(req,question,seconds,page if expert=="google" else expert)
+    page,read=EXPERT_FORMS[form];began=time.monotonic();key=hashlib.sha256((expert+form+question).encode("utf-8","replace")).digest()
+    if key in _no_answer and began-_no_answer[key]<600:diagnostic("expert_had_no_answer",expert=expert);return {}
+    out=google_ask(req,question,seconds,page if expert=="google" else expert)
     if out.pop("stopped",""):google_rests(True,expert);out={}
-    elif out.pop("over",""):out={}
+    elif out.pop("over",""):
+        out={};_no_answer[key]=time.monotonic()
+        if len(_no_answer)>50:_no_answer.pop(next(iter(_no_answer)))
     elif expert!="google":out=dict(answer=out["text"]) if form=="answer" and out.get("text") else read(out.get("text",""))
     if out or not expert_beaten():expert_note(expert,role,bool(out),(time.monotonic()-began)*1000)
     return out

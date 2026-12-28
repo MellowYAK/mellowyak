@@ -4258,7 +4258,9 @@ def other_language(goal,text):
     main=dict(he="HEBREW",ru="CYRILLIC").get(rt.main_language(goal)) or max(asked,key=asked.get)
     if main!="LATIN":return not given.get(main)
     # A request in English with a few Hebrew words is answered in English, unless it asks for a translation or a language.
-    if given.get("LATIN",0)<.5*sum(given.values()):return rt.main_language(goal)=="en" and not re.search(r"\b(hebrew|russian|arabic|translat\w*)\b",goal,re.I)
+    # Different words are counted, not letters: a Hebrew sentence that repeats an English name from the screen is still a Hebrew one.
+    kinds=[writing_of(w[0]) for w in {w.casefold() for w in re.findall(r"[^\W\d_]+",said)}]
+    if kinds.count("LATIN")<.5*len(kinds):return rt.main_language(goal)=="en" and not re.search(r"\b(hebrew|russian|arabic|translat\w*)\b",goal,re.I)
     if given.get("LATIN",0)<.9*sum(given.values()):return False # The person may have asked for this language earlier.
     first,second=rt.languages_of(goal),rt.languages_of(said)
     return bool(first and second and second[0] not in first[:3] and first[0]!=second[0])

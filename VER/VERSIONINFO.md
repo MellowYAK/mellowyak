@@ -5869,4 +5869,13 @@ Date: 2026-12-28. Source before: alpha.643 (8000864). Files: worker.py.
 
 - An order is recognised as one also when its verb stands in no word list. In 643 "raise the counter" given again was still told as done from the time before.
 
+STATUS: built and tested in the real Yak: five equal or similar orders in a row, each carried out once (PASS). One English request was still answered in Hebrew: corrected in 645.
+
+### Alpha.645 Answer language and empty questions
+
+Date: 2026-12-28. Source before: alpha.644 (a4cd617). Files: runtime_yak.py, worker.py.
+
+- An answer that is Hebrew or Russian but repeats a name from the screen is recognised as such, and an English request gets it in English. Different words are counted now, not letters.
+- A question to which an expert had no answer is not sent to the same expert again in the same words for ten minutes. That had cost 2.6 seconds each time.
+
 STATUS: built. The result in the real Yak follows.
