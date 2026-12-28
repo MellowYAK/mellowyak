@@ -594,9 +594,9 @@ sealed partial class Yak {
     /// <summary>One bubble for everything Yak says over his head. It stays while he works; otherwise it goes by itself. A click opens the conversation.</summary>
     void BuildBubble(string title,string text,string small,bool stays){
         var words=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
-        bubbleTitle=new TextBlock {FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("OnNight"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=300,MaxHeight=70};Say(bubbleTitle);
-        bubbleText=new TextBlock {FontSize=16,Foreground=Ink("OnNight"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=300,MaxHeight=stays?66:190};
-        bubbleSmall=new TextBlock {FontSize=14,Foreground=Ink("OnNight"),Opacity=.78,TextWrapping=TextWrapping.Wrap,MaxWidth=300,Margin=new Thickness(0,3,0,0)};
+        bubbleTitle=new TextBlock {FontSize=17,FontWeight=FontWeights.SemiBold,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=300,MaxHeight=70};Say(bubbleTitle);
+        bubbleText=new TextBlock {FontSize=16,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=300,MaxHeight=stays?66:190};
+        bubbleSmall=new TextBlock {FontSize=14,Foreground=Ink("Soft"),TextWrapping=TextWrapping.Wrap,MaxWidth=300,Margin=new Thickness(0,3,0,0)};
         bubbleAnswers=new WrapPanel {Margin=new Thickness(0,8,0,2),Visibility=Visibility.Collapsed};
         foreach(UIElement one in new UIElement[]{bubbleTitle,bubbleText,bubbleSmall,bubbleAnswers})words.Children.Add(one);
         var sign=new Canvas {Width=46,Height=46,Margin=new Thickness(0,0,13,0),VerticalAlignment=VerticalAlignment.Center};sign.Children.Add(new Ellipse {Width=46,Height=46,Stroke=Ink("Flag"),StrokeThickness=1.8});
@@ -606,9 +606,9 @@ sealed partial class Yak {
             if(moves){var wave=new ScaleTransform(1,1,0,23);bar.RenderTransform=wave;wave.BeginAnimation(ScaleTransform.ScaleYProperty,new System.Windows.Media.Animation.DoubleAnimation(.45,1.25,TimeSpan.FromMilliseconds(420+70*(i*3%5))){AutoReverse=true,RepeatBehavior=System.Windows.Media.Animation.RepeatBehavior.Forever,EasingFunction=new System.Windows.Media.Animation.SineEase()});}
         }
         var row=new DockPanel();DockPanel.SetDock(sign,Dock.Left);row.Children.Add(sign);row.Children.Add(words);
-        var box=new Border {Background=Ink("Night"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(2.2),CornerRadius=new CornerRadius(30),Padding=new Thickness(13,10,24,11),Child=row};
-        var tail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L13,17 26,0"),Fill=Ink("Night"),Stroke=Ink("Flag"),StrokeThickness=2.2,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(60,-2.6,0,0)};
-        var both=new StackPanel {Children={box,tail},Margin=new Thickness(20,20,20,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new DropShadowEffect {Color=((SolidColorBrush)Ink("Flag")).Color,BlurRadius=20,ShadowDepth=0,Opacity=.85}};
+        var box=new Border {Background=Ink("Page"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(2.2),CornerRadius=new CornerRadius(30),Padding=new Thickness(13,10,24,11),Child=row};
+        var tail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L13,17 26,0"),Fill=Ink("Page"),Stroke=Ink("Flag"),StrokeThickness=2.2,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(60,-2.6,0,0)};
+        var both=new StackPanel {Children={box,tail},Margin=new Thickness(20,20,20,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new DropShadowEffect {Color=Colors.Black,BlurRadius=16,ShadowDepth=2,Opacity=.32}};
         both.MouseLeftButtonUp+=delegate {if((DateTime.UtcNow-bubblePressed).TotalSeconds>.5)Open();};bubbleBody=both;BubbleWords(title,text,small);
         both.Measure(new Size(460,520));bubble.Placement=System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;bubble.Child=both;
         // Near the edge of the screen Windows moves the bubble aside. The tail then still points at Yak.

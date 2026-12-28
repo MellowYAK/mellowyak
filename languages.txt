@@ -153,6 +153,12 @@ he.free.day|הבקשות החינמיות של היום ב-OpenRouter נגמרו
 he.free.minute|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.|יותר מדי בקשות חינמיות בדקה אחת. אפשר לנסות שוב בעוד דקה.
 he.free.balance|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.|OpenRouter דוחה גם מודלים חינמיים כי היתרה בחשבון שלילית.
 he.free.costs|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.|הדבר הזה עולה כסף ב-OpenRouter, ובהגדרות נבחר להשתמש רק במודלים חינמיים.
+he.plan.preparing|רגע, מכין שלבים…|רגע, מכין שלבים…
+he.plan.building|מתכנן איך אני עושה את זה…|מתכנן איך אני עושה את זה…
+he.plan.writing|כותב את שלב {0}…|כותב את שלב {0}…
+he.plan.all_done|כל השלבים הושלמו|כל השלבים הושלמו
+he.plan.before|שלבים שכבר סיימתי: {0}|שלבים שכבר סיימתי: {0}
+he.plan.more|שלבים נוספים בהמשך: {0}|שלבים נוספים בהמשך: {0}
 he.plan.at|שלב {0} מתוך {1}|שלב {0} מתוך {1}
 he.live.preparing|מתחיל|מתחיל
 he.live.waiting|חושב מה הצעד הבא|חושב מה הצעד הבא
@@ -362,6 +368,10 @@ he.instant.glide_faster|גולל מהר יותר.|גולל מהר יותר.
 he.instant.glide_slower|גולל לאט יותר.|גולל לאט יותר.
 he.instant.glide_stopped|עצרתי כאן.|עצרתי כאן.
 he.instant.done|בוצע: {0}|בוצע: {0}
+he.instant.tabs_closing|סוגר {0} טאבים|סוגר {0} טאבים
+he.instant.tabs_kept|סגרתי {0} טאבים. נשאר פתוח רק {1}.|סגרתי {0} טאבים. נשאר פתוח רק {1}.
+he.instant.tabs_left|סגרתי {0} טאבים, אבל אלה עדיין פתוחים: {1}|סגרתי {0} טאבים, אבל אלה עדיין פתוחים: {1}
+he.instant.tabs_only|רק {0} פתוח, אין טאבים אחרים לסגור.|רק {0} פתוח, אין טאבים אחרים לסגור.
 he.instant.opened|{0} פתוח ונמצא מקדימה.|{0} פתוח ונמצא מקדימה.
 he.instant.opened_message|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?|{0} פתוח. יש בו הודעה שמחכה לבחירה שלך: {1}. מה לעשות איתה?
 he.instant.no_window|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?|{0} כבר רץ, אבל לא מציג חלון, ופתיחה נוספת לא עזרה. אפשר לסגור אותו ולפתוח מחדש. עבודה שלא נשמרה בו עלולה ללכת לאיבוד. לעשות את זה?
@@ -424,6 +434,10 @@ instant.glide_slower|Scrolling slower.|Листаю медленнее.
 instant.glide_stopped|I stopped here.|Остановился здесь.
 instant.done|Done: {0}|Готово: {0}
 instant.chosen|Chosen: {0}|Выбрано: {0}
+instant.tabs_closing|Closing {0} tabs|Закрываю вкладки: {0}
+instant.tabs_kept|I closed {0} tabs. Only {1} is still open.|Закрыто вкладок: {0}. Открыта только {1}.
+instant.tabs_left|I closed {0} tabs, but these are still open: {1}|Закрыто вкладок: {0}, но эти ещё открыты: {1}
+instant.tabs_only|Only {0} is open. There are no other tabs to close.|Открыта только {0}, других вкладок нет.
 instant.opened|{0} is open and in front.|{0} открыт и находится впереди.
 instant.opened_message|{0} is open. A message in it is waiting for your choice: {1}. Tell me what to do with it.|{0} открыт. В нём ожидает вашего выбора сообщение: {1}. Скажите, что с ним сделать.
 instant.no_window|{0} is already running, but it shows no window, and starting it again did not help. I can end it and open it again. Unsaved work in it could be lost. Should I do that?|{0} уже запущен, но не показывает окно, и повторный запуск не помог. Я могу завершить его и открыть снова. Несохранённая работа в нём может быть потеряна. Сделать это?
@@ -3099,6 +3113,12 @@ doing.point_named|Moving to {0}|Двигаюсь к: {0}
 did.point_named|Moved to {0}|Указатель на: {0}
 may.point_named|Move to {0}?|Навести на «{0}»?
 may.other|Allow this step: {0}?|Разрешить этот шаг: {0}?
+plan.preparing|One moment, I am preparing the steps…|Минутку, готовлю шаги…
+plan.building|Working out how I do this…|Продумываю, как это сделать…
+plan.writing|Writing step {0}…|Записываю шаг {0}…
+plan.all_done|All steps are done|Все шаги выполнены
+plan.before|Steps already done: {0}|Уже выполнено шагов: {0}
+plan.more|More steps to come: {0}|Ещё шагов впереди: {0}
 plan.at|Step {0} of {1}|Шаг {0} из {1}
 step.place|in {0}|в «{0}»
 review.text|“{0}”|«{0}»

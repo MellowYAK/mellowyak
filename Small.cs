@@ -100,11 +100,11 @@ sealed partial class Yak {
             var grow=new ScaleTransform(1,.25,0,12);heardBars.Add(grow);
             bars.Children.Add(new System.Windows.Shapes.Line {X1=3+i*7,X2=3+i*7,Y1=12-tall[i]/2,Y2=12+tall[i]/2,Stroke=Ink("Flag"),StrokeThickness=3.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,RenderTransform=grow});
         }
-        var name=new TextBlock {Text=L("chat.you"),FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Ink("Night"),Opacity=.7,VerticalAlignment=VerticalAlignment.Center};
+        var name=new TextBlock {Text=L("chat.you"),FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Ink("Soft"),VerticalAlignment=VerticalAlignment.Center};
         var top=new StackPanel {Orientation=Orientation.Horizontal,Children={name,bars}};
-        heardText=new TextBlock {FontSize=17,Foreground=Ink("Night"),TextWrapping=TextWrapping.Wrap,MaxWidth=270,Margin=new Thickness(0,3,0,0),Visibility=Visibility.Collapsed};
-        var box=new Border {Background=Ink("OnNight"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(1.6),CornerRadius=new CornerRadius(22),Padding=new Thickness(16,8,16,10),Child=new StackPanel {Children={top,heardText}}};
-        heardTail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L4,14 20,0"),Fill=Ink("OnNight"),Stroke=Ink("Flag"),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(26,-1.8,0,0)};
+        heardText=new TextBlock {FontSize=17,Foreground=Ink("Text"),TextWrapping=TextWrapping.Wrap,MaxWidth=270,Margin=new Thickness(0,3,0,0),Visibility=Visibility.Collapsed};
+        var box=new Border {Background=Ink("Chosen"),BorderBrush=Ink("Edge"),BorderThickness=new Thickness(1.6),CornerRadius=new CornerRadius(22),Padding=new Thickness(16,8,16,10),Child=new StackPanel {Children={top,heardText}}};
+        heardTail=new System.Windows.Shapes.Path {Data=Geometry.Parse("M0,0 L4,14 20,0"),Fill=Ink("Chosen"),Stroke=Ink("Edge"),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(26,-1.8,0,0)};
         heardTail.Visibility=Visibility.Collapsed;heardHigh=0;heardBody=new StackPanel {Children={box,heardTail},Margin=new Thickness(12,8,12,4),Cursor=System.Windows.Input.Cursors.Hand,Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=12,ShadowDepth=2,Opacity=.35}};
         heardBody.MouseLeftButtonUp+=delegate {Open();};System.Windows.Automation.AutomationProperties.SetName(heardBody,L("chat.you"));
         heard.Child=heardBody;HeardAim();heard.IsOpen=true;if(bubble.IsOpen)aim();

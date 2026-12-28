@@ -1067,7 +1067,7 @@ sealed partial class Yak : Window {
         if(!ConfirmCloud(mode)) return;
         if(!BeginStep())return;
         StopWake();
-        string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);TrailEnd();}
+        string submittedGoal=input.Text;if(mode=="chat"){Tongue(submittedGoal);TrailEnd();TrailHint(submittedGoal);}
         sceneChat=chatRunning=mode=="chat";fullAsked=acted=false;rateNow=null;ForgetScene();smallAnswer=smallSaid="";pendingScene="";newScenePending=false;
         sceneRequest=sceneChat?submittedGoal:"";
         sceneProduced=false;

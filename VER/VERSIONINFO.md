@@ -4718,3 +4718,13 @@ Date: 2026-12-28. Source before: alpha.533 (6eac4de). Files: runtime_yak.py.
 - When every free model is busy, Yak no longer gives up after seven of them: he asks the whole list, waits eight seconds, and asks again, up to two more times. A model that was only busy rests one minute, not ten.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.535 Steps that are written in front of the person
+
+Date: 2026-12-28. Source before: alpha.534 (2e94202). Files: Trail.cs, Characters.cs, Small.cs, Companion.cs, runtime_yak.py, words.json, languages.txt.
+
+- The steps have a new design. In the moment of sending, a card says that Yak prepares the steps; then he writes one step after the other in front of the person. White is still to come, a pink frame is now, light green with a check is done. All words over Yak, also in his bubble, are now dark on a light ground. The steps keep their words and never shrink to dots; the heading says which step of how many it is.
+- "Close all tabs except X" is done by Yak himself, without a model. In any other wording or language the model has one action for it (`close_others`). The tab that is to stay is never closed, whatever a model chooses.
+- An action that closed only a part, or nothing, is no longer marked as done because something else on the control changed. A heavy page gets six seconds to close.
+
+STATUS: built. The result in the real Yak follows.

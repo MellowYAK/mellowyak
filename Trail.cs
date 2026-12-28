@@ -10,7 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Forms=System.Windows.Forms;
 
-// The planned steps of a longer request: one small bubble for each, above the bubble that tells what Yak does now. After a moment only the present step keeps its words, so that the page stays free.
+// The planned steps of a longer request: one card for each, above the bubble that tells what Yak does now. Yak writes them in front of the person while the work already begins behind it.
 sealed partial class Yak {
     static string tongue="";
     /// <summary>A text for the person in the language of their last request, where one exists.</summary>
@@ -24,59 +24,98 @@ sealed partial class Yak {
     }
 
     readonly Popup trail=new Popup {AllowsTransparency=true,Placement=PlacementMode.AbsolutePoint};
-    string[] trailSteps=new string[0];int trailAt;bool trailFolded,trailOver,trailMissed;DateTime trailShown,trailEnded;StackPanel trailBody;
+    readonly System.Windows.Threading.DispatcherTimer trailPen=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(45)};
+    string[] trailSteps=new string[0];int trailAt;bool trailOver,trailMissed,trailWriting,trailPenReady;DateTime trailShown,trailEnded;StackPanel trailBody;TextBlock trailWords;
+    const int TrailBefore=900,TrailThink=450,TrailLetter=22,TrailAfter=180;
     void TrailTold(string text,string at){
         string[] told;try{told=json.Deserialize<string[]>(text);}catch(Exception ex){HostLog(ex.GetType().Name);return;}
         int step;if(told==null || told.Length<2 || !Int32.TryParse(at,out step))return;
         bool first=trailSteps.Length==0;trailSteps=told;trailAt=step;
-        if(first){trailShown=DateTime.UtcNow;trailFolded=trailOver=trailMissed=false;HostLog("plan_"+told.Length);}
-        TrailDraw(first);TrailTick();
+        if(first){
+            trailShown=DateTime.UtcNow;trailOver=trailMissed=false;if(trailHint)trailShown=trailShown.AddMilliseconds(-TrailBefore);trailHint=false;trailWriting=quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation;HostLog("plan_"+told.Length);
+            if(!trailPenReady){trailPenReady=true;trailPen.Tick+=delegate {TrailWrite();};}
+            if(trailWriting)trailPen.Start();
+        }
+        TrailDraw();TrailTick();
     }
-    void TrailEnd(){trailSteps=new string[0];trail.IsOpen=false;}
+    // The person sees that Yak plans in the same moment in which the request is sent; the steps follow as soon as they are known.
+    bool trailHint;DateTime trailHinted;
+    void TrailHint(string goal){
+        object rule;if(!Spoken.TryGetValue("step_break",out rule))return;
+        try{if(Regex.Split(goal,Convert.ToString(rule),RegexOptions.IgnoreCase).Count(p=>p!=null && Regex.Matches(p,@"\w+").Count>1)<2)return;}catch(ArgumentException ex){HostLog(ex.GetType().Name);return;}
+        trailHint=trailWriting=true;trailOver=trailMissed=false;trailHinted=DateTime.UtcNow;trailAt=1;TrailDraw();
+    }
+    void TrailEnd(){trailSteps=new string[0];trailHint=false;trailWriting=false;trailPen.Stop();trail.IsOpen=false;}
     void TrailTick(){
-        if(trailSteps.Length==0)return;var now=DateTime.UtcNow;
-        if(child==null && !trailOver){trailOver=true;trailEnded=now;trailMissed=mood==Mood.Sigh && trailAt<=trailSteps.Length;TrailDraw(false);}
+        var now=DateTime.UtcNow;
+        if(trailHint){if((now-trailHinted).TotalSeconds>9){TrailEnd();return;}bool shown=!card.IsVisible && bubble.IsOpen;if(shown)TrailAim();if(trail.IsOpen!=shown)trail.IsOpen=shown;return;}
+        if(trailSteps.Length==0)return;
+        if(child==null && !trailOver){trailOver=true;trailWriting=false;trailPen.Stop();trailEnded=now;trailMissed=mood==Mood.Sigh && trailAt<=trailSteps.Length;TrailDraw();}
         if(trailOver && (now-trailEnded).TotalSeconds>6 || !IsVisible){TrailEnd();return;}
-        if(!trailFolded && !trailOver && (now-trailShown).TotalSeconds>6){trailFolded=true;TrailDraw(false);}
         bool on=!card.IsVisible && bubble.IsOpen && (small || trailOver);
         if(on)TrailAim();if(trail.IsOpen!=on)trail.IsOpen=on;
     }
-    void TrailDraw(bool first){
-        bool moves=first && quiet.IsChecked!=true && SystemParameters.ClientAreaAnimation;
-        trailBody=new StackPanel {Margin=new Thickness(12,8,12,2)};
-        if(trailFolded){
-            // One line of numbers and the present step under it: no wider than what Yak says.
-            var row=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,5)};for(int i=0;i<trailSteps.Length;i++)row.Children.Add(TrailPill(i,false));
-            trailBody.Children.Add(row);if(trailAt<=trailSteps.Length)trailBody.Children.Add(TrailPill(trailAt-1,true));
-        }else for(int i=0;i<trailSteps.Length;i++){
-            var pill=TrailPill(i,true);trailBody.Children.Add(pill);if(!moves)continue;
-            // One after the other they rise out of his laptop, the first step first.
-            var grow=new ScaleTransform(.2,.2);var rise=new TranslateTransform(0,40);pill.RenderTransformOrigin=new Point(.5,1);pill.RenderTransform=new TransformGroup {Children={grow,rise}};pill.Opacity=0;
-            var wait=TimeSpan.FromMilliseconds(260*i);var time=TimeSpan.FromMilliseconds(420);var soft=new BackEase {Amplitude=.35,EasingMode=EasingMode.EaseOut};
-            grow.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(.2,1,time){BeginTime=wait,EasingFunction=soft});grow.BeginAnimation(ScaleTransform.ScaleYProperty,new DoubleAnimation(.2,1,time){BeginTime=wait,EasingFunction=soft});
-            rise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(40,0,time){BeginTime=wait,EasingFunction=soft});pill.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(220)){BeginTime=wait});
+    // How far the writing is: the step under the pen and its letters; -1 letters while Yak still thinks about it.
+    int trailDrawn=-2;
+    bool TrailPlace(out int step,out int letters){
+        double left=(DateTime.UtcNow-trailShown).TotalMilliseconds-TrailBefore;step=-1;letters=-1;if(left<0)return true;
+        for(step=0;step<trailSteps.Length;step++){
+            int size=trailSteps[step].Length;if(left<TrailThink)return true;left-=TrailThink;letters=(int)(left/TrailLetter);
+            if(letters<size)return true;left-=size*TrailLetter+TrailAfter;letters=-1;if(left<0){letters=size;return true;}
         }
-        System.Windows.Automation.AutomationProperties.SetName(trailBody,String.Format(T("plan.at"),Math.Min(trailAt,trailSteps.Length),trailSteps.Length)+": "+trailSteps[Math.Min(trailAt,trailSteps.Length)-1]);
+        return false;
+    }
+    void TrailWrite(){
+        int step,letters;if(!trailWriting || trailSteps.Length==0){trailPen.Stop();return;}
+        if(!TrailPlace(out step,out letters)){trailWriting=false;trailPen.Stop();TrailDraw();return;}
+        int now=step*2+(letters<0?0:1);
+        if(now!=trailDrawn)TrailDraw();else if(letters>=0 && trailWords!=null)trailWords.Text=DisplayMessage(trailSteps[step].Substring(0,Math.Min(letters,trailSteps[step].Length)));
+    }
+    void TrailDraw(){
+        int step=trailHint?-1:trailSteps.Length,letters=-1;if(trailWriting && !trailHint)TrailPlace(out step,out letters);trailDrawn=step*2+(letters<0?0:1);trailWords=null;
+        trailBody=new StackPanel {Margin=new Thickness(12,8,12,6),Width=304,FlowDirection=tongue=="he"?FlowDirection.RightToLeft:FlowDirection.LeftToRight};
+        bool all=trailAt>trailSteps.Length;string title=trailWriting?step<0?T("plan.preparing"):T("plan.building"):all?T("plan.all_done"):String.Format(T("plan.at"),trailAt,trailSteps.Length);
+        trailBody.Children.Add(TrailCard(all?L("glyph.check"):"",title,Ink("Page"),Ink("Text"),all && !trailWriting?Ink("goodText"):Ink("Flag"),true));
+        if(trailWriting){
+            for(int i=0;i<Math.Min(step,trailSteps.Length);i++)trailBody.Children.Add(TrailStep(i));
+            if(step>=0 && step<trailSteps.Length){
+                if(letters<0)trailBody.Children.Add(TrailCard((step+1).ToString(),String.Format(T("plan.writing"),step+1),Ink("Page"),Ink("Soft"),Ink("Accent"),false));
+                else trailBody.Children.Add(TrailCard((step+1).ToString(),trailSteps[step].Substring(0,Math.Min(letters,trailSteps[step].Length)),Ink("Page"),Ink("Text"),Ink("Accent"),false,true));
+            }
+        }else{
+            // A long plan shows the three steps around the present one, and says in words how many stand before and after.
+            int from=0,to=trailSteps.Length;if(to>4){from=Math.Max(0,Math.Min(to-3,trailAt-2));to=from+3;}
+            if(from>0)trailBody.Children.Add(TrailCard(L("glyph.check"),String.Format(T("plan.before"),from),Ink("good"),Ink("goodText"),Ink("goodText"),false));
+            for(int i=from;i<to;i++)trailBody.Children.Add(TrailStep(i));
+            if(to<trailSteps.Length)trailBody.Children.Add(TrailCard("+",String.Format(T("plan.more"),trailSteps.Length-to),Ink("Page"),Ink("Soft"),Ink("Line"),false));
+        }
+        System.Windows.Automation.AutomationProperties.SetName(trailBody,title+(all || trailWriting?"":": "+trailSteps[trailAt-1]));
         trail.Child=trailBody;TrailAim();
     }
-    FrameworkElement TrailPill(int i,bool words){
+    // Green with a check: done. A thick pink frame: now. Plain white: still to come. The words are always dark on a light ground.
+    FrameworkElement TrailStep(int i){
         bool done=i<trailAt-1,here=i==trailAt-1,missed=here && trailMissed;
-        var sign=new Border {Width=22,Height=22,CornerRadius=new CornerRadius(11),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(1.6),Background=done?Ink("Flag"):Brushes.Transparent,VerticalAlignment=VerticalAlignment.Center};
-        sign.Child=new TextBlock {Text=done?L("glyph.check"):missed?L("glyph.failed"):(i+1).ToString(),FontFamily=new FontFamily(done?"Segoe MDL2 Assets":"Segoe UI"),FontSize=done?12:13,FontWeight=done?FontWeights.Bold:FontWeights.SemiBold,Foreground=Ink(done?"OnFlag":"OnNight"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        var row=new StackPanel {Orientation=Orientation.Horizontal,Children={sign}};
-        if(words){
-            var text=new TextBlock {Text=DisplayMessage(trailSteps[i]),FontSize=15,FontWeight=here?FontWeights.SemiBold:FontWeights.Normal,Foreground=Ink("OnNight"),MaxWidth=250,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(9,0,4,1),VerticalAlignment=VerticalAlignment.Center};
-            AutoDirection(text);row.Children.Add(text);
+        if(trailWriting)return TrailCard((i+1).ToString(),trailSteps[i],Ink("Page"),Ink("Text"),here?Ink("Accent"):Ink("Line"),false);
+        return TrailCard(done?L("glyph.check"):missed?L("glyph.failed"):(i+1).ToString(),trailSteps[i],done?Ink("good"):missed?Ink("bad"):here?Ink("Chosen"):Ink("Page"),done?Ink("goodText"):Ink("Text"),done?Ink("goodText"):missed?Ink("Danger"):here?Ink("Accent"):Ink("Line"),here);
+    }
+    FrameworkElement TrailCard(string sign,string words,Brush paper,Brush ink,Brush edge,bool strong,bool pen=false){
+        var row=new DockPanel {LastChildFill=true};bool check=sign==L("glyph.check"),full=edge!=null && (strong || check);var signInk=full?Ink("Page"):ink;
+        if(sign.Length>0){
+            var mark=new Border {Width=24,Height=24,CornerRadius=new CornerRadius(12),BorderBrush=full?edge:ink,Background=full?edge:Brushes.Transparent,BorderThickness=new Thickness(1.6),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,9,0)};
+            mark.Child=new TextBlock {Text=sign,FontFamily=new FontFamily(check?"Segoe MDL2 Assets":"Segoe UI"),FontSize=check?12:13,FontWeight=FontWeights.Bold,Foreground=signInk,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            DockPanel.SetDock(mark,Dock.Left);row.Children.Add(mark);
         }
-        var pill=new Border {Child=row,Background=Ink("Night"),BorderBrush=Ink("Flag"),BorderThickness=new Thickness(here?2:1),CornerRadius=new CornerRadius(17),Padding=new Thickness(5,4,words?10:5,4),Margin=words?new Thickness(0,0,0,5):new Thickness(0,0,5,0),HorizontalAlignment=HorizontalAlignment.Left,Opacity=done || here || words?1:.82,Cursor=System.Windows.Input.Cursors.Hand};
-        pill.MouseLeftButtonUp+=delegate {Open();};return pill;
+        var text=new TextBlock {Text=DisplayMessage(words),FontSize=15,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,Foreground=ink,TextWrapping=TextWrapping.Wrap,MaxHeight=42,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+        if(pen)trailWords=text;row.Children.Add(text);
+        var made=new Border {Child=row,Background=paper,BorderBrush=edge??paper,BorderThickness=new Thickness(strong && sign.Length>0?2.6:1.6),CornerRadius=new CornerRadius(13),Padding=new Thickness(9,6,11,6),Margin=new Thickness(0,0,0,6),HorizontalAlignment=sign.Length==0 || strong && check?HorizontalAlignment.Left:HorizontalAlignment.Stretch,Cursor=System.Windows.Input.Cursors.Hand,
+            Effect=new System.Windows.Media.Effects.DropShadowEffect {BlurRadius=9,ShadowDepth=1,Opacity=.28,Color=Colors.Black}};
+        made.MouseLeftButtonUp+=delegate {Open();};return made;
     }
     // Above his bubble; where the screen ends there, beside it.
     void TrailAim(){
         if(trailBody==null || bubbleBody==null || !bubble.IsOpen || PresentationSource.FromVisual(animationStage)==null)return;
         trailBody.Measure(new Size(420,600));var corner=stagePoint(0,0);var screen=Area(Forms.Screen.FromPoint(new System.Drawing.Point((int)corner.X,(int)corner.Y)));
-        double wide=trailBody.DesiredSize.Width,high=trailBody.DesiredSize.Height,left=bubble.HorizontalOffset+8,top=bubble.VerticalOffset-high+14;
-        if(top<screen.Top && !trailFolded){trailFolded=true;TrailDraw(false);return;}
+        double wide=trailBody.DesiredSize.Width,high=trailBody.DesiredSize.Height,left=bubble.HorizontalOffset+(bubbleBody.DesiredSize.Width-wide)/2,top=bubble.VerticalOffset-high+8;
         if(top<screen.Top){left=bubble.HorizontalOffset-wide+14;top=bubble.VerticalOffset+16;if(left<screen.Left)left=bubble.HorizontalOffset+bubbleBody.DesiredSize.Width-14;}
         trail.HorizontalOffset=Math.Max(screen.Left,Math.Min(screen.Right-wide,left));trail.VerticalOffset=Math.Max(screen.Top,Math.Min(screen.Bottom-high,top));
     }
