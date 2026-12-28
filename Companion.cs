@@ -665,6 +665,8 @@ sealed partial class Yak : Window {
         badgeText.Cursor=System.Windows.Input.Cursors.Hand;
         badgeText.MouseLeftButtonUp+=delegate {Open();if(failureText.Length>0 && child==null)ShowFailure();};
         compactTalk=Add(strip,L("word.talk"),Listen);Labelling(compactTalk,"glyph.mic","word.talk","word.talk");Dress(compactTalk,Role.Primary);compactTalk.MinHeight=36;compactTalk.Visibility=Visibility.Collapsed;
+        compactSlower=Add(strip,L("word.slower"),delegate {SteerBy("glide_slower");});compactFaster=Add(strip,L("word.faster"),delegate {SteerBy("glide_faster");});
+        foreach(var one in new[]{compactSlower,compactFaster}){Dress(one,Role.Soft);one.MinHeight=36;one.Visibility=Visibility.Collapsed;}
         compactStop=Add(strip,L("ui.stop"),Stop);compactStop.ClickMode=ClickMode.Press;
         Dress(compactStop,Role.Danger);compactStop.MinHeight=36;
         stop.IsEnabledChanged+=delegate {UpdateBadge(false);};
@@ -864,7 +866,7 @@ sealed partial class Yak : Window {
         if(id!=voiceId)return;
         if(failed)State(Mood.Sigh,L("ui.check_windows_dictation_and_microphone_access_you_can_type_here"));
         else if(String.IsNullOrWhiteSpace(words))State(Mood.Sigh,L("ui.no_speech_detected_try_typing"));
-        else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true)Execute("chat");else if(!card.IsVisible)Open();}
+        else {input.Text=words;State(Mood.Rest,L("ui.review_and_send"));if(autoSendSpeech.IsChecked==true || Gliding && SteerWord(words).Length>0)Execute("chat");else if(!card.IsVisible)Open();}
     }
     bool SendLook(){
         if(child!=null || warmCore==null || externalWindow==0 || visualContext.IsChecked!=true || visualAssist.IsChecked!=true)return false;

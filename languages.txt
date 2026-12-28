@@ -141,6 +141,8 @@ provider.local_only|This control requires a local engine.|Эта функция 
 mode.silent|Silent · no pointer input|Тихий режим · без мыши
 window.presented|The application window is visible and in the foreground.|Окно приложения видно и находится на переднем плане.
 window.not_presented|I could not confirm that the application window is visible in the foreground.|Не удалось подтвердить, что окно приложения видно на переднем плане.
+he.word.slower|לאט יותר|לאט יותר
+he.word.faster|מהר יותר|מהר יותר
 he.small.steer|אפשר לומר: יותר מהר, יותר לאט או עצור|אפשר לומר: יותר מהר, יותר לאט או עצור
 he.small.tell_why|לחיצה כאן כדי לספר לי מה לא היה טוב|לחיצה כאן כדי לספר לי מה לא היה טוב
 he.fun.laptop_take|רגע, מוציא את המחשב שלי|רגע, מוציא את המחשב שלי
@@ -199,6 +201,8 @@ he.agent.observed_assessment|זה מה שרואים עכשיו, ייתכן של�
 small.open|Open the whole conversation|Открыть весь разговор
 small.scrolling|I am scrolling|Листаю
 small.replaced|I stopped and turn to the new request.|Остановился и перехожу к новой просьбе.
+word.slower|Slower|Медленнее
+word.faster|Faster|Быстрее
 small.steer|Say: faster, slower or stop|Скажите: быстрее, медленнее или стоп
 small.tell_why|Click here to tell me what went wrong|Нажмите здесь и расскажите, что не так
 fun.laptop_take|Let me get my computer out|Сейчас достану свой компьютер

@@ -17,7 +17,7 @@ sealed partial class Yak {
     readonly EventWaitHandle glideSlower=new EventWaitHandle(false,EventResetMode.AutoReset,GlideName+"-slower");
     readonly EventWaitHandle glideHalt=new EventWaitHandle(false,EventResetMode.AutoReset,GlideName+"-halt");
     readonly DispatcherTimer glideWatch=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(250)};
-    Button compactTalk;Action<bool> rateNow;
+    Button compactTalk,compactSlower,compactFaster;Action<bool> rateNow;
     bool small,fullAsked,wasGliding,chatRunning,cardWas,acted;string smallAnswer="",smallSaid="";
     bool Gliding {get{return glideOn.WaitOne(0);}}
     // A new message can come while Yak works: it steers the scrolling or replaces the task.
@@ -46,7 +46,8 @@ sealed partial class Yak {
             double spent=(DateTime.UtcNow-taskStart).TotalSeconds;if(child!=null && spent>=5)fun+=(fun.Length>0?" · ":"")+Seconds(spent);
             if(!small || !bubble.IsOpen)BuildBubble(now,more,fun,true);else if(BubbleWords(now,more,fun)){bubbleBody.UpdateLayout();aim();}
         }
-        compactTalk.Visibility=small && on && Steerable && microphoneCancel==null?Visibility.Visible:Visibility.Collapsed;badgeText.Visibility=on?Visibility.Collapsed:Visibility.Visible;
+        foreach(var one in new[]{compactSlower,compactFaster})one.Visibility=on && Gliding?Visibility.Visible:Visibility.Collapsed;
+        compactTalk.Visibility=small && on && (Steerable || Gliding && child==null) && microphoneCancel==null?Visibility.Visible:Visibility.Collapsed;badgeText.Visibility=on?Visibility.Collapsed:Visibility.Visible;
         if(on==small)return;
         small=on;
         if(!on){
@@ -83,8 +84,7 @@ sealed partial class Yak {
     bool Steer(){
         string text=input.Text,word=SteerWord(text);
         if(Gliding && word.Length>0){
-            (word=="glide_faster"?glideFaster:word=="glide_slower"?glideSlower:glideHalt).Set();
-            HostLog("steer_"+word);smallSaid=L(word=="glide_stop"?"instant.glide_stopped":"instant."+word);input.Clear();RefreshSmall();return true;
+            input.Clear();SteerBy(word);return true;
         }
         // "Faster" just after the end of the page is still about the scrolling, not a wish for later.
         if(child==null && word.Length>0 && (DateTime.UtcNow-glidedAt).TotalMinutes<2){input.Clear();smallAnswer=L("small.scroll_over");fullAsked=false;BuildBubble(L("app.name"),smallAnswer,"",false);HostLog("steer_late");return true;}
@@ -92,6 +92,11 @@ sealed partial class Yak {
         if(!Steerable || text.Trim().Length==0)return true;
         if(word=="glide_stop"){input.Clear();Stop();return true;}
         HostLog("steer_new");Replace(text);return true;
+    }
+    void SteerBy(string word){
+        if(!Gliding)return;
+        (word=="glide_faster"?glideFaster:word=="glide_slower"?glideSlower:glideHalt).Set();
+        HostLog("steer_"+word);smallSaid=L(word=="glide_stop"?"instant.glide_stopped":"instant."+word);RefreshSmall();
     }
     async void Replace(string text){
         input.Clear();StopWithReason(Mood.Halt,L("small.replaced"));

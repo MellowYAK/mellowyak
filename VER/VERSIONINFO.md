@@ -4493,3 +4493,12 @@ Date: 2026-12-28. Source before: alpha.509 (673b2c6). Files: `runtime_yak.py`.
 - A question or a complaint about waiting no longer becomes a rule, and no rule may say to leave out a check.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.511 Buttons to steer the scrolling
+
+Date: 2026-12-28. Source before: alpha.510 (babffaf). Files: `Companion.cs`, `Small.cs`, `languages.txt`.
+
+- Result of 510 in the real Yak: "scroll up" moved evenly from the end to the beginning of the page. "Faster" and "stop" written during it did not arrive: after the answer only Stop was offered, and there was no way to talk or send without opening the chat.
+- While a page moves, the strip beside Yak now has Slower, Faster, Stop and Talk. A steering word that was spoken is sent at once, also when speech is otherwise reviewed first.
+
+STATUS: built. The result in the real Yak follows.
