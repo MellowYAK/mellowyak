@@ -9330,12 +9330,16 @@ def page_first(req,emit,read,choose):
     if not page:diagnostic("page_first_skipped",reason="no_page");return False
     from pywinauto.uia_defines import IUIA
     handle,site=page;began=time.monotonic();uia=IUIA().iuia;names=[]
-    try:
-        root=uia.ElementFromHandle(handle).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
-        rows=shown_controls(root,(50005,50000,50019,50011),handle,cap=600)[0] if root else []
-        names=[n for n in dict.fromkeys(" ".join(str(r["name"] or "").split()) for r in rows) if 1<len(n)<=80 and not private_text(n)][:160]
-    except InterruptedError:raise
-    except Exception as exc:check_cancellation();diagnostic("page_names_failed",type=type(exc).__name__)
+    for tries in range(6):
+        # A page that is still loading shows no names yet: a moment more, up to three seconds, before the model is left alone with it.
+        try:
+            root=uia.ElementFromHandle(handle).FindFirst(4,uia.CreatePropertyCondition(30003,50030))
+            rows=shown_controls(root,(50005,50000,50019,50011,50004,50003),handle,cap=600)[0] if root else []
+            names=[n for n in dict.fromkeys(" ".join(str(r["name"] or "").split()) for r in rows) if 1<len(n)<=80 and not private_text(n)][:160]
+        except InterruptedError:raise
+        except Exception as exc:check_cancellation();diagnostic("page_names_failed",type=type(exc).__name__)
+        if names:break
+        check_cancellation();time.sleep(.5)
     if not names:diagnostic("page_first_skipped",reason="no_names",site=site[:40]);return False
     before=[str(g)[:200] for g in (req.get("recentGoals") or [])[-3:] if not private_text(str(g))]
     def valid(v):

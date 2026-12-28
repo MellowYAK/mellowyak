@@ -5418,3 +5418,12 @@ Date: 2026-12-28. Source before: alpha.706 (a997f14). Files: runtime_yak.py
 - alpha.707: focus_field takes a text field or a combo box at the place, and accepts the focus on either; the retry with the opener now returns the real result.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.708 Wait for a loading page before the step talk
+
+Date: 2026-12-28. Source before: alpha.707 (bc30f8a). Files: runtime_yak.py
+
+- Owner's run on 707 ("go to Facebook Marketplace and search 3060"): the results did come (address search?query=3060), but the step talk with the expert never started: page_first found no names on the page (still loading), so the model worked alone, clicking by place without a check, and the suggestion list stayed open.
+- alpha.708: page_first waits up to three seconds for the names of a page that is still loading, and also reads fields and combo boxes, so the step talk with the expert starts.
+
+STATUS: built. The result in the real Yak follows.
