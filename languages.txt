@@ -3544,8 +3544,8 @@ team.checker|Gives a second opinion|Даёт второе мнение
 he.team.checker|נותן דעה שנייה|נותן דעה שנייה
 team.checker_help|Checks plans of more than six steps, or whenever you ask for a second opinion.|Проверяет планы длиннее шести шагов или когда вы просите второе мнение.
 he.team.checker_help|בודק תוכניות של יותר משישה שלבים, או כשמבקשים דעה שנייה.|בודק תוכניות של יותר משישה שלבים, או כשמבקשים דעה שנייה.
-team.by_auto|Automatic: who was best on this computer|Автоматически: кто лучше справлялся на этом компьютере
-he.team.by_auto|אוטומטי: מי שהצליח הכי טוב במחשב הזה|אוטומטי: מי שהצליח הכי טוב במחשב הזה
+team.by_auto|Automatic: best here|Автоматически: лучший здесь
+he.team.by_auto|אוטומטי: הטוב ביותר כאן|אוטומטי: הטוב ביותר כאן
 team.by_google|Google|Google
 he.team.by_google|Google|Google
 team.by_chatgpt|ChatGPT|ChatGPT

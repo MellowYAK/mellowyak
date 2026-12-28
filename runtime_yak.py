@@ -7475,7 +7475,8 @@ def google_first(req,emit,read):
         req.pop("_expert_said",None);req.pop("_web_evidence",None)
     if not experts_plan(req) or not expert_for(req,"planner"):return
     goal=" ".join(re.sub(spoken("second_opinion")," ",goal,flags=re.I).split()).strip(" ,;:-")
-    if goal.endswith("?") or not re.search(spoken("asks_for_action"),goal,re.I) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
+    # A request that names an installed program as the place wants something done there, whatever verb is used.
+    if goal.endswith("?") or not (re.search(spoken("asks_for_action"),goal,re.I) or named_program(goal)) or not search_eligible(" ".join(re.sub(r"[^\w\s]"," ",goal).split())) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):return
     front=next((r for r in everything_open(req) if not r.get("minimized")),None)
     place=" ("+Path(front["program"]).stem+")" if front and front["program"].casefold() not in ("explorer.exe","claude.exe") else ""
     req.setdefault("_advisor_queries",[]).append(goal.casefold())

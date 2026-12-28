@@ -5521,3 +5521,12 @@ Date: 2026-12-28. Source before: alpha.605 (120f297). Files: runtime_yak.py, wor
 - Without a choice of the person, the expert that really answered best here is asked first.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.607 Every action to the expert at once
+
+Date: 2026-12-28. Source before: alpha.606 (7580b2a). Files: runtime_yak.py, words.json, languages.txt.
+
+- A request that names an installed program goes to the expert at once, whatever verb is used; showing and hiding are known as actions in all three languages.
+- The automatic choice of an expert has a short name that is not cut off.
+
+STATUS: built. The result in the real Yak follows.
