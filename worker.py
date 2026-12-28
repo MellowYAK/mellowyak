@@ -7220,9 +7220,11 @@ def run_tools(req,choice):
         if "_expert_beside" not in req and req.get("mode")=="chat":
             try:
                 page=rt.page_in_front(req)
-                if page:rt.expert_beside(req,goal,page[1],[])
+                if page:rt.expert_beside(req,str(req.get("goal") or goal),page[1],[])
             except InterruptedError:raise
-            except Exception as exc:rt.check_cancellation();rt.diagnostic("expert_beside_failed",type=type(exc).__name__)
+            except Exception as exc:
+                rt.check_cancellation();import traceback;req["_expert_beside"]={}
+                rt.diagnostic("expert_beside_failed",type=type(exc).__name__,frames=[[f.filename.rsplit(chr(92),1)[-1],f.lineno,f.name] for f in traceback.extract_tb(exc.__traceback__)[-4:]])
         beside=rt.expert_beside_arrived(req)
         if beside:advice["expert_planned_beside"]=beside
         packet=dict(goal=goal,**advice,observations=compact,execution_ledger=ledger,tool_contracts=contracts,

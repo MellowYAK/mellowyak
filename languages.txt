@@ -3706,3 +3706,11 @@ he.war.press_own|יאק על דעת עצמו, לא מהמומחה: {0} {1}|יא�
 he.war.press_blind|יאק על דעת עצמו, בעיוורון לפי מקום: {0} {1}|יאק על דעת עצמו, בעיוורון לפי מקום: {0} {1}
 he.war.by_step|צעד {0} של המומחה:|צעד {0} של המומחה:
 he.war.by_itself|על דעת עצמו:|על דעת עצמו:
+war.skipped_switch|The expert was not asked: in the settings both Expert advisor and Let Google plan the steps first must be on|Эксперт не спрошен: в настройках должны быть включены и «Эксперт-советник», и «Пусть Google сначала составит план»
+war.skipped_resting|The expert was not asked: Google and ChatGPT are resting after a check page or a limit|Эксперт не спрошен: Google и ChatGPT отдыхают после проверки или лимита
+war.skipped_site|The expert was not asked: this is not a website on the internet|Эксперт не спрошен: это не сайт в интернете
+he.war.skipped_switch|המומחה לא נשאל: בהגדרות צריך שגם "מומחה מייעץ" וגם "ש־Google יתכנן קודם את השלבים" יהיו דלוקים|המומחה לא נשאל: בהגדרות צריך שגם "מומחה מייעץ" וגם "ש־Google יתכנן קודם את השלבים" יהיו דלוקים
+he.war.skipped_resting|המומחה לא נשאל: גוגל וצ'אט GPT נחים אחרי דף בדיקה או מגבלה|המומחה לא נשאל: גוגל וצ'אט GPT נחים אחרי דף בדיקה או מגבלה
+he.war.skipped_site|המומחה לא נשאל: זה לא אתר באינטרנט|המומחה לא נשאל: זה לא אתר באינטרנט
+war.asking|Asking the expert, with the whole page: {0} numbered elements and a picture…|Спрашиваю эксперта, со всей страницей: {0} пронумерованных элементов и снимок…
+he.war.asking|שואל את המומחה, עם כל הדף: {0} רכיבים ממוספרים ותמונה…|שואל את המומחה, עם כל הדף: {0} רכיבים ממוספרים ותמונה…

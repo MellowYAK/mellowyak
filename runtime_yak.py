@@ -8523,7 +8523,13 @@ def google_first(req,emit,read):
 def expert_beside(req,goal,site,names):
     """A request about the open page that needs more than one press: the model that sees the page starts at once, and an expert that plans is asked at the same time, with the names that can be pressed there. Nobody waits for it; its plan reaches the model when it comes."""
     import re,threading
-    if "_expert_beside" in req or not experts_plan(req) or not expert_for(req,"planner"):return
+    if "_expert_beside" in req:return
+    def skipped(reason):
+        req["_expert_beside"]={};diagnostic("expert_beside_skipped",reason=reason)
+        war_room(req,steps=[dict(n=0,name="",said=tr("war.skipped_"+reason),does="",box=None,state="fail")])
+    if not experts_plan(req):return skipped("switch")
+    if not expert_for(req,"planner"):return skipped("resting")
+    if "." not in site or site.replace(".","").isdigit() or site.endswith((".local",".lan",".internal",".home")):return skipped("site")
     if no_request(goal) or not plan_eligible(goal) or policy_read().get("network_egress") not in (None,"allow") or private_text(goal):
         war_room(req,steps=[dict(n=0,name="",said=tr("war.not_sent"),does="",box=None,state="fail")]);return
     if "." not in site or site.replace(".","").isdigit() or site.endswith((".local",".lan",".internal",".home")):return
@@ -8545,7 +8551,8 @@ def expert_beside(req,goal,site,names):
         try:box["found"]=google_assist(req,asked,lambda *a,**k:None,"" if box.get("map") else google_do_form(goal)) if not box.get("map") else page_steps_ask(req,asked,box["map"])
         except BaseException as exc:box["failed"]=type(exc).__name__
         finally:pythoncom.CoUninitialize()
-    threading.Thread(target=work,daemon=True).start();diagnostic("expert_beside",names=min(45,len(names)))
+    threading.Thread(target=work,daemon=True).start();diagnostic("expert_beside",names=min(45,len(names)),map=len(box.get("map") or []))
+    war_room(req,steps=[dict(n=0,name="",said=tr("war.asking",len(box.get("map") or [])),does="",box=None,state="ask")]) # The person sees that the expert is being asked, and with how much of the page.
 
 def plan_eligible(goal):
     """A request that an expert may plan with the page: years and prices such as 2010 or 10,000 belong to a search and may go;
@@ -12883,7 +12890,7 @@ def war_room_show(req):
         emit("plan",json.dumps(view,ensure_ascii=False))
         if req.get("_war_room_told") is False:
             req["_war_room_told"]=True
-            for i,s in enumerate(view["expert"],1):emit("toolStep",tr("war.step",i,s.get("said",""),s.get("does","")))
+            for i,s in enumerate(view["expert"],1):emit("toolStep",tr("war.step",i,s.get("said",""),s.get("does","")) if s.get("does") else s.get("said",""))
         for line in req.pop("_war_room_lines",[]):emit("toolStep",line)
     except Exception as exc:diagnostic("war_room_failed",type=type(exc).__name__)
 

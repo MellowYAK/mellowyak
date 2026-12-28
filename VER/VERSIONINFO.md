@@ -6052,3 +6052,12 @@ Date: 2026-12-28. Source before: alpha.662 (d412b01). Files: runtime_yak.py, Ext
 - War Room view: every press says whose decision it was (expert step N in green, Yak by himself in orange, blind by place in red) and what was typed or which keys, on the panel and as a line in the chat.
 
 STATUS: built. The result in the real Yak follows.
+
+### Alpha.664 War Room shows why the expert was not asked
+
+Date: 2026-12-28. Source before: alpha.663 (931f2db). Files: runtime_yak.py, worker.py, languages.txt.
+
+- Owner's 663 run (photo): War Room said no steps from the expert, all presses by himself. Log: the expert was neither asked nor failed: `expert_beside` returned silently. The page map, address and expert order were checked on the live Yad2 window and work; the silent returns (switches, resting experts, site) had no trace.
+- Now every reason why the expert is not asked is logged (`expert_beside_skipped` with reason) and written on the War Room panel and in the chat in the person's words (switches off, experts resting, not a website, private content). While the expert is asked the panel says so, with how many numbered elements were sent. A failure of the call logs its last 4 frames; the call now always gets the request text itself.
+
+STATUS: built. The result in the real Yak follows.
